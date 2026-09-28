@@ -1,0 +1,239 @@
+package gg.hydralauncher.mobile.feature.game
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil3.compose.AsyncImage
+import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
+import gg.hydralauncher.mobile.core.designsystem.component.OverlayPill
+import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
+import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.model.GameMedia
+import kotlinx.coroutines.launch
+
+private val MediaShape = RoundedCornerShape(8.dp)
+private val ThumbShape = RoundedCornerShape(4.dp)
+
+/**
+ * Trailer-first media pager (desktop gallery-slider order) with a synced
+ * thumbnail strip and a full-screen viewer.
+ */
+@Composable
+internal fun MediaCarousel(
+    media: List<GameMedia>,
+    modifier: Modifier = Modifier,
+) {
+    val pagerState = rememberPagerState { media.size }
+    val scope = rememberCoroutineScope()
+    var fullscreenPage by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    Column(modifier.fillMaxWidth()) {
+        HorizontalPager(
+            state = pagerState,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            pageSpacing = 8.dp,
+        ) { page ->
+            val item = media[page]
+            val openLabel = stringResource(R.string.game_media_open)
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(MediaShape)
+                    .background(HydraColors.SurfaceLowest)
+                    .clickable(role = Role.Button, onClickLabel = openLabel) { fullscreenPage = page },
+            ) {
+                NetworkImage(
+                    url = item.imageUrl,
+                    contentDescription = item.title,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                if (item.type == GameMedia.Type.Video) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(Color(0x40000000)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xB30D0D0D))
+                                .border(1.dp, Color(0x33FFFFFF), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                HydraIcons.Play,
+                                contentDescription = stringResource(R.string.game_play_trailer),
+                                tint = HydraColors.Muted,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                    OverlayPill(
+                        text = item.title,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
+                    )
+                }
+                OverlayPill(
+                    text = stringResource(R.string.game_media_counter, page + 1, media.size),
+                    modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
+                )
+                HydraIconButton(
+                    icon = HydraIcons.Maximize,
+                    contentDescription = stringResource(R.string.game_fullscreen),
+                    onClick = { fullscreenPage = page },
+                    style = HydraIconButtonStyle.Scrim,
+                    size = 32.dp,
+                    iconSize = 16.dp,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                )
+            }
+        }
+
+        if (media.size > 1) {
+            val fixedWidth = media.size > 6
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (fixedWidth) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                media.forEachIndexed { index, item ->
+                    val active = pagerState.currentPage == index
+                    Box(
+                        modifier = Modifier
+                            .then(if (fixedWidth) Modifier.width(64.dp) else Modifier.weight(1f))
+                            .height(40.dp)
+                            .clip(ThumbShape)
+                            .border(1.dp, if (active) HydraColors.Muted else HydraColors.Border, ThumbShape)
+                            .semantics { selected = active }
+                            .clickable(role = Role.Tab, onClickLabel = item.title) {
+                                scope.launch { pagerState.animateScrollToPage(index) }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        NetworkImage(
+                            url = item.thumbnailUrl,
+                            contentDescription = item.title,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .alpha(if (active) 1f else 0.35f),
+                        )
+                        if (item.type == GameMedia.Type.Video) {
+                            Icon(HydraIcons.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fullscreenPage?.let { start ->
+        FullscreenMedia(media = media, initialPage = start, onDismiss = { fullscreenPage = null })
+    }
+}
+
+@Composable
+private fun FullscreenMedia(
+    media: List<GameMedia>,
+    initialPage: Int,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        val pagerState = rememberPagerState(initialPage = initialPage) { media.size }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black),
+        ) {
+            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                val item = media[page]
+                // Only the settled page holds a player, so swiping away stops the trailer.
+                if (item.type == GameMedia.Type.Video && page == pagerState.settledPage) {
+                    TrailerPlayer(url = item.fullUrl, modifier = Modifier.fillMaxSize())
+                } else {
+                    AsyncImage(
+                        model = item.imageUrl,
+                        contentDescription = item.title,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .safeDrawingPadding()
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                HydraIconButton(
+                    icon = HydraIcons.Close,
+                    contentDescription = stringResource(R.string.game_close),
+                    onClick = onDismiss,
+                    style = HydraIconButtonStyle.Scrim,
+                    size = 40.dp,
+                )
+                Text(
+                    text = stringResource(R.string.game_media_counter, pagerState.currentPage + 1, media.size),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = HydraColors.Muted,
+                )
+            }
+        }
+    }
+}
+
+/** Videos carry a stream URL in fullUrl; images always come from the thumbnail or full-size still. */
+private val GameMedia.imageUrl: String
+    get() = if (type == GameMedia.Type.Video) thumbnailUrl else fullUrl

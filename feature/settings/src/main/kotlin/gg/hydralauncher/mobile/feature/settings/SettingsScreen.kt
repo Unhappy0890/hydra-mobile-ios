@@ -1,0 +1,389 @@
+package gg.hydralauncher.mobile.feature.settings
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import gg.hydralauncher.mobile.core.designsystem.component.Avatar
+import gg.hydralauncher.mobile.core.designsystem.component.CloudBadge
+import gg.hydralauncher.mobile.core.designsystem.component.CloudRing
+import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
+import gg.hydralauncher.mobile.core.designsystem.component.Overline
+import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
+import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.model.ProfileVisibility
+import gg.hydralauncher.mobile.core.model.UserSettings
+import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.avatarColor
+import gg.hydralauncher.mobile.core.ui.avatarImageUrl
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.launch
+
+private const val HYDRA_URL = "https://hydralauncher.gg"
+
+@Composable
+internal fun SettingsScreen(
+    onMyProfileClick: () -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    SettingsContent(
+        uiState = uiState,
+        onMyProfileClick = onMyProfileClick,
+        onProfileVisibility = viewModel::setProfileVisibility,
+        onSignIn = viewModel::signIn,
+        onSignOut = viewModel::signOut,
+    )
+}
+
+@Composable
+internal fun SettingsContent(
+    uiState: SettingsUiState,
+    onMyProfileClick: () -> Unit,
+    onProfileVisibility: (ProfileVisibility) -> Unit,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit,
+) {
+    val snackbar = LocalSnackbarHostState.current
+    val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
+    var showVisibilityDialog by rememberSaveable { mutableStateOf(false) }
+    var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
+
+    val visibilitySaved = stringResource(R.string.settings_visibility_saved)
+    fun toast(message: String) = scope.launch { snackbar.showSnackbar(message) }
+
+    Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
+        HydraTopAppBar(title = stringResource(R.string.settings_title))
+        when (uiState) {
+            SettingsUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = HydraColors.Muted)
+            }
+            is SettingsUiState.Success -> {
+                val settings = uiState.settings
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                ) {
+                    item { AccountCard(uiState.me, onMyProfileClick) }
+                    item {
+                        CloudCard(
+                            settings = settings,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                    }
+
+                    item { GroupTitle(stringResource(R.string.settings_section_account)) }
+                    item {
+                        HydraCard(Modifier.fillMaxWidth()) {
+                            SettingsRow(
+                                icon = HydraIcons.Lock,
+                                title = stringResource(R.string.settings_profile_visibility),
+                                subtitle = settings.profileVisibility.label,
+                                onClick = { showVisibilityDialog = true },
+                            )
+                        }
+                    }
+
+                    item { GroupTitle(stringResource(R.string.settings_section_app)) }
+                    item {
+                        HydraCard(Modifier.fillMaxWidth()) {
+                            SettingsRow(
+                                icon = HydraIcons.Info,
+                                title = stringResource(R.string.settings_about),
+                                subtitle = stringResource(R.string.settings_version, settings.appVersion),
+                                showChevron = false,
+                                onClick = { uriHandler.openUri(HYDRA_URL) },
+                            )
+                        }
+                    }
+
+                    item {
+                        val signedIn = uiState.signedIn
+                        OutlinedButton(
+                            onClick = { if (signedIn) showSignOutDialog = true else onSignIn() },
+                            modifier = Modifier.padding(top = 24.dp).fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, HydraColors.Border),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = if (signedIn) HydraColors.ErrorText else HydraColors.Muted,
+                            ),
+                        ) {
+                            Icon(
+                                if (signedIn) HydraIcons.LogOut else HydraIcons.LogIn,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                stringResource(if (signedIn) R.string.settings_sign_out else R.string.settings_sign_in),
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.padding(start = 10.dp),
+                            )
+                        }
+                    }
+                }
+
+                if (showVisibilityDialog) {
+                    VisibilityDialog(
+                        current = settings.profileVisibility,
+                        onSelect = {
+                            onProfileVisibility(it)
+                            showVisibilityDialog = false
+                            toast(visibilitySaved)
+                        },
+                        onDismiss = { showVisibilityDialog = false },
+                    )
+                }
+            }
+        }
+    }
+
+    if (showSignOutDialog) {
+        AlertDialog(
+            onDismissRequest = { showSignOutDialog = false },
+            containerColor = HydraColors.SurfaceHigh,
+            titleContentColor = HydraColors.Muted,
+            textContentColor = HydraColors.Body,
+            title = { Text(stringResource(R.string.settings_sign_out_title)) },
+            text = { Text(stringResource(R.string.settings_sign_out_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showSignOutDialog = false
+                    onSignOut()
+                }) { Text(stringResource(R.string.settings_sign_out), color = HydraColors.ErrorText) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSignOutDialog = false }) {
+                    Text(stringResource(R.string.settings_cancel), color = HydraColors.Muted)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun AccountCard(me: UserSummary, onClick: () -> Unit) {
+    HydraCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (me.isCloudSubscriber) {
+                CloudRing(cornerRadius = 8.dp) {
+                    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(HydraColors.SurfaceLow).padding(2.dp)) {
+                        Avatar(me.displayName, avatarColor(me), size = 44.dp, imageUrl = me.avatarImageUrl, cornerRadius = 4.dp)
+                    }
+                }
+            } else {
+                Avatar(me.displayName, avatarColor(me), size = 48.dp, imageUrl = me.avatarImageUrl)
+            }
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        me.displayName,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (me.isCloudSubscriber) CloudBadge()
+                }
+                Text(stringResource(R.string.settings_view_profile), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+            }
+            Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+private val CloudTileColor = Color(0xFF0F2326)
+
+@Composable
+private fun CloudCard(
+    settings: UserSettings,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(8.dp)
+    val subscribed = settings.cloud != null
+    val cardBorder = if (subscribed) {
+        Modifier.border(
+            1.dp,
+            Brush.linearGradient(listOf(HydraColors.CloudStart.copy(alpha = 0.7f), HydraColors.CloudEnd.copy(alpha = 0.7f))),
+            shape,
+        )
+    } else {
+        Modifier.border(1.dp, HydraColors.Border, shape)
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(HydraColors.SurfaceLow)
+            .then(cardBorder)
+            .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        CloudLogoTile(subscribed)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_hydra_cloud), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
+            val subtitle = settings.cloud?.let {
+                stringResource(R.string.settings_cloud_renews_on, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it.renewsAt)))
+            } ?: stringResource(R.string.settings_cloud_pitch)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+        }
+    }
+}
+
+@Composable
+private fun CloudLogoTile(subscribed: Boolean) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(shape)
+            .background(if (subscribed) CloudTileColor else HydraColors.Background)
+            .border(1.dp, if (subscribed) HydraColors.CloudBorder.copy(alpha = 0.35f) else HydraColors.Border, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = HydraIcons.HydraLogo,
+            contentDescription = null,
+            tint = HydraColors.CloudText,
+            modifier = Modifier
+                .size(width = 26.dp, height = 23.dp)
+                .then(if (subscribed) Modifier.gradientTint() else Modifier),
+        )
+    }
+}
+
+/** Paints the drawn content with the Hydra Cloud gradient (teal → light cyan). */
+private fun Modifier.gradientTint(): Modifier = this
+    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+    .drawWithCache {
+        val brush = Brush.linearGradient(
+            colors = listOf(HydraColors.CloudStart, Color(0xFF7FF0F7)),
+            start = androidx.compose.ui.geometry.Offset(0f, size.height),
+            end = androidx.compose.ui.geometry.Offset(size.width, 0f),
+        )
+        onDrawWithContent {
+            drawContent()
+            drawRect(brush, blendMode = BlendMode.SrcIn)
+        }
+    }
+
+@Composable
+private fun GroupTitle(text: String) {
+    Overline(text, modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp))
+}
+
+@Composable
+private fun SettingsRow(
+    icon: ImageVector,
+    title: String,
+    onClick: () -> Unit,
+    subtitle: String? = null,
+    trailingText: String? = null,
+    showChevron: Boolean = true,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (subtitle != null) 64.dp else 56.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+        }
+        if (trailingText != null) Text(trailingText, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+        if (showChevron) Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun VisibilityDialog(
+    current: ProfileVisibility,
+    onSelect: (ProfileVisibility) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = HydraColors.SurfaceHigh,
+        titleContentColor = HydraColors.Muted,
+        title = { Text(stringResource(R.string.settings_profile_visibility)) },
+        text = {
+            Column {
+                ProfileVisibility.entries.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(selected = option == current, role = Role.RadioButton, onClick = { onSelect(option) }),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = option == current,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = HydraColors.Muted, unselectedColor = HydraColors.Secondary),
+                        )
+                        Text(option.label, style = MaterialTheme.typography.bodyLarge, color = HydraColors.Muted, modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel), color = HydraColors.Muted) }
+        },
+    )
+}

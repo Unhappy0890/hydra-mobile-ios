@@ -1,0 +1,81 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
+}
+
+android {
+    namespace = "gg.hydralauncher.mobile"
+    compileSdk = libs.versions.compileSdk.get().toInt()
+
+    defaultConfig {
+        applicationId = "gg.hydralauncher.mobile"
+        minSdk = libs.versions.minSdk.get().toInt()
+        targetSdk = libs.versions.targetSdk.get().toInt()
+        // CI passes its run number and "<branch>-<sha>" so QA builds can be told apart.
+        versionCode = providers.environmentVariable("VERSION_CODE").orNull?.toInt() ?: 1
+        versionName = "0.1.0" + (providers.environmentVariable("VERSION_NAME_SUFFIX").orNull?.let { "-$it" } ?: "")
+    }
+
+    signingConfigs {
+        val storePath = providers.environmentVariable("SIGNING_STORE_FILE").orNull
+        if (!storePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = providers.environmentVariable("SIGNING_STORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("SIGNING_KEY_ALIAS").get()
+                // PKCS12 keystores share one password between store and key.
+                keyPassword = storePassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // Without the release keystore (local builds, fork PRs) the APK is still installable, but signed with the debug key.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    implementation(projects.core.designsystem)
+    implementation(projects.core.data)
+    implementation(projects.core.ui)
+    implementation(projects.feature.onboarding)
+    implementation(projects.feature.home)
+    implementation(projects.feature.search)
+    implementation(projects.feature.library)
+    implementation(projects.feature.friends)
+    implementation(projects.feature.settings)
+    implementation(projects.feature.profile)
+    implementation(projects.feature.game)
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.coil.network.okhttp)
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+
+    debugImplementation(libs.androidx.compose.ui.tooling)
+}

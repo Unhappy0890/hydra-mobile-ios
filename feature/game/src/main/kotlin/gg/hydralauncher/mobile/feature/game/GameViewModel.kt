@@ -1,0 +1,90 @@
+package gg.hydralauncher.mobile.feature.game
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
+import dagger.hilt.android.lifecycle.HiltViewModel
+import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
+import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
+import gg.hydralauncher.mobile.core.data.util.LoadState
+import gg.hydralauncher.mobile.core.data.util.asLoadState
+import gg.hydralauncher.mobile.core.model.GameDetails
+import gg.hydralauncher.mobile.feature.game.navigation.GameRoute
+import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+sealed interface GameUiState {
+    data object Loading : GameUiState
+    data object NotFound : GameUiState
+    data object Error : GameUiState
+    data class Success(
+        val details: GameDetails,
+        val draft: ReviewDraft,
+    ) : GameUiState
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class GameViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val catalogueRepository: CatalogueRepository,
+    private val libraryRepository: LibraryRepository,
+) : ViewModel() {
+
+    val gameId = savedStateHandle.toRoute<GameRoute>().gameId
+    private val composer = ReviewComposer()
+    private val detailsRetry = MutableStateFlow(0)
+
+    private val details: Flow<LoadState<GameDetails>> =
+        detailsRetry.flatMapLatest { catalogueRepository.gameDetails(gameId).asLoadState() }
+
+    val uiState: StateFlow<GameUiState> = combine(details, composer.draft) { details, draft ->
+        when (details) {
+            LoadState.Loading -> GameUiState.Loading
+            is LoadState.Error -> if (details.isNotFound) GameUiState.NotFound else GameUiState.Error
+            is LoadState.Success -> GameUiState.Success(details = details.data, draft = draft)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GameUiState.Loading)
+
+    fun retry() {
+        detailsRetry.update { it + 1 }
+    }
+
+    fun addToLibrary() {
+        val game = (uiState.value as? GameUiState.Success)?.details?.game ?: return
+        viewModelScope.launch { libraryRepository.addToLibrary(game) }
+    }
+
+    fun removeFromLibrary() {
+        viewModelScope.launch { libraryRepository.removeFromLibrary(gameId) }
+    }
+
+    fun toggleFavorite() {
+        viewModelScope.launch { libraryRepository.toggleFavorite(gameId) }
+    }
+
+    fun openReview(score: Int) = composer.open(score)
+
+    fun setReviewScore(score: Int) = composer.setScore(score)
+
+    fun setReviewText(text: String) = composer.setText(text)
+
+    fun dismissReview() = composer.dismiss()
+
+    fun submitReview() {
+        viewModelScope.launch {
+            val posted = composer.submit { score, text -> catalogueRepository.submitReview(gameId, score, text) }
+            if (posted) retry()
+        }
+    }
+}

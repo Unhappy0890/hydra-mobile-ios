@@ -1,0 +1,101 @@
+package gg.hydralauncher.mobile.core.designsystem.component
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+
+/**
+ * One tab of a [HydraTabRow]. [count] adds a badge; [icon] trails the label on the
+ * selected tab only (e.g. a sort direction arrow), rotated by [iconRotation] degrees.
+ */
+data class HydraTab(
+    val label: String,
+    val count: Int? = null,
+    val icon: ImageVector? = null,
+    val iconRotation: Float = 0f,
+    /** Overrides the spoken label, e.g. to add the sort direction. */
+    val contentDescription: String? = null,
+)
+
+/** Fixed Material 3 secondary tabs in Hydra colours: full-width indicator, optional count badges. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HydraTabRow(
+    tabs: List<HydraTab>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SecondaryTabRow(
+        selectedTabIndex = selectedIndex,
+        modifier = modifier,
+        containerColor = HydraColors.Background,
+        contentColor = HydraColors.Muted,
+        indicator = {
+            TabRowDefaults.SecondaryIndicator(
+                modifier = Modifier.tabIndicatorOffset(selectedIndex, matchContentSize = false),
+                color = HydraColors.Muted,
+            )
+        },
+        divider = { HydraDivider(color = HydraColors.Border) },
+    ) {
+        tabs.forEachIndexed { index, tab ->
+            val selected = index == selectedIndex
+            Tab(
+                selected = selected,
+                onClick = { onSelect(index) },
+                selectedContentColor = HydraColors.Muted,
+                unselectedContentColor = HydraColors.Secondary,
+                modifier = if (tab.contentDescription != null) {
+                    Modifier.semantics { contentDescription = tab.contentDescription }
+                } else {
+                    Modifier
+                },
+                text = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            tab.label,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                        if (tab.count != null) {
+                            CountBadge(
+                                count = tab.count,
+                                container = Color(0x1FF0F1F7),
+                                content = if (selected) HydraColors.Muted else HydraColors.Secondary,
+                            )
+                        }
+                        if (selected && tab.icon != null) {
+                            Icon(
+                                tab.icon,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .rotate(tab.iconRotation),
+                            )
+                        }
+                    }
+                },
+            )
+        }
+    }
+}

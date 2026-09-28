@@ -1,0 +1,15 @@
+*.iml
+.gradle/
+.kotlin/
+/local.properties
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+build/
+
+# Signing keys live in Pulumi (hydra-api/infra), never in the repo
+*.jks
+*.keystore

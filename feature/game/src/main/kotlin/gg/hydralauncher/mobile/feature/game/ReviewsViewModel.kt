@@ -1,0 +1,155 @@
+package gg.hydralauncher.mobile.feature.game
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
+import dagger.hilt.android.lifecycle.HiltViewModel
+import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
+import gg.hydralauncher.mobile.core.data.util.LoadState
+import gg.hydralauncher.mobile.core.data.util.asLoadState
+import gg.hydralauncher.mobile.core.model.Game
+import gg.hydralauncher.mobile.core.model.Review
+import gg.hydralauncher.mobile.core.model.ReviewSort
+import gg.hydralauncher.mobile.core.model.ReviewSummary
+import gg.hydralauncher.mobile.feature.game.navigation.ReviewsRoute
+import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class FeedStatus { Idle, Loading, Error }
+
+/** Reviews loaded so far for one sort; [nextSkip] is null once every page is in. */
+data class ReviewFeed(
+    val sort: ReviewSort,
+    val reviews: List<Review> = emptyList(),
+    val totalCount: Int? = null,
+    val nextSkip: Int? = 0,
+    val status: FeedStatus = FeedStatus.Loading,
+)
+
+sealed interface ReviewsUiState {
+    data object Loading : ReviewsUiState
+    data object NotFound : ReviewsUiState
+    data object Error : ReviewsUiState
+    data class Success(
+        val game: Game,
+        val summary: ReviewSummary,
+        val feed: ReviewFeed,
+        val draft: ReviewDraft,
+    ) : ReviewsUiState
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class ReviewsViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val catalogueRepository: CatalogueRepository,
+) : ViewModel() {
+
+    private val gameId = savedStateHandle.toRoute<ReviewsRoute>().gameId
+    private val composer = ReviewComposer()
+    private val retry = MutableStateFlow(0)
+    private val feed = MutableStateFlow(ReviewFeed(ReviewSort.MostVoted))
+    private var pageJob: Job? = null
+
+    private val details = retry.flatMapLatest { catalogueRepository.gameDetails(gameId).asLoadState() }
+
+    val uiState: StateFlow<ReviewsUiState> = combine(details, feed, composer.draft) { details, feed, draft ->
+        when (details) {
+            LoadState.Loading -> ReviewsUiState.Loading
+            is LoadState.Error -> if (details.isNotFound) ReviewsUiState.NotFound else ReviewsUiState.Error
+            is LoadState.Success -> {
+                val summary = details.data.reviewSummary
+                ReviewsUiState.Success(
+                    game = details.data.game,
+                    // The stats count lags behind new reviews; the feed's total is live.
+                    summary = feed.totalCount?.let { summary.copy(count = maxOf(summary.count, it)) } ?: summary,
+                    feed = feed,
+                    draft = draft,
+                )
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReviewsUiState.Loading)
+
+    init {
+        loadNextPage()
+    }
+
+    fun retry() {
+        retry.update { it + 1 }
+        if (feed.value.status == FeedStatus.Error) loadNextPage()
+    }
+
+    fun setSort(sort: ReviewSort) {
+        if (sort == feed.value.sort) return
+        pageJob?.cancel()
+        feed.value = ReviewFeed(sort)
+        loadNextPage()
+    }
+
+    /** Called as the list nears its end; ignored while a page is in flight or after the last one. */
+    fun loadMore() {
+        val current = feed.value
+        if (current.status != FeedStatus.Idle || current.nextSkip == null) return
+        loadNextPage()
+    }
+
+    fun retryPage() {
+        if (feed.value.status == FeedStatus.Error) loadNextPage()
+    }
+
+    private fun loadNextPage() {
+        val current = feed.value
+        val skip = current.nextSkip ?: return
+        feed.update { it.copy(status = FeedStatus.Loading) }
+        pageJob = viewModelScope.launch {
+            val page = try {
+                catalogueRepository.reviewPage(gameId, current.sort, skip)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                feed.update { if (it.sort == current.sort) it.copy(status = FeedStatus.Error) else it }
+                return@launch
+            }
+            feed.update {
+                if (it.sort != current.sort) return@update it
+                it.copy(
+                    reviews = (it.reviews + page.reviews).distinctBy { review -> review.id },
+                    totalCount = page.totalCount,
+                    nextSkip = page.nextSkip,
+                    status = FeedStatus.Idle,
+                )
+            }
+        }
+    }
+
+    fun openReview() = composer.open()
+
+    fun setReviewScore(score: Int) = composer.setScore(score)
+
+    fun setReviewText(text: String) = composer.setText(text)
+
+    fun dismissReview() = composer.dismiss()
+
+    fun submitReview() {
+        viewModelScope.launch {
+            val posted = composer.submit { score, text -> catalogueRepository.submitReview(gameId, score, text) }
+            if (!posted) return@launch
+            retry.update { it + 1 }
+            // Start the feed over so the new review is in it.
+            pageJob?.cancel()
+            feed.value = ReviewFeed(feed.value.sort)
+            loadNextPage()
+        }
+    }
+}

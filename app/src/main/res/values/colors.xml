@@ -1,0 +1,5 @@
+<resources>
+    <color name="hydra_background">#FF151515</color>
+    <!-- $dark-background-color: the splash's black -->
+    <color name="hydra_splash_background">#FF0D0D0D</color>
+</resources>

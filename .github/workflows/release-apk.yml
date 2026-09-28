@@ -1,0 +1,88 @@
+name: Release APK
+
+# Every branch gets a signed release APK so QA can install it. No store publishing yet.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Branches in this repo already build on push, so pull_request only adds fork PRs.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Version
+        run: |
+          branch="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          slug="$(printf '%s' "$branch" | tr -c 'A-Za-z0-9._-' '-')"
+          suffix="$slug-${GITHUB_SHA::7}"
+          echo "VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "VERSION_NAME_SUFFIX=$suffix" >> "$GITHUB_ENV"
+          echo "APK_NAME=hydra-mobile-$suffix" >> "$GITHUB_ENV"
+
+      - name: Release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          IS_FORK_PR: ${{ github.event_name == 'pull_request' }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            if [ "$IS_FORK_PR" = "true" ]; then
+              echo "::warning::Fork PRs can't read the release keystore; this APK is signed with a throwaway debug key and won't install over QA builds."
+              echo "APK_NAME=$APK_NAME-debug-signed" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is missing (managed by Pulumi in hydra-api/infra)."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+
+      - name: Assemble release
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          ./gradlew :app:assembleRelease
+          mkdir -p "$RUNNER_TEMP/dist"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/dist/$APK_NAME.apk"
+          cp app/build/outputs/mapping/release/mapping.txt "$RUNNER_TEMP/dist/$APK_NAME-mapping.txt"
+
+      # Uploaded unzipped, so QA can download and install straight from the phone.
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/dist/${{ env.APK_NAME }}.apk
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
+      # R8 obfuscates release builds; this deobfuscates stack traces from QA crash reports.
+      - name: Upload R8 mapping
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.APK_NAME }}-mapping
+          path: ${{ runner.temp }}/dist/${{ env.APK_NAME }}-mapping.txt
+          retention-days: 7
+          if-no-files-found: error

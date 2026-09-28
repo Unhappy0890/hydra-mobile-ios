@@ -1,0 +1,30 @@
+<resources>
+    <string name="search_placeholder">Search the catalogue</string>
+    <string name="search_back">Back</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_clear_all">Clear all</string>
+    <string name="search_fill">Search for %1$s</string>
+    <plurals name="search_results_count">
+        <item quantity="one">%d result in the catalogue</item>
+        <item quantity="other">%d results in the catalogue</item>
+    </plurals>
+    <string name="search_no_results_title">No results found</string>
+    <string name="search_no_results_message">Try another name or remove a filter.</string>
+    <string name="search_empty_title">Search the catalogue</string>
+    <string name="search_empty_message">Find games by name and add them to your library.</string>
+    <string name="search_filter_genres">Genres</string>
+    <string name="search_filter_tags">Tags</string>
+    <string name="search_filter_developers">Developers</string>
+    <string name="search_filter_publishers">Publishers</string>
+    <string name="search_add_to_library">Add %1$s to library</string>
+    <string name="search_in_library">%1$s is in your library</string>
+    <string name="search_added_to_library">Added %1$s to your library</string>
+    <string name="search_error_title">Search is unavailable</string>
+    <string name="search_error_message">Check your connection and try again.</string>
+    <string name="search_retry">Retry</string>
+    <plurals name="search_min_characters">
+        <item quantity="one">Type at least %d character to search</item>
+        <item quantity="other">Type at least %d characters to search</item>
+    </plurals>
+</resources>

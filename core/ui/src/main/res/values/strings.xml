@@ -1,0 +1,13 @@
+<resources>
+    <string name="core_ui_review_translated">Translated automatically</string>
+    <plurals name="core_ui_replies">
+        <item quantity="one">%1$d reply</item>
+        <item quantity="other">%1$d replies</item>
+    </plurals>
+    <string name="core_ui_close">Close</string>
+    <string name="core_ui_souvenir_counter">%1$d of %2$d</string>
+    <string name="core_ui_souvenir_screenshot">Screenshot for %1$s</string>
+    <string name="core_ui_souvenir_unlocked_at">Unlocked %1$s at %2$s</string>
+    <string name="core_ui_souvenir_show_details">Show details</string>
+    <string name="core_ui_souvenir_hide_details">Hide details</string>
+</resources>

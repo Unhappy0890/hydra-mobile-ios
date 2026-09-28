@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_title">Library</string>
+    <string name="library_search_placeholder">Search library</string>
+    <string name="library_filter_all">All</string>
+    <string name="library_sync">Sync library</string>
+    <string name="library_synced">Library synced</string>
+    <string name="library_your_profile">Your profile</string>
+
+    <string name="library_collections">Collections</string>
+    <string name="library_all_games">All games</string>
+    <string name="library_favorites">Favorites</string>
+    <string name="library_your_collections">Your collections</string>
+    <string name="library_collections_hint">Long-press a game to add it to a collection.</string>
+    <string name="library_create_collection">Create collection</string>
+    <string name="library_new_collection">New collection</string>
+    <string name="library_new_collection_description">Create a new collection to organize your games.</string>
+    <string name="library_collection_name">Collection name</string>
+    <string name="library_collection_name_placeholder">Enter the collection name</string>
+    <string name="library_collection_created">Collection \"%1$s\" created</string>
+    <string name="library_create">Create</string>
+    <string name="library_cancel">Cancel</string>
+    <string name="library_done">Done</string>
+
+    <string name="library_sort_by">Sort by</string>
+    <string name="library_switch_to_list">Switch to list view</string>
+    <string name="library_switch_to_grid">Switch to grid view</string>
+    <plurals name="library_game_count">
+        <item quantity="one">%d game</item>
+        <item quantity="other">%d games</item>
+    </plurals>
+
+    <string name="library_empty_title">No games here</string>
+    <string name="library_empty_message">Try another search, source or collection.</string>
+    <string name="library_empty_library_title">Your library is empty</string>
+    <string name="library_empty_library_message">Add games from the catalogue on Home.</string>
+    <string name="library_clear_filters">Clear filters</string>
+
+    <string name="library_action_open">Open game page</string>
+    <string name="library_action_favorite_add">Add to favorites</string>
+    <string name="library_action_favorite_remove">Remove from favorites</string>
+    <string name="library_action_add_to_collection">Add to collection</string>
+    <string name="library_action_achievements">View achievements</string>
+    <string name="library_action_share">Share</string>
+    <string name="library_action_remove">Remove from library</string>
+    <string name="library_played">%1$s played</string>
+    <string name="library_last_played">Last played %1$s</string>
+    <string name="library_not_played">Not played yet</string>
+    <string name="library_meta_separator">%1$s · %2$s</string>
+
+    <string name="library_remove_title">Remove from library?</string>
+    <string name="library_remove_message">“%1$s” will be removed from your library.</string>
+    <string name="library_remove_confirm">Remove</string>
+    <string name="library_removed">Removed %1$s</string>
+    <string name="library_undo">Undo</string>
+
+    <string name="library_favorite_added">Added to favorites</string>
+    <string name="library_favorite_removed">Removed from favorites</string>
+    <string name="library_share_text">%1$s — check it out on Hydra</string>
+</resources>

@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="game_back">Back</string>
+    <string name="game_share">Share</string>
+    <string name="game_share_text">Check out %1$s on Hydra</string>
+
+    <string name="game_add_to_library">Add to library</string>
+    <string name="game_in_library">In your library</string>
+    <string name="game_added_snackbar">Added to your library</string>
+    <string name="game_removed_snackbar">Removed from your library</string>
+    <string name="game_undo">Undo</string>
+    <string name="game_favorite_add">Add to favorites</string>
+    <string name="game_favorite_remove">Remove from favorites</string>
+    <string name="game_favorite_requires_library">Add the game to your library to favorite it</string>
+
+    <string name="game_friends_one">%1$s has this</string>
+    <string name="game_friends_two">%1$s and 1 other friend have this</string>
+
+    <string name="game_media_counter">%1$d / %2$d</string>
+    <string name="game_media_open">Open fullscreen</string>
+    <string name="game_fullscreen">Fullscreen</string>
+    <string name="game_close">Close</string>
+    <string name="game_play_trailer">Play trailer</string>
+
+    <string name="game_stat_downloads">Downloads</string>
+    <string name="game_stat_players">Active players</string>
+    <string name="game_stat_rating">Rating</string>
+
+    <string name="game_about">About</string>
+    <string name="game_read_more">Read more</string>
+    <string name="game_show_less">Show less</string>
+
+    <string name="game_hltb_title">HowLongToBeat</string>
+    <string name="game_hltb_link">howlongtobeat.com</string>
+    <string name="game_hltb_accuracy">%1$d%% accuracy</string>
+
+    <string name="game_achievements">Achievements</string>
+    <string name="game_achievements_track_hint">Add to library to track progress</string>
+    <string name="game_achievement_rarity">%1$s of players</string>
+    <string name="game_achievement_rare">Rare</string>
+    <string name="game_achievement_locked">Locked</string>
+    <string name="game_see_all_achievements">See all achievements</string>
+
+    <string name="game_reviews">Reviews</string>
+    <string name="game_rating_description">Rated %1$s out of 5</string>
+    <string name="game_leave_review">Leave a review</string>
+    <string name="game_tap_star">Tap a star to rate</string>
+    <string name="game_no_reviews">No reviews yet</string>
+    <string name="game_no_reviews_message">Be the first to review this game.</string>
+    <string name="game_review_placeholder">What did you think of the game?</string>
+    <string name="game_review_counter">%1$d/1000</string>
+    <string name="game_review_submit">Submit</string>
+    <string name="game_review_submitted">Review submitted</string>
+
+    <string name="game_details">Details</string>
+    <string name="game_developer">Developer</string>
+    <string name="game_publisher">Publisher</string>
+    <string name="game_release_date">Release date</string>
+    <string name="game_genres">Genres</string>
+
+    <string name="game_not_found">Game not found</string>
+    <string name="game_not_found_message">This game isn\'t in the catalogue.</string>
+    <plurals name="game_friends_many">
+        <item quantity="one">%1$s and %2$d other friend has this</item>
+        <item quantity="other">%1$s and %2$d other friends have this</item>
+    </plurals>
+    <plurals name="game_hltb_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="game_reviews_count">
+        <item quantity="one">%1$d review</item>
+        <item quantity="other">%1$d reviews</item>
+    </plurals>
+    <plurals name="game_rate_stars">
+        <item quantity="one">Rate %1$d star</item>
+        <item quantity="other">Rate %1$d stars</item>
+    </plurals>
+    <plurals name="game_see_all_reviews">
+        <item quantity="one">See %1$d review</item>
+        <item quantity="other">See all %1$d reviews</item>
+    </plurals>
+    <string name="game_error">Couldn\'t load this game</string>
+    <string name="game_error_message">Check your connection and try again.</string>
+    <string name="game_retry">Retry</string>
+    <string name="game_reviews_failed">Couldn\'t load reviews</string>
+    <string name="game_no_value">—</string>
+    <string name="game_similar">Similar games</string>
+    <string name="game_achievement_points">%1$d pts</string>
+    <string name="game_sort_most_voted">Most voted</string>
+    <string name="game_sort_newest">Newest</string>
+    <string name="game_sort_oldest">Oldest</string>
+    <string name="game_sort_highest">Highest score</string>
+    <string name="game_sort_lowest">Lowest score</string>
+    <plurals name="game_achievements_count">
+        <item quantity="one">%1$d achievement</item>
+        <item quantity="other">%1$d achievements</item>
+    </plurals>
+
+    <string name="achievements_none">No achievements</string>
+    <string name="achievements_none_message">This game doesn\'t have achievements.</string>
+    <string name="achievements_percent">%1$d%%</string>
+    <string name="achievements_complete">complete</string>
+    <plurals name="achievements_unlocked_of">
+        <item quantity="one">%1$d of %2$d unlocked</item>
+        <item quantity="other">%1$d of %2$d unlocked</item>
+    </plurals>
+    <string name="achievements_points_of">%1$s of %2$s points</string>
+    <string name="achievements_latest">Latest: %1$s · %2$s</string>
+    <string name="achievements_filter_all">All</string>
+    <string name="achievements_filter_unlocked">Unlocked</string>
+    <string name="achievements_filter_locked">Locked</string>
+    <string name="achievements_all">All achievements</string>
+    <string name="achievements_points">Points</string>
+    <string name="achievements_points_unit">pts</string>
+    <string name="achievements_hidden">Hidden</string>
+    <string name="achievements_track_title">Track your progress</string>
+    <string name="achievements_track_message">Add it to your library to see what you unlock</string>
+    <string name="achievements_track_add">Add</string>
+    <string name="achievements_all_unlocked">All unlocked</string>
+    <string name="achievements_all_unlocked_message">You\'ve unlocked every achievement in this game.</string>
+    <string name="achievements_none_unlocked">Nothing unlocked yet</string>
+    <string name="achievements_none_unlocked_message">Play the game to start unlocking achievements.</string>
+    <string name="achievements_sort_description">Sort: %1$s</string>
+    <string name="achievements_sort_recent">Recent</string>
+    <string name="achievements_sort_game_order">Game order</string>
+    <string name="achievements_sort_most_points">Most points</string>
+    <string name="achievements_sort_fewest_points">Fewest points</string>
+    <string name="achievements_reveal">Reveal</string>
+    <string name="achievements_hidden_title">Hidden achievement</string>
+    <string name="achievements_hidden_message">Contains spoilers · tap to reveal</string>
+    <string name="achievements_unlocked_on">Unlocked %1$s</string>
+
+    <string name="reviews_average_caption">Average score from Hydra players</string>
+    <string name="reviews_write">Write a review</string>
+    <string name="reviews_sort_score">Score</string>
+    <string name="reviews_sort_flip">%1$s. Tap again for %2$s</string>
+    <string name="reviews_page_failed">Couldn\'t load more reviews</string>
+</resources>

@@ -1,0 +1,24 @@
+<resources>
+    <string name="home_title">Hydra</string>
+    <string name="home_your_profile">Your profile</string>
+    <string name="home_search">Search games</string>
+    <string name="home_featured">Featured</string>
+    <string name="home_view_game">View game</string>
+    <string name="home_recently_played">Recently played</string>
+    <string name="home_see_library">See library</string>
+    <string name="home_played">%1$s played</string>
+    <string name="home_friends_playing">Friends playing now</string>
+    <string name="home_see_all">See all</string>
+    <string name="home_catalogue">Catalogue</string>
+    <string name="home_category_hot_now">Hot now</string>
+    <string name="home_category_top_week">Top of the week</string>
+    <string name="home_category_games_to_beat">Games to beat</string>
+    <string name="home_add_to_library">Add %1$s to library</string>
+    <string name="home_in_library">%1$s is in your library</string>
+    <string name="home_added_to_library">Added %1$s to your library</string>
+    <string name="home_catalogue_empty_title">Nothing here yet</string>
+    <string name="home_catalogue_empty_message">Check back soon for more games.</string>
+    <string name="home_catalogue_error_title">Couldn\'t load the catalogue</string>
+    <string name="home_catalogue_error_message">Check your connection and try again.</string>
+    <string name="home_retry">Retry</string>
+</resources>

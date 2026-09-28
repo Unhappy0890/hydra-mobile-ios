@@ -1,0 +1,368 @@
+package gg.hydralauncher.mobile.feature.game
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
+import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
+import gg.hydralauncher.mobile.core.designsystem.component.firstItemScroll
+import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
+import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.model.ReviewSort
+import gg.hydralauncher.mobile.core.model.ReviewSummary
+import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.ReviewCard
+import gg.hydralauncher.mobile.core.ui.ReviewHeader
+import gg.hydralauncher.mobile.core.ui.formatRating
+import kotlinx.coroutines.launch
+
+/** Items before the list end at which the next page starts loading. */
+private const val PREFETCH_DISTANCE = 4
+private const val TABS_INDEX = 2
+
+@Composable
+internal fun ReviewsScreen(
+    onBack: () -> Unit,
+    onProfileClick: (userId: String) -> Unit,
+    viewModel: ReviewsViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbar = LocalSnackbarHostState.current
+    val scope = rememberCoroutineScope()
+    val submittedMessage = stringResource(R.string.game_review_submitted)
+
+    ReviewsContent(
+        uiState = uiState,
+        onBack = onBack,
+        onRetry = viewModel::retry,
+        onRetryPage = viewModel::retryPage,
+        onLoadMore = viewModel::loadMore,
+        onSortChange = viewModel::setSort,
+        onProfileClick = onProfileClick,
+        onWriteReview = viewModel::openReview,
+        onReviewScoreChange = viewModel::setReviewScore,
+        onReviewTextChange = viewModel::setReviewText,
+        onSubmitReview = {
+            viewModel.submitReview()
+            scope.launch { snackbar.showSnackbar(submittedMessage, duration = SnackbarDuration.Short) }
+        },
+        onDismissReview = viewModel::dismissReview,
+    )
+}
+
+@Composable
+internal fun ReviewsContent(
+    uiState: ReviewsUiState,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onRetryPage: () -> Unit,
+    onLoadMore: () -> Unit,
+    onSortChange: (ReviewSort) -> Unit,
+    onProfileClick: (String) -> Unit,
+    onWriteReview: () -> Unit,
+    onReviewScoreChange: (Int) -> Unit,
+    onReviewTextChange: (String) -> Unit,
+    onSubmitReview: () -> Unit,
+    onDismissReview: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val title = stringResource(R.string.game_reviews)
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(HydraColors.Background),
+    ) {
+        when (uiState) {
+            ReviewsUiState.Loading -> {
+                SubpageLoading()
+                GameTopBar(title = "", collapsed = false, onBack = onBack, onShare = null)
+            }
+
+            ReviewsUiState.NotFound, ReviewsUiState.Error -> {
+                Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 64.dp)) {
+                    if (uiState == ReviewsUiState.NotFound) {
+                        EmptyState(
+                            icon = HydraIcons.Search,
+                            title = stringResource(R.string.game_not_found),
+                            message = stringResource(R.string.game_not_found_message),
+                        )
+                    } else {
+                        EmptyState(
+                            icon = HydraIcons.Info,
+                            title = stringResource(R.string.game_error),
+                            message = stringResource(R.string.game_error_message),
+                            action = { HydraButton(stringResource(R.string.game_retry), onRetry) },
+                        )
+                    }
+                }
+                GameTopBar(title = "", collapsed = false, onBack = onBack, onShare = null)
+            }
+
+            is ReviewsUiState.Success -> {
+                val listState = rememberLazyListState()
+                val collapsed by rememberHeroCollapsed(listState)
+                val feed = uiState.feed
+
+                LaunchedEffect(listState) {
+                    snapshotFlow {
+                        val info = listState.layoutInfo
+                        (info.visibleItemsInfo.lastOrNull()?.index ?: 0) to info.totalItemsCount
+                    }.collect { (last, total) ->
+                        if (total > 0 && last >= total - PREFETCH_DISTANCE) onLoadMore()
+                    }
+                }
+                // A new sort starts from its first page; bring the tabs back into view if the list was deep.
+                LaunchedEffect(feed.sort) {
+                    if (listState.firstVisibleItemIndex > TABS_INDEX) listState.scrollToItem(TABS_INDEX - 1)
+                }
+
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                ) {
+                    item(key = "hero") {
+                        SubpageHero(uiState.game, overline = title, scrolled = { listState.firstItemScroll() })
+                    }
+                    item(key = "summary") { RatingSummary(uiState.summary, onWriteReview) }
+                    item(key = "tabs") {
+                        SortTabs(feed.sort, onSortChange, Modifier.padding(top = 16.dp, bottom = 8.dp))
+                    }
+                    when {
+                        feed.reviews.isEmpty() && feed.status == FeedStatus.Loading -> item(key = "first-page") {
+                            PageSpinner(Modifier.padding(top = 32.dp))
+                        }
+
+                        feed.reviews.isEmpty() && feed.status == FeedStatus.Error -> item(key = "first-page-error") {
+                            EmptyState(
+                                icon = HydraIcons.Info,
+                                title = stringResource(R.string.game_reviews_failed),
+                                message = stringResource(R.string.game_error_message),
+                                action = { HydraButton(stringResource(R.string.game_retry), onRetryPage) },
+                            )
+                        }
+
+                        feed.reviews.isEmpty() -> item(key = "empty") {
+                            EmptyState(
+                                icon = HydraIcons.Message,
+                                title = stringResource(R.string.game_no_reviews),
+                                message = stringResource(R.string.game_no_reviews_message),
+                            )
+                        }
+
+                        else -> {
+                            items(feed.reviews, key = { it.id }) { review ->
+                                ReviewCard(
+                                    review = review,
+                                    header = ReviewHeader.Author,
+                                    onHeaderClick = { onProfileClick(review.author.id) },
+                                    onMoreClick = {},
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                )
+                            }
+                            when (feed.status) {
+                                FeedStatus.Loading -> item(key = "next-page") { PageSpinner() }
+                                FeedStatus.Error -> item(key = "next-page-error") { PageError(onRetryPage) }
+                                FeedStatus.Idle -> Unit
+                            }
+                        }
+                    }
+                }
+                GameTopBar(title = title, collapsed = collapsed, onBack = onBack, onShare = null)
+                if (uiState.draft.isOpen) {
+                    ReviewSheet(
+                        gameTitle = uiState.game.title,
+                        draft = uiState.draft,
+                        onScoreChange = onReviewScoreChange,
+                        onTextChange = onReviewTextChange,
+                        onSubmit = onSubmitReview,
+                        onDismiss = onDismissReview,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Ring filled to the average score out of five, with the count and the write action beside it. */
+@Composable
+private fun RatingSummary(summary: ReviewSummary, onWriteReview: () -> Unit) {
+    val average = summary.average?.takeIf { summary.count > 0 }
+    val ratingDescription = average?.let { stringResource(R.string.game_rating_description, formatRating(it)) }
+    Row(
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ProgressRing(
+            progress = ((average ?: 0.0) / 5.0).toFloat(),
+            modifier = if (ratingDescription != null) {
+                Modifier.semantics(mergeDescendants = true) { contentDescription = ratingDescription }
+            } else {
+                Modifier
+            },
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    average?.let(::formatRating) ?: stringResource(R.string.game_no_value),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                StarRow(rating = average ?: 0.0, size = 9.dp)
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                if (summary.count > 0) {
+                    pluralStringResource(R.plurals.game_reviews_count, summary.count, summary.count)
+                } else {
+                    stringResource(R.string.game_no_reviews)
+                },
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+            )
+            Text(
+                stringResource(if (summary.count > 0) R.string.reviews_average_caption else R.string.game_no_reviews_message),
+                style = MaterialTheme.typography.bodySmall,
+                color = HydraColors.Secondary,
+            )
+            HydraButton(
+                text = stringResource(R.string.reviews_write),
+                onClick = onWriteReview,
+                style = HydraButtonStyle.Outline,
+                leadingIcon = HydraIcons.Pencil,
+                height = 40.dp,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Most voted, Newest and Score. Tapping the selected Newest or Score tab again flips its
+ * direction (Oldest, lowest score first), shown by the arrow.
+ */
+@Composable
+private fun SortTabs(sort: ReviewSort, onSortChange: (ReviewSort) -> Unit, modifier: Modifier = Modifier) {
+    val selectedIndex = when (sort) {
+        ReviewSort.MostVoted -> 0
+        ReviewSort.Newest, ReviewSort.Oldest -> 1
+        ReviewSort.HighestScore, ReviewSort.LowestScore -> 2
+    }
+    val dateLabel = stringResource(if (sort == ReviewSort.Oldest) R.string.game_sort_oldest else R.string.game_sort_newest)
+    val tabs = listOf(
+        HydraTab(stringResource(R.string.game_sort_most_voted)),
+        HydraTab(
+            label = dateLabel,
+            icon = HydraIcons.ArrowDown,
+            iconRotation = if (sort == ReviewSort.Oldest) 180f else 0f,
+            contentDescription = if (selectedIndex == 1) {
+                stringResource(
+                    R.string.reviews_sort_flip,
+                    dateLabel,
+                    stringResource(if (sort == ReviewSort.Oldest) R.string.game_sort_newest else R.string.game_sort_oldest),
+                )
+            } else {
+                null
+            },
+        ),
+        HydraTab(
+            label = stringResource(R.string.reviews_sort_score),
+            icon = HydraIcons.ArrowDown,
+            iconRotation = if (sort == ReviewSort.LowestScore) 180f else 0f,
+            contentDescription = if (selectedIndex == 2) {
+                stringResource(
+                    R.string.reviews_sort_flip,
+                    stringResource(if (sort == ReviewSort.LowestScore) R.string.game_sort_lowest else R.string.game_sort_highest),
+                    stringResource(if (sort == ReviewSort.LowestScore) R.string.game_sort_highest else R.string.game_sort_lowest),
+                )
+            } else {
+                stringResource(R.string.game_sort_highest)
+            },
+        ),
+    )
+    HydraTabRow(
+        tabs = tabs,
+        selectedIndex = selectedIndex,
+        onSelect = { index ->
+            val next = when (index) {
+                0 -> ReviewSort.MostVoted
+                1 -> if (sort == ReviewSort.Newest) ReviewSort.Oldest else ReviewSort.Newest
+                else -> if (sort == ReviewSort.HighestScore) ReviewSort.LowestScore else ReviewSort.HighestScore
+            }
+            onSortChange(next)
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun PageSpinner(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(64.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator(
+            color = HydraColors.Muted,
+            trackColor = HydraColors.BorderStrong,
+            strokeWidth = 2.dp,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun PageError(onRetry: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .height(64.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.reviews_page_failed),
+            style = MaterialTheme.typography.bodySmall,
+            color = HydraColors.Secondary,
+        )
+        HydraTextButton(text = stringResource(R.string.game_retry), onClick = onRetry, color = HydraColors.Muted)
+    }
+}

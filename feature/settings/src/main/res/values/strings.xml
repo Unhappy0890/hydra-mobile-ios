@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_view_profile">View profile</string>
+    <string name="settings_hydra_cloud">Hydra Cloud</string>
+    <string name="settings_cloud_renews_on">Renews on %1$s</string>
+    <string name="settings_cloud_pitch">Cloud saves, profile art and more</string>
+    <string name="settings_section_account">Account</string>
+    <string name="settings_profile_visibility">Profile visibility</string>
+    <string name="settings_section_app">App</string>
+    <string name="settings_about">About Hydra</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_sign_in">Sign in</string>
+    <string name="settings_sign_out">Sign out</string>
+    <string name="settings_sign_out_title">Are you sure?</string>
+    <string name="settings_sign_out_text">Your library is linked with your current account. When signing out, your library will not be visible anymore, and no progress will be saved. Continue with sign out?</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_visibility_saved">Profile visibility updated</string>
+</resources>

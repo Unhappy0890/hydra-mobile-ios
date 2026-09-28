@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="friends_title">Friends</string>
+    <string name="friends_your_profile_cd">Your profile</string>
+    <string name="friends_search_placeholder">Search friends</string>
+
+    <string name="friends_section_requests">Requests</string>
+    <string name="friends_section_online">Online</string>
+    <string name="friends_section_offline">Offline</string>
+
+    <string name="friends_request_received">Wants to be your friend · %1$s</string>
+    <string name="friends_request_sent">Request sent</string>
+    <string name="friends_accept">Accept</string>
+    <string name="friends_refuse_cd">Refuse request from %1$s</string>
+    <string name="friends_cancel">Cancel</string>
+    <string name="friends_request_accepted">Friend request accepted</string>
+    <string name="friends_request_refused">Friend request refused</string>
+    <string name="friends_request_cancelled">Request cancelled</string>
+
+    <string name="friends_online">Online</string>
+    <string name="friends_offline">Offline</string>
+    <string name="friends_more_cd">More options for %1$s</string>
+
+    <string name="friends_add_friend">Add friend</string>
+
+    <string name="friends_view_profile">View profile</string>
+    <string name="friends_open_game">Open %1$s</string>
+    <string name="friends_undo_friendship">Undo friendship</string>
+    <string name="friends_undo_friendship_title">Undo friendship?</string>
+    <string name="friends_undo_friendship_text">This will undo your friendship with %1$s. You can send a new request later.</string>
+    <string name="friends_friendship_removed">Friend removed</string>
+    <string name="friends_block_user">Block user</string>
+    <string name="friends_block_title">Block %1$s?</string>
+    <string name="friends_block_text">This will block %1$s. They won\'t be able to see your profile or send you friend requests.</string>
+    <string name="friends_block">Block</string>
+    <string name="friends_user_blocked">User blocked successfully</string>
+
+    <string name="friends_no_results">No friends found</string>
+    <string name="friends_no_results_text">Try a different name.</string>
+    <string name="friends_empty_title">No friends yet</string>
+    <string name="friends_empty_text">You haven\'t added any friends yet. Share your friend code to get started.</string>
+
+    <string name="add_friend_title">Add friend</string>
+    <string name="add_friend_helper">Ask your friend for their 8-character friend code.</string>
+    <string name="add_friend_code_label">Friend code</string>
+    <string name="add_friend_paste_cd">Paste from clipboard</string>
+    <string name="add_friend_searching">Searching…</string>
+    <string name="add_friend_not_found">User not found</string>
+    <string name="add_friend_self">That\'s your own friend code</string>
+    <string name="add_friend_see_profile">See profile</string>
+    <string name="add_friend_send_request">Send request</string>
+    <string name="add_friend_request_sent">Friend request sent</string>
+    <string name="add_friend_already_friends">Already friends</string>
+    <string name="add_friend_pending">Request pending</string>
+    <string name="add_friend_or_share">or share yours</string>
+    <string name="add_friend_your_code">Your friend code</string>
+    <string name="add_friend_copy_cd">Copy friend code</string>
+    <string name="add_friend_share_cd">Share friend code</string>
+    <string name="add_friend_code_copied">Friend code copied</string>
+    <string name="add_friend_share_text">Add me on Hydra! My friend code is %1$s</string>
+</resources>

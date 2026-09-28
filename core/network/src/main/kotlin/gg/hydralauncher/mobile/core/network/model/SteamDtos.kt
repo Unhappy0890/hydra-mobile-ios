@@ -1,0 +1,56 @@
+package gg.hydralauncher.mobile.core.network.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Steam store `appdetails` (anonymous), the desktop's source for Steam game details. */
+@Serializable
+data class SteamAppDetailsEnvelopeDto(
+    val success: Boolean = false,
+    val data: SteamAppDetailsDto? = null,
+)
+
+@Serializable
+data class SteamAppDetailsDto(
+    val name: String,
+    @SerialName("steam_appid") val steamAppId: Long,
+    @SerialName("short_description") val shortDescription: String? = null,
+    @SerialName("about_the_game") val aboutTheGame: String? = null,
+    val developers: List<String> = emptyList(),
+    val publishers: List<String> = emptyList(),
+    val genres: List<SteamGenreDto> = emptyList(),
+    val screenshots: List<SteamScreenshotDto> = emptyList(),
+    val movies: List<SteamMovieDto> = emptyList(),
+    @SerialName("release_date") val releaseDate: SteamReleaseDateDto? = null,
+)
+
+@Serializable
+data class SteamGenreDto(val id: String? = null, val description: String)
+
+@Serializable
+data class SteamScreenshotDto(
+    val id: Int,
+    @SerialName("path_thumbnail") val pathThumbnail: String,
+    @SerialName("path_full") val pathFull: String,
+)
+
+@Serializable
+data class SteamMovieDto(
+    val id: Long,
+    val name: String,
+    val thumbnail: String,
+    val mp4: SteamMovieSourcesDto? = null,
+    @SerialName("hls_h264") val hlsH264: String? = null,
+)
+
+@Serializable
+data class SteamMovieSourcesDto(
+    @SerialName("480") val low: String? = null,
+    val max: String? = null,
+)
+
+@Serializable
+data class SteamReleaseDateDto(
+    @SerialName("coming_soon") val comingSoon: Boolean = false,
+    val date: String? = null,
+)

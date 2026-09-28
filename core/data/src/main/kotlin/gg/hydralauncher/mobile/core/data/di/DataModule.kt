@@ -1,0 +1,48 @@
+package gg.hydralauncher.mobile.core.data.di
+
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import gg.hydralauncher.mobile.core.data.auth.EncryptedSessionStore
+import gg.hydralauncher.mobile.core.data.auth.KeystoreSessionCipher
+import gg.hydralauncher.mobile.core.data.auth.SessionCipher
+import gg.hydralauncher.mobile.core.data.auth.SessionManager
+import gg.hydralauncher.mobile.core.data.auth.SessionStore
+import gg.hydralauncher.mobile.core.data.local.PreferencesSearchHistoryRepository
+import gg.hydralauncher.mobile.core.data.local.PreferencesOnboardingRepository
+import gg.hydralauncher.mobile.core.data.network.NetworkCatalogueRepository
+import gg.hydralauncher.mobile.core.data.network.NetworkFriendsRepository
+import gg.hydralauncher.mobile.core.data.network.NetworkLibraryRepository
+import gg.hydralauncher.mobile.core.data.network.NetworkProfileRepository
+import gg.hydralauncher.mobile.core.data.network.NetworkSettingsRepository
+import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
+import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
+import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
+import gg.hydralauncher.mobile.core.data.repository.OnboardingRepository
+import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
+import gg.hydralauncher.mobile.core.data.repository.SearchHistoryRepository
+import gg.hydralauncher.mobile.core.data.repository.SessionRepository
+import gg.hydralauncher.mobile.core.data.repository.SettingsRepository
+import gg.hydralauncher.mobile.core.network.auth.AuthTokenSource
+
+/**
+ * Everything comes from the Hydra API. [SessionManager] holds the session and signs API calls
+ * as [AuthTokenSource]; account data (library, friends, your profile, settings) follows it.
+ * Recent searches stay on the device.
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+internal abstract class DataModule {
+    @Binds abstract fun catalogue(impl: NetworkCatalogueRepository): CatalogueRepository
+    @Binds abstract fun library(impl: NetworkLibraryRepository): LibraryRepository
+    @Binds abstract fun friends(impl: NetworkFriendsRepository): FriendsRepository
+    @Binds abstract fun profile(impl: NetworkProfileRepository): ProfileRepository
+    @Binds abstract fun searchHistory(impl: PreferencesSearchHistoryRepository): SearchHistoryRepository
+    @Binds abstract fun settings(impl: NetworkSettingsRepository): SettingsRepository
+    @Binds abstract fun session(impl: SessionManager): SessionRepository
+    @Binds abstract fun authTokens(impl: SessionManager): AuthTokenSource
+    @Binds abstract fun sessionStore(impl: EncryptedSessionStore): SessionStore
+    @Binds abstract fun sessionCipher(impl: KeystoreSessionCipher): SessionCipher
+    @Binds abstract fun onboarding(impl: PreferencesOnboardingRepository): OnboardingRepository
+}
