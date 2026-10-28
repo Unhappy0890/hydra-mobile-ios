@@ -3,6 +3,7 @@
     <string name="friends_title">Friends</string>
     <string name="friends_your_profile_cd">Your profile</string>
     <string name="friends_search_placeholder">Search friends</string>
+    <string name="friends_close_search">Close search</string>
 
     <string name="friends_section_requests">Requests</string>
     <string name="friends_section_online">Online</string>

@@ -2,6 +2,7 @@ package gg.hydralauncher.mobile.feature.friends
 
 import android.content.ClipData
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -51,6 +55,8 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -211,6 +217,29 @@ internal fun FriendsContent(
     val success = (uiState as? FriendsUiState.Success)?.takeIf { signedIn }
     val allFriends = success?.let { it.online + it.offline }.orEmpty()
 
+    // Search opens from the top bar; restored open after rotation while it holds a query.
+    var searchOpen by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
+    // Set when the user opens search, so the field takes focus (and the keyboard) once shown.
+    var focusSearch by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val openSearch = {
+        searchOpen = true
+        focusSearch = true
+        scope.launch { listState.scrollToItem(0) }
+        Unit
+    }
+    val closeSearch = {
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        searchOpen = false
+        focusSearch = false
+        onQueryChange("")
+    }
+    val searchVisible = searchOpen && success != null && section == FriendsSection.Friends
+    BackHandler(enabled = searchVisible, onBack = closeSearch)
+
     Scaffold(
         modifier = modifier,
         containerColor = HydraColors.Background,
@@ -220,6 +249,18 @@ internal fun FriendsContent(
                 HydraTopAppBar(
                     title = stringResource(R.string.friends_title),
                     actions = {
+                        if (success != null && section == FriendsSection.Friends) {
+                            HydraIconButton(
+                                icon = HydraIcons.Search,
+                                contentDescription = stringResource(
+                                    if (searchOpen) R.string.friends_close_search else R.string.friends_search_placeholder,
+                                ),
+                                onClick = { if (searchOpen) closeSearch() else openSearch() },
+                                style = HydraIconButtonStyle.Plain,
+                                size = 48.dp,
+                                iconSize = 22.dp,
+                            )
+                        }
                         if (success != null) {
                             MyAvatarButton(user = success.me, onClick = { onMyProfileClick(success.me) })
                         }
@@ -264,6 +305,9 @@ internal fun FriendsContent(
             uiState is FriendsUiState.Success -> FriendsList(
                 state = uiState,
                 query = query,
+                showSearch = searchOpen,
+                focusSearch = focusSearch,
+                onSearchFocused = { focusSearch = false },
                 listState = listState,
                 contentPadding = padding,
                 onQueryChange = onQueryChange,
@@ -344,6 +388,9 @@ internal fun FriendsContent(
 private fun FriendsList(
     state: FriendsUiState.Success,
     query: String,
+    showSearch: Boolean,
+    focusSearch: Boolean,
+    onSearchFocused: () -> Unit,
     listState: LazyListState,
     contentPadding: PaddingValues,
     onQueryChange: (String) -> Unit,
@@ -363,13 +410,25 @@ private fun FriendsList(
         contentPadding = contentPadding,
         modifier = Modifier.fillMaxSize(),
     ) {
-        item(key = "search") {
-            HydraSearchField(
-                value = query,
-                onValueChange = onQueryChange,
-                placeholder = stringResource(R.string.friends_search_placeholder),
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-            )
+        if (showSearch) {
+            item(key = "search") {
+                val focusRequester = remember { FocusRequester() }
+                // Opened from the top bar: straight to the keyboard.
+                LaunchedEffect(focusSearch) {
+                    if (focusSearch) {
+                        focusRequester.requestFocus()
+                        onSearchFocused()
+                    }
+                }
+                HydraSearchField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    placeholder = stringResource(R.string.friends_search_placeholder),
+                    modifier = Modifier
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
+                        .focusRequester(focusRequester),
+                )
+            }
         }
 
         if (state.isEmpty) {
