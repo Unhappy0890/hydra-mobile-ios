@@ -187,7 +187,7 @@ private fun FullscreenMedia(
 ) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         val pagerState = rememberPagerState(initialPage = initialPage) { media.size }
         Box(

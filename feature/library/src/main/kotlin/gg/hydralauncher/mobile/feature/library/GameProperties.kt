@@ -1,0 +1,381 @@
+package gg.hydralauncher.mobile.feature.library
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
+import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
+import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
+import gg.hydralauncher.mobile.core.designsystem.component.Overline
+import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
+import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.model.ArtworkKind
+import gg.hydralauncher.mobile.core.model.ArtworkOption
+import gg.hydralauncher.mobile.core.model.LibraryGame
+import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * The desktop's game Properties, with the tabs that work away from the PC: Customization and
+ * Danger Zone. General, Locations, cloud saves, compatibility and downloads stay on desktop.
+ */
+enum class PropertiesTab { Customization, DangerZone }
+
+@Composable
+internal fun GamePropertiesPage(
+    game: LibraryGame,
+    initialTab: PropertiesTab,
+    onBack: () -> Unit,
+    onRemove: () -> Unit,
+    onResetAchievements: () -> Unit,
+    onUpdatePlaytime: () -> Unit,
+    onResetPlaytime: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: GamePropertiesViewModel = hiltViewModel(key = "properties:${game.game.id}"),
+) {
+    var tab by rememberSaveable { mutableStateOf(initialTab) }
+    val snackbar = LocalSnackbarHostState.current
+    val resources = LocalResources.current
+    BackHandler(onBack = onBack)
+    LaunchedEffect(viewModel) {
+        viewModel.messages.collect { snackbar.showSnackbar(resources.getString(it.text)) }
+    }
+
+    Column(modifier.fillMaxSize().background(HydraColors.Background).statusBarsPadding()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(64.dp).padding(start = 4.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            HydraIconButton(
+                icon = HydraIcons.ArrowBack,
+                contentDescription = stringResource(R.string.library_back),
+                onClick = onBack,
+                style = HydraIconButtonStyle.Plain,
+                size = 48.dp,
+                iconSize = 22.dp,
+            )
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.library_action_properties), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold))
+                Text(game.game.title, style = MaterialTheme.typography.labelMedium, color = HydraColors.Secondary, maxLines = 1)
+            }
+        }
+        HydraTabRow(
+            tabs = listOf(
+                HydraTab(stringResource(R.string.library_tab_customization)),
+                HydraTab(stringResource(R.string.library_tab_danger_zone)),
+            ),
+            selectedIndex = tab.ordinal,
+            onSelect = { tab = PropertiesTab.entries[it] },
+        )
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                when (tab) {
+                    PropertiesTab.Customization -> CustomizationTab(game, viewModel)
+                    PropertiesTab.DangerZone -> DangerZoneTab(onRemove, onResetAchievements, onUpdatePlaytime, onResetPlaytime)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomizationTab(game: LibraryGame, viewModel: GamePropertiesViewModel) {
+    var kind by rememberSaveable { mutableStateOf(ArtworkKind.Cover) }
+    val options by viewModel.options.collectAsStateWithLifecycle()
+    val canSave by viewModel.canSaveArtwork.collectAsStateWithLifecycle()
+    val busy by viewModel.isBusy.collectAsStateWithLifecycle()
+    val gameId = game.game.id
+    LaunchedEffect(gameId, kind) { viewModel.load(gameId, kind) }
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val target = kind
+        scope.launch {
+            val resolver = context.contentResolver
+            val mimeType = resolver.getType(uri) ?: return@launch
+            val bytes = withContext(Dispatchers.IO) { resolver.openInputStream(uri)?.use { it.readBytes() } } ?: return@launch
+            viewModel.upload(gameId, target, bytes, mimeType)
+        }
+    }
+
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ArtworkKind.entries.forEach { each ->
+            HydraChip(label = stringResource(each.labelRes()), onClick = { kind = each }, selected = each == kind)
+        }
+    }
+
+    val custom = game.customArtwork[kind]
+    val current = custom ?: game.defaultArtwork[kind]
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(HydraColors.SurfaceLow, RoundedCornerShape(8.dp))
+            .border(1.dp, HydraColors.Border, RoundedCornerShape(8.dp))
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
+            ArtworkPreview(kind, current)
+            if (busy) CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+        }
+        Text(stringResource(kind.resolutionRes()), style = MaterialTheme.typography.labelMedium, color = HydraColors.Secondary)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HydraButton(
+                text = stringResource(R.string.library_artwork_browse),
+                onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+                style = HydraButtonStyle.Outline,
+                leadingIcon = HydraIcons.Image,
+                enabled = canSave && !busy,
+                height = 44.dp,
+                modifier = Modifier.weight(1f),
+            )
+            HydraButton(
+                text = stringResource(R.string.library_artwork_use_default),
+                onClick = { viewModel.reset(gameId, kind) },
+                style = HydraButtonStyle.Outline,
+                enabled = canSave && !busy && custom != null,
+                height = 44.dp,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+    if (!canSave) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(HydraColors.CloudTint, RoundedCornerShape(8.dp))
+                .border(1.dp, HydraColors.CloudBorder.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(HydraIcons.Info, contentDescription = null, tint = HydraColors.CloudText, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.library_artwork_cloud_only), style = MaterialTheme.typography.bodySmall, color = HydraColors.Body)
+        }
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Overline(stringResource(R.string.library_steamgriddb), Modifier.weight(1f))
+        HydraTextButton(
+            text = stringResource(R.string.library_steamgriddb_refresh),
+            onClick = { viewModel.load(gameId, kind, refresh = true) },
+            leadingIcon = HydraIcons.Sync,
+        )
+    }
+    when (val state = options[kind]) {
+        is ArtworkOptionsState.Loaded -> if (state.options.isEmpty()) {
+            Text(stringResource(R.string.library_steamgriddb_no_results), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+        } else {
+            ArtworkGrid(kind, state.options, selectedUrl = custom, enabled = canSave && !busy) { option ->
+                viewModel.select(gameId, kind, option)
+            }
+        }
+        ArtworkOptionsState.Failed -> Text(
+            stringResource(R.string.library_steamgriddb_failed),
+            style = MaterialTheme.typography.bodySmall,
+            color = HydraColors.ErrorText,
+        )
+        ArtworkOptionsState.Loading, null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = HydraColors.Body, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun ArtworkPreview(kind: ArtworkKind, url: String?) {
+    val shape = RoundedCornerShape(if (kind == ArtworkKind.Icon) 16.dp else 6.dp)
+    val sized = when (kind) {
+        ArtworkKind.Cover -> Modifier.height(180.dp).aspectRatio(2f / 3f)
+        ArtworkKind.Hero -> Modifier.fillMaxWidth().aspectRatio(1920f / 620f)
+        ArtworkKind.Logo -> Modifier.height(135.dp).aspectRatio(16f / 9f)
+        ArtworkKind.Icon -> Modifier.size(96.dp)
+    }
+    NetworkImage(
+        url = url,
+        contentDescription = null,
+        contentScale = if (kind == ArtworkKind.Logo) ContentScale.Fit else ContentScale.Crop,
+        placeholderColor = if (kind == ArtworkKind.Logo) Color.Transparent else HydraColors.SurfaceHigh,
+        modifier = sized.clip(shape).border(1.dp, HydraColors.Border, shape),
+    )
+}
+
+@Composable
+private fun ArtworkGrid(
+    kind: ArtworkKind,
+    options: List<ArtworkOption>,
+    selectedUrl: String?,
+    enabled: Boolean,
+    onSelect: (ArtworkOption) -> Unit,
+) {
+    val columns = when (kind) {
+        ArtworkKind.Cover -> 3
+        ArtworkKind.Hero, ArtworkKind.Logo -> 2
+        ArtworkKind.Icon -> 4
+    }
+    val ratio = when (kind) {
+        ArtworkKind.Cover -> 2f / 3f
+        ArtworkKind.Hero -> 1920f / 620f
+        ArtworkKind.Logo -> 16f / 9f
+        ArtworkKind.Icon -> 1f
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        options.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEachIndexed { index, option ->
+                    val selected = option.url == selectedUrl
+                    val shape = RoundedCornerShape(6.dp)
+                    val label = stringResource(R.string.library_artwork_option, options.indexOf(option) + 1)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(ratio)
+                            .clip(shape)
+                            .background(if (kind == ArtworkKind.Logo) HydraColors.SurfaceHigh else HydraColors.SurfaceLow)
+                            .border(2.dp, if (selected) HydraColors.Muted else HydraColors.Border, shape)
+                            .clickable(enabled = enabled, role = Role.Button) { onSelect(option) }
+                            .semantics {
+                                contentDescription = label
+                                this.selected = selected
+                            },
+                    ) {
+                        NetworkImage(
+                            url = option.thumbnailUrl,
+                            contentDescription = null,
+                            contentScale = if (kind == ArtworkKind.Logo) ContentScale.Fit else ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        if (selected) {
+                            Box(
+                                modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(20.dp).background(HydraColors.Muted, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(HydraIcons.Check, contentDescription = null, tint = HydraColors.Background, modifier = Modifier.size(12.dp))
+                            }
+                        }
+                    }
+                    if (index == row.lastIndex) repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DangerZoneTab(
+    onRemove: () -> Unit,
+    onResetAchievements: () -> Unit,
+    onUpdatePlaytime: () -> Unit,
+    onResetPlaytime: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.library_tab_danger_zone), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.library_danger_zone_description), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+    }
+    // The desktop's order, minus "Remove files", which lives on the PC.
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        DangerButton(R.string.library_action_remove, HydraIcons.Trash, onRemove)
+        DangerButton(R.string.library_reset_achievements, HydraIcons.Trophy, onResetAchievements)
+        DangerButton(R.string.library_update_game_playtime, HydraIcons.Clock, onUpdatePlaytime, destructive = false)
+        DangerButton(R.string.library_reset_playtime, HydraIcons.History, onResetPlaytime)
+    }
+}
+
+@Composable
+private fun DangerButton(
+    @StringRes label: Int,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    destructive: Boolean = true,
+) {
+    HydraButton(
+        text = stringResource(label),
+        onClick = onClick,
+        style = if (destructive) HydraButtonStyle.Danger else HydraButtonStyle.Outline,
+        leadingIcon = icon,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@StringRes
+private fun ArtworkKind.labelRes(): Int = when (this) {
+    ArtworkKind.Cover -> R.string.library_artwork_cover
+    ArtworkKind.Hero -> R.string.library_artwork_hero
+    ArtworkKind.Logo -> R.string.library_artwork_logo
+    ArtworkKind.Icon -> R.string.library_artwork_icon
+}
+
+@StringRes
+private fun ArtworkKind.resolutionRes(): Int = when (this) {
+    ArtworkKind.Cover -> R.string.library_artwork_cover_resolution
+    ArtworkKind.Hero -> R.string.library_artwork_hero_resolution
+    ArtworkKind.Logo -> R.string.library_artwork_logo_resolution
+    ArtworkKind.Icon -> R.string.library_artwork_icon_resolution
+}

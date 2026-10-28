@@ -7,6 +7,7 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
+import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.util.LoadState
 import gg.hydralauncher.mobile.core.data.util.asLoadState
 import gg.hydralauncher.mobile.core.model.GameDetails
@@ -39,6 +40,7 @@ class GameViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val catalogueRepository: CatalogueRepository,
     private val libraryRepository: LibraryRepository,
+    private val networkMonitor: NetworkMonitor,
 ) : ViewModel() {
 
     val gameId = savedStateHandle.toRoute<GameRoute>().gameId
@@ -56,13 +58,20 @@ class GameViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GameUiState.Loading)
 
+    /** Library edits aren't tried offline: they'd only show and then roll back. */
+    val isOffline: Boolean get() = !networkMonitor.isOnline.value
+
     fun retry() {
         detailsRetry.update { it + 1 }
     }
 
-    fun addToLibrary() {
+    /** With [favorite], also favorites it once it's in, as the heart does for a game not yet added. */
+    fun addToLibrary(favorite: Boolean = false) {
         val game = (uiState.value as? GameUiState.Success)?.details?.game ?: return
-        viewModelScope.launch { libraryRepository.addToLibrary(game) }
+        viewModelScope.launch {
+            libraryRepository.addToLibrary(game)
+            if (favorite) libraryRepository.toggleFavorite(gameId)
+        }
     }
 
     fun removeFromLibrary() {

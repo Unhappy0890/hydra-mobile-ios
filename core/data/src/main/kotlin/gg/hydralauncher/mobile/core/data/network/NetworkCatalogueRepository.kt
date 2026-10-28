@@ -1,5 +1,7 @@
 package gg.hydralauncher.mobile.core.data.network
 
+import gg.hydralauncher.mobile.core.data.local.OfflineStore
+import gg.hydralauncher.mobile.core.data.local.OfflineStore.Shelf
 import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
@@ -7,37 +9,71 @@ import gg.hydralauncher.mobile.core.data.repository.NotFoundException
 import gg.hydralauncher.mobile.core.model.Achievement
 import gg.hydralauncher.mobile.core.model.CatalogueCategory
 import gg.hydralauncher.mobile.core.model.CatalogueEntry
+import gg.hydralauncher.mobile.core.model.CatalogueFilter
+import gg.hydralauncher.mobile.core.model.CatalogueFilterOption
+import gg.hydralauncher.mobile.core.model.CatalogueFilters
+import gg.hydralauncher.mobile.core.model.CatalogueMode
+import gg.hydralauncher.mobile.core.model.CatalogueSearchPage
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.GameDetails
 import gg.hydralauncher.mobile.core.model.GameMedia
 import gg.hydralauncher.mobile.core.model.GameStats
 import gg.hydralauncher.mobile.core.model.GameSummary
 import gg.hydralauncher.mobile.core.model.HowLongToBeatEntry
+import gg.hydralauncher.mobile.core.model.LibraryGame
+import gg.hydralauncher.mobile.core.model.ReplyPage
 import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.ReviewPage
+import gg.hydralauncher.mobile.core.model.ReviewReply
 import gg.hydralauncher.mobile.core.model.ReviewSort
 import gg.hydralauncher.mobile.core.model.ReviewSummary
+import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.network.HydraApi
 import gg.hydralauncher.mobile.core.network.SteamStoreApi
+import gg.hydralauncher.mobile.core.network.model.AchievementDto
+import gg.hydralauncher.mobile.core.network.model.CatalogueFiltersDto
 import gg.hydralauncher.mobile.core.network.model.CatalogueSearchRequestDto
+import gg.hydralauncher.mobile.core.network.model.EpicShopDetailsDto
+import gg.hydralauncher.mobile.core.network.model.CreateReviewAnswerRequestDto
 import gg.hydralauncher.mobile.core.network.model.CreateReviewRequestDto
+import gg.hydralauncher.mobile.core.network.model.GameStatsDto
+import gg.hydralauncher.mobile.core.network.model.HowLongToBeatDto
+import gg.hydralauncher.mobile.core.network.model.ReviewsResponseDto
+import gg.hydralauncher.mobile.core.network.model.ShopAssetsDto
+import gg.hydralauncher.mobile.core.network.model.ShopDetailsDto
+import gg.hydralauncher.mobile.core.network.model.SteamAppDetailsDto
+import gg.hydralauncher.mobile.core.network.model.UnlockedAchievementDto
+import java.text.Collator
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import retrofit2.HttpException
 
 /**
- * Catalogue backed by the public Hydra API, with Steam store details for text and media,
- * exactly like the desktop's game page. Ownership, friends and your achievement unlocks come
- * from your account when signed in.
+ * Catalogue backed by the public Hydra API, with Steam store details (Hydra's Epic store pages for
+ * Epic games, LaunchBox shop details for classics) for text and media, like the desktop's game
+ * page. Ownership, friends and your
+ * achievement unlocks come from your account when signed in.
  */
 @Singleton
 internal class NetworkCatalogueRepository @Inject constructor(
@@ -46,6 +82,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
     private val library: LibraryRepository,
     private val friends: FriendsRepository,
     private val account: AccountRepository,
+    private val offline: OfflineStore,
 ) : CatalogueRepository {
 
     /** Remote part of a game page; small in-memory cache so back navigation is instant. */
@@ -62,25 +99,105 @@ internal class NetworkCatalogueRepository @Inject constructor(
 
     private val detailsCache = ConcurrentHashMap<String, RemoteDetails>()
 
+    /** Every review loaded this session, so a thread opens without another request. */
+    private val knownReviews = ConcurrentHashMap<String, Review>()
+    private val updatedReviews = MutableStateFlow<Map<String, Review>>(emptyMap())
+    override val reviewUpdates: StateFlow<Map<String, Review>> = updatedReviews.asStateFlow()
+
     private val language: String get() = Locale.getDefault().language
 
     override fun featured(): Flow<Game?> = flow {
-        emit(api.featured(language).firstOrNull()?.toGame())
+        val locale = language
+        val featured = offline.fetch(Shelf.Browse, "featured-$locale", GAMES) { api.featured(locale) }
+        emit(featured.firstOrNull()?.toGame())
     }
 
     override fun catalogue(category: CatalogueCategory, take: Int): Flow<List<CatalogueEntry>> =
-        // The API rejects pages smaller than five.
-        flow { emit(api.catalogue(category.apiPath, take = take.coerceAtLeast(5), skip = 0).map { it.toGame() }) }
-            .withOwnership()
-
-    override fun search(query: String): Flow<List<CatalogueEntry>> {
-        val title = query.trim()
-        if (title.isEmpty()) return flowOf(emptyList())
-        return flow {
-            val response = api.search(CatalogueSearchRequestDto(title = title, take = 20, skip = 0))
-            emit(response.edges.map { it.toGame() })
+        flow {
+            // The API rejects pages smaller than five.
+            val size = take.coerceAtLeast(5)
+            val games = offline.fetch(Shelf.Browse, "catalogue-${category.apiPath}-$size", GAMES) {
+                api.catalogue(category.apiPath, take = size, skip = 0)
+            }
+            emit(games.map { it.toGame() })
         }.withOwnership()
+
+    override suspend fun searchPage(
+        query: String,
+        mode: CatalogueMode,
+        filters: CatalogueFilters,
+        skip: Int,
+        take: Int,
+    ): CatalogueSearchPage {
+        val classics = mode == CatalogueMode.Classics
+        fun picked(filter: CatalogueFilter) = filters[filter].sorted()
+        val request = CatalogueSearchRequestDto(
+            title = query.trim(),
+            genres = picked(CatalogueFilter.Genres),
+            // Tags are Steam's; the desktop sends none in Classics mode.
+            tags = if (classics) emptyList() else picked(CatalogueFilter.Tags).mapNotNull { it.toIntOrNull() },
+            developers = picked(CatalogueFilter.Developers),
+            publishers = picked(CatalogueFilter.Publishers),
+            // Without shops the API searches PC games only; classics are asked for apart, as on desktop.
+            shops = if (classics) listOf(LibraryGame.CLASSICS_SHOP) else null,
+            platforms = if (classics) picked(CatalogueFilter.Platforms) else null,
+            take = take.coerceAtLeast(MIN_PAGE_SIZE),
+            skip = skip,
+        )
+        val response = api.search(request)
+        return CatalogueSearchPage(response.edges.map { it.toGame() }, response.count)
     }
+
+    private val filterOptionsCache = ConcurrentHashMap<String, List<CatalogueFilterOption>>()
+
+    @Volatile private var classicsFilters: CatalogueFiltersDto? = null
+
+    override suspend fun filterOptions(mode: CatalogueMode, filter: CatalogueFilter): List<CatalogueFilterOption> {
+        val language = steamMetadataLanguage
+        val key = "$mode-$filter-$language"
+        filterOptionsCache[key]?.let { return it }
+        val options = when (mode) {
+            CatalogueMode.Classics -> {
+                val lists = classicsFilters
+                    ?: (api.catalogueFilters(LibraryGame.CLASSICS_SHOP) ?: CatalogueFiltersDto()).also { classicsFilters = it }
+                when (filter) {
+                    CatalogueFilter.Platforms -> lists.platforms.mapNotNull { it.toPlatformOption() }
+                    CatalogueFilter.Genres -> lists.genres.asOptions()
+                    CatalogueFilter.Developers -> lists.developers.asOptions()
+                    CatalogueFilter.Publishers -> lists.publishers.asOptions()
+                    CatalogueFilter.Tags -> emptyList()
+                }
+            }
+            CatalogueMode.Modern -> when (filter) {
+                CatalogueFilter.Genres -> steamGenres(language)
+                CatalogueFilter.Tags -> api.steamTags(language)
+                    .map { (name, id) -> CatalogueFilterOption(id.toString(), name) }
+                    .sortedWith(compareBy(Collator.getInstance()) { it.label })
+                CatalogueFilter.Developers -> api.steamDevelopers().asOptions()
+                CatalogueFilter.Publishers -> api.steamPublishers().asOptions()
+                CatalogueFilter.Platforms -> emptyList()
+            }
+        }
+        // Lists can repeat a name; one row each keeps the picker's keys unique.
+        return options.distinctBy { it.value }.also { filterOptionsCache[key] = it }
+    }
+
+    /**
+     * Steam genre names in the device language, filtering on the English ones: every language
+     * lists them in the same order, so the desktop pairs them by position too.
+     */
+    private suspend fun steamGenres(language: String): List<CatalogueFilterOption> = coroutineScope {
+        val english = async { api.steamGenres("en") }
+        val local = if (language == "en") english else async { api.steamGenres(language) }
+        val values = english.await()
+        val labels = local.await()
+        values.mapIndexed { index, value -> CatalogueFilterOption(value, labels.getOrNull(index) ?: value) }
+            .sortedWith(compareBy(Collator.getInstance()) { it.label })
+    }
+
+    /** The desktop asks for Steam metadata in these languages and falls back to English. */
+    private val steamMetadataLanguage: String
+        get() = language.takeIf { it in STEAM_METADATA_LANGUAGES } ?: "en"
 
     override fun gameDetails(gameId: String): Flow<GameDetails> =
         combine(
@@ -88,8 +205,9 @@ internal class NetworkCatalogueRepository @Inject constructor(
             library.games,
             friends.friends,
             unlocks(gameId),
-        ) { remote, owned, friends, unlocked ->
-            val entry = owned.firstOrNull { it.game.id == gameId }
+            updatedReviews,
+        ) { remote, owned, friends, unlocked, updated ->
+            val entry = owned.firstOrNull { it.includes(gameId) }
             GameDetails(
                 game = remote.game,
                 inLibrary = entry != null,
@@ -104,8 +222,9 @@ internal class NetworkCatalogueRepository @Inject constructor(
                 reviewSummary = ReviewSummary(
                     average = remote.stats?.rating,
                     count = remote.stats?.reviewCount ?: remote.reviewCount,
+                    distribution = remote.stats?.scoreCounts.orEmpty(),
                 ),
-                reviews = remote.reviews,
+                reviews = remote.reviews.map { updated[it.id] ?: it },
                 similar = remote.similar,
             )
         }
@@ -114,14 +233,105 @@ internal class NetworkCatalogueRepository @Inject constructor(
         val (shop, objectId) = split(gameId)
         val summary = detailsCache[gameId]?.game?.let { GameSummary(it.id, it.title, it.coverUrl) }
         // The API rejects pages smaller than five.
-        val size = take.coerceAtLeast(5)
+        val size = take.coerceAtLeast(MIN_PAGE_SIZE)
+        val me = account.current()?.id
         val page = api.reviews(shop, objectId, sort.apiValue, take = size, skip = skip)
         val next = skip + page.reviews.size
         return ReviewPage(
-            reviews = page.reviews.filterNot { it.isBlocked }.map { it.toModel(summary) },
+            reviews = page.reviews.filterNot { it.isBlocked }.map { it.toModel(summary, me) }.also(::remember),
             totalCount = page.totalCount,
             nextSkip = next.takeIf { page.reviews.size >= size && it < page.totalCount },
         )
+    }
+
+    override suspend fun review(gameId: String, reviewId: String): Review {
+        latest(reviewId)?.let { return it }
+        // Not loaded this session, e.g. the app was restored on the thread: look among the most voted.
+        val (shop, objectId) = split(gameId)
+        val summary = detailsCache[gameId]?.game?.let { GameSummary(it.id, it.title, it.coverUrl) }
+        val me = account.current()?.id
+        val page = api.reviews(shop, objectId, ReviewSort.MostVoted.apiValue, take = MAX_PAGE_SIZE)
+        val found = page.reviews.firstOrNull { it.id == reviewId && !it.isBlocked }
+            ?: throw NotFoundException("Unknown review $reviewId")
+        return found.toModel(summary, me).also { remember(listOf(it)) }
+    }
+
+    override fun rememberReviews(reviews: List<Review>) = remember(reviews)
+
+    override suspend fun replyPage(gameId: String, reviewId: String, skip: Int, take: Int): ReplyPage {
+        val (shop, objectId) = split(gameId)
+        val size = take.coerceIn(MIN_PAGE_SIZE, MAX_PAGE_SIZE)
+        val me = account.current()?.id
+        val page = try {
+            api.reviewAnswers(shop, objectId, reviewId, take = size, skip = skip)
+        } catch (error: HttpException) {
+            if (error.code() == 404) throw NotFoundException("Unknown review $reviewId") else throw error
+        }
+        val next = skip + page.answers.size
+        return ReplyPage(
+            replies = page.answers.filterNot { it.isBlocked }.map { it.toModel(me) },
+            totalCount = page.totalCount,
+            nextSkip = next.takeIf { page.answers.size >= size && it < page.totalCount },
+        )
+    }
+
+    override suspend fun voteReview(gameId: String, reviewId: String, vote: Vote): Boolean {
+        val (shop, objectId) = split(gameId)
+        val before = latest(reviewId) ?: return false
+        val cast = before.withTally(before.tally.toggle(vote))
+        publish(cast)
+        val counts = attempt { api.voteReview(shop, objectId, reviewId, vote.apiValue) }
+        if (counts == null) {
+            publish(before)
+            return false
+        }
+        publish(cast.copy(upvotes = counts.upvotes, downvotes = counts.downvotes))
+        return true
+    }
+
+    override suspend fun voteReply(gameId: String, reviewId: String, reply: ReviewReply, vote: Vote): ReviewReply? {
+        val (shop, objectId) = split(gameId)
+        val cast = reply.withTally(reply.tally.toggle(vote))
+        val counts = attempt { api.voteReviewAnswer(shop, objectId, reviewId, reply.id, vote.apiValue) } ?: return null
+        return cast.copy(upvotes = counts.upvotes, downvotes = counts.downvotes)
+    }
+
+    override suspend fun postReply(gameId: String, reviewId: String, text: String): ReviewReply? {
+        val (shop, objectId) = split(gameId)
+        val body = text.trim().takeIf { it.isNotEmpty() } ?: return null
+        val posted = attempt {
+            api.postReviewAnswer(shop, objectId, reviewId, CreateReviewAnswerRequestDto(reviewHtml(body)))
+        } ?: return null
+        changeReplyCount(reviewId, by = 1)
+        // Yours by definition, so it reads as you wrote it.
+        return posted.toModel(meId = posted.user.id)
+    }
+
+    override suspend fun deleteReply(gameId: String, reviewId: String, replyId: String): Boolean {
+        val (shop, objectId) = split(gameId)
+        attempt { api.deleteReviewAnswer(shop, objectId, reviewId, replyId) } ?: return false
+        changeReplyCount(reviewId, by = -1)
+        return true
+    }
+
+    private fun latest(reviewId: String): Review? = updatedReviews.value[reviewId] ?: knownReviews[reviewId]
+
+    private fun publish(review: Review) {
+        updatedReviews.update { it + (review.id to review) }
+    }
+
+    private fun changeReplyCount(reviewId: String, by: Int) {
+        val review = latest(reviewId) ?: return
+        publish(review.copy(replyCount = (review.replyCount + by).coerceAtLeast(0)))
+    }
+
+    /** Keeps fetched reviews for threads; a fresh copy also replaces any older changed one. */
+    private fun remember(reviews: List<Review>) {
+        reviews.forEach { knownReviews[it.id] = it }
+        updatedReviews.update { current ->
+            val fresher = reviews.filter { it.id in current }
+            if (fresher.isEmpty()) current else current + fresher.associateBy { it.id }
+        }
     }
 
     override suspend fun submitReview(gameId: String, score: Int, text: String): Boolean {
@@ -135,41 +345,112 @@ internal class NetworkCatalogueRepository @Inject constructor(
     private suspend fun remoteDetails(gameId: String): RemoteDetails {
         detailsCache[gameId]?.let { return it }
         val (shop, objectId) = split(gameId)
+        val stale = AtomicBoolean(false)
+
+        /** One request of the page; offline, the copy saved on the last visit stands in. */
+        suspend fun <T> part(name: String, serializer: KSerializer<T>, request: suspend () -> T): T =
+            offline.fetch(Shelf.Browse, "game/$shop/$objectId/$name", serializer, onFallback = { stale.set(true) }, request)
+
         return coroutineScope {
-            val assets = async { attempt { api.assets(shop, objectId) } }
+            val assets = async { attemptResult { part("assets", ShopAssetsDto.serializer().nullable) { api.assets(shop, objectId) } } }
             val store = async {
-                if (shop != "steam") return@async null
-                attempt { steam.appDetails(objectId, steamLanguage())[objectId]?.data }
+                if (shop != "steam") return@async Result.success(null)
+                val steamLocale = steamLanguage()
+                attemptResult {
+                    part("steam-$steamLocale", SteamAppDetailsDto.serializer().nullable) {
+                        steam.appDetails(objectId, steamLocale)[objectId]?.data
+                    }
+                }
             }
-            val stats = async { attempt { api.stats(shop, objectId).toModel() } }
-            val hltb = async { attempt { api.howLongToBeat(shop, objectId).orEmpty().map { it.toModel() } }.orEmpty() }
+            // Classics have no Steam page: LaunchBox's shop details carry their text and screenshots.
+            val classic = async {
+                if (shop != LibraryGame.CLASSICS_SHOP) return@async Result.success(null)
+                val locale = Locale.getDefault().toLanguageTag()
+                attemptResult {
+                    part("shop-details-$locale", ShopDetailsDto.serializer().nullable) {
+                        api.shopDetails(shop, objectId, locale)
+                    }
+                }
+            }
+            // Epic games read the Epic store page Hydra keeps, as the desktop does when Epic can't be reached.
+            val epic = async {
+                if (shop != LibraryGame.EPIC_SHOP) return@async Result.success(null)
+                val locale = Locale.getDefault().toLanguageTag()
+                attemptResult {
+                    part("epic-details-$locale", EpicShopDetailsDto.serializer().nullable) {
+                        api.epicShopDetails(objectId, locale)
+                    }
+                }
+            }
+            val stats = async { attempt { part("stats", GameStatsDto.serializer()) { api.stats(shop, objectId) }.toModel() } }
+            val hltb = async {
+                attempt {
+                    part("hltb", ListSerializer(HowLongToBeatDto.serializer()).nullable) { api.howLongToBeat(shop, objectId) }
+                        .orEmpty()
+                        .map { it.toModel() }
+                }.orEmpty()
+            }
             val achievements = async {
-                attempt { api.achievements(shop, objectId, language) }.orEmpty()
+                attempt {
+                    part("achievements-$language", ListSerializer(AchievementDto.serializer())) {
+                        api.achievements(shop, objectId, language)
+                    }
+                }.orEmpty()
             }
-            val reviews = async { attempt { api.reviews(shop, objectId, ReviewSort.MostVoted.apiValue) } }
+            val reviews = async {
+                attempt {
+                    part("reviews", ReviewsResponseDto.serializer()) { api.reviews(shop, objectId, ReviewSort.MostVoted.apiValue) }
+                }
+            }
+            val me = async { account.current()?.id }
             val similar = async {
-                attempt { api.similar(shop, objectId).filter { it.objectId != objectId }.map { it.toGame() } }
-                    .orEmpty()
+                attempt {
+                    part("similar", ListSerializer(ShopAssetsDto.serializer())) { api.similar(shop, objectId) }
+                        .filter { it.objectId != objectId }
+                        .map { it.toGame() }
+                }.orEmpty()
             }
 
-            val assetsDto = assets.await()
-            val storeDto = store.await()
-            if (assetsDto == null && storeDto == null) throw NotFoundException("Unknown game $gameId")
-            val game = detailedGame(shop, objectId, assetsDto, storeDto)
+            val assetsResult = assets.await()
+            val storeResult = store.await()
+            val classicResult = classic.await()
+            val epicResult = epic.await()
+            val assetsDto = assetsResult.getOrNull()
+            val storeDto = storeResult.getOrNull()
+            val classicDto = classicResult.getOrNull()
+            val epicDto = epicResult.getOrNull()
+            if (assetsDto == null && storeDto == null && classicDto == null && epicDto == null) {
+                // Offline, or the API failing, isn't "no such game": the page offers a retry instead.
+                listOfNotNull(
+                    assetsResult.exceptionOrNull(),
+                    storeResult.exceptionOrNull(),
+                    classicResult.exceptionOrNull(),
+                    epicResult.exceptionOrNull(),
+                )
+                    .firstOrNull { !it.isNotFound() }
+                    ?.let { throw it }
+                throw NotFoundException("Unknown game $gameId")
+            }
+            val game = detailedGame(shop, objectId, assetsDto, storeDto, classicDto, epicDto)
             val summary = GameSummary(game.id, game.title, game.coverUrl)
             val reviewPage = reviews.await()
             RemoteDetails(
                 game = game,
-                media = storeDto?.toMedia().orEmpty().ifEmpty {
+                media = (storeDto?.toMedia() ?: classicDto?.toMedia() ?: epicDto?.toMedia()).orEmpty().ifEmpty {
                     listOfNotNull(game.heroUrl).map { GameMedia(GameMedia.Type.Screenshot, it, it, game.title) }
                 },
                 stats = stats.await(),
                 howLongToBeat = hltb.await(),
                 achievements = achievements.await().map { it.toModel() },
-                reviews = reviewPage?.reviews.orEmpty().filterNot { it.isBlocked }.map { it.toModel(summary) },
+                reviews = reviewPage?.reviews.orEmpty().filterNot { it.isBlocked }
+                    .map { it.toModel(summary, me.await()) }
+                    .also(::remember),
                 reviewCount = reviewPage?.totalCount ?: 0,
                 similar = similar.await(),
-            ).also { detailsCache[gameId] = it }
+            ).also {
+                // A page pieced together from saved copies is fetched again on the next visit.
+                if (!stale.get()) detailsCache[gameId] = it
+            }
         }
     }
 
@@ -178,12 +459,16 @@ internal class NetworkCatalogueRepository @Inject constructor(
         emit(emptyMap())
         val me = account.current() ?: return@flow
         val (shop, objectId) = split(gameId)
-        val unlocked = attempt { api.unlockedAchievements(me.id, shop, objectId, language) } ?: return@flow
+        val unlocked = attempt {
+            offline.fetch(Shelf.Browse, "game/$shop/$objectId/unlocks-${me.id}-$language", UNLOCKS) {
+                api.unlockedAchievements(me.id, shop, objectId, language)
+            }
+        } ?: return@flow
         emit(unlocked.associate { it.name to (it.unlockTime ?: 0L) })
     }
 
     private fun Flow<List<Game>>.withOwnership(): Flow<List<CatalogueEntry>> =
-        combine(library.games.map { owned -> owned.map { it.game.id }.toSet() }) { games, owned ->
+        combine(library.games.map { owned -> owned.flatMapTo(HashSet()) { it.memberIds } }) { games, owned ->
             games.map { CatalogueEntry(it, it.id in owned) }
         }
 
@@ -195,12 +480,34 @@ internal class NetworkCatalogueRepository @Inject constructor(
     }
 }
 
+/** The API's page size limits for search, reviews and replies. */
+private const val MIN_PAGE_SIZE = 5
+private const val MAX_PAGE_SIZE = 100
+
+private val GAMES = ListSerializer(ShopAssetsDto.serializer())
+private val UNLOCKS = ListSerializer(UnlockedAchievementDto.serializer())
+
 private val CatalogueCategory.apiPath: String
     get() = when (this) {
         CatalogueCategory.HotNow -> "hot"
         CatalogueCategory.TopOfTheWeek -> "weekly"
         CatalogueCategory.GamesToBeat -> "achievements"
     }
+
+private val STEAM_METADATA_LANGUAGES = setOf("en", "es", "pt", "ru", "fr")
+
+/** Names as filter options. A few Steam names come HTML-escaped ("Alice &amp; Smith"); the desktop unescapes them for display. */
+private fun List<String>.asOptions(): List<CatalogueFilterOption> =
+    map { CatalogueFilterOption(it, it.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")) }
+
+private fun JsonElement.toPlatformOption(): CatalogueFilterOption? = when (this) {
+    is JsonObject -> {
+        val key = this["key"]?.jsonPrimitive?.contentOrNull
+        key?.let { CatalogueFilterOption(it, this["name"]?.jsonPrimitive?.contentOrNull ?: it) }
+    }
+    is JsonPrimitive -> contentOrNull?.let { CatalogueFilterOption(it, it) }
+    else -> null
+}
 
 internal fun Throwable.isNotFound(): Boolean =
     this is NotFoundException || (this is HttpException && code() in setOf(400, 404))

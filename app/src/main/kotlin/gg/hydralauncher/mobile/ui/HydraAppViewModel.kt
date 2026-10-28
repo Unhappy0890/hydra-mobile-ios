@@ -3,14 +3,21 @@ package gg.hydralauncher.mobile.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import gg.hydralauncher.mobile.core.data.repository.ChatRepository
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
+import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.OnboardingRepository
+import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.model.FriendRequest
 import javax.inject.Inject
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** What the app shows at the top level. The system splash stays up while [Loading]. */
 enum class LaunchState { Loading, Onboarding, Main }
@@ -18,15 +25,40 @@ enum class LaunchState { Loading, Onboarding, Main }
 @HiltViewModel
 class HydraAppViewModel @Inject constructor(
     friendsRepository: FriendsRepository,
-    onboardingRepository: OnboardingRepository,
+    sessionRepository: SessionRepository,
+    private val onboardingRepository: OnboardingRepository,
+    networkMonitor: NetworkMonitor,
+    private val chatRepository: ChatRepository,
 ) : ViewModel() {
-    /** Received requests drive the Friends tab badge. */
-    val pendingFriendRequests: StateFlow<Int> = friendsRepository.requests
-        .map { requests -> requests.count { it.direction == FriendRequest.Direction.Received } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    /** Received requests and unread messages drive the Friends tab badge. */
+    val friendsBadge: StateFlow<Int> = combine(friendsRepository.requests, chatRepository.totalUnread) { requests, unread ->
+        requests.count { it.direction == FriendRequest.Direction.Received } + unread
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    /** Messages arrive live only while Hydra is on screen. */
+    fun setForeground(foreground: Boolean) = chatRepository.setForeground(foreground)
 
     /** Onboarding (with the first-entrance splash) until it's finished once, then Main. */
     val launchState: StateFlow<LaunchState> = onboardingRepository.completed
         .map { completed -> if (completed) LaunchState.Main else LaunchState.Onboarding }
         .stateIn(viewModelScope, SharingStarted.Eagerly, LaunchState.Loading)
+
+    /** Drives the offline banner; a blip while switching networks doesn't show it. */
+    @OptIn(FlowPreview::class)
+    val offline: StateFlow<Boolean> = networkMonitor.isOnline
+        .map { !it }
+        .debounce { offline -> if (offline) OFFLINE_GRACE_MILLIS else 0L }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Guests get sign-in prompts in place of account-only screens and actions. */
+    val signedIn: StateFlow<Boolean> = sessionRepository.signedIn
+
+    /** Signing in lives in onboarding, which a guest skipped. */
+    fun signIn() {
+        viewModelScope.launch { onboardingRepository.reset() }
+    }
+
+    private companion object {
+        const val OFFLINE_GRACE_MILLIS = 1_500L
+    }
 }

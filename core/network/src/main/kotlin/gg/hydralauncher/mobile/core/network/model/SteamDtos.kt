@@ -2,6 +2,7 @@ package gg.hydralauncher.mobile.core.network.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /** Steam store `appdetails` (anonymous), the desktop's source for Steam game details. */
 @Serializable
@@ -22,6 +23,11 @@ data class SteamAppDetailsDto(
     val screenshots: List<SteamScreenshotDto> = emptyList(),
     val movies: List<SteamMovieDto> = emptyList(),
     @SerialName("release_date") val releaseDate: SteamReleaseDateDto? = null,
+    /**
+     * Age ratings keyed by board ("pegi", "esrb", "usk"…), each `{rating, descriptors}`.
+     * Kept raw so an unexpected shape drops the ratings, not the whole details payload.
+     */
+    val ratings: JsonElement? = null,
 )
 
 @Serializable

@@ -20,6 +20,8 @@ data class Friend(
     val user: UserSummary,
     val presence: Presence,
     val currentGame: CurrentGame?,
+    /** Profile banner shown behind the friend row; Hydra Cloud only. */
+    val bannerUrl: String? = null,
 )
 
 data class FriendRequest(
@@ -41,6 +43,13 @@ data class ProfileStats(
     val games: Int,
     val playtimeHours: Int,
     val friends: Int,
+    /** "Top 3%" rank for playtime; null when the API didn't rank it. */
+    val playtimeTopPercent: Double? = null,
+    /** Achievements and Hydra points are only shared by Hydra Cloud subscribers; null otherwise. */
+    val achievementsUnlocked: Int? = null,
+    val points: Long? = null,
+    val pointsTopPercent: Double? = null,
+    val karma: Int? = null,
 )
 
 data class RecentGame(
@@ -62,6 +71,32 @@ data class Souvenir(
     val likes: Int,
     val capturedAt: Long,
     val unlockedAt: Long,
+    val likedByMe: Boolean = false,
+    val isRare: Boolean = false,
+    /** The achievement that completed the game. */
+    val isPlatinum: Boolean = false,
+    /** Achievements unlocked in the same moment, besides the main one. */
+    val otherAchievements: Int = 0,
+)
+
+/** Server-side souvenir orders, as on desktop. */
+enum class SouvenirSort { Recent, Oldest, Rarest }
+
+data class SouvenirPage(
+    val souvenirs: List<Souvenir>,
+    val total: Int,
+    /** Where the next page starts; null at the end. */
+    val nextSkip: Int?,
+)
+
+data class Badge(
+    val name: String,
+    val title: String,
+    val description: String,
+    /** PNG, WebP or animated GIF on the Hydra CDN. */
+    val imageUrl: String,
+    /** 0 when the API didn't say. */
+    val unlockedAt: Long,
 )
 
 data class UserProfile(
@@ -79,7 +114,37 @@ data class UserProfile(
     val bio: String = "",
     /** The owner hides library, reviews and souvenirs from this viewer. */
     val isPrivate: Boolean = false,
+    /** Newest first. Shown even on private profiles. */
+    val badges: List<Badge> = emptyList(),
+    /** A few of their friends, as the profile shares them; [ProfileStats.friends] counts them all. */
+    val friends: List<Friend> = emptyList(),
+    /** All souvenirs, of which [souvenirs] is the first page. */
+    val souvenirsTotal: Int = souvenirs.size,
 )
+
+/** Profile library orders, as on desktop. Achievements needs the owner's Hydra Cloud. */
+enum class ProfileLibrarySort { PlayedRecently, Playtime, Achievements }
+
+/** The desktop's platform filter: everything, PC games (Steam and Epic) or classics. */
+enum class ProfileLibraryPlatform { All, Pc, Classics }
+
+data class ProfileLibraryPage(
+    val games: List<LibraryGame>,
+    /** Pinned games, in pin order; the same with every page. */
+    val pinned: List<LibraryGame>,
+    /** All games matching the filter, when the API says. */
+    val total: Int?,
+    val nextSkip: Int?,
+)
+
+data class FriendPage(
+    val friends: List<Friend>,
+    val total: Int,
+    val nextSkip: Int?,
+)
+
+/** Why a profile or souvenir is reported, as on desktop. */
+enum class ReportReason { Hate, SexualContent, Violence, Spam, Other }
 
 data class CloudSubscription(
     val renewsAt: Long,

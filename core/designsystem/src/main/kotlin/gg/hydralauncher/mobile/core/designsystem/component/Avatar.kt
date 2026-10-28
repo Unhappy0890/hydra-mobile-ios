@@ -1,11 +1,5 @@
 package gg.hydralauncher.mobile.core.designsystem.component
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -22,19 +16,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
@@ -48,7 +40,7 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 
 /**
  * Hydra avatar: square with 4dp corners (desktop components/avatar), never a circle.
- * Falls back to a monogram tile when there's no image.
+ * Falls back to a monogram tile when there's no image, or it can't load (e.g. offline).
  */
 @Composable
 fun Avatar(
@@ -62,6 +54,7 @@ fun Avatar(
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     val tile = if (dimmed) background.desaturated() else background
+    var failed by remember(imageUrl) { mutableStateOf(false) }
     Box(
         modifier = modifier
             .size(size)
@@ -71,13 +64,14 @@ fun Avatar(
             .border(1.dp, HydraColors.Border, shape),
         contentAlignment = Alignment.Center,
     ) {
-        if (imageUrl != null) {
+        if (imageUrl != null && !failed) {
             AsyncImage(
                 model = imageUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
                 colorFilter = if (dimmed) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null,
+                onError = { failed = true },
             )
         } else {
             Text(
@@ -132,56 +126,6 @@ fun WithPresence(
             )
         }
     }
-}
-
-private val CloudSweep = listOf(
-    HydraColors.CloudEnd,
-    HydraColors.CloudStart,
-    HydraColors.CloudBorder,
-    HydraColors.CloudHighlight,
-    HydraColors.CloudBorder,
-    HydraColors.CloudStart,
-    HydraColors.CloudEnd,
-)
-
-/**
- * Hydra Cloud frame: a rotating sweep gradient with a sweeping highlight.
- * Static when the system "remove animations" setting is on.
- */
-@Composable
-fun CloudRing(
-    modifier: Modifier = Modifier,
-    cornerRadius: Dp = 7.dp,
-    ringWidth: Dp = 2.dp,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    val shape = RoundedCornerShape(cornerRadius)
-    val animate = rememberAnimationsEnabled()
-    // Read in the draw phase only, so the rotation never recomposes.
-    val rotation = rememberInfiniteTransition(label = "cloud-ring").animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(3200, easing = LinearEasing), RepeatMode.Restart),
-        label = "cloud-ring-rotation",
-    )
-    Box(
-        modifier = modifier
-            .shadow(10.dp, shape, ambientColor = HydraColors.CloudBorder, spotColor = HydraColors.CloudBorder)
-            .clip(shape)
-            .drawBehind {
-                val extent = size.maxDimension
-                rotate(if (animate) rotation.value else 0f) {
-                    drawRect(
-                        brush = Brush.sweepGradient(CloudSweep, center = center),
-                        topLeft = Offset(-extent, -extent),
-                        size = Size(size.width + 2 * extent, size.height + 2 * extent),
-                    )
-                }
-            }
-            .padding(ringWidth),
-        contentAlignment = Alignment.Center,
-        content = content,
-    )
 }
 
 /** "Cloud" subscriber pill with the Hydra mark. Only shown on your own profile/settings. */

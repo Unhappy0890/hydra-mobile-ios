@@ -1,59 +1,74 @@
 package gg.hydralauncher.mobile.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraTheme
+import gg.hydralauncher.mobile.core.ui.AccountAccess
+import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
+import gg.hydralauncher.mobile.core.ui.LocalSharedTransitionScope
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
-import gg.hydralauncher.mobile.feature.friends.navigation.friendsScreen
+import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
+import gg.hydralauncher.mobile.feature.friends.navigation.FriendsTab
+import gg.hydralauncher.mobile.feature.friends.navigation.conversationScreen
+import gg.hydralauncher.mobile.feature.friends.navigation.navigateToConversation
 import gg.hydralauncher.mobile.feature.game.navigation.gameScreen
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToAchievements
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToGame
+import gg.hydralauncher.mobile.feature.game.navigation.navigateToReviewThread
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToReviews
-import gg.hydralauncher.mobile.feature.home.navigation.HomeRoute
-import gg.hydralauncher.mobile.feature.home.navigation.homeScreen
-import gg.hydralauncher.mobile.feature.library.navigation.libraryScreen
+import gg.hydralauncher.mobile.feature.home.navigation.HomeTab
+import gg.hydralauncher.mobile.feature.library.navigation.LibraryTab
 import gg.hydralauncher.mobile.feature.onboarding.OnboardingRoute
-import gg.hydralauncher.mobile.feature.profile.navigation.navigateToMyProfile
 import gg.hydralauncher.mobile.feature.profile.navigation.navigateToProfile
 import gg.hydralauncher.mobile.feature.profile.navigation.profileScreen
-import gg.hydralauncher.mobile.feature.search.navigation.SearchRoute
 import gg.hydralauncher.mobile.feature.search.navigation.navigateToSearch
 import gg.hydralauncher.mobile.feature.search.navigation.searchScreen
-import gg.hydralauncher.mobile.feature.settings.navigation.settingsScreen
+import gg.hydralauncher.mobile.feature.settings.navigation.SettingsTab
 
 @Composable
 fun HydraApp(viewModel: HydraAppViewModel = hiltViewModel()) {
@@ -74,115 +89,159 @@ fun HydraApp(viewModel: HydraAppViewModel = hiltViewModel()) {
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun HydraMainContent(viewModel: HydraAppViewModel) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
-    val friendRequests by viewModel.pendingFriendRequests.collectAsStateWithLifecycle()
+    val friendsBadge by viewModel.friendsBadge.collectAsStateWithLifecycle()
+    val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
+    val offline by viewModel.offline.collectAsStateWithLifecycle()
+    val account = remember(signedIn) { AccountAccess(signedIn, viewModel::signIn) }
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val destination = backStackEntry?.destination
+    // No entry before the first frame; the start destination is the tab shell.
+    val onTabs = backStackEntry?.destination?.hasRoute(TabsRoute::class) ?: true
 
-    // Detail screens keep the tab they were opened from highlighted.
+    // The tab shell's selection. Detail screens sit above the shell, so they never change it.
     var currentTab by rememberSaveable { mutableStateOf(TopLevelDestination.Home) }
-    LaunchedEffect(destination) {
-        TopLevelDestination.entries
-            .firstOrNull { destination.isOn(it) }
-            ?.let { currentTab = it }
+
+    // Snackbars rest on the bottom bar on tabs, and on the system navigation bar on detail screens.
+    var barHeightPx by remember { mutableIntStateOf(0) }
+    val barHeight = with(LocalDensity.current) { barHeightPx.toDp() }
+    val navigationBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomInset by animateDpAsState(if (onTabs) barHeight else navigationBarHeight, label = "bottomInset")
+    // Snackbars stack on the offline banner while it shows.
+    var bannerHeightPx by remember { mutableIntStateOf(0) }
+    val bannerHeight = with(LocalDensity.current) { bannerHeightPx.toDp() }
+
+    LifecycleStartEffect(viewModel) {
+        viewModel.setForeground(true)
+        onStopOrDispose { viewModel.setForeground(false) }
     }
-    val showNavigationBar = destination?.hasRoute(SearchRoute::class) != true
 
     Scaffold(
         containerColor = HydraColors.Background,
         contentWindowInsets = WindowInsets(0.dp),
         snackbarHost = {
-            SnackbarHost(snackbarHostState) { data ->
+            SnackbarHost(snackbarHostState, Modifier.padding(bottom = bottomInset + bannerHeight)) { data ->
+                // Hydra black card, 4px radius, hairline border, white text and action.
+                // The snackbarData overload pads outside its modifier, which would push the border to the screen edge.
                 Snackbar(
-                    snackbarData = data,
-                    containerColor = HydraColors.Muted,
-                    contentColor = HydraColors.Background,
-                    actionColor = HydraColors.BrandBlue,
-                )
-            }
-        },
-        bottomBar = {
-            if (showNavigationBar) {
-                HydraNavigationBar(
-                    current = currentTab,
-                    friendRequests = friendRequests,
-                    onSelect = { tab ->
-                        currentTab = tab
-                        navController.navigateToTab(tab)
+                    modifier = Modifier
+                        .padding(12.dp)
+                        .border(1.dp, HydraColors.BorderStrong, ToastShape),
+                    action = data.visuals.actionLabel?.let { label ->
+                        {
+                            TextButton(
+                                onClick = data::performAction,
+                                colors = ButtonDefaults.textButtonColors(contentColor = HydraColors.Muted),
+                            ) { Text(label) }
+                        }
                     },
-                )
+                    shape = ToastShape,
+                    containerColor = HydraColors.Background,
+                    contentColor = HydraColors.Muted,
+                ) { Text(data.visuals.message) }
             }
         },
     ) { padding ->
-        CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
-            NavHost(
-                navController = navController,
-                startDestination = HomeRoute,
-                modifier = Modifier
-                    .padding(padding)
-                    .consumeWindowInsets(padding),
+        // Avatars fly between destinations inside this layout.
+        SharedTransitionLayout {
+            CompositionLocalProvider(
+                LocalSnackbarHostState provides snackbarHostState,
+                LocalAccountAccess provides account,
+                LocalSharedTransitionScope provides this,
             ) {
-                homeScreen(
-                    onSearchClick = navController::navigateToSearch,
-                    onGameClick = navController::navigateToGame,
-                    onProfileClick = navController::navigateToProfile,
-                    onMyProfileClick = navController::navigateToMyProfile,
-                    onSeeLibraryClick = {
-                        currentTab = TopLevelDestination.Library
-                        navController.navigateToTab(TopLevelDestination.Library)
-                    },
-                    onSeeFriendsClick = {
-                        currentTab = TopLevelDestination.Friends
-                        navController.navigateToTab(TopLevelDestination.Friends)
-                    },
-                )
-                libraryScreen(
-                    onGameClick = navController::navigateToGame,
-                    onMyProfileClick = navController::navigateToMyProfile,
-                )
-                friendsScreen(
-                    onProfileClick = navController::navigateToProfile,
-                    onMyProfileClick = navController::navigateToMyProfile,
-                    onGameClick = navController::navigateToGame,
-                )
-                settingsScreen(
-                    onMyProfileClick = navController::navigateToMyProfile,
-                )
-                searchScreen(
-                    onBack = navController::popBackStack,
-                    onGameClick = navController::navigateToGame,
-                )
-                gameScreen(
-                    onBack = navController::popBackStack,
-                    onProfileClick = navController::navigateToProfile,
-                    onGameClick = navController::navigateToGame,
-                    onAchievementsClick = navController::navigateToAchievements,
-                    onReviewsClick = navController::navigateToReviews,
-                )
-                profileScreen(
-                    onBack = navController::popBackStack,
-                    onGameClick = navController::navigateToGame,
-                    onFriendsClick = {
-                        currentTab = TopLevelDestination.Friends
-                        navController.navigateToTab(TopLevelDestination.Friends)
-                    },
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .consumeWindowInsets(padding),
+                ) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = TabsRoute,
+                        enterTransition = NavMotion.enter,
+                        exitTransition = NavMotion.exit,
+                        popEnterTransition = NavMotion.popEnter,
+                        popExitTransition = NavMotion.popExit,
+                        predictivePopEnterTransition = NavMotion.predictivePopEnter,
+                        predictivePopExitTransition = NavMotion.predictivePopExit,
+                    ) {
+                        composable<TabsRoute> {
+                            ProvideNavTransition {
+                                HydraTabsShell(
+                                    currentTab = currentTab,
+                                    friendsBadge = friendsBadge,
+                                    onSelectTab = { currentTab = it },
+                                    onBarHeightChange = { barHeightPx = it },
+                                ) { tab ->
+                                    when (tab) {
+                                        TopLevelDestination.Home -> HomeTab(
+                                            onSearchClick = navController::navigateToSearch,
+                                            onGameClick = navController::navigateToGame,
+                                            onProfileClick = navController::navigateToProfile,
+                                            onMyProfileClick = navController::navigateToProfile,
+                                            onSeeLibraryClick = { currentTab = TopLevelDestination.Library },
+                                            onSeeFriendsClick = { currentTab = TopLevelDestination.Friends },
+                                        )
+                                        TopLevelDestination.Library -> LibraryTab(
+                                            onGameClick = navController::navigateToGame,
+                                            onMyProfileClick = navController::navigateToProfile,
+                                        )
+                                        TopLevelDestination.Friends -> FriendsTab(
+                                            onProfileClick = navController::navigateToProfile,
+                                            onMyProfileClick = navController::navigateToProfile,
+                                            onGameClick = navController::navigateToGame,
+                                            onMessageClick = navController::navigateToConversation,
+                                        )
+                                        TopLevelDestination.Settings -> SettingsTab(
+                                            onMyProfileClick = navController::navigateToProfile,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        searchScreen(
+                            onBack = navController::popBackStack,
+                            onGameClick = navController::navigateToGame,
+                        )
+                        gameScreen(
+                            onBack = navController::popBackStack,
+                            onProfileClick = navController::navigateToProfile,
+                            onGameClick = navController::navigateToGame,
+                            onAchievementsClick = navController::navigateToAchievements,
+                            onReviewsClick = navController::navigateToReviews,
+                            onReviewClick = navController::navigateToReviewThread,
+                        )
+                        profileScreen(
+                            onBack = navController::popBackStack,
+                            onGameClick = navController::navigateToGame,
+                            onFriendsClick = {
+                                // Drop the detail screens and land on the Friends section.
+                                currentTab = TopLevelDestination.Friends
+                                navController.popBackStack<TabsRoute>(inclusive = false)
+                            },
+                            onProfileClick = navController::navigateToProfile,
+                            onReviewClick = navController::navigateToReviewThread,
+                            onMessageClick = navController::navigateToConversation,
+                        )
+                        conversationScreen(
+                            onBack = navController::popBackStack,
+                            onProfileClick = navController::navigateToProfile,
+                        )
+                    }
+                    OfflineBanner(
+                        visible = offline,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = bottomInset)
+                            .onSizeChanged { bannerHeightPx = it.height },
+                    )
+                }
             }
         }
     }
 }
 
-private fun NavDestination?.isOn(tab: TopLevelDestination): Boolean =
-    this?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
-
-/** Standard multi-back-stack tab switch: save the old tab's stack, restore the new one. */
-private fun NavHostController.navigateToTab(tab: TopLevelDestination) {
-    navigate(tab.route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
-    }
-}
+private val ToastShape = RoundedCornerShape(4.dp)

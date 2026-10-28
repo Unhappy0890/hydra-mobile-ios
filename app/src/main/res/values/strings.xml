@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Hydra</string>
+    <string name="offline_banner">You\'re offline · showing saved data</string>
 </resources>

@@ -1,6 +1,7 @@
 package gg.hydralauncher.mobile.feature.onboarding
 
 import androidx.activity.compose.BackHandler
+import java.net.URI
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -144,6 +145,7 @@ internal fun OnboardingScreen(
                 showTileLogo = { reveal() >= Intro.LANDING },
                 onTileLogoPlaced = { tileBounds = it },
                 onNext = { goTo(page + 1) },
+                signInHost = remember(signInUrl) { URI(signInUrl).host.orEmpty() },
                 onSignIn = onSignIn,
                 onContinueWithoutAccount = onContinueWithoutAccount,
             )
@@ -209,6 +211,7 @@ private fun OnboardingPage(
     showTileLogo: () -> Boolean,
     onTileLogoPlaced: (Rect) -> Unit,
     onNext: () -> Unit,
+    signInHost: String,
     onSignIn: () -> Unit,
     onContinueWithoutAccount: () -> Unit,
 ) {
@@ -278,7 +281,7 @@ private fun OnboardingPage(
                             height = 52.dp,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        SignInNote(failed = state.signInFailed)
+                        SignInNote(failed = state.signInFailed, host = signInHost)
                     }
                 }
             }
@@ -308,7 +311,7 @@ private fun StepText(title: String, body: String) {
 }
 
 @Composable
-private fun SignInNote(failed: Boolean) {
+private fun SignInNote(failed: Boolean, host: String) {
     Row(
         Modifier.fillMaxWidth().height(28.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -318,7 +321,7 @@ private fun SignInNote(failed: Boolean) {
             Text("Couldn't finish signing in. Try again.", fontSize = 12.sp, lineHeight = 16.sp, color = HydraColors.ErrorText)
         } else {
             Icon(HydraIcons.Lock, contentDescription = null, tint = HydraColors.Placeholder, modifier = Modifier.size(14.dp))
-            Text("Opens auth.hydralauncher.gg in a secure window", fontSize = 12.sp, lineHeight = 16.sp, color = HydraColors.Placeholder)
+            Text("Opens $host in a secure window", fontSize = 12.sp, lineHeight = 16.sp, color = HydraColors.Placeholder)
         }
     }
 }

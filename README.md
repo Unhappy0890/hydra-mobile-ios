@@ -2,7 +2,7 @@
 
 Native Android companion for [Hydra Launcher](https://github.com/hydralauncher/hydra): library, catalogue, profiles and friends. Kotlin + Jetpack Compose, Material 3 chrome dressed in Hydra's desktop design tokens.
 
-> MVP status: everything comes from the official Hydra API. Signed in, your library, friends, profile and settings are your real account's; signed out, they're empty and the app browses anonymously. There is no mock data; features the API can't back yet (reporting, voting, replying, profile editing, notifications) aren't in the app.
+> MVP status: everything comes from the official Hydra API. Signed in, your library, friends, profile and settings are your real account's; signed out, the app browses anonymously and account areas and actions ask you to sign in. There is no mock data; features the API can't back yet (reporting, profile editing, notifications) aren't in the app.
 
 ## Data sources
 
@@ -17,11 +17,13 @@ Native Android companion for [Hydra Launcher](https://github.com/hydralauncher/h
 | Friends, requests, blocking | `/profile/friends`, `/profile/friend-requests`, `/users/{id}/block`. Your friend code is your user id, which is case-sensitive |
 | Settings | Profile visibility via `PATCH /profile`; Hydra Cloud status from `/profile/me` |
 | Posting reviews | `POST /games/{shop}/{objectId}/reviews` (1–5 stars) |
+| Review threads: replies, voting, replying, deleting your replies | `/games/{shop}/{objectId}/reviews/{id}/answers` (oldest first, 20 a page), `PUT …/{id}/upvote` and `…/downvote` on reviews and replies, `POST …/answers`, `DELETE …/answers/{answerId}`. Replying needs an hour of playtime, as on desktop |
+| Review languages | Reviews and replies written in another language show the API's machine translation for the device language, with desktop's "Show original (translated from …)" toggle. Base languages are compared, so pt-BR reads pt reviews as written; your own always read as written |
 | Onboarding covers | Hydra API `/catalogue/hot` |
 | Your achievement unlocks | `/users/{your id}/games/achievements` (without Hydra Cloud the API only reports the current session's unlocks) |
 | Recent searches | On the device (`hydra_search` preferences) |
 
-Signed out, reads follow the desktop's logged-out behaviour: FRIENDS-only profiles look private. Achievement rarity isn't public, so the app shows Hydra achievement points instead. Test fixtures in `core/*/src/test/resources` are anonymised captures of real responses.
+Signed out, reads follow the desktop's logged-out behaviour: FRIENDS-only profiles look private. Achievement rarity isn't public, so the app shows Hydra achievement points instead. Test fixtures in `core/*/src/test/resources` are anonymised captures of real responses, except `answers.json`, which follows the API's reply format with the ids of `reviews.json`.
 
 ## Build
 
@@ -33,6 +35,8 @@ Requirements: JDK 17+ (Android Studio's bundled JBR works), Android SDK with pla
 ```
 
 Locally, `./gradlew :app:assembleRelease` signs with the debug key unless `SIGNING_STORE_FILE`, `SIGNING_STORE_PASSWORD` and `SIGNING_KEY_ALIAS` point at the release keystore.
+
+Builds use the staging API (`api-staging.hydralauncher.gg`) and sign-in page (`auth-staging.hydralauncher.gg`), because direct messages only exist on staging for now. Add `-Phydra.env=production` to build against production (`hydra-api-us-east-1.losbroxas.org`, `auth.hydralauncher.gg`). Accounts and sessions don't carry over between the two.
 
 ## QA builds
 

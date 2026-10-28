@@ -10,3 +10,12 @@ internal suspend inline fun <T> attempt(block: () -> T): T? = try {
 } catch (_: Exception) {
     null
 }
+
+/** Like [attempt], but keeps the failure for callers that need to know why. */
+internal suspend inline fun <T> attemptResult(block: () -> T): Result<T> = try {
+    Result.success(block())
+} catch (cancellation: CancellationException) {
+    throw cancellation
+} catch (error: Exception) {
+    Result.failure(error)
+}

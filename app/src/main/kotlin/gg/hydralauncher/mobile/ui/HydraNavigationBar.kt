@@ -21,23 +21,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
-import gg.hydralauncher.mobile.feature.friends.navigation.FriendsRoute
-import gg.hydralauncher.mobile.feature.home.navigation.HomeRoute
-import gg.hydralauncher.mobile.feature.library.navigation.LibraryRoute
-import gg.hydralauncher.mobile.feature.settings.navigation.SettingsRoute
 
 /** Tab order from the brief: Home, Library, Friends, Settings. Catalogue lives in Home. */
-enum class TopLevelDestination(val label: String, val icon: ImageVector, val route: Any) {
-    Home("Home", HydraIcons.Home, HomeRoute),
-    Library("Library", HydraIcons.Library, LibraryRoute),
-    Friends("Friends", HydraIcons.Friends, FriendsRoute),
-    Settings("Settings", HydraIcons.Settings, SettingsRoute),
+enum class TopLevelDestination(val label: String, val icon: ImageVector) {
+    Home("Home", HydraIcons.Home),
+    Library("Library", HydraIcons.Library),
+    Friends("Friends", HydraIcons.Friends),
+    Settings("Settings", HydraIcons.Settings),
 }
 
 @Composable
 fun HydraNavigationBar(
     current: TopLevelDestination,
-    friendRequests: Int,
+    /** Friend requests plus unread messages. */
+    friendsBadge: Int,
     onSelect: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -54,14 +51,14 @@ fun HydraNavigationBar(
                 selected = selected,
                 onClick = { onSelect(tab) },
                 icon = {
-                    if (tab == TopLevelDestination.Friends && friendRequests > 0) {
+                    if (tab == TopLevelDestination.Friends && friendsBadge > 0) {
                         BadgedBox(
                             badge = {
                                 Badge(
                                     containerColor = HydraColors.Error,
                                     contentColor = HydraColors.Muted,
-                                    modifier = Modifier.semantics { contentDescription = "$friendRequests friend requests" },
-                                ) { Text(friendRequests.toString()) }
+                                    modifier = Modifier.semantics { contentDescription = "$friendsBadge new" },
+                                ) { Text(if (friendsBadge > 99) "99+" else friendsBadge.toString()) }
                             },
                         ) { Icon(tab.icon, contentDescription = null) }
                     } else {

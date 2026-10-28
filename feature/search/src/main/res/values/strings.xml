@@ -6,20 +6,33 @@
     <string name="search_clear_all">Clear all</string>
     <string name="search_fill">Search for %1$s</string>
     <plurals name="search_results_count">
-        <item quantity="one">%d result in the catalogue</item>
-        <item quantity="other">%d results in the catalogue</item>
+        <item quantity="one">%1$s result in the catalogue</item>
+        <item quantity="other">%1$s results in the catalogue</item>
     </plurals>
+    <string name="search_load_more_failed">Couldn\'t load more results</string>
     <string name="search_no_results_title">No results found</string>
     <string name="search_no_results_message">Try another name or remove a filter.</string>
     <string name="search_empty_title">Search the catalogue</string>
     <string name="search_empty_message">Find games by name and add them to your library.</string>
+    <string name="search_mode_modern">Modern games</string>
+    <string name="search_mode_classics">Classics</string>
+    <string name="search_filter_platforms">Platforms</string>
     <string name="search_filter_genres">Genres</string>
     <string name="search_filter_tags">Tags</string>
     <string name="search_filter_developers">Developers</string>
     <string name="search_filter_publishers">Publishers</string>
+    <!-- A filter chip with picks, e.g. "Genres · 2". -->
+    <string name="search_filter_picked">%1$s · %2$d</string>
+    <string name="search_filters_clear">Clear filters</string>
+    <string name="search_filter_clear">Clear (%1$d)</string>
+    <string name="search_filter_search">Search</string>
+    <string name="search_filter_no_matches">No matches</string>
+    <string name="search_filter_error">Couldn\'t load this list</string>
+    <string name="search_filter_done">Done</string>
     <string name="search_add_to_library">Add %1$s to library</string>
     <string name="search_in_library">%1$s is in your library</string>
     <string name="search_added_to_library">Added %1$s to your library</string>
+    <string name="search_sign_in_to_add">Sign in to add games to your library</string>
     <string name="search_error_title">Search is unavailable</string>
     <string name="search_error_message">Check your connection and try again.</string>
     <string name="search_retry">Retry</string>

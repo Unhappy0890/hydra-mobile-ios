@@ -2,7 +2,6 @@
     <string name="home_title">Hydra</string>
     <string name="home_your_profile">Your profile</string>
     <string name="home_search">Search games</string>
-    <string name="home_featured">Featured</string>
     <string name="home_view_game">View game</string>
     <string name="home_recently_played">Recently played</string>
     <string name="home_see_library">See library</string>
@@ -16,6 +15,7 @@
     <string name="home_add_to_library">Add %1$s to library</string>
     <string name="home_in_library">%1$s is in your library</string>
     <string name="home_added_to_library">Added %1$s to your library</string>
+    <string name="home_sign_in_to_add">Sign in to add games to your library</string>
     <string name="home_catalogue_empty_title">Nothing here yet</string>
     <string name="home_catalogue_empty_message">Check back soon for more games.</string>
     <string name="home_catalogue_error_title">Couldn\'t load the catalogue</string>

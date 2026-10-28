@@ -1,19 +1,37 @@
 package gg.hydralauncher.mobile.core.data.network
 
+import gg.hydralauncher.mobile.core.data.local.OfflineStore
+import gg.hydralauncher.mobile.core.data.local.OfflineStore.Shelf
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.NotFoundException
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
+import gg.hydralauncher.mobile.core.model.Friend
+import gg.hydralauncher.mobile.core.model.FriendPage
 import gg.hydralauncher.mobile.core.model.FriendRequest
+import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.Presence
+import gg.hydralauncher.mobile.core.model.ProfileLibraryPage
+import gg.hydralauncher.mobile.core.model.ProfileLibraryPlatform
+import gg.hydralauncher.mobile.core.model.ProfileLibrarySort
 import gg.hydralauncher.mobile.core.model.ProfileStats
 import gg.hydralauncher.mobile.core.model.Relation
+import gg.hydralauncher.mobile.core.model.ReportReason
+import gg.hydralauncher.mobile.core.model.SouvenirPage
+import gg.hydralauncher.mobile.core.model.SouvenirSort
 import gg.hydralauncher.mobile.core.model.UserProfile
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.network.HydraApi
 import gg.hydralauncher.mobile.core.network.HydraJson
+import gg.hydralauncher.mobile.core.network.model.BadgeDto
 import gg.hydralauncher.mobile.core.network.model.MeDto
+import gg.hydralauncher.mobile.core.network.model.ReportRequestDto
 import gg.hydralauncher.mobile.core.network.model.SouvenirsResponseDto
+import gg.hydralauncher.mobile.core.network.model.UserFriendDto
+import gg.hydralauncher.mobile.core.network.model.UserLibraryDto
+import gg.hydralauncher.mobile.core.network.model.UserProfileDto
+import gg.hydralauncher.mobile.core.network.model.UserReviewsResponseDto
+import gg.hydralauncher.mobile.core.network.model.UserStatsDto
 import java.io.IOException
 import java.util.Locale
 import javax.inject.Inject
@@ -24,6 +42,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.decodeFromString
 
 /**
@@ -36,7 +57,12 @@ internal class NetworkProfileRepository @Inject constructor(
     private val account: AccountRepository,
     private val friends: FriendsRepository,
     private val session: SessionRepository,
+    private val offline: OfflineStore,
 ) : ProfileRepository {
+
+    /** The badge catalogue rarely changes, so it's fetched once per locale. */
+    @Volatile
+    private var cachedBadges: Pair<String, Map<String, BadgeDto>>? = null
 
     override val me: Flow<UserProfile> =
         combine(session.signedIn, account.me, friends.friends) { signedIn, me, friendList ->
@@ -83,8 +109,12 @@ internal class NetworkProfileRepository @Inject constructor(
     }
 
     private suspend fun fetchProfile(userId: String, self: MeDto?): UserProfile = coroutineScope {
+        /** One request of the profile; offline, the copy saved on the last visit stands in. */
+        suspend fun <T> part(name: String, serializer: KSerializer<T>, request: suspend () -> T): T =
+            offline.fetch(Shelf.Browse, "user/$userId/$name", serializer, request = request)
+
         val user = try {
-            api.user(userId)
+            part("profile", UserProfileDto.serializer()) { api.user(userId) }
         } catch (error: Throwable) {
             if (error.isNotFound()) throw NotFoundException("Unknown user $userId") else throw error
         }
@@ -94,15 +124,17 @@ internal class NetworkProfileRepository @Inject constructor(
             user.profileVisibility == "FRIENDS" -> user.relation?.status != "ACCEPTED"
             else -> false
         }
-        val stats = async { if (isPrivate) null else attempt { api.userStats(userId) } }
-        val library = async { if (isPrivate) null else attempt { api.userLibrary(userId, take = 6) } }
-        val reviews = async { if (isPrivate) null else attempt { api.userReviews(userId) } }
+        val stats = async { if (isPrivate) null else attempt { part("stats", UserStatsDto.serializer()) { api.userStats(userId) } } }
+        val reviews = async {
+            if (isPrivate) null else attempt { part("reviews", UserReviewsResponseDto.serializer()) { api.userReviews(userId) } }
+        }
         val souvenirs = async {
-            if (isPrivate) return@async null
-            attempt {
-                val body = api.userSouvenirs(userId, language = Locale.getDefault().language).string()
-                if (body.isBlank() || body == "null") null else HydraJson.decodeFromString<SouvenirsResponseDto>(body)
-            }
+            if (isPrivate) null else attempt { souvenirs(userId, SouvenirSort.Recent, skip = 0, take = ProfileRepository.SOUVENIR_PAGE_SIZE) }
+        }
+
+        // Badges show even on private profiles, like desktop.
+        val catalogue = async {
+            if (user.badges.isEmpty()) null else attempt { badgeCatalogue(Locale.getDefault().language) }
         }
 
         val currentGame = user.currentGame?.toModel()
@@ -123,15 +155,117 @@ internal class NetworkProfileRepository @Inject constructor(
                 games = statsDto?.libraryCount ?: 0,
                 playtimeHours = ((statsDto?.totalPlayTimeInSeconds?.value ?: 0L) / 3600).toInt(),
                 friends = statsDto?.friendsCount ?: user.totalFriends ?: user.friends.size,
+                playtimeTopPercent = statsDto?.totalPlayTimeInSeconds?.topPercentile,
+                achievementsUnlocked = statsDto?.unlockedAchievementSum,
+                points = statsDto?.achievementsPointsEarnedSum?.value,
+                pointsTopPercent = statsDto?.achievementsPointsEarnedSum?.topPercentile,
+                karma = user.karma,
             ),
             relation = if (self != null) Relation.Self else Relation.Unknown,
-            recentGames = (library.await()?.library ?: user.recentGames)
-                .map { it.toRecentGame(currentGame?.game?.id) },
-            reviews = reviews.await()?.reviews.orEmpty().filterNot { it.isBlocked }.map { it.toModel(null) },
-            souvenirs = souvenirs.await()?.items.orEmpty().mapNotNull { it.toModel() },
+            recentGames = user.recentGames.map { it.toRecentGame(currentGame?.game?.id) },
+            reviews = reviews.await()?.reviews.orEmpty().filterNot { it.isBlocked }.map { it.toModel(null, meId = self?.id) },
+            souvenirs = souvenirs.await()?.souvenirs.orEmpty(),
             bio = user.bio,
             isPrivate = isPrivate,
+            badges = catalogue.await()?.let(user::toBadges).orEmpty(),
+            friends = if (isPrivate) emptyList() else user.friends.map { it.toProfileFriend() },
+            souvenirsTotal = souvenirs.await()?.total ?: 0,
         )
+    }
+
+    override suspend fun libraryPage(
+        userId: String,
+        sort: ProfileLibrarySort,
+        platform: ProfileLibraryPlatform,
+        skip: Int,
+        take: Int,
+    ): ProfileLibraryPage {
+        // The API rejects pages smaller than five.
+        val size = take.coerceAtLeast(5)
+        // The desktop's shop sets for each filter.
+        val shops = when (platform) {
+            ProfileLibraryPlatform.All -> HydraApi.DEFAULT_SHOPS
+            ProfileLibraryPlatform.Pc -> listOf("steam", LibraryGame.EPIC_SHOP)
+            ProfileLibraryPlatform.Classics -> listOf(LibraryGame.CLASSICS_SHOP)
+        }
+        val request = suspend {
+            api.userLibrary(userId, take = size, skip = skip, sortBy = sort.apiValue, shops = shops)
+        }
+        // Only the first page is kept; offline, the rest of the library just doesn't load.
+        val page = if (skip == 0) {
+            offline.fetch(Shelf.Browse, "user/$userId/library-${sort.apiValue}-${platform.name}", UserLibraryDto.serializer(), request = request)
+        } else {
+            request()
+        }
+        val next = skip + page.library.size
+        val total = page.totalCount
+        return ProfileLibraryPage(
+            games = page.library.map { it.toLibraryGame() },
+            pinned = page.pinnedGames.map { it.toLibraryGame() },
+            total = total,
+            nextSkip = next.takeIf { page.library.size >= size && (total == null || it < total) },
+        )
+    }
+
+    override suspend fun souvenirPage(userId: String, sort: SouvenirSort, skip: Int, take: Int): SouvenirPage =
+        souvenirs(userId, sort, skip, take)
+
+    /** The API answers with an empty body when the viewer can't see the souvenirs. */
+    private suspend fun souvenirs(userId: String, sort: SouvenirSort, skip: Int, take: Int): SouvenirPage {
+        val language = Locale.getDefault().language
+        val request = suspend {
+            api.userSouvenirs(userId, take = take, skip = skip, sortBy = sort.apiValue, language = language).string()
+        }
+        val body = if (skip == 0) {
+            offline.fetch(Shelf.Browse, "user/$userId/souvenirs-${sort.apiValue}-$language", String.serializer(), request = request)
+        } else {
+            request()
+        }
+        val response = if (body.isBlank() || body == "null") null else HydraJson.decodeFromString<SouvenirsResponseDto>(body)
+        val items = response?.items.orEmpty()
+        val total = response?.total ?: 0
+        val next = skip + items.size
+        return SouvenirPage(
+            souvenirs = items.mapNotNull { it.toModel() },
+            total = maxOf(total, next),
+            nextSkip = next.takeIf { items.size >= take && it < total },
+        )
+    }
+
+    override suspend fun friendPage(userId: String, skip: Int, take: Int): FriendPage {
+        val size = take.coerceAtLeast(5)
+        val page = api.userFriends(userId, take = size, skip = skip)
+        val next = skip + page.friends.size
+        return FriendPage(
+            friends = page.friends.map { it.toProfileFriend() },
+            total = maxOf(page.totalFriends, next),
+            nextSkip = next.takeIf { page.friends.size >= size && it < page.totalFriends },
+        )
+    }
+
+    override suspend fun toggleSouvenirLike(ownerId: String, souvenirId: String): Boolean =
+        attempt { api.likeSouvenir(ownerId, souvenirId) } != null
+
+    override suspend fun reportUser(userId: String, reason: ReportReason, description: String): Boolean =
+        attempt { api.reportUser(userId, ReportRequestDto(reason.apiValue, description.trim())) } != null
+
+    override suspend fun reportSouvenir(ownerId: String, souvenirId: String, reason: ReportReason, description: String): Boolean =
+        attempt {
+            api.reportSouvenir(ownerId, souvenirId, ReportRequestDto(reason.apiValue, description.trim().takeIf { it.isNotEmpty() }))
+        } != null
+
+    /** Other users' friend lists don't always say who's online; no orb then, rather than a wrong one. */
+    private fun UserFriendDto.toProfileFriend(): Friend {
+        val friend = toFriend()
+        return if (isOnline == null && currentGame == null) friend.copy(presence = Presence.Unknown) else friend
+    }
+
+    private suspend fun badgeCatalogue(locale: String): Map<String, BadgeDto> {
+        cachedBadges?.let { (cachedLocale, entries) -> if (cachedLocale == locale) return entries }
+        val entries = offline.fetch(Shelf.Browse, "badges-$locale", ListSerializer(BadgeDto.serializer())) { api.badges(locale) }
+            .associateBy { it.name }
+        cachedBadges = locale to entries
+        return entries
     }
 
     private fun MeDto.toOwnProfile(friendCount: Int) = placeholder(toSummary()).copy(
@@ -157,5 +291,28 @@ internal class NetworkProfileRepository @Inject constructor(
 
     private companion object {
         val Guest = UserSummary(id = "guest", displayName = "Guest", avatarUrl = null, isCloudSubscriber = false)
+
+        val ProfileLibrarySort.apiValue: String
+            get() = when (this) {
+                ProfileLibrarySort.PlayedRecently -> "playedRecently"
+                ProfileLibrarySort.Playtime -> "playtime"
+                ProfileLibrarySort.Achievements -> "achievementCount"
+            }
+
+        val SouvenirSort.apiValue: String
+            get() = when (this) {
+                SouvenirSort.Recent -> "recent"
+                SouvenirSort.Oldest -> "oldest"
+                SouvenirSort.Rarest -> "rare"
+            }
+
+        val ReportReason.apiValue: String
+            get() = when (this) {
+                ReportReason.Hate -> "hate"
+                ReportReason.SexualContent -> "sexual_content"
+                ReportReason.Violence -> "violence"
+                ReportReason.Spam -> "spam"
+                ReportReason.Other -> "other"
+            }
     }
 }

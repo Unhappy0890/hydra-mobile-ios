@@ -2,6 +2,7 @@ package gg.hydralauncher.mobile.core.data.auth
 
 import gg.hydralauncher.mobile.core.data.di.ApplicationScope
 import gg.hydralauncher.mobile.core.data.local.AuthCallback
+import gg.hydralauncher.mobile.core.data.local.OfflineStore
 import gg.hydralauncher.mobile.core.data.repository.OnboardingRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.model.AuthSession
@@ -25,7 +26,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * The Hydra account session: tokens from the hosted sign-in page, kept sealed in [SessionStore]
- * and refreshed through `POST /auth/refresh`, the same contract as the desktop launcher.
+ * and refreshed through `POST /auth/refresh`, the same contract as the desktop launcher. Ending
+ * the session also forgets the account's offline copies.
  */
 @Singleton
 internal class SessionManager @Inject constructor(
@@ -33,6 +35,7 @@ internal class SessionManager @Inject constructor(
     private val authApi: HydraAuthApi,
     private val onboardingRepository: OnboardingRepository,
     @ApplicationScope private val scope: CoroutineScope,
+    private val offline: OfflineStore,
 ) : SessionRepository, AuthTokenSource {
 
     internal var now: () -> Long = System::currentTimeMillis
@@ -167,6 +170,7 @@ internal class SessionManager @Inject constructor(
     private fun end() {
         publish(null)
         runCatching { store.clear() }
+        offline.clear()
     }
 
     private fun AuthSession.isExpired(): Boolean = now() >= expiresAtMillis

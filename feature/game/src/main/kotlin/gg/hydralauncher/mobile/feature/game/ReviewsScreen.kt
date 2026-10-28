@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -41,15 +44,18 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
-import gg.hydralauncher.mobile.core.designsystem.component.firstItemScroll
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ReviewSort
 import gg.hydralauncher.mobile.core.model.ReviewSummary
+import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ReviewCard
 import gg.hydralauncher.mobile.core.ui.ReviewHeader
 import gg.hydralauncher.mobile.core.ui.formatRating
+import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import kotlinx.coroutines.launch
 
 /** Items before the list end at which the next page starts loading. */
@@ -59,13 +65,17 @@ private const val TABS_INDEX = 2
 @Composable
 internal fun ReviewsScreen(
     onBack: () -> Unit,
-    onProfileClick: (userId: String) -> Unit,
+    onProfileClick: (UserSummary) -> Unit,
+    onReviewClick: (gameId: String, reviewId: String) -> Unit,
     viewModel: ReviewsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
     val submittedMessage = stringResource(R.string.game_review_submitted)
+    val account = LocalAccountAccess.current
+    val promptSignIn = rememberSignInSnackbar()
+    val signInToReview = stringResource(R.string.game_sign_in_to_review)
 
     ReviewsContent(
         uiState = uiState,
@@ -75,7 +85,8 @@ internal fun ReviewsScreen(
         onLoadMore = viewModel::loadMore,
         onSortChange = viewModel::setSort,
         onProfileClick = onProfileClick,
-        onWriteReview = viewModel::openReview,
+        onReviewClick = { reviewId -> onReviewClick(viewModel.gameId, reviewId) },
+        onWriteReview = { if (account.signedIn) viewModel.openReview() else promptSignIn(signInToReview) },
         onReviewScoreChange = viewModel::setReviewScore,
         onReviewTextChange = viewModel::setReviewText,
         onSubmitReview = {
@@ -94,7 +105,8 @@ internal fun ReviewsContent(
     onRetryPage: () -> Unit,
     onLoadMore: () -> Unit,
     onSortChange: (ReviewSort) -> Unit,
-    onProfileClick: (String) -> Unit,
+    onProfileClick: (UserSummary) -> Unit,
+    onReviewClick: (reviewId: String) -> Unit,
     onWriteReview: () -> Unit,
     onReviewScoreChange: (Int) -> Unit,
     onReviewTextChange: (String) -> Unit,
@@ -111,7 +123,7 @@ internal fun ReviewsContent(
         when (uiState) {
             ReviewsUiState.Loading -> {
                 SubpageLoading()
-                GameTopBar(title = "", collapsed = false, onBack = onBack, onShare = null)
+                GameTopBar(title = "", onBack = onBack)
             }
 
             ReviewsUiState.NotFound, ReviewsUiState.Error -> {
@@ -131,12 +143,12 @@ internal fun ReviewsContent(
                         )
                     }
                 }
-                GameTopBar(title = "", collapsed = false, onBack = onBack, onShare = null)
+                GameTopBar(title = "", onBack = onBack)
             }
 
             is ReviewsUiState.Success -> {
                 val listState = rememberLazyListState()
-                val collapsed by rememberHeroCollapsed(listState)
+                val bar = rememberHeroBarState(listState, GameTopBarHeight)
                 val feed = uiState.feed
 
                 LaunchedEffect(listState) {
@@ -155,10 +167,11 @@ internal fun ReviewsContent(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 24.dp),
+                    // Drawn over the bottom bar, so it clears the system navigation bar itself.
+                    contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 ) {
                     item(key = "hero") {
-                        SubpageHero(uiState.game, overline = title, scrolled = { listState.firstItemScroll() })
+                        SubpageHero(uiState.game, overline = title, bar = bar)
                     }
                     item(key = "summary") { RatingSummary(uiState.summary, onWriteReview) }
                     item(key = "tabs") {
@@ -191,8 +204,9 @@ internal fun ReviewsContent(
                                 ReviewCard(
                                     review = review,
                                     header = ReviewHeader.Author,
-                                    onHeaderClick = { onProfileClick(review.author.id) },
+                                    onHeaderClick = { onProfileClick(review.author) },
                                     onMoreClick = {},
+                                    onClick = { onReviewClick(review.id) },
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                                 )
                             }
@@ -204,7 +218,7 @@ internal fun ReviewsContent(
                         }
                     }
                 }
-                GameTopBar(title = title, collapsed = collapsed, onBack = onBack, onShare = null)
+                SubpageTopBar(title, bar, onBack)
                 if (uiState.draft.isOpen) {
                     ReviewSheet(
                         gameTitle = uiState.game.title,
@@ -332,7 +346,7 @@ private fun SortTabs(sort: ReviewSort, onSortChange: (ReviewSort) -> Unit, modif
 }
 
 @Composable
-private fun PageSpinner(modifier: Modifier = Modifier) {
+internal fun PageSpinner(modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxWidth()

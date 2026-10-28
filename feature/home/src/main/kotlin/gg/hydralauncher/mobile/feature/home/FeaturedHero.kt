@@ -2,11 +2,10 @@ package gg.hydralauncher.mobile.feature.home
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,32 +38,28 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import coil3.compose.AsyncImage
-import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.heroScrollFade
 import gg.hydralauncher.mobile.core.designsystem.component.rememberAnimationsEnabled
-import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
-import gg.hydralauncher.mobile.core.designsystem.theme.OverlineStyle
 import gg.hydralauncher.mobile.core.model.Game
 
-internal val HeroHeight = 640.dp
+internal val HeroHeight = 480.dp
 
 // The camera move: one leg glides from the right of the artwork to its middle while zooming in
 // and swinging slightly; the next leg eases back. It runs on its own, like a screensaver.
-private const val CAMERA_LEG_MILLIS = 38_000L
+private const val CAMERA_LEG_MILLIS = 120_000L
 private val CameraEasing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
 /** Artwork point held at the centre of the screen, 0 = left edge, 1 = right edge. */
@@ -95,17 +89,16 @@ private const val FALLBACK_ASPECT = 1920f / 620f
 private val CaptionColor = Color(0xFFE2E3E9)
 
 /**
- * Full-bleed featured game, like the launcher's hero: artwork with a slow camera move, the
- * logo, the whole description and the actions. [scrollOffset] is how far the hero has scrolled
- * up, in px; it drives the parallax and fades the text as it slides under the top bar.
+ * Full-bleed featured game, like the launcher's hero: artwork with a slow camera move, the logo
+ * and up to three lines of description. Tapping anywhere on it opens the game. [scrollOffset] is
+ * how far the hero has scrolled up, in px; it drives the parallax and fades the text as it slides
+ * under the top bar.
  */
 @Composable
 internal fun FeaturedHero(
     game: Game,
-    inLibrary: Boolean,
     scrollOffset: () -> Int,
     onOpen: () -> Unit,
-    onAdd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -123,7 +116,8 @@ internal fun FeaturedHero(
         modifier
             .fillMaxWidth()
             .height(HeroHeight)
-            .clipToBounds(),
+            .clipToBounds()
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.home_view_game), onClick = onOpen),
     ) {
         HeroArtwork(
             url = game.heroUrl ?: game.coverUrl,
@@ -137,8 +131,8 @@ internal fun FeaturedHero(
                 .background(
                     Brush.verticalGradient(
                         0f to Color(0xB8151515),
-                        0.18f to Color.Transparent,
-                        0.34f to Color.Transparent,
+                        0.24f to Color.Transparent,
+                        0.4f to Color.Transparent,
                         0.58f to Color(0xB3151515),
                         0.8f to Color(0xF0151515),
                         1f to HydraColors.Background,
@@ -149,17 +143,9 @@ internal fun FeaturedHero(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, bottom = 4.dp)
+                .padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
                 .graphicsLayer { alpha = 1f - ((scrollOffset() - fadeStart) / fadeLength).coerceIn(0f, 1f) },
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(HydraIcons.StarFilled, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(14.dp))
-                Text(
-                    stringResource(R.string.home_featured).uppercase(),
-                    style = OverlineStyle.copy(letterSpacing = 0.12.em),
-                    color = HydraColors.Body,
-                )
-            }
             val logoMotion = Modifier.graphicsLayer {
                 val progress = camera.value
                 translationX = lerp(-LogoDrift.toPx(), LogoDrift.toPx(), progress) + tilt.value.x * LogoTiltX.toPx()
@@ -172,7 +158,6 @@ internal fun FeaturedHero(
                     contentScale = ContentScale.Fit,
                     alignment = Alignment.BottomStart,
                     modifier = Modifier
-                        .padding(top = 14.dp)
                         .size(width = 264.dp, height = 92.dp)
                         .semantics { heading() }
                         .then(logoMotion),
@@ -182,7 +167,6 @@ internal fun FeaturedHero(
                     game.title,
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier
-                        .padding(top = 14.dp)
                         .semantics { heading() }
                         .then(logoMotion),
                 )
@@ -195,38 +179,10 @@ internal fun FeaturedHero(
                     caption,
                     style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 23.sp, fontWeight = FontWeight.Normal),
                     color = CaptionColor,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 18.dp),
                 )
-            }
-            Row(
-                modifier = Modifier.padding(top = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                HydraButton(
-                    text = stringResource(R.string.home_view_game),
-                    onClick = onOpen,
-                    height = 52.dp,
-                    modifier = Modifier.weight(1f),
-                )
-                if (inLibrary) {
-                    HydraIconButton(
-                        icon = HydraIcons.Check,
-                        contentDescription = stringResource(R.string.home_in_library, game.title),
-                        onClick = onOpen,
-                        style = HydraIconButtonStyle.Success,
-                        size = 52.dp,
-                        iconSize = 22.dp,
-                    )
-                } else {
-                    HydraIconButton(
-                        icon = HydraIcons.Plus,
-                        contentDescription = stringResource(R.string.home_add_to_library, game.title),
-                        onClick = onAdd,
-                        style = HydraIconButtonStyle.Outline,
-                        size = 52.dp,
-                        iconSize = 22.dp,
-                    )
-                }
             }
         }
     }

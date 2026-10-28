@@ -10,10 +10,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -71,12 +74,14 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.StatItem
 import gg.hydralauncher.mobile.core.designsystem.component.StatsCard
-import gg.hydralauncher.mobile.core.designsystem.component.firstItemScroll
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Achievement
+import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
+import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
@@ -96,6 +101,9 @@ internal fun AchievementsScreen(
     val scope = rememberCoroutineScope()
     val addedMessage = stringResource(R.string.game_added_snackbar)
     val undoLabel = stringResource(R.string.game_undo)
+    val account = LocalAccountAccess.current
+    val promptSignIn = rememberSignInSnackbar()
+    val signInToAdd = stringResource(R.string.game_sign_in_to_add)
 
     AchievementsContent(
         uiState = uiState,
@@ -105,10 +113,14 @@ internal fun AchievementsScreen(
         onSortChange = viewModel::setSort,
         onReveal = viewModel::reveal,
         onAddToLibrary = {
-            viewModel.addToLibrary()
-            scope.launch {
-                val result = snackbar.showSnackbar(addedMessage, undoLabel, duration = SnackbarDuration.Short)
-                if (result == SnackbarResult.ActionPerformed) viewModel.removeFromLibrary()
+            if (account.signedIn) {
+                viewModel.addToLibrary()
+                scope.launch {
+                    val result = snackbar.showSnackbar(addedMessage, undoLabel, duration = SnackbarDuration.Short)
+                    if (result == SnackbarResult.ActionPerformed) viewModel.removeFromLibrary()
+                }
+            } else {
+                promptSignIn(signInToAdd)
             }
         },
     )
@@ -134,7 +146,7 @@ internal fun AchievementsContent(
         when (uiState) {
             AchievementsUiState.Loading -> {
                 SubpageLoading()
-                GameTopBar(title = "", collapsed = false, onBack = onBack, onShare = null)
+                GameTopBar(title = "", onBack = onBack)
             }
 
             AchievementsUiState.NotFound, AchievementsUiState.Error -> {
@@ -154,22 +166,23 @@ internal fun AchievementsContent(
                         )
                     }
                 }
-                GameTopBar(title = "", collapsed = false, onBack = onBack, onShare = null)
+                GameTopBar(title = "", onBack = onBack)
             }
 
             is AchievementsUiState.Success -> {
                 val listState = rememberLazyListState()
-                val collapsed by rememberHeroCollapsed(listState)
+                val bar = rememberHeroBarState(listState, GameTopBarHeight)
                 val locale = LocalConfiguration.current.locales[0]
                 val numbers = remember(locale) { NumberFormat.getIntegerInstance(locale) }
                 val dates = remember(locale) { DateFormat.getDateInstance(DateFormat.MEDIUM, locale) }
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 24.dp),
+                    // Drawn over the bottom bar, so it clears the system navigation bar itself.
+                    contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 ) {
                     item(key = "hero") {
-                        SubpageHero(uiState.game, overline = title, scrolled = { listState.firstItemScroll() })
+                        SubpageHero(uiState.game, overline = title, bar = bar)
                     }
                     if (uiState.progress.total == 0) {
                         item(key = "none") {
@@ -202,7 +215,7 @@ internal fun AchievementsContent(
                         )
                     }
                 }
-                GameTopBar(title = title, collapsed = collapsed, onBack = onBack, onShare = null)
+                SubpageTopBar(title, bar, onBack)
             }
         }
     }

@@ -41,10 +41,12 @@ data class UpdateProfileRequestDto(
 /** An entry of `GET /profile/games`, which answers with a bare array. */
 @Serializable
 data class LibraryGameDto(
+    /** The library entry's own id; `DELETE profile/games/achievements/{id}` takes it. */
+    val id: String? = null,
     val objectId: String,
     val shop: String,
     val title: String = "",
-    /** `hydra` for games played through the launcher, `steam` for imported ones. */
+    /** `hydra` for games played through the launcher, `steam` or `epic` for imported ones. */
     val source: String? = null,
     val iconUrl: String? = null,
     val libraryHeroImageUrl: String? = null,
@@ -53,12 +55,40 @@ data class LibraryGameDto(
     val coverImageUrl: String? = null,
     val customLibraryImageUrl: String? = null,
     val customLibraryHeroImageUrl: String? = null,
+    val customLogoImageUrl: String? = null,
+    val customIconUrl: String? = null,
     val playTimeInSeconds: Long = 0,
+    /** Seconds split by where they were played; when present it replaces [playTimeInSeconds]. */
+    val runtimeByPlatform: RuntimeByPlatformDto? = null,
+    val hasManuallyUpdatedPlaytime: Boolean = false,
     val lastTimePlayed: String? = null,
     val achievementCount: Int = 0,
     val unlockedAchievementCount: Int = 0,
     val isFavorite: Boolean = false,
+    val isPinned: Boolean = false,
     val collectionIds: List<String> = emptyList(),
+    /** LaunchBox console name for classics, e.g. `Sony Playstation 2`. */
+    val platform: String? = null,
+    val hasActiveSteamImport: Boolean = false,
+    /** In the Epic library linked to the profile, played or not. */
+    val hasActiveEpicImport: Boolean = false,
+    /** Shared by the Steam and Epic copies of one game, which the desktop shows as one card. */
+    val canonicalId: String? = null,
+    /** The store page this copy stands for: Steam's when an Epic copy has a confirmed Steam equivalent. */
+    val catalogueGame: CatalogueGameDto? = null,
+)
+
+@Serializable
+data class CatalogueGameDto(
+    val shop: String,
+    val objectId: String,
+)
+
+@Serializable
+data class RuntimeByPlatformDto(
+    val hydra: Long? = null,
+    val steam: Long? = null,
+    val epic: Long? = null,
 )
 
 @Serializable
@@ -68,12 +98,52 @@ data class CollectionDto(
     val gamesCount: Int = 0,
 )
 
+/** Creates a collection (POST) or renames one (PUT). */
 @Serializable
 data class CreateCollectionRequestDto(val name: String)
 
 /** Replaces the game's whole set of collections; empty clears it. */
 @Serializable
 data class SetCollectionsRequestDto(val collectionIds: List<String>)
+
+/** Hydra playtime only; Steam's share stays as Steam reports it. */
+@Serializable
+data class UpdatePlaytimeRequestDto(val playTimeInSeconds: Long)
+
+/** `GET games/{shop}/{objectId}/artwork/{kind}`: SteamGridDB images for one kind. */
+@Serializable
+data class ArtworkListDto(
+    val success: Boolean = true,
+    val data: List<ArtworkItemDto> = emptyList(),
+)
+
+@Serializable
+data class ArtworkItemDto(
+    val id: Long,
+    val url: String,
+    val thumb: String? = null,
+)
+
+/** [source] is `steamgriddb` for a picked image, `upload` for your own. */
+@Serializable
+data class SetArtworkRequestDto(
+    val source: String,
+    val url: String,
+)
+
+/** [imageExt] is png, jpg, webp or gif. */
+@Serializable
+data class ArtworkUploadRequestDto(
+    val imageExt: String,
+    val imageLength: Long,
+)
+
+/** PUT the image bytes to [presignedUrl], then save [imageUrl] as the artwork. */
+@Serializable
+data class ArtworkUploadUrlDto(
+    val presignedUrl: String,
+    val imageUrl: String,
+)
 
 /** `id` is the other user's id, not the request's. */
 @Serializable

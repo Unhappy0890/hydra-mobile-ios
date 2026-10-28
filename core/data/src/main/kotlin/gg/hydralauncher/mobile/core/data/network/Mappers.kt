@@ -1,6 +1,7 @@
 package gg.hydralauncher.mobile.core.data.network
 
 import gg.hydralauncher.mobile.core.model.Achievement
+import gg.hydralauncher.mobile.core.model.Badge
 import gg.hydralauncher.mobile.core.model.CurrentGame
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendRequest
@@ -9,30 +10,44 @@ import gg.hydralauncher.mobile.core.model.GameMedia
 import gg.hydralauncher.mobile.core.model.GameStats
 import gg.hydralauncher.mobile.core.model.GameSummary
 import gg.hydralauncher.mobile.core.model.HowLongToBeatEntry
+import gg.hydralauncher.mobile.core.model.LibraryArtwork
 import gg.hydralauncher.mobile.core.model.LibraryGame
-import gg.hydralauncher.mobile.core.model.LibrarySource
+import gg.hydralauncher.mobile.core.model.PegiRating
 import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.RecentGame
 import gg.hydralauncher.mobile.core.model.Review
+import gg.hydralauncher.mobile.core.model.ReviewReply
 import gg.hydralauncher.mobile.core.model.Souvenir
 import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.network.model.AchievementDto
+import gg.hydralauncher.mobile.core.network.model.BadgeDto
 import gg.hydralauncher.mobile.core.network.model.CatalogueSearchResultDto
 import gg.hydralauncher.mobile.core.network.model.CurrentGameDto
+import gg.hydralauncher.mobile.core.network.model.EpicShopDetailsDto
 import gg.hydralauncher.mobile.core.network.model.FriendRequestDto
 import gg.hydralauncher.mobile.core.network.model.GameReviewDto
 import gg.hydralauncher.mobile.core.network.model.GameStatsDto
 import gg.hydralauncher.mobile.core.network.model.HowLongToBeatDto
 import gg.hydralauncher.mobile.core.network.model.LibraryGameDto
 import gg.hydralauncher.mobile.core.network.model.MeDto
+import gg.hydralauncher.mobile.core.network.model.ReviewAnswerDto
 import gg.hydralauncher.mobile.core.network.model.ShopAssetsDto
+import gg.hydralauncher.mobile.core.network.model.ShopDetailsDto
 import gg.hydralauncher.mobile.core.network.model.SouvenirDto
 import gg.hydralauncher.mobile.core.network.model.SteamAppDetailsDto
 import gg.hydralauncher.mobile.core.network.model.UserFriendDto
 import gg.hydralauncher.mobile.core.network.model.UserGameDto
+import gg.hydralauncher.mobile.core.network.model.UserProfileDto
 import java.time.Instant
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 private const val STEAM_ASSETS = "https://shared.steamstatic.com/store_item_assets/steam/apps"
 
@@ -66,25 +81,96 @@ internal fun CatalogueSearchResultDto.toGame(): Game = Game(
     developer = developers.firstOrNull(),
     publisher = publishers.firstOrNull(),
     releaseYear = releaseYear,
+    platform = platform,
 )
 
-/** Merges Hydra assets (artwork) with Steam store details (text, media). */
-internal fun detailedGame(shop: String, objectId: String, assets: ShopAssetsDto?, steam: SteamAppDetailsDto?): Game {
-    val releaseDate = steam?.releaseDate?.date?.takeIf { it.isNotBlank() }
+/**
+ * Merges Hydra assets (artwork) with the store's text and media: Steam's app details for Steam
+ * games, Hydra's Epic store page ([epic]) for Epic games, LaunchBox shop details ([classic]) for
+ * classics.
+ */
+internal fun detailedGame(
+    shop: String,
+    objectId: String,
+    assets: ShopAssetsDto?,
+    steam: SteamAppDetailsDto?,
+    classic: ShopDetailsDto? = null,
+    epic: EpicShopDetailsDto? = null,
+): Game {
+    val rawReleaseDate = steam?.releaseDate?.date?.takeIf { it.isNotBlank() }
+        ?: classic?.releaseDate?.takeIf { it.isNotBlank() }
+        // Epic sends a date-time; its day is enough.
+        ?: epic?.releaseDate?.substringBefore('T')?.takeIf { it.isNotBlank() }
     return Game(
         id = Game.id(shop, objectId),
-        title = assets?.title ?: steam?.name ?: objectId,
+        title = assets?.title ?: steam?.name ?: classic?.title ?: epic?.title ?: objectId,
         coverUrl = assets?.coverImageUrl ?: fallbackCover(shop, objectId, assets?.libraryImageUrl, assets?.iconUrl),
         heroUrl = assets?.libraryHeroImageUrl ?: if (shop == "steam") steamHero(objectId) else null,
         logoUrl = assets?.logoImageUrl,
         iconUrl = assets?.iconUrl,
-        genres = steam?.genres?.map { it.description }?.takeIf { it.isNotEmpty() } ?: assets?.genres.orEmpty(),
-        developer = steam?.developers?.firstOrNull(),
-        publisher = steam?.publishers?.firstOrNull(),
-        releaseDate = releaseDate,
-        releaseYear = releaseDate?.let { Regex("(\\d{4})").find(it)?.value?.toIntOrNull() },
-        description = (steam?.shortDescription ?: assets?.description)?.let(::plainText),
+        genres = steam?.genres?.map { it.description }?.takeIf { it.isNotEmpty() }
+            ?: classic?.genres?.takeIf { it.isNotEmpty() }
+            ?: epic?.genres?.takeIf { it.isNotEmpty() }
+            ?: assets?.genres.orEmpty(),
+        developer = steam?.developers?.firstOrNull() ?: classic?.developers?.firstOrNull() ?: epic?.developer?.takeIf { it.isNotBlank() },
+        publisher = steam?.publishers?.firstOrNull() ?: classic?.publishers?.firstOrNull() ?: epic?.publisher?.takeIf { it.isNotBlank() },
+        // Steam sends display text ("Oct 18, 2005"); LaunchBox and Epic an ISO date, formatted here.
+        releaseDate = rawReleaseDate?.let(::displayDate),
+        releaseYear = epic?.releaseYear ?: rawReleaseDate?.let { Regex("(\\d{4})").find(it)?.value?.toIntOrNull() },
+        description = (
+            steam?.shortDescription ?: classic?.description
+                ?: epic?.shortDescription?.takeIf { it.isNotBlank() } ?: epic?.description
+                ?: assets?.description
+            )?.let(::plainText),
+        pegi = steam?.pegiRating(),
+        platform = classic?.platform?.takeIf { it.isNotBlank() },
     )
+}
+
+/**
+ * Epic's trailers, then its screenshots, which have no thumbnails. Only streams the player can
+ * open (HLS, MP4, WebM) are kept, so no dead play button shows.
+ */
+internal fun EpicShopDetailsDto.toMedia(): List<GameMedia> {
+    val shots = screenshots.filter { it.isNotBlank() }
+    val playable = videos.orEmpty().filter { video ->
+        val type = video.contentType.orEmpty().lowercase()
+        val path = video.url.substringBefore('?').lowercase()
+        "mpegurl" in type || type == "video/mp4" || type == "video/webm" ||
+            path.endsWith(".m3u8") || path.endsWith(".mp4") || path.endsWith(".webm")
+    }
+    val trailers = playable.take(2).mapNotNull { video ->
+        val thumbnail = video.thumbnailUrl ?: shots.firstOrNull() ?: return@mapNotNull null
+        GameMedia(GameMedia.Type.Video, thumbnail, video.url, video.title ?: "Trailer")
+    }
+    return trailers + shots.take(8).mapIndexed { index, url ->
+        GameMedia(GameMedia.Type.Screenshot, url, url, "Screenshot ${index + 1}")
+    }
+}
+
+/** `2005-10-18` as the device locale writes it ("Oct 18, 2005"); anything else is kept as sent. */
+internal fun displayDate(value: String, locale: Locale = Locale.getDefault()): String =
+    runCatching { LocalDate.parse(value).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)) }
+        .getOrDefault(value)
+
+/** LaunchBox screenshots have no thumbnails, so the full image stands in for both. */
+internal fun ShopDetailsDto.toMedia(): List<GameMedia> =
+    screenshots.filter { it.isNotBlank() }.take(8).mapIndexed { index, url ->
+        GameMedia(GameMedia.Type.Screenshot, url, url, "Screenshot ${index + 1}")
+    }
+
+private val PegiAges = setOf(3, 7, 12, 16, 18)
+
+/** `ratings.pegi` as Steam lists it: `{"rating": "16", "descriptors": "Violence\r\nIn-Game Purchases"}`. */
+internal fun SteamAppDetailsDto.pegiRating(): PegiRating? {
+    val pegi = (ratings as? JsonObject)?.get("pegi") as? JsonObject ?: return null
+    val age = (pegi["rating"] as? JsonPrimitive)?.contentOrNull?.trim()?.toIntOrNull()?.takeIf { it in PegiAges }
+        ?: return null
+    val descriptors = (pegi["descriptors"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        .lines()
+        .map(::plainText)
+        .filter { it.isNotEmpty() }
+    return PegiRating(age, descriptors)
 }
 
 internal fun SteamAppDetailsDto.toMedia(): List<GameMedia> {
@@ -109,6 +195,7 @@ internal fun GameStatsDto.toModel() = GameStats(
     activePlayers = playerCount,
     rating = averageScore?.takeIf { reviewCount > 0 },
     reviewCount = reviewCount,
+    scoreCounts = scoreDistribution.filterKeys { it in 1..5 },
 )
 
 /** "47½ Hours" → 47.5; "35 Mins" → 0.58. */
@@ -143,7 +230,8 @@ internal fun UserFriendDto.toSummary() = UserSummary(
     id = id,
     displayName = displayName,
     avatarUrl = profileImageUrl,
-    isCloudSubscriber = false,
+    // The API only returns a banner for active subscribers.
+    isCloudSubscriber = backgroundImageUrl != null,
 )
 
 internal fun CurrentGameDto.toModel() = CurrentGame(
@@ -164,12 +252,58 @@ internal fun UserGameDto.toRecentGame(playingNowId: String?) = RecentGame(
     isPlayingNow = playingNowId == Game.id(shop, objectId),
 )
 
+/** A game in someone's profile library, shaped like your own so it shares the library card. */
+internal fun UserGameDto.toLibraryGame() = LibraryGame(
+    game = Game(
+        id = Game.id(shop, objectId),
+        title = title,
+        coverUrl = customLibraryImageUrl ?: coverImageUrl ?: fallbackCover(shop, objectId, libraryImageUrl, iconUrl),
+        heroUrl = libraryHeroImageUrl,
+        logoUrl = logoImageUrl,
+        iconUrl = iconUrl,
+    ),
+    playtimeMinutes = (playTimeInSeconds / 60).toInt(),
+    lastPlayedAt = lastTimePlayed?.let(::parseInstant),
+    achievementsUnlocked = unlockedAchievementCount,
+    achievementsTotal = achievementCount,
+    isFavorite = isFavorite,
+    collectionIds = emptySet(),
+    isPinned = isPinned,
+    hasSteamImport = hasActiveSteamImport,
+    hasEpicImport = hasActiveEpicImport,
+    hasManuallyUpdatedPlaytime = hasManuallyUpdatedPlaytime,
+)
+
 /**
- * Picks the machine translation for the device language when the review was written
- * in another one (the desktop shows translations by default too).
+ * The device's base language ("pt" on pt-BR). The language tag, not `Locale.language`, so
+ * Indonesian and Hebrew read `id` and `he` rather than their legacy codes.
  */
-internal fun GameReviewDto.toModel(fallbackGame: GameSummary?, language: String = Locale.getDefault().language): Review {
-    val translated = translations[language]?.takeIf { detectedLanguage != null && detectedLanguage != language }
+internal fun deviceLanguage(): String = Locale.getDefault().toLanguageTag().substringBefore('-').lowercase()
+
+/**
+ * The machine translation of a review or reply into [language], as desktop picks it: only when
+ * the author wrote in another base language (pt-BR and pt count as the same) and the API has
+ * that translation. Null means show the original.
+ */
+internal fun translationFor(translations: Map<String, String>, detectedLanguage: String?, language: String): String? {
+    val source = detectedLanguage?.substringBefore('-')?.lowercase()?.takeIf { it.isNotBlank() } ?: return null
+    val target = language.substringBefore('-').lowercase()
+    if (source == target) return null
+    return translations[target]?.takeIf { it.isNotBlank() }
+}
+
+/**
+ * Picks the machine translation for the device language when the review was written in another
+ * one (desktop shows translations by default too), keeping the original for "Show original".
+ * Your own reviews ([meId]) always read as you wrote them.
+ */
+internal fun GameReviewDto.toModel(
+    fallbackGame: GameSummary?,
+    meId: String? = null,
+    language: String = deviceLanguage(),
+): Review {
+    val isOwn = meId != null && user.id == meId
+    val translated = if (isOwn) null else translationFor(translations, detectedLanguage, language)
     val gameSummary = game?.let {
         GameSummary(Game.id(it.shop, it.objectId), it.title, fallbackCover(it.shop, it.objectId, it.iconUrl))
     } ?: fallbackGame ?: GameSummary("", "", "")
@@ -184,9 +318,42 @@ internal fun GameReviewDto.toModel(fallbackGame: GameSummary?, language: String 
         upvotes = upvotes,
         downvotes = downvotes,
         replyCount = answerCount,
-        isTranslated = translated != null,
+        originalContent = reviewHtml,
+        originalLanguage = detectedLanguage.takeIf { translated != null },
+        myVote = voteOf(hasUpvoted, hasDownvoted),
+        isOwn = isOwn,
     )
 }
+
+/** A reply, translated like reviews; your own replies ([meId]) stay as written. */
+internal fun ReviewAnswerDto.toModel(meId: String? = null, language: String = deviceLanguage()): ReviewReply {
+    val isOwn = meId != null && user.id == meId
+    val translated = if (isOwn) null else translationFor(translations, detectedLanguage, language)
+    return ReviewReply(
+        id = id,
+        author = UserSummary(user.id, user.displayName, user.profileImageUrl, isCloudSubscriber = user.backgroundImageUrl != null),
+        createdAt = parseInstant(createdAt),
+        content = translated ?: answerHtml,
+        upvotes = upvotes,
+        downvotes = downvotes,
+        originalContent = answerHtml,
+        originalLanguage = detectedLanguage.takeIf { translated != null },
+        myVote = voteOf(hasUpvoted, hasDownvoted),
+        isOwn = isOwn,
+    )
+}
+
+private fun voteOf(hasUpvoted: Boolean, hasDownvoted: Boolean): Vote? = when {
+    hasUpvoted -> Vote.Up
+    hasDownvoted -> Vote.Down
+    else -> null
+}
+
+internal val Vote.apiValue: String
+    get() = when (this) {
+        Vote.Up -> "upvote"
+        Vote.Down -> "downvote"
+    }
 
 internal fun SouvenirDto.toModel(): Souvenir? {
     val shot = imageUrl ?: return null
@@ -203,34 +370,127 @@ internal fun SouvenirDto.toModel(): Souvenir? {
         likes = likeCount,
         capturedAt = capturedAt,
         unlockedAt = primary?.unlockTime ?: capturedAt,
+        likedByMe = likedByMe,
+        isRare = achievements.any { it.isRare == true },
+        isPlatinum = achievements.any { it.isPlatinum == true },
+        otherAchievements = (achievements.size - 1).coerceAtLeast(0),
     )
 }
 
-internal fun LibraryGameDto.toLibraryGame() = LibraryGame(
-    game = Game(
-        id = Game.id(shop, objectId),
-        title = title,
-        coverUrl = customLibraryImageUrl ?: coverImageUrl ?: fallbackCover(shop, objectId, libraryImageUrl, iconUrl),
-        heroUrl = customLibraryHeroImageUrl ?: libraryHeroImageUrl ?: libraryImageUrl,
-        logoUrl = logoImageUrl,
-        iconUrl = iconUrl,
-    ),
-    source = librarySource(shop, source),
-    playtimeMinutes = (playTimeInSeconds / 60).toInt(),
-    lastPlayedAt = lastTimePlayed?.let(::parseInstant)?.takeIf { it > 0 },
-    achievementsUnlocked = unlockedAchievementCount,
-    achievementsTotal = achievementCount,
-    isFavorite = isFavorite,
-    collectionIds = collectionIds.toSet(),
-)
-
-/** Epic and LaunchBox (classics) by shop; Steam when imported from Steam; otherwise played on PC through Hydra. */
-internal fun librarySource(shop: String, source: String?): LibrarySource = when {
-    shop == "epic" -> LibrarySource.Epic
-    shop == "launchbox" -> LibrarySource.Classics
-    source == "steam" -> LibrarySource.Steam
-    else -> LibrarySource.Pc
+internal fun LibraryGameDto.toLibraryGame(): LibraryGame {
+    val defaults = LibraryArtwork(
+        cover = coverImageUrl ?: fallbackCover(shop, objectId, libraryImageUrl, iconUrl),
+        hero = libraryHeroImageUrl ?: libraryImageUrl,
+        logo = logoImageUrl,
+        icon = iconUrl,
+    )
+    val custom = LibraryArtwork(
+        cover = customLibraryImageUrl,
+        hero = customLibraryHeroImageUrl,
+        logo = customLogoImageUrl,
+        icon = customIconUrl,
+    )
+    // Like the desktop: the per-platform split wins when sent, otherwise it's all Hydra time.
+    val split = runtimeByPlatform?.takeIf { it.hydra != null || it.steam != null || it.epic != null }
+    val hydraSeconds = (if (split == null) playTimeInSeconds else split.hydra ?: 0L).coerceAtLeast(0)
+    val steamSeconds = (split?.steam ?: 0L).coerceAtLeast(0)
+    val epicSeconds = (split?.epic ?: 0L).coerceAtLeast(0)
+    return LibraryGame(
+        game = Game(id = Game.id(shop, objectId), title = title, coverUrl = "").withArtwork(defaults, custom),
+        playtimeMinutes = ((hydraSeconds + steamSeconds + epicSeconds) / 60).toInt(),
+        lastPlayedAt = lastTimePlayed?.let(::parseInstant)?.takeIf { it > 0 },
+        achievementsUnlocked = unlockedAchievementCount,
+        achievementsTotal = achievementCount,
+        isFavorite = isFavorite,
+        collectionIds = collectionIds.toSet(),
+        isPinned = isPinned,
+        platform = platform?.takeIf { it.isNotBlank() },
+        hasSteamImport = hasActiveSteamImport,
+        hasEpicImport = hasActiveEpicImport,
+        steamPlaytimeMinutes = (steamSeconds / 60).toInt(),
+        epicPlaytimeMinutes = (epicSeconds / 60).toInt(),
+        hasManuallyUpdatedPlaytime = hasManuallyUpdatedPlaytime,
+        remoteId = id,
+        defaultArtwork = defaults,
+        customArtwork = custom,
+    )
 }
+
+/**
+ * The library as the desktop shows it (shared/library-catalogue.ts): the Steam and Epic copies
+ * of one game, which share a `canonicalId`, become one card. Everything else maps one to one.
+ */
+internal fun List<LibraryGameDto>.toLibraryGames(): List<LibraryGame> {
+    // A copy sent without a canonicalId still joins when it is another copy's store page.
+    val canonicalIdsByPage = mutableMapOf<String, MutableSet<String>>()
+    for (dto in this) {
+        if (!dto.isStoreCopy) continue
+        val canonicalId = dto.canonicalId ?: continue
+        canonicalIdsByPage.getOrPut(dto.storePage) { mutableSetOf() } += canonicalId
+    }
+    val groups = linkedMapOf<String, MutableList<LibraryGameDto>>()
+    val seen = mutableSetOf<String>()
+    for (dto in this) {
+        val id = Game.id(dto.shop, dto.objectId)
+        if (!seen.add(id)) continue
+        val canonicalId = dto.canonicalId ?: canonicalIdsByPage[id]?.singleOrNull()
+        val key = if (dto.isStoreCopy && canonicalId != null) "catalogue:$canonicalId" else id
+        groups.getOrPut(key) { mutableListOf() } += dto
+    }
+    return groups.values.map { copies -> if (copies.size == 1) copies.single().toLibraryGame() else copies.toMergedGame() }
+}
+
+private val LibraryGameDto.isStoreCopy: Boolean get() = shop == "steam" || shop == LibraryGame.EPIC_SHOP
+
+/** The store page this copy stands for; the copy itself when the API doesn't say. */
+private val LibraryGameDto.storePage: String
+    get() = catalogueGame?.let { Game.id(it.shop, it.objectId) } ?: Game.id(shop, objectId)
+
+/**
+ * One card for several copies, as the desktop's projectGroup builds it: the Steam copy runs it
+ * (its id, achievements and Hydra playtime edits), the copy matching the store page lends title
+ * and artwork, playtime adds up, and favorite, pin and collections come from any copy.
+ */
+private fun List<LibraryGameDto>.toMergedGame(): LibraryGame {
+    val copies = map { it to it.toLibraryGame() }
+    val (_, main) = copies.minWith(compareBy({ it.first.shop != "steam" }, { it.second.game.id }))
+    val pages = map { it.storePage }
+    val page = pages.firstOrNull { it.startsWith("steam:") } ?: pages.first()
+    val presentation = copies.firstOrNull { it.second.game.id == page }?.second
+        ?: copies.firstOrNull { it.first.storePage == page }?.second
+        ?: main
+    val candidates = listOf(main, presentation) + copies.map { it.second }
+    val custom = LibraryArtwork(
+        cover = candidates.firstNotNullOfOrNull { it.customArtwork.cover },
+        hero = candidates.firstNotNullOfOrNull { it.customArtwork.hero },
+        logo = candidates.firstNotNullOfOrNull { it.customArtwork.logo },
+        icon = candidates.firstNotNullOfOrNull { it.customArtwork.icon },
+    )
+    val all = copies.map { it.second }
+    return main.copy(
+        game = Game(id = main.game.id, title = presentation.game.title, coverUrl = "").withArtwork(presentation.defaultArtwork, custom),
+        playtimeMinutes = all.sumOf { it.playtimeMinutes },
+        steamPlaytimeMinutes = all.sumOf { it.steamPlaytimeMinutes },
+        epicPlaytimeMinutes = all.sumOf { it.epicPlaytimeMinutes },
+        lastPlayedAt = all.mapNotNull { it.lastPlayedAt }.maxOrNull(),
+        isFavorite = all.any { it.isFavorite },
+        isPinned = all.any { it.isPinned },
+        collectionIds = all.flatMapTo(mutableSetOf()) { it.collectionIds },
+        hasSteamImport = all.any { it.hasSteamImport },
+        hasEpicImport = all.any { it.hasEpicImport },
+        defaultArtwork = presentation.defaultArtwork,
+        customArtwork = custom,
+        memberIds = listOf(main.game.id) + all.map { it.game.id }.filter { it != main.game.id },
+    )
+}
+
+/** The game with each artwork url taken from [custom] where set, else [defaults]. */
+internal fun Game.withArtwork(defaults: LibraryArtwork, custom: LibraryArtwork) = copy(
+    coverUrl = custom.cover ?: defaults.cover.orEmpty(),
+    heroUrl = custom.hero ?: defaults.hero,
+    logoUrl = custom.logo ?: defaults.logo,
+    iconUrl = custom.icon ?: defaults.icon,
+)
 
 internal fun UserFriendDto.toFriend() = Friend(
     user = toSummary(),
@@ -240,6 +500,7 @@ internal fun UserFriendDto.toFriend() = Friend(
         else -> Presence.Offline
     },
     currentGame = currentGame?.toModel(),
+    bannerUrl = backgroundImageUrl,
 )
 
 internal fun FriendRequestDto.toModel() = FriendRequest(
@@ -267,6 +528,24 @@ internal val ProfileVisibility.apiValue: String
         ProfileVisibility.FriendsOnly -> "FRIENDS"
         ProfileVisibility.Private -> "PRIVATE"
     }
+
+/**
+ * The profile's badges, newest first: the API returns them in no particular order. Names the
+ * catalogue doesn't know, or lists without a title or art, are skipped, as desktop does.
+ */
+internal fun UserProfileDto.toBadges(catalogue: Map<String, BadgeDto>): List<Badge> {
+    val unlockedAt = badgesDetails.associate { it.badge to it.unlockedAt }
+    return badges.distinct().mapNotNull { name ->
+        val entry = catalogue[name] ?: return@mapNotNull null
+        Badge(
+            name = name,
+            title = entry.title?.takeIf { it.isNotBlank() } ?: return@mapNotNull null,
+            description = entry.description.orEmpty(),
+            imageUrl = entry.badge?.url ?: return@mapNotNull null,
+            unlockedAt = unlockedAt[name]?.let(::parseInstant) ?: 0L,
+        )
+    }.sortedByDescending { it.unlockedAt }
+}
 
 internal fun parseInstant(value: String): Long =
     runCatching { Instant.parse(value).toEpochMilli() }.getOrDefault(0L)

@@ -1,19 +1,39 @@
 package gg.hydralauncher.mobile.core.data.network
 
 import gg.hydralauncher.mobile.core.data.di.ApplicationScope
+import gg.hydralauncher.mobile.core.data.local.OfflineStore
+import gg.hydralauncher.mobile.core.data.local.OfflineStore.Shelf
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
+import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
+import gg.hydralauncher.mobile.core.model.ArtworkKind
+import gg.hydralauncher.mobile.core.model.ArtworkOption
+import gg.hydralauncher.mobile.core.model.CollectionResult
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.GameCollection
+import gg.hydralauncher.mobile.core.model.LibraryArtwork
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.network.HydraApi
 import gg.hydralauncher.mobile.core.network.addGameBody
+import gg.hydralauncher.mobile.core.network.model.ArtworkUploadRequestDto
+import gg.hydralauncher.mobile.core.network.model.CollectionDto
 import gg.hydralauncher.mobile.core.network.model.CreateCollectionRequestDto
 import gg.hydralauncher.mobile.core.network.model.LibraryGameDto
+import gg.hydralauncher.mobile.core.network.model.SetArtworkRequestDto
 import gg.hydralauncher.mobile.core.network.model.SetCollectionsRequestDto
+import gg.hydralauncher.mobile.core.network.model.UpdatePlaytimeRequestDto
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,16 +43,29 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import retrofit2.HttpException
 
 /**
  * Your Hydra library and collections, as the desktop syncs them (`/profile/games`). Empty when
- * signed out. Edits show at once and are rolled back if the API refuses them.
+ * signed out. Edits show at once and are rolled back if the API refuses them. The last copy is
+ * kept on the device, so the library shows at once and offline.
+ *
+ * [uploadClient] carries no Hydra credentials: artwork uploads go straight to a presigned url.
  */
 @Singleton
 internal class NetworkLibraryRepository @Inject constructor(
     private val api: HydraApi,
     private val session: SessionRepository,
-    @ApplicationScope scope: CoroutineScope,
+    @ApplicationScope private val scope: CoroutineScope,
+    private val uploadClient: OkHttpClient,
+    private val offline: OfflineStore,
+    network: NetworkMonitor,
 ) : LibraryRepository {
 
     private val gameState = MutableStateFlow<List<LibraryGame>>(emptyList())
@@ -41,82 +74,234 @@ internal class NetworkLibraryRepository @Inject constructor(
     override val games: StateFlow<List<LibraryGame>> = gameState.asStateFlow()
     override val collections: Flow<List<GameCollection>> = collectionState.asStateFlow()
 
+    /** The pending reload that brings the offline copy up to date after edits. */
+    private val resync = AtomicReference<Job?>(null)
+
+    internal var resyncDelayMillis = RESYNC_DELAY_MILLIS
+
     init {
         scope.launch {
             session.signedIn.collectLatest { signedIn ->
                 gameState.value = emptyList()
                 collectionState.value = emptyList()
-                if (signedIn) load()
+                if (!signedIn) return@collectLatest
+                restore()
+                load()
+                network.whenBackOnline { load() }
             }
         }
     }
 
     override fun isInLibrary(gameId: String): Flow<Boolean> =
-        gameState.map { games -> games.any { it.game.id == gameId } }.distinctUntilChanged()
+        gameState.map { games -> games.any { it.includes(gameId) } }.distinctUntilChanged()
 
     override suspend fun addToLibrary(game: Game) {
-        if (!session.signedIn.value || gameState.value.any { it.game.id == game.id }) return
+        if (!session.signedIn.value || gameState.value.any { it.includes(game.id) }) return
         val entry = LibraryGame(
             game = game,
-            source = librarySource(game.shop, source = null),
             playtimeMinutes = 0,
             lastPlayedAt = null,
             achievementsUnlocked = 0,
             achievementsTotal = 0,
             isFavorite = false,
             collectionIds = emptySet(),
+            // Known for classics added from search or their page, so the console badge and filter show at once.
+            platform = game.platform,
+            defaultArtwork = LibraryArtwork(cover = game.coverUrl, hero = game.heroUrl, logo = game.logoUrl, icon = game.iconUrl),
         )
         gameState.update { it + entry }
         if (attempt { api.addGame(addGameBody(game.shop, game.objectId)) } == null) {
             gameState.update { games -> games.filterNot { it.game.id == game.id } }
+        } else {
+            resyncSoon()
         }
     }
 
-    override suspend fun removeFromLibrary(gameId: String) {
-        val entry = gameState.value.firstOrNull { it.game.id == gameId } ?: return
-        gameState.update { games -> games.filterNot { it.game.id == gameId } }
-        if (attempt { api.removeGame(entry.game.shop, entry.game.objectId) } == null) {
+    override suspend fun removeFromLibrary(gameId: String): Boolean {
+        val entry = find(gameId) ?: return false
+        gameState.update { games -> games.filterNot { it.game.id == entry.game.id } }
+        val saved = forEachCopy(entry) { shop, objectId -> api.removeGame(shop, objectId) }
+        if (saved) {
+            resyncSoon()
+        } else {
             gameState.update { it + entry }
+            if (entry.memberIds.size > 1) scope.launch { load() }
+        }
+        return saved
+    }
+
+    override suspend fun toggleFavorite(gameId: String): Boolean {
+        val entry = find(gameId) ?: return false
+        val favorite = !entry.isFavorite
+        return saveForEveryCopy(entry, { it.copy(isFavorite = favorite) }) { shop, objectId ->
+            if (favorite) api.favoriteGame(shop, objectId) else api.unfavoriteGame(shop, objectId)
         }
     }
 
-    override suspend fun toggleFavorite(gameId: String) {
-        val entry = gameState.value.firstOrNull { it.game.id == gameId } ?: return
-        val favorite = !entry.isFavorite
-        edit(gameId) { it.copy(isFavorite = favorite) }
-        val saved = attempt {
-            if (favorite) {
-                api.favoriteGame(entry.game.shop, entry.game.objectId)
-            } else {
-                api.unfavoriteGame(entry.game.shop, entry.game.objectId)
+    override suspend fun createCollection(name: String): CollectionResult {
+        if (!session.signedIn.value) return CollectionResult.Failed
+        return saveCollection {
+            val created = api.createCollection(CreateCollectionRequestDto(name.trim()))
+            GameCollection(created.id, created.name).also { collection -> collectionState.update { it + collection } }
+        }
+    }
+
+    override suspend fun renameCollection(collectionId: String, name: String): CollectionResult {
+        if (!session.signedIn.value) return CollectionResult.Failed
+        val trimmed = name.trim()
+        return saveCollection {
+            api.renameCollection(collectionId, CreateCollectionRequestDto(trimmed))
+            GameCollection(collectionId, trimmed).also { renamed ->
+                collectionState.update { list -> list.map { if (it.id == collectionId) renamed else it } }
             }
         }
-        if (saved == null) edit(gameId) { it.copy(isFavorite = entry.isFavorite) }
     }
 
-    override suspend fun createCollection(name: String) {
-        val created = attempt { api.createCollection(CreateCollectionRequestDto(name.trim())) } ?: return
-        collectionState.update { it + GameCollection(created.id, created.name) }
-    }
-
-    override suspend fun setCollections(gameId: String, collectionIds: Set<String>) {
-        val entry = gameState.value.firstOrNull { it.game.id == gameId } ?: return
-        edit(gameId) { it.copy(collectionIds = collectionIds) }
-        val saved = attempt {
-            api.setGameCollections(entry.game.shop, entry.game.objectId, SetCollectionsRequestDto(collectionIds.toList()))
+    override suspend fun deleteCollection(collectionId: String): Boolean {
+        if (!session.signedIn.value) return false
+        val collections = collectionState.value
+        val games = gameState.value
+        collectionState.update { list -> list.filterNot { it.id == collectionId } }
+        gameState.update { list ->
+            list.map { if (collectionId in it.collectionIds) it.copy(collectionIds = it.collectionIds - collectionId) else it }
         }
-        if (saved == null) edit(gameId) { it.copy(collectionIds = entry.collectionIds) }
+        val saved = attempt { api.deleteCollection(collectionId) } != null
+        if (saved) {
+            resyncSoon()
+        } else {
+            collectionState.value = collections
+            gameState.value = games
+        }
+        return saved
     }
 
-    override suspend fun sync() {
-        if (session.signedIn.value) load()
+    override suspend fun setCollections(gameId: String, collectionIds: Set<String>): Boolean {
+        val entry = find(gameId) ?: return false
+        return saveForEveryCopy(entry, { it.copy(collectionIds = collectionIds) }) { shop, objectId ->
+            api.setGameCollections(shop, objectId, SetCollectionsRequestDto(collectionIds.toList()))
+        }
     }
 
-    private suspend fun load() {
-        val games = attempt { allGames(shop = null) } ?: return
-        val classics = attempt { allGames(shop = "launchbox") }.orEmpty()
-        gameState.value = (games + classics).map(LibraryGameDto::toLibraryGame)
-        attempt { api.collections() }?.let { list -> collectionState.value = list.map { GameCollection(it.id, it.name) } }
+    override suspend fun setPinned(gameId: String, pinned: Boolean): Boolean {
+        val entry = find(gameId) ?: return false
+        return saveForEveryCopy(entry, { it.copy(isPinned = pinned) }) { shop, objectId ->
+            if (pinned) api.pinGame(shop, objectId) else api.unpinGame(shop, objectId)
+        }
+    }
+
+    /** Hydra's time on the card's main copy; store time and other copies' Hydra time stay. */
+    override suspend fun updatePlaytime(gameId: String, hydraMinutes: Int): Boolean {
+        val entry = find(gameId) ?: return false
+        val minutes = hydraMinutes.coerceAtLeast(0)
+        return saveEdit(
+            entry,
+            { it.copy(playtimeMinutes = it.playtimeMinutes - it.hydraPlaytimeMinutes + minutes, hasManuallyUpdatedPlaytime = true) },
+        ) {
+            api.updatePlaytime(entry.game.shop, entry.game.objectId, UpdatePlaytimeRequestDto(minutes * 60L))
+        }
+    }
+
+    override suspend fun resetPlaytime(gameId: String): Boolean {
+        val entry = find(gameId) ?: return false
+        return saveEdit(
+            entry,
+            { it.copy(playtimeMinutes = it.importedPlaytimeMinutes, lastPlayedAt = null, hasManuallyUpdatedPlaytime = false) },
+        ) {
+            api.resetPlaytime(entry.game.shop, entry.game.objectId)
+        }
+    }
+
+    override suspend fun resetAchievements(gameId: String): Boolean {
+        val entry = find(gameId) ?: return false
+        val remoteId = entry.remoteId ?: return false
+        if (attempt { api.resetAchievements(remoteId) } == null) return false
+        // Steam's and Epic's own achievements survive the reset, so only a reload knows what's left.
+        if (entry.hasSteamImport || entry.hasEpicImport) {
+            scope.launch { load() }
+        } else {
+            edit(entry.game.id) { it.copy(achievementsUnlocked = 0) }
+        }
+        return true
+    }
+
+    override suspend fun artworkOptions(gameId: String, kind: ArtworkKind): List<ArtworkOption>? {
+        val (shop, objectId) = gameId.substringBefore(':') to gameId.substringAfter(':')
+        return try {
+            api.gameArtwork(shop, objectId, kind.path, kind.filters + mapOf("limit" to "$ARTWORK_PAGE_SIZE", "page" to "0"))
+                .data
+                .map { ArtworkOption(id = it.id, url = it.url, thumbnailUrl = it.thumb ?: it.url) }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: HttpException) {
+            if (error.code() == 404) emptyList() else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    override suspend fun setArtwork(gameId: String, kind: ArtworkKind, option: ArtworkOption): Boolean {
+        val entry = find(gameId) ?: return false
+        return saveEdit(entry, { it.withCustomArtwork(kind, option.url) }) {
+            api.setArtwork(entry.game.shop, entry.game.objectId, kind.path, SetArtworkRequestDto(source = "steamgriddb", url = option.url))
+        }
+    }
+
+    override suspend fun uploadArtwork(gameId: String, kind: ArtworkKind, bytes: ByteArray, mimeType: String): Boolean {
+        val entry = find(gameId) ?: return false
+        val extension = IMAGE_EXTENSIONS[mimeType] ?: return false
+        if (bytes.isEmpty() || bytes.size > MAX_ARTWORK_BYTES) return false
+        val imageUrl = attempt {
+            val target = api.artworkUploadUrl(
+                entry.game.shop,
+                entry.game.objectId,
+                kind.path,
+                ArtworkUploadRequestDto(imageExt = extension, imageLength = bytes.size.toLong()),
+            )
+            putBytes(target.presignedUrl, bytes, mimeType)
+            api.setArtwork(entry.game.shop, entry.game.objectId, kind.path, SetArtworkRequestDto(source = "upload", url = target.imageUrl))
+            target.imageUrl
+        } ?: return false
+        edit(entry.game.id) { it.withCustomArtwork(kind, imageUrl) }
+        resyncSoon()
+        return true
+    }
+
+    override suspend fun resetArtwork(gameId: String, kind: ArtworkKind): Boolean {
+        val entry = find(gameId) ?: return false
+        return saveEdit(entry, { it.withCustomArtwork(kind, null) }) {
+            api.deleteArtwork(entry.game.shop, entry.game.objectId, kind.path)
+        }
+    }
+
+    override suspend fun sync(): Boolean = session.signedIn.value && load()
+
+    /** Shows the saved copy, if any, while the API answers. */
+    private suspend fun restore() {
+        offline.read(Shelf.Account, GAMES_KEY, GAMES)?.let { games -> gameState.value = games.toLibraryGames() }
+        offline.read(Shelf.Account, COLLECTIONS_KEY, COLLECTIONS)?.let { list -> collectionState.value = list.map(CollectionDto::toModel) }
+    }
+
+    /** False when the API couldn't be reached, even if the saved copy stood in. */
+    private suspend fun load(): Boolean {
+        var fresh = true
+        val games = attempt {
+            offline.fetch(Shelf.Account, GAMES_KEY, GAMES, onFallback = { fresh = false }) {
+                allGames(shop = null) + attempt { allGames(shop = LibraryGame.CLASSICS_SHOP) }.orEmpty()
+            }
+        } ?: return false
+        gameState.value = games.toLibraryGames()
+        attempt { offline.fetch(Shelf.Account, COLLECTIONS_KEY, COLLECTIONS) { api.collections() } }
+            ?.let { list -> collectionState.value = list.map(CollectionDto::toModel) }
+        return fresh
+    }
+
+    /** Reloads shortly after the last saved edit, so the offline copy has it too. */
+    private fun resyncSoon() {
+        val next = scope.launch {
+            delay(resyncDelayMillis)
+            load()
+        }
+        resync.getAndSet(next)?.cancel()
     }
 
     private suspend fun allGames(shop: String?): List<LibraryGameDto> {
@@ -128,6 +313,73 @@ internal class NetworkLibraryRepository @Inject constructor(
         }
     }
 
+    private suspend fun putBytes(url: String, bytes: ByteArray, mimeType: String) = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(url).put(bytes.toRequestBody(mimeType.toMediaType())).build()
+        uploadClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("Artwork upload failed with ${response.code}")
+        }
+    }
+
+    /** The card standing for [gameId], which may be one of the store copies merged into it. */
+    private fun find(gameId: String): LibraryGame? = gameState.value.firstOrNull { it.includes(gameId) }
+
+    /** Sends [request] for every store copy [entry] stands for; true only when all of them saved. */
+    private suspend fun forEachCopy(entry: LibraryGame, request: suspend (shop: String, objectId: String) -> Unit): Boolean =
+        coroutineScope {
+            entry.memberIds
+                .map { id -> async { attempt { request(id.substringBefore(':'), id.substringAfter(':')) } != null } }
+                .awaitAll()
+                .all { it }
+        }
+
+    /**
+     * [saveEdit] for edits that belong to the whole game, sent to each store copy as the desktop
+     * does. If any copy refuses, the card goes back and a reload shows what the others kept.
+     */
+    private suspend fun saveForEveryCopy(
+        entry: LibraryGame,
+        transform: (LibraryGame) -> LibraryGame,
+        request: suspend (shop: String, objectId: String) -> Unit,
+    ): Boolean {
+        edit(entry.game.id, transform)
+        val saved = forEachCopy(entry, request)
+        if (saved) {
+            resyncSoon()
+        } else {
+            edit(entry.game.id) { entry }
+            if (entry.memberIds.size > 1) scope.launch { load() }
+        }
+        return saved
+    }
+
+    /** Applies [transform] at once, then keeps it only if [request] succeeds. */
+    private suspend inline fun saveEdit(
+        entry: LibraryGame,
+        noinline transform: (LibraryGame) -> LibraryGame,
+        request: () -> Unit,
+    ): Boolean {
+        edit(entry.game.id, transform)
+        val saved = attempt { request() } != null
+        if (saved) resyncSoon() else edit(entry.game.id) { entry }
+        return saved
+    }
+
+    /** Maps the API's collection error codes, which arrive in the error body. */
+    private suspend inline fun saveCollection(save: () -> GameCollection): CollectionResult = try {
+        CollectionResult.Saved(save()).also { resyncSoon() }
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (error: HttpException) {
+        val body = runCatching { error.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+        when {
+            "collection-name-already-in-use" in body -> CollectionResult.NameInUse
+            "collection-limit-reached" in body -> CollectionResult.LimitReached
+            else -> CollectionResult.Failed
+        }
+    } catch (_: Exception) {
+        CollectionResult.Failed
+    }
+
     private fun edit(gameId: String, transform: (LibraryGame) -> LibraryGame) = gameState.update { games ->
         games.map { if (it.game.id == gameId) transform(it) else it }
     }
@@ -135,5 +387,51 @@ internal class NetworkLibraryRepository @Inject constructor(
     private companion object {
         /** The API's largest page. */
         const val PAGE_SIZE = 100
+        const val ARTWORK_PAGE_SIZE = 50
+        const val RESYNC_DELAY_MILLIS = 5_000L
+
+        const val GAMES_KEY = "library/games"
+        const val COLLECTIONS_KEY = "library/collections"
+        val GAMES = ListSerializer(LibraryGameDto.serializer())
+        val COLLECTIONS = ListSerializer(CollectionDto.serializer())
+
+        /** The desktop's upload limit. */
+        const val MAX_ARTWORK_BYTES = 20 * 1024 * 1024
+
+        val IMAGE_EXTENSIONS = mapOf(
+            "image/png" to "png",
+            "image/jpeg" to "jpg",
+            "image/webp" to "webp",
+            "image/gif" to "gif",
+        )
     }
 }
+
+private fun LibraryGame.withCustomArtwork(kind: ArtworkKind, url: String?): LibraryGame {
+    val custom = customArtwork.with(kind, url)
+    return copy(customArtwork = custom, game = game.withArtwork(defaultArtwork, custom))
+}
+
+/** SteamGridDB's name for each kind, in the API's paths. */
+private val ArtworkKind.path: String
+    get() = when (this) {
+        ArtworkKind.Cover -> "grids"
+        ArtworkKind.Hero -> "heroes"
+        ArtworkKind.Logo -> "logos"
+        ArtworkKind.Icon -> "icons"
+    }
+
+/** The desktop's SteamGridDB filters: no NSFW, portrait covers only. */
+private val ArtworkKind.filters: Map<String, String>
+    get() = when (this) {
+        ArtworkKind.Cover -> mapOf(
+            "nsfw" to "false",
+            "dimensions" to "600x900,342x482,660x930",
+            "mimes" to "image/png,image/jpeg,image/webp",
+        )
+        ArtworkKind.Hero -> mapOf("nsfw" to "false", "mimes" to "image/png,image/jpeg,image/webp")
+        ArtworkKind.Logo -> mapOf("nsfw" to "false", "mimes" to "image/png,image/webp")
+        ArtworkKind.Icon -> mapOf("nsfw" to "false", "mimes" to "image/png,image/vnd.microsoft.icon")
+    }
+
+private fun CollectionDto.toModel() = GameCollection(id, name)

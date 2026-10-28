@@ -6,11 +6,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,16 +27,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import gg.hydralauncher.mobile.core.designsystem.component.HydraProgressBar
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
-import gg.hydralauncher.mobile.core.designsystem.component.OverlayPill
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.LibraryGame
@@ -59,106 +68,336 @@ fun GameCover(
 }
 
 /**
- * Library grid card (Figma "Biblioteca"): cover, playtime pill, bottom scrim
- * with achievements count, percentage and progress bar. Long-press opens actions.
+ * Library compact and grid card, like the desktop's: cover, playtime pill, Steam and console
+ * badges, and achievement progress. No title; long-press, when given, opens the game's actions.
+ * Profiles add [playingNow] and [showPlatinum], which rings fully completed games in cyan.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LibraryGameCard(
     entry: LibraryGame,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    playingNow: Boolean = false,
+    showPlatinum: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(8.dp)
-    val percent = (entry.achievementProgress * 100).toInt()
-    Box(
+    val shape = RoundedCornerShape(4.dp)
+    val platinum = showPlatinum && entry.isPlatinum
+    BoxWithConstraints(
         modifier = modifier
             .aspectRatio(2f / 3f)
             .clip(shape)
-            .border(1.dp, HydraColors.Border, shape)
-            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Game actions")
-            .semantics(mergeDescendants = true) {
-                contentDescription = "${entry.game.title}, ${formatPlaytime(entry.playtimeMinutes)} played, " +
-                    "${entry.achievementsUnlocked} of ${entry.achievementsTotal} achievements"
-            },
+            .border(if (platinum) 1.5.dp else 1.dp, if (platinum) HydraColors.PlatinumBorder else HydraColors.Border, shape)
+            .libraryCardClicks(entry, onClick, onLongClick, platinum),
     ) {
         NetworkImage(url = entry.game.coverUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
-        if (entry.playtimeMinutes > 0) {
-            OverlayPill(
-                text = formatPlaytime(entry.playtimeMinutes),
-                icon = HydraIcons.Clock,
-                modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
-            )
+        // The desktop's breakpoints: short playtime under 200 wide.
+        if (playingNow) {
+            PlayingBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
+        } else {
+            PlaytimeBadge(entry, short = maxWidth < 200.dp, modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
+        }
+        Column(
+            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            LibraryBadges(entry)
         }
         if (entry.achievementsTotal > 0) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000)), startY = 0f))
-                    .padding(start = 10.dp, end = 10.dp, top = 28.dp, bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(HydraIcons.Trophy, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(14.dp))
-                    Text(
-                        "${entry.achievementsUnlocked}/${entry.achievementsTotal}",
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(start = 4.dp).weight(1f),
-                    )
-                    Text("$percent%", style = MaterialTheme.typography.labelMedium, color = HydraColors.Body)
-                }
-                HydraProgressBar(progress = entry.achievementProgress, trackColor = Color(0x33FFFFFF))
-            }
+            AchievementProgress(entry, compact = true, platinum = platinum, modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
 }
 
-/** List-view variant of the library card. */
-@OptIn(ExperimentalFoundationApi::class)
+/** Every achievement unlocked. */
+private val LibraryGame.isPlatinum: Boolean
+    get() = achievementsTotal > 0 && achievementsUnlocked >= achievementsTotal
+
+/**
+ * Library large card: hero art with the game's logo (or title) in the middle, badges on top
+ * and achievement progress at the bottom.
+ */
 @Composable
-fun LibraryGameRow(
+fun LibraryGameLargeCard(
     entry: LibraryGame,
     onClick: () -> Unit,
-    onMoreClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    height: Dp = 188.dp,
 ) {
     val shape = RoundedCornerShape(8.dp)
-    Row(
+    Box(
         modifier = modifier
             .fillMaxWidth()
+            .height(height)
             .clip(shape)
-            .background(HydraColors.SurfaceLow)
             .border(1.dp, HydraColors.Border, shape)
-            .combinedClickable(onClick = onClick, onLongClick = onMoreClick),
-        verticalAlignment = Alignment.CenterVertically,
+            .libraryCardClicks(entry, onClick, onLongClick),
     ) {
-        NetworkImage(
-            url = entry.game.heroUrl,
-            contentDescription = null,
-            modifier = Modifier.width(128.dp).aspectRatio(128f / 92f),
-        )
-        Column(Modifier.weight(1f).padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(entry.game.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                MetaItem(HydraIcons.Clock, formatPlaytime(entry.playtimeMinutes))
-                if (entry.achievementsTotal > 0) MetaItem(HydraIcons.Trophy, "${entry.achievementsUnlocked}/${entry.achievementsTotal}")
+        NetworkImage(url = entry.game.heroUrl ?: entry.game.coverUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
+        Box(
+            modifier = Modifier.align(Alignment.Center).fillMaxWidth(0.6f).heightIn(max = height * 0.45f),
+            contentAlignment = Alignment.Center,
+        ) {
+            val logo = entry.game.logoUrl
+            if (logo != null) {
+                NetworkImage(
+                    url = logo,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    placeholderColor = Color.Transparent,
+                    modifier = Modifier.fillMaxWidth().height(height * 0.45f),
+                )
+            } else {
+                Text(
+                    entry.game.title,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                    color = HydraColors.Muted,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
-        gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton(
-            icon = HydraIcons.MoreVertical,
-            contentDescription = "More options for ${entry.game.title}",
-            onClick = onMoreClick,
-            modifier = Modifier.padding(end = 10.dp),
-            size = 36.dp,
-            iconSize = 18.dp,
+        Row(
+            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StoreBadge(entry)
+            PlaytimeBadge(entry, short = false)
+            classicsBadgeLabel(entry)?.let { PlatformBadge(it) }
+        }
+        if (entry.achievementsTotal > 0) {
+            AchievementProgress(entry, compact = false, modifier = Modifier.align(Alignment.BottomCenter))
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.libraryCardClicks(
+    entry: LibraryGame,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
+    platinum: Boolean = false,
+): Modifier {
+    val played = libraryPlaytime(entry.playtimeMinutes, short = false)
+    val base = stringResource(R.string.core_ui_library_card_description, entry.game.title, played)
+    val achievements = if (entry.achievementsTotal > 0) {
+        ", " + stringResource(R.string.core_ui_library_card_achievements, entry.achievementsUnlocked, entry.achievementsTotal)
+    } else {
+        ""
+    }
+    val platinumLabel = if (platinum) ", " + stringResource(R.string.core_ui_platinum) else ""
+    val actions = stringResource(R.string.core_ui_library_card_actions)
+    return combinedClickable(
+        role = Role.Button,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        onLongClickLabel = if (onLongClick != null) actions else null,
+    ).semantics(mergeDescendants = true) { contentDescription = base + achievements + platinumLabel }
+}
+
+/** Store, then console, badges for the compact and grid cards' top-right column. */
+@Composable
+private fun LibraryBadges(entry: LibraryGame) {
+    StoreBadge(entry)
+    classicsBadgeLabel(entry)?.let { PlatformBadge(it) }
+}
+
+@Composable
+private fun PlaytimeBadge(entry: LibraryGame, short: Boolean, modifier: Modifier = Modifier) {
+    OverlayBadge(modifier) {
+        if (entry.hasManuallyUpdatedPlaytime) {
+            val manual = stringResource(R.string.core_ui_library_manual_playtime)
+            Icon(
+                HydraIcons.AlertTriangle,
+                contentDescription = manual,
+                tint = HydraColors.Warning,
+                modifier = Modifier.size(11.dp),
+            )
+        } else {
+            Icon(HydraIcons.Clock, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(11.dp))
+        }
+        Text(libraryPlaytime(entry.playtimeMinutes, short), style = BadgeText, color = HydraColors.Muted)
+    }
+}
+
+/** Green "Playing" pill in place of the playtime while the game is running. */
+@Composable
+private fun PlayingBadge(modifier: Modifier = Modifier) {
+    OverlayBadge(modifier) {
+        Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(HydraColors.SuccessText))
+        Text(stringResource(R.string.core_ui_library_playing), style = BadgeText, color = HydraColors.SuccessText)
+    }
+}
+
+/**
+ * The linked-library badge, as on desktop: Steam's logo when the game came from Steam, else
+ * Epic's, with a "+" when both libraries have it.
+ */
+@Composable
+private fun StoreBadge(entry: LibraryGame) {
+    if (!entry.hasSteamImport && !entry.hasEpicImport) return
+    val both = entry.hasSteamImport && entry.hasEpicImport
+    val label = stringResource(
+        when {
+            both -> R.string.core_ui_library_steam_and_epic_badge
+            entry.hasSteamImport -> R.string.core_ui_library_steam_badge
+            else -> R.string.core_ui_library_epic_badge
+        },
+    )
+    OverlayBadge(Modifier.semantics { contentDescription = label }, square = !both) {
+        Icon(
+            if (entry.hasSteamImport) HydraIcons.SteamLibrary else HydraIcons.EpicLibrary,
+            contentDescription = null,
+            tint = HydraColors.Muted,
+            modifier = Modifier.size(12.dp),
         )
+        if (both) Text("+", style = BadgeText, color = HydraColors.Muted)
+    }
+}
+
+/** Console label with the desktop's rainbow outline, e.g. "PS2". */
+@Composable
+private fun PlatformBadge(label: String) {
+    val shape = RoundedCornerShape(6.dp)
+    Box(
+        modifier = Modifier
+            .height(20.dp)
+            .background(HydraColors.SurfaceLowest, shape)
+            .border(1.dp, PlatformOutline, shape)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = BadgeText.copy(fontWeight = FontWeight.Bold), color = HydraColors.Muted)
     }
 }
 
 @Composable
-fun MetaItem(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, color: Color = HydraColors.Secondary) {
+private fun OverlayBadge(
+    modifier: Modifier = Modifier,
+    square: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val shape = RoundedCornerShape(6.dp)
+    Row(
+        modifier = modifier
+            .height(20.dp)
+            .then(if (square) Modifier.width(20.dp) else Modifier)
+            .background(HydraColors.OverlayPill, shape)
+            .border(1.dp, HydraColors.BorderStrong, shape)
+            .padding(horizontal = if (square) 0.dp else 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+    ) {
+        content()
+    }
+}
+
+/**
+ * Trophy, "X / Y", then the percentage, or a gold trophy once everything is unlocked. With
+ * [platinum] a completed game gets the desktop's platinum look: cyan trophy and gradient bar.
+ */
+@Composable
+private fun AchievementProgress(entry: LibraryGame, compact: Boolean, modifier: Modifier = Modifier, platinum: Boolean = false) {
+    val complete = entry.achievementsUnlocked >= entry.achievementsTotal
+    val iconSize = if (compact) 11.dp else 13.dp
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
+            .padding(
+                start = if (compact) 7.dp else 12.dp,
+                end = if (compact) 7.dp else 12.dp,
+                top = 22.dp,
+                bottom = if (compact) 7.dp else 10.dp,
+            ),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(HydraIcons.Trophy, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(iconSize))
+            val textStyle = if (compact) BadgeText else MaterialTheme.typography.labelMedium
+            Text(
+                "${entry.achievementsUnlocked} / ${entry.achievementsTotal}",
+                style = textStyle,
+                color = HydraColors.Body,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+            )
+            if (complete) {
+                val tint = if (platinum) HydraColors.Platinum else HydraColors.Warning
+                Icon(HydraIcons.Trophy, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize + 1.dp))
+            } else {
+                Text("${(entry.achievementProgress * 100).toInt()}%", style = textStyle, color = HydraColors.Body)
+            }
+        }
+        val barHeight = if (compact) 3.dp else 4.dp
+        if (platinum) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(barHeight)
+                    .clip(RoundedCornerShape(barHeight / 2))
+                    .background(PlatinumGradient),
+            )
+        } else {
+            HydraProgressBar(progress = entry.achievementProgress, height = barHeight, trackColor = Color(0x33FFFFFF))
+        }
+    }
+}
+
+/** The desktop's platinum bar: teal into cyan, with a pale sheen at the end. */
+val PlatinumGradient = Brush.horizontalGradient(listOf(HydraColors.BrandTeal, HydraColors.Platinum, Color(0xFFD9FFF6)))
+
+/** The desktop's card playtime: minutes under 2 hours, whole hours after; "45m" / "18h" when short. */
+@Composable
+fun libraryPlaytime(minutes: Int, short: Boolean): String {
+    val hours = minutes / 60
+    return when {
+        minutes < 120 && short -> stringResource(R.string.core_ui_library_minutes_short, minutes)
+        minutes < 120 -> pluralStringResource(R.plurals.core_ui_library_minutes, minutes, minutes)
+        short -> stringResource(R.string.core_ui_library_hours_short, hours)
+        else -> pluralStringResource(R.plurals.core_ui_library_hours, hours, hours)
+    }
+}
+
+/**
+ * The desktop's console badge for a classic: "PS", "PS2", "PS3", "PSP", "GC", "Wii", or the
+ * RetroArch systems ("NES", "SNES", "N64", "GB", "GBC", "GBA"); null for anything else.
+ */
+fun classicsBadgeLabel(entry: LibraryGame): String? = if (entry.isClassic) classicsBadgeLabel(entry.platform) else null
+
+fun classicsBadgeLabel(platform: String?): String? {
+    val p = platform?.lowercase()?.trim() ?: return null
+    return when {
+        Regex("""playstation\s*portable|\bpsp\b""").containsMatchIn(p) -> "PSP"
+        Regex("""playstation\s*3|\bps3\b""").containsMatchIn(p) -> "PS3"
+        Regex("""playstation\s*2|\bps2\b""").containsMatchIn(p) -> "PS2"
+        Regex("""playstation|\bps1\b|\bpsx\b""").containsMatchIn(p) -> "PS"
+        Regex("""game\s*cube""").containsMatchIn(p) -> "GC"
+        Regex("""^(nintendo\s+)?wii$""").containsMatchIn(p) -> "Wii"
+        Regex("""game\s*boy\s*advance|\bgba\b""").containsMatchIn(p) -> "GBA"
+        Regex("""game\s*boy\s*color|\bgbc\b""").containsMatchIn(p) -> "GBC"
+        Regex("""game\s*boy|\bgb\b""").containsMatchIn(p) -> "GB"
+        Regex("""nintendo\s*64|\bn64\b""").containsMatchIn(p) -> "N64"
+        Regex("""super\s*nintendo|\bsnes\b""").containsMatchIn(p) -> "SNES"
+        Regex("""nintendo\s*entertainment\s*system|\bnes\b|\bfamicom\b""").containsMatchIn(p) -> "NES"
+        else -> null
+    }
+}
+
+private val BadgeText: TextStyle
+    @Composable get() = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 14.sp)
+
+private val PlatformOutline = Brush.linearGradient(
+    listOf(HydraColors.ErrorText, HydraColors.Warning, HydraColors.BrandTeal, HydraColors.BrandBlue),
+)
+
+@Composable
+fun MetaItem(icon: ImageVector, text: String, color: Color = HydraColors.Secondary) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(12.dp))
         Text(text, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal), color = color)

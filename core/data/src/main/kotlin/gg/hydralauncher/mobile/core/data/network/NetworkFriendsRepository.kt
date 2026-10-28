@@ -1,13 +1,18 @@
 package gg.hydralauncher.mobile.core.data.network
 
 import gg.hydralauncher.mobile.core.data.di.ApplicationScope
+import gg.hydralauncher.mobile.core.data.local.OfflineStore
+import gg.hydralauncher.mobile.core.data.local.OfflineStore.Shelf
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
+import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendRequest
+import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.network.HydraApi
 import gg.hydralauncher.mobile.core.network.model.AnswerFriendRequestDto
+import gg.hydralauncher.mobile.core.network.model.FriendRequestDto
 import gg.hydralauncher.mobile.core.network.model.SendFriendRequestDto
 import gg.hydralauncher.mobile.core.network.model.UserFriendDto
 import javax.inject.Inject
@@ -20,16 +25,21 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.ListSerializer
 
 /**
- * Your friends and friend requests (`/profile/friends`, `/profile/friend-requests`). Empty when
- * signed out. A friend request is addressed by the other user's id, which is also their friend code.
+ * Your friends and friend requests (`/profile/friends`, `/profile/friend-requests`). Empty, and edits
+ * do nothing, when signed out. A friend request is addressed by the other user's id, which is also their
+ * friend code. The last copy is kept on the device; friends from it show no presence, since that
+ * is out of date by then.
  */
 @Singleton
 internal class NetworkFriendsRepository @Inject constructor(
     private val api: HydraApi,
     private val session: SessionRepository,
     @ApplicationScope scope: CoroutineScope,
+    private val offline: OfflineStore,
+    network: NetworkMonitor,
 ) : FriendsRepository {
 
     private val friendState = MutableStateFlow<List<Friend>>(emptyList())
@@ -43,7 +53,13 @@ internal class NetworkFriendsRepository @Inject constructor(
             session.signedIn.collectLatest { signedIn ->
                 friendState.value = emptyList()
                 requestState.value = emptyList()
-                if (signedIn) {
+                if (!signedIn) return@collectLatest
+                restore()
+                coroutineScope {
+                    launch { loadFriends() }
+                    launch { loadRequests() }
+                }
+                network.whenBackOnline {
                     coroutineScope {
                         launch { loadFriends() }
                         launch { loadRequests() }
@@ -54,6 +70,7 @@ internal class NetworkFriendsRepository @Inject constructor(
     }
 
     override suspend fun acceptRequest(requestId: String) {
+        if (!session.signedIn.value) return
         requestState.update { list -> list.filterNot { it.id == requestId } }
         attempt { api.answerFriendRequest(requestId, AnswerFriendRequestDto(ACCEPTED)) }
         loadFriends()
@@ -61,11 +78,13 @@ internal class NetworkFriendsRepository @Inject constructor(
     }
 
     override suspend fun refuseRequest(requestId: String) {
+        if (!session.signedIn.value) return
         requestState.update { list -> list.filterNot { it.id == requestId } }
         if (attempt { api.answerFriendRequest(requestId, AnswerFriendRequestDto(REFUSED)) } == null) loadRequests()
     }
 
     override suspend fun cancelRequest(requestId: String) {
+        if (!session.signedIn.value) return
         requestState.update { list -> list.filterNot { it.id == requestId } }
         if (attempt { api.deleteFriendship(requestId) } == null) loadRequests()
     }
@@ -79,24 +98,35 @@ internal class NetworkFriendsRepository @Inject constructor(
     }
 
     override suspend fun sendRequest(userId: String) {
+        if (!session.signedIn.value) return
         attempt { api.sendFriendRequest(SendFriendRequestDto(friendCode = userId)) }
         loadRequests()
     }
 
     override suspend fun undoFriendship(userId: String) {
+        if (!session.signedIn.value) return
         friendState.update { list -> list.filterNot { it.user.id == userId } }
         if (attempt { api.deleteFriendship(userId) } == null) loadFriends()
     }
 
     override suspend fun blockUser(userId: String) {
+        if (!session.signedIn.value) return
         friendState.update { list -> list.filterNot { it.user.id == userId } }
         requestState.update { list -> list.filterNot { it.user.id == userId } }
         attempt { api.blockUser(userId) }
     }
 
+    /** Shows the saved copy, if any, while the API answers. */
+    private suspend fun restore() {
+        offline.read(Shelf.Account, FRIENDS_KEY, FRIENDS)?.let { list -> friendState.value = list.map { it.toFriend().saved() } }
+        offline.read(Shelf.Account, REQUESTS_KEY, REQUESTS)?.let { list -> requestState.value = list.map { it.toModel() } }
+    }
+
     private suspend fun loadFriends() {
         if (!session.signedIn.value) return
-        attempt { allFriends() }?.let { list -> friendState.value = list.map { it.toFriend() } }
+        var fresh = true
+        attempt { offline.fetch(Shelf.Account, FRIENDS_KEY, FRIENDS, onFallback = { fresh = false }) { allFriends() } }
+            ?.let { list -> friendState.value = list.map { if (fresh) it.toFriend() else it.toFriend().saved() } }
     }
 
     private suspend fun allFriends(): List<UserFriendDto> {
@@ -110,7 +140,8 @@ internal class NetworkFriendsRepository @Inject constructor(
 
     private suspend fun loadRequests() {
         if (!session.signedIn.value) return
-        attempt { api.friendRequests() }?.let { list -> requestState.value = list.map { it.toModel() } }
+        attempt { offline.fetch(Shelf.Account, REQUESTS_KEY, REQUESTS) { api.friendRequests() } }
+            ?.let { list -> requestState.value = list.map { it.toModel() } }
     }
 
     private companion object {
@@ -118,5 +149,13 @@ internal class NetworkFriendsRepository @Inject constructor(
         const val PAGE_SIZE = 100
         const val ACCEPTED = "ACCEPTED"
         const val REFUSED = "REFUSED"
+
+        const val FRIENDS_KEY = "friends"
+        const val REQUESTS_KEY = "friend-requests"
+        val FRIENDS = ListSerializer(UserFriendDto.serializer())
+        val REQUESTS = ListSerializer(FriendRequestDto.serializer())
     }
 }
+
+/** A friend from the saved copy: whether they're online or playing was true then, not now. */
+private fun Friend.saved() = copy(presence = Presence.Unknown, currentGame = null)

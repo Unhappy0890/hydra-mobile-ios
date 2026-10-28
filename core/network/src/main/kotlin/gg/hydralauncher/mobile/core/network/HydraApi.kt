@@ -2,30 +2,58 @@ package gg.hydralauncher.mobile.core.network
 
 import gg.hydralauncher.mobile.core.network.model.AchievementDto
 import gg.hydralauncher.mobile.core.network.model.AnswerFriendRequestDto
+import gg.hydralauncher.mobile.core.network.model.ArtworkListDto
+import gg.hydralauncher.mobile.core.network.model.ArtworkUploadRequestDto
+import gg.hydralauncher.mobile.core.network.model.ArtworkUploadUrlDto
+import gg.hydralauncher.mobile.core.network.model.BadgeDto
+import gg.hydralauncher.mobile.core.network.model.CatalogueFiltersDto
 import gg.hydralauncher.mobile.core.network.model.CatalogueSearchRequestDto
 import gg.hydralauncher.mobile.core.network.model.CatalogueSearchResponseDto
+import gg.hydralauncher.mobile.core.network.model.ChatAttachmentRequestDto
+import gg.hydralauncher.mobile.core.network.model.ChatAttachmentReservationDto
+import gg.hydralauncher.mobile.core.network.model.ChatConversationsPageDto
+import gg.hydralauncher.mobile.core.network.model.ChatMessageDto
+import gg.hydralauncher.mobile.core.network.model.ChatMessagesPageDto
+import gg.hydralauncher.mobile.core.network.model.ChatReactionRequestDto
+import gg.hydralauncher.mobile.core.network.model.ChatReactionsDto
+import gg.hydralauncher.mobile.core.network.model.ChatReportRequestDto
+import gg.hydralauncher.mobile.core.network.model.ChatUnreadCountDto
+import gg.hydralauncher.mobile.core.network.model.ChatUnreadSummaryDto
 import gg.hydralauncher.mobile.core.network.model.CollectionDto
 import gg.hydralauncher.mobile.core.network.model.CreateCollectionRequestDto
+import gg.hydralauncher.mobile.core.network.model.CreateReviewAnswerRequestDto
 import gg.hydralauncher.mobile.core.network.model.CreateReviewRequestDto
+import gg.hydralauncher.mobile.core.network.model.EpicShopDetailsDto
 import gg.hydralauncher.mobile.core.network.model.FriendRequestDto
 import gg.hydralauncher.mobile.core.network.model.GameStatsDto
 import gg.hydralauncher.mobile.core.network.model.HowLongToBeatDto
 import gg.hydralauncher.mobile.core.network.model.LibraryGameDto
+import gg.hydralauncher.mobile.core.network.model.MarkChatReadRequestDto
 import gg.hydralauncher.mobile.core.network.model.MeDto
+import gg.hydralauncher.mobile.core.network.model.RealtimeTokenDto
+import gg.hydralauncher.mobile.core.network.model.ReportRequestDto
+import gg.hydralauncher.mobile.core.network.model.ReviewAnswerDto
+import gg.hydralauncher.mobile.core.network.model.ReviewAnswersResponseDto
 import gg.hydralauncher.mobile.core.network.model.ReviewsResponseDto
 import gg.hydralauncher.mobile.core.network.model.SearchSuggestionDto
+import gg.hydralauncher.mobile.core.network.model.SendChatMessageRequestDto
 import gg.hydralauncher.mobile.core.network.model.SendFriendRequestDto
+import gg.hydralauncher.mobile.core.network.model.SetArtworkRequestDto
 import gg.hydralauncher.mobile.core.network.model.SetCollectionsRequestDto
 import gg.hydralauncher.mobile.core.network.model.ShopAssetsDto
+import gg.hydralauncher.mobile.core.network.model.ShopDetailsDto
 import gg.hydralauncher.mobile.core.network.model.UserFriendsDto
 import gg.hydralauncher.mobile.core.network.model.UserLibraryDto
 import gg.hydralauncher.mobile.core.network.model.UserProfileDto
 import gg.hydralauncher.mobile.core.network.model.UserReviewsResponseDto
 import gg.hydralauncher.mobile.core.network.model.UnlockedAchievementDto
+import gg.hydralauncher.mobile.core.network.model.UpdatePlaytimeRequestDto
 import gg.hydralauncher.mobile.core.network.model.UpdateProfileRequestDto
 import gg.hydralauncher.mobile.core.network.model.UserStatsDto
+import gg.hydralauncher.mobile.core.network.model.VoteCountsDto
 import kotlinx.serialization.json.JsonObject
 import okhttp3.ResponseBody
+import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -34,6 +62,7 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.QueryMap
 
 /**
  * The Hydra API. Requests carry the session's Bearer token when signed in (see
@@ -42,6 +71,10 @@ import retrofit2.http.Query
  * Library, souvenirs and user queries filter by shop with a repeated `shop` param.
  */
 interface HydraApi {
+    /** Feature flags switched on for everyone, such as `CHAT_IMAGES`. */
+    @GET("features")
+    suspend fun features(): List<String>
+
     @GET("catalogue/featured")
     suspend fun featured(@Query("language") language: String): List<ShopAssetsDto>
 
@@ -55,6 +88,26 @@ interface HydraApi {
 
     @POST("catalogue/search")
     suspend fun search(@Body request: CatalogueSearchRequestDto): CatalogueSearchResponseDto
+
+    /** Steam's genres in [language] (en, es, pt, ru or fr). Every language lists them in the same order. */
+    @GET("catalogue/steam/genres")
+    suspend fun steamGenres(@Query("language") language: String): List<String>
+
+    /** Steam's user tags in [language] (en, es, pt, ru or fr), by name; search filters on the ids. */
+    @GET("catalogue/steam/tags")
+    suspend fun steamTags(@Query("language") language: String): Map<String, Int>
+
+    /** Every Steam developer the catalogue knows, about 75,000. */
+    @GET("catalogue/steam/developers")
+    suspend fun steamDevelopers(): List<String>
+
+    /** Every Steam publisher the catalogue knows, about 60,000. */
+    @GET("catalogue/steam/publishers")
+    suspend fun steamPublishers(): List<String>
+
+    /** Filter lists for [shop]'s catalogue; the desktop asks for `launchbox` (classics). */
+    @GET("catalogue/filters")
+    suspend fun catalogueFilters(@Query("shop") shop: String): CatalogueFiltersDto?
 
     @GET("catalogue/search/suggestions")
     suspend fun suggestions(
@@ -72,6 +125,25 @@ interface HydraApi {
 
     @GET("games/{shop}/{objectId}/assets")
     suspend fun assets(@Path("shop") shop: String, @Path("objectId") objectId: String): ShopAssetsDto?
+
+    /**
+     * Store text and screenshots for a classic (`launchbox`); Steam games read Steam's app details
+     * instead. [language] is a locale tag like `pt-BR`; untranslated text falls back to English.
+     * The body is `null` for an unknown game.
+     */
+    @GET("games/{shop}/{objectId}/shop-details")
+    suspend fun shopDetails(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Query("language") language: String,
+    ): ShopDetailsDto?
+
+    /** The same route for an Epic game, which answers in Epic's own shape; `null` when Hydra has no page for it. */
+    @GET("games/epic/{objectId}/shop-details")
+    suspend fun epicShopDetails(
+        @Path("objectId") objectId: String,
+        @Query("language") language: String,
+    ): EpicShopDetailsDto?
 
     @GET("games/{shop}/{objectId}/stats")
     suspend fun stats(@Path("shop") shop: String, @Path("objectId") objectId: String): GameStatsDto
@@ -96,6 +168,20 @@ interface HydraApi {
         @Query("skip") skip: Int = 0,
     ): ReviewsResponseDto
 
+    /** Replies to a review, oldest first. Your own replies show even while held for moderation. */
+    @GET("games/{shop}/{objectId}/reviews/{reviewId}/answers")
+    suspend fun reviewAnswers(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Path("reviewId") reviewId: String,
+        @Query("take") take: Int = 20,
+        @Query("skip") skip: Int = 0,
+    ): ReviewAnswersResponseDto
+
+    /** The badge catalogue; [locale] falls back to English server-side. */
+    @GET("badges")
+    suspend fun badges(@Query("locale") locale: String): List<BadgeDto>
+
     @GET("users/{userId}")
     suspend fun user(
         @Path("userId") userId: String,
@@ -108,7 +194,10 @@ interface HydraApi {
         @Query("shop") shops: List<String> = DEFAULT_SHOPS,
     ): UserStatsDto
 
-    /** [sortBy]: playedRecently, playtime, achievementCount. */
+    /**
+     * [sortBy]: playedRecently, playtime, achievementCount. Pinned games come back with every
+     * page. The API already merges the Steam and Epic copies of one game into a single entry.
+     */
     @GET("users/{userId}/library")
     suspend fun userLibrary(
         @Path("userId") userId: String,
@@ -128,7 +217,7 @@ interface HydraApi {
         @Query("skip") skip: Int = 0,
     ): UserFriendsDto
 
-    /** Returns an empty body when the caller can't see them; decode with [HydraJson]. */
+    /** [sortBy]: recent, oldest, rare. Returns an empty body when the caller can't see them; decode with [HydraJson]. */
     @GET("users/{userId}/souvenirs")
     suspend fun userSouvenirs(
         @Path("userId") userId: String,
@@ -156,8 +245,59 @@ interface HydraApi {
         @Body request: CreateReviewRequestDto,
     )
 
+    /** [vote] is `upvote` or `downvote`; casting the same vote again takes it back. */
+    @PUT("games/{shop}/{objectId}/reviews/{reviewId}/{vote}")
+    suspend fun voteReview(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Path("reviewId") reviewId: String,
+        @Path("vote") vote: String,
+    ): VoteCountsDto
+
+    /** Returns the new reply, already upvoted by you as the API does for every author. */
+    @POST("games/{shop}/{objectId}/reviews/{reviewId}/answers")
+    suspend fun postReviewAnswer(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Path("reviewId") reviewId: String,
+        @Body request: CreateReviewAnswerRequestDto,
+    ): ReviewAnswerDto
+
+    /** Only your own replies. */
+    @DELETE("games/{shop}/{objectId}/reviews/{reviewId}/answers/{answerId}")
+    suspend fun deleteReviewAnswer(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Path("reviewId") reviewId: String,
+        @Path("answerId") answerId: String,
+    )
+
+    /** Like [voteReview], for a reply. */
+    @PUT("games/{shop}/{objectId}/reviews/{reviewId}/answers/{answerId}/{vote}")
+    suspend fun voteReviewAnswer(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Path("reviewId") reviewId: String,
+        @Path("answerId") answerId: String,
+        @Path("vote") vote: String,
+    ): VoteCountsDto
+
     @POST("users/{userId}/block")
     suspend fun blockUser(@Path("userId") userId: String)
+
+    @POST("users/{userId}/report")
+    suspend fun reportUser(@Path("userId") userId: String, @Body request: ReportRequestDto)
+
+    /** Likes [souvenirId], or takes the like back when it's already yours. */
+    @POST("users/{userId}/souvenirs/{souvenirId}/like")
+    suspend fun likeSouvenir(@Path("userId") userId: String, @Path("souvenirId") souvenirId: String)
+
+    @POST("users/{userId}/souvenirs/{souvenirId}/report")
+    suspend fun reportSouvenir(
+        @Path("userId") userId: String,
+        @Path("souvenirId") souvenirId: String,
+        @Body request: ReportRequestDto,
+    )
 
     // Signed-in user.
 
@@ -204,6 +344,63 @@ interface HydraApi {
         @Body request: SetCollectionsRequestDto,
     )
 
+    @PUT("profile/games/collections/{id}")
+    suspend fun renameCollection(@Path("id") id: String, @Body request: CreateCollectionRequestDto)
+
+    /** Games stay in the library; only their membership goes. */
+    @DELETE("profile/games/collections/{id}")
+    suspend fun deleteCollection(@Path("id") id: String)
+
+    @PUT("profile/games/{shop}/{objectId}/pin")
+    suspend fun pinGame(@Path("shop") shop: String, @Path("objectId") objectId: String)
+
+    @PUT("profile/games/{shop}/{objectId}/unpin")
+    suspend fun unpinGame(@Path("shop") shop: String, @Path("objectId") objectId: String)
+
+    /** Marks the playtime as manually updated; only [resetPlaytime] clears that. */
+    @PUT("profile/games/{shop}/{objectId}/playtime")
+    suspend fun updatePlaytime(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Body request: UpdatePlaytimeRequestDto,
+    )
+
+    @DELETE("profile/games/{shop}/{objectId}/playtime")
+    suspend fun resetPlaytime(@Path("shop") shop: String, @Path("objectId") objectId: String)
+
+    /** [remoteId] is the library entry's `id`. Steam achievements aren't affected. */
+    @DELETE("profile/games/achievements/{remoteId}")
+    suspend fun resetAchievements(@Path("remoteId") remoteId: String)
+
+    /** SteamGridDB images; [kind] is grids, heroes, logos or icons. 404 when there are none. */
+    @GET("games/{shop}/{objectId}/artwork/{kind}")
+    suspend fun gameArtwork(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Path("kind") kind: String,
+        @QueryMap filters: Map<String, String>,
+    ): ArtworkListDto
+
+    /** Custom artwork syncs for Hydra Cloud subscribers only. */
+    @PUT("profile/games/{shop}/{objectId}/artwork/{kind}")
+    suspend fun setArtwork(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Path("kind") kind: String,
+        @Body request: SetArtworkRequestDto,
+    )
+
+    @DELETE("profile/games/{shop}/{objectId}/artwork/{kind}")
+    suspend fun deleteArtwork(@Path("shop") shop: String, @Path("objectId") objectId: String, @Path("kind") kind: String)
+
+    @POST("profile/games/{shop}/{objectId}/artwork/{kind}/upload-url")
+    suspend fun artworkUploadUrl(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Path("kind") kind: String,
+        @Body request: ArtworkUploadRequestDto,
+    ): ArtworkUploadUrlDto
+
     @GET("profile/friends")
     suspend fun myFriends(@Query("take") take: Int = 100, @Query("skip") skip: Int = 0): UserFriendsDto
 
@@ -221,7 +418,85 @@ interface HydraApi {
     @DELETE("profile/friend-requests/{userId}")
     suspend fun deleteFriendship(@Path("userId") userId: String)
 
+    /** A token for the realtime socket, which pushes messages, reactions and typing. */
+    @POST("auth/realtime")
+    suspend fun realtimeToken(): RealtimeTokenDto
+
+    @GET("profile/chats/unread")
+    suspend fun chatUnread(): ChatUnreadSummaryDto
+
+    /** Every conversation, newest first; [take] is 1–50 and [cursor] the previous page's `nextCursor`. */
+    @GET("profile/chats")
+    suspend fun chatConversations(
+        @Query("take") take: Int = 50,
+        @Query("cursor") cursor: String? = null,
+    ): ChatConversationsPageDto
+
+    /** The latest page without a cursor; [before] and [after] can't be combined. `take` is 1–100. */
+    @GET("profile/chats/{friendId}/messages")
+    suspend fun chatMessages(
+        @Path("friendId") friendId: String,
+        @Query("before") before: Int? = null,
+        @Query("after") after: Int? = null,
+        @Query("take") take: Int = 50,
+    ): ChatMessagesPageDto
+
+    /** Idempotent per `clientNonce`. 403 `chat/not-friends`, 429 `chat/rate-limited`. */
+    @POST("profile/chats/{friendId}/messages")
+    suspend fun sendChatMessage(
+        @Path("friendId") friendId: String,
+        @Body request: SendChatMessageRequestDto,
+    ): ChatMessageDto
+
+    /**
+     * A message with images: 201 with the stored message, or 202 with a `ChatPendingMessageDto`
+     * while the API checks the images. Errors arrive as an unsuccessful [Response].
+     */
+    @POST("profile/chats/{friendId}/messages")
+    suspend fun sendChatImages(
+        @Path("friendId") friendId: String,
+        @Body request: SendChatMessageRequestDto,
+    ): Response<JsonObject>
+
+    /** Reserves an image upload. 503 `chat/attachments-unavailable` while images can't be checked. */
+    @POST("profile/chats/{friendId}/attachments")
+    suspend fun reserveChatAttachment(
+        @Path("friendId") friendId: String,
+        @Body request: ChatAttachmentRequestDto,
+    ): ChatAttachmentReservationDto
+
+    /** Drops a blocked or failed message with images. 409 `chat/pending-message-checking` while it's checked. */
+    @DELETE("profile/chats/{friendId}/pending/{clientNonce}")
+    suspend fun dismissChatPending(@Path("friendId") friendId: String, @Path("clientNonce") clientNonce: String)
+
+    /** Reports a friend's message; reporting it again changes nothing. 429 `chat/rate-limited`. */
+    @POST("profile/chats/{friendId}/messages/{seq}/report")
+    suspend fun reportChatMessage(
+        @Path("friendId") friendId: String,
+        @Path("seq") seq: Int,
+        @Body request: ChatReportRequestDto,
+    )
+
+    /** Sets your one reaction on the message, replacing any other. */
+    @PUT("profile/chats/{friendId}/messages/{seq}/reaction")
+    suspend fun setChatReaction(
+        @Path("friendId") friendId: String,
+        @Path("seq") seq: Int,
+        @Body request: ChatReactionRequestDto,
+    ): ChatReactionsDto
+
+    @DELETE("profile/chats/{friendId}/messages/{seq}/reaction")
+    suspend fun removeChatReaction(@Path("friendId") friendId: String, @Path("seq") seq: Int): ChatReactionsDto
+
+    /** Moves your read pointer forward; the friend isn't told. */
+    @POST("profile/chats/{friendId}/read")
+    suspend fun markChatRead(@Path("friendId") friendId: String, @Body request: MarkChatReadRequestDto): ChatUnreadCountDto
+
+    @POST("profile/chats/{friendId}/typing")
+    suspend fun chatTyping(@Path("friendId") friendId: String)
+
     companion object {
-        val DEFAULT_SHOPS = listOf("steam", "launchbox")
+        /** Every shop a library lists, as the desktop's profile asks for "All". */
+        val DEFAULT_SHOPS = listOf("steam", "epic", "launchbox")
     }
 }

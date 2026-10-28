@@ -1,0 +1,121 @@
+package gg.hydralauncher.mobile.feature.library
+
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import gg.hydralauncher.mobile.core.model.LibraryGame
+import gg.hydralauncher.mobile.core.model.LibrarySort
+import java.text.Collator
+import java.text.Normalizer
+
+/*
+ * The desktop library's filters and sorts (pages/library), kept free of Android so they can be
+ * unit tested: category, collection, consoles and search all narrow the list together.
+ */
+
+/** The desktop's category switch, with its Steam and Epic library filters as tabs of their own. */
+enum class LibraryCategory { All, Pc, SteamLibrary, EpicLibrary, Classics }
+
+/** Compact is the desktop's default; compact and grid share a card and differ in columns. */
+enum class LibraryViewMode { Compact, Grid, Large }
+
+/** Which collection the grid shows; Favorites is a built-in one that can't be renamed. */
+sealed interface CollectionFilter {
+    data object All : CollectionFilter
+    data object Favorites : CollectionFilter
+    data class Custom(val id: String, val name: String) : CollectionFilter
+}
+
+internal data class LibraryFilters(
+    val query: String = "",
+    val category: LibraryCategory = LibraryCategory.All,
+    val consoles: Set<String> = emptySet(),
+    val collection: CollectionFilter = CollectionFilter.All,
+    val sort: LibrarySort = LibrarySort.TitleAsc,
+)
+
+internal fun List<LibraryGame>.filterAndSort(filters: LibraryFilters): List<LibraryGame> {
+    val query = filters.query.takeIf { it.isNotBlank() }
+    return asSequence()
+        .filter { filters.category.includes(it) }
+        .filter { inConsoles(it, filters.consoles) }
+        .filter { inCollection(it, filters.collection) }
+        .filter { query == null || fuzzyMatches(it.game.title, query) }
+        .sortedWith(comparatorFor(filters.sort))
+        .toList()
+}
+
+internal fun LibraryCategory.includes(game: LibraryGame): Boolean = when (this) {
+    LibraryCategory.All -> true
+    LibraryCategory.Pc -> !game.isClassic
+    LibraryCategory.SteamLibrary -> game.hasSteamImport
+    LibraryCategory.EpicLibrary -> game.hasEpicImport
+    LibraryCategory.Classics -> game.isClassic
+}
+
+/** Only classics have a console, so in "All" the picked consoles narrow classics and PC games stay. */
+private fun inConsoles(game: LibraryGame, consoles: Set<String>): Boolean =
+    consoles.isEmpty() || !game.isClassic || game.platform in consoles
+
+private fun inCollection(game: LibraryGame, collection: CollectionFilter): Boolean = when (collection) {
+    CollectionFilter.All -> true
+    CollectionFilter.Favorites -> game.isFavorite
+    is CollectionFilter.Custom -> collection.id in game.collectionIds
+}
+
+/** The classics' consoles, A–Z; the consoles filter offers these. */
+internal fun List<LibraryGame>.consoles(): List<String> =
+    mapNotNull { game -> game.platform.takeIf { game.isClassic } }.distinct().sortedWith(titleCollator)
+
+/**
+ * The desktop's library search: accents and case don't matter, and the query's characters only
+ * need to appear in the title in order ("hk" finds "Hollow Knight").
+ */
+internal fun fuzzyMatches(title: String, query: String): Boolean {
+    val t = fold(title)
+    val q = fold(query)
+    var matched = 0
+    for (c in t) {
+        if (matched == q.length) break
+        if (c == q[matched]) matched++
+    }
+    return matched == q.length
+}
+
+private fun fold(text: String): String =
+    Normalizer.normalize(text, Normalizer.Form.NFD).replace(DIACRITICS, "").lowercase()
+
+private val DIACRITICS = Regex("\\p{Mn}+")
+
+/** Locale order that ignores case, like the desktop's `localeCompare`. */
+private val titleCollator: Collator = Collator.getInstance().apply { strength = Collator.SECONDARY }
+
+private val byTitle: Comparator<LibraryGame> = compareBy(titleCollator) { it.game.title }
+
+/** The desktop's sorts; every one but the title sorts falls back to A–Z on ties. */
+internal fun comparatorFor(sort: LibrarySort): Comparator<LibraryGame> = when (sort) {
+    LibrarySort.TitleAsc -> byTitle
+    LibrarySort.TitleDesc -> byTitle.reversed()
+    LibrarySort.RecentlyPlayed -> compareBy<LibraryGame> { it.lastPlayedAt == null }
+        .thenByDescending { it.lastPlayedAt ?: 0L }
+        .then(byTitle)
+    LibrarySort.MostPlayed -> compareByDescending<LibraryGame> { it.playtimeMinutes }.then(byTitle)
+    LibrarySort.Achievements -> compareBy<LibraryGame> { it.achievementsTotal == 0 }
+        .thenByDescending { it.achievementProgress }
+        .thenByDescending { it.achievementsUnlocked }
+        .then(byTitle)
+}
+
+/** The desktop's column counts by the list's width; phones get 3 compact, 2 grid or 1 large. */
+internal fun libraryColumns(mode: LibraryViewMode, width: Dp): Int {
+    val tier = ColumnBreakpoints.indexOfFirst { width >= it }.let { if (it < 0) ColumnBreakpoints.size else it }
+    return when (mode) {
+        LibraryViewMode.Grid -> intArrayOf(12, 8, 6, 5, 4, 2)[tier]
+        LibraryViewMode.Compact -> intArrayOf(14, 12, 9, 7, 5, 3)[tier]
+        LibraryViewMode.Large -> if (width >= 900.dp) 2 else 1
+    }
+}
+
+private val ColumnBreakpoints = listOf(3000.dp, 2600.dp, 2000.dp, 1300.dp, 900.dp)
+
+/** Collection names cap at the desktop's 60 characters. */
+internal const val CollectionNameMaxLength = 60

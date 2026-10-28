@@ -2,6 +2,8 @@
 <resources>
     <string name="settings_title">Settings</string>
     <string name="settings_view_profile">View profile</string>
+    <string name="settings_guest">Guest</string>
+    <string name="settings_guest_subtitle">Sign in to sync your library and friends</string>
     <string name="settings_hydra_cloud">Hydra Cloud</string>
     <string name="settings_cloud_renews_on">Renews on %1$s</string>
     <string name="settings_cloud_pitch">Cloud saves, profile art and more</string>

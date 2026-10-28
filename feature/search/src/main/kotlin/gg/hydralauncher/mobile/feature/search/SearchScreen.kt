@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
@@ -28,8 +30,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -37,6 +42,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
@@ -67,8 +73,14 @@ import gg.hydralauncher.mobile.core.designsystem.component.Overline
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.CatalogueEntry
+import gg.hydralauncher.mobile.core.model.CatalogueFilter
+import gg.hydralauncher.mobile.core.model.CatalogueFilters
+import gg.hydralauncher.mobile.core.model.CatalogueMode
 import gg.hydralauncher.mobile.core.ui.GameCover
+import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
+import java.text.NumberFormat
 import kotlinx.coroutines.launch
 
 @Composable
@@ -78,30 +90,53 @@ internal fun SearchScreen(
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val filterOptions by viewModel.filterOptions.collectAsStateWithLifecycle()
+    var openFilter by rememberSaveable { mutableStateOf<CatalogueFilter?>(null) }
+    LaunchedEffect(openFilter) { viewModel.openFilter(openFilter) }
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
+    val account = LocalAccountAccess.current
+    val promptSignIn = rememberSignInSnackbar()
 
     SearchContent(
         uiState = uiState,
         onBack = onBack,
         onQueryChange = viewModel::onQueryChange,
+        onModeChange = viewModel::onModeChange,
+        onFilterClick = { openFilter = it },
+        onClearFilters = viewModel::clearFilters,
         onClear = viewModel::clearQuery,
         onSubmit = viewModel::onSubmit,
         onRecentPick = viewModel::onRecentSearchPick,
         onClearRecents = viewModel::clearRecentSearches,
         onRetry = viewModel::retry,
+        onLoadMore = viewModel::loadMore,
         onResultClick = { entry ->
             viewModel.onResultOpened()
             onGameClick(entry.game.id)
         },
-        onAddToLibrary = { entry ->
+        onAddToLibrary = add@{ entry ->
+            if (!account.signedIn) return@add promptSignIn(resources.getString(R.string.search_sign_in_to_add))
             viewModel.addToLibrary(entry.game)
             scope.launch {
                 snackbar.showSnackbar(resources.getString(R.string.search_added_to_library, entry.game.title))
             }
         },
     )
+
+    // Switching mode drops a filter the other mode doesn't have (Tags, Platforms).
+    openFilter?.takeIf { it in CatalogueFilter.of(uiState.mode) }?.let { filter ->
+        FilterSheet(
+            filter = filter,
+            options = filterOptions,
+            selected = uiState.filters[filter],
+            onToggle = { viewModel.toggleFilter(filter, it) },
+            onClear = { viewModel.clearFilter(filter) },
+            onRetry = viewModel::retryFilterOptions,
+            onDismiss = { openFilter = null },
+        )
+    }
 }
 
 @Composable
@@ -109,11 +144,15 @@ internal fun SearchContent(
     uiState: SearchUiState,
     onBack: () -> Unit,
     onQueryChange: (String) -> Unit,
+    onModeChange: (CatalogueMode) -> Unit,
+    onFilterClick: (CatalogueFilter) -> Unit,
+    onClearFilters: () -> Unit,
     onClear: () -> Unit,
     onSubmit: () -> Unit,
     onRecentPick: (String) -> Unit,
     onClearRecents: () -> Unit,
     onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
     onResultClick: (CatalogueEntry) -> Unit,
     onAddToLibrary: (CatalogueEntry) -> Unit,
     modifier: Modifier = Modifier,
@@ -136,7 +175,14 @@ internal fun SearchContent(
                 .imePadding(),
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
-            if (!uiState.hasQuery) {
+            // Mode and filters come before typing too: filters alone browse the catalogue, as on desktop.
+            val filterChips: LazyListScope.() -> Unit = {
+                item(key = "filters") {
+                    FilterChips(uiState.mode, uiState.filters, onModeChange, onFilterClick, onClearFilters)
+                }
+            }
+            if (!uiState.showsResults) {
+                filterChips()
                 if (uiState.recentSearches.isEmpty()) {
                     item(key = "empty") {
                         EmptyState(
@@ -171,7 +217,7 @@ internal fun SearchContent(
                         HydraDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = HydraColors.Border)
                     }
                 }
-                item(key = "filters") { FilterChips() }
+                filterChips()
                 when (val results = uiState.results) {
                     SearchResults.Idle -> Unit
                     SearchResults.TooShort -> item(key = "too-short") {
@@ -218,7 +264,11 @@ internal fun SearchContent(
                     } else {
                         item(key = "count") {
                             Text(
-                                text = pluralStringResource(R.plurals.search_results_count, results.entries.size, results.entries.size),
+                                text = pluralStringResource(
+                                    R.plurals.search_results_count,
+                                    results.total,
+                                    NumberFormat.getIntegerInstance().format(results.total),
+                                ),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
                                 color = HydraColors.Secondary,
                                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
@@ -231,6 +281,15 @@ internal fun SearchContent(
                                 onClick = { onResultClick(entry) },
                                 onAdd = { onAddToLibrary(entry) },
                             )
+                        }
+                        if (results.hasMore) {
+                            item(key = "load-more") {
+                                LoadMoreFooter(
+                                    failed = results.loadMoreFailed,
+                                    loaded = results.entries.size,
+                                    onLoadMore = onLoadMore,
+                                )
+                            }
                         }
                     }
                 }
@@ -348,24 +407,104 @@ private fun RecentSearchRow(text: String, onPick: () -> Unit) {
     }
 }
 
+/** The desktop catalogue's mode switch (modern games or classics), then its filters. */
 @Composable
-private fun FilterChips() {
-    val filters = listOf(
-        R.string.search_filter_genres,
-        R.string.search_filter_tags,
-        R.string.search_filter_developers,
-        R.string.search_filter_publishers,
-    )
+private fun FilterChips(
+    mode: CatalogueMode,
+    filters: CatalogueFilters,
+    onModeChange: (CatalogueMode) -> Unit,
+    onFilterClick: (CatalogueFilter) -> Unit,
+    onClearFilters: () -> Unit,
+) {
     LazyRow(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        items(filters, key = { it }) { label ->
-            // Filter pickers (genres/tags/developers/publishers endpoints) aren't wired yet.
-            HydraChip(label = stringResource(label), onClick = {}, trailingIcon = HydraIcons.ChevronDown)
+        items(CatalogueMode.entries, key = { it.name }) { option ->
+            HydraChip(
+                label = stringResource(option.labelRes),
+                onClick = { onModeChange(option) },
+                selected = option == mode,
+                leadingIcon = option.icon,
+            )
+        }
+        item(key = "mode-divider") {
+            Box(
+                Modifier
+                    .width(1.dp)
+                    .height(20.dp)
+                    .background(HydraColors.Border),
+            )
+        }
+        items(CatalogueFilter.of(mode), key = { it.name }) { filter ->
+            val picked = filters[filter].size
+            val name = stringResource(filter.labelRes)
+            HydraChip(
+                label = if (picked == 0) name else stringResource(R.string.search_filter_picked, name, picked),
+                onClick = { onFilterClick(filter) },
+                selected = picked > 0,
+                trailingIcon = HydraIcons.ChevronDown,
+            )
+        }
+        if (!filters.isEmpty) {
+            item(key = "clear-filters") {
+                HydraChip(
+                    label = stringResource(R.string.search_filters_clear),
+                    onClick = onClearFilters,
+                    leadingIcon = HydraIcons.Close,
+                )
+            }
         }
     }
 }
+
+internal val CatalogueFilter.labelRes: Int
+    get() = when (this) {
+        CatalogueFilter.Platforms -> R.string.search_filter_platforms
+        CatalogueFilter.Genres -> R.string.search_filter_genres
+        CatalogueFilter.Tags -> R.string.search_filter_tags
+        CatalogueFilter.Developers -> R.string.search_filter_developers
+        CatalogueFilter.Publishers -> R.string.search_filter_publishers
+    }
+
+/** Asks for the next page as soon as it shows; after a failed page it waits for a tap. */
+@Composable
+private fun LoadMoreFooter(failed: Boolean, loaded: Int, onLoadMore: () -> Unit) {
+    if (failed) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.search_load_more_failed),
+                style = MaterialTheme.typography.bodySmall,
+                color = HydraColors.Secondary,
+                modifier = Modifier.weight(1f),
+            )
+            HydraTextButton(stringResource(R.string.search_retry), onLoadMore)
+        }
+    } else {
+        LaunchedEffect(loaded) { onLoadMore() }
+        Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+private val CatalogueMode.labelRes: Int
+    get() = when (this) {
+        CatalogueMode.Modern -> R.string.search_mode_modern
+        CatalogueMode.Classics -> R.string.search_mode_classics
+    }
+
+private val CatalogueMode.icon: ImageVector
+    get() = when (this) {
+        CatalogueMode.Modern -> HydraIcons.Monitor
+        CatalogueMode.Classics -> HydraIcons.Gamepad
+    }
 
 @Composable
 private fun SearchResultRow(
@@ -403,7 +542,9 @@ private fun SearchResultRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (byline.isNotEmpty()) game.genres.firstOrNull()?.let { HydraTag(it) }
+            // Classics show their console instead: one game often came out on several.
+            val tag = game.platform ?: game.genres.firstOrNull()?.takeIf { byline.isNotEmpty() }
+            tag?.let { HydraTag(it) }
         }
         if (entry.inLibrary) {
             HydraIconButton(

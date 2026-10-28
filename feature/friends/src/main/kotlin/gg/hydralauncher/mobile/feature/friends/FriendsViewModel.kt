@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
+import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendRequest
@@ -66,6 +67,7 @@ const val FRIEND_CODE_LENGTH = 8
 class FriendsViewModel @Inject constructor(
     private val friendsRepository: FriendsRepository,
     private val profileRepository: ProfileRepository,
+    private val networkMonitor: NetworkMonitor,
 ) : ViewModel() {
 
     /** Held as Compose state so the text field never lags behind the flow. */
@@ -89,10 +91,11 @@ class FriendsViewModel @Inject constructor(
             received = visibleRequests.filter { it.direction == FriendRequest.Direction.Received },
             sent = visibleRequests.filter { it.direction == FriendRequest.Direction.Sent },
             online = visibleFriends
-                .filter { it.presence != Presence.Offline }
+                .filter { it.presence.isOnline }
                 .sortedBy { if (it.presence == Presence.InGame) 0 else 1 },
+            // Also friends whose presence is unknown, as when the list comes from the offline copy.
             offline = visibleFriends
-                .filter { it.presence == Presence.Offline }
+                .filterNot { it.presence.isOnline }
                 .sortedBy { it.user.displayName.lowercase() },
             isFiltering = q.isNotEmpty(),
         )
@@ -107,25 +110,17 @@ class FriendsViewModel @Inject constructor(
         query = value
     }
 
-    fun acceptRequest(requestId: String) {
-        viewModelScope.launch { friendsRepository.acceptRequest(requestId) }
-    }
+    // Each action returns false, without trying, while offline.
 
-    fun refuseRequest(requestId: String) {
-        viewModelScope.launch { friendsRepository.refuseRequest(requestId) }
-    }
+    fun acceptRequest(requestId: String): Boolean = act { friendsRepository.acceptRequest(requestId) }
 
-    fun cancelRequest(requestId: String) {
-        viewModelScope.launch { friendsRepository.cancelRequest(requestId) }
-    }
+    fun refuseRequest(requestId: String): Boolean = act { friendsRepository.refuseRequest(requestId) }
 
-    fun undoFriendship(userId: String) {
-        viewModelScope.launch { friendsRepository.undoFriendship(userId) }
-    }
+    fun cancelRequest(requestId: String): Boolean = act { friendsRepository.cancelRequest(requestId) }
 
-    fun blockUser(userId: String) {
-        viewModelScope.launch { friendsRepository.blockUser(userId) }
-    }
+    fun undoFriendship(userId: String): Boolean = act { friendsRepository.undoFriendship(userId) }
+
+    fun blockUser(userId: String): Boolean = act { friendsRepository.blockUser(userId) }
 
     fun onFriendCodeChange(raw: String) {
         // Friend codes are user ids, which are case-sensitive.
@@ -179,4 +174,13 @@ class FriendsViewModel @Inject constructor(
         lookupJob?.cancel()
         _addFriendState.value = AddFriendUiState()
     }
+
+    private fun act(action: suspend () -> Unit): Boolean {
+        if (!networkMonitor.isOnline.value) return false
+        viewModelScope.launch { action() }
+        return true
+    }
 }
+
+private val Presence.isOnline: Boolean
+    get() = this == Presence.Online || this == Presence.InGame

@@ -1,42 +1,39 @@
 package gg.hydralauncher.mobile.feature.home
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -45,6 +42,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,11 +50,16 @@ import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
-import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
+import gg.hydralauncher.mobile.core.designsystem.component.MinCoverWidth
 import gg.hydralauncher.mobile.core.designsystem.component.SectionHeader
+import gg.hydralauncher.mobile.core.designsystem.component.WideLayoutMinWidth
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
+import gg.hydralauncher.mobile.core.designsystem.component.rowItemWidth
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.CatalogueCategory
@@ -67,9 +70,13 @@ import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameActivityLine
 import gg.hydralauncher.mobile.core.ui.GameCover
+import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.RowPageButtons
+import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.formatPlaytime
+import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import kotlinx.coroutines.launch
 
 internal val TopBarHeight = 64.dp
@@ -78,8 +85,8 @@ internal val TopBarHeight = 64.dp
 internal fun HomeScreen(
     onSearchClick: () -> Unit,
     onGameClick: (gameId: String) -> Unit,
-    onProfileClick: (userId: String) -> Unit,
-    onMyProfileClick: () -> Unit,
+    onProfileClick: (UserSummary) -> Unit,
+    onMyProfileClick: (me: UserSummary) -> Unit,
     onSeeLibraryClick: () -> Unit,
     onSeeFriendsClick: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
@@ -88,6 +95,8 @@ internal fun HomeScreen(
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
+    val account = LocalAccountAccess.current
+    val promptSignIn = rememberSignInSnackbar()
 
     HomeContent(
         uiState = uiState,
@@ -99,7 +108,8 @@ internal fun HomeScreen(
         onSeeFriendsClick = onSeeFriendsClick,
         onCategorySelect = viewModel::selectCategory,
         onRetry = viewModel::retry,
-        onAddToLibrary = { game ->
+        onAddToLibrary = add@{ game ->
+            if (!account.signedIn) return@add promptSignIn(resources.getString(R.string.home_sign_in_to_add))
             viewModel.addToLibrary(game)
             scope.launch {
                 snackbar.showSnackbar(resources.getString(R.string.home_added_to_library, game.title))
@@ -113,8 +123,8 @@ internal fun HomeContent(
     uiState: HomeUiState,
     onSearchClick: () -> Unit,
     onGameClick: (gameId: String) -> Unit,
-    onProfileClick: (userId: String) -> Unit,
-    onMyProfileClick: () -> Unit,
+    onProfileClick: (UserSummary) -> Unit,
+    onMyProfileClick: (me: UserSummary) -> Unit,
     onSeeLibraryClick: () -> Unit,
     onSeeFriendsClick: () -> Unit,
     onCategorySelect: (CatalogueCategory) -> Unit,
@@ -123,19 +133,21 @@ internal fun HomeContent(
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
-    val density = LocalDensity.current
-    val heroPx = with(density) { HeroHeight.roundToPx() }
-    val barPx = WindowInsets.statusBars.getTop(density) + with(density) { TopBarHeight.roundToPx() }
+    ScrollToTopOnTabReselect(listState)
+    val heroPx = with(LocalDensity.current) { HeroHeight.roundToPx() }
     val hasHero = uiState.featured != null || uiState.featuredLoading
-    // Transparent over the artwork; solid once the hero slides under it.
-    val solidBar by remember(hasHero, heroPx, barPx) {
-        derivedStateOf {
-            !hasHero || listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > heroPx - barPx
-        }
-    }
+    // Transparent over the artwork, filling in with the scroll until the hero is under it.
+    val bar = rememberHeroBarState(listState, TopBarHeight)
+    val barFill = { if (hasHero) bar.fill(HeroHeight) else 1f }
     val heroScroll = { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else heroPx }
+    val recentRowState = rememberLazyListState()
+    val friendsRowState = rememberLazyListState()
 
-    Box(modifier.fillMaxSize().background(HydraColors.Background)) {
+    BoxWithConstraints(modifier.fillMaxSize().background(HydraColors.Background)) {
+        // Tablets size row items from the width so a page of them fills the row; phones keep fixed widths that peek.
+        val wide = maxWidth >= WideLayoutMinWidth
+        val recentCardWidth = rowItemWidth(maxWidth, RecentCardWidth, MinCoverWidth, edgePadding = 16.dp, spacing = 12.dp)
+        val friendCardWidth = rowItemWidth(maxWidth, FriendCardWidth, MinFriendCardWidth, edgePadding = 16.dp, spacing = 8.dp)
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -146,10 +158,8 @@ internal fun HomeContent(
                 featured != null -> item(key = "featured") {
                     FeaturedHero(
                         game = featured,
-                        inLibrary = uiState.featuredInLibrary,
                         scrollOffset = heroScroll,
                         onOpen = { onGameClick(featured.id) },
-                        onAdd = { onAddToLibrary(featured) },
                     )
                 }
                 uiState.featuredLoading -> item(key = "featured-loading") { FeaturedHeroPlaceholder() }
@@ -163,16 +173,21 @@ internal fun HomeContent(
                     SectionHeader(
                         title = stringResource(R.string.home_recently_played),
                         modifier = Modifier.padding(top = if (hasHero) 28.dp else 8.dp),
-                        action = { HydraTextButton(stringResource(R.string.home_see_library), onSeeLibraryClick) },
+                        action = {
+                            SectionActions(pagerState = recentRowState.takeIf { wide }) {
+                                HydraTextButton(stringResource(R.string.home_see_library), onSeeLibraryClick)
+                            }
+                        },
                     )
                 }
                 item(key = "recent-row") {
                     LazyRow(
+                        state = recentRowState,
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(uiState.recentlyPlayed, key = { it.game.id }) { entry ->
-                            RecentGameCard(entry = entry, onClick = { onGameClick(entry.game.id) })
+                            RecentGameCard(entry = entry, width = recentCardWidth, onClick = { onGameClick(entry.game.id) })
                         }
                     }
                 }
@@ -182,16 +197,21 @@ internal fun HomeContent(
                     SectionHeader(
                         title = stringResource(R.string.home_friends_playing),
                         modifier = Modifier.padding(top = 16.dp),
-                        action = { HydraTextButton(stringResource(R.string.home_see_all), onSeeFriendsClick) },
+                        action = {
+                            SectionActions(pagerState = friendsRowState.takeIf { wide }) {
+                                HydraTextButton(stringResource(R.string.home_see_all), onSeeFriendsClick)
+                            }
+                        },
                     )
                 }
                 item(key = "friends-row") {
                     LazyRow(
+                        state = friendsRowState,
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(uiState.friendsPlaying, key = { it.user.id }) { friend ->
-                            FriendPlayingCard(friend = friend, onClick = { onProfileClick(friend.user.id) })
+                            FriendPlayingCard(friend = friend, width = friendCardWidth, onClick = { onProfileClick(friend.user) })
                         }
                     }
                 }
@@ -202,25 +222,18 @@ internal fun HomeContent(
                     modifier = Modifier.padding(top = 16.dp),
                 )
             }
-            item(key = "catalogue-chips") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(CatalogueCategory.entries, key = { it.name }) { category ->
-                        HydraChip(
-                            label = stringResource(category.labelRes()),
-                            selected = category == uiState.category,
-                            onClick = { onCategorySelect(category) },
-                        )
-                    }
-                }
+            item(key = "catalogue-tabs") {
+                HydraTabRow(
+                    tabs = CatalogueCategory.entries.map { HydraTab(stringResource(it.labelRes())) },
+                    selectedIndex = uiState.category.ordinal,
+                    onSelect = { onCategorySelect(CatalogueCategory.entries[it]) },
+                    scrollable = true,
+                )
             }
             when (val catalogue = uiState.catalogue) {
-                CatalogueUiState.Loading -> item(key = "catalogue-loading") {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
-                    }
+                // A full page of same-height rows keeps the list length, so switching tabs doesn't scroll.
+                CatalogueUiState.Loading -> items(CATALOGUE_PAGE_SIZE, key = { "catalogue-placeholder-$it" }) {
+                    CatalogueRowPlaceholder(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
                 }
                 CatalogueUiState.Error -> item(key = "catalogue-error") {
                     EmptyState(
@@ -260,7 +273,7 @@ internal fun HomeContent(
         }
         HomeTopBar(
             me = uiState.me,
-            solid = solidBar,
+            fill = barFill,
             onSearchClick = onSearchClick,
             onMyProfileClick = onMyProfileClick,
         )
@@ -269,18 +282,17 @@ internal fun HomeContent(
 
 /**
  * Floats over the hero: the Hydra mark, then search and your avatar as icon buttons.
- * Scrim buttons over the artwork, plain ones once the bar turns solid.
+ * Scrim buttons over the artwork, plain ones once the bar turns solid. [fill] is how solid
+ * the bar is, read at draw time so it follows the scroll.
  */
 @Composable
 private fun HomeTopBar(
     me: UserSummary?,
-    solid: Boolean,
+    fill: () -> Float,
     onSearchClick: () -> Unit,
-    onMyProfileClick: () -> Unit,
+    onMyProfileClick: (me: UserSummary) -> Unit,
 ) {
-    val background by animateColorAsState(if (solid) HydraColors.Background else Color.Transparent, label = "home-bar")
-    val divider by animateColorAsState(if (solid) HydraColors.Border else Color.Transparent, label = "home-bar-divider")
-    Column(Modifier.fillMaxWidth().background(background)) {
+    Column(Modifier.fillMaxWidth().drawBehind { drawRect(HydraColors.Background, alpha = fill()) }) {
         Row(
             modifier = Modifier
                 .statusBarsPadding()
@@ -301,14 +313,15 @@ private fun HomeTopBar(
                 icon = HydraIcons.Search,
                 contentDescription = stringResource(R.string.home_search),
                 onClick = onSearchClick,
-                style = if (solid) HydraIconButtonStyle.Plain else HydraIconButtonStyle.Scrim,
+                style = HydraIconButtonStyle.Scrim,
                 size = 48.dp,
                 iconSize = 22.dp,
                 tint = HydraColors.Muted,
+                scrimAlpha = { 1f - fill() },
             )
-            me?.let { MyAvatarButton(it, onMyProfileClick) }
+            if (me != null) MyAvatarButton(me, onClick = { onMyProfileClick(me) })
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(divider))
+        Box(Modifier.fillMaxWidth().height(1.dp).drawBehind { drawRect(HydraColors.Border, alpha = fill()) })
     }
 }
 
@@ -323,7 +336,7 @@ private fun MyAvatarButton(me: UserSummary, onClick: () -> Unit) {
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        UserAvatar(user = me, size = 32.dp, showCloudRing = true)
+        UserAvatar(user = me, size = 32.dp, shared = true)
     }
 }
 
@@ -331,16 +344,31 @@ private fun MyAvatarButton(me: UserSummary, onClick: () -> Unit) {
 private fun catalogueSubtitle(game: Game): String =
     (game.genres.take(2) + listOfNotNull(game.releaseYear?.toString())).joinToString(" · ")
 
+private val RecentCardWidth = 112.dp
+private val FriendCardWidth = 220.dp
+
+/** Narrowest friend card on tablets: 4 across in landscape, 2 in portrait. */
+private val MinFriendCardWidth = 260.dp
+
+/** A section header's trailing text button, plus ‹ › paging for its row when [pagerState] is set. */
 @Composable
-private fun RecentGameCard(entry: LibraryGame, onClick: () -> Unit) {
+private fun SectionActions(pagerState: LazyListState?, textButton: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        textButton()
+        if (pagerState != null) RowPageButtons(pagerState, Modifier.padding(start = 4.dp, end = 12.dp))
+    }
+}
+
+@Composable
+private fun RecentGameCard(entry: LibraryGame, width: Dp, onClick: () -> Unit) {
     Column(
         modifier = Modifier
-            .width(112.dp)
+            .width(width)
             .clip(RoundedCornerShape(8.dp))
             .clickable(role = Role.Button, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        GameCover(url = entry.game.coverUrl, width = 112.dp, cornerRadius = 8.dp)
+        GameCover(url = entry.game.coverUrl, width = width, cornerRadius = 8.dp)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = entry.game.title,
@@ -359,9 +387,9 @@ private fun RecentGameCard(entry: LibraryGame, onClick: () -> Unit) {
 }
 
 @Composable
-private fun FriendPlayingCard(friend: Friend, onClick: () -> Unit) {
+private fun FriendPlayingCard(friend: Friend, width: Dp, onClick: () -> Unit) {
     HydraCard(
-        modifier = Modifier.width(220.dp).height(64.dp),
+        modifier = Modifier.width(width).height(64.dp),
         onClick = onClick,
         contentPadding = PaddingValues(horizontal = 12.dp),
     ) {
@@ -375,6 +403,7 @@ private fun FriendPlayingCard(friend: Friend, onClick: () -> Unit) {
                 size = 40.dp,
                 presence = friend.presence,
                 ringColor = HydraColors.SurfaceLow,
+                shared = true,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -433,6 +462,21 @@ private fun CatalogueRow(
                     style = HydraIconButtonStyle.Outline,
                     size = 40.dp,
                 )
+            }
+        }
+    }
+}
+
+/** Skeleton of a [CatalogueRow], the same height, shown while a category loads. */
+@Composable
+private fun CatalogueRowPlaceholder(modifier: Modifier = Modifier) {
+    val block = HydraColors.SurfaceHighest
+    HydraCard(modifier = modifier.fillMaxWidth(), contentPadding = PaddingValues(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.width(48.dp).aspectRatio(2f / 3f).background(block, RoundedCornerShape(6.dp)))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.fillMaxWidth(0.6f).height(14.dp).background(block, RoundedCornerShape(4.dp)))
+                Box(Modifier.fillMaxWidth(0.35f).height(10.dp).background(block, RoundedCornerShape(4.dp)))
             }
         }
     }

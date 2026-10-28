@@ -3,26 +3,44 @@ package gg.hydralauncher.mobile.feature.profile.navigation
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
+import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
 import gg.hydralauncher.mobile.feature.profile.ProfileScreen
 import kotlinx.serialization.Serializable
 
-/** [userId] "me" opens the signed-in user's own profile. */
+/**
+ * [userId] "me", or your own id, opens the signed-in user's own profile. The rest is the user as
+ * the previous screen showed them, so the header and avatar are in place while the profile loads.
+ */
 @Serializable
-data class ProfileRoute(val userId: String)
+data class ProfileRoute(
+    val userId: String,
+    val displayName: String? = null,
+    val avatarUrl: String? = null,
+    val isCloudSubscriber: Boolean = false,
+)
 
-const val MY_PROFILE_ID = ProfileRepository.SELF
-
-fun NavController.navigateToProfile(userId: String) = navigate(ProfileRoute(userId))
-
-fun NavController.navigateToMyProfile() = navigate(ProfileRoute(MY_PROFILE_ID))
+fun NavController.navigateToProfile(user: UserSummary) =
+    navigate(ProfileRoute(user.id, user.displayName, user.avatarUrl, user.isCloudSubscriber))
 
 fun NavGraphBuilder.profileScreen(
     onBack: () -> Unit,
     onGameClick: (gameId: String) -> Unit,
     onFriendsClick: () -> Unit,
+    onProfileClick: (UserSummary) -> Unit,
+    onReviewClick: (gameId: String, reviewId: String) -> Unit,
+    onMessageClick: (UserSummary) -> Unit,
 ) {
     composable<ProfileRoute> {
-        ProfileScreen(onBack = onBack, onGameClick = onGameClick, onFriendsClick = onFriendsClick)
+        ProvideNavTransition {
+            ProfileScreen(
+                onBack = onBack,
+                onGameClick = onGameClick,
+                onFriendsClick = onFriendsClick,
+                onProfileClick = onProfileClick,
+                onReviewClick = onReviewClick,
+                onMessageClick = onMessageClick,
+            )
+        }
     }
 }

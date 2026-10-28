@@ -11,14 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -31,8 +27,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -43,6 +39,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import gg.hydralauncher.mobile.core.designsystem.component.HeroBarState
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.heroScrollFade
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -56,20 +53,25 @@ private val SubpageHeroHeight = 232.dp
 /** Scroll at which the hero is under the top bar: the artwork has faded out and the bar turns solid. */
 private val SubpageHeroCollapse = SubpageHeroHeight - 96.dp
 private val SubpageHeroAlignment = BiasAlignment(0f, -0.45f)
+
+/** Roughly the overline and logo together; they fade out as they slide under the top bar. */
+private val SubpageHeroTextHeight = 96.dp
+private val SubpageHeroTextTop = SubpageHeroHeight - 12.dp - SubpageHeroTextHeight
 private val RingTrack = Color(0x1AFFFFFF)
 
 /**
  * Artwork with an uppercase [overline] ("ACHIEVEMENTS") above the game logo, fading into the page.
- * The artwork stays pinned and fades out as the list scrolls [scrolled] px; the text scrolls away.
+ * The artwork stays pinned and fades out as the list scrolls; the text scrolls away, fading as it
+ * slides under the top [bar].
  */
 @Composable
-internal fun SubpageHero(game: Game, overline: String, scrolled: () -> Int, modifier: Modifier = Modifier) {
+internal fun SubpageHero(game: Game, overline: String, bar: HeroBarState, modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxWidth()
             .height(SubpageHeroHeight),
     ) {
-        Box(Modifier.fillMaxSize().heroScrollFade(scrolled, SubpageHeroCollapse)) {
+        Box(Modifier.fillMaxSize().heroScrollFade(bar::scrolled, SubpageHeroCollapse)) {
             NetworkImage(
                 url = game.heroUrl ?: game.coverUrl,
                 contentDescription = null,
@@ -99,7 +101,8 @@ internal fun SubpageHero(game: Game, overline: String, scrolled: () -> Int, modi
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                .graphicsLayer { alpha = 1f - bar.slidUnder(SubpageHeroTextTop, SubpageHeroTextHeight) },
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
@@ -179,15 +182,18 @@ internal fun Modifier.cardSegment(isFirst: Boolean, isLast: Boolean, radius: Dp 
         }
 }
 
-/** True once the hero has scrolled under the top bar. */
+/**
+ * [GameTopBar] over a [SubpageHero]: it fills in as the hero slides under it, then shows [title]
+ * in place of the hero's overline, which has faded out by then.
+ */
 @Composable
-internal fun rememberHeroCollapsed(listState: LazyListState): State<Boolean> {
-    val threshold = with(LocalDensity.current) { SubpageHeroCollapse.toPx() }
-    return remember(listState, threshold) {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > threshold
-        }
-    }
+internal fun SubpageTopBar(title: String, bar: HeroBarState, onBack: () -> Unit) {
+    GameTopBar(
+        title = title,
+        onBack = onBack,
+        fill = { bar.fill(SubpageHeroHeight) },
+        titleShown = { bar.title(SubpageHeroHeight) },
+    )
 }
 
 /** Skeleton for the hero and summary while the game loads. */

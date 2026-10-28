@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.feature.game
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -26,27 +30,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import gg.hydralauncher.mobile.core.designsystem.component.CountBadge
 import gg.hydralauncher.mobile.core.designsystem.component.HydraBottomSheet
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
-import gg.hydralauncher.mobile.core.designsystem.component.HydraProgressBar
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ReviewSummary
 import gg.hydralauncher.mobile.core.ui.formatRating
-import kotlin.math.floor
 
 private val Track = Color(0x14FFFFFF)
 
@@ -93,7 +99,7 @@ private fun SummaryCard(summary: ReviewSummary) {
         ?: countText
     HydraCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
         if (summary.distribution.isEmpty()) {
-            // The public API only has the average and count: keep the card compact.
+            // Stats the API cached before it sent the breakdown: keep the card compact.
             Row(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -111,11 +117,13 @@ private fun SummaryCard(summary: ReviewSummary) {
             }
             return@HydraCard
         }
+        val total = summary.distribution.values.sum().coerceAtLeast(1)
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = ratingDescription },
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .widthIn(min = 96.dp)
+                    .semantics(mergeDescendants = true) { contentDescription = ratingDescription },
             ) {
                 Text(averageText, style = MaterialTheme.typography.displaySmall)
                 StarRow(rating = summary.average ?: 0.0, size = 14.dp)
@@ -125,41 +133,92 @@ private fun SummaryCard(summary: ReviewSummary) {
                     color = HydraColors.Secondary,
                 )
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (score in 5 downTo 1) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            score.toString(),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
-                            color = HydraColors.Secondary,
-                            modifier = Modifier.width(8.dp),
-                        )
-                        HydraProgressBar(
-                            progress = summary.distribution[score] ?: 0f,
-                            modifier = Modifier.weight(1f),
-                            height = 6.dp,
-                            color = HydraColors.Muted,
-                            trackColor = Track,
-                        )
-                    }
+                    ScoreBar(score = score, count = summary.distribution[score] ?: 0, total = total)
                 }
             }
         }
     }
 }
 
-/** Five white stars; whole stars only, like the desktop star rating. */
+/** One star score's row: its review count, and a bar for its share of all reviews. */
+@Composable
+private fun ScoreBar(score: Int, count: Int, total: Int) {
+    val description = pluralStringResource(R.plurals.game_score_stars, score, score) + ", " +
+        pluralStringResource(R.plurals.game_reviews_count, count, count)
+    val shape = RoundedCornerShape(3.dp)
+    Row(
+        modifier = Modifier
+            .height(16.dp)
+            .clearAndSetSemantics { contentDescription = description },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            score.toString(),
+            style = MaterialTheme.typography.labelMedium,
+            color = HydraColors.Secondary,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(8.dp),
+        )
+        Icon(HydraIcons.StarFilled, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(10.dp))
+        Box(
+            Modifier
+                .weight(1f)
+                .padding(start = 2.dp)
+                .height(6.dp)
+                .clip(shape)
+                .background(Track),
+        ) {
+            if (count > 0) {
+                // A score with a single review among thousands still shows a sliver.
+                Box(
+                    Modifier
+                        .widthIn(min = 3.dp)
+                        .fillMaxWidth(count / total.toFloat())
+                        .fillMaxHeight()
+                        .clip(shape)
+                        .background(HydraColors.Muted),
+                )
+            }
+        }
+        Text(
+            count.toString(),
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
+            color = HydraColors.Secondary,
+            textAlign = TextAlign.End,
+            modifier = Modifier.widthIn(min = 34.dp),
+        )
+    }
+}
+
+/** Five white stars, the one the average ends in filled to its fraction. */
 @Composable
 internal fun StarRow(rating: Double, size: Dp) {
-    val filled = floor(rating).toInt()
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         for (index in 1..5) {
-            Icon(
-                imageVector = if (index <= filled) HydraIcons.StarFilled else HydraIcons.Star,
-                contentDescription = null,
-                tint = HydraColors.Muted,
-                modifier = Modifier.size(size),
-            )
+            val fill = (rating - (index - 1)).coerceIn(0.0, 1.0).toFloat()
+            Box(Modifier.size(size)) {
+                Icon(HydraIcons.Star, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.fillMaxSize())
+                if (fill > 0f) {
+                    Icon(
+                        imageVector = HydraIcons.StarFilled,
+                        contentDescription = null,
+                        tint = HydraColors.Muted,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .drawWithContent {
+                                val width = this.size.width
+                                val rtl = layoutDirection == LayoutDirection.Rtl
+                                clipRect(
+                                    left = if (rtl) width * (1 - fill) else 0f,
+                                    right = if (rtl) width else width * fill,
+                                ) { this@drawWithContent.drawContent() }
+                            },
+                    )
+                }
+            }
         }
     }
 }

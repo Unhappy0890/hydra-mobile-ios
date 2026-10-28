@@ -1,60 +1,188 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Wording follows the desktop's library, sidebar and game_details namespaces. -->
 <resources>
     <string name="library_title">Library</string>
     <string name="library_search_placeholder">Search library</string>
-    <string name="library_filter_all">All</string>
     <string name="library_sync">Sync library</string>
     <string name="library_synced">Library synced</string>
+    <string name="library_sync_failed">Failed to sync library</string>
+    <string name="library_offline">You\'re offline. Try again once you\'re connected.</string>
     <string name="library_your_profile">Your profile</string>
+    <string name="library_recent_searches">Recent searches</string>
+    <string name="library_suggestions">Suggestions</string>
+    <string name="library_clear">Clear</string>
+    <string name="library_close_search">Close search</string>
+    <string name="library_remove_from_history">Remove from history</string>
 
-    <string name="library_collections">Collections</string>
-    <string name="library_all_games">All games</string>
-    <string name="library_favorites">Favorites</string>
-    <string name="library_your_collections">Your collections</string>
-    <string name="library_collections_hint">Long-press a game to add it to a collection.</string>
-    <string name="library_create_collection">Create collection</string>
-    <string name="library_new_collection">New collection</string>
-    <string name="library_new_collection_description">Create a new collection to organize your games.</string>
-    <string name="library_collection_name">Collection name</string>
-    <string name="library_collection_name_placeholder">Enter the collection name</string>
-    <string name="library_collection_created">Collection \"%1$s\" created</string>
-    <string name="library_create">Create</string>
-    <string name="library_cancel">Cancel</string>
-    <string name="library_done">Done</string>
+    <!-- Categories -->
+    <string name="library_category_all">All</string>
+    <string name="library_category_pc">PC</string>
+    <string name="library_category_steam">Steam</string>
+    <string name="library_category_epic">Epic</string>
+    <string name="library_category_classics">Classics</string>
 
+    <!-- Consoles -->
+    <string name="library_consoles">Consoles</string>
+    <string name="library_all_consoles">All Consoles</string>
+
+    <!-- Sort and view -->
+    <string name="library_sort_and_filter">Sort &amp; filter</string>
+    <string name="library_filters_on">Filters on</string>
+    <string name="library_reset">Reset</string>
+    <plurals name="library_show_games">
+        <item quantity="one">Show %d game</item>
+        <item quantity="other">Show %d games</item>
+    </plurals>
     <string name="library_sort_by">Sort by</string>
-    <string name="library_switch_to_list">Switch to list view</string>
-    <string name="library_switch_to_grid">Switch to grid view</string>
+    <string name="library_sort_title_asc">Title (A-Z)</string>
+    <string name="library_sort_recently_played">Recently Played</string>
+    <string name="library_sort_most_played">Most played</string>
+    <string name="library_sort_achievements">Achievements</string>
+    <string name="library_sort_title_desc">Title (Z-A)</string>
+    <string name="library_view_mode">View mode</string>
+    <string name="library_view_compact">Compact</string>
+    <string name="library_view_grid">Grid</string>
+    <string name="library_view_large">Large</string>
     <plurals name="library_game_count">
         <item quantity="one">%d game</item>
         <item quantity="other">%d games</item>
     </plurals>
 
-    <string name="library_empty_title">No games here</string>
-    <string name="library_empty_message">Try another search, source or collection.</string>
-    <string name="library_empty_library_title">Your library is empty</string>
-    <string name="library_empty_library_message">Add games from the catalogue on Home.</string>
-    <string name="library_clear_filters">Clear filters</string>
+    <!-- Collections -->
+    <string name="library_collections">Collections</string>
+    <string name="library_favorites">Favorites</string>
+    <string name="library_all_games">All games</string>
+    <string name="library_new_collection">New collection</string>
+    <string name="library_collection_options">Options for %1$s</string>
+    <plurals name="library_collection_games">
+        <item quantity="one">%d game</item>
+        <item quantity="other">%d games</item>
+    </plurals>
+    <string name="library_create_collection">Create collection</string>
+    <string name="library_create_collection_description">Create a new collection to organize your games</string>
+    <string name="library_collection_name">Collection name</string>
+    <string name="library_collection_name_placeholder">Enter collection name</string>
+    <string name="library_collection_name_required">Collection name is required</string>
+    <string name="library_collection_name_in_use">Collection name already in use</string>
+    <string name="library_create">Create</string>
+    <string name="library_creating">Creating…</string>
+    <string name="library_collection_created">Collection created</string>
+    <string name="library_collection_limit_reached">Collection limit reached</string>
+    <string name="library_collection_create_failed">Failed to create collection</string>
+    <string name="library_rename_collection">Rename collection</string>
+    <string name="library_rename_collection_description">Choose a new name for this collection.</string>
+    <string name="library_renaming">Renaming…</string>
+    <string name="library_collection_renamed">Collection renamed</string>
+    <string name="library_collection_rename_failed">Failed to rename collection</string>
+    <string name="library_delete_collection">Delete collection</string>
+    <string name="library_delete_collection_title">Delete collection?</string>
+    <string name="library_delete_collection_message">Are you sure you want to delete “%1$s”? Games will stay in your library and will only be removed from this collection.</string>
+    <string name="library_collection_deleted">Collection deleted</string>
+    <string name="library_collection_delete_failed">Failed to delete collection</string>
+    <string name="library_collection_updated">Collection updated</string>
+    <string name="library_collection_update_failed">Failed to update collection</string>
+    <string name="library_counter">%1$d/%2$d</string>
 
-    <string name="library_action_open">Open game page</string>
-    <string name="library_action_favorite_add">Add to favorites</string>
-    <string name="library_action_favorite_remove">Remove from favorites</string>
-    <string name="library_action_add_to_collection">Add to collection</string>
-    <string name="library_action_achievements">View achievements</string>
-    <string name="library_action_share">Share</string>
+    <!-- Empty states -->
+    <string name="library_empty_library_title">Your library is empty</string>
+    <string name="library_empty_library_message">Add games from the catalogue or download them to get started</string>
+    <string name="library_no_favorites_title">No favorite games</string>
+    <string name="library_no_favorites_message">Mark games as favorites to keep them handy here.</string>
+    <string name="library_empty_collection_title">This collection is empty</string>
+    <string name="library_empty_collection_message">Long-press any game, open Collection, and add it here.</string>
+    <string name="library_no_results_title">No results found</string>
+    <string name="library_no_results_message">Try a different search or adjust your filters.</string>
+    <string name="library_clear_filters">Clear filters</string>
+    <string name="library_sign_in_title">Sign in to see your library</string>
+    <string name="library_sign_in_message">Your games, favorites and collections from Hydra show up here.</string>
+
+    <!-- Game actions -->
+    <string name="library_open_game_page">Open game page for %1$s</string>
+    <string name="library_action_collection">Collection</string>
+    <string name="library_action_pin">Pin game</string>
+    <string name="library_action_unpin">Unpin game</string>
+    <string name="library_action_customize">Customize</string>
+    <string name="library_action_properties">Properties</string>
     <string name="library_action_remove">Remove from library</string>
     <string name="library_played">%1$s played</string>
     <string name="library_last_played">Last played %1$s</string>
     <string name="library_not_played">Not played yet</string>
     <string name="library_meta_separator">%1$s · %2$s</string>
+    <string name="library_list_separator">, </string>
+    <string name="library_done">Done</string>
+    <string name="library_cancel">Cancel</string>
 
-    <string name="library_remove_title">Remove from library?</string>
-    <string name="library_remove_message">“%1$s” will be removed from your library.</string>
+    <string name="library_favorite_added">Game added to favorites</string>
+    <string name="library_favorite_removed">Game removed from favorites</string>
+    <string name="library_favorite_failed">Failed to update favorites</string>
+    <string name="library_pin_added">Game added to pinned</string>
+    <string name="library_pin_removed">Game removed from pinned</string>
+    <string name="library_pin_failed">Failed to update pin</string>
+
+    <string name="library_are_you_sure">Are you sure?</string>
+    <string name="library_remove_message">This will remove %1$s from your library</string>
     <string name="library_remove_confirm">Remove</string>
-    <string name="library_removed">Removed %1$s</string>
+    <string name="library_removed">Game removed from library</string>
+    <string name="library_remove_failed">Failed to remove from library</string>
     <string name="library_undo">Undo</string>
 
-    <string name="library_favorite_added">Added to favorites</string>
-    <string name="library_favorite_removed">Removed from favorites</string>
-    <string name="library_share_text">%1$s — check it out on Hydra</string>
+    <!-- Properties -->
+    <string name="library_back">Back</string>
+    <string name="library_properties_sections">Properties sections</string>
+    <string name="library_tab_customization">Customization</string>
+    <string name="library_tab_danger_zone">Danger Zone</string>
+    <string name="library_danger_zone_description">Irreversible actions for this game</string>
+
+    <string name="library_artwork_cover">Cover</string>
+    <string name="library_artwork_hero">Library Hero</string>
+    <string name="library_artwork_logo">Logo</string>
+    <string name="library_artwork_icon">Icon</string>
+    <string name="library_artwork_cover_resolution">Recommended resolution: 600x900px</string>
+    <string name="library_artwork_hero_resolution">Recommended resolution: 1920x620px</string>
+    <string name="library_artwork_logo_resolution">Recommended resolution: 640x360px</string>
+    <string name="library_artwork_icon_resolution">Recommended resolution: 256x256px</string>
+    <string name="library_artwork_browse">Browse</string>
+    <string name="library_artwork_use_default">Use default</string>
+    <string name="library_artwork_option">Artwork option %1$d</string>
+    <string name="library_steamgriddb">SteamGridDB</string>
+    <string name="library_steamgriddb_refresh">Refresh</string>
+    <string name="library_steamgriddb_no_results">No SteamGridDB assets found for this game.</string>
+    <string name="library_steamgriddb_failed">Failed to load SteamGridDB assets</string>
+    <string name="library_artwork_updated">Artwork updated</string>
+    <string name="library_artwork_reset">Artwork reset to default</string>
+    <string name="library_artwork_failed">Failed to update assets</string>
+    <string name="library_artwork_cloud_only">Custom artwork syncs to your account with Hydra Cloud. Subscribe to Hydra Cloud to change it here.</string>
+
+    <string name="library_reset_achievements">Reset achievements</string>
+    <string name="library_reset_achievements_souvenirs">Resetting all achievements for %1$s will also permanently delete all associated souvenirs.</string>
+    <string name="library_reset_achievements_hydra_souvenirs">Only Hydra achievements for %1$s will be reset. Their associated souvenirs will also be permanently deleted.</string>
+    <string name="library_reset_achievements_steam_note">Steam achievements are managed by Steam and cannot be deleted in Hydra. They will not be affected by this reset.</string>
+    <string name="library_reset_achievements_epic_note">Epic achievements are managed by Epic Games and cannot be deleted in Hydra. They will not be affected by this reset.</string>
+    <string name="library_reset_achievements_ra_note">Reset the achievements on RetroAchievements first, otherwise they will sync back to Hydra.</string>
+    <string name="library_reset_achievements_ra_link">Open RetroAchievements Website</string>
+    <string name="library_reset_achievements_ra_confirm">I have already reset the achievements for this game on RetroAchievements</string>
+    <string name="library_achievements_reset">Achievements successfully reset</string>
+    <string name="library_achievements_reset_failed">Failed to reset achievements</string>
+
+    <string name="library_update_game_playtime">Update game playtime</string>
+    <string name="library_update_playtime">Update playtime</string>
+    <string name="library_update_playtime_description">Manually update the playtime for %1$s</string>
+    <string name="library_hours">hours</string>
+    <string name="library_minutes">minutes</string>
+    <string name="library_playtime_hours_minutes">%1$d hours %2$d minutes</string>
+    <string name="library_update_playtime_store_note">This changes Hydra playtime only. Steam and Epic keep the time they report.</string>
+    <string name="library_playtime_hydra">Hydra</string>
+    <string name="library_playtime_steam">Steam</string>
+    <string name="library_playtime_epic">Epic</string>
+    <string name="library_playtime_total">Total</string>
+    <string name="library_in_your_stores">In your stores</string>
+    <string name="library_playtime_short">%1$dh %2$02dm</string>
+    <string name="library_manual_playtime_warning">Your hours will be marked as manually updated. You can only remove this tag by resetting the game\'s playtime.</string>
+    <string name="library_playtime_updated">Playtime updated successfully</string>
+    <string name="library_playtime_update_failed">Failed to update playtime</string>
+    <string name="library_reset_playtime">Reset playtime</string>
+    <string name="library_reset_playtime_message">Are you sure you want to reset the playtime for %1$s? This will set your playtime to zero and remove the manually updated tag. This action cannot be undone.</string>
+    <string name="library_reset_playtime_store_note">This resets Hydra playtime only (%1$s). Steam and Epic keep the time they report.</string>
+    <string name="library_playtime_reset">Playtime reset successfully</string>
+    <string name="library_playtime_reset_failed">Failed to reset playtime</string>
 </resources>

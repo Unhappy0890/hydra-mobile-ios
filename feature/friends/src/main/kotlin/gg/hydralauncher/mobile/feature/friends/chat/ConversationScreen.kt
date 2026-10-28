@@ -1,0 +1,933 @@
+package gg.hydralauncher.mobile.feature.friends.chat
+
+import android.content.ClipData
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.FullscreenImageViewer
+import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
+import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
+import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.model.ChatDraftImage
+import gg.hydralauncher.mobile.core.model.ChatImage
+import gg.hydralauncher.mobile.core.model.ChatMessage
+import gg.hydralauncher.mobile.core.model.ChatThread
+import gg.hydralauncher.mobile.core.model.Friend
+import gg.hydralauncher.mobile.core.model.Presence
+import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.core.ui.GameActivityLine
+import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.UserAvatar
+import gg.hydralauncher.mobile.feature.friends.R
+import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlin.math.ceil
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.launch
+
+/** Picker target for the message being written, rather than a message's reaction. */
+private const val COMPOSER = -1
+
+@Composable
+internal fun ConversationScreen(
+    onBack: () -> Unit,
+    onProfileClick: (UserSummary) -> Unit,
+    viewModel: ConversationViewModel = hiltViewModel(),
+) {
+    val thread by viewModel.thread.collectAsStateWithLifecycle()
+    val friendState by viewModel.friendState.collectAsStateWithLifecycle()
+    val typing by viewModel.typing.collectAsStateWithLifecycle()
+    val trustedHosts by viewModel.trustedHosts.collectAsStateWithLifecycle()
+    val imagesEnabled by viewModel.imagesEnabled.collectAsStateWithLifecycle()
+    val friend = friendState?.user ?: viewModel.friend
+    val snackbar = LocalSnackbarHostState.current
+    val clipboard = LocalClipboard.current
+    val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    val copiedMessage = stringResource(R.string.chat_copied)
+    val reportSentMessage = stringResource(R.string.chat_report_sent)
+
+    LaunchedEffect(viewModel) {
+        viewModel.reportSent.collect { snackbar.showSnackbar(reportSentMessage) }
+    }
+
+    val imagePicker = rememberLauncherForActivityResult(PickMultipleVisualMedia(IMAGES_PER_MESSAGE)) { uris ->
+        viewModel.addImages(uris.map { it.toString() })
+    }
+
+    // Spoiler images you uncovered, and the image open full screen.
+    var revealed by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var openImage by remember { mutableStateOf<Pair<ChatMessage, ChatImage>?>(null) }
+
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onVisible(true)
+        onPauseOrDispose { viewModel.onVisible(false) }
+    }
+
+    var actionsFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickerFor by rememberSaveable { mutableStateOf<Int?>(null) }
+    var leavingUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var flashSeq by remember { mutableStateOf<Int?>(null) }
+    val composerFocus = remember { FocusRequester() }
+
+    // "New messages" sits before the first one that came in unread, until you send something.
+    var dividerSeq by rememberSaveable { mutableStateOf<Int?>(null) }
+    var dividerPlaced by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(thread.load) {
+        if (!dividerPlaced && thread.load == ChatThread.Load.Loaded) {
+            dividerPlaced = true
+            dividerSeq = thread.messages.firstOrNull { !it.fromMe && (it.seq ?: 0) > thread.lastReadSeq }?.seq
+        }
+    }
+
+    val rows = remember(thread.messages, dividerSeq) { chatRows(thread.messages, dividerSeq).asReversed() }
+    val listState = rememberLazyListState()
+    val atBottom by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 200 } }
+
+    // Friend messages that came in while scrolled up: counted on the jump button.
+    var unseenFrom by remember { mutableStateOf<Int?>(null) }
+    var latestSeen by remember { mutableStateOf<Int?>(null) }
+    val latestFriendSeq = thread.messages.lastOrNull { !it.fromMe && it.seq != null }?.seq
+    LaunchedEffect(latestFriendSeq) {
+        val previous = latestSeen
+        latestSeen = latestFriendSeq
+        if (previous == null || latestFriendSeq == null || latestFriendSeq <= previous) return@LaunchedEffect
+        if (listState.firstVisibleItemIndex <= 1) {
+            listState.animateScrollToItem(0)
+        } else {
+            val first = thread.messages.first { !it.fromMe && (it.seq ?: 0) > previous }.seq
+            if (unseenFrom == null) unseenFrom = first
+            if (dividerSeq == null) dividerSeq = first
+        }
+    }
+    val unseen = unseenFrom?.let { from -> thread.messages.count { !it.fromMe && (it.seq ?: 0) >= from } } ?: 0
+
+    LaunchedEffect(atBottom, thread.latestSeq, thread.load) {
+        if (atBottom && thread.load == ChatThread.Load.Loaded) {
+            unseenFrom = null
+            viewModel.markRead()
+        }
+    }
+
+    // Your own new message (from here or another device): back to the bottom, and the
+    // "New messages" line has done its job. The first load isn't new.
+    val newest = thread.messages.lastOrNull()
+    var newestSeen by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(newest?.id) {
+        val previous = newestSeen
+        newestSeen = newest?.id
+        if (previous != null && newest != null && newest.fromMe) {
+            dividerSeq = null
+            unseenFrom = null
+            listState.animateScrollToItem(0)
+        }
+    }
+
+    val currentThread by rememberUpdatedState(thread)
+    val rowCount by rememberUpdatedState(rows.size)
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.collect { last ->
+            if (last >= rowCount - 6 && currentThread.hasMoreBefore && !currentThread.loadingOlder) viewModel.loadOlder()
+        }
+    }
+
+    fun jumpTo(seq: Int) {
+        val index = rows.indexOfFirst { it is ChatRow.Message && it.message.seq == seq }
+        if (index < 0) return
+        scope.launch {
+            listState.animateScrollToItem(index)
+            flashSeq = seq
+            delay(1_600)
+            flashSeq = null
+        }
+    }
+
+    fun openLink(url: String) {
+        if (linkHost(url) in trustedHosts) runCatching { uriHandler.openUri(url) } else leavingUrl = url
+    }
+
+    LaunchedEffect(viewModel.replyToSeq) {
+        if (viewModel.replyToSeq != null) runCatching { composerFocus.requestFocus() }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(HydraColors.Background),
+    ) {
+        ConversationTopBar(
+            friend = friend,
+            friendState = friendState,
+            typing = typing,
+            onBack = onBack,
+            onProfileClick = { onProfileClick(friend) },
+        )
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            val maxBubbleWidth = (maxWidth - 24.dp) * 0.78f
+            when {
+                thread.messages.isEmpty() && thread.load == ChatThread.Load.Error -> LoadFailed(onRetry = viewModel::retryLoad)
+                thread.messages.isEmpty() && thread.load != ChatThread.Load.Loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = HydraColors.Muted)
+                }
+                thread.messages.isEmpty() -> NoMessages(friend.displayName)
+                else -> LazyColumn(
+                    state = listState,
+                    reverseLayout = true,
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    items(rows, key = { it.key }, contentType = { it::class }) { row ->
+                        when (row) {
+                            is ChatRow.Day -> DayDivider(row.date)
+                            ChatRow.NewMessages -> NewMessagesDivider()
+                            is ChatRow.Message -> {
+                                val message = row.message
+                                MessageRow(
+                                    row = row,
+                                    friendName = friend.displayName,
+                                    maxBubbleWidth = maxBubbleWidth,
+                                    highlight = when {
+                                        message.seq != null && message.seq == flashSeq -> Highlight.Flash
+                                        message.id == actionsFor -> Highlight.Active
+                                        message.seq != null && (message.seq == viewModel.replyToSeq || message.seq == pickerFor) -> Highlight.Active
+                                        else -> Highlight.None
+                                    },
+                                    canSend = thread.canSend,
+                                    revealedImages = revealed.toSet(),
+                                    onLongPress = { actionsFor = message.id },
+                                    onSwipeReply = { message.seq?.let(viewModel::replyTo) },
+                                    onQuoteClick = { message.replyToSeq?.let(::jumpTo) },
+                                    onLinkClick = ::openLink,
+                                    onReactionClick = { emoji -> message.seq?.let { viewModel.react(it, emoji) } },
+                                    onRevealImage = { id -> revealed = revealed + id },
+                                    onOpenImage = { image -> openImage = message to image },
+                                    onRetry = { viewModel.retry(message.id) },
+                                    onRemove = { viewModel.dismiss(message.id) },
+                                )
+                            }
+                        }
+                    }
+                    if (thread.loadingOlder) {
+                        item(key = "older") {
+                            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = HydraColors.Secondary, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            if (!atBottom && thread.messages.isNotEmpty()) {
+                JumpToLatest(
+                    unseen = unseen,
+                    onClick = { scope.launch { listState.animateScrollToItem(0) } },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = 12.dp),
+                )
+            }
+        }
+
+        var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(viewModel.cooldownUntil) {
+            while (System.currentTimeMillis() < viewModel.cooldownUntil) {
+                now = System.currentTimeMillis()
+                delay(100)
+            }
+            now = System.currentTimeMillis()
+        }
+        val coolingDown = now < viewModel.cooldownUntil
+        val draft = viewModel.draft
+        val length = draft.trim().length
+        val tooLongBy = length - MESSAGE_MAX_LENGTH
+        val offline = friendState?.presence == Presence.Offline
+        val images = viewModel.draftImages
+        val imageError = viewModel.imageError
+        val hint: Pair<String, Boolean>? = when {
+            !thread.canSend -> stringResource(R.string.chat_cannot_send_hint, friend.displayName) to false
+            coolingDown -> stringResource(R.string.chat_rate_limited_hint) to true
+            imageError != null -> imageErrorText(imageError) to true
+            viewModel.reactionHint == ReactionHint.RateLimited -> stringResource(R.string.chat_reaction_rate_limited_hint) to true
+            viewModel.reactionHint == ReactionHint.Failed -> stringResource(R.string.chat_reaction_failed_hint) to true
+            tooLongBy > 0 -> pluralStringResource(R.plurals.chat_message_too_long, tooLongBy, tooLongBy) to true
+            typing -> stringResource(R.string.chat_typing, friend.displayName) to false
+            offline -> stringResource(R.string.chat_offline_hint, friend.displayName) to false
+            else -> null
+        }
+        val replyTo = viewModel.replyToSeq?.let { seq -> thread.messages.firstOrNull { it.seq == seq } }
+        Composer(
+            friendName = friend.displayName,
+            draft = draft,
+            onDraftChange = viewModel::onDraftChange,
+            canSend = thread.canSend,
+            replyTo = replyTo,
+            onShowReply = { replyTo?.seq?.let(::jumpTo) },
+            onCancelReply = viewModel::cancelReply,
+            onEmoji = { pickerFor = COMPOSER },
+            images = images,
+            imagesEnabled = imagesEnabled,
+            preparingImages = viewModel.preparingImages,
+            onAddImages = { imagePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+            onToggleSpoiler = viewModel::toggleSpoiler,
+            onRemoveImage = viewModel::removeImage,
+            onSend = viewModel::send,
+            sendable = (length in 1..MESSAGE_MAX_LENGTH || (images.isNotEmpty() && length <= MESSAGE_MAX_LENGTH)) &&
+                !coolingDown && !viewModel.preparingImages,
+            cooldownSeconds = if (coolingDown) ceil((viewModel.cooldownUntil - now) / 1_000.0).toInt() else 0,
+            cooldownProgress = if (coolingDown) ((viewModel.cooldownUntil - now) / COOLDOWN_SPAN).coerceIn(0f, 1f) else 0f,
+            overLimitFrom = if (tooLongBy > 0) draft.length - draft.trimStart().length + MESSAGE_MAX_LENGTH else null,
+            hint = hint,
+            typingHint = typing && thread.canSend && !coolingDown && imageError == null && viewModel.reactionHint == null && tooLongBy <= 0,
+            counter = if (length >= MESSAGE_COUNTER_FROM) {
+                val format = NumberFormat.getIntegerInstance()
+                stringResource(R.string.chat_counter, format.format(length), format.format(MESSAGE_MAX_LENGTH))
+            } else {
+                null
+            },
+            counterError = tooLongBy > 0,
+            shakes = viewModel.composerShakes,
+            focusRequester = composerFocus,
+        )
+    }
+
+    val actionsMessage = actionsFor?.let { id -> thread.messages.firstOrNull { it.id == id } }
+    if (actionsMessage != null) {
+        MessageActionsSheet(
+            message = actionsMessage,
+            friendName = friend.displayName,
+            canSend = thread.canSend,
+            onReact = { emoji ->
+                actionsMessage.seq?.let { viewModel.react(it, emoji) }
+                actionsFor = null
+            },
+            onMoreReactions = {
+                pickerFor = actionsMessage.seq
+                actionsFor = null
+            },
+            onReply = {
+                actionsMessage.seq?.let(viewModel::replyTo)
+                actionsFor = null
+            },
+            onCopy = {
+                actionsFor = null
+                scope.launch {
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Hydra message", actionsMessage.text)))
+                    // Android 13 and up confirm copies themselves.
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) snackbar.showSnackbar(copiedMessage)
+                }
+            },
+            onReport = {
+                actionsMessage.seq?.let(viewModel::startReport)
+                actionsFor = null
+            },
+            onDismiss = { actionsFor = null },
+        )
+    }
+
+    if (viewModel.reportSeq != null) {
+        ReportMessageSheet(
+            sending = viewModel.reportSending,
+            error = viewModel.reportError,
+            onSend = viewModel::sendReport,
+            onEdit = viewModel::clearReportError,
+            onDismiss = viewModel::cancelReport,
+        )
+    }
+
+    openImage?.let { (message, image) ->
+        val url = image.url
+        if (url == null) {
+            openImage = null
+        } else {
+            val sender = if (message.fromMe) stringResource(R.string.chat_you) else friend.displayName
+            FullscreenImageViewer(
+                url = url,
+                contentDescription = stringResource(R.string.chat_image_from, sender, formatTime(message.createdAt)),
+                onDismiss = { openImage = null },
+                closeLabel = stringResource(R.string.chat_close_image),
+            )
+        }
+    }
+
+    val pickerTarget = pickerFor
+    if (pickerTarget != null) {
+        val forComposer = pickerTarget == COMPOSER
+        EmojiPickerSheet(
+            title = stringResource(if (forComposer) R.string.chat_choose_emoji else R.string.chat_choose_reaction),
+            recent = viewModel.recentEmoji,
+            selected = if (forComposer) null else thread.messages.firstOrNull { it.seq == pickerTarget }?.reactions?.firstOrNull { it.fromMe }?.emoji,
+            onPick = { emoji ->
+                if (forComposer) viewModel.insertEmoji(emoji) else viewModel.react(pickerTarget, emoji)
+                pickerFor = null
+            },
+            onDismiss = { pickerFor = null },
+        )
+    }
+
+    val url = leavingUrl
+    if (url != null) {
+        LeavingHydraSheet(
+            url = url,
+            onOpen = { trust ->
+                if (trust) viewModel.trustHost(linkHost(url))
+                leavingUrl = null
+                runCatching { uriHandler.openUri(url) }
+            },
+            onDismiss = { leavingUrl = null },
+        )
+    }
+}
+
+/** Cooldowns last up to the API's 10-second window; the ring drains over that. */
+private const val COOLDOWN_SPAN = 10_000f
+
+@Composable
+private fun ConversationTopBar(
+    friend: UserSummary,
+    friendState: Friend?,
+    typing: Boolean,
+    onBack: () -> Unit,
+    onProfileClick: () -> Unit,
+) {
+    Column(Modifier.background(HydraColors.Background).statusBarsPadding()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .padding(start = 4.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            HydraIconButton(
+                icon = HydraIcons.ArrowBack,
+                contentDescription = stringResource(R.string.chat_back),
+                onClick = onBack,
+                style = HydraIconButtonStyle.Plain,
+                size = 48.dp,
+                iconSize = 24.dp,
+                tint = HydraColors.Muted,
+            )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 52.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClickLabel = stringResource(R.string.chat_view_profile_of, friend.displayName), onClick = onProfileClick)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                UserAvatar(user = friend, size = 36.dp, presence = friendState?.presence, orbSize = 10.dp, shared = true)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        friend.displayName,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val game = friendState?.currentGame
+                    when {
+                        typing -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TypingDots(HydraColors.SuccessText)
+                            Text(stringResource(R.string.chat_typing_short), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = HydraColors.SuccessText)
+                        }
+                        friendState?.presence == Presence.InGame && game != null -> GameActivityLine(game, iconSize = 16.dp)
+                        friendState?.presence == Presence.Online || friendState?.presence == Presence.InGame -> Text(
+                            stringResource(R.string.chat_online),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = HydraColors.SuccessText,
+                        )
+                        friendState?.presence == Presence.Offline -> Text(
+                            stringResource(R.string.chat_offline),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = HydraColors.Placeholder,
+                        )
+                    }
+                }
+            }
+        }
+        HydraDivider()
+    }
+}
+
+@Composable
+internal fun TypingDots(color: Color, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        listOf(1f, 0.7f, 0.4f).forEach { alpha ->
+            Box(Modifier.size(4.dp).background(color.copy(alpha = alpha), CircleShape))
+        }
+    }
+}
+
+@Composable
+private fun DayDivider(date: LocalDate) {
+    val today = LocalDate.now()
+    val label = when (date) {
+        today -> stringResource(R.string.chat_today)
+        today.minusDays(1) -> stringResource(R.string.chat_yesterday)
+        else -> remember(date) {
+            date.format(DateTimeFormatter.ofPattern(if (date.year == today.year) "MMM d" else "MMM d, yyyy"))
+        }
+    }
+    Divider(label.uppercase(), MetaText, HydraColors.Border, letterSpaced = true)
+}
+
+@Composable
+private fun NewMessagesDivider() {
+    Divider(stringResource(R.string.chat_new_messages), HydraColors.Muted, HydraColors.Muted.copy(alpha = 0.4f), letterSpaced = false)
+}
+
+@Composable
+private fun Divider(label: String, textColor: Color, lineColor: Color, letterSpaced: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.weight(1f).height(1.dp).background(lineColor))
+        Text(
+            label,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = if (letterSpaced) 0.5.sp else 0.sp,
+            color = textColor,
+        )
+        Box(Modifier.weight(1f).height(1.dp).background(lineColor))
+    }
+}
+
+@Composable
+private fun JumpToLatest(unseen: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label = if (unseen > 0) {
+        pluralStringResource(R.plurals.chat_jump_to_new, unseen, unseen)
+    } else {
+        stringResource(R.string.chat_jump_to_latest)
+    }
+    Box(modifier.size(48.dp)) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(HydraColors.SurfaceLow)
+                .border(1.dp, HydraColors.BorderStrong, CircleShape)
+                .clickable(onClick = onClick)
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(HydraIcons.ArrowDown, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(20.dp))
+        }
+        if (unseen > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .heightIn(min = 18.dp)
+                    .background(HydraColors.Muted, RoundedCornerShape(9.dp))
+                    .padding(horizontal = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(if (unseen > 99) "99+" else unseen.toString(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = HydraColors.Background)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoMessages(friendName: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(bottom = 8.dp)
+                .size(56.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(HydraColors.SurfaceLow)
+                .border(1.dp, HydraColors.Border, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(HydraIcons.Message, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(28.dp))
+        }
+        Text(stringResource(R.string.chat_no_messages), style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.chat_empty_description, friendName),
+            style = MaterialTheme.typography.bodyMedium,
+            color = HydraColors.Secondary,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun LoadFailed(onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    ) {
+        Text(stringResource(R.string.chat_load_failed), style = MaterialTheme.typography.bodyMedium, color = HydraColors.Secondary)
+        HydraButton(text = stringResource(R.string.chat_retry), onClick = onRetry, style = HydraButtonStyle.Outline, height = 40.dp)
+    }
+}
+
+@Composable
+private fun Composer(
+    friendName: String,
+    draft: String,
+    onDraftChange: (String) -> Unit,
+    canSend: Boolean,
+    replyTo: ChatMessage?,
+    onShowReply: () -> Unit,
+    onCancelReply: () -> Unit,
+    onEmoji: () -> Unit,
+    images: List<ChatDraftImage>,
+    imagesEnabled: Boolean,
+    preparingImages: Boolean,
+    onAddImages: () -> Unit,
+    onToggleSpoiler: (String) -> Unit,
+    onRemoveImage: (String) -> Unit,
+    onSend: () -> Unit,
+    sendable: Boolean,
+    cooldownSeconds: Int,
+    cooldownProgress: Float,
+    overLimitFrom: Int?,
+    hint: Pair<String, Boolean>?,
+    typingHint: Boolean,
+    counter: String?,
+    counterError: Boolean,
+    shakes: SharedFlow<Unit>,
+    focusRequester: FocusRequester,
+) {
+    val shake = remember { Animatable(0f) }
+    LaunchedEffect(shakes) {
+        shakes.collect {
+            for (x in listOf(8f, -8f, 6f, -6f, 3f, 0f)) shake.animateTo(x, tween(40))
+        }
+    }
+    val boxShape = RoundedCornerShape(8.dp)
+    val border = when {
+        overLimitFrom != null -> HydraColors.Error
+        replyTo != null || draft.isNotEmpty() || images.isNotEmpty() -> HydraColors.BorderStrong
+        else -> HydraColors.Border
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(HydraColors.Background)
+            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .offset { IntOffset(shake.value.dp.roundToPx(), 0) }
+                .fillMaxWidth()
+                .clip(boxShape)
+                .background(HydraColors.SurfaceLowest)
+                .border(1.dp, border, boxShape),
+        ) {
+            if (replyTo != null) ReplyStrip(replyTo, friendName, onShowReply, onCancelReply)
+            if (images.isNotEmpty()) ComposerImages(images, onToggleSpoiler, onRemoveImage)
+            Row(
+                modifier = Modifier.padding(4.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (imagesEnabled) {
+                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                        HydraIconButton(
+                            icon = HydraIcons.Image,
+                            contentDescription = stringResource(R.string.chat_add_images),
+                            onClick = onAddImages,
+                            enabled = canSend && !preparingImages && images.size < IMAGES_PER_MESSAGE,
+                            style = HydraIconButtonStyle.Plain,
+                            size = 44.dp,
+                            iconSize = 22.dp,
+                            tint = HydraColors.Secondary,
+                        )
+                        if (preparingImages) {
+                            CircularProgressIndicator(color = HydraColors.Secondary, strokeWidth = 2.dp, modifier = Modifier.size(30.dp))
+                        }
+                    }
+                }
+                HydraIconButton(
+                    icon = HydraIcons.Smile,
+                    contentDescription = stringResource(R.string.chat_add_emoji),
+                    onClick = onEmoji,
+                    enabled = canSend,
+                    style = HydraIconButtonStyle.Plain,
+                    size = 44.dp,
+                    iconSize = 22.dp,
+                    tint = HydraColors.Secondary,
+                )
+                val placeholder = stringResource(R.string.chat_message_placeholder, friendName)
+                val overLimit = remember(overLimitFrom) { overLimitFrom?.let(::OverLimit) ?: VisualTransformation.None }
+                BasicTextField(
+                    value = draft,
+                    onValueChange = onDraftChange,
+                    enabled = canSend,
+                    maxLines = 5,
+                    textStyle = TextStyle(color = HydraColors.Muted, fontSize = 15.sp, lineHeight = 21.sp),
+                    cursorBrush = SolidColor(HydraColors.Muted),
+                    visualTransformation = overLimit,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .focusRequester(focusRequester)
+                        .semantics { contentDescription = placeholder },
+                    decorationBox = { field ->
+                        Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 11.dp), contentAlignment = Alignment.CenterStart) {
+                            if (draft.isEmpty()) Text(placeholder, color = HydraColors.Placeholder, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            field()
+                        }
+                    },
+                )
+                SendButton(
+                    enabled = canSend && (draft.isNotBlank() || images.isNotEmpty()),
+                    sendable = sendable,
+                    cooldownSeconds = cooldownSeconds,
+                    cooldownProgress = cooldownProgress,
+                    onClick = onSend,
+                )
+            }
+        }
+        if (hint != null || counter != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 4.dp, end = 4.dp, top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (typingHint) TypingDots(HydraColors.Secondary)
+                    if (hint != null) {
+                        Text(hint.first, fontSize = 12.sp, lineHeight = 16.sp, color = if (hint.second) HydraColors.ErrorText else HydraColors.Secondary)
+                    }
+                }
+                if (counter != null) {
+                    Text(
+                        counter,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = if (counterError) FontWeight.Bold else FontWeight.Normal,
+                        color = if (counterError) HydraColors.ErrorText else HydraColors.Secondary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReplyStrip(replyTo: ChatMessage, friendName: String, onShow: () -> Unit, onCancel: () -> Unit) {
+    val heading = if (replyTo.fromMe) {
+        boldLast(stringResource(R.string.chat_replying_to_self), stringResource(R.string.chat_replying_to_self).substringAfter("to ").trim())
+    } else {
+        boldLast(stringResource(R.string.chat_replying_to, friendName), friendName)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .background(HydraColors.SurfaceLow)
+            .padding(start = 12.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clickable(onClickLabel = stringResource(R.string.chat_show_replied_message), onClick = onShow),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(HydraIcons.Reply, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(16.dp))
+            Column {
+                Text(heading, fontSize = 12.sp, lineHeight = 16.sp, color = HydraColors.Secondary, maxLines = 1)
+                Text(
+                    replyTo.text.ifEmpty { pluralStringResource(R.plurals.chat_images, replyTo.images.size, replyTo.images.size) },
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = HydraColors.Body,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        HydraIconButton(
+            icon = HydraIcons.Close,
+            contentDescription = stringResource(R.string.chat_cancel_reply),
+            onClick = onCancel,
+            style = HydraIconButtonStyle.Plain,
+            size = 44.dp,
+            iconSize = 18.dp,
+            tint = HydraColors.Secondary,
+        )
+    }
+    HydraDivider(color = HydraColors.Border)
+}
+
+/** `stringResource` drops the `<b>` around the name, so it's bolded here. */
+private fun boldLast(text: String, bold: String): AnnotatedString = buildAnnotatedString {
+    val start = text.lastIndexOf(bold)
+    if (start < 0 || bold.isEmpty()) {
+        append(text)
+        return@buildAnnotatedString
+    }
+    append(text.substring(0, start))
+    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = HydraColors.Muted)) { append(bold) }
+    append(text.substring(start + bold.length))
+}
+
+@Composable
+private fun SendButton(enabled: Boolean, sendable: Boolean, cooldownSeconds: Int, cooldownProgress: Float, onClick: () -> Unit) {
+    val label = stringResource(R.string.chat_send)
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (cooldownSeconds > 0) {
+            CircularProgressIndicator(
+                progress = { cooldownProgress },
+                color = HydraColors.Error,
+                trackColor = Color(0x1FFFFFFF),
+                strokeWidth = 2.5.dp,
+                modifier = Modifier.size(30.dp),
+            )
+            Text(cooldownSeconds.toString(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = HydraColors.ErrorText)
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .background(if (sendable) HydraColors.Muted else Color(0x0FFFFFFF), RoundedCornerShape(6.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    HydraIcons.Send,
+                    contentDescription = null,
+                    tint = if (sendable) HydraColors.Background else HydraColors.Disabled,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Shades what's past the 2,000-character limit, as desktop does. */
+private class OverLimit(private val from: Int) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        if (from >= text.length) return TransformedText(text, OffsetMapping.Identity)
+        val shaded = buildAnnotatedString {
+            append(text)
+            addStyle(SpanStyle(background = HydraColors.Error.copy(alpha = 0.35f)), from, text.length)
+        }
+        return TransformedText(shaded, OffsetMapping.Identity)
+    }
+
+    override fun equals(other: Any?) = other is OverLimit && other.from == from
+
+    override fun hashCode() = from
+}

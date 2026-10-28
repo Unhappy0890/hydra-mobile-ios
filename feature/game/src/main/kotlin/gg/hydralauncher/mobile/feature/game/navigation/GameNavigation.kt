@@ -3,8 +3,11 @@ package gg.hydralauncher.mobile.feature.game.navigation
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
 import gg.hydralauncher.mobile.feature.game.AchievementsScreen
 import gg.hydralauncher.mobile.feature.game.GameScreen
+import gg.hydralauncher.mobile.feature.game.ReviewThreadScreen
 import gg.hydralauncher.mobile.feature.game.ReviewsScreen
 import kotlinx.serialization.Serializable
 
@@ -17,33 +20,52 @@ data class AchievementsRoute(val gameId: String)
 @Serializable
 data class ReviewsRoute(val gameId: String)
 
+@Serializable
+data class ReviewThreadRoute(val gameId: String, val reviewId: String)
+
 fun NavController.navigateToGame(gameId: String) = navigate(GameRoute(gameId))
 
 fun NavController.navigateToAchievements(gameId: String) = navigate(AchievementsRoute(gameId))
 
 fun NavController.navigateToReviews(gameId: String) = navigate(ReviewsRoute(gameId))
 
-/** The game page plus its "See all" pages (achievements, reviews). */
+fun NavController.navigateToReviewThread(gameId: String, reviewId: String) =
+    navigate(ReviewThreadRoute(gameId, reviewId))
+
+/** The game page plus its "See all" pages (achievements, reviews) and review threads. */
 fun NavGraphBuilder.gameScreen(
     onBack: () -> Unit,
-    onProfileClick: (userId: String) -> Unit,
+    onProfileClick: (UserSummary) -> Unit,
     onGameClick: (gameId: String) -> Unit,
     onAchievementsClick: (gameId: String) -> Unit,
     onReviewsClick: (gameId: String) -> Unit,
+    onReviewClick: (gameId: String, reviewId: String) -> Unit,
 ) {
     composable<GameRoute> {
-        GameScreen(
-            onBack = onBack,
-            onProfileClick = onProfileClick,
-            onGameClick = onGameClick,
-            onAchievementsClick = onAchievementsClick,
-            onReviewsClick = onReviewsClick,
-        )
+        ProvideNavTransition {
+            GameScreen(
+                onBack = onBack,
+                onProfileClick = onProfileClick,
+                onGameClick = onGameClick,
+                onAchievementsClick = onAchievementsClick,
+                onReviewsClick = onReviewsClick,
+                onReviewClick = onReviewClick,
+            )
+        }
     }
     composable<AchievementsRoute> {
-        AchievementsScreen(onBack = onBack)
+        ProvideNavTransition {
+            AchievementsScreen(onBack = onBack)
+        }
     }
     composable<ReviewsRoute> {
-        ReviewsScreen(onBack = onBack, onProfileClick = onProfileClick)
+        ProvideNavTransition {
+            ReviewsScreen(onBack = onBack, onProfileClick = onProfileClick, onReviewClick = onReviewClick)
+        }
+    }
+    composable<ReviewThreadRoute> {
+        ProvideNavTransition {
+            ReviewThreadScreen(onBack = onBack, onProfileClick = onProfileClick)
+        }
     }
 }

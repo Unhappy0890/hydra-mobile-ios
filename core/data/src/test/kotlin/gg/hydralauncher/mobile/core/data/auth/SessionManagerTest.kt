@@ -1,10 +1,14 @@
 package gg.hydralauncher.mobile.core.data.auth
 
+import gg.hydralauncher.mobile.core.data.local.OfflineStore
+import gg.hydralauncher.mobile.core.data.network.testOfflineStore
 import gg.hydralauncher.mobile.core.data.repository.OnboardingRepository
 import gg.hydralauncher.mobile.core.model.AuthSession
 import gg.hydralauncher.mobile.core.network.auth.HydraAuthInterceptor
 import gg.hydralauncher.mobile.core.network.createHydraAuthApi
+import gg.hydralauncher.mobile.core.network.BuildConfig
 import java.io.IOException
+import java.net.URI
 import java.util.Base64
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
@@ -16,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.builtins.serializer
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -46,6 +51,7 @@ class SessionManagerTest {
     private val store = InMemoryStore()
     private val onboarding = FakeOnboarding()
     private val base = OkHttpClient()
+    private val offlineStore = testOfflineStore()
 
     private class InMemoryStore(var saved: AuthSession? = null) : SessionStore {
         override fun read(): AuthSession? = saved
@@ -99,7 +105,7 @@ class SessionManagerTest {
         apiUrl: String = server.url("/").toString(),
     ): SessionManager {
         store.saved = session
-        return SessionManager(store, createHydraAuthApi(base, apiUrl), onboarding, CoroutineScope(Dispatchers.Unconfined))
+        return SessionManager(store, createHydraAuthApi(base, apiUrl), onboarding, CoroutineScope(Dispatchers.Unconfined), offlineStore)
             .apply { now = { 1_000L } }
     }
 
@@ -226,6 +232,26 @@ class SessionManagerTest {
     }
 
     @Test
+    fun signingOutForgetsTheOfflineCopies() = runTest {
+        offlineStore.write(OfflineStore.Shelf.Account, "me", String.serializer(), "Night Owl")
+        val manager = manager()
+
+        manager.signOut()
+
+        assertNull(offlineStore.read(OfflineStore.Shelf.Account, "me", String.serializer()))
+    }
+
+    @Test
+    fun startingSignedOutKeepsTheOfflineCopies() = runTest {
+        offlineStore.write(OfflineStore.Shelf.Account, "me", String.serializer(), "Night Owl")
+
+        // Signed out until the stored session loads: that's not a sign-out.
+        manager()
+
+        assertEquals("Night Owl", offlineStore.read(OfflineStore.Shelf.Account, "me", String.serializer()))
+    }
+
+    @Test
     fun signInStoresTheCallbackTokens() = runTest {
         val manager = manager(session = null)
         assertFalse(manager.signedIn.value)
@@ -240,7 +266,7 @@ class SessionManagerTest {
     @Test
     fun onlyTheAuthPageAndItsSocialSignInStayInTheSheet() {
         val manager = manager()
-        assertTrue(manager.isSignInHost("auth.hydralauncher.gg"))
+        assertTrue(manager.isSignInHost(URI(BuildConfig.HYDRA_AUTH_URL).host))
         assertTrue(manager.isSignInHost("discord.com"))
         assertTrue(manager.isSignInHost("steamcommunity.com"))
         assertFalse(manager.isSignInHost("hydralauncher.gg"))

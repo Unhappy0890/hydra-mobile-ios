@@ -1,15 +1,18 @@
 package gg.hydralauncher.mobile.feature.library
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
+import gg.hydralauncher.mobile.core.data.repository.LibrarySearchHistoryRepository
+import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
+import gg.hydralauncher.mobile.core.model.CollectionResult
 import gg.hydralauncher.mobile.core.model.GameCollection
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.LibrarySort
-import gg.hydralauncher.mobile.core.model.LibrarySource
 import gg.hydralauncher.mobile.core.model.UserSummary
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
@@ -18,50 +21,51 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class LibraryViewMode { Grid, List }
-
-/** Which slice of the library the grid shows. */
-sealed interface CollectionFilter {
-    data object All : CollectionFilter
-    data object Favorites : CollectionFilter
-    data class Custom(val id: String, val name: String) : CollectionFilter
-}
-
 data class LibraryUiState(
     val isLoading: Boolean = true,
     val me: UserSummary? = null,
     val query: String = "",
-    val source: LibrarySource? = null,
+    val category: LibraryCategory = LibraryCategory.All,
+    val consoles: Set<String> = emptySet(),
+    /** Consoles the classics in the library run on, A–Z. */
+    val availableConsoles: List<String> = emptyList(),
     val sort: LibrarySort = LibrarySort.TitleAsc,
     val collectionFilter: CollectionFilter = CollectionFilter.All,
-    val viewMode: LibraryViewMode = LibraryViewMode.Grid,
+    val viewMode: LibraryViewMode = LibraryViewMode.Compact,
     /** Filtered and sorted games shown in the grid. */
     val games: List<LibraryGame> = emptyList(),
     /** Every library game, used by sheets and collection counts. */
     val allGames: List<LibraryGame> = emptyList(),
     val collections: List<GameCollection> = emptyList(),
+    val recentSearches: List<String> = emptyList(),
     val isSyncing: Boolean = false,
 ) {
     val hasActiveFilters: Boolean
-        get() = query.isNotBlank() || source != null || collectionFilter != CollectionFilter.All
+        get() = query.isNotBlank() || category != LibraryCategory.All || consoles.isNotEmpty() ||
+            collectionFilter != CollectionFilter.All
+
+    /** Like the desktop, the consoles filter hides for PC and the Steam and Epic libraries. */
+    val showConsoles: Boolean
+        get() = availableConsoles.isNotEmpty() && (category == LibraryCategory.All || category == LibraryCategory.Classics)
+
+    /** A collection or console narrows the grid; the Sort & filter button shows a dot. */
+    val sheetFiltersActive: Boolean
+        get() = collectionFilter != CollectionFilter.All || consoles.isNotEmpty()
 }
 
-sealed interface LibraryEvent {
-    data object Synced : LibraryEvent
-    data class FavoriteToggled(val isFavorite: Boolean) : LibraryEvent
-    data class CollectionCreated(val name: String) : LibraryEvent
-}
+/** A snackbar line; [arg] fills a `%1$s` in [text]. */
+data class LibraryMessage(@StringRes val text: Int, val arg: String? = null)
 
-private data class Filters(
+private data class SavedFilters(
     val query: String,
-    val source: LibrarySource?,
+    val category: LibraryCategory,
+    val consoles: Set<String>,
     val sort: LibrarySort,
     val collectionKey: String,
     val viewMode: LibraryViewMode,
@@ -71,58 +75,68 @@ private data class Filters(
 class LibraryViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val libraryRepository: LibraryRepository,
+    private val searchHistory: LibrarySearchHistoryRepository,
     profileRepository: ProfileRepository,
+    private val networkMonitor: NetworkMonitor,
 ) : ViewModel() {
 
-    /** Games hidden while their "Removed" snackbar can still be undone. */
+    /** Games hidden while their "removed" snackbar can still be undone. */
     private val pendingRemovals = MutableStateFlow<Set<String>>(emptySet())
     private val syncing = MutableStateFlow(false)
-    private val eventChannel = Channel<LibraryEvent>(Channel.BUFFERED)
+    private val messageChannel = Channel<LibraryMessage>(Channel.BUFFERED)
 
-    val events: Flow<LibraryEvent> = eventChannel.receiveAsFlow()
+    val messages: Flow<LibraryMessage> = messageChannel.receiveAsFlow()
 
-    private val filters: Flow<Filters> = combine(
+    private val savedFilters: Flow<SavedFilters> = combine(
         savedStateHandle.getStateFlow(KEY_QUERY, ""),
-        savedStateHandle.getStateFlow<String?>(KEY_SOURCE, null),
+        savedStateHandle.getStateFlow(KEY_CATEGORY, LibraryCategory.All.name),
+        savedStateHandle.getStateFlow(KEY_CONSOLES, ArrayList<String>()),
         savedStateHandle.getStateFlow(KEY_SORT, LibrarySort.TitleAsc.name),
-        savedStateHandle.getStateFlow(KEY_COLLECTION, COLLECTION_ALL),
-        savedStateHandle.getStateFlow(KEY_VIEW, LibraryViewMode.Grid.name),
-    ) { query, source, sort, collection, view ->
-        Filters(
+        combine(
+            savedStateHandle.getStateFlow(KEY_COLLECTION, COLLECTION_ALL),
+            savedStateHandle.getStateFlow(KEY_VIEW, LibraryViewMode.Compact.name),
+        ) { collection, view -> collection to view },
+    ) { query, category, consoles, sort, (collection, view) ->
+        SavedFilters(
             query = query,
-            source = source?.let { name -> LibrarySource.entries.firstOrNull { it.name == name } },
+            category = LibraryCategory.entries.firstOrNull { it.name == category } ?: LibraryCategory.All,
+            consoles = consoles.toSet(),
             sort = LibrarySort.entries.firstOrNull { it.name == sort } ?: LibrarySort.TitleAsc,
             collectionKey = collection,
-            viewMode = LibraryViewMode.entries.firstOrNull { it.name == view } ?: LibraryViewMode.Grid,
+            viewMode = LibraryViewMode.entries.firstOrNull { it.name == view } ?: LibraryViewMode.Compact,
         )
     }
 
-    private val games: Flow<List<LibraryGame>> = combine(
-        libraryRepository.games,
-        pendingRemovals,
-    ) { games, pending ->
+    private val games: Flow<List<LibraryGame>> = combine(libraryRepository.games, pendingRemovals) { games, pending ->
         games.filterNot { it.game.id in pending }
+    }
+
+    private val account = combine(profileRepository.me.map { it.user }, searchHistory.recentSearches, syncing) { me, recent, isSyncing ->
+        Triple(me, recent, isSyncing)
     }
 
     val uiState: StateFlow<LibraryUiState> = combine(
         games,
         libraryRepository.collections,
-        filters,
-        profileRepository.me.map { it.user },
-        syncing,
-    ) { games, collections, filters, me, isSyncing ->
-        val collectionFilter = resolveCollection(filters.collectionKey, collections)
+        savedFilters,
+        account,
+    ) { games, collections, saved, (me, recent, isSyncing) ->
+        val collection = resolveCollection(saved.collectionKey, collections)
+        val filters = LibraryFilters(saved.query, saved.category, saved.consoles, collection, saved.sort)
         LibraryUiState(
             isLoading = false,
             me = me,
-            query = filters.query,
-            source = filters.source,
-            sort = filters.sort,
-            collectionFilter = collectionFilter,
-            viewMode = filters.viewMode,
-            games = games.filterAndSort(filters, collectionFilter),
+            query = saved.query,
+            category = saved.category,
+            consoles = saved.consoles,
+            availableConsoles = games.consoles(),
+            sort = saved.sort,
+            collectionFilter = collection,
+            viewMode = saved.viewMode,
+            games = games.filterAndSort(filters),
             allGames = games,
             collections = collections,
+            recentSearches = recent,
             isSyncing = isSyncing,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
@@ -131,8 +145,29 @@ class LibraryViewModel @Inject constructor(
         savedStateHandle[KEY_QUERY] = query
     }
 
-    fun onSourceSelect(source: LibrarySource?) {
-        savedStateHandle[KEY_SOURCE] = source?.name
+    /** Remembers a search once it's submitted or a suggestion is picked. */
+    fun rememberSearch(query: String) {
+        viewModelScope.launch { searchHistory.add(query) }
+    }
+
+    fun forgetSearch(query: String) {
+        viewModelScope.launch { searchHistory.remove(query) }
+    }
+
+    fun clearSearchHistory() {
+        viewModelScope.launch { searchHistory.clear() }
+    }
+
+    fun onCategorySelect(category: LibraryCategory) {
+        savedStateHandle[KEY_CATEGORY] = category.name
+        // PC and the Steam and Epic libraries have no classics, so the consoles filter goes, like on desktop.
+        if (category == LibraryCategory.Pc || category == LibraryCategory.SteamLibrary || category == LibraryCategory.EpicLibrary) {
+            savedStateHandle[KEY_CONSOLES] = ArrayList<String>()
+        }
+    }
+
+    fun onConsolesChange(consoles: Set<String>) {
+        savedStateHandle[KEY_CONSOLES] = ArrayList(consoles)
     }
 
     fun onSortSelect(sort: LibrarySort) {
@@ -147,59 +182,131 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    fun onToggleViewMode() {
-        val next = if (uiState.value.viewMode == LibraryViewMode.Grid) LibraryViewMode.List else LibraryViewMode.Grid
-        savedStateHandle[KEY_VIEW] = next.name
+    fun onViewModeSelect(mode: LibraryViewMode) {
+        savedStateHandle[KEY_VIEW] = mode.name
+    }
+
+    /** The Sort & filter sheet's Reset. The view mode is a display preference, so it stays. */
+    fun resetSortAndFilters() {
+        savedStateHandle[KEY_SORT] = LibrarySort.TitleAsc.name
+        savedStateHandle[KEY_COLLECTION] = COLLECTION_ALL
+        savedStateHandle[KEY_CONSOLES] = ArrayList<String>()
     }
 
     fun clearFilters() {
         savedStateHandle[KEY_QUERY] = ""
-        savedStateHandle[KEY_SOURCE] = null
+        savedStateHandle[KEY_CATEGORY] = LibraryCategory.All.name
+        savedStateHandle[KEY_CONSOLES] = ArrayList<String>()
         savedStateHandle[KEY_COLLECTION] = COLLECTION_ALL
     }
 
     fun sync() {
         if (syncing.value) return
         viewModelScope.launch {
+            if (isOffline()) {
+                messageChannel.send(LibraryMessage(R.string.library_offline))
+                return@launch
+            }
             syncing.value = true
-            try {
+            val synced = try {
                 libraryRepository.sync()
             } finally {
                 syncing.value = false
             }
-            eventChannel.send(LibraryEvent.Synced)
+            messageChannel.send(LibraryMessage(if (synced) R.string.library_synced else R.string.library_sync_failed))
         }
     }
 
-    fun toggleFavorite(gameId: String, notify: Boolean = true) {
-        val wasFavorite = uiState.value.allGames.firstOrNull { it.game.id == gameId }?.isFavorite ?: return
-        viewModelScope.launch {
-            libraryRepository.toggleFavorite(gameId)
-            if (notify) eventChannel.send(LibraryEvent.FavoriteToggled(isFavorite = !wasFavorite))
-        }
+    fun toggleFavorite(gameId: String) {
+        val wasFavorite = gameFor(gameId)?.isFavorite ?: return
+        launchEdit(
+            ok = if (wasFavorite) R.string.library_favorite_removed else R.string.library_favorite_added,
+            failed = R.string.library_favorite_failed,
+        ) { libraryRepository.toggleFavorite(gameId) }
     }
 
     fun toggleCollection(gameId: String, collectionId: String) {
-        val game = uiState.value.allGames.firstOrNull { it.game.id == gameId } ?: return
-        val current = game.collectionIds
+        val current = gameFor(gameId)?.collectionIds ?: return
         val next = if (collectionId in current) current - collectionId else current + collectionId
-        viewModelScope.launch { libraryRepository.setCollections(gameId, next) }
+        launchEdit(ok = R.string.library_collection_updated, failed = R.string.library_collection_update_failed) {
+            libraryRepository.setCollections(gameId, next)
+        }
     }
 
-    /** Creates a collection and, when [addGameId] is set, puts that game in it. */
-    fun createCollection(name: String, addGameId: String?) {
-        val trimmed = name.trim()
-        if (trimmed.isEmpty()) return
+    fun togglePin(gameId: String) {
+        val pinned = gameFor(gameId)?.isPinned ?: return
+        launchEdit(
+            ok = if (pinned) R.string.library_pin_removed else R.string.library_pin_added,
+            failed = R.string.library_pin_failed,
+        ) { libraryRepository.setPinned(gameId, !pinned) }
+    }
+
+    /**
+     * Creates a collection; [addGameId], when set, goes straight into it. [onResult] gets the
+     * outcome so the dialog can show "name in use" inline; the rest become snackbars.
+     */
+    fun createCollection(name: String, addGameId: String?, onResult: (CollectionResult) -> Unit) {
         viewModelScope.launch {
-            libraryRepository.createCollection(trimmed)
-            val created = libraryRepository.collections
-                .first { list -> list.any { it.name == trimmed } }
-                .first { it.name == trimmed }
-            if (addGameId != null) {
-                val game = uiState.value.allGames.firstOrNull { it.game.id == addGameId }
-                if (game != null && created.id !in game.collectionIds) toggleCollection(addGameId, created.id)
+            if (isOffline()) {
+                onResult(CollectionResult.Failed)
+                messageChannel.send(LibraryMessage(R.string.library_offline))
+                return@launch
             }
-            eventChannel.send(LibraryEvent.CollectionCreated(trimmed))
+            val result = libraryRepository.createCollection(name)
+            onResult(result)
+            when (result) {
+                is CollectionResult.Saved -> {
+                    if (addGameId != null) {
+                        val game = gameFor(addGameId)
+                        if (game != null) libraryRepository.setCollections(addGameId, game.collectionIds + result.collection.id)
+                    }
+                    messageChannel.send(LibraryMessage(R.string.library_collection_created))
+                }
+                CollectionResult.LimitReached -> messageChannel.send(LibraryMessage(R.string.library_collection_limit_reached))
+                CollectionResult.Failed -> messageChannel.send(LibraryMessage(R.string.library_collection_create_failed))
+                CollectionResult.NameInUse -> Unit
+            }
+        }
+    }
+
+    fun renameCollection(collectionId: String, name: String, onResult: (CollectionResult) -> Unit) {
+        viewModelScope.launch {
+            if (isOffline()) {
+                onResult(CollectionResult.Failed)
+                messageChannel.send(LibraryMessage(R.string.library_offline))
+                return@launch
+            }
+            val result = libraryRepository.renameCollection(collectionId, name)
+            onResult(result)
+            when (result) {
+                is CollectionResult.Saved -> messageChannel.send(LibraryMessage(R.string.library_collection_renamed))
+                CollectionResult.NameInUse -> Unit
+                else -> messageChannel.send(LibraryMessage(R.string.library_collection_rename_failed))
+            }
+        }
+    }
+
+    fun deleteCollection(collectionId: String) {
+        launchEdit(ok = R.string.library_collection_deleted, failed = R.string.library_collection_delete_failed) {
+            libraryRepository.deleteCollection(collectionId)
+        }
+    }
+
+    fun updatePlaytime(gameId: String, hydraMinutes: Int) {
+        launchEdit(ok = R.string.library_playtime_updated, failed = R.string.library_playtime_update_failed) {
+            libraryRepository.updatePlaytime(gameId, hydraMinutes)
+        }
+    }
+
+    fun resetPlaytime(gameId: String) {
+        launchEdit(ok = R.string.library_playtime_reset, failed = R.string.library_playtime_reset_failed) {
+            libraryRepository.resetPlaytime(gameId)
+        }
+    }
+
+    fun resetAchievements(gameId: String) {
+        launchEdit(ok = R.string.library_achievements_reset, failed = R.string.library_achievements_reset_failed) {
+            libraryRepository.resetAchievements(gameId)
         }
     }
 
@@ -213,11 +320,30 @@ class LibraryViewModel @Inject constructor(
 
     fun commitRemove(gameId: String) {
         viewModelScope.launch {
-            libraryRepository.removeFromLibrary(gameId)
+            val offline = isOffline()
+            val removed = !offline && libraryRepository.removeFromLibrary(gameId)
             pendingRemovals.update { it - gameId }
+            if (!removed) messageChannel.send(LibraryMessage(if (offline) R.string.library_offline else R.string.library_remove_failed))
         }
     }
 
+    private fun gameFor(gameId: String): LibraryGame? = uiState.value.allGames.firstOrNull { it.game.id == gameId }
+
+    /** Offline, edits aren't tried: they'd only show and then roll back. */
+    private fun launchEdit(@StringRes ok: Int, @StringRes failed: Int, edit: suspend () -> Boolean) {
+        viewModelScope.launch {
+            val text = when {
+                isOffline() -> R.string.library_offline
+                edit() -> ok
+                else -> failed
+            }
+            messageChannel.send(LibraryMessage(text))
+        }
+    }
+
+    private fun isOffline(): Boolean = !networkMonitor.isOnline.value
+
+    /** A collection that no longer exists (deleted elsewhere) falls back to all games. */
     private fun resolveCollection(key: String, collections: List<GameCollection>): CollectionFilter = when (key) {
         COLLECTION_ALL -> CollectionFilter.All
         COLLECTION_FAVORITES -> CollectionFilter.Favorites
@@ -226,36 +352,10 @@ class LibraryViewModel @Inject constructor(
             ?: CollectionFilter.All
     }
 
-    private fun List<LibraryGame>.filterAndSort(
-        filters: Filters,
-        collection: CollectionFilter,
-    ): List<LibraryGame> {
-        val query = filters.query.trim()
-        return asSequence()
-            .filter { filters.source == null || it.source == filters.source }
-            .filter {
-                when (collection) {
-                    CollectionFilter.All -> true
-                    CollectionFilter.Favorites -> it.isFavorite
-                    is CollectionFilter.Custom -> collection.id in it.collectionIds
-                }
-            }
-            .filter { query.isEmpty() || it.game.title.contains(query, ignoreCase = true) }
-            .sortedWith(comparatorFor(filters.sort))
-            .toList()
-    }
-
-    private fun comparatorFor(sort: LibrarySort): Comparator<LibraryGame> = when (sort) {
-        LibrarySort.TitleAsc -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.game.title }
-        LibrarySort.TitleDesc -> compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.game.title }
-        LibrarySort.MostPlayed -> compareByDescending { it.playtimeMinutes }
-        LibrarySort.RecentlyPlayed -> compareByDescending<LibraryGame> { it.lastPlayedAt ?: Long.MIN_VALUE }
-        LibrarySort.Achievements -> compareByDescending { it.achievementProgress }
-    }
-
     private companion object {
         const val KEY_QUERY = "library_query"
-        const val KEY_SOURCE = "library_source"
+        const val KEY_CATEGORY = "library_category"
+        const val KEY_CONSOLES = "library_consoles"
         const val KEY_SORT = "library_sort"
         const val KEY_COLLECTION = "library_collection"
         const val KEY_VIEW = "library_view"

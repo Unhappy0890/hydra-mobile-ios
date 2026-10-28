@@ -1,17 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="game_back">Back</string>
-    <string name="game_share">Share</string>
-    <string name="game_share_text">Check out %1$s on Hydra</string>
 
     <string name="game_add_to_library">Add to library</string>
     <string name="game_in_library">In your library</string>
+    <string name="game_remove_from_library">Remove from library</string>
     <string name="game_added_snackbar">Added to your library</string>
     <string name="game_removed_snackbar">Removed from your library</string>
+    <string name="game_offline">You\'re offline. Try again once you\'re connected.</string>
+    <string name="game_sign_in_to_add">Sign in to add games to your library</string>
     <string name="game_undo">Undo</string>
     <string name="game_favorite_add">Add to favorites</string>
     <string name="game_favorite_remove">Remove from favorites</string>
-    <string name="game_favorite_requires_library">Add the game to your library to favorite it</string>
+    <string name="game_sign_in_to_favorite">Sign in to favorite games</string>
 
     <string name="game_friends_one">%1$s has this</string>
     <string name="game_friends_two">%1$s and 1 other friend have this</string>
@@ -36,6 +37,7 @@
 
     <string name="game_achievements">Achievements</string>
     <string name="game_achievements_track_hint">Add to library to track progress</string>
+    <string name="game_achievements_sign_in_hint">Sign in to track progress</string>
     <string name="game_achievement_rarity">%1$s of players</string>
     <string name="game_achievement_rare">Rare</string>
     <string name="game_achievement_locked">Locked</string>
@@ -51,12 +53,22 @@
     <string name="game_review_counter">%1$d/1000</string>
     <string name="game_review_submit">Submit</string>
     <string name="game_review_submitted">Review submitted</string>
+    <string name="game_sign_in_to_review">Sign in to review games</string>
 
     <string name="game_details">Details</string>
+    <string name="game_platform">Platform</string>
     <string name="game_developer">Developer</string>
     <string name="game_publisher">Publisher</string>
     <string name="game_release_date">Release date</string>
-    <string name="game_genres">Genres</string>
+    <string name="game_age_rating">Age rating</string>
+    <string name="game_age_rating_show">Show age rating</string>
+
+    <string name="game_pegi" translatable="false">PEGI</string>
+    <string name="game_pegi_rating">PEGI %1$d</string>
+    <string name="game_pegi_suitability">Suitable for ages %1$d and over</string>
+    <string name="game_pegi_content">Content</string>
+    <string name="game_pegi_region_note">PEGI rates games for Europe. Ratings in other regions can differ.</string>
+    <string name="game_pegi_learn_more">What PEGI ratings mean</string>
 
     <string name="game_not_found">Game not found</string>
     <string name="game_not_found_message">This game isn\'t in the catalogue.</string>
@@ -71,6 +83,10 @@
     <plurals name="game_reviews_count">
         <item quantity="one">%1$d review</item>
         <item quantity="other">%1$d reviews</item>
+    </plurals>
+    <plurals name="game_score_stars">
+        <item quantity="one">%1$d star</item>
+        <item quantity="other">%1$d stars</item>
     </plurals>
     <plurals name="game_rate_stars">
         <item quantity="one">Rate %1$d star</item>
@@ -136,4 +152,47 @@
     <string name="reviews_sort_score">Score</string>
     <string name="reviews_sort_flip">%1$s. Tap again for %2$s</string>
     <string name="reviews_page_failed">Couldn\'t load more reviews</string>
+
+    <!-- Review thread: one review with its replies. Copy follows desktop's game_details strings. -->
+    <string name="thread_title">Review</string>
+    <string name="thread_not_found">Review not found</string>
+    <string name="thread_not_found_message">It may have been deleted.</string>
+    <string name="thread_replies">Replies</string>
+    <string name="thread_no_replies">No replies yet</string>
+    <string name="thread_load_more">Load more replies</string>
+    <string name="thread_replies_failed">Couldn\'t load replies</string>
+    <string name="thread_reply">Reply</string>
+    <string name="thread_reply_options">Reply options</string>
+    <string name="thread_you">You</string>
+    <string name="thread_voted">Voted</string>
+    <string name="thread_not_voted">Not voted</string>
+    <plurals name="thread_upvotes">
+        <item quantity="one">Upvote, %1$d vote</item>
+        <item quantity="other">Upvote, %1$d votes</item>
+    </plurals>
+    <plurals name="thread_downvotes">
+        <item quantity="one">Downvote, %1$d vote</item>
+        <item quantity="other">Downvote, %1$d votes</item>
+    </plurals>
+    <string name="thread_vote_failed">Couldn\'t save your vote</string>
+    <string name="thread_sign_in_to_vote">Sign in to vote on reviews</string>
+    <string name="thread_sign_in_to_reply">Sign in to reply</string>
+    <string name="thread_sign_in">Sign in</string>
+    <plurals name="thread_reply_requires_playtime">
+        <item quantity="one">Play for %1$d hour to add a comment on a review for this game</item>
+        <item quantity="other">Play for %1$d hours to add a comment on a review for this game</item>
+    </plurals>
+    <string name="thread_reply_placeholder">Write a reply…</string>
+    <string name="thread_replying_to">Replying to %1$s</string>
+    <string name="thread_reply_to_review_instead">Reply to the review instead</string>
+    <string name="thread_cancel">Cancel</string>
+    <string name="thread_post_reply">Reply</string>
+    <string name="thread_reply_posted">Reply posted</string>
+    <string name="thread_reply_failed">Couldn\'t post your reply</string>
+    <string name="thread_delete_reply">Delete reply</string>
+    <string name="thread_delete_reply_title">Delete this reply?</string>
+    <string name="thread_delete_reply_text">It will be removed for everyone.</string>
+    <string name="thread_delete">Delete</string>
+    <string name="thread_reply_deleted">Reply deleted</string>
+    <string name="thread_delete_failed">Couldn\'t delete your reply</string>
 </resources>

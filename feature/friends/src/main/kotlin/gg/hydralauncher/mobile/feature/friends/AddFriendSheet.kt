@@ -68,7 +68,7 @@ internal fun AddFriendSheet(
     onLookUp: () -> Unit,
     onPaste: () -> Unit,
     onSendRequest: () -> Unit,
-    onSeeProfile: (userId: String) -> Unit,
+    onSeeProfile: (UserSummary) -> Unit,
     onCopyCode: () -> Unit,
     onShareCode: () -> Unit,
 ) {
@@ -275,7 +275,7 @@ private fun FriendCodeField(
 @Composable
 private fun LookupResult(
     lookup: FriendLookup,
-    onSeeProfile: (userId: String) -> Unit,
+    onSeeProfile: (UserSummary) -> Unit,
 ) {
     when (lookup) {
         FriendLookup.Idle -> Unit
@@ -309,7 +309,7 @@ private fun LookupResult(
         )
         is FriendLookup.Found -> FoundUserCard(
             user = lookup.user,
-            onClick = { onSeeProfile(lookup.user.id) },
+            onClick = { onSeeProfile(lookup.user) },
         )
     }
 }

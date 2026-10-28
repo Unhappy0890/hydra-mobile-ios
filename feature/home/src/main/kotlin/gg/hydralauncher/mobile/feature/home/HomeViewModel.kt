@@ -29,6 +29,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Games per catalogue category; the loading skeleton shows as many rows. */
+internal const val CATALOGUE_PAGE_SIZE = 12
+
 /** Catalogue section state; the section fails on its own without hiding the rest of Home. */
 sealed interface CatalogueUiState {
     data object Loading : CatalogueUiState
@@ -41,7 +44,6 @@ data class HomeUiState(
     /** True until `/catalogue/featured` answers; the card hides on error or when empty. */
     val featuredLoading: Boolean = true,
     val featured: Game? = null,
-    val featuredInLibrary: Boolean = false,
     val recentlyPlayed: List<LibraryGame> = emptyList(),
     val friendsPlaying: List<Friend> = emptyList(),
     val category: CatalogueCategory = CatalogueCategory.HotNow,
@@ -62,15 +64,11 @@ class HomeViewModel @Inject constructor(
     /** Bumped by "Retry"; re-runs every network section that failed. */
     private val retry = MutableStateFlow(0)
 
-    /** The featured game and whether it's already in the library. */
-    private val featured: Flow<Pair<LoadState<Game?>, Boolean>> = combine(
-        retry.flatMapLatest { catalogueRepository.featured().asLoadState() },
-        libraryRepository.games.map { games -> games.map { it.game.id }.toSet() },
-    ) { state, owned -> state to ((state as? LoadState.Success)?.data?.let { it.id in owned } == true) }
+    private val featured: Flow<LoadState<Game?>> = retry.flatMapLatest { catalogueRepository.featured().asLoadState() }
 
     private val catalogue: Flow<Pair<CatalogueCategory, CatalogueUiState>> =
         combine(category, retry, ::Pair).flatMapLatest { (selected, _) ->
-            catalogueRepository.catalogue(selected)
+            catalogueRepository.catalogue(selected, take = CATALOGUE_PAGE_SIZE)
                 .asLoadState()
                 .map { state -> selected to state.toCatalogueUiState() }
         }
@@ -91,12 +89,11 @@ class HomeViewModel @Inject constructor(
         recentlyPlayed,
         friendsPlaying,
         catalogue,
-    ) { me, (featuredState, featuredOwned), recent, friends, (selected, catalogueState) ->
+    ) { me, featuredState, recent, friends, (selected, catalogueState) ->
         HomeUiState(
             me = me,
             featuredLoading = featuredState is LoadState.Loading,
             featured = (featuredState as? LoadState.Success)?.data,
-            featuredInLibrary = featuredOwned,
             recentlyPlayed = recent,
             friendsPlaying = friends,
             category = selected,

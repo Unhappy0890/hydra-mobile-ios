@@ -1,19 +1,14 @@
 package gg.hydralauncher.mobile.feature.library.navigation
 
-import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
+import androidx.compose.runtime.Composable
+import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.feature.library.LibraryScreen
-import kotlinx.serialization.Serializable
 
-@Serializable
-data object LibraryRoute
-
-fun NavGraphBuilder.libraryScreen(
+/** The Library tab's root. The app's tab shell hosts it, so it is not a navigation destination. */
+@Composable
+fun LibraryTab(
     onGameClick: (gameId: String) -> Unit,
-    onMyProfileClick: () -> Unit,
+    onMyProfileClick: (me: UserSummary) -> Unit,
 ) {
-    composable<LibraryRoute> {
-        LibraryScreen(onGameClick = onGameClick, onMyProfileClick = onMyProfileClick)
-    }
+    LibraryScreen(onGameClick = onGameClick, onMyProfileClick = onMyProfileClick)
 }

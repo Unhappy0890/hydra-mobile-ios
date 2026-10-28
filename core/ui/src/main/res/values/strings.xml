@@ -1,13 +1,66 @@
 <resources>
-    <string name="core_ui_review_translated">Translated automatically</string>
+    <!-- Desktop's show_original_translated_from / hide_original. %1$s is a language name, e.g. Portuguese. -->
+    <string name="core_ui_review_show_original">Show original (translated from %1$s)</string>
+    <string name="core_ui_review_hide_original">Hide original</string>
+    <string name="core_ui_review_open">Open review</string>
+    <plurals name="core_ui_upvotes">
+        <item quantity="one">%1$d upvote</item>
+        <item quantity="other">%1$d upvotes</item>
+    </plurals>
+    <plurals name="core_ui_downvotes">
+        <item quantity="one">%1$d downvote</item>
+        <item quantity="other">%1$d downvotes</item>
+    </plurals>
     <plurals name="core_ui_replies">
         <item quantity="one">%1$d reply</item>
         <item quantity="other">%1$d replies</item>
     </plurals>
     <string name="core_ui_close">Close</string>
+    <string name="core_ui_sign_in">Sign in</string>
     <string name="core_ui_souvenir_counter">%1$d of %2$d</string>
     <string name="core_ui_souvenir_screenshot">Screenshot for %1$s</string>
     <string name="core_ui_souvenir_unlocked_at">Unlocked %1$s at %2$s</string>
     <string name="core_ui_souvenir_show_details">Show details</string>
     <string name="core_ui_souvenir_hide_details">Hide details</string>
+    <string name="core_ui_souvenir_view">View souvenir</string>
+    <string name="core_ui_souvenir_like">Like souvenir</string>
+    <string name="core_ui_souvenir_unlike">Unlike souvenir</string>
+    <plurals name="core_ui_souvenir_likes">
+        <item quantity="one">%1$d like</item>
+        <item quantity="other">%1$d likes</item>
+    </plurals>
+    <string name="core_ui_souvenir_share">Share souvenir</string>
+    <string name="core_ui_souvenir_share_text">%1$s in %2$s, on Hydra: %3$s</string>
+    <string name="core_ui_souvenir_report">Report souvenir</string>
+    <string name="core_ui_souvenir_more">More options</string>
+    <string name="core_ui_souvenir_zoom">%1$s×</string>
+    <string name="core_ui_souvenir_zoom_reset">Double-tap to reset</string>
+    <plurals name="core_ui_souvenir_others">
+        <item quantity="one">+%1$d other</item>
+        <item quantity="other">+%1$d others</item>
+    </plurals>
+    <string name="core_ui_platinum">Platinum</string>
+    <string name="core_ui_rare">Rare</string>
+    <string name="core_ui_library_playing">Playing</string>
+    <string name="core_ui_row_previous">Show previous</string>
+    <string name="core_ui_row_next">Show more</string>
+
+    <!-- Library cards (desktop library namespace). Under 2 hours playtime shows in minutes. -->
+    <plurals name="core_ui_library_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="core_ui_library_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <string name="core_ui_library_minutes_short">%1$dm</string>
+    <string name="core_ui_library_hours_short">%1$dh</string>
+    <string name="core_ui_library_card_description">%1$s, %2$s played</string>
+    <string name="core_ui_library_card_achievements">%1$d of %2$d achievements</string>
+    <string name="core_ui_library_card_actions">Game actions</string>
+    <string name="core_ui_library_steam_badge">Imported from the Steam library linked to this profile.</string>
+    <string name="core_ui_library_epic_badge">Imported from the Epic library linked to this profile.</string>
+    <string name="core_ui_library_steam_and_epic_badge">Imported from the Steam and Epic Games libraries linked to this profile.</string>
+    <string name="core_ui_library_manual_playtime">This playtime has been manually updated</string>
 </resources>

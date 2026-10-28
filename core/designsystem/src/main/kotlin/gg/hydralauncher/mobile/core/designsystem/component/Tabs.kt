@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabIndicatorScope
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +37,11 @@ data class HydraTab(
     val contentDescription: String? = null,
 )
 
-/** Fixed Material 3 secondary tabs in Hydra colours: full-width indicator, optional count badges. */
+/**
+ * Material 3 secondary tabs in Hydra colours: full-width indicator, optional count badges.
+ * Fixed by default; [scrollable] sizes tabs to their labels from the start edge, for labels
+ * too long to share the width evenly.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HydraTabRow(
@@ -43,59 +49,80 @@ fun HydraTabRow(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    scrollable: Boolean = false,
 ) {
-    SecondaryTabRow(
-        selectedTabIndex = selectedIndex,
-        modifier = modifier,
-        containerColor = HydraColors.Background,
-        contentColor = HydraColors.Muted,
-        indicator = {
-            TabRowDefaults.SecondaryIndicator(
-                modifier = Modifier.tabIndicatorOffset(selectedIndex, matchContentSize = false),
-                color = HydraColors.Muted,
-            )
-        },
-        divider = { HydraDivider(color = HydraColors.Border) },
-    ) {
-        tabs.forEachIndexed { index, tab ->
-            val selected = index == selectedIndex
-            Tab(
-                selected = selected,
-                onClick = { onSelect(index) },
-                selectedContentColor = HydraColors.Muted,
-                unselectedContentColor = HydraColors.Secondary,
-                modifier = if (tab.contentDescription != null) {
-                    Modifier.semantics { contentDescription = tab.contentDescription }
-                } else {
-                    Modifier
-                },
-                text = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            tab.label,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
+    val indicator: @Composable TabIndicatorScope.() -> Unit = {
+        TabRowDefaults.SecondaryIndicator(
+            modifier = Modifier.tabIndicatorOffset(selectedIndex, matchContentSize = false),
+            color = HydraColors.Muted,
+        )
+    }
+    val divider = @Composable { HydraDivider(color = HydraColors.Border) }
+    val content = @Composable { HydraTabs(tabs, selectedIndex, onSelect) }
+    if (scrollable) {
+        SecondaryScrollableTabRow(
+            selectedTabIndex = selectedIndex,
+            modifier = modifier,
+            containerColor = HydraColors.Background,
+            contentColor = HydraColors.Muted,
+            edgePadding = 16.dp,
+            indicator = indicator,
+            divider = divider,
+            tabs = content,
+        )
+    } else {
+        SecondaryTabRow(
+            selectedTabIndex = selectedIndex,
+            modifier = modifier,
+            containerColor = HydraColors.Background,
+            contentColor = HydraColors.Muted,
+            indicator = indicator,
+            divider = divider,
+            tabs = content,
+        )
+    }
+}
+
+@Composable
+private fun HydraTabs(tabs: List<HydraTab>, selectedIndex: Int, onSelect: (Int) -> Unit) {
+    tabs.forEachIndexed { index, tab ->
+        val selected = index == selectedIndex
+        Tab(
+            selected = selected,
+            onClick = { onSelect(index) },
+            selectedContentColor = HydraColors.Muted,
+            unselectedContentColor = HydraColors.Secondary,
+            modifier = if (tab.contentDescription != null) {
+                Modifier.semantics { contentDescription = tab.contentDescription }
+            } else {
+                Modifier
+            },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        tab.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                    if (tab.count != null) {
+                        CountBadge(
+                            count = tab.count,
+                            container = Color(0x1FF0F1F7),
+                            content = if (selected) HydraColors.Muted else HydraColors.Secondary,
                         )
-                        if (tab.count != null) {
-                            CountBadge(
-                                count = tab.count,
-                                container = Color(0x1FF0F1F7),
-                                content = if (selected) HydraColors.Muted else HydraColors.Secondary,
-                            )
-                        }
-                        if (selected && tab.icon != null) {
-                            Icon(
-                                tab.icon,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .rotate(tab.iconRotation),
-                            )
-                        }
                     }
-                },
-            )
-        }
+                    if (selected && tab.icon != null) {
+                        Icon(
+                            tab.icon,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(14.dp)
+                                .rotate(tab.iconRotation),
+                        )
+                    }
+                }
+            },
+        )
     }
 }

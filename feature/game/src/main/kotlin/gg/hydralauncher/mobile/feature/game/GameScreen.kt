@@ -1,22 +1,28 @@
 package gg.hydralauncher.mobile.feature.game
 
-import android.content.Intent
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,7 +39,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,63 +50,91 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
+import gg.hydralauncher.mobile.core.designsystem.component.HeroBarState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
+import gg.hydralauncher.mobile.core.designsystem.component.HydraFavoriteButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraProgressBar
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTag
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
+import gg.hydralauncher.mobile.core.designsystem.component.MinCoverWidth
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.SectionHeader
+import gg.hydralauncher.mobile.core.designsystem.component.WideLayoutMinWidth
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
+import gg.hydralauncher.mobile.core.designsystem.component.rowItemWidth
 import gg.hydralauncher.mobile.core.designsystem.component.StatItem
 import gg.hydralauncher.mobile.core.designsystem.component.StatsCard
 import gg.hydralauncher.mobile.core.designsystem.component.StatusBadge
-import gg.hydralauncher.mobile.core.designsystem.component.firstItemScroll
 import gg.hydralauncher.mobile.core.designsystem.component.heroScrollFade
+import gg.hydralauncher.mobile.core.designsystem.component.rememberAnimationsEnabled
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Achievement
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.GameDetails
 import gg.hydralauncher.mobile.core.model.HowLongToBeatEntry
+import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameCover
+import gg.hydralauncher.mobile.core.ui.RowPageButtons
+import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ReviewCard
 import gg.hydralauncher.mobile.core.ui.ReviewHeader
 import gg.hydralauncher.mobile.core.ui.formatCompact
 import gg.hydralauncher.mobile.core.ui.formatPercent
 import gg.hydralauncher.mobile.core.ui.formatRating
+import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import kotlinx.coroutines.launch
 
 private val HeroHeight = 280.dp
 
 /** Scroll at which the hero is under the top bar: the artwork has faded out and the bar turns solid. */
 private val HeroCollapse = HeroHeight - 96.dp
+private val HeroLogoHeight = 96.dp
+
+/** Where the logo starts in the list; it fades out as it slides under the top bar. */
+private val HeroLogoTop = HeroHeight - 8.dp - HeroLogoHeight
+
+/** Where the title starts in the list: below the hero and [GameTitle]'s top padding. */
+private val TitleTop = HeroHeight + 12.dp
+
+/** Height of [GameTopBar] below the status bar. */
+internal val GameTopBarHeight = 64.dp
+private val TitleRise = 8.dp
+private val LibraryToggleHeight = 36.dp
+private const val LibraryToggleMillis = 250
+private const val LibraryCheckMillis = 320
+private val LibraryEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+/** Overshoots a little, so the check pops in. */
+private val LibraryCheckEasing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
 private val SimilarCoverWidth = 112.dp
 private const val PREVIEW_ACHIEVEMENTS = 4
 private const val PREVIEW_REVIEWS = 3
@@ -110,23 +143,27 @@ private val HeroAlignment = BiasAlignment(0f, -0.4f)
 @Composable
 internal fun GameScreen(
     onBack: () -> Unit,
-    onProfileClick: (userId: String) -> Unit,
+    onProfileClick: (UserSummary) -> Unit,
     onGameClick: (gameId: String) -> Unit,
     onAchievementsClick: (gameId: String) -> Unit,
     onReviewsClick: (gameId: String) -> Unit,
+    onReviewClick: (gameId: String, reviewId: String) -> Unit,
     viewModel: GameViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val resources = LocalResources.current
 
     val addedMessage = stringResource(R.string.game_added_snackbar)
     val removedMessage = stringResource(R.string.game_removed_snackbar)
+    val offlineMessage = stringResource(R.string.game_offline)
     val undoLabel = stringResource(R.string.game_undo)
     val submittedMessage = stringResource(R.string.game_review_submitted)
-    val favoriteHint = stringResource(R.string.game_favorite_requires_library)
+    val account = LocalAccountAccess.current
+    val promptSignIn = rememberSignInSnackbar()
+    val signInToAdd = stringResource(R.string.game_sign_in_to_add)
+    val signInToFavorite = stringResource(R.string.game_sign_in_to_favorite)
+    val signInToReview = stringResource(R.string.game_sign_in_to_review)
 
     val heroUrl = (uiState as? GameUiState.Success)?.details?.game?.heroUrl
     val accent = rememberArtworkAccent(heroUrl)
@@ -148,27 +185,41 @@ internal fun GameScreen(
         onBack = onBack,
         onRetry = viewModel::retry,
         onGameClick = onGameClick,
-        onShare = { game ->
-            val send = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, resources.getString(R.string.game_share_text, game.title))
-            }
-            context.startActivity(Intent.createChooser(send, null))
-        },
         onAddToLibrary = {
-            viewModel.addToLibrary()
-            showSnackbar(addedMessage) { viewModel.removeFromLibrary() }
+            if (!account.signedIn) {
+                promptSignIn(signInToAdd)
+            } else if (viewModel.isOffline) {
+                showSnackbar(offlineMessage)
+            } else {
+                viewModel.addToLibrary()
+                showSnackbar(addedMessage) { viewModel.removeFromLibrary() }
+            }
         },
         onRemoveFromLibrary = {
-            viewModel.removeFromLibrary()
-            showSnackbar(removedMessage) { viewModel.addToLibrary() }
+            if (viewModel.isOffline) {
+                showSnackbar(offlineMessage)
+            } else {
+                viewModel.removeFromLibrary()
+                showSnackbar(removedMessage) { viewModel.addToLibrary() }
+            }
         },
-        onToggleFavorite = viewModel::toggleFavorite,
-        onFavoriteUnavailable = { showSnackbar(favoriteHint) },
+        onToggleFavorite = { if (viewModel.isOffline) showSnackbar(offlineMessage) else viewModel.toggleFavorite() },
+        // Favoriting a game that isn't in the library adds it first, so the heart always works.
+        onAddAsFavorite = {
+            if (!account.signedIn) {
+                promptSignIn(signInToFavorite)
+            } else if (viewModel.isOffline) {
+                showSnackbar(offlineMessage)
+            } else {
+                viewModel.addToLibrary(favorite = true)
+                showSnackbar(addedMessage) { viewModel.removeFromLibrary() }
+            }
+        },
         onProfileClick = onProfileClick,
         onSeeAllAchievements = { onAchievementsClick(viewModel.gameId) },
         onSeeAllReviews = { onReviewsClick(viewModel.gameId) },
-        onRate = viewModel::openReview,
+        onReviewClick = { reviewId -> onReviewClick(viewModel.gameId, reviewId) },
+        onRate = { score -> if (account.signedIn) viewModel.openReview(score) else promptSignIn(signInToReview) },
         onReviewScoreChange = viewModel::setReviewScore,
         onReviewTextChange = viewModel::setReviewText,
         onSubmitReview = {
@@ -186,14 +237,14 @@ internal fun GameContent(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onGameClick: (String) -> Unit,
-    onShare: (Game) -> Unit,
     onAddToLibrary: () -> Unit,
     onRemoveFromLibrary: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onFavoriteUnavailable: () -> Unit,
-    onProfileClick: (String) -> Unit,
+    onAddAsFavorite: () -> Unit,
+    onProfileClick: (UserSummary) -> Unit,
     onSeeAllAchievements: () -> Unit,
     onSeeAllReviews: () -> Unit,
+    onReviewClick: (reviewId: String) -> Unit,
     onRate: (Int) -> Unit,
     onReviewScoreChange: (Int) -> Unit,
     onReviewTextChange: (String) -> Unit,
@@ -209,7 +260,7 @@ internal fun GameContent(
         when (uiState) {
             GameUiState.Loading -> {
                 GameLoading()
-                GameTopBar(title = "", collapsed = false, onBack = onBack, onShare = null)
+                GameTopBar(title = "", onBack = onBack)
             }
 
             GameUiState.NotFound -> {
@@ -223,7 +274,7 @@ internal fun GameContent(
                         },
                     )
                 }
-                GameTopBar(title = "", collapsed = false, onBack = onBack, onShare = null)
+                GameTopBar(title = "", onBack = onBack)
             }
 
             GameUiState.Error -> {
@@ -235,36 +286,46 @@ internal fun GameContent(
                         action = { HydraButton(stringResource(R.string.game_retry), onRetry) },
                     )
                 }
-                GameTopBar(title = "", collapsed = false, onBack = onBack, onShare = null)
+                GameTopBar(title = "", onBack = onBack)
             }
 
             is GameUiState.Success -> {
                 val listState = rememberLazyListState()
-                val threshold = with(LocalDensity.current) { HeroCollapse.toPx() }
-                val collapsed by remember {
-                    derivedStateOf {
-                        listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > threshold
-                    }
-                }
+                val bar = rememberHeroBarState(listState, GameTopBarHeight)
+                var ratingOpen by rememberSaveable { mutableStateOf(false) }
                 GameDetailsList(
                     state = uiState,
                     accent = accent,
                     listState = listState,
+                    bar = bar,
                     onAddToLibrary = onAddToLibrary,
                     onRemoveFromLibrary = onRemoveFromLibrary,
-                    onToggleFavorite = onToggleFavorite,
-                    onFavoriteUnavailable = onFavoriteUnavailable,
                     onProfileClick = onProfileClick,
                     onSeeAllAchievements = onSeeAllAchievements,
                     onSeeAllReviews = onSeeAllReviews,
+                    onReviewClick = onReviewClick,
                     onRate = onRate,
                     onGameClick = onGameClick,
+                    onRatingClick = { ratingOpen = true },
                 )
+                val details = uiState.details
+                val signedIn = LocalAccountAccess.current.signedIn
                 GameTopBar(
-                    title = uiState.details.game.title,
-                    collapsed = collapsed,
+                    title = details.game.title,
                     onBack = onBack,
-                    onShare = { onShare(uiState.details.game) },
+                    fill = { bar.fill(HeroHeight) },
+                    titleShown = { bar.title(TitleTop) },
+                    action = { scrimAlpha ->
+                        HydraFavoriteButton(
+                            favorite = details.isFavorite,
+                            contentDescription = stringResource(
+                                if (details.isFavorite) R.string.game_favorite_remove else R.string.game_favorite_add,
+                            ),
+                            onClick = if (details.inLibrary) onToggleFavorite else onAddAsFavorite,
+                            enabled = signedIn,
+                            scrimAlpha = scrimAlpha,
+                        )
+                    },
                 )
                 if (uiState.draft.isOpen) {
                     ReviewSheet(
@@ -276,6 +337,10 @@ internal fun GameContent(
                         onDismiss = onDismissReview,
                     )
                 }
+                val pegi = uiState.details.game.pegi
+                if (ratingOpen && pegi != null) {
+                    PegiSheet(pegi, onDismiss = { ratingOpen = false })
+                }
             }
         }
     }
@@ -286,32 +351,37 @@ private fun GameDetailsList(
     state: GameUiState.Success,
     accent: AccentColors,
     listState: androidx.compose.foundation.lazy.LazyListState,
+    bar: HeroBarState,
     onAddToLibrary: () -> Unit,
     onRemoveFromLibrary: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    onFavoriteUnavailable: () -> Unit,
-    onProfileClick: (String) -> Unit,
+    onProfileClick: (UserSummary) -> Unit,
     onSeeAllAchievements: () -> Unit,
     onSeeAllReviews: () -> Unit,
+    onReviewClick: (reviewId: String) -> Unit,
     onRate: (Int) -> Unit,
     onGameClick: (String) -> Unit,
+    onRatingClick: () -> Unit,
 ) {
     val details = state.details
+    // The logo nearly always spells out the title, so the text title only stands in for a missing logo.
+    var logoFailed by remember(details.game.logoUrl) { mutableStateOf(false) }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        // Drawn over the bottom bar, so it clears the system navigation bar itself.
+        contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
     ) {
-        item(key = "hero") { GameHero(details.game, scrolled = { listState.firstItemScroll() }) }
-        item(key = "title") { GameTitle(details.game) }
-        item(key = "actions") {
-            GameActions(
-                details = details,
+        item(key = "hero") {
+            GameHero(details.game, bar, onLogoError = { logoFailed = true })
+        }
+        item(key = "title") {
+            GameTitle(
+                game = details.game,
+                showTitle = details.game.logoUrl == null || logoFailed,
+                inLibrary = details.inLibrary,
                 accent = accent,
                 onAddToLibrary = onAddToLibrary,
                 onRemoveFromLibrary = onRemoveFromLibrary,
-                onToggleFavorite = onToggleFavorite,
-                onFavoriteUnavailable = onFavoriteUnavailable,
             )
         }
         if (details.media.isNotEmpty()) {
@@ -333,8 +403,9 @@ private fun GameDetailsList(
                 )
             }
         }
-        details.game.description?.takeIf { it.isNotBlank() }?.let { description ->
-            item(key = "about") { AboutSection(description) }
+        val description = details.game.description?.takeIf { it.isNotBlank() }
+        if (description != null || details.game.genres.isNotEmpty()) {
+            item(key = "about") { AboutSection(description, details.game.genres) }
         }
         if (details.howLongToBeat.isNotEmpty()) {
             item(key = "hltb") { HowLongToBeatSection(details.howLongToBeat) }
@@ -369,8 +440,9 @@ private fun GameDetailsList(
                 ReviewCard(
                     review = review,
                     header = ReviewHeader.Author,
-                    onHeaderClick = { onProfileClick(review.author.id) },
+                    onHeaderClick = { onProfileClick(review.author) },
                     onMoreClick = {},
+                    onClick = { onReviewClick(review.id) },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
@@ -389,29 +461,31 @@ private fun GameDetailsList(
         if (details.similar.isNotEmpty()) {
             item(key = "similar") { SimilarGamesSection(details.similar, onGameClick) }
         }
-        item(key = "details") { DetailsSection(details.game) }
+        item(key = "details") { DetailsSection(details.game, onRatingClick) }
     }
 }
 
+/**
+ * Back, title and an optional trailing [action] over the hero. [fill] is how solid the bar is and
+ * [titleShown] how far its title has faded in, both 0 to 1 and read at draw time so they follow
+ * the scroll; the scrim behind the buttons fades out as the bar fills in, and [action] gets that
+ * scrim's alpha for its own button.
+ */
 @Composable
 internal fun GameTopBar(
     title: String,
-    collapsed: Boolean,
     onBack: () -> Unit,
-    onShare: (() -> Unit)?,
+    fill: () -> Float = { 0f },
+    titleShown: () -> Float = { 0f },
+    action: @Composable (scrimAlpha: () -> Float) -> Unit = {},
 ) {
-    val background by animateColorAsState(
-        if (collapsed) HydraColors.Background else Color.Transparent,
-        label = "game-top-bar",
-    )
-    val titleAlpha by animateFloatAsState(if (collapsed) 1f else 0f, label = "game-top-bar-title")
-    val buttonStyle = if (collapsed) HydraIconButtonStyle.Plain else HydraIconButtonStyle.Scrim
+    val buttonScrim = { 1f - fill() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(background)
+            .drawBehind { drawRect(HydraColors.Background, alpha = fill()) }
             .statusBarsPadding()
-            .height(64.dp)
+            .height(GameTopBarHeight)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -420,10 +494,11 @@ internal fun GameTopBar(
             icon = HydraIcons.ArrowBack,
             contentDescription = stringResource(R.string.game_back),
             onClick = onBack,
-            style = buttonStyle,
+            style = HydraIconButtonStyle.Scrim,
             size = 40.dp,
             iconSize = 22.dp,
             tint = HydraColors.Muted,
+            scrimAlpha = buttonScrim,
         )
         Text(
             text = title,
@@ -432,30 +507,29 @@ internal fun GameTopBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
-                .alpha(titleAlpha),
+                // Rises into place as the page's own title slides under the bar.
+                .graphicsLayer {
+                    val shown = titleShown()
+                    alpha = shown
+                    translationY = (1f - shown) * TitleRise.toPx()
+                },
         )
-        if (onShare != null) {
-            HydraIconButton(
-                icon = HydraIcons.Share,
-                contentDescription = stringResource(R.string.game_share),
-                onClick = onShare,
-                style = buttonStyle,
-                size = 40.dp,
-                tint = HydraColors.Muted,
-            )
-        }
+        action(buttonScrim)
     }
 }
 
-/** Artwork pinned under the page, fading out as it scrolls; the logo scrolls with the content. */
+/**
+ * Artwork pinned under the page, fading out as it scrolls; the logo scrolls with the content and
+ * fades out as it slides under the top bar.
+ */
 @Composable
-private fun GameHero(game: Game, scrolled: () -> Int) {
+private fun GameHero(game: Game, bar: HeroBarState, onLogoError: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
             .height(HeroHeight),
     ) {
-        Box(Modifier.fillMaxSize().heroScrollFade(scrolled, HeroCollapse)) {
+        Box(Modifier.fillMaxSize().heroScrollFade(bar::scrolled, HeroCollapse)) {
             NetworkImage(
                 url = game.heroUrl,
                 contentDescription = null,
@@ -481,114 +555,196 @@ private fun GameHero(game: Game, scrolled: () -> Int) {
                 contentDescription = game.title,
                 contentScale = ContentScale.Fit,
                 alignment = Alignment.BottomStart,
+                onError = { onLogoError() },
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(start = 16.dp, bottom = 8.dp)
-                    .size(width = 200.dp, height = 96.dp),
+                    .size(width = 200.dp, height = HeroLogoHeight)
+                    .graphicsLayer { alpha = 1f - bar.slidUnder(HeroLogoTop, HeroLogoHeight) }
+                    .semantics { heading() },
             )
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * The text title when there's no logo, then one line: the library toggle and the byline. The
+ * toggle keeps one size in both states, so adding the game moves nothing.
+ */
 @Composable
-private fun GameTitle(game: Game) {
-    Column(
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(
-            game.title,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.semantics { heading() },
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (game.byline.isNotEmpty()) {
-                Text(
-                    game.byline,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = HydraColors.Secondary,
-                    modifier = Modifier.align(Alignment.CenterVertically),
-                )
-            }
-            game.genres.forEach { HydraTag(it, Modifier.align(Alignment.CenterVertically)) }
-        }
-    }
-}
-
-@Composable
-private fun GameActions(
-    details: GameDetails,
+private fun GameTitle(
+    game: Game,
+    showTitle: Boolean,
+    inLibrary: Boolean,
     accent: AccentColors,
     onAddToLibrary: () -> Unit,
     onRemoveFromLibrary: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    onFavoriteUnavailable: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (details.inLibrary) {
-            HydraButton(
-                text = stringResource(R.string.game_in_library),
-                onClick = onRemoveFromLibrary,
-                style = HydraButtonStyle.Outline,
-                leadingIcon = HydraIcons.Check,
-                leadingIconTint = HydraColors.BrandTeal,
-                modifier = Modifier.weight(1f),
+        if (showTitle) {
+            Text(
+                game.title,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
             )
-        } else {
-            HydraButton(
-                text = stringResource(R.string.game_add_to_library),
-                onClick = onAddToLibrary,
-                leadingIcon = HydraIcons.Plus,
-                containerColor = accent.container,
-                contentColor = accent.content,
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LibraryToggle(inLibrary, accent, onClick = if (inLibrary) onRemoveFromLibrary else onAddToLibrary)
+            Text(
+                game.byline,
+                style = MaterialTheme.typography.bodySmall,
+                color = HydraColors.Secondary,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                // Cut from the start, so the year stays in view.
+                overflow = TextOverflow.StartEllipsis,
                 modifier = Modifier.weight(1f),
             )
         }
-        val enabled = details.inLibrary
-        HydraIconButton(
-            icon = if (details.isFavorite) HydraIcons.HeartFilled else HydraIcons.Heart,
-            contentDescription = stringResource(
-                if (details.isFavorite) R.string.game_favorite_remove else R.string.game_favorite_add,
-            ),
-            onClick = if (enabled) onToggleFavorite else onFavoriteUnavailable,
-            size = 48.dp,
-            modifier = Modifier
-                .alpha(if (enabled) 1f else 0.4f)
-                .semantics { if (!enabled) disabled() },
-        )
     }
 }
 
+/**
+ * "Add to library" in the artwork accent, turning into the teal "In your library" mark: the fills
+ * crossfade, the plus turns away and the check pops in. Both faces are always laid out, so the
+ * toggle is as wide as the wider one whatever the state. Tapping the mark removes the game.
+ */
 @Composable
-private fun AboutSection(description: String) {
+private fun LibraryToggle(inLibrary: Boolean, accent: AccentColors, onClick: () -> Unit) {
+    val animate = rememberAnimationsEnabled()
+    // Read in graphicsLayer, so the animation redraws without recomposing.
+    val added = animateFloatAsState(
+        targetValue = if (inLibrary) 1f else 0f,
+        animationSpec = if (animate) tween(LibraryToggleMillis, easing = LibraryEasing) else snap(),
+        label = "libraryToggle",
+    )
+    val check = animateFloatAsState(
+        targetValue = if (inLibrary) 1f else 0.5f,
+        animationSpec = if (animate) tween(LibraryCheckMillis, easing = LibraryCheckEasing) else snap(),
+        label = "libraryCheck",
+    )
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = Modifier
+            .height(LibraryToggleHeight)
+            .clip(shape)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = if (inLibrary) stringResource(R.string.game_remove_from_library) else null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .graphicsLayer { alpha = 1f - added.value }
+                .background(accent.container),
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .graphicsLayer { alpha = added.value }
+                .background(HydraColors.BrandTeal.copy(alpha = 0.14f))
+                .border(1.dp, HydraColors.BrandTeal.copy(alpha = 0.5f), shape),
+        )
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 14.dp)
+                .graphicsLayer { alpha = 1f - added.value }
+                .then(if (inLibrary) Modifier.clearAndSetSemantics {} else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                HydraIcons.Plus,
+                contentDescription = null,
+                tint = accent.content,
+                modifier = Modifier
+                    .size(16.dp)
+                    .graphicsLayer {
+                        rotationZ = 90f * added.value
+                        scaleX = 1f - 0.4f * added.value
+                        scaleY = 1f - 0.4f * added.value
+                    },
+            )
+            Text(
+                stringResource(R.string.game_add_to_library),
+                style = MaterialTheme.typography.labelLarge,
+                color = accent.content,
+                maxLines = 1,
+            )
+        }
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 14.dp)
+                .graphicsLayer { alpha = added.value }
+                .then(if (inLibrary) Modifier else Modifier.clearAndSetSemantics {}),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                HydraIcons.Check,
+                contentDescription = null,
+                tint = HydraColors.BrandTeal,
+                modifier = Modifier
+                    .size(16.dp)
+                    .graphicsLayer {
+                        scaleX = check.value
+                        scaleY = check.value
+                    },
+            )
+            Text(
+                stringResource(R.string.game_in_library),
+                style = MaterialTheme.typography.labelLarge,
+                color = HydraColors.BrandTeal,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** The genres head the section, which keeps the top of the page to the logo and the library toggle. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AboutSection(description: String?, genres: List<String>) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var overflowing by remember { mutableStateOf(false) }
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) {
         SectionTitle(stringResource(R.string.game_about))
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = MaterialTheme.typography.bodyLarge.lineHeight),
-            color = HydraColors.Body,
-            maxLines = if (expanded) Int.MAX_VALUE else 4,
-            overflow = TextOverflow.Ellipsis,
-            onTextLayout = { if (!expanded) overflowing = it.hasVisualOverflow },
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        if (overflowing || expanded) {
-            HydraTextButton(
-                text = stringResource(if (expanded) R.string.game_show_less else R.string.game_read_more),
-                onClick = { expanded = !expanded },
-                color = HydraColors.Muted,
-                modifier = Modifier.offset(x = (-12).dp),
+        if (genres.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                genres.forEach { HydraTag(it) }
+            }
+        }
+        if (description != null) {
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = MaterialTheme.typography.bodyLarge.lineHeight),
+                color = HydraColors.Body,
+                maxLines = if (expanded) Int.MAX_VALUE else 4,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { if (!expanded) overflowing = it.hasVisualOverflow },
+                modifier = Modifier.padding(top = 10.dp),
             )
+            if (overflowing || expanded) {
+                HydraTextButton(
+                    text = stringResource(if (expanded) R.string.game_show_less else R.string.game_read_more),
+                    onClick = { expanded = !expanded },
+                    color = HydraColors.Muted,
+                    modifier = Modifier.offset(x = (-12).dp),
+                )
+            }
         }
     }
 }
@@ -692,8 +848,10 @@ private fun AchievementsSection(
             Text(
                 text = if (inLibrary) {
                     pluralStringResource(R.plurals.achievements_unlocked_of, total, unlocked, total)
-                } else {
+                } else if (LocalAccountAccess.current.signedIn) {
                     stringResource(R.string.game_achievements_track_hint)
+                } else {
+                    stringResource(R.string.game_achievements_sign_in_hint)
                 },
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
                 color = HydraColors.Secondary,
@@ -785,14 +943,15 @@ private fun AchievementRow(achievement: Achievement, locked: Boolean) {
 }
 
 @Composable
-private fun DetailsSection(game: Game) {
+private fun DetailsSection(game: Game, onRatingClick: () -> Unit) {
     val rows = listOf(
+        // Classics only: the console this release is for.
+        stringResource(R.string.game_platform) to game.platform,
         stringResource(R.string.game_developer) to game.developer,
         stringResource(R.string.game_publisher) to game.publisher,
         stringResource(R.string.game_release_date) to game.releaseDate,
-        stringResource(R.string.game_genres) to game.genres.takeIf { it.isNotEmpty() }?.joinToString(", "),
     ).mapNotNull { (label, value) -> value?.takeIf { it.isNotBlank() }?.let { label to it } }
-    if (rows.isEmpty()) return
+    if (rows.isEmpty() && game.pegi == null) return
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) {
         SectionTitle(stringResource(R.string.game_details))
         HydraCard(
@@ -811,6 +970,10 @@ private fun DetailsSection(game: Game) {
                     Text(value, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
+            game.pegi?.let { pegi ->
+                if (rows.isNotEmpty()) HydraDivider()
+                AgeRatingRow(pegi, onClick = onRatingClick)
+            }
         }
     }
 }
@@ -818,28 +981,42 @@ private fun DetailsSection(game: Game) {
 /** Horizontal row of 2:3 covers, like the desktop's "Similar games". */
 @Composable
 private fun SimilarGamesSection(games: List<Game>, onGameClick: (String) -> Unit) {
-    Column(Modifier.padding(top = 16.dp)) {
-        SectionHeader(title = stringResource(R.string.game_similar))
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(games, key = { it.id }) { game ->
-                Column(
-                    modifier = Modifier
-                        .width(SimilarCoverWidth)
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(role = Role.Button, onClickLabel = game.title) { onGameClick(game.id) },
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    GameCover(url = game.coverUrl, width = SimilarCoverWidth)
-                    Text(
-                        game.title,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+    val rowState = rememberLazyListState()
+    BoxWithConstraints(Modifier.padding(top = 16.dp)) {
+        // Tablets size covers from the width so a page of them fills the row, with ‹ › to page.
+        val wide = maxWidth >= WideLayoutMinWidth
+        val coverWidth = rowItemWidth(maxWidth, SimilarCoverWidth, MinCoverWidth, edgePadding = 16.dp, spacing = 12.dp)
+        Column {
+            SectionHeader(
+                title = stringResource(R.string.game_similar),
+                action = if (wide) {
+                    { RowPageButtons(rowState, Modifier.padding(end = 12.dp)) }
+                } else {
+                    null
+                },
+            )
+            LazyRow(
+                state = rowState,
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(games, key = { it.id }) { game ->
+                    Column(
+                        modifier = Modifier
+                            .width(coverWidth)
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(role = Role.Button, onClickLabel = game.title) { onGameClick(game.id) },
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        GameCover(url = game.coverUrl, width = coverWidth)
+                        Text(
+                            game.title,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

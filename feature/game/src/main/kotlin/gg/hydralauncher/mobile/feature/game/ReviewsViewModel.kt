@@ -56,7 +56,7 @@ class ReviewsViewModel @Inject constructor(
     private val catalogueRepository: CatalogueRepository,
 ) : ViewModel() {
 
-    private val gameId = savedStateHandle.toRoute<ReviewsRoute>().gameId
+    val gameId = savedStateHandle.toRoute<ReviewsRoute>().gameId
     private val composer = ReviewComposer()
     private val retry = MutableStateFlow(0)
     private val feed = MutableStateFlow(ReviewFeed(ReviewSort.MostVoted))
@@ -64,7 +64,12 @@ class ReviewsViewModel @Inject constructor(
 
     private val details = retry.flatMapLatest { catalogueRepository.gameDetails(gameId).asLoadState() }
 
-    val uiState: StateFlow<ReviewsUiState> = combine(details, feed, composer.draft) { details, feed, draft ->
+    val uiState: StateFlow<ReviewsUiState> = combine(
+        details,
+        feed,
+        composer.draft,
+        catalogueRepository.reviewUpdates,
+    ) { details, feed, draft, updated ->
         when (details) {
             LoadState.Loading -> ReviewsUiState.Loading
             is LoadState.Error -> if (details.isNotFound) ReviewsUiState.NotFound else ReviewsUiState.Error
@@ -74,7 +79,8 @@ class ReviewsViewModel @Inject constructor(
                     game = details.data.game,
                     // The stats count lags behind new reviews; the feed's total is live.
                     summary = feed.totalCount?.let { summary.copy(count = maxOf(summary.count, it)) } ?: summary,
-                    feed = feed,
+                    // Votes and replies from a thread show here too.
+                    feed = if (updated.isEmpty()) feed else feed.copy(reviews = feed.reviews.map { updated[it.id] ?: it }),
                     draft = draft,
                 )
             }

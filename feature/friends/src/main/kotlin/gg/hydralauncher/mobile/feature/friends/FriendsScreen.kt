@@ -2,9 +2,11 @@ package gg.hydralauncher.mobile.feature.friends
 
 import android.content.ClipData
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,9 +41,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -59,29 +68,44 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
+import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.StatusDot
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.model.ConversationPaging
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendRequest
 import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameActivityLine
+import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
+import gg.hydralauncher.mobile.core.ui.SignInPrompt
 import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
+import gg.hydralauncher.mobile.feature.friends.chat.ConversationItem
+import gg.hydralauncher.mobile.feature.friends.chat.MessagesList
+import gg.hydralauncher.mobile.feature.friends.chat.MessagesViewModel
 import kotlinx.coroutines.launch
 
 @Composable
 internal fun FriendsScreen(
-    onProfileClick: (userId: String) -> Unit,
-    onMyProfileClick: () -> Unit,
+    onProfileClick: (UserSummary) -> Unit,
+    onMyProfileClick: (me: UserSummary) -> Unit,
     onGameClick: (gameId: String) -> Unit,
+    onMessageClick: (UserSummary) -> Unit,
     viewModel: FriendsViewModel = hiltViewModel(),
+    messagesViewModel: MessagesViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val conversations by messagesViewModel.conversations.collectAsStateWithLifecycle()
+    val conversationPaging by messagesViewModel.paging.collectAsStateWithLifecycle()
+    val unreadMessages by messagesViewModel.totalUnread.collectAsStateWithLifecycle()
     val addFriendState by viewModel.addFriendState.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
@@ -93,6 +117,7 @@ internal fun FriendsScreen(
     val cancelledMessage = stringResource(R.string.friends_request_cancelled)
     val removedMessage = stringResource(R.string.friends_friendship_removed)
     val blockedMessage = stringResource(R.string.friends_user_blocked)
+    val offlineMessage = stringResource(R.string.friends_action_offline)
     val copiedMessage = stringResource(R.string.add_friend_code_copied)
     val shareTemplate = stringResource(R.string.add_friend_share_text)
     fun notify(message: String) {
@@ -107,26 +132,16 @@ internal fun FriendsScreen(
         onMyProfileClick = onMyProfileClick,
         onProfileClick = onProfileClick,
         onGameClick = onGameClick,
-        onAccept = {
-            viewModel.acceptRequest(it)
-            notify(acceptedMessage)
-        },
-        onRefuse = {
-            viewModel.refuseRequest(it)
-            notify(refusedMessage)
-        },
-        onCancelRequest = {
-            viewModel.cancelRequest(it)
-            notify(cancelledMessage)
-        },
-        onUndoFriendship = {
-            viewModel.undoFriendship(it)
-            notify(removedMessage)
-        },
-        onBlock = {
-            viewModel.blockUser(it)
-            notify(blockedMessage)
-        },
+        conversations = conversations,
+        conversationPaging = conversationPaging,
+        unreadMessages = unreadMessages,
+        onMessageClick = onMessageClick,
+        onMoreConversations = messagesViewModel::loadMore,
+        onAccept = { notify(if (viewModel.acceptRequest(it)) acceptedMessage else offlineMessage) },
+        onRefuse = { notify(if (viewModel.refuseRequest(it)) refusedMessage else offlineMessage) },
+        onCancelRequest = { notify(if (viewModel.cancelRequest(it)) cancelledMessage else offlineMessage) },
+        onUndoFriendship = { notify(if (viewModel.undoFriendship(it)) removedMessage else offlineMessage) },
+        onBlock = { notify(if (viewModel.blockUser(it)) blockedMessage else offlineMessage) },
         onFriendCodeChange = viewModel::onFriendCodeChange,
         onLookUpFriendCode = viewModel::lookUpFriendCode,
         onSendFriendRequest = viewModel::sendFriendRequest,
@@ -160,9 +175,14 @@ internal fun FriendsContent(
     query: String,
     addFriendState: AddFriendUiState,
     onQueryChange: (String) -> Unit,
-    onMyProfileClick: () -> Unit,
-    onProfileClick: (userId: String) -> Unit,
+    onMyProfileClick: (me: UserSummary) -> Unit,
+    onProfileClick: (UserSummary) -> Unit,
     onGameClick: (gameId: String) -> Unit,
+    conversations: List<ConversationItem>?,
+    conversationPaging: ConversationPaging,
+    unreadMessages: Int,
+    onMessageClick: (UserSummary) -> Unit,
+    onMoreConversations: () -> Unit,
     onAccept: (requestId: String) -> Unit,
     onRefuse: (requestId: String) -> Unit,
     onCancelRequest: (requestId: String) -> Unit,
@@ -177,14 +197,18 @@ internal fun FriendsContent(
     onShareFriendCode: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var section by rememberSaveable { mutableStateOf(FriendsSection.Friends) }
     val listState = rememberLazyListState()
+    val messagesState = rememberLazyListState()
+    ScrollToTopOnTabReselect(if (section == FriendsSection.Friends) listState else messagesState)
     val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     var showAddFriend by rememberSaveable { mutableStateOf(false) }
     var selectedFriendId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmationType by rememberSaveable { mutableStateOf<ConfirmationType?>(null) }
     var confirmationUserId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val success = uiState as? FriendsUiState.Success
+    val signedIn = LocalAccountAccess.current.signedIn
+    val success = (uiState as? FriendsUiState.Success)?.takeIf { signedIn }
     val allFriends = success?.let { it.online + it.offline }.orEmpty()
 
     Scaffold(
@@ -192,24 +216,52 @@ internal fun FriendsContent(
         containerColor = HydraColors.Background,
         contentWindowInsets = WindowInsets(0.dp),
         topBar = {
-            HydraTopAppBar(
-                title = stringResource(R.string.friends_title),
-                actions = {
-                    if (success != null) {
-                        MyAvatarButton(user = success.me, onClick = onMyProfileClick)
-                    }
-                },
-            )
+            Column {
+                HydraTopAppBar(
+                    title = stringResource(R.string.friends_title),
+                    actions = {
+                        if (success != null) {
+                            MyAvatarButton(user = success.me, onClick = { onMyProfileClick(success.me) })
+                        }
+                    },
+                )
+                if (signedIn) {
+                    HydraTabRow(
+                        tabs = listOf(
+                            HydraTab(stringResource(R.string.friends_tab_friends)),
+                            HydraTab(stringResource(R.string.friends_tab_messages), count = unreadMessages.takeIf { it > 0 }),
+                        ),
+                        selectedIndex = section.ordinal,
+                        onSelect = { section = FriendsSection.entries[it] },
+                    )
+                }
+            }
         },
         floatingActionButton = {
-            AddFriendFab(expanded = fabExpanded, onClick = { showAddFriend = true })
+            if (signedIn && section == FriendsSection.Friends) AddFriendFab(expanded = fabExpanded, onClick = { showAddFriend = true })
         },
     ) { padding ->
-        when (uiState) {
-            FriendsUiState.Loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+        when {
+            // Friends, requests and friend codes all need a Hydra account.
+            !signedIn -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                SignInPrompt(
+                    icon = HydraIcons.Friends,
+                    title = stringResource(R.string.friends_sign_in_title),
+                    message = stringResource(R.string.friends_sign_in_message),
+                )
+            }
+            section == FriendsSection.Messages -> MessagesList(
+                conversations = conversations,
+                paging = conversationPaging,
+                listState = messagesState,
+                contentPadding = padding,
+                onConversationClick = onMessageClick,
+                onLoadMore = onMoreConversations,
+            )
+            uiState == FriendsUiState.Loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = HydraColors.Muted)
             }
-            is FriendsUiState.Success -> FriendsList(
+            uiState is FriendsUiState.Success -> FriendsList(
                 state = uiState,
                 query = query,
                 listState = listState,
@@ -230,7 +282,8 @@ internal fun FriendsContent(
         FriendActionsSheet(
             friend = selectedFriend,
             onDismiss = { selectedFriendId = null },
-            onViewProfile = { onProfileClick(selectedFriend.user.id) },
+            onViewProfile = { onProfileClick(selectedFriend.user) },
+            onSendMessage = { onMessageClick(selectedFriend.user) },
             onOpenGame = { gameId -> onGameClick(gameId) },
             onUndoFriendship = {
                 confirmationType = ConfirmationType.UndoFriendship
@@ -276,10 +329,10 @@ internal fun FriendsContent(
             onLookUp = onLookUpFriendCode,
             onPaste = onPasteFriendCode,
             onSendRequest = onSendFriendRequest,
-            onSeeProfile = { userId ->
+            onSeeProfile = { user ->
                 showAddFriend = false
                 onAddFriendDismissed()
-                onProfileClick(userId)
+                onProfileClick(user)
             },
             onCopyCode = { onCopyFriendCode(success.myFriendCode) },
             onShareCode = { onShareFriendCode(success.myFriendCode) },
@@ -294,7 +347,7 @@ private fun FriendsList(
     listState: LazyListState,
     contentPadding: PaddingValues,
     onQueryChange: (String) -> Unit,
-    onProfileClick: (userId: String) -> Unit,
+    onProfileClick: (UserSummary) -> Unit,
     onAccept: (requestId: String) -> Unit,
     onRefuse: (requestId: String) -> Unit,
     onCancelRequest: (requestId: String) -> Unit,
@@ -362,7 +415,7 @@ private fun FriendsList(
                 items(state.received, key = { "received-${it.id}" }) { request ->
                     ReceivedRequestRow(
                         request = request,
-                        onProfileClick = { onProfileClick(request.user.id) },
+                        onProfileClick = { onProfileClick(request.user) },
                         onAccept = { onAccept(request.id) },
                         onRefuse = { onRefuse(request.id) },
                     )
@@ -370,7 +423,7 @@ private fun FriendsList(
                 items(state.sent, key = { "sent-${it.id}" }) { request ->
                     SentRequestRow(
                         request = request,
-                        onProfileClick = { onProfileClick(request.user.id) },
+                        onProfileClick = { onProfileClick(request.user) },
                         onCancel = { onCancelRequest(request.id) },
                     )
                 }
@@ -392,7 +445,7 @@ private fun FriendsList(
                 items(state.online, key = { "online-${it.user.id}" }) { friend ->
                     FriendRow(
                         friend = friend,
-                        onClick = { onProfileClick(friend.user.id) },
+                        onClick = { onProfileClick(friend.user) },
                         onMoreClick = { onMoreClick(friend.user.id) },
                     )
                 }
@@ -414,7 +467,7 @@ private fun FriendsList(
                 items(state.offline, key = { "offline-${it.user.id}" }) { friend ->
                     FriendRow(
                         friend = friend,
-                        onClick = { onProfileClick(friend.user.id) },
+                        onClick = { onProfileClick(friend.user) },
                         onMoreClick = { onMoreClick(friend.user.id) },
                     )
                 }
@@ -447,7 +500,7 @@ private fun MyAvatarButton(user: UserSummary, onClick: () -> Unit) {
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        UserAvatar(user = user, size = 30.dp, showCloudRing = true)
+        UserAvatar(user = user, size = 30.dp, shared = true)
     }
 }
 
@@ -487,7 +540,7 @@ private fun ReceivedRequestRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            UserAvatar(user = request.user, size = 40.dp)
+            UserAvatar(user = request.user, size = 40.dp, shared = true)
             Column(Modifier.weight(1f)) {
                 FriendName(request.user.displayName)
                 Text(
@@ -535,7 +588,7 @@ private fun SentRequestRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            UserAvatar(user = request.user, size = 40.dp)
+            UserAvatar(user = request.user, size = 40.dp, shared = true)
             Column(Modifier.weight(1f)) {
                 FriendName(request.user.displayName)
                 Text(
@@ -556,64 +609,124 @@ private fun FriendRow(
     onMoreClick: () -> Unit,
 ) {
     val offline = friend.presence == Presence.Offline
-    Row(
+    val onBanner = friend.bannerUrl != null
+    // Every row is an inset card so banner and plain rows line up; plain cards stay transparent.
+    Box(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 2.dp)
             .height(72.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 16.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClick = onClick),
     ) {
-        UserAvatar(user = friend.user, size = 40.dp, presence = friend.presence)
-        Column(
+        friend.bannerUrl?.let { FriendBanner(it, muted = offline) }
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .padding(start = 16.dp, end = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+                .fillMaxSize()
+                .padding(start = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            FriendName(friend.user.displayName, muted = offline)
-            FriendStatus(friend)
+            UserAvatar(user = friend.user, size = 40.dp, presence = friend.presence, shared = true)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 16.dp, end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                FriendName(friend.user.displayName, muted = offline, onBanner = onBanner)
+                FriendStatus(friend, onBanner = onBanner)
+            }
+            HydraIconButton(
+                icon = HydraIcons.MoreVertical,
+                contentDescription = stringResource(R.string.friends_more_cd, friend.user.displayName),
+                onClick = onMoreClick,
+                style = HydraIconButtonStyle.Plain,
+                size = 48.dp,
+                iconSize = 20.dp,
+                tint = when {
+                    onBanner -> Color.White.copy(alpha = if (offline) 0.72f else 0.88f)
+                    offline -> HydraColors.Placeholder
+                    else -> HydraColors.Secondary
+                },
+            )
         }
-        HydraIconButton(
-            icon = HydraIcons.MoreVertical,
-            contentDescription = stringResource(R.string.friends_more_cd, friend.user.displayName),
-            onClick = onMoreClick,
-            style = HydraIconButtonStyle.Plain,
-            size = 48.dp,
-            iconSize = 20.dp,
-            tint = if (offline) HydraColors.Placeholder else HydraColors.Secondary,
-        )
     }
 }
 
+/**
+ * Hydra Cloud profile banner behind a friend row, as on desktop. The scrim is
+ * darkest behind the text; offline banners go grey like offline avatars.
+ */
 @Composable
-private fun FriendName(name: String, muted: Boolean = false) {
+private fun BoxScope.FriendBanner(url: String, muted: Boolean) {
+    NetworkImage(
+        url = url,
+        contentDescription = null,
+        colorFilter = if (muted) OfflineBannerFilter else null,
+        modifier = Modifier.matchParentSize(),
+    )
+    Box(
+        Modifier
+            .matchParentSize()
+            .background(BannerScrim),
+    )
+}
+
+private val BannerScrim = Brush.horizontalGradient(
+    0f to HydraColors.SurfaceLowest.copy(alpha = 0.78f),
+    0.55f to HydraColors.SurfaceLowest.copy(alpha = 0.45f),
+    1f to HydraColors.SurfaceLowest.copy(alpha = 0.4f),
+)
+
+private val OfflineBannerFilter = ColorFilter.colorMatrix(
+    ColorMatrix().apply {
+        setToSaturation(0f)
+        timesAssign(ColorMatrix().apply { setToScale(0.75f, 0.75f, 0.75f, 1f) })
+    },
+)
+
+@Composable
+private fun bannerTextShadow(): Shadow = with(LocalDensity.current) {
+    Shadow(color = Color.Black.copy(alpha = 0.5f), offset = Offset(0f, 1.dp.toPx()), blurRadius = 2.dp.toPx())
+}
+
+@Composable
+private fun FriendName(name: String, muted: Boolean = false, onBanner: Boolean = false) {
+    val style = MaterialTheme.typography.bodyLarge
     Text(
         text = name,
-        style = MaterialTheme.typography.bodyLarge,
+        style = if (onBanner) style.copy(shadow = bannerTextShadow()) else style,
         fontWeight = if (muted) FontWeight.Medium else FontWeight.SemiBold,
-        color = if (muted) HydraColors.Secondary else HydraColors.Muted,
+        color = when {
+            onBanner && muted -> HydraColors.Body
+            onBanner -> Color.White
+            muted -> HydraColors.Secondary
+            else -> HydraColors.Muted
+        },
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
 }
 
-/** In game: game line with playtime; online: green label; otherwise offline. */
+/** In game: game line with playtime; online: green label; offline: grey label; unknown: nothing. */
 @Composable
-internal fun FriendStatus(friend: Friend) {
+internal fun FriendStatus(friend: Friend, onBanner: Boolean = false) {
     val currentGame = friend.currentGame
+    val style = MaterialTheme.typography.bodySmall.let { if (onBanner) it.copy(shadow = bannerTextShadow()) else it }
     when {
+        // From the offline copy, where whether they're online was true then, not now.
+        friend.presence == Presence.Unknown -> Unit
         friend.presence == Presence.InGame && currentGame != null -> GameActivityLine(currentGame)
         friend.presence == Presence.Offline -> Text(
             text = stringResource(R.string.friends_offline),
-            style = MaterialTheme.typography.bodySmall,
-            color = HydraColors.Placeholder,
+            style = style,
+            color = if (onBanner) HydraColors.Secondary else HydraColors.Placeholder,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         else -> Text(
             text = stringResource(R.string.friends_online),
-            style = MaterialTheme.typography.bodySmall,
+            style = style,
             fontWeight = FontWeight.Medium,
             color = HydraColors.SuccessText,
         )
@@ -621,3 +734,6 @@ internal fun FriendStatus(friend: Friend) {
 }
 
 internal fun String.lowercaseFirst(): String = replaceFirstChar { it.lowercase() }
+
+/** The Friends tab's two sections. */
+private enum class FriendsSection { Friends, Messages }

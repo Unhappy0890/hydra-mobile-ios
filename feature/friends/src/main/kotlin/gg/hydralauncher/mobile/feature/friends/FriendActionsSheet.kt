@@ -42,6 +42,7 @@ internal fun FriendActionsSheet(
     friend: Friend,
     onDismiss: () -> Unit,
     onViewProfile: () -> Unit,
+    onSendMessage: () -> Unit,
     onOpenGame: (gameId: String) -> Unit,
     onUndoFriendship: () -> Unit,
     onBlock: () -> Unit,
@@ -85,6 +86,11 @@ internal fun FriendActionsSheet(
         HydraDivider(Modifier.padding(horizontal = 16.dp), color = HydraColors.Border)
         Spacer(Modifier.height(8.dp))
 
+        SheetActionItem(
+            icon = HydraIcons.Message,
+            label = stringResource(R.string.friends_send_message),
+            onClick = { dismissThen(onSendMessage) },
+        )
         SheetActionItem(
             icon = HydraIcons.User,
             label = stringResource(R.string.friends_view_profile),

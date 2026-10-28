@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -47,12 +48,16 @@ import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.designsystem.theme.OverlineStyle
 
-/** Small M3 top app bar in Hydra colours; titleLarge, 64dp, handles status bar insets. */
+/**
+ * Small M3 top app bar in Hydra colours; titleLarge, 64dp, handles status bar insets.
+ * [subtitle] goes under the title in secondary text ("934 games").
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HydraTopAppBar(
     title: String,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     leading: (@Composable () -> Unit)? = null,
@@ -61,7 +66,18 @@ fun HydraTopAppBar(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 leading?.invoke()
-                Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column {
+                    Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (subtitle != null) {
+                        Text(
+                            subtitle,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = HydraColors.Secondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         },
         modifier = modifier,
@@ -166,6 +182,8 @@ fun StatusDot(color: Color, modifier: Modifier = Modifier) {
 fun HydraCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    /** What TalkBack says a tap does, e.g. "Open review". */
+    onClickLabel: String? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -175,7 +193,7 @@ fun HydraCard(
             .clip(shape)
             .background(HydraColors.SurfaceLow)
             .border(1.dp, HydraColors.Border, shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick) else Modifier)
             .padding(contentPadding),
         content = content,
     )
@@ -256,6 +274,7 @@ fun NetworkImage(
     contentScale: ContentScale = ContentScale.Crop,
     alignment: Alignment = Alignment.Center,
     placeholderColor: Color = HydraColors.SurfaceLow,
+    colorFilter: ColorFilter? = null,
 ) {
     Box(modifier.background(placeholderColor)) {
         AsyncImage(
@@ -263,6 +282,7 @@ fun NetworkImage(
             contentDescription = contentDescription,
             contentScale = contentScale,
             alignment = alignment,
+            colorFilter = colorFilter,
             modifier = Modifier.matchParentSize(),
         )
     }

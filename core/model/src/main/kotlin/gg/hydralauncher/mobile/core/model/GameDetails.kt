@@ -31,6 +31,8 @@ data class GameStats(
     /** Hydra's average review score (1–5), null until someone reviews. */
     val rating: Double?,
     val reviewCount: Int,
+    /** Reviews per star score, keyed 1..5. Empty when the API doesn't provide it. */
+    val scoreCounts: Map<Int, Int> = emptyMap(),
 )
 
 data class HowLongToBeatEntry(
@@ -61,8 +63,8 @@ data class Achievement(
 data class ReviewSummary(
     val average: Double?,
     val count: Int,
-    /** Share of reviews per score, keyed 1..5. Empty when the API doesn't provide it. */
-    val distribution: Map<Int, Float> = emptyMap(),
+    /** Reviews per star score, keyed 1..5. Empty when the API doesn't provide it. */
+    val distribution: Map<Int, Int> = emptyMap(),
 )
 
 /** Maps 1:1 to the API's `sortBy` values. */
@@ -82,14 +84,26 @@ data class Review(
     val score: Int,
     val playtimeMinutes: Int,
     val createdAt: Long,
-    /** Review body; may contain simple HTML (p, b, i, u, a). */
+    /** Review body in the device language; may contain simple HTML (p, b, i, u, a). */
     val content: String,
     val upvotes: Int,
     val downvotes: Int,
     val replyCount: Int,
-    /** True when [content] is a machine translation into the device language. */
-    val isTranslated: Boolean = false,
-)
+    /** The body as its author wrote it; the same as [content] unless that's a translation. */
+    val originalContent: String = content,
+    /** Language of [originalContent], set only when [content] is a machine translation of it. */
+    val originalLanguage: String? = null,
+    /** Your vote; null when you haven't voted or are signed out. */
+    val myVote: Vote? = null,
+    /** Written by the signed-in user. */
+    val isOwn: Boolean = false,
+) {
+    val isTranslated: Boolean get() = originalLanguage != null
+    val tally: VoteTally get() = VoteTally(upvotes, downvotes, myVote)
+
+    fun withTally(tally: VoteTally): Review =
+        copy(upvotes = tally.upvotes, downvotes = tally.downvotes, myVote = tally.myVote)
+}
 
 /** One page of a game's reviews; [totalCount] covers every page. */
 data class ReviewPage(
@@ -98,6 +112,52 @@ data class ReviewPage(
     /** Offset of the next page; null on the last one. */
     val nextSkip: Int?,
 )
+
+/** A reply under a review (an "answer" in the API); translated like reviews. */
+data class ReviewReply(
+    val id: String,
+    val author: UserSummary,
+    val createdAt: Long,
+    /** Reply body in the device language; may contain simple HTML. */
+    val content: String,
+    val upvotes: Int,
+    val downvotes: Int,
+    val originalContent: String = content,
+    val originalLanguage: String? = null,
+    val myVote: Vote? = null,
+    val isOwn: Boolean = false,
+) {
+    val tally: VoteTally get() = VoteTally(upvotes, downvotes, myVote)
+
+    fun withTally(tally: VoteTally): ReviewReply =
+        copy(upvotes = tally.upvotes, downvotes = tally.downvotes, myVote = tally.myVote)
+}
+
+/** One page of a review's replies, oldest first; [totalCount] covers every page. */
+data class ReplyPage(
+    val replies: List<ReviewReply>,
+    val totalCount: Int,
+    /** Offset of the next page; null on the last one. */
+    val nextSkip: Int?,
+)
+
+enum class Vote { Up, Down }
+
+/** Vote counts plus your own vote on a review or reply. */
+data class VoteTally(val upvotes: Int, val downvotes: Int, val myVote: Vote?) {
+    /** After tapping [vote], as the API applies it: the same vote again takes it back, the other one switches. */
+    fun toggle(vote: Vote): VoteTally {
+        val next = if (myVote == vote) null else vote
+        return VoteTally(
+            upvotes = (upvotes + change(Vote.Up, next)).coerceAtLeast(0),
+            downvotes = (downvotes + change(Vote.Down, next)).coerceAtLeast(0),
+            myVote = next,
+        )
+    }
+
+    private fun change(kind: Vote, next: Vote?): Int =
+        (if (next == kind) 1 else 0) - (if (myVote == kind) 1 else 0)
+}
 
 /** Lightweight game reference used inside other entities. */
 data class GameSummary(

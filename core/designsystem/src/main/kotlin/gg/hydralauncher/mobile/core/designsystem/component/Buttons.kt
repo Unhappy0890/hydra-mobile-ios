@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,13 +24,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 
-private val ButtonShape = RoundedCornerShape(8.dp)
+internal val ButtonShape = RoundedCornerShape(8.dp)
 
 enum class HydraButtonStyle { Primary, Outline, Danger }
 
@@ -114,6 +116,7 @@ fun HydraTextButton(
     modifier: Modifier = Modifier,
     color: Color = HydraColors.Body,
     trailingIcon: ImageVector? = null,
+    leadingIcon: ImageVector? = null,
 ) {
     TextButton(
         onClick = onClick,
@@ -123,6 +126,7 @@ fun HydraTextButton(
         contentPadding = PaddingValues(horizontal = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (leadingIcon != null) Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(16.dp))
             Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = MaterialTheme.typography.bodySmall.fontSize))
             if (trailingIcon != null) Icon(trailingIcon, contentDescription = null, modifier = Modifier.size(14.dp))
         }
@@ -131,7 +135,11 @@ fun HydraTextButton(
 
 enum class HydraIconButtonStyle { Outline, Plain, Scrim, Success }
 
-/** Square icon button (Hydra) or round scrim button over imagery. */
+/**
+ * Square icon button (Hydra) or round scrim button over imagery. [scrimAlpha] fades the Scrim
+ * backdrop and is read at draw time, so a top bar can hand it `1 - fill` and the button settles
+ * into a plain one as the bar turns solid.
+ */
 @Composable
 fun HydraIconButton(
     icon: ImageVector,
@@ -142,6 +150,8 @@ fun HydraIconButton(
     size: Dp = 40.dp,
     iconSize: Dp = 20.dp,
     tint: Color = Color.Unspecified,
+    enabled: Boolean = true,
+    scrimAlpha: () -> Float = { 1f },
 ) {
     val shape = if (style == HydraIconButtonStyle.Scrim || style == HydraIconButtonStyle.Plain) {
         RoundedCornerShape(50)
@@ -154,15 +164,25 @@ fun HydraIconButton(
         HydraIconButtonStyle.Scrim -> Triple(Color(0x990D0D0D), HydraColors.Muted, Color.Transparent)
         HydraIconButtonStyle.Success -> Triple(HydraColors.BrandTeal.copy(alpha = 0.14f), HydraColors.BrandTeal, HydraColors.BrandTeal.copy(alpha = 0.35f))
     }
+    val scrim = style == HydraIconButtonStyle.Scrim
     Surface(
         onClick = onClick,
         modifier = modifier.size(size),
+        enabled = enabled,
         shape = shape,
-        color = container,
-        contentColor = if (tint == Color.Unspecified) content else tint,
+        // The scrim is drawn below, so fading it doesn't recompose.
+        color = if (scrim) Color.Transparent else container,
+        contentColor = when {
+            !enabled -> HydraColors.Disabled
+            tint == Color.Unspecified -> content
+            else -> tint
+        },
         border = if (border == Color.Transparent) null else BorderStroke(1.dp, border),
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            modifier = if (scrim) Modifier.fillMaxSize().drawBehind { drawRect(container, alpha = scrimAlpha()) } else Modifier,
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(iconSize))
         }
     }

@@ -29,3 +29,13 @@ fun formatRating(value: Double): String = String.format(Locale.US, "%.1f", value
 
 fun formatPercent(value: Double): String =
     if (value >= 10) "${value.roundToInt()}%" else String.format(Locale.US, "%.1f%%", value)
+
+/**
+ * "pt" → "Portuguese", named in [displayLocale] and capitalised as a label, like desktop's
+ * Intl.DisplayNames. Codes Android can't name come back upper-cased ("XX").
+ */
+fun languageName(code: String, displayLocale: Locale = Locale.getDefault()): String {
+    val name = Locale.forLanguageTag(code).getDisplayLanguage(displayLocale)
+    if (name.isBlank() || name.equals(code, ignoreCase = true)) return code.uppercase(displayLocale)
+    return name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(displayLocale) else it.toString() }
+}

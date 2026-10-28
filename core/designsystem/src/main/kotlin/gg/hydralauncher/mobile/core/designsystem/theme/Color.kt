@@ -37,6 +37,7 @@ object HydraColors {
     val Error = Color(0xFFE11D48) // badges
     val ErrorText = Color(0xFFF43F5E) // destructive text, AA-lifted
     val Warning = Color(0xFFFFC107)
+    val Favorite = Color(0xFFF40051) // liked heart + its particle burst
 
     // Hydra Cloud (button--cloud)
     val CloudStart = Color(0xFF14B9BB)
@@ -45,6 +46,14 @@ object HydraColors {
     val CloudText = Color(0xFF5FE0EA)
     val CloudTint = Color(0xFF10292C)
     val CloudHighlight = Color(0xFFE9FDFF)
+
+    // Achievements ($platinum-color, souvenir rarity)
+    val Platinum = Color(0xFF30EDC5)
+    val PlatinumBorder = Color(0xD90CF1CA)
+    val PlatinumInk = Color(0xFF052D26) // text on the platinum gradient
+    val Rare = Color(0xFFFFD36D)
+    val RareBorder = Color(0xD9F4A510)
+    val RareTint = Color(0xE0302004)
 
     // Scrims
     val Scrim = Color(0x99000000)

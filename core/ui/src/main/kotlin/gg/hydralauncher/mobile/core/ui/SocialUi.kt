@@ -1,6 +1,10 @@
 package gg.hydralauncher.mobile.core.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,11 +19,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +28,8 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,12 +42,13 @@ import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.Souvenir
+import gg.hydralauncher.mobile.core.model.Vote
 
 enum class ReviewHeader { Author, Game }
 
 /**
  * Review card shared by the game page (author header) and profiles (game header).
- * Scores stay white, like desktop.
+ * Scores stay white, like desktop. With [onClick] the card opens the review's thread.
  */
 @Composable
 fun ReviewCard(
@@ -53,8 +57,14 @@ fun ReviewCard(
     modifier: Modifier = Modifier,
     onHeaderClick: () -> Unit = {},
     onMoreClick: (() -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
 ) {
-    HydraCard(modifier = modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)) {
+    HydraCard(
+        modifier = modifier.fillMaxWidth(),
+        onClick = onClick,
+        onClickLabel = stringResource(R.string.core_ui_review_open),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.weight(1f).clickable(role = Role.Button, onClick = onHeaderClick),
@@ -62,7 +72,7 @@ fun ReviewCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (header) {
-                    ReviewHeader.Author -> UserAvatar(review.author, size = 40.dp)
+                    ReviewHeader.Author -> UserAvatar(review.author, size = 40.dp, shared = true)
                     ReviewHeader.Game -> GameCover(review.game.coverUrl, width = 32.dp, cornerRadius = 4.dp)
                 }
                 Column(Modifier.weight(1f)) {
@@ -86,31 +96,33 @@ fun ReviewCard(
                 HydraIconButton(HydraIcons.MoreVertical, "More options", onMoreClick, style = HydraIconButtonStyle.Plain, size = 36.dp, iconSize = 18.dp)
             }
         }
-        val body = remember(review.content) { AnnotatedString.fromHtml(review.content.trim()) }
-        Text(
-            text = body,
+        TranslatableBody(
+            key = review.id,
+            content = review.content,
+            originalContent = review.originalContent,
+            originalLanguage = review.originalLanguage,
             style = MaterialTheme.typography.bodyMedium.copy(lineHeight = MaterialTheme.typography.bodyLarge.lineHeight),
-            color = HydraColors.Body,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
+            collapsedMaxLines = 3,
             modifier = Modifier.padding(top = 10.dp),
         )
-        if (review.isTranslated) {
-            Text(
-                text = stringResource(R.string.core_ui_review_translated),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
-                color = HydraColors.Secondary,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-        // Counts only: voting and replying aren't available in the app.
+        // Counts only; voting and replying happen in the review's thread.
         Row(
             modifier = Modifier.padding(top = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ReviewCount(HydraIcons.ThumbsUp, review.upvotes.toString(), "${review.upvotes} upvotes")
-            ReviewCount(HydraIcons.ThumbsDown, review.downvotes.toString(), "${review.downvotes} downvotes")
+            ReviewCount(
+                HydraIcons.ThumbsUp,
+                review.upvotes.toString(),
+                pluralStringResource(R.plurals.core_ui_upvotes, review.upvotes, review.upvotes),
+                highlighted = review.myVote == Vote.Up,
+            )
+            ReviewCount(
+                HydraIcons.ThumbsDown,
+                review.downvotes.toString(),
+                pluralStringResource(R.plurals.core_ui_downvotes, review.downvotes, review.downvotes),
+                highlighted = review.myVote == Vote.Down,
+            )
             if (header == ReviewHeader.Author && review.replyCount > 0) {
                 val replies = pluralStringResource(R.plurals.core_ui_replies, review.replyCount, review.replyCount)
                 ReviewCount(HydraIcons.Message, replies, replies)
@@ -119,49 +131,73 @@ fun ReviewCard(
     }
 }
 
+/** A count under a review; [highlighted] marks your own vote. */
 @Composable
-private fun ReviewCount(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, description: String) {
+private fun ReviewCount(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String,
+    description: String,
+    highlighted: Boolean = false,
+) {
+    val color = if (highlighted) HydraColors.Muted else HydraColors.Secondary
     Row(
         modifier = Modifier.clearAndSetSemantics { contentDescription = description },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(16.dp))
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
         Text(
             text,
             style = MaterialTheme.typography.labelLarge.copy(fontSize = MaterialTheme.typography.bodySmall.fontSize),
-            color = HydraColors.Secondary,
+            color = color,
         )
     }
 }
 
-/** 16:9 souvenir screenshot with like count, achievement icon, name and game. */
+/**
+ * 16:9 souvenir screenshot with a Rare or Platinum pill and border, a like button (when
+ * [onLikeClick] is given; a plain count otherwise), then the achievement icon, name and [subtitle].
+ */
 @Composable
 fun SouvenirCard(
     souvenir: Souvenir,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    subtitle: String = souvenir.game.title,
+    onLikeClick: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(8.dp)
-    Column(
-        modifier = modifier.clickable(role = Role.Button, onClickLabel = "View souvenir", onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    val (borderWidth, borderColor) = when {
+        souvenir.isPlatinum -> 1.5.dp to HydraColors.PlatinumBorder
+        souvenir.isRare -> 1.5.dp to HydraColors.RareBorder
+        else -> 1.dp to HydraColors.Border
+    }
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(shape)
-                .border(1.dp, HydraColors.Border, shape),
+                .border(borderWidth, borderColor, shape)
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.core_ui_souvenir_view), onClick = onClick),
         ) {
-            NetworkImage(souvenir.screenshotUrl, contentDescription = null, modifier = Modifier.matchParentSizeCompat())
-            OverlayPill(
-                text = souvenir.likes.toString(),
-                icon = HydraIcons.HeartFilled,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
-            )
+            NetworkImage(souvenir.screenshotUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
+            SouvenirTierPill(souvenir, Modifier.align(Alignment.TopStart).padding(6.dp))
+            if (onLikeClick != null) {
+                SouvenirLikeButton(souvenir, onLikeClick, Modifier.align(Alignment.TopEnd).padding(4.dp))
+            } else {
+                OverlayPill(
+                    text = souvenir.likes.toString(),
+                    icon = HydraIcons.HeartFilled,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                )
+            }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.core_ui_souvenir_view), onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             NetworkImage(
                 souvenir.achievementIconUrl,
                 contentDescription = null,
@@ -169,10 +205,69 @@ fun SouvenirCard(
             )
             Column(Modifier.weight(1f)) {
                 Text(souvenir.achievementName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(souvenir.game.title, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal), color = HydraColors.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal), color = HydraColors.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
 
-private fun Modifier.matchParentSizeCompat(): Modifier = this.fillMaxWidth().aspectRatio(16f / 9f)
+/** "Platinum" on the cyan gradient or "Rare" in amber; nothing for ordinary souvenirs. */
+@Composable
+fun SouvenirTierPill(souvenir: Souvenir, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(4.dp)
+    when {
+        souvenir.isPlatinum -> Box(
+            modifier = modifier.height(18.dp).background(PlatinumGradient, shape).padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(stringResource(R.string.core_ui_platinum), style = TierText, color = HydraColors.PlatinumInk)
+        }
+        souvenir.isRare -> Box(
+            modifier = modifier.height(18.dp).background(HydraColors.RareTint, shape).padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(stringResource(R.string.core_ui_rare), style = TierText, color = HydraColors.Rare)
+        }
+        else -> Unit
+    }
+}
+
+/** Heart and count on a dark pill; filled pink once you've liked it. 40dp tall to stay easy to hit. */
+@Composable
+fun SouvenirLikeButton(souvenir: Souvenir, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label = if (souvenir.likedByMe) {
+        stringResource(R.string.core_ui_souvenir_unlike)
+    } else {
+        stringResource(R.string.core_ui_souvenir_like)
+    }
+    val likes = pluralStringResource(R.plurals.core_ui_souvenir_likes, souvenir.likes, souvenir.likes)
+    Row(
+        modifier = modifier
+            .height(40.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .toggleable(value = souvenir.likedByMe, role = Role.Switch, onValueChange = { onClick() })
+            .semantics(mergeDescendants = true) { contentDescription = "$label, $likes" }
+            .padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .height(28.dp)
+                .background(HydraColors.OverlayPill, RoundedCornerShape(14.dp))
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(
+                if (souvenir.likedByMe) HydraIcons.HeartFilled else HydraIcons.Heart,
+                contentDescription = null,
+                tint = if (souvenir.likedByMe) HydraColors.Favorite else HydraColors.Muted,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(souvenir.likes.toString(), style = MaterialTheme.typography.labelMedium, color = HydraColors.Muted)
+        }
+    }
+}
+
+private val TierText: androidx.compose.ui.text.TextStyle
+    @Composable get() = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp)

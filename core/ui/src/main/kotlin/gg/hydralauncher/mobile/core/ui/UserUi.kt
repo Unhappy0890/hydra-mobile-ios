@@ -19,7 +19,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import gg.hydralauncher.mobile.core.designsystem.component.Avatar
-import gg.hydralauncher.mobile.core.designsystem.component.CloudRing
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.StatusBadge
 import gg.hydralauncher.mobile.core.designsystem.component.WithPresence
@@ -50,8 +49,9 @@ val UserSummary.avatarImageUrl: String
     get() = avatarUrl ?: "$GeneratedAvatarUrl?seed=${Uri.encode(id)}"
 
 /**
- * User avatar with optional presence orb and Hydra Cloud ring.
- * [presence] null hides the orb; offline users are desaturated.
+ * User avatar with an optional presence orb.
+ * [presence] null hides the orb; offline users are desaturated. [shared] flies the picture to
+ * this user's avatar on the next screen (see [sharedAvatar]); the orb stays put.
  */
 @Composable
 fun UserAvatar(
@@ -59,12 +59,13 @@ fun UserAvatar(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
     presence: Presence? = null,
-    showCloudRing: Boolean = false,
     cornerRadius: Dp = 4.dp,
     ringColor: Color = HydraColors.Background,
     orbSize: Dp = 12.dp,
+    shared: Boolean = false,
 ) {
     val dimmed = presence == Presence.Offline
+    val picture = if (shared) Modifier.sharedAvatar(user.id) else Modifier
     WithPresence(
         online = when (presence) {
             null, Presence.Unknown -> null
@@ -75,29 +76,15 @@ fun UserAvatar(
         orbSize = orbSize,
         ringColor = ringColor,
     ) {
-        if (showCloudRing && user.isCloudSubscriber) {
-            CloudRing(cornerRadius = cornerRadius + 3.dp) {
-                Avatar(
-                    name = user.displayName,
-                    background = avatarColor(user),
-                    imageUrl = user.avatarImageUrl,
-                    size = size,
-                    cornerRadius = cornerRadius + 1.dp,
-                    dimmed = dimmed,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(cornerRadius + 1.dp)),
-                )
-            }
-        } else {
-            Avatar(
-                name = user.displayName,
-                background = avatarColor(user),
-                imageUrl = user.avatarImageUrl,
-                size = size,
-                cornerRadius = cornerRadius,
-                dimmed = dimmed,
-            )
-        }
+        Avatar(
+            name = user.displayName,
+            background = avatarColor(user),
+            imageUrl = user.avatarImageUrl,
+            size = size,
+            cornerRadius = cornerRadius,
+            dimmed = dimmed,
+            modifier = picture,
+        )
     }
 }
 

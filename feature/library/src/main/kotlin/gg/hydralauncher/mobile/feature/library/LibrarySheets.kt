@@ -1,67 +1,62 @@
 package gg.hydralauncher.mobile.feature.library
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gg.hydralauncher.mobile.core.designsystem.component.HydraBottomSheet
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.Overline
 import gg.hydralauncher.mobile.core.designsystem.component.SheetActionItem
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.designsystem.theme.OverlineStyle
 import gg.hydralauncher.mobile.core.model.GameCollection
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.LibrarySort
@@ -95,36 +90,53 @@ private fun LibrarySheetHost(
 }
 
 @Composable
-private fun SheetTitle(title: String, subtitle: String? = null) {
-    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 12.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp))
-        if (subtitle != null) {
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = HydraColors.Secondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+private fun SheetTitle(title: String, subtitle: String? = null, trailing: (@Composable () -> Unit)? = null) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp))
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HydraColors.Secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
+        trailing?.invoke()
     }
 }
 
+/**
+ * The desktop's game context menu, minus what only works on the PC it runs on (play, shortcuts,
+ * folders, files): Collection, Pin, Customize, Properties and Remove from library.
+ */
 @Composable
 internal fun GameActionsSheet(
     game: LibraryGame,
+    collections: List<GameCollection>,
     onDismiss: () -> Unit,
     onOpenGame: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    onAddToCollection: () -> Unit,
-    onShare: () -> Unit,
+    onCollection: () -> Unit,
+    onTogglePin: () -> Unit,
+    onCustomize: () -> Unit,
+    onProperties: () -> Unit,
     onRemove: () -> Unit,
 ) {
     LibrarySheetHost(onDismiss = onDismiss) { dismiss ->
+        val openLabel = stringResource(R.string.library_open_game_page, game.game.title)
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = { dismiss(onOpenGame) })
+                .semantics(mergeDescendants = true) { contentDescription = openLabel }
+                .padding(start = 24.dp, end = 20.dp, top = 4.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             GameCover(url = game.game.coverUrl, width = 44.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -136,49 +148,54 @@ internal fun GameActionsSheet(
                 )
                 Text(gameMeta(game), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
             }
+            Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(20.dp))
         }
-        HydraDivider(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), color = HydraColors.Border)
+        HydraDivider(Modifier.padding(bottom = 6.dp), color = HydraColors.Border)
+        if (game.hasSteamImport && game.hasEpicImport) {
+            StoreCopies(game)
+            HydraDivider(Modifier.padding(vertical = 6.dp), color = HydraColors.Border)
+        }
 
         SheetActionItem(
-            icon = HydraIcons.ExternalLink,
-            label = stringResource(R.string.library_action_open),
-            onClick = { dismiss(onOpenGame) },
-        )
-        SheetActionItem(
-            icon = if (game.isFavorite) HydraIcons.HeartFilled else HydraIcons.Heart,
-            label = stringResource(
-                if (game.isFavorite) R.string.library_action_favorite_remove else R.string.library_action_favorite_add,
-            ),
-            onClick = { dismiss(onToggleFavorite) },
-        )
-        SheetActionItem(
             icon = HydraIcons.Folder,
-            label = stringResource(R.string.library_action_add_to_collection),
-            onClick = { dismiss(onAddToCollection) },
+            label = stringResource(R.string.library_action_collection),
+            onClick = { dismiss(onCollection) },
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val membership = membershipSummary(game, collections)
+                    if (membership.isNotEmpty()) {
+                        Text(
+                            membership,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = HydraColors.Secondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 160.dp),
+                        )
+                    }
+                    Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(18.dp))
+                }
+            },
+        )
+        SheetActionItem(
+            icon = HydraIcons.Pin,
+            label = stringResource(if (game.isPinned) R.string.library_action_unpin else R.string.library_action_pin),
+            onClick = { dismiss(onTogglePin) },
+        )
+        SheetActionItem(
+            icon = HydraIcons.Palette,
+            label = stringResource(R.string.library_action_customize),
+            onClick = { dismiss(onCustomize) },
+        )
+        SheetActionItem(
+            icon = HydraIcons.Pencil,
+            label = stringResource(R.string.library_action_properties),
+            onClick = { dismiss(onProperties) },
             trailing = {
                 Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(18.dp))
             },
         )
-        if (game.achievementsTotal > 0) {
-            SheetActionItem(
-                icon = HydraIcons.Trophy,
-                label = stringResource(R.string.library_action_achievements),
-                onClick = { dismiss(onOpenGame) },
-                trailing = {
-                    Text(
-                        "${game.achievementsUnlocked}/${game.achievementsTotal}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = HydraColors.Secondary,
-                    )
-                },
-            )
-        }
-        SheetActionItem(
-            icon = HydraIcons.Share,
-            label = stringResource(R.string.library_action_share),
-            onClick = { dismiss(onShare) },
-        )
-        HydraDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = HydraColors.Border)
+        HydraDivider(Modifier.padding(vertical = 6.dp), color = HydraColors.Border)
         SheetActionItem(
             icon = HydraIcons.Trash,
             label = stringResource(R.string.library_action_remove),
@@ -186,6 +203,51 @@ internal fun GameActionsSheet(
             destructive = true,
         )
     }
+}
+
+/** The game is in both your Steam and Epic libraries: one card, and the time each store reports. */
+@Composable
+private fun StoreCopies(game: LibraryGame) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(R.string.library_in_your_stores).uppercase(), style = OverlineStyle, color = HydraColors.Secondary)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StoreTile(HydraIcons.SteamLibrary, stringResource(R.string.library_playtime_steam), game.steamPlaytimeMinutes, Modifier.weight(1f))
+            StoreTile(HydraIcons.EpicLibrary, stringResource(R.string.library_playtime_epic), game.epicPlaytimeMinutes, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun StoreTile(icon: ImageVector, store: String, minutes: Int, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier = modifier
+            .background(HydraColors.SurfaceHigh, shape)
+            .border(1.dp, HydraColors.Border, shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(18.dp))
+        Column {
+            Text(store, style = MaterialTheme.typography.labelLarge, color = HydraColors.Muted)
+            Text(formatPlaytime(minutes), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+        }
+    }
+}
+
+/** "Favorites, Road trip": what the game already belongs to. */
+@Composable
+private fun membershipSummary(game: LibraryGame, collections: List<GameCollection>): String {
+    val names = buildList {
+        if (game.isFavorite) add(stringResource(R.string.library_favorites))
+        collections.filter { it.id in game.collectionIds }.forEach { add(it.name) }
+    }
+    return names.joinToString(stringResource(R.string.library_list_separator))
 }
 
 @Composable
@@ -204,36 +266,46 @@ private fun gameMeta(game: LibraryGame): String {
     }
 }
 
+/**
+ * The desktop's Collection submenu: Favorites first, then each collection. Toggling keeps the
+ * sheet open; Create collection adds the game to the new one.
+ */
 @Composable
-internal fun AddToCollectionSheet(
+internal fun GameCollectionSheet(
     game: LibraryGame,
     collections: List<GameCollection>,
     onDismiss: () -> Unit,
     onToggleFavorite: () -> Unit,
     onToggleCollection: (collectionId: String) -> Unit,
-    onNewCollection: () -> Unit,
+    onCreate: () -> Unit,
 ) {
     LibrarySheetHost(onDismiss = onDismiss) { dismiss ->
-        SheetTitle(stringResource(R.string.library_action_add_to_collection), subtitle = game.game.title)
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            CheckRow(
+        SheetTitle(stringResource(R.string.library_action_collection), subtitle = game.game.title)
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            MembershipRow(
+                icon = if (game.isFavorite) HydraIcons.HeartFilled else HydraIcons.Heart,
+                iconTint = if (game.isFavorite) HydraColors.Favorite else HydraColors.Secondary,
                 label = stringResource(R.string.library_favorites),
                 checked = game.isFavorite,
                 onToggle = onToggleFavorite,
             )
             collections.forEach { collection ->
-                CheckRow(
+                val member = collection.id in game.collectionIds
+                MembershipRow(
+                    icon = if (member) HydraIcons.FolderFilled else HydraIcons.Folder,
+                    iconTint = if (member) HydraColors.Muted else HydraColors.Secondary,
                     label = collection.name,
-                    checked = collection.id in game.collectionIds,
+                    checked = member,
                     onToggle = { onToggleCollection(collection.id) },
                 )
             }
-            SheetActionItem(
-                icon = HydraIcons.Plus,
-                label = stringResource(R.string.library_new_collection),
-                onClick = { dismiss(onNewCollection) },
-            )
         }
+        HydraDivider(Modifier.padding(vertical = 6.dp), color = HydraColors.Border)
+        SheetActionItem(
+            icon = HydraIcons.Plus,
+            label = stringResource(R.string.library_create_collection),
+            onClick = { dismiss(onCreate) },
+        )
         HydraButton(
             text = stringResource(R.string.library_done),
             onClick = { dismiss {} },
@@ -243,253 +315,291 @@ internal fun AddToCollectionSheet(
 }
 
 @Composable
-private fun CheckRow(label: String, checked: Boolean, onToggle: () -> Unit) {
+private fun MembershipRow(icon: ImageVector, iconTint: Color, label: String, checked: Boolean, onToggle: () -> Unit) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
-            .padding(horizontal = 20.dp),
+        modifier = Modifier.padding(start = 24.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = null,
-            colors = CheckboxDefaults.colors(
-                checkedColor = HydraColors.Muted,
-                uncheckedColor = HydraColors.Disabled,
-                checkmarkColor = HydraColors.Background,
-            ),
-        )
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+        CheckRow(label = label, checked = checked, onToggle = onToggle, modifier = Modifier.weight(1f))
     }
 }
 
+/**
+ * Sort, view, collection and console filters in one sheet. Every pick applies at once, so the
+ * grid behind and the Show button's count follow along; long-press a collection to rename or
+ * delete it.
+ */
 @Composable
-internal fun CollectionsSheet(
-    games: List<LibraryGame>,
-    collections: List<GameCollection>,
-    selected: CollectionFilter,
-    onSelect: (CollectionFilter) -> Unit,
-    onCreate: () -> Unit,
+internal fun SortFilterSheet(
+    uiState: LibraryUiState,
+    onSortSelect: (LibrarySort) -> Unit,
+    onViewModeSelect: (LibraryViewMode) -> Unit,
+    onCollectionSelect: (CollectionFilter) -> Unit,
+    onCollectionOptions: (GameCollection) -> Unit,
+    onCreateCollection: () -> Unit,
+    onConsolesChange: (Set<String>) -> Unit,
+    onReset: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     LibrarySheetHost(onDismiss = onDismiss) { dismiss ->
-        SheetTitle(stringResource(R.string.library_collections))
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            FilterRow(
-                icon = HydraIcons.Library,
-                label = stringResource(R.string.library_all_games),
-                count = games.size,
-                selected = selected == CollectionFilter.All,
-                onClick = { dismiss { onSelect(CollectionFilter.All) } },
-            )
-            FilterRow(
-                icon = HydraIcons.Heart,
-                label = stringResource(R.string.library_favorites),
-                count = games.count { it.isFavorite },
-                selected = selected == CollectionFilter.Favorites,
-                onClick = { dismiss { onSelect(CollectionFilter.Favorites) } },
-            )
-            if (collections.isNotEmpty()) {
-                Overline(
-                    stringResource(R.string.library_your_collections),
-                    Modifier.padding(start = 28.dp, top = 16.dp, bottom = 8.dp),
+        val canReset = uiState.sort != LibrarySort.TitleAsc || uiState.sheetFiltersActive
+        SheetTitle(
+            stringResource(R.string.library_sort_and_filter),
+            trailing = if (canReset) {
+                { HydraTextButton(text = stringResource(R.string.library_reset), onClick = onReset) }
+            } else {
+                null
+            },
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            SheetSection(stringResource(R.string.library_sort_by)) {
+                LibrarySort.entries.forEach { sort ->
+                    SheetChip(
+                        label = stringResource(sort.labelRes()),
+                        selected = sort == uiState.sort,
+                        onClick = { onSortSelect(sort) },
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Overline(stringResource(R.string.library_view_mode))
+                ViewModeOptions(selected = uiState.viewMode, onSelect = onViewModeSelect)
+            }
+
+            SheetSection(stringResource(R.string.library_collections)) {
+                val selected = uiState.collectionFilter
+                SheetChip(
+                    label = stringResource(R.string.library_all_games),
+                    selected = selected == CollectionFilter.All,
+                    onClick = { onCollectionSelect(CollectionFilter.All) },
+                )
+                val favoritesOn = selected == CollectionFilter.Favorites
+                SheetChip(
+                    label = stringResource(R.string.library_favorites),
+                    selected = favoritesOn,
+                    onClick = { onCollectionSelect(CollectionFilter.Favorites) },
+                    icon = if (favoritesOn) HydraIcons.HeartFilled else HydraIcons.Heart,
+                )
+                uiState.collections.forEach { collection ->
+                    val filter = CollectionFilter.Custom(collection.id, collection.name)
+                    val isSelected = selected == filter
+                    SheetChip(
+                        label = collection.name,
+                        selected = isSelected,
+                        onClick = { onCollectionSelect(filter) },
+                        icon = if (isSelected) HydraIcons.FolderFilled else HydraIcons.Folder,
+                        onLongClick = { dismiss { onCollectionOptions(collection) } },
+                        onLongClickLabel = stringResource(R.string.library_collection_options, collection.name),
+                    )
+                }
+                SheetChip(
+                    label = stringResource(R.string.library_new_collection),
+                    selected = false,
+                    onClick = { dismiss(onCreateCollection) },
+                    icon = HydraIcons.Plus,
+                    role = Role.Button,
                 )
             }
-            collections.forEach { collection ->
-                val filter = CollectionFilter.Custom(collection.id, collection.name)
-                FilterRow(
-                    icon = HydraIcons.Folder,
-                    label = collection.name,
-                    count = games.count { collection.id in it.collectionIds },
-                    selected = selected == filter,
-                    onClick = { dismiss { onSelect(filter) } },
-                )
+
+            if (uiState.showConsoles) {
+                // The desktop's multi-select: unticking the last console means all of them.
+                SheetSection(stringResource(R.string.library_consoles)) {
+                    val consoles = uiState.consoles
+                    SheetChip(
+                        label = stringResource(R.string.library_all_consoles),
+                        selected = consoles.isEmpty(),
+                        onClick = { onConsolesChange(emptySet()) },
+                        role = Role.Checkbox,
+                    )
+                    uiState.availableConsoles.forEach { console ->
+                        SheetChip(
+                            label = console,
+                            selected = console in consoles,
+                            onClick = { onConsolesChange(if (console in consoles) consoles - console else consoles + console) },
+                            role = Role.Checkbox,
+                        )
+                    }
+                }
             }
-            Text(
-                stringResource(R.string.library_collections_hint),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-                color = HydraColors.Secondary,
-                modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
-            )
         }
+        val count = uiState.games.size
         HydraButton(
-            text = stringResource(R.string.library_create_collection),
-            onClick = { dismiss(onCreate) },
-            style = HydraButtonStyle.Outline,
-            leadingIcon = HydraIcons.Plus,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            text = pluralStringResource(R.plurals.library_show_games, count, count),
+            onClick = { dismiss {} },
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FilterRow(
-    icon: ImageVector,
+private fun SheetSection(title: String, chips: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Overline(title)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
+    }
+}
+
+/** Right-click on a desktop collection: Rename collection, Delete collection. */
+@Composable
+internal fun CollectionOptionsSheet(
+    collection: GameCollection,
+    gameCount: Int,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    LibrarySheetHost(onDismiss = onDismiss) { dismiss ->
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(HydraColors.SurfaceHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(HydraIcons.FolderFilled, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(22.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    collection.name,
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    pluralStringResource(R.plurals.library_collection_games, gameCount, gameCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HydraColors.Secondary,
+                )
+            }
+        }
+        HydraDivider(Modifier.padding(bottom = 6.dp), color = HydraColors.Border)
+        SheetActionItem(
+            icon = HydraIcons.Pencil,
+            label = stringResource(R.string.library_rename_collection),
+            onClick = { dismiss(onRename) },
+        )
+        SheetActionItem(
+            icon = HydraIcons.Trash,
+            label = stringResource(R.string.library_delete_collection),
+            onClick = { dismiss(onDelete) },
+            destructive = true,
+        )
+    }
+}
+
+@StringRes
+internal fun LibrarySort.labelRes(): Int = when (this) {
+    LibrarySort.TitleAsc -> R.string.library_sort_title_asc
+    LibrarySort.RecentlyPlayed -> R.string.library_sort_recently_played
+    LibrarySort.MostPlayed -> R.string.library_sort_most_played
+    LibrarySort.Achievements -> R.string.library_sort_achievements
+    LibrarySort.TitleDesc -> R.string.library_sort_title_desc
+}
+
+/**
+ * The sheet's option chip: white with a check when selected, outlined otherwise. [icon] replaces
+ * the check; [onLongClick] opens a collection's options.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SheetChip(
     label: String,
-    count: Int?,
     selected: Boolean,
     onClick: () -> Unit,
+    icon: ImageVector? = null,
+    role: Role = Role.RadioButton,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
 ) {
+    val shape = RoundedCornerShape(8.dp)
+    val leading = icon ?: HydraIcons.Check.takeIf { selected }
+    val content = if (selected) HydraColors.Background else HydraColors.Body
+    Row(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .height(36.dp)
+            .clip(shape)
+            .background(if (selected) HydraColors.Muted else Color.Transparent)
+            .border(1.dp, if (selected) HydraColors.Muted else HydraColors.BorderStrong, shape)
+            .combinedClickable(
+                role = role,
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = onLongClickLabel,
+            )
+            .semantics { this.selected = selected }
+            .padding(start = if (leading != null) 10.dp else 14.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (leading != null) {
+            Icon(leading, contentDescription = null, tint = if (selected) content else HydraColors.Secondary, modifier = Modifier.size(16.dp))
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** The desktop's three view buttons, labelled: compact, grid, large. */
+@Composable
+private fun ViewModeOptions(selected: LibraryViewMode, onSelect: (LibraryViewMode) -> Unit) {
     val shape = RoundedCornerShape(8.dp)
     Row(
         modifier = Modifier
-            .padding(horizontal = 16.dp, vertical = 1.dp)
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clip(shape)
-            .background(if (selected) HydraColors.SurfaceHigh else Color.Transparent)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .height(44.dp)
+            .background(HydraColors.Background, shape)
+            .border(1.dp, HydraColors.Border, shape)
+            .padding(3.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(20.dp))
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        if (count != null) {
-            Text(count.toString(), style = MaterialTheme.typography.labelMedium, color = HydraColors.Secondary)
-        }
-        if (selected) {
-            Icon(HydraIcons.Check, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(18.dp))
-        }
-    }
-}
-
-@Composable
-internal fun SortSheet(
-    selected: LibrarySort,
-    onSelect: (LibrarySort) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    LibrarySheetHost(onDismiss = onDismiss) { dismiss ->
-        SheetTitle(stringResource(R.string.library_sort_by))
-        LibrarySort.entries.forEach { sort ->
-            FilterRow(
-                icon = HydraIcons.Sort,
-                label = sort.label,
-                count = null,
-                selected = sort == selected,
-                onClick = { dismiss { onSelect(sort) } },
-            )
-        }
-    }
-}
-
-@Composable
-internal fun RemoveGameDialog(
-    title: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(HydraIcons.Trash, contentDescription = null) },
-        title = { Text(stringResource(R.string.library_remove_title)) },
-        text = { Text(stringResource(R.string.library_remove_message, title)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.library_remove_confirm), color = HydraColors.ErrorText)
+        LibraryViewMode.entries.forEach { mode ->
+            val isSelected = mode == selected
+            val content = if (isSelected) HydraColors.Background else HydraColors.Secondary
+            val (icon, label) = when (mode) {
+                LibraryViewMode.Compact -> HydraIcons.Square to R.string.library_view_compact
+                LibraryViewMode.Grid -> HydraIcons.Grid to R.string.library_view_grid
+                LibraryViewMode.Large -> HydraIcons.Rows to R.string.library_view_large
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.library_cancel), color = HydraColors.Muted)
-            }
-        },
-        containerColor = HydraColors.SurfaceHigh,
-        iconContentColor = HydraColors.ErrorText,
-        titleContentColor = HydraColors.Muted,
-        textContentColor = HydraColors.Body,
-    )
-}
-
-@Composable
-internal fun NewCollectionDialog(
-    onCreate: (name: String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var name by rememberSaveable { mutableStateOf("") }
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    val canCreate = name.isNotBlank()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.library_new_collection)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(R.string.library_new_collection_description))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        stringResource(R.string.library_collection_name),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = HydraColors.Body,
-                    )
-                    CollectionNameField(
-                        value = name,
-                        onValueChange = { name = it.take(40) },
-                        placeholder = stringResource(R.string.library_collection_name_placeholder),
-                        onDone = { if (canCreate) onCreate(name) },
-                        modifier = Modifier.focusRequester(focusRequester),
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onCreate(name) }, enabled = canCreate) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (isSelected) HydraColors.Muted else Color.Transparent)
+                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(mode) }),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            ) {
+                Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
                 Text(
-                    stringResource(R.string.library_create),
-                    color = if (canCreate) HydraColors.Muted else HydraColors.Disabled,
+                    stringResource(label),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.library_cancel), color = HydraColors.Body)
-            }
-        },
-        containerColor = HydraColors.SurfaceHigh,
-        titleContentColor = HydraColors.Muted,
-        textContentColor = HydraColors.Body,
-    )
-}
-
-/** Hydra text field (desktop components/text-field) sized for dialogs. */
-@Composable
-private fun CollectionNameField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    onDone: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(8.dp)
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(color = HydraColors.Muted),
-        cursorBrush = SolidColor(HydraColors.Muted),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
-        decorationBox = { inner ->
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .background(HydraColors.Background, shape)
-                    .border(1.dp, HydraColors.BorderStrong, shape)
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (value.isEmpty()) {
-                    Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = HydraColors.Placeholder)
-                }
-                inner()
-            }
-        },
-    )
+        }
+    }
 }

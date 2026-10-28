@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -53,7 +54,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.Avatar
 import gg.hydralauncher.mobile.core.designsystem.component.CloudBadge
-import gg.hydralauncher.mobile.core.designsystem.component.CloudRing
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
 import gg.hydralauncher.mobile.core.designsystem.component.Overline
@@ -63,8 +63,10 @@ import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.UserSettings
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.avatarColor
 import gg.hydralauncher.mobile.core.ui.avatarImageUrl
+import gg.hydralauncher.mobile.core.ui.sharedAvatar
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
@@ -73,7 +75,7 @@ private const val HYDRA_URL = "https://hydralauncher.gg"
 
 @Composable
 internal fun SettingsScreen(
-    onMyProfileClick: () -> Unit,
+    onMyProfileClick: (me: UserSummary) -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -89,7 +91,7 @@ internal fun SettingsScreen(
 @Composable
 internal fun SettingsContent(
     uiState: SettingsUiState,
-    onMyProfileClick: () -> Unit,
+    onMyProfileClick: (me: UserSummary) -> Unit,
     onProfileVisibility: (ProfileVisibility) -> Unit,
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
@@ -103,86 +105,114 @@ internal fun SettingsContent(
     val visibilitySaved = stringResource(R.string.settings_visibility_saved)
     fun toast(message: String) = scope.launch { snackbar.showSnackbar(message) }
 
-    Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
-        HydraTopAppBar(title = stringResource(R.string.settings_title))
-        when (uiState) {
-            SettingsUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = HydraColors.Muted)
-            }
-            is SettingsUiState.Success -> {
-                val settings = uiState.settings
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                ) {
-                    item { AccountCard(uiState.me, onMyProfileClick) }
-                    item {
-                        CloudCard(
-                            settings = settings,
-                            modifier = Modifier.padding(top = 12.dp),
+    Box(Modifier.fillMaxSize().background(HydraColors.Background)) {
+        // Pinned behind the list: the list scrolls over it, it never moves.
+        AsciiBannerBackdrop(Modifier.align(Alignment.BottomCenter))
+        Column(Modifier.fillMaxSize()) {
+            HydraTopAppBar(title = stringResource(R.string.settings_title))
+            when (uiState) {
+                SettingsUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = HydraColors.Muted)
+                }
+                is SettingsUiState.Success -> {
+                    val settings = uiState.settings
+                    val listState = rememberLazyListState()
+                    ScrollToTopOnTabReselect(listState)
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        state = listState,
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                    ) {
+                        if (uiState.signedIn) {
+                            item {
+                                AccountCard(
+                                    me = uiState.me,
+                                    title = uiState.me.displayName,
+                                    subtitle = stringResource(R.string.settings_view_profile),
+                                    onClick = { onMyProfileClick(uiState.me) },
+                                )
+                            }
+                            item {
+                                CloudCard(
+                                    settings = settings,
+                                    modifier = Modifier.padding(top = 12.dp),
+                                )
+                            }
+
+                            item { GroupTitle(stringResource(R.string.settings_section_account)) }
+                            item {
+                                HydraCard(Modifier.fillMaxWidth()) {
+                                    SettingsRow(
+                                        icon = HydraIcons.Lock,
+                                        title = stringResource(R.string.settings_profile_visibility),
+                                        subtitle = settings.profileVisibility.label,
+                                        onClick = { showVisibilityDialog = true },
+                                    )
+                                }
+                            }
+                        } else {
+                            // Cloud and profile visibility belong to an account; a guest only gets the way in.
+                            item {
+                                AccountCard(
+                                    me = uiState.me,
+                                    title = stringResource(R.string.settings_guest),
+                                    subtitle = stringResource(R.string.settings_guest_subtitle),
+                                    onClick = onSignIn,
+                                )
+                            }
+                        }
+
+                        item { GroupTitle(stringResource(R.string.settings_section_app)) }
+                        item {
+                            HydraCard(Modifier.fillMaxWidth()) {
+                                SettingsRow(
+                                    icon = HydraIcons.Info,
+                                    title = stringResource(R.string.settings_about),
+                                    subtitle = stringResource(R.string.settings_version, settings.appVersion),
+                                    showChevron = false,
+                                    onClick = { uriHandler.openUri(HYDRA_URL) },
+                                )
+                            }
+                        }
+
+                        item {
+                            val signedIn = uiState.signedIn
+                            OutlinedButton(
+                                onClick = { if (signedIn) showSignOutDialog = true else onSignIn() },
+                                modifier = Modifier.padding(top = 24.dp).fillMaxWidth().height(48.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, HydraColors.Border),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    // Opaque so the banner backdrop never shows through the label on short screens.
+                                    containerColor = HydraColors.Background,
+                                    contentColor = if (signedIn) HydraColors.ErrorText else HydraColors.Muted,
+                                ),
+                            ) {
+                                Icon(
+                                    if (signedIn) HydraIcons.LogOut else HydraIcons.LogIn,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    stringResource(if (signedIn) R.string.settings_sign_out else R.string.settings_sign_in),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.padding(start = 10.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    if (showVisibilityDialog && uiState.signedIn) {
+                        VisibilityDialog(
+                            current = settings.profileVisibility,
+                            onSelect = {
+                                onProfileVisibility(it)
+                                showVisibilityDialog = false
+                                toast(visibilitySaved)
+                            },
+                            onDismiss = { showVisibilityDialog = false },
                         )
                     }
-
-                    item { GroupTitle(stringResource(R.string.settings_section_account)) }
-                    item {
-                        HydraCard(Modifier.fillMaxWidth()) {
-                            SettingsRow(
-                                icon = HydraIcons.Lock,
-                                title = stringResource(R.string.settings_profile_visibility),
-                                subtitle = settings.profileVisibility.label,
-                                onClick = { showVisibilityDialog = true },
-                            )
-                        }
-                    }
-
-                    item { GroupTitle(stringResource(R.string.settings_section_app)) }
-                    item {
-                        HydraCard(Modifier.fillMaxWidth()) {
-                            SettingsRow(
-                                icon = HydraIcons.Info,
-                                title = stringResource(R.string.settings_about),
-                                subtitle = stringResource(R.string.settings_version, settings.appVersion),
-                                showChevron = false,
-                                onClick = { uriHandler.openUri(HYDRA_URL) },
-                            )
-                        }
-                    }
-
-                    item {
-                        val signedIn = uiState.signedIn
-                        OutlinedButton(
-                            onClick = { if (signedIn) showSignOutDialog = true else onSignIn() },
-                            modifier = Modifier.padding(top = 24.dp).fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, HydraColors.Border),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = if (signedIn) HydraColors.ErrorText else HydraColors.Muted,
-                            ),
-                        ) {
-                            Icon(
-                                if (signedIn) HydraIcons.LogOut else HydraIcons.LogIn,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                stringResource(if (signedIn) R.string.settings_sign_out else R.string.settings_sign_in),
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.padding(start = 10.dp),
-                            )
-                        }
-                    }
-                }
-
-                if (showVisibilityDialog) {
-                    VisibilityDialog(
-                        current = settings.profileVisibility,
-                        onSelect = {
-                            onProfileVisibility(it)
-                            showVisibilityDialog = false
-                            toast(visibilitySaved)
-                        },
-                        onDismiss = { showVisibilityDialog = false },
-                    )
                 }
             }
         }
@@ -212,22 +242,14 @@ internal fun SettingsContent(
 }
 
 @Composable
-private fun AccountCard(me: UserSummary, onClick: () -> Unit) {
+private fun AccountCard(me: UserSummary, title: String, subtitle: String, onClick: () -> Unit) {
     HydraCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (me.isCloudSubscriber) {
-                CloudRing(cornerRadius = 8.dp) {
-                    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(HydraColors.SurfaceLow).padding(2.dp)) {
-                        Avatar(me.displayName, avatarColor(me), size = 44.dp, imageUrl = me.avatarImageUrl, cornerRadius = 4.dp)
-                    }
-                }
-            } else {
-                Avatar(me.displayName, avatarColor(me), size = 48.dp, imageUrl = me.avatarImageUrl)
-            }
+            Avatar(me.displayName, avatarColor(me), Modifier.sharedAvatar(me.id), size = 48.dp, imageUrl = me.avatarImageUrl)
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        me.displayName,
+                        title,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -235,7 +257,7 @@ private fun AccountCard(me: UserSummary, onClick: () -> Unit) {
                     )
                     if (me.isCloudSubscriber) CloudBadge()
                 }
-                Text(stringResource(R.string.settings_view_profile), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
             }
             Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(20.dp))
         }
