@@ -58,7 +58,7 @@ fun TranslatableBody(
     collapsedMaxLines: Int = Int.MAX_VALUE,
 ) {
     var showOriginal by rememberSaveable(key) { mutableStateOf(false) }
-    val body = remember(content) { AnnotatedString.fromHtml(content.trim()) }
+    val body = remember(content) { AnnotatedString.fromHtml(content.trim()).trimmed() }
     Column(modifier) {
         Text(
             text = body,
@@ -81,7 +81,7 @@ fun TranslatableBody(
                 val original = remember(originalContent, originalLanguage) {
                     buildAnnotatedString {
                         withStyle(SpanStyle(localeList = LocaleList(originalLanguage))) {
-                            append(AnnotatedString.fromHtml(originalContent.trim()))
+                            append(AnnotatedString.fromHtml(originalContent.trim()).trimmed())
                         }
                     }
                 }
@@ -128,4 +128,11 @@ private fun OriginalToggle(language: String, showOriginal: Boolean, onClick: () 
             color = if (showOriginal) HydraColors.Muted else HydraColors.Secondary,
         )
     }
+}
+
+private fun AnnotatedString.trimmed(): AnnotatedString {
+    val start = text.indexOfFirst { !it.isWhitespace() }
+    if (start < 0) return AnnotatedString("")
+    val end = text.indexOfLast { !it.isWhitespace() } + 1
+    return if (start == 0 && end == length) this else subSequence(start, end)
 }

@@ -15,15 +15,17 @@ import gg.hydralauncher.mobile.core.data.util.asLoadState
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendRequest
 import gg.hydralauncher.mobile.core.model.LibraryGame
-import gg.hydralauncher.mobile.core.model.ProfileLibraryPlatform
-import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.ProfileEditResult
+import gg.hydralauncher.mobile.core.model.ProfileLibraryPlatform
 import gg.hydralauncher.mobile.core.model.ProfileLibrarySort
+import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.ReportReason
+import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.Souvenir
 import gg.hydralauncher.mobile.core.model.SouvenirSort
 import gg.hydralauncher.mobile.core.model.UserProfile
 import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.feature.profile.navigation.ProfileRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -350,6 +352,10 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun removeBanner() = saveProfile { profileRepository.removeBanner() }
+
+    suspend fun voteReview(review: Review, vote: Vote): Boolean = catalogueRepository.voteReview(review.game.id, review.id, vote)
+
+    suspend fun deleteReview(review: Review): Boolean = catalogueRepository.deleteReview(review.game.id, review.id)
 
     fun reportPickFailure(result: ProfileEditResult) {
         eventChannel.trySend(if (result == ProfileEditResult.TooLarge) ProfileEvent.ImageTooLarge else ProfileEvent.ImageUnreadable)

@@ -12,6 +12,7 @@ import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.ReviewSort
 import gg.hydralauncher.mobile.core.model.ReviewSummary
+import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.feature.game.navigation.ReviewsRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -86,6 +87,10 @@ class ReviewsViewModel @Inject constructor(
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReviewsUiState.Loading)
+
+    suspend fun voteReview(review: Review, vote: Vote): Boolean = catalogueRepository.voteReview(gameId, review.id, vote)
+
+    suspend fun deleteReview(review: Review): Boolean = catalogueRepository.deleteReview(gameId, review.id)
 
     init {
         viewModelScope.launch {

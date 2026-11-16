@@ -11,6 +11,8 @@ import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.util.LoadState
 import gg.hydralauncher.mobile.core.data.util.asLoadState
 import gg.hydralauncher.mobile.core.model.GameDetails
+import gg.hydralauncher.mobile.core.model.Review
+import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.feature.game.navigation.GameRoute
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -96,4 +98,8 @@ class GameViewModel @Inject constructor(
             if (posted) retry()
         }
     }
+
+    suspend fun voteReview(review: Review, vote: Vote): Boolean = catalogueRepository.voteReview(gameId, review.id, vote)
+
+    suspend fun deleteReview(review: Review): Boolean = catalogueRepository.deleteReview(gameId, review.id)
 }

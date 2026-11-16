@@ -131,6 +131,7 @@ import gg.hydralauncher.mobile.core.ui.GameActivityLine
 import gg.hydralauncher.mobile.core.ui.LibraryGameCard
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.ReviewActions
 import gg.hydralauncher.mobile.core.ui.ReviewCard
 import gg.hydralauncher.mobile.core.ui.ReviewHeader
 import gg.hydralauncher.mobile.core.ui.SignInPrompt
@@ -141,6 +142,7 @@ import gg.hydralauncher.mobile.core.ui.avatarColor
 import gg.hydralauncher.mobile.core.ui.avatarImageUrl
 import gg.hydralauncher.mobile.core.ui.formatCompact
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
+import gg.hydralauncher.mobile.core.ui.rememberReviewActions
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import gg.hydralauncher.mobile.core.ui.sharedAvatar
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -196,6 +198,7 @@ internal class ProfileActions(
     val onTogglePinned: (LibraryGame) -> Unit,
     val onToggleFavorite: (LibraryGame) -> Unit,
     val onMessage: (UserSummary) -> Unit,
+    val reviewActions: ReviewActions,
     val onEditProfile: () -> Unit,
     val onSetSouvenirVisibility: (Souvenir, ProfileVisibility) -> Unit,
     val onDeleteSouvenir: (Souvenir) -> Unit,
@@ -254,7 +257,13 @@ internal fun ProfileScreen(
         }
     }
 
-    val actions = remember(viewModel) {
+    val isOwnProfile = (uiState as? ProfileUiState.Success)?.profile?.relation == Relation.Self
+    val reviewActions = rememberReviewActions(
+        onVote = viewModel::voteReview,
+        onDelete = viewModel::deleteReview,
+        canDelete = { isOwnProfile || it.isOwn },
+    )
+    val actions = remember(viewModel, reviewActions) {
         ProfileActions(
             onBack = onBack,
             onGameClick = onGameClick,
@@ -280,6 +289,7 @@ internal fun ProfileScreen(
             onTogglePinned = viewModel::togglePinned,
             onToggleFavorite = viewModel::toggleFavorite,
             onMessage = onMessageClick,
+            reviewActions = reviewActions,
             onEditProfile = { editingProfile = true },
             onSetSouvenirVisibility = viewModel::setSouvenirVisibility,
             onDeleteSouvenir = viewModel::deleteSouvenir,
@@ -1630,6 +1640,8 @@ private fun LazyListScope.reviewsTab(profile: UserProfile, actions: ProfileActio
             header = ReviewHeader.Game,
             onHeaderClick = { actions.onGameClick(review.game.id) },
             onClick = { actions.onReviewClick(review.game.id, review.id) },
+            onVote = actions.reviewActions.voteOn(review),
+            onDelete = actions.reviewActions.deleteOf(review),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
     }

@@ -45,6 +45,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -229,7 +230,6 @@ internal fun ReviewThreadContent(
                             sharedAvatar = reply.id in sharedAvatarReplies,
                             onProfileClick = { onProfileClick(reply.author) },
                             onVote = { vote -> onVoteReply(reply, vote) },
-                            onReply = if (signedIn && uiState.canReply) ({ onReplyTo(reply) }) else null,
                             onDelete = if (reply.isOwn) ({ onDeleteReply(reply) }) else null,
                         )
                     }
@@ -380,12 +380,13 @@ private fun ReplyItem(
     sharedAvatar: Boolean,
     onProfileClick: () -> Unit,
     onVote: (Vote) -> Unit,
-    onReply: (() -> Unit)?,
     onDelete: (() -> Unit)?,
 ) {
     var confirmDelete by rememberSaveable(reply.id) { mutableStateOf(false) }
     Row(
-        modifier = Modifier.padding(top = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         UserAvatar(
@@ -405,15 +406,12 @@ private fun ReplyItem(
                 modifier = Modifier.padding(top = 2.dp),
             )
             Row(
-                // Buttons keep 48dp targets; their text lines up with the reply body.
-                modifier = Modifier.offset(x = (-12).dp),
+                modifier = Modifier.padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                VoteTextButton(Vote.Up, reply.upvotes, selected = reply.myVote == Vote.Up, onClick = { onVote(Vote.Up) })
-                VoteTextButton(Vote.Down, reply.downvotes, selected = reply.myVote == Vote.Down, onClick = { onVote(Vote.Down) })
-                if (onReply != null) {
-                    HydraTextButton(text = stringResource(R.string.thread_reply), onClick = onReply, color = HydraColors.Body)
-                }
+                VotePill(Vote.Up, reply.upvotes, selected = reply.myVote == Vote.Up, onClick = { onVote(Vote.Up) })
+                VotePill(Vote.Down, reply.downvotes, selected = reply.myVote == Vote.Down, onClick = { onVote(Vote.Down) })
             }
         }
     }
@@ -430,24 +428,29 @@ private fun ReplyItem(
 
 @Composable
 private fun ReplyHeader(reply: ReviewReply, onProfileClick: () -> Unit, onDelete: (() -> Unit)?) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            reply.author.displayName,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .clickable(role = Role.Button, onClick = onProfileClick),
-        )
-        if (reply.isOwn) YouTag()
-        Text(
-            formatRelativeTime(reply.createdAt),
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-            color = HydraColors.Secondary,
-            maxLines = 1,
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
             modifier = Modifier.weight(1f),
-        )
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                reply.author.displayName,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .clickable(role = Role.Button, onClick = onProfileClick),
+            )
+            if (reply.isOwn) YouTag()
+            Text(
+                formatRelativeTime(reply.createdAt),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+                color = HydraColors.Secondary,
+                maxLines = 1,
+            )
+        }
         if (onDelete != null) {
             var menuOpen by remember { mutableStateOf(false) }
             Box {
@@ -457,9 +460,8 @@ private fun ReplyHeader(reply: ReviewReply, onProfileClick: () -> Unit, onDelete
                     onClick = { menuOpen = true },
                     style = HydraIconButtonStyle.Plain,
                     size = 40.dp,
-                    iconSize = 16.dp,
+                    iconSize = 18.dp,
                     tint = HydraColors.Secondary,
-                    modifier = Modifier.offset(x = 10.dp),
                 )
                 DropdownMenu(
                     expanded = menuOpen,
@@ -519,30 +521,6 @@ private fun VotePill(vote: Vote, count: Int, selected: Boolean, onClick: () -> U
     }
 }
 
-/** Text-weight count button for replies, matching desktop's smaller reply actions. */
-@Composable
-private fun VoteTextButton(vote: Vote, count: Int, selected: Boolean, onClick: () -> Unit) {
-    val label = voteLabel(vote, count)
-    val state = stringResource(if (selected) R.string.thread_voted else R.string.thread_not_voted)
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.semantics {
-            contentDescription = label
-            stateDescription = state
-        },
-        shape = RoundedCornerShape(20.dp),
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        colors = ButtonDefaults.textButtonColors(contentColor = if (selected) HydraColors.Muted else HydraColors.Secondary),
-    ) {
-        Icon(vote.icon, contentDescription = null, modifier = Modifier.size(14.dp))
-        Text(
-            count.toString(),
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(start = 6.dp),
-        )
-    }
-}
-
 private val Vote.icon: ImageVector
     get() = when (this) {
         Vote.Up -> HydraIcons.ThumbsUp
@@ -590,6 +568,7 @@ private fun ReplyBar(
     onCancel: () -> Unit,
     onSubmit: () -> Unit,
 ) {
+    val focusManager = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
     Column(
         Modifier
@@ -694,7 +673,14 @@ private fun ReplyBar(
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            HydraTextButton(text = stringResource(R.string.thread_cancel), onClick = onCancel, color = HydraColors.Muted)
+                            HydraTextButton(
+                                text = stringResource(R.string.thread_cancel),
+                                onClick = {
+                                    onCancel()
+                                    focusManager.clearFocus()
+                                },
+                                color = HydraColors.Muted,
+                            )
                             HydraButton(
                                 text = stringResource(R.string.thread_post_reply),
                                 onClick = onSubmit,

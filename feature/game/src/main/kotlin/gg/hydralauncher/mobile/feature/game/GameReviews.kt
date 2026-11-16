@@ -60,7 +60,7 @@ private val Track = Color(0x14FFFFFF)
 @Composable
 internal fun ReviewsHeader(
     summary: ReviewSummary,
-    onRate: (score: Int) -> Unit,
+    onRate: ((score: Int) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.padding(horizontal = 16.dp)) {
@@ -85,8 +85,10 @@ internal fun ReviewsHeader(
             Box(Modifier.height(12.dp))
         }
 
-        RatePrompt(onRate)
-        Box(Modifier.height(8.dp))
+        if (onRate != null) {
+            RatePrompt(onRate)
+            Box(Modifier.height(8.dp))
+        }
     }
 }
 
