@@ -120,6 +120,9 @@ object HydraIcons {
     val LogIn by lazy { stroke("M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4", "m10 17 5-5-5-5", "M15 12H3") }
     val LogOut by lazy { stroke("M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "m16 17 5-5-5-5", "M21 12H9") }
     val EyeOff by lazy { stroke("M9.9 4.2A10 10 0 0 1 12 4c5 0 9 4.5 10 8a13 13 0 0 1-2.6 4.1", "M6.6 6.6A13 13 0 0 0 2 12c1 3.5 5 8 10 8a9.7 9.7 0 0 0 5.4-1.6", "m2 2 20 20", "M9.9 9.9a3 3 0 0 0 4.2 4.2") }
+    val Eye by lazy { stroke("M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z", circle(12f, 12f, 3f)) }
+    val Bell by lazy { stroke("M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.94 1.94 0 0 0 3.4 0") }
+    val Shuffle by lazy { stroke("m18 14 4 4-4 4", "m18 2 4 4-4 4", "M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22", "M2 6h1.9c1.5 0 2.9.9 3.6 2.2", "M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8") }
     val Info by lazy { stroke(circle(12f, 12f, 9f), "M12 16v-4", "M12 8h.01") }
     val History by lazy { stroke("M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5", "M12 7v5l4 2") }
     val Pencil by lazy { stroke("M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z") }

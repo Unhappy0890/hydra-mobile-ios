@@ -53,7 +53,7 @@ data class HomeUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    catalogueRepository: CatalogueRepository,
+    private val catalogueRepository: CatalogueRepository,
     private val libraryRepository: LibraryRepository,
     friendsRepository: FriendsRepository,
     profileRepository: ProfileRepository,
@@ -112,6 +112,8 @@ class HomeViewModel @Inject constructor(
     fun addToLibrary(game: Game) {
         viewModelScope.launch { libraryRepository.addToLibrary(game) }
     }
+
+    suspend fun surpriseGameId(): String? = catalogueRepository.surpriseGameId()
 
     private companion object {
         const val RECENT_LIMIT = 8

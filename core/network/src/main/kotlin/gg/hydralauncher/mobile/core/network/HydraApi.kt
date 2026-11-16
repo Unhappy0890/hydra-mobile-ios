@@ -5,7 +5,9 @@ import gg.hydralauncher.mobile.core.network.model.AnswerFriendRequestDto
 import gg.hydralauncher.mobile.core.network.model.ArtworkListDto
 import gg.hydralauncher.mobile.core.network.model.ArtworkUploadRequestDto
 import gg.hydralauncher.mobile.core.network.model.ArtworkUploadUrlDto
+import gg.hydralauncher.mobile.core.network.model.BackgroundImageUploadDto
 import gg.hydralauncher.mobile.core.network.model.BadgeDto
+import gg.hydralauncher.mobile.core.network.model.BlocksPageDto
 import gg.hydralauncher.mobile.core.network.model.CatalogueFiltersDto
 import gg.hydralauncher.mobile.core.network.model.CatalogueSearchRequestDto
 import gg.hydralauncher.mobile.core.network.model.CatalogueSearchResponseDto
@@ -27,9 +29,15 @@ import gg.hydralauncher.mobile.core.network.model.EpicShopDetailsDto
 import gg.hydralauncher.mobile.core.network.model.FriendRequestDto
 import gg.hydralauncher.mobile.core.network.model.GameStatsDto
 import gg.hydralauncher.mobile.core.network.model.HowLongToBeatDto
+import gg.hydralauncher.mobile.core.network.model.ImageUploadRequestDto
 import gg.hydralauncher.mobile.core.network.model.LibraryGameDto
 import gg.hydralauncher.mobile.core.network.model.MarkChatReadRequestDto
+import gg.hydralauncher.mobile.core.network.model.MarkNotificationReadDto
 import gg.hydralauncher.mobile.core.network.model.MeDto
+import gg.hydralauncher.mobile.core.network.model.NotificationCountDto
+import gg.hydralauncher.mobile.core.network.model.NotificationsPageDto
+import gg.hydralauncher.mobile.core.network.model.ProfileImageUploadDto
+import gg.hydralauncher.mobile.core.network.model.ProtonDbDto
 import gg.hydralauncher.mobile.core.network.model.RealtimeTokenDto
 import gg.hydralauncher.mobile.core.network.model.ReportRequestDto
 import gg.hydralauncher.mobile.core.network.model.ReviewAnswerDto
@@ -42,6 +50,7 @@ import gg.hydralauncher.mobile.core.network.model.SetArtworkRequestDto
 import gg.hydralauncher.mobile.core.network.model.SetCollectionsRequestDto
 import gg.hydralauncher.mobile.core.network.model.ShopAssetsDto
 import gg.hydralauncher.mobile.core.network.model.ShopDetailsDto
+import gg.hydralauncher.mobile.core.network.model.SouvenirVisibilityRequestDto
 import gg.hydralauncher.mobile.core.network.model.UserFriendsDto
 import gg.hydralauncher.mobile.core.network.model.UserLibraryDto
 import gg.hydralauncher.mobile.core.network.model.UserProfileDto
@@ -151,6 +160,9 @@ interface HydraApi {
     @GET("games/{shop}/{objectId}/how-long-to-beat")
     suspend fun howLongToBeat(@Path("shop") shop: String, @Path("objectId") objectId: String): List<HowLongToBeatDto>?
 
+    @GET("games/{shop}/{objectId}/protondb")
+    suspend fun protonDb(@Path("shop") shop: String, @Path("objectId") objectId: String): ProtonDbDto?
+
     @GET("games/{shop}/{objectId}/achievements")
     suspend fun achievements(
         @Path("shop") shop: String,
@@ -254,6 +266,13 @@ interface HydraApi {
         @Path("vote") vote: String,
     ): VoteCountsDto
 
+    @DELETE("games/{shop}/{objectId}/reviews/{reviewId}")
+    suspend fun deleteReview(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Path("reviewId") reviewId: String,
+    )
+
     /** Returns the new reply, already upvoted by you as the API does for every author. */
     @POST("games/{shop}/{objectId}/reviews/{reviewId}/answers")
     suspend fun postReviewAnswer(
@@ -285,6 +304,12 @@ interface HydraApi {
     @POST("users/{userId}/block")
     suspend fun blockUser(@Path("userId") userId: String)
 
+    @POST("users/{userId}/unblock")
+    suspend fun unblockUser(@Path("userId") userId: String)
+
+    @GET("profile/blocks")
+    suspend fun blocks(@Query("take") take: Int, @Query("skip") skip: Int): BlocksPageDto
+
     @POST("users/{userId}/report")
     suspend fun reportUser(@Path("userId") userId: String, @Body request: ReportRequestDto)
 
@@ -304,8 +329,41 @@ interface HydraApi {
     @GET("profile/me")
     suspend fun me(): MeDto
 
+    @GET("profile/notifications")
+    suspend fun notifications(@Query("take") take: Int, @Query("skip") skip: Int): NotificationsPageDto
+
+    @GET("profile/notifications/count")
+    suspend fun notificationCount(): NotificationCountDto
+
+    @PATCH("profile/notifications/{id}/read")
+    suspend fun markNotificationRead(@Path("id") id: String, @Body request: MarkNotificationReadDto)
+
+    @PATCH("profile/notifications/all/read")
+    suspend fun markAllNotificationsRead()
+
+    @DELETE("profile/notifications/{id}")
+    suspend fun deleteNotification(@Path("id") id: String)
+
+    @DELETE("profile/notifications/all")
+    suspend fun deleteAllNotifications()
+
     @PATCH("profile")
     suspend fun updateProfile(@Body request: UpdateProfileRequestDto)
+
+    @PATCH("profile")
+    suspend fun updateProfileFields(@Body body: JsonObject)
+
+    @POST("presigned-urls/profile-image")
+    suspend fun profileImageUploadUrl(@Body request: ImageUploadRequestDto): ProfileImageUploadDto
+
+    @POST("presigned-urls/background-image")
+    suspend fun backgroundImageUploadUrl(@Body request: ImageUploadRequestDto): BackgroundImageUploadDto
+
+    @PATCH("profile/souvenirs/{souvenirId}/visibility")
+    suspend fun setSouvenirVisibility(@Path("souvenirId") souvenirId: String, @Body request: SouvenirVisibilityRequestDto)
+
+    @DELETE("profile/souvenirs/{souvenirId}")
+    suspend fun deleteSouvenir(@Path("souvenirId") souvenirId: String)
 
     /**
      * Without [shop] the API lists steam and epic games. The live API rejects several `shop`
@@ -330,6 +388,25 @@ interface HydraApi {
 
     @PUT("profile/games/{shop}/{objectId}/unfavorite")
     suspend fun unfavoriteGame(@Path("shop") shop: String, @Path("objectId") objectId: String)
+
+    @PUT("profile/games/{shop}/{objectId}/hide")
+    suspend fun hideGame(@Path("shop") shop: String, @Path("objectId") objectId: String)
+
+    @DELETE("profile/games/{shop}/{objectId}/hide")
+    suspend fun unhideGame(@Path("shop") shop: String, @Path("objectId") objectId: String)
+
+    @PUT("profile/games/{shop}/{objectId}/conceal")
+    suspend fun concealGame(@Path("shop") shop: String, @Path("objectId") objectId: String)
+
+    @DELETE("profile/games/{shop}/{objectId}/conceal")
+    suspend fun unconcealGame(@Path("shop") shop: String, @Path("objectId") objectId: String)
+
+    @GET("profile/games/hidden")
+    suspend fun hiddenGames(
+        @Query("take") take: Int = 100,
+        @Query("skip") skip: Int = 0,
+        @Query("shop") shops: List<String>,
+    ): List<LibraryGameDto>
 
     @GET("profile/games/collections")
     suspend fun collections(): List<CollectionDto>

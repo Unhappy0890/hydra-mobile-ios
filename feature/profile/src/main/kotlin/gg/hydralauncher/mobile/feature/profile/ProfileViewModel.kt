@@ -16,6 +16,8 @@ import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendRequest
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.ProfileLibraryPlatform
+import gg.hydralauncher.mobile.core.model.ProfileVisibility
+import gg.hydralauncher.mobile.core.model.ProfileEditResult
 import gg.hydralauncher.mobile.core.model.ProfileLibrarySort
 import gg.hydralauncher.mobile.core.model.ReportReason
 import gg.hydralauncher.mobile.core.model.Souvenir
@@ -107,6 +109,14 @@ enum class ProfileEvent {
     FavoriteRemoved,
     /** A pin or favorite change the API refused. */
     LibraryEditFailed,
+    SouvenirVisibilityChanged,
+    SouvenirDeleted,
+    SouvenirEditFailed,
+    ProfileSaved,
+    ProfileSaveFailed,
+    BannerNeedsCloud,
+    ImageTooLarge,
+    ImageUnsupported,
 }
 
 @HiltViewModel
@@ -134,11 +144,11 @@ class ProfileViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<ProfileUiState> = attempts
         .flatMapLatest { profileRepository.profile(userId).asLoadState() }
-        .combine(catalogueRepository.reviewUpdates) { state, updates ->
+        .combine(combine(catalogueRepository.reviewUpdates, catalogueRepository.deletedReviews, ::Pair)) { state, (updates, removed) ->
             when (state) {
                 LoadState.Loading -> ProfileUiState.Loading
                 is LoadState.Success -> ProfileUiState.Success(
-                    state.data.copy(reviews = state.data.reviews.map { updates[it.id] ?: it }),
+                    state.data.copy(reviews = state.data.reviews.filterNot { it.id in removed }.map { updates[it.id] ?: it }),
                 )
                 is LoadState.Error -> if (state.isNotFound) ProfileUiState.NotFound else ProfileUiState.Error
             }
@@ -291,6 +301,69 @@ class ProfileViewModel @Inject constructor(
                 replaceSouvenir(before)
                 eventChannel.send(ProfileEvent.LikeFailed)
             }
+        }
+    }
+
+    fun setSouvenirVisibility(souvenir: Souvenir, visibility: ProfileVisibility) {
+        val before = _souvenirs.value.souvenirs.firstOrNull { it.id == souvenir.id } ?: souvenir
+        replaceSouvenir(before.copy(visibility = visibility))
+        act(null) {
+            if (profileRepository.setSouvenirVisibility(souvenir.id, visibility)) {
+                eventChannel.send(ProfileEvent.SouvenirVisibilityChanged)
+            } else {
+                replaceSouvenir(before)
+                eventChannel.send(ProfileEvent.SouvenirEditFailed)
+            }
+        }
+    }
+
+    fun deleteSouvenir(souvenir: Souvenir) = act(null) {
+        if (profileRepository.deleteSouvenir(souvenir.id)) {
+            _souvenirs.update { state ->
+                state.copy(
+                    souvenirs = state.souvenirs.filterNot { it.id == souvenir.id },
+                    total = (state.total - 1).coerceAtLeast(0),
+                )
+            }
+            eventChannel.send(ProfileEvent.SouvenirDeleted)
+        } else {
+            eventChannel.send(ProfileEvent.SouvenirEditFailed)
+        }
+    }
+
+    private val _profileSaving = MutableStateFlow(false)
+    val profileSaving: StateFlow<Boolean> = _profileSaving.asStateFlow()
+
+    fun saveDisplayName(name: String) = saveProfile { profileRepository.updateDisplayName(name) }
+
+    fun uploadProfileImage(target: ProfileImageTarget, bytes: ByteArray, mimeType: String) = saveProfile {
+        when (target) {
+            ProfileImageTarget.Avatar -> profileRepository.uploadProfileImage(bytes, mimeType)
+            ProfileImageTarget.Banner -> profileRepository.uploadBanner(bytes, mimeType)
+        }
+    }
+
+    fun removeBanner() = saveProfile { profileRepository.removeBanner() }
+
+    private fun saveProfile(change: suspend () -> ProfileEditResult) {
+        if (_profileSaving.value) return
+        act(null) {
+            _profileSaving.value = true
+            val result = try {
+                change()
+            } finally {
+                _profileSaving.value = false
+            }
+            eventChannel.send(
+                when (result) {
+                    ProfileEditResult.Saved -> ProfileEvent.ProfileSaved
+                    ProfileEditResult.Failed -> ProfileEvent.ProfileSaveFailed
+                    ProfileEditResult.NeedsCloud -> ProfileEvent.BannerNeedsCloud
+                    ProfileEditResult.TooLarge -> ProfileEvent.ImageTooLarge
+                    ProfileEditResult.Unsupported -> ProfileEvent.ImageUnsupported
+                },
+            )
+            if (result == ProfileEditResult.Saved) retry()
         }
     }
 

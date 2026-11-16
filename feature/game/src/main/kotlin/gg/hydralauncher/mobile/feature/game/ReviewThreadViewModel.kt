@@ -66,6 +66,8 @@ sealed interface ReviewThreadEvent {
     data object ReplyFailed : ReviewThreadEvent
     data object ReplyDeleted : ReviewThreadEvent
     data object DeleteFailed : ReviewThreadEvent
+    data object ReviewDeleted : ReviewThreadEvent
+    data object ReviewDeleteFailed : ReviewThreadEvent
 }
 
 /** One review with its replies: votes, replying and deleting your own replies. */
@@ -226,6 +228,14 @@ class ReviewThreadViewModel @Inject constructor(
             // merging by id keeps a single copy, so the offset stays as it is.
             feed.update { it.copy(replies = merge(it.replies, listOf(reply)), totalCount = it.totalCount + 1) }
             eventChannel.send(ReviewThreadEvent.ReplyPosted)
+        }
+    }
+
+    fun deleteReview() {
+        viewModelScope.launch {
+            eventChannel.send(
+                if (catalogueRepository.deleteReview(gameId, reviewId)) ReviewThreadEvent.ReviewDeleted else ReviewThreadEvent.ReviewDeleteFailed,
+            )
         }
     }
 

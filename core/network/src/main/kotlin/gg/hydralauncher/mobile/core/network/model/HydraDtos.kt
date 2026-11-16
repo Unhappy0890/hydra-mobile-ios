@@ -43,6 +43,18 @@ data class CatalogueSearchRequestDto(
     /** 5 or more. */
     val take: Int,
     val skip: Int,
+    val releaseYear: ReleaseYearRangeDto? = null,
+)
+
+@Serializable
+data class ReleaseYearRangeDto(val gte: Int? = null, val lte: Int? = null)
+
+@Serializable
+data class ProtonDbDto(
+    val tier: String? = null,
+    val score: Double? = null,
+    val total: Int? = null,
+    val deckCompatibility: String? = null,
 )
 
 /**
@@ -395,7 +407,20 @@ data class SouvenirDto(
     val gameIconUrl: String? = null,
     val likeCount: Int = 0,
     val likedByMe: Boolean = false,
+    val visibility: String? = null,
 )
+
+@Serializable
+data class SouvenirVisibilityRequestDto(val visibility: String)
+
+@Serializable
+data class ImageUploadRequestDto(val imageExt: String, val imageLength: Long)
+
+@Serializable
+data class ProfileImageUploadDto(val presignedUrl: String, val profileImageUrl: String)
+
+@Serializable
+data class BackgroundImageUploadDto(val presignedUrl: String, val backgroundImageUrl: String)
 
 /** Body of a profile or souvenir report; [reason] is hate, sexual_content, violence, spam or other. */
 @Serializable

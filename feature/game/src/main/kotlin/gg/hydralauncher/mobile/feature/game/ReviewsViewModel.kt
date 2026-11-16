@@ -69,7 +69,8 @@ class ReviewsViewModel @Inject constructor(
         feed,
         composer.draft,
         catalogueRepository.reviewUpdates,
-    ) { details, feed, draft, updated ->
+        catalogueRepository.deletedReviews,
+    ) { details, feed, draft, updated, removed ->
         when (details) {
             LoadState.Loading -> ReviewsUiState.Loading
             is LoadState.Error -> if (details.isNotFound) ReviewsUiState.NotFound else ReviewsUiState.Error
@@ -80,7 +81,15 @@ class ReviewsViewModel @Inject constructor(
                     // The stats count lags behind new reviews; the feed's total is live.
                     summary = feed.totalCount?.let { summary.copy(count = maxOf(summary.count, it)) } ?: summary,
                     // Votes and replies from a thread show here too.
-                    feed = if (updated.isEmpty()) feed else feed.copy(reviews = feed.reviews.map { updated[it.id] ?: it }),
+                    feed = if (updated.isEmpty() && removed.isEmpty()) {
+                        feed
+                    } else {
+                        val gone = feed.reviews.count { it.id in removed }
+                        feed.copy(
+                            reviews = feed.reviews.filterNot { it.id in removed }.map { updated[it.id] ?: it },
+                            totalCount = feed.totalCount?.minus(gone)?.coerceAtLeast(0),
+                        )
+                    },
                     draft = draft,
                 )
             }

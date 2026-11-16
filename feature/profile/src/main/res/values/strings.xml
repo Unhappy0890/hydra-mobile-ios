@@ -114,4 +114,25 @@
     <string name="profile_favorite">Add to favorites</string>
     <string name="profile_unfavorite">Remove from favorites</string>
     <string name="profile_game_details">Game details</string>
+    <string name="profile_edit">Edit profile</string>
+    <string name="profile_display_name">Display name</string>
+    <string name="profile_display_name_length">Use %1$d to %2$d characters</string>
+    <string name="profile_save_name">Save name</string>
+    <string name="profile_change_avatar">Change profile picture</string>
+    <string name="profile_change_banner">Change banner</string>
+    <string name="profile_banner_cloud_only">Hydra Cloud</string>
+    <string name="profile_remove_banner">Remove banner</string>
+    <string name="profile_done">Done</string>
+    <string name="profile_saved">Profile updated</string>
+    <string name="profile_save_failed">Couldn\'t update your profile. Try again.</string>
+    <string name="profile_banner_needs_cloud">Banners need an active Hydra Cloud subscription</string>
+    <string name="profile_image_too_large">That image is too large</string>
+    <string name="profile_image_unsupported">Use a PNG, JPEG, WebP or GIF image</string>
+    <string name="profile_souvenir_visibility">Souvenir visibility</string>
+    <string name="profile_souvenir_visibility_changed">Souvenir visibility updated</string>
+    <string name="profile_souvenir_deleted">Souvenir deleted</string>
+    <string name="profile_souvenir_edit_failed">Couldn\'t change that souvenir. Try again.</string>
+    <string name="profile_delete_souvenir_title">Delete this souvenir?</string>
+    <string name="profile_delete_souvenir_text">The screenshot is removed from your profile. This can\'t be undone.</string>
+    <string name="profile_delete">Delete</string>
 </resources>

@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,11 +16,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,9 +32,9 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,6 +42,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -116,6 +120,7 @@ import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.ProfileLibraryPlatform
 import gg.hydralauncher.mobile.core.model.ProfileLibrarySort
 import gg.hydralauncher.mobile.core.model.ProfileStats
+import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.Relation
 import gg.hydralauncher.mobile.core.model.ReportReason
 import gg.hydralauncher.mobile.core.model.Souvenir
@@ -191,6 +196,9 @@ internal class ProfileActions(
     val onTogglePinned: (LibraryGame) -> Unit,
     val onToggleFavorite: (LibraryGame) -> Unit,
     val onMessage: (UserSummary) -> Unit,
+    val onEditProfile: () -> Unit,
+    val onSetSouvenirVisibility: (Souvenir, ProfileVisibility) -> Unit,
+    val onDeleteSouvenir: (Souvenir) -> Unit,
 )
 
 @Composable
@@ -208,6 +216,8 @@ internal fun ProfileScreen(
     val souvenirs by viewModel.souvenirs.collectAsStateWithLifecycle()
     val friends by viewModel.friends.collectAsStateWithLifecycle()
     val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
+    val profileSaving by viewModel.profileSaving.collectAsStateWithLifecycle()
+    var editingProfile by rememberSaveable { mutableStateOf(false) }
     val snackbar = LocalSnackbarHostState.current
     val resources = LocalResources.current
 
@@ -230,6 +240,14 @@ internal fun ProfileScreen(
                 ProfileEvent.FavoriteAdded -> R.string.profile_favorite_added
                 ProfileEvent.FavoriteRemoved -> R.string.profile_favorite_removed
                 ProfileEvent.LibraryEditFailed -> R.string.profile_library_edit_failed
+                ProfileEvent.SouvenirVisibilityChanged -> R.string.profile_souvenir_visibility_changed
+                ProfileEvent.SouvenirDeleted -> R.string.profile_souvenir_deleted
+                ProfileEvent.SouvenirEditFailed -> R.string.profile_souvenir_edit_failed
+                ProfileEvent.ProfileSaved -> R.string.profile_saved
+                ProfileEvent.ProfileSaveFailed -> R.string.profile_save_failed
+                ProfileEvent.BannerNeedsCloud -> R.string.profile_banner_needs_cloud
+                ProfileEvent.ImageTooLarge -> R.string.profile_image_too_large
+                ProfileEvent.ImageUnsupported -> R.string.profile_image_unsupported
             }
             snackbar.showSnackbar(resources.getString(message))
         }
@@ -261,6 +279,23 @@ internal fun ProfileScreen(
             onTogglePinned = viewModel::togglePinned,
             onToggleFavorite = viewModel::toggleFavorite,
             onMessage = onMessageClick,
+            onEditProfile = { editingProfile = true },
+            onSetSouvenirVisibility = viewModel::setSouvenirVisibility,
+            onDeleteSouvenir = viewModel::deleteSouvenir,
+        )
+    }
+
+    val ownProfile = (uiState as? ProfileUiState.Success)?.profile?.takeIf { it.relation == Relation.Self }
+    if (editingProfile && ownProfile != null) {
+        EditProfileSheet(
+            displayName = ownProfile.user.displayName,
+            hasBanner = ownProfile.backgroundUrl != null,
+            isCloudSubscriber = ownProfile.user.isCloudSubscriber,
+            saving = profileSaving,
+            onSaveName = viewModel::saveDisplayName,
+            onPickImage = viewModel::uploadProfileImage,
+            onRemoveBanner = viewModel::removeBanner,
+            onDismiss = { editingProfile = false },
         )
     }
 
@@ -544,6 +579,8 @@ private fun ProfileBody(
     var groupByGame by rememberSaveable { mutableStateOf(false) }
     var viewingSouvenirId by rememberSaveable { mutableStateOf<String?>(null) }
     var reportingSouvenirId by rememberSaveable { mutableStateOf<String?>(null) }
+    var visibilitySouvenirId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingSouvenirId by rememberSaveable { mutableStateOf<String?>(null) }
     var viewingAvatar by rememberSaveable { mutableStateOf(false) }
     var showBadges by rememberSaveable { mutableStateOf(false) }
     var viewingBadge by rememberSaveable { mutableStateOf<String?>(null) }
@@ -596,7 +633,39 @@ private fun ProfileBody(
                 actions.onGameClick(gameId)
             },
             onLoadMore = actions.onLoadMoreSouvenirs,
+            onVisibilityClick = if (isSelf) ({ souvenir -> visibilitySouvenirId = souvenir.id }) else null,
+            onDeleteClick = if (isSelf) ({ souvenir -> deletingSouvenirId = souvenir.id }) else null,
         )
+    }
+    visibilitySouvenirId?.let { id ->
+        val souvenir = souvenirs.souvenirs.firstOrNull { it.id == id }
+        if (souvenir == null) {
+            LaunchedEffect(id) { visibilitySouvenirId = null }
+        } else {
+            SouvenirVisibilityDialog(
+                current = souvenir.visibility,
+                onSelect = { visibility ->
+                    visibilitySouvenirId = null
+                    actions.onSetSouvenirVisibility(souvenir, visibility)
+                },
+                onDismiss = { visibilitySouvenirId = null },
+            )
+        }
+    }
+    deletingSouvenirId?.let { id ->
+        val souvenir = souvenirs.souvenirs.firstOrNull { it.id == id }
+        if (souvenir == null) {
+            LaunchedEffect(id) { deletingSouvenirId = null }
+        } else {
+            DeleteSouvenirDialog(
+                onConfirm = {
+                    deletingSouvenirId = null
+                    if (viewingSouvenirId == souvenir.id) viewingSouvenirId = null
+                    actions.onDeleteSouvenir(souvenir)
+                },
+                onDismiss = { deletingSouvenirId = null },
+            )
+        }
     }
     reportingSouvenirId?.let { id ->
         val souvenir = souvenirs.souvenirs.firstOrNull { it.id == id }
@@ -675,7 +744,7 @@ private fun ProfileBody(
                     actions = actions,
                 )
             }
-            item(key = "identity") { ProfileIdentity(profile, onBadgesClick = { showBadges = true }) }
+            item(key = "identity") { ProfileIdentity(profile, onBadgesClick = { showBadges = true }, onEditProfile = actions.onEditProfile) }
             if (profile.isPrivate) {
                 item(key = "locked") { LockedProfile() }
                 return@LazyColumn
@@ -1005,7 +1074,7 @@ private fun FriendsStatus() {
 private val FriendsTeal = Color(0xFF3FD3B5)
 
 @Composable
-private fun ProfileIdentity(profile: UserProfile, onBadgesClick: () -> Unit) {
+private fun ProfileIdentity(profile: UserProfile, onBadgesClick: () -> Unit, onEditProfile: (() -> Unit)? = null) {
     val isSelf = profile.relation == Relation.Self
     Column(
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
@@ -1018,8 +1087,19 @@ private fun ProfileIdentity(profile: UserProfile, onBadgesClick: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
         )
         val friendCode = profile.friendCode
-        if (isSelf && friendCode != null) {
-            FriendCodeChip(friendCode)
+        if (isSelf && (friendCode != null || onEditProfile != null)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (friendCode != null) FriendCodeChip(friendCode)
+                if (onEditProfile != null) {
+                    HydraButton(
+                        text = stringResource(R.string.profile_edit),
+                        onClick = onEditProfile,
+                        style = HydraButtonStyle.Outline,
+                        leadingIcon = HydraIcons.Pencil,
+                        height = 32.dp,
+                    )
+                }
+            }
         } else if (!isSelf) {
             profile.currentGame?.let { GameActivityLine(it) }
         }
@@ -1654,4 +1734,55 @@ private fun LazyListScope.souvenirRows(
             if (row.size == 1) Spacer(Modifier.weight(1f))
         }
     }
+}
+
+@Composable
+private fun SouvenirVisibilityDialog(current: ProfileVisibility?, onSelect: (ProfileVisibility) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = HydraColors.SurfaceHigh,
+        titleContentColor = HydraColors.Muted,
+        title = { Text(stringResource(R.string.profile_souvenir_visibility)) },
+        text = {
+            Column {
+                ProfileVisibility.entries.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(selected = option == current, role = Role.RadioButton, onClick = { onSelect(option) }),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = option == current,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = HydraColors.Muted, unselectedColor = HydraColors.Secondary),
+                        )
+                        Text(option.label, style = MaterialTheme.typography.bodyLarge, color = HydraColors.Muted, modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.profile_cancel), color = HydraColors.Muted) }
+        },
+    )
+}
+
+@Composable
+private fun DeleteSouvenirDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = HydraColors.SurfaceHigh,
+        titleContentColor = HydraColors.Muted,
+        textContentColor = HydraColors.Body,
+        title = { Text(stringResource(R.string.profile_delete_souvenir_title)) },
+        text = { Text(stringResource(R.string.profile_delete_souvenir_text)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(R.string.profile_delete), color = HydraColors.ErrorText) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.profile_cancel), color = HydraColors.Muted) }
+        },
+    )
 }

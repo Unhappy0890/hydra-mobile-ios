@@ -22,13 +22,11 @@ import gg.hydralauncher.mobile.core.network.model.LibraryGameDto
 import gg.hydralauncher.mobile.core.network.model.SetArtworkRequestDto
 import gg.hydralauncher.mobile.core.network.model.SetCollectionsRequestDto
 import gg.hydralauncher.mobile.core.network.model.UpdatePlaytimeRequestDto
-import java.io.IOException
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -43,12 +41,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
 
 /**
@@ -189,6 +183,46 @@ internal class NetworkLibraryRepository @Inject constructor(
         }
     }
 
+    override suspend fun setHiddenFromOthers(gameId: String, hidden: Boolean): Boolean {
+        val entry = find(gameId) ?: return false
+        return saveForEveryCopy(entry, { it.copy(isHiddenFromOthers = hidden) }) { shop, objectId ->
+            if (hidden) api.hideGame(shop, objectId) else api.unhideGame(shop, objectId)
+        }
+    }
+
+    override suspend fun moveToHiddenGames(gameId: String): Boolean {
+        val entry = find(gameId) ?: return false
+        gameState.update { games -> games.filterNot { it.game.id == entry.game.id } }
+        val saved = forEachCopy(entry) { shop, objectId -> api.concealGame(shop, objectId) }
+        if (saved) {
+            resyncSoon()
+        } else {
+            gameState.update { it + entry }
+            if (entry.memberIds.size > 1) scope.launch { load() }
+        }
+        return saved
+    }
+
+    override suspend fun hiddenGames(): List<LibraryGame> {
+        suspend fun all(shops: List<String>): List<LibraryGameDto> {
+            val games = mutableListOf<LibraryGameDto>()
+            while (true) {
+                val page = api.hiddenGames(take = PAGE_SIZE, skip = games.size, shops = shops)
+                games += page
+                if (page.size < PAGE_SIZE) return games
+            }
+        }
+        val pc = all(listOf("steam", LibraryGame.EPIC_SHOP))
+        val classics = attempt { all(listOf(LibraryGame.CLASSICS_SHOP)) }.orEmpty()
+        return (pc + classics).toLibraryGames()
+    }
+
+    override suspend fun restoreFromHiddenGames(game: LibraryGame): Boolean {
+        val saved = forEachCopy(game) { shop, objectId -> api.unconcealGame(shop, objectId) }
+        if (saved) load()
+        return saved
+    }
+
     /** Hydra's time on the card's main copy; store time and other copies' Hydra time stay. */
     override suspend fun updatePlaytime(gameId: String, hydraMinutes: Int): Boolean {
         val entry = find(gameId) ?: return false
@@ -257,7 +291,7 @@ internal class NetworkLibraryRepository @Inject constructor(
                 kind.path,
                 ArtworkUploadRequestDto(imageExt = extension, imageLength = bytes.size.toLong()),
             )
-            putBytes(target.presignedUrl, bytes, mimeType)
+            uploadClient.putPresigned(target.presignedUrl, bytes, mimeType)
             api.setArtwork(entry.game.shop, entry.game.objectId, kind.path, SetArtworkRequestDto(source = "upload", url = target.imageUrl))
             target.imageUrl
         } ?: return false
@@ -313,12 +347,6 @@ internal class NetworkLibraryRepository @Inject constructor(
         }
     }
 
-    private suspend fun putBytes(url: String, bytes: ByteArray, mimeType: String) = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(url).put(bytes.toRequestBody(mimeType.toMediaType())).build()
-        uploadClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("Artwork upload failed with ${response.code}")
-        }
-    }
 
     /** The card standing for [gameId], which may be one of the store copies merged into it. */
     private fun find(gameId: String): LibraryGame? = gameState.value.firstOrNull { it.includes(gameId) }

@@ -19,6 +19,10 @@ data class MeDto(
     val profileVisibility: String = "PUBLIC",
     val language: String? = null,
     val subscription: SubscriptionDto? = null,
+    val souvenirsVisibility: String? = null,
+    val screenshotsVisibility: String? = null,
+    val screenshotCommentsPolicy: String? = null,
+    val allowCloudGifts: Boolean? = null,
 )
 
 @Serializable
@@ -36,6 +40,27 @@ data class PlanDto(val type: String? = null)
 @Serializable
 data class UpdateProfileRequestDto(
     val profileVisibility: String? = null,
+    val souvenirsVisibility: String? = null,
+    val screenshotsVisibility: String? = null,
+    val screenshotCommentsPolicy: String? = null,
+    val allowCloudGifts: Boolean? = null,
+    val displayName: String? = null,
+    val profileImageUrl: String? = null,
+    val backgroundImageUrl: String? = null,
+)
+
+@Serializable
+data class BlocksPageDto(
+    val totalBlocks: Int = 0,
+    val blocks: List<BlockedUserDto> = emptyList(),
+)
+
+@Serializable
+data class BlockedUserDto(
+    val id: String,
+    val displayName: String,
+    val profileImageUrl: String? = null,
+    val createdAt: String? = null,
 )
 
 /** An entry of `GET /profile/games`, which answers with a bare array. */
@@ -66,6 +91,8 @@ data class LibraryGameDto(
     val unlockedAchievementCount: Int = 0,
     val isFavorite: Boolean = false,
     val isPinned: Boolean = false,
+    val isHiddenFromOthers: Boolean = false,
+    val isConcealed: Boolean = false,
     val collectionIds: List<String> = emptyList(),
     /** LaunchBox console name for classics, e.g. `Sony Playstation 2`. */
     val platform: String? = null,

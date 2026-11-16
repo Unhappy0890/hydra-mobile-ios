@@ -4,6 +4,7 @@ import gg.hydralauncher.mobile.core.data.repository.NotFoundException
 import gg.hydralauncher.mobile.core.model.ReviewSort
 import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.network.createHydraApi
+import gg.hydralauncher.mobile.core.network.createSteam250Api
 import gg.hydralauncher.mobile.core.network.createSteamStoreApi
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -66,6 +67,7 @@ class ReviewThreadRepositoryTest {
     private fun catalogue() = NetworkCatalogueRepository(
         api = api,
         steam = createSteamStoreApi(OkHttpClient(), server.url("/").toString()),
+        steam250 = createSteam250Api(OkHttpClient(), server.url("/").toString()),
         library = EmptyLibrary(),
         friends = FixedFriends(),
         account = AccountRepository(api, TestSession(signedIn = false), offline, TestNetwork(), CoroutineScope(Dispatchers.Unconfined)),

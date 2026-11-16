@@ -99,6 +99,8 @@ fun SouvenirViewer(
     onReportClick: ((Souvenir) -> Unit)? = null,
     onGameClick: ((gameId: String) -> Unit)? = null,
     onLoadMore: () -> Unit = {},
+    onVisibilityClick: ((Souvenir) -> Unit)? = null,
+    onDeleteClick: ((Souvenir) -> Unit)? = null,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -162,6 +164,8 @@ fun SouvenirViewer(
                         onDismiss = onDismiss,
                         onLikeClick = onLikeClick,
                         onReportClick = onReportClick,
+                        onVisibilityClick = onVisibilityClick,
+                        onDeleteClick = onDeleteClick,
                     )
                     if (zoom.zoomed) ZoomPill(zoom.scale)
                 }
@@ -247,6 +251,8 @@ private fun ViewerTopBar(
     onDismiss: () -> Unit,
     onLikeClick: ((Souvenir) -> Unit)?,
     onReportClick: ((Souvenir) -> Unit)?,
+    onVisibilityClick: ((Souvenir) -> Unit)?,
+    onDeleteClick: ((Souvenir) -> Unit)?,
 ) {
     val context = LocalContext.current
     Row(
@@ -286,7 +292,7 @@ private fun ViewerTopBar(
             size = 44.dp,
             iconSize = 18.dp,
         )
-        if (onReportClick != null) {
+        if (onReportClick != null || onVisibilityClick != null || onDeleteClick != null) {
             var menuOpen by remember { mutableStateOf(false) }
             Box {
                 HydraIconButton(
@@ -301,14 +307,36 @@ private fun ViewerTopBar(
                     onDismissRequest = { menuOpen = false },
                     containerColor = HydraColors.SurfaceHigh,
                 ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.core_ui_souvenir_report), color = HydraColors.Muted) },
-                        leadingIcon = { Icon(HydraIcons.Flag, contentDescription = null, tint = HydraColors.Body) },
-                        onClick = {
-                            menuOpen = false
-                            onReportClick(souvenir)
-                        },
-                    )
+                    if (onVisibilityClick != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.core_ui_souvenir_visibility), color = HydraColors.Muted) },
+                            leadingIcon = { Icon(HydraIcons.Lock, contentDescription = null, tint = HydraColors.Body) },
+                            onClick = {
+                                menuOpen = false
+                                onVisibilityClick(souvenir)
+                            },
+                        )
+                    }
+                    if (onDeleteClick != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.core_ui_souvenir_delete), color = HydraColors.ErrorText) },
+                            leadingIcon = { Icon(HydraIcons.Trash, contentDescription = null, tint = HydraColors.ErrorText) },
+                            onClick = {
+                                menuOpen = false
+                                onDeleteClick(souvenir)
+                            },
+                        )
+                    }
+                    if (onReportClick != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.core_ui_souvenir_report), color = HydraColors.Muted) },
+                            leadingIcon = { Icon(HydraIcons.Flag, contentDescription = null, tint = HydraColors.Body) },
+                            onClick = {
+                                menuOpen = false
+                                onReportClick(souvenir)
+                            },
+                        )
+                    }
                 }
             }
         }

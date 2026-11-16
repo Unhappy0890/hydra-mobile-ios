@@ -410,6 +410,15 @@ private fun GameDetailsList(
         if (details.howLongToBeat.isNotEmpty()) {
             item(key = "hltb") { HowLongToBeatSection(details.howLongToBeat) }
         }
+        details.protonDb?.let { rating ->
+            item(key = "protondb") { ProtonDbSection(rating, details.game.id.substringAfter(':')) }
+        }
+        details.controllerSupport?.let { support ->
+            item(key = "controller") { ControllerSupportSection(support) }
+        }
+        if (details.languages.isNotEmpty()) {
+            item(key = "languages") { LanguagesSection(details.languages) }
+        }
         if (details.achievementsTotal > 0) {
             item(key = "achievements") {
                 AchievementsSection(
@@ -1024,11 +1033,11 @@ private fun SimilarGamesSection(games: List<Game>, onGameClick: (String) -> Unit
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.semantics { heading() },
+        modifier = modifier.semantics { heading() },
     )
 }
 

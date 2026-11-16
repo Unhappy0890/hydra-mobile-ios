@@ -11,10 +11,12 @@ import gg.hydralauncher.mobile.core.model.FriendPage
 import gg.hydralauncher.mobile.core.model.FriendRequest
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.Presence
+import gg.hydralauncher.mobile.core.model.ProfileEditResult
 import gg.hydralauncher.mobile.core.model.ProfileLibraryPage
 import gg.hydralauncher.mobile.core.model.ProfileLibraryPlatform
 import gg.hydralauncher.mobile.core.model.ProfileLibrarySort
 import gg.hydralauncher.mobile.core.model.ProfileStats
+import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.Relation
 import gg.hydralauncher.mobile.core.model.ReportReason
 import gg.hydralauncher.mobile.core.model.SouvenirPage
@@ -24,9 +26,12 @@ import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.network.HydraApi
 import gg.hydralauncher.mobile.core.network.HydraJson
 import gg.hydralauncher.mobile.core.network.model.BadgeDto
+import gg.hydralauncher.mobile.core.network.model.ImageUploadRequestDto
 import gg.hydralauncher.mobile.core.network.model.MeDto
 import gg.hydralauncher.mobile.core.network.model.ReportRequestDto
+import gg.hydralauncher.mobile.core.network.model.SouvenirVisibilityRequestDto
 import gg.hydralauncher.mobile.core.network.model.SouvenirsResponseDto
+import gg.hydralauncher.mobile.core.network.model.UpdateProfileRequestDto
 import gg.hydralauncher.mobile.core.network.model.UserFriendDto
 import gg.hydralauncher.mobile.core.network.model.UserLibraryDto
 import gg.hydralauncher.mobile.core.network.model.UserProfileDto
@@ -46,6 +51,11 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import okhttp3.OkHttpClient
+import retrofit2.HttpException
 
 /**
  * Profiles from the Hydra API. Requests carry your session, so profiles shared with friends open
@@ -58,6 +68,7 @@ internal class NetworkProfileRepository @Inject constructor(
     private val friends: FriendsRepository,
     private val session: SessionRepository,
     private val offline: OfflineStore,
+    private val uploadClient: OkHttpClient,
 ) : ProfileRepository {
 
     /** The badge catalogue rarely changes, so it's fetched once per locale. */
@@ -246,6 +257,68 @@ internal class NetworkProfileRepository @Inject constructor(
     override suspend fun toggleSouvenirLike(ownerId: String, souvenirId: String): Boolean =
         attempt { api.likeSouvenir(ownerId, souvenirId) } != null
 
+    override suspend fun setSouvenirVisibility(souvenirId: String, visibility: ProfileVisibility): Boolean =
+        attempt { api.setSouvenirVisibility(souvenirId, SouvenirVisibilityRequestDto(visibility.apiValue)) } != null
+
+    override suspend fun deleteSouvenir(souvenirId: String): Boolean = attempt { api.deleteSouvenir(souvenirId) } != null
+
+    override suspend fun updateDisplayName(displayName: String): ProfileEditResult {
+        val name = displayName.trim()
+        if (name.length !in DISPLAY_NAME_LENGTH) return ProfileEditResult.Failed
+        attempt { api.updateProfile(UpdateProfileRequestDto(displayName = name)) } ?: return ProfileEditResult.Failed
+        account.update { it.copy(displayName = name) }
+        return ProfileEditResult.Saved
+    }
+
+    override suspend fun uploadProfileImage(bytes: ByteArray, mimeType: String): ProfileEditResult {
+        val extension = imageExtension(mimeType) ?: return ProfileEditResult.Unsupported
+        if (bytes.size > MAX_PROFILE_IMAGE_BYTES) return ProfileEditResult.TooLarge
+        val url = attemptResult {
+            val upload = api.profileImageUploadUrl(ImageUploadRequestDto(extension, bytes.size.toLong()))
+            uploadClient.putPresigned(upload.presignedUrl, bytes, "image/$extension")
+            api.updateProfile(UpdateProfileRequestDto(profileImageUrl = upload.profileImageUrl))
+            upload.profileImageUrl
+        }.getOrNull() ?: return ProfileEditResult.Failed
+        account.update { it.copy(profileImageUrl = url) }
+        account.refresh()
+        return ProfileEditResult.Saved
+    }
+
+    override suspend fun uploadBanner(bytes: ByteArray, mimeType: String): ProfileEditResult {
+        val extension = imageExtension(mimeType) ?: return ProfileEditResult.Unsupported
+        if (bytes.size > MAX_BANNER_BYTES) return ProfileEditResult.TooLarge
+        val result = attemptResult {
+            val upload = api.backgroundImageUploadUrl(ImageUploadRequestDto(extension, bytes.size.toLong()))
+            uploadClient.putPresigned(upload.presignedUrl, bytes, "image/$extension")
+            api.updateProfile(UpdateProfileRequestDto(backgroundImageUrl = upload.backgroundImageUrl))
+            upload.backgroundImageUrl
+        }
+        val url = result.getOrElse { error ->
+            return if (error.isSubscriptionError()) ProfileEditResult.NeedsCloud else ProfileEditResult.Failed
+        }
+        account.update { it.copy(backgroundImageUrl = url) }
+        return ProfileEditResult.Saved
+    }
+
+    override suspend fun removeBanner(): ProfileEditResult {
+        attempt { api.updateProfileFields(buildJsonObject { put("backgroundImageUrl", JsonNull) }) } ?: return ProfileEditResult.Failed
+        account.update { it.copy(backgroundImageUrl = null) }
+        return ProfileEditResult.Saved
+    }
+
+    private fun imageExtension(mimeType: String): String? = when (mimeType.lowercase()) {
+        "image/png" -> "png"
+        "image/jpeg", "image/jpg" -> "jpeg"
+        "image/webp" -> "webp"
+        "image/gif" -> "gif"
+        else -> null
+    }
+
+    private fun Throwable.isSubscriptionError(): Boolean {
+        val body = (this as? HttpException)?.let { runCatching { it.response()?.errorBody()?.string() }.getOrNull() }.orEmpty()
+        return "subscription/" in body
+    }
+
     override suspend fun reportUser(userId: String, reason: ReportReason, description: String): Boolean =
         attempt { api.reportUser(userId, ReportRequestDto(reason.apiValue, description.trim())) } != null
 
@@ -291,6 +364,9 @@ internal class NetworkProfileRepository @Inject constructor(
 
     private companion object {
         val Guest = UserSummary(id = "guest", displayName = "Guest", avatarUrl = null, isCloudSubscriber = false)
+        val DISPLAY_NAME_LENGTH = 3..50
+        const val MAX_PROFILE_IMAGE_BYTES = 10 * 1024 * 1024
+        const val MAX_BANNER_BYTES = 20 * 1024 * 1024
 
         val ProfileLibrarySort.apiValue: String
             get() = when (this) {

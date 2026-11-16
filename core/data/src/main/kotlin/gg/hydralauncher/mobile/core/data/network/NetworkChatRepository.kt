@@ -71,6 +71,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -126,6 +129,9 @@ internal class NetworkChatRepository @Inject constructor(
 ) : ChatRepository {
 
     private val realtime = RealtimeConnection(client, mintToken = { api.realtimeToken() })
+
+    private val notificationSignalFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    internal val notificationSignals: SharedFlow<Unit> = notificationSignalFlow.asSharedFlow()
     private val friendList = friends.friends.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     private val threads = ConcurrentHashMap<String, MutableStateFlow<ChatThread>>()
@@ -203,7 +209,12 @@ internal class NetworkChatRepository @Inject constructor(
     }
 
     private suspend fun stayConnected() = coroutineScope {
-        launch(start = CoroutineStart.UNDISPATCHED) { realtime.opens.collect { catchUpAll() } }
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            realtime.opens.collect {
+                notificationSignalFlow.tryEmit(Unit)
+                catchUpAll()
+            }
+        }
         launch(start = CoroutineStart.UNDISPATCHED) { realtime.events.collect { handle(it) } }
         realtime.run()
     }
@@ -556,6 +567,10 @@ internal class NetworkChatRepository @Inject constructor(
 
     /** One realtime event; internal so tests can feed the socket's frames in. */
     internal suspend fun handle(envelope: RealtimeEnvelopeDto) {
+        if (envelope.event == "notification") {
+            notificationSignalFlow.tryEmit(Unit)
+            return
+        }
         val me = myId() ?: return
         when (envelope.event) {
             "chatMessage" -> envelope.payload.decode(ChatMessageEventDto.serializer())?.let { onMessage(it, me) }

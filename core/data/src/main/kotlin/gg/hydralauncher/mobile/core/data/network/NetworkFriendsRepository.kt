@@ -69,18 +69,21 @@ internal class NetworkFriendsRepository @Inject constructor(
         }
     }
 
-    override suspend fun acceptRequest(requestId: String) {
-        if (!session.signedIn.value) return
+    override suspend fun acceptRequest(requestId: String): Boolean {
+        if (!session.signedIn.value) return false
         requestState.update { list -> list.filterNot { it.id == requestId } }
-        attempt { api.answerFriendRequest(requestId, AnswerFriendRequestDto(ACCEPTED)) }
+        val accepted = attempt { api.answerFriendRequest(requestId, AnswerFriendRequestDto(ACCEPTED)) } != null
         loadFriends()
         loadRequests()
+        return accepted
     }
 
-    override suspend fun refuseRequest(requestId: String) {
-        if (!session.signedIn.value) return
+    override suspend fun refuseRequest(requestId: String): Boolean {
+        if (!session.signedIn.value) return false
         requestState.update { list -> list.filterNot { it.id == requestId } }
-        if (attempt { api.answerFriendRequest(requestId, AnswerFriendRequestDto(REFUSED)) } == null) loadRequests()
+        val refused = attempt { api.answerFriendRequest(requestId, AnswerFriendRequestDto(REFUSED)) } != null
+        if (!refused) loadRequests()
+        return refused
     }
 
     override suspend fun cancelRequest(requestId: String) {

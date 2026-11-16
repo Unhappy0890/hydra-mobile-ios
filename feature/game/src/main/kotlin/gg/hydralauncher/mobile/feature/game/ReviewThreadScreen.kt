@@ -74,12 +74,14 @@ import gg.hydralauncher.mobile.core.model.ReviewReply
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
+import gg.hydralauncher.mobile.core.ui.LocalAppCoroutineScope
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.TranslatableBody
 import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.formatPlaytime
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun ReviewThreadScreen(
@@ -89,6 +91,7 @@ internal fun ReviewThreadScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbarHostState.current
+    val appScope = LocalAppCoroutineScope.current
     val resources = LocalResources.current
     val account = LocalAccountAccess.current
     val promptSignIn = rememberSignInSnackbar()
@@ -103,8 +106,15 @@ internal fun ReviewThreadScreen(
                 ReviewThreadEvent.ReplyFailed -> R.string.thread_reply_failed
                 ReviewThreadEvent.ReplyDeleted -> R.string.thread_reply_deleted
                 ReviewThreadEvent.DeleteFailed -> R.string.thread_delete_failed
+                ReviewThreadEvent.ReviewDeleted -> R.string.thread_review_deleted
+                ReviewThreadEvent.ReviewDeleteFailed -> R.string.thread_review_delete_failed
             }
-            snackbar.showSnackbar(resources.getString(message), duration = SnackbarDuration.Short)
+            if (event == ReviewThreadEvent.ReviewDeleted) {
+                onBack()
+                appScope.launch { snackbar.showSnackbar(resources.getString(message), duration = SnackbarDuration.Short) }
+            } else {
+                snackbar.showSnackbar(resources.getString(message), duration = SnackbarDuration.Short)
+            }
         }
     }
 
@@ -128,6 +138,7 @@ internal fun ReviewThreadScreen(
         onCancelReply = viewModel::cancelReply,
         onSubmitReply = viewModel::submitReply,
         onDeleteReply = { reply -> viewModel.deleteReply(reply.id) },
+        onDeleteReview = viewModel::deleteReview,
     )
 }
 
@@ -150,6 +161,7 @@ internal fun ReviewThreadContent(
     onCancelReply: () -> Unit,
     onSubmitReply: () -> Unit,
     onDeleteReply: (ReviewReply) -> Unit,
+    onDeleteReview: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -202,6 +214,7 @@ internal fun ReviewThreadContent(
                             onProfileClick = { onProfileClick(uiState.review.author) },
                             onVote = onVoteReview,
                             onReply = if (signedIn && uiState.canReply) ({ onReplyTo(null) }) else null,
+                            onDelete = if (uiState.review.isOwn) onDeleteReview else null,
                         )
                     }
                     item(key = "replies-header") {
@@ -264,7 +277,18 @@ private fun ThreadReview(
     onProfileClick: () -> Unit,
     onVote: (Vote) -> Unit,
     onReply: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
 ) {
+    var confirmDelete by rememberSaveable(review.id) { mutableStateOf(false) }
+    if (confirmDelete && onDelete != null) {
+        DeleteReviewDialog(
+            onConfirm = {
+                confirmDelete = false
+                onDelete()
+            },
+            onDismiss = { confirmDelete = false },
+        )
+    }
     Column {
         Row(
             modifier = Modifier.clickable(role = Role.Button, onClick = onProfileClick),
@@ -296,6 +320,17 @@ private fun ThreadReview(
                         color = HydraColors.Secondary,
                     )
                 }
+            }
+            if (onDelete != null) {
+                HydraIconButton(
+                    icon = HydraIcons.Trash,
+                    contentDescription = stringResource(R.string.thread_delete_review),
+                    onClick = { confirmDelete = true },
+                    style = HydraIconButtonStyle.Plain,
+                    size = 40.dp,
+                    iconSize = 18.dp,
+                    tint = HydraColors.Secondary,
+                )
             }
         }
         TranslatableBody(
@@ -672,6 +707,30 @@ private fun ReplyBar(
             }
         }
     }
+}
+
+@Composable
+private fun DeleteReviewDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.thread_delete_review_title)) },
+        text = { Text(stringResource(R.string.thread_delete_review_text), style = MaterialTheme.typography.bodyMedium) },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                colors = ButtonDefaults.textButtonColors(contentColor = HydraColors.ErrorText),
+            ) { Text(stringResource(R.string.thread_delete), style = MaterialTheme.typography.labelLarge) }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(contentColor = HydraColors.Muted),
+            ) { Text(stringResource(R.string.thread_cancel), style = MaterialTheme.typography.labelLarge) }
+        },
+        containerColor = HydraColors.SurfaceHigh,
+        titleContentColor = HydraColors.Muted,
+        textContentColor = HydraColors.Body,
+    )
 }
 
 @Composable

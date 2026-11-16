@@ -20,6 +20,7 @@ import gg.hydralauncher.mobile.core.data.network.NetworkChatRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkFriendsRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkLibraryRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkProfileRepository
+import gg.hydralauncher.mobile.core.data.network.NetworkNotificationsRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkSettingsRepository
 import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
 import gg.hydralauncher.mobile.core.data.repository.ChatRepository
@@ -31,6 +32,7 @@ import gg.hydralauncher.mobile.core.data.repository.OnboardingRepository
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.data.repository.SearchHistoryRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
+import gg.hydralauncher.mobile.core.data.repository.NotificationsRepository
 import gg.hydralauncher.mobile.core.data.repository.SettingsRepository
 import gg.hydralauncher.mobile.core.network.auth.AuthTokenSource
 
@@ -51,6 +53,7 @@ internal abstract class DataModule {
     @Binds abstract fun searchHistory(impl: PreferencesSearchHistoryRepository): SearchHistoryRepository
     @Binds abstract fun librarySearchHistory(impl: PreferencesLibrarySearchHistoryRepository): LibrarySearchHistoryRepository
     @Binds abstract fun settings(impl: NetworkSettingsRepository): SettingsRepository
+    @Binds abstract fun notifications(impl: NetworkNotificationsRepository): NotificationsRepository
     @Binds abstract fun session(impl: SessionManager): SessionRepository
     @Binds abstract fun authTokens(impl: SessionManager): AuthTokenSource
     @Binds abstract fun sessionStore(impl: EncryptedSessionStore): SessionStore

@@ -51,6 +51,7 @@ data class LibraryGame(
     val isFavorite: Boolean,
     val collectionIds: Set<String>,
     val isPinned: Boolean = false,
+    val isHiddenFromOthers: Boolean = false,
     /** LaunchBox console name for classics, e.g. "Sony Playstation 2"; null for PC games. */
     val platform: String? = null,
     /** Imported from the Steam library linked to the profile. */
@@ -179,18 +180,40 @@ enum class CatalogueFilter {
 data class CatalogueFilterOption(val value: String, val label: String)
 
 /** The values picked in each filter, as [CatalogueFilterOption.value]s. */
-data class CatalogueFilters(private val picked: Map<CatalogueFilter, Set<String>> = emptyMap()) {
+data class CatalogueFilters(
+    private val picked: Map<CatalogueFilter, Set<String>> = emptyMap(),
+    val releaseYears: IntRange? = null,
+    val sort: CatalogueSort = CatalogueSort.Popularity,
+) {
     operator fun get(filter: CatalogueFilter): Set<String> = picked[filter].orEmpty()
 
-    val count: Int get() = picked.values.sumOf { it.size }
+    val count: Int get() = picked.values.sumOf { it.size } + if (releaseYears != null) 1 else 0
 
-    val isEmpty: Boolean get() = count == 0
+    val isEmpty: Boolean get() = count == 0 && sort == CatalogueSort.Popularity
 
     fun with(filter: CatalogueFilter, values: Set<String>): CatalogueFilters =
-        CatalogueFilters(if (values.isEmpty()) picked - filter else picked + (filter to values))
+        copy(picked = if (values.isEmpty()) picked - filter else picked + (filter to values))
 
     fun toggle(filter: CatalogueFilter, value: String): CatalogueFilters =
         with(filter, if (value in get(filter)) get(filter) - value else get(filter) + value)
+
+    fun withReleaseYears(years: IntRange?): CatalogueFilters = copy(releaseYears = years)
+
+    fun withSort(sort: CatalogueSort): CatalogueFilters = copy(sort = sort)
+
+    companion object {
+        const val MIN_RELEASE_YEAR = 1970
+    }
+}
+
+enum class CatalogueSort(val apiValue: String, val ascending: Boolean) {
+    Popularity("popularity", false),
+    Newest("releaseDate", false),
+    Oldest("releaseDate", true),
+    TitleAscending("alphabetical", true),
+    TitleDescending("alphabetical", false),
+    HighestRated("hydraScore", false),
+    LowestRated("hydraScore", true),
 }
 
 /** One page of catalogue search results, and how many games match in all. */

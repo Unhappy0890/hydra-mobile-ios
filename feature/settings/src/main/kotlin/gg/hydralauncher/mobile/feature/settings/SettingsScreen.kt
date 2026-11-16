@@ -1,6 +1,12 @@
 package gg.hydralauncher.mobile.feature.settings
 
 import androidx.compose.foundation.BorderStroke
+import gg.hydralauncher.mobile.core.model.CommentsPolicy
+import gg.hydralauncher.mobile.core.designsystem.component.HydraSwitch
+import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -76,30 +82,58 @@ private const val HYDRA_URL = "https://hydralauncher.gg"
 @Composable
 internal fun SettingsScreen(
     onMyProfileClick: (me: UserSummary) -> Unit,
+    onBlockedUsersClick: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbar = LocalSnackbarHostState.current
+    val resources = LocalResources.current
+    LaunchedEffect(viewModel) {
+        viewModel.saved.collect { saved ->
+            snackbar.showSnackbar(resources.getString(if (saved) R.string.settings_saved else R.string.settings_save_failed))
+        }
+    }
     SettingsContent(
         uiState = uiState,
         onMyProfileClick = onMyProfileClick,
         onProfileVisibility = viewModel::setProfileVisibility,
+        onPrivacyChange = { change ->
+            when (change) {
+                is PrivacyChange.Souvenirs -> viewModel.setSouvenirsVisibility(change.visibility)
+                is PrivacyChange.Screenshots -> viewModel.setScreenshotsVisibility(change.visibility)
+                is PrivacyChange.Comments -> viewModel.setScreenshotCommentsPolicy(change.policy)
+                is PrivacyChange.CloudGifts -> viewModel.setAllowCloudGifts(change.allow)
+            }
+        },
+        onBlockedUsersClick = onBlockedUsersClick,
         onSignIn = viewModel::signIn,
         onSignOut = viewModel::signOut,
     )
 }
+
+internal sealed interface PrivacyChange {
+    data class Souvenirs(val visibility: ProfileVisibility) : PrivacyChange
+    data class Screenshots(val visibility: ProfileVisibility) : PrivacyChange
+    data class Comments(val policy: CommentsPolicy) : PrivacyChange
+    data class CloudGifts(val allow: Boolean) : PrivacyChange
+}
+
+private enum class PrivacyDialog { Profile, Souvenirs, Screenshots, Comments }
 
 @Composable
 internal fun SettingsContent(
     uiState: SettingsUiState,
     onMyProfileClick: (me: UserSummary) -> Unit,
     onProfileVisibility: (ProfileVisibility) -> Unit,
+    onPrivacyChange: (PrivacyChange) -> Unit,
+    onBlockedUsersClick: () -> Unit,
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
-    var showVisibilityDialog by rememberSaveable { mutableStateOf(false) }
+    var openDialog by rememberSaveable { mutableStateOf<PrivacyDialog?>(null) }
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
 
     val visibilitySaved = stringResource(R.string.settings_visibility_saved)
@@ -146,7 +180,46 @@ internal fun SettingsContent(
                                         icon = HydraIcons.Lock,
                                         title = stringResource(R.string.settings_profile_visibility),
                                         subtitle = settings.profileVisibility.label,
-                                        onClick = { showVisibilityDialog = true },
+                                        onClick = { openDialog = PrivacyDialog.Profile },
+                                    )
+                                    HydraDivider()
+                                    SettingsRow(
+                                        icon = HydraIcons.Trophy,
+                                        title = stringResource(R.string.settings_souvenirs_visibility),
+                                        subtitle = settings.souvenirsVisibility.label,
+                                        onClick = { openDialog = PrivacyDialog.Souvenirs },
+                                    )
+                                    settings.screenshotsVisibility?.let { visibility ->
+                                        HydraDivider()
+                                        SettingsRow(
+                                            icon = HydraIcons.Image,
+                                            title = stringResource(R.string.settings_screenshots_visibility),
+                                            subtitle = visibility.label,
+                                            onClick = { openDialog = PrivacyDialog.Screenshots },
+                                        )
+                                    }
+                                    settings.screenshotCommentsPolicy?.let { policy ->
+                                        HydraDivider()
+                                        SettingsRow(
+                                            icon = HydraIcons.Message,
+                                            title = stringResource(R.string.settings_screenshot_comments),
+                                            subtitle = stringResource(policy.labelRes),
+                                            onClick = { openDialog = PrivacyDialog.Comments },
+                                        )
+                                    }
+                                    HydraDivider()
+                                    SettingsSwitchRow(
+                                        icon = HydraIcons.HydraLogo,
+                                        title = stringResource(R.string.settings_allow_cloud_gifts),
+                                        subtitle = stringResource(R.string.settings_allow_cloud_gifts_subtitle),
+                                        checked = settings.allowCloudGifts,
+                                        onCheckedChange = { onPrivacyChange(PrivacyChange.CloudGifts(it)) },
+                                    )
+                                    HydraDivider()
+                                    SettingsRow(
+                                        icon = HydraIcons.Ban,
+                                        title = stringResource(R.string.settings_blocked_users),
+                                        onClick = onBlockedUsersClick,
                                     )
                                 }
                             }
@@ -202,16 +275,53 @@ internal fun SettingsContent(
                         }
                     }
 
-                    if (showVisibilityDialog && uiState.signedIn) {
-                        VisibilityDialog(
-                            current = settings.profileVisibility,
-                            onSelect = {
-                                onProfileVisibility(it)
-                                showVisibilityDialog = false
-                                toast(visibilitySaved)
-                            },
-                            onDismiss = { showVisibilityDialog = false },
-                        )
+                    if (uiState.signedIn) {
+                        val dismiss = { openDialog = null }
+                        val visibilityOptions = ProfileVisibility.entries.map { it to it.label }
+                        when (openDialog) {
+                            PrivacyDialog.Profile -> ChoiceDialog(
+                                title = stringResource(R.string.settings_profile_visibility),
+                                options = visibilityOptions,
+                                current = settings.profileVisibility,
+                                onSelect = {
+                                    onProfileVisibility(it)
+                                    dismiss()
+                                    toast(visibilitySaved)
+                                },
+                                onDismiss = dismiss,
+                            )
+                            PrivacyDialog.Souvenirs -> ChoiceDialog(
+                                title = stringResource(R.string.settings_souvenirs_visibility),
+                                options = visibilityOptions,
+                                current = settings.souvenirsVisibility,
+                                onSelect = {
+                                    onPrivacyChange(PrivacyChange.Souvenirs(it))
+                                    dismiss()
+                                },
+                                onDismiss = dismiss,
+                            )
+                            PrivacyDialog.Screenshots -> ChoiceDialog(
+                                title = stringResource(R.string.settings_screenshots_visibility),
+                                options = visibilityOptions,
+                                current = settings.screenshotsVisibility ?: ProfileVisibility.Public,
+                                onSelect = {
+                                    onPrivacyChange(PrivacyChange.Screenshots(it))
+                                    dismiss()
+                                },
+                                onDismiss = dismiss,
+                            )
+                            PrivacyDialog.Comments -> ChoiceDialog(
+                                title = stringResource(R.string.settings_screenshot_comments),
+                                options = CommentsPolicy.entries.map { it to stringResource(it.labelRes) },
+                                current = settings.screenshotCommentsPolicy ?: CommentsPolicy.Everyone,
+                                onSelect = {
+                                    onPrivacyChange(PrivacyChange.Comments(it))
+                                    dismiss()
+                                },
+                                onDismiss = dismiss,
+                            )
+                            null -> Unit
+                        }
                     }
                 }
             }
@@ -374,19 +484,54 @@ private fun SettingsRow(
 }
 
 @Composable
-private fun VisibilityDialog(
-    current: ProfileVisibility,
-    onSelect: (ProfileVisibility) -> Unit,
+private fun SettingsSwitchRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+        }
+        HydraSwitch(checked = checked, onCheckedChange = null)
+    }
+}
+
+private val CommentsPolicy.labelRes: Int
+    get() = when (this) {
+        CommentsPolicy.Everyone -> R.string.settings_comments_everyone
+        CommentsPolicy.Friends -> R.string.settings_comments_friends
+        CommentsPolicy.Nobody -> R.string.settings_comments_nobody
+    }
+
+@Composable
+private fun <T> ChoiceDialog(
+    title: String,
+    options: List<Pair<T, String>>,
+    current: T,
+    onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = HydraColors.SurfaceHigh,
         titleContentColor = HydraColors.Muted,
-        title = { Text(stringResource(R.string.settings_profile_visibility)) },
+        title = { Text(title) },
         text = {
             Column {
-                ProfileVisibility.entries.forEach { option ->
+                options.forEach { (option, label) ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -399,7 +544,7 @@ private fun VisibilityDialog(
                             onClick = null,
                             colors = RadioButtonDefaults.colors(selectedColor = HydraColors.Muted, unselectedColor = HydraColors.Secondary),
                         )
-                        Text(option.label, style = MaterialTheme.typography.bodyLarge, color = HydraColors.Muted, modifier = Modifier.padding(start = 12.dp))
+                        Text(label, style = MaterialTheme.typography.bodyLarge, color = HydraColors.Muted, modifier = Modifier.padding(start = 12.dp))
                     }
                 }
             }

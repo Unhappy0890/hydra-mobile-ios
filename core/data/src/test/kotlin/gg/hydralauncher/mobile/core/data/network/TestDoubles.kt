@@ -43,6 +43,10 @@ internal class EmptyLibrary : LibraryRepository {
     override suspend fun deleteCollection(collectionId: String) = false
     override suspend fun setCollections(gameId: String, collectionIds: Set<String>) = false
     override suspend fun setPinned(gameId: String, pinned: Boolean) = false
+    override suspend fun setHiddenFromOthers(gameId: String, hidden: Boolean) = false
+    override suspend fun moveToHiddenGames(gameId: String) = false
+    override suspend fun hiddenGames(): List<LibraryGame> = emptyList()
+    override suspend fun restoreFromHiddenGames(game: LibraryGame) = false
     override suspend fun updatePlaytime(gameId: String, hydraMinutes: Int) = false
     override suspend fun resetPlaytime(gameId: String) = false
     override suspend fun resetAchievements(gameId: String) = false
@@ -59,8 +63,8 @@ internal class FixedFriends(
 ) : FriendsRepository {
     override val friends: StateFlow<List<Friend>> = MutableStateFlow(friends)
     override val requests: StateFlow<List<FriendRequest>> = MutableStateFlow(requests)
-    override suspend fun acceptRequest(requestId: String) = Unit
-    override suspend fun refuseRequest(requestId: String) = Unit
+    override suspend fun acceptRequest(requestId: String) = false
+    override suspend fun refuseRequest(requestId: String) = false
     override suspend fun cancelRequest(requestId: String) = Unit
     override suspend fun findByFriendCode(code: String): UserSummary? = null
     override suspend fun sendRequest(userId: String) = Unit

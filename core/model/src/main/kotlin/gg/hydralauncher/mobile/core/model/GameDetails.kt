@@ -13,6 +13,24 @@ data class GameDetails(
     val reviewSummary: ReviewSummary,
     val reviews: List<Review>,
     val similar: List<Game> = emptyList(),
+    val controllerSupport: ControllerSupport? = null,
+    val languages: List<GameLanguage> = emptyList(),
+    val protonDb: ProtonDbRating? = null,
+)
+
+enum class ControllerSupport { Full, Partial }
+
+data class GameLanguage(val name: String, val fullAudio: Boolean)
+
+enum class ProtonTier { Borked, Bronze, Silver, Gold, Platinum }
+
+enum class DeckCompatibility { Verified, Playable, Unsupported, Unknown }
+
+data class ProtonDbRating(
+    val tier: ProtonTier?,
+    val scorePercent: Int?,
+    val reports: Int?,
+    val deck: DeckCompatibility,
 )
 
 data class GameMedia(

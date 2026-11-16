@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,9 +48,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraTheme
 import gg.hydralauncher.mobile.core.ui.AccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
+import gg.hydralauncher.mobile.core.ui.LocalAppCoroutineScope
 import gg.hydralauncher.mobile.core.ui.LocalSharedTransitionScope
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
@@ -63,12 +66,19 @@ import gg.hydralauncher.mobile.feature.game.navigation.navigateToReviewThread
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToReviews
 import gg.hydralauncher.mobile.feature.home.navigation.HomeTab
 import gg.hydralauncher.mobile.feature.library.navigation.LibraryTab
+import gg.hydralauncher.mobile.feature.library.navigation.hiddenGamesScreen
+import gg.hydralauncher.mobile.feature.library.navigation.navigateToHiddenGames
+import gg.hydralauncher.mobile.feature.notifications.navigation.navigateToNotifications
+import gg.hydralauncher.mobile.feature.notifications.navigation.notificationsScreen
 import gg.hydralauncher.mobile.feature.onboarding.OnboardingRoute
+import gg.hydralauncher.mobile.feature.profile.navigation.ProfileRoute
 import gg.hydralauncher.mobile.feature.profile.navigation.navigateToProfile
 import gg.hydralauncher.mobile.feature.profile.navigation.profileScreen
 import gg.hydralauncher.mobile.feature.search.navigation.navigateToSearch
 import gg.hydralauncher.mobile.feature.search.navigation.searchScreen
 import gg.hydralauncher.mobile.feature.settings.navigation.SettingsTab
+import gg.hydralauncher.mobile.feature.settings.navigation.blockedUsersScreen
+import gg.hydralauncher.mobile.feature.settings.navigation.navigateToBlockedUsers
 
 @Composable
 fun HydraApp(viewModel: HydraAppViewModel = hiltViewModel()) {
@@ -94,7 +104,9 @@ fun HydraApp(viewModel: HydraAppViewModel = hiltViewModel()) {
 private fun HydraMainContent(viewModel: HydraAppViewModel) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
+    val appScope = rememberCoroutineScope()
     val friendsBadge by viewModel.friendsBadge.collectAsStateWithLifecycle()
+    val notificationsBadge by viewModel.notificationsBadge.collectAsStateWithLifecycle()
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
     val offline by viewModel.offline.collectAsStateWithLifecycle()
     val account = remember(signedIn) { AccountAccess(signedIn, viewModel::signIn) }
@@ -149,6 +161,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
         SharedTransitionLayout {
             CompositionLocalProvider(
                 LocalSnackbarHostState provides snackbarHostState,
+                LocalAppCoroutineScope provides appScope,
                 LocalAccountAccess provides account,
                 LocalSharedTransitionScope provides this,
             ) {
@@ -184,10 +197,13 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                             onMyProfileClick = navController::navigateToProfile,
                                             onSeeLibraryClick = { currentTab = TopLevelDestination.Library },
                                             onSeeFriendsClick = { currentTab = TopLevelDestination.Friends },
+                                            notificationsBadge = notificationsBadge,
+                                            onNotificationsClick = navController::navigateToNotifications,
                                         )
                                         TopLevelDestination.Library -> LibraryTab(
                                             onGameClick = navController::navigateToGame,
                                             onMyProfileClick = navController::navigateToProfile,
+                                            onHiddenGamesClick = navController::navigateToHiddenGames,
                                         )
                                         TopLevelDestination.Friends -> FriendsTab(
                                             onProfileClick = navController::navigateToProfile,
@@ -197,6 +213,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                         )
                                         TopLevelDestination.Settings -> SettingsTab(
                                             onMyProfileClick = navController::navigateToProfile,
+                                            onBlockedUsersClick = navController::navigateToBlockedUsers,
                                         )
                                     }
                                 }
@@ -227,6 +244,21 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onMessageClick = navController::navigateToConversation,
                         )
                         conversationScreen(
+                            onBack = navController::popBackStack,
+                            onProfileClick = navController::navigateToProfile,
+                        )
+                        notificationsScreen(
+                            onBack = navController::popBackStack,
+                            onProfileClick = navController::navigateToProfile,
+                            onMyProfileClick = { navController.navigate(ProfileRoute(ProfileRepository.SELF)) },
+                            onGameClick = navController::navigateToGame,
+                            onReviewClick = navController::navigateToReviewThread,
+                        )
+                        hiddenGamesScreen(
+                            onBack = navController::popBackStack,
+                            onGameClick = navController::navigateToGame,
+                        )
+                        blockedUsersScreen(
                             onBack = navController::popBackStack,
                             onProfileClick = navController::navigateToProfile,
                         )
