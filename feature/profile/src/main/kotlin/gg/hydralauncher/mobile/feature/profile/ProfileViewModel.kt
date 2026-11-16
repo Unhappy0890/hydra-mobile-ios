@@ -240,7 +240,7 @@ class ProfileViewModel @Inject constructor(
                     state.copy(loading = false, failed = true)
                 } else {
                     state.copy(
-                        pinned = page.pinned,
+                        pinned = if (skip == 0) page.pinned else state.pinned,
                         games = if (skip == 0) page.games else (state.games + page.games).distinctBy { it.game.id },
                         total = page.total ?: state.total,
                         loading = false,
