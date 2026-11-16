@@ -69,8 +69,7 @@ class ReviewsViewModel @Inject constructor(
         feed,
         composer.draft,
         catalogueRepository.reviewUpdates,
-        catalogueRepository.deletedReviews,
-    ) { details, feed, draft, updated, removed ->
+    ) { details, feed, draft, updated ->
         when (details) {
             LoadState.Loading -> ReviewsUiState.Loading
             is LoadState.Error -> if (details.isNotFound) ReviewsUiState.NotFound else ReviewsUiState.Error
@@ -81,15 +80,7 @@ class ReviewsViewModel @Inject constructor(
                     // The stats count lags behind new reviews; the feed's total is live.
                     summary = feed.totalCount?.let { summary.copy(count = maxOf(summary.count, it)) } ?: summary,
                     // Votes and replies from a thread show here too.
-                    feed = if (updated.isEmpty() && removed.isEmpty()) {
-                        feed
-                    } else {
-                        val gone = feed.reviews.count { it.id in removed }
-                        feed.copy(
-                            reviews = feed.reviews.filterNot { it.id in removed }.map { updated[it.id] ?: it },
-                            totalCount = feed.totalCount?.minus(gone)?.coerceAtLeast(0),
-                        )
-                    },
+                    feed = if (updated.isEmpty()) feed else feed.copy(reviews = feed.reviews.map { updated[it.id] ?: it }),
                     draft = draft,
                 )
             }
@@ -97,6 +88,22 @@ class ReviewsViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReviewsUiState.Loading)
 
     init {
+        viewModelScope.launch {
+            catalogueRepository.deletedReviews.collect { removed ->
+                feed.update { current ->
+                    val gone = current.reviews.count { it.id in removed }
+                    if (gone == 0) {
+                        current
+                    } else {
+                        current.copy(
+                            reviews = current.reviews.filterNot { it.id in removed },
+                            totalCount = current.totalCount?.minus(gone)?.coerceAtLeast(0),
+                            nextSkip = current.nextSkip?.minus(gone)?.coerceAtLeast(0),
+                        )
+                    }
+                }
+            }
+        }
         loadNextPage()
     }
 

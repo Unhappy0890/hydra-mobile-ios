@@ -296,10 +296,16 @@ internal class NetworkCatalogueRepository @Inject constructor(
         val (shop, objectId) = split(gameId)
         val summary = detailsCache[gameId]?.game?.let { GameSummary(it.id, it.title, it.coverUrl) }
         val me = account.current()?.id
-        val page = api.reviews(shop, objectId, ReviewSort.MostVoted.apiValue, take = MAX_PAGE_SIZE)
-        val found = page.reviews.firstOrNull { it.id == reviewId && !it.isBlocked }
-            ?: throw NotFoundException("Unknown review $reviewId")
-        return found.toModel(summary, me).also { remember(listOf(it)) }
+        var skip = 0
+        repeat(MAX_REVIEW_LOOKUP_PAGES) {
+            val page = api.reviews(shop, objectId, ReviewSort.Oldest.apiValue, take = MAX_PAGE_SIZE, skip = skip)
+            page.reviews.firstOrNull { it.id == reviewId && !it.isBlocked }?.let { found ->
+                return found.toModel(summary, me).also { remember(listOf(it)) }
+            }
+            skip += page.reviews.size
+            if (page.reviews.isEmpty() || skip >= page.totalCount) throw NotFoundException("Unknown review $reviewId")
+        }
+        throw NotFoundException("Unknown review $reviewId")
     }
 
     override fun rememberReviews(reviews: List<Review>) = remember(reviews)
@@ -546,6 +552,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
 /** The API's page size limits for search, reviews and replies. */
 private const val MIN_PAGE_SIZE = 5
 private const val MAX_PAGE_SIZE = 100
+private const val MAX_REVIEW_LOOKUP_PAGES = 20
 
 private val GAMES = ListSerializer(ShopAssetsDto.serializer())
 private val UNLOCKS = ListSerializer(UnlockedAchievementDto.serializer())

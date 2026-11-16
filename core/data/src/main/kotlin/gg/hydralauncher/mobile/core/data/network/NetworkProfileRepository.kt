@@ -12,6 +12,7 @@ import gg.hydralauncher.mobile.core.model.FriendRequest
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.ProfileEditResult
+import gg.hydralauncher.mobile.core.model.ProfileImageLimits
 import gg.hydralauncher.mobile.core.model.ProfileLibraryPage
 import gg.hydralauncher.mobile.core.model.ProfileLibraryPlatform
 import gg.hydralauncher.mobile.core.model.ProfileLibrarySort
@@ -272,7 +273,7 @@ internal class NetworkProfileRepository @Inject constructor(
 
     override suspend fun uploadProfileImage(bytes: ByteArray, mimeType: String): ProfileEditResult {
         val extension = imageExtension(mimeType) ?: return ProfileEditResult.Unsupported
-        if (bytes.size > MAX_PROFILE_IMAGE_BYTES) return ProfileEditResult.TooLarge
+        if (bytes.size > ProfileImageLimits.AVATAR_BYTES) return ProfileEditResult.TooLarge
         val url = attemptResult {
             val upload = api.profileImageUploadUrl(ImageUploadRequestDto(extension, bytes.size.toLong()))
             uploadClient.putPresigned(upload.presignedUrl, bytes, "image/$extension")
@@ -286,7 +287,7 @@ internal class NetworkProfileRepository @Inject constructor(
 
     override suspend fun uploadBanner(bytes: ByteArray, mimeType: String): ProfileEditResult {
         val extension = imageExtension(mimeType) ?: return ProfileEditResult.Unsupported
-        if (bytes.size > MAX_BANNER_BYTES) return ProfileEditResult.TooLarge
+        if (bytes.size > ProfileImageLimits.BANNER_BYTES) return ProfileEditResult.TooLarge
         val result = attemptResult {
             val upload = api.backgroundImageUploadUrl(ImageUploadRequestDto(extension, bytes.size.toLong()))
             uploadClient.putPresigned(upload.presignedUrl, bytes, "image/$extension")
@@ -365,8 +366,6 @@ internal class NetworkProfileRepository @Inject constructor(
     private companion object {
         val Guest = UserSummary(id = "guest", displayName = "Guest", avatarUrl = null, isCloudSubscriber = false)
         val DISPLAY_NAME_LENGTH = 3..50
-        const val MAX_PROFILE_IMAGE_BYTES = 10 * 1024 * 1024
-        const val MAX_BANNER_BYTES = 20 * 1024 * 1024
 
         val ProfileLibrarySort.apiValue: String
             get() = when (this) {

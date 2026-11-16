@@ -117,6 +117,7 @@ enum class ProfileEvent {
     BannerNeedsCloud,
     ImageTooLarge,
     ImageUnsupported,
+    ImageUnreadable,
 }
 
 @HiltViewModel
@@ -305,6 +306,10 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun setSouvenirVisibility(souvenir: Souvenir, visibility: ProfileVisibility) {
+        if (!networkMonitor.isOnline.value) {
+            eventChannel.trySend(ProfileEvent.Offline)
+            return
+        }
         val before = _souvenirs.value.souvenirs.firstOrNull { it.id == souvenir.id } ?: souvenir
         replaceSouvenir(before.copy(visibility = visibility))
         act(null) {
@@ -323,6 +328,7 @@ class ProfileViewModel @Inject constructor(
                 state.copy(
                     souvenirs = state.souvenirs.filterNot { it.id == souvenir.id },
                     total = (state.total - 1).coerceAtLeast(0),
+                    nextSkip = state.nextSkip?.minus(1)?.coerceAtLeast(0),
                 )
             }
             eventChannel.send(ProfileEvent.SouvenirDeleted)
@@ -345,9 +351,14 @@ class ProfileViewModel @Inject constructor(
 
     fun removeBanner() = saveProfile { profileRepository.removeBanner() }
 
+    fun reportPickFailure(result: ProfileEditResult) {
+        eventChannel.trySend(if (result == ProfileEditResult.TooLarge) ProfileEvent.ImageTooLarge else ProfileEvent.ImageUnreadable)
+    }
+
     private fun saveProfile(change: suspend () -> ProfileEditResult) {
         if (_profileSaving.value) return
         act(null) {
+            if (_profileSaving.value) return@act
             _profileSaving.value = true
             val result = try {
                 change()
@@ -361,6 +372,7 @@ class ProfileViewModel @Inject constructor(
                     ProfileEditResult.NeedsCloud -> ProfileEvent.BannerNeedsCloud
                     ProfileEditResult.TooLarge -> ProfileEvent.ImageTooLarge
                     ProfileEditResult.Unsupported -> ProfileEvent.ImageUnsupported
+                    ProfileEditResult.Unreadable -> ProfileEvent.ImageUnreadable
                 },
             )
             if (result == ProfileEditResult.Saved) retry()

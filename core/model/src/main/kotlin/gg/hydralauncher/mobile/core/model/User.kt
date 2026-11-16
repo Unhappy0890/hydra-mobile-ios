@@ -171,4 +171,9 @@ data class UserSettings(
 
 data class BlockedUser(val user: UserSummary, val blockedAt: Long)
 
-enum class ProfileEditResult { Saved, Failed, NeedsCloud, TooLarge, Unsupported }
+enum class ProfileEditResult { Saved, Failed, NeedsCloud, TooLarge, Unsupported, Unreadable }
+
+object ProfileImageLimits {
+    const val AVATAR_BYTES = 10 * 1024 * 1024
+    const val BANNER_BYTES = 20 * 1024 * 1024
+}

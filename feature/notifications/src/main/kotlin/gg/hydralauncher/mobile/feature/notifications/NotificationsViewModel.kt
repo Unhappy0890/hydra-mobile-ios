@@ -118,7 +118,11 @@ class NotificationsViewModel @Inject constructor(
     fun delete(notification: HydraNotification) {
         val before = state.value
         state.update {
-            it.copy(notifications = it.notifications.filterNot { n -> n.id == notification.id }, total = (it.total - 1).coerceAtLeast(0))
+            it.copy(
+                notifications = it.notifications.filterNot { n -> n.id == notification.id },
+                total = (it.total - 1).coerceAtLeast(0),
+                nextSkip = it.nextSkip?.minus(1)?.coerceAtLeast(0),
+            )
         }
         viewModelScope.launch {
             if (!notificationsRepository.delete(notification.id, wasUnread = !notification.isRead)) {
@@ -129,7 +133,8 @@ class NotificationsViewModel @Inject constructor(
     }
 
     fun clearAll() {
-        val before = state.value
+        pageJob?.cancel()
+        val before = state.value.copy(loading = false)
         state.update { it.copy(notifications = emptyList(), total = 0, nextSkip = null) }
         viewModelScope.launch {
             if (notificationsRepository.clearAll()) {

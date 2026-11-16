@@ -38,11 +38,27 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.SheetActionItem
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.model.ProfileEditResult
+import gg.hydralauncher.mobile.core.model.ProfileImageLimits
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val DisplayNameLength = 3..50
+
+private fun InputStream.readAtMost(limit: Int): ByteArray {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    while (out.size() <= limit) {
+        val count = read(buffer)
+        if (count < 0) break
+        out.write(buffer, 0, count)
+    }
+    return out.toByteArray()
+}
 
 enum class ProfileImageTarget { Avatar, Banner }
 
@@ -55,6 +71,7 @@ internal fun EditProfileSheet(
     saving: Boolean,
     onSaveName: (String) -> Unit,
     onPickImage: (ProfileImageTarget, bytes: ByteArray, mimeType: String) -> Unit,
+    onPickFailed: (ProfileEditResult) -> Unit,
     onRemoveBanner: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -67,9 +84,23 @@ internal fun EditProfileSheet(
         val picked = target
         scope.launch {
             val resolver = context.contentResolver
-            val mimeType = resolver.getType(uri) ?: return@launch
-            val bytes = withContext(Dispatchers.IO) { resolver.openInputStream(uri)?.use { it.readBytes() } } ?: return@launch
-            onPickImage(picked, bytes, mimeType)
+            val limit = when (picked) {
+                ProfileImageTarget.Avatar -> ProfileImageLimits.AVATAR_BYTES
+                ProfileImageTarget.Banner -> ProfileImageLimits.BANNER_BYTES
+            }
+            val read = try {
+                withContext(Dispatchers.IO) { resolver.openInputStream(uri)?.use { it.readAtMost(limit) } }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                null
+            }
+            val mimeType = resolver.getType(uri)
+            when {
+                read == null || mimeType == null -> onPickFailed(ProfileEditResult.Unreadable)
+                read.size > limit -> onPickFailed(ProfileEditResult.TooLarge)
+                else -> onPickImage(picked, read, mimeType)
+            }
         }
     }
     val trimmed = name.trim()

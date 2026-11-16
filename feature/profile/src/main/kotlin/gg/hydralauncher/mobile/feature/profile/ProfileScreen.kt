@@ -248,6 +248,7 @@ internal fun ProfileScreen(
                 ProfileEvent.BannerNeedsCloud -> R.string.profile_banner_needs_cloud
                 ProfileEvent.ImageTooLarge -> R.string.profile_image_too_large
                 ProfileEvent.ImageUnsupported -> R.string.profile_image_unsupported
+                ProfileEvent.ImageUnreadable -> R.string.profile_image_unreadable
             }
             snackbar.showSnackbar(resources.getString(message))
         }
@@ -294,6 +295,7 @@ internal fun ProfileScreen(
             saving = profileSaving,
             onSaveName = viewModel::saveDisplayName,
             onPickImage = viewModel::uploadProfileImage,
+            onPickFailed = viewModel::reportPickFailure,
             onRemoveBanner = viewModel::removeBanner,
             onDismiss = { editingProfile = false },
         )
