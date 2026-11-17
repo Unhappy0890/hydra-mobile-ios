@@ -139,7 +139,8 @@ private fun StatsCard(content: @Composable () -> Unit) {
 @Composable
 private fun SummaryCard(bundle: LeaderboardBundle, state: LeaderboardsUiState, onMetricClick: (String) -> Unit) {
     val me = state.me
-    val banner = bundle.boards.values.firstNotNullOfOrNull { board -> board.entries.firstOrNull { it.user.id == me?.id }?.user?.bannerUrl }
+    val banner = me?.bannerUrl
+        ?: bundle.boards.values.firstNotNullOfOrNull { board -> board.entries.firstOrNull { it.user.id == me?.id }?.user?.bannerUrl }
     Column(
         modifier = Modifier
             .fillMaxWidth()

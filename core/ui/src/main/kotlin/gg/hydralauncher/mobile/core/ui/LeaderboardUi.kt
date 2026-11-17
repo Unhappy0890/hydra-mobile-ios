@@ -112,7 +112,6 @@ fun LeaderboardRow(
     subtitle: String? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
-    val banner = entry.user.bannerUrl.takeUnless { isViewer }
     val surface = when {
         isViewer -> ViewerSurface
         tinted -> RowTinted
@@ -127,7 +126,7 @@ fun LeaderboardRow(
             .border(1.dp, if (tinted) HydraColors.Divider else Color(0x0AFFFFFF), RowShape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
-        BannerBackground(banner, Brush.horizontalGradient(listOf(Color(0xF00D0D0D), Color(0xB80D0D0D), Color(0x660D0D0D))))
+        BannerBackground(entry.user.bannerUrl, Brush.horizontalGradient(listOf(Color(0xF00D0D0D), Color(0xB80D0D0D), Color(0x660D0D0D))))
         Row(
             modifier = Modifier.fillMaxHeight().padding(end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,

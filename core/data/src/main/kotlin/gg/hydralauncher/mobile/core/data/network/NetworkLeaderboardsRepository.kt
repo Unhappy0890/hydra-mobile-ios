@@ -57,7 +57,7 @@ internal class NetworkLeaderboardsRepository @Inject constructor(
     }.stateIn(scope, SharingStarted.Eagerly, featureFlags.enabled.value.toLeaderboardFeatures(featureFlags.known.value))
 
     override suspend fun viewer(): LeaderboardUser? = account.current()?.let { me ->
-        LeaderboardUser(me.id, me.displayName, me.profileImageUrl, bannerUrl = null)
+        LeaderboardUser(me.id, me.displayName, me.profileImageUrl, bannerUrl = me.backgroundImageUrl.takeIf { me.cloudExpiresAt() != null })
     }
 
     override suspend fun globalBoards(period: LeaderboardPeriod, scope: LeaderboardScope): LeaderboardBundle = boardsCall {
