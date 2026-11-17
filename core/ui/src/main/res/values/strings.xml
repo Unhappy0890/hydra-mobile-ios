@@ -29,8 +29,6 @@
         <item quantity="one">%1$d like</item>
         <item quantity="other">%1$d likes</item>
     </plurals>
-    <string name="core_ui_souvenir_share">Share souvenir</string>
-    <string name="core_ui_souvenir_share_text">%1$s in %2$s, on Hydra: %3$s</string>
     <string name="core_ui_souvenir_report">Report souvenir</string>
     <string name="core_ui_souvenir_more">More options</string>
     <string name="core_ui_souvenir_zoom">%1$s×</string>

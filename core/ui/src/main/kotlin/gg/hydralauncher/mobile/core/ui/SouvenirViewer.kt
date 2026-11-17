@@ -1,6 +1,5 @@
 package gg.hydralauncher.mobile.core.ui
 
-import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -56,7 +55,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -87,7 +85,7 @@ private const val LOAD_MORE_THRESHOLD = 3
 /**
  * Full-screen souvenir pager. The screenshot stays centred on black; pinch or double-tap to
  * zoom, drag to pan while zoomed, swipe between souvenirs at 1×. Every action sits in the top
- * bar (close, counter, like, share, more); a compact caption at the bottom names the
+ * bar (close, counter, like, more); a compact caption at the bottom names the
  * achievement and expands into its description. Tapping the screenshot hides the chrome.
  */
 @Composable
@@ -254,7 +252,6 @@ private fun ViewerTopBar(
     onVisibilityClick: ((Souvenir) -> Unit)?,
     onDeleteClick: ((Souvenir) -> Unit)?,
 ) {
-    val context = LocalContext.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -277,21 +274,6 @@ private fun ViewerTopBar(
         )
         if (souvenir == null) return@Row
         if (onLikeClick != null) ViewerLikeButton(souvenir, onClick = { onLikeClick(souvenir) })
-        val shareText = stringResource(R.string.core_ui_souvenir_share_text, souvenir.achievementName, souvenir.game.title, souvenir.screenshotUrl)
-        HydraIconButton(
-            icon = HydraIcons.Share,
-            contentDescription = stringResource(R.string.core_ui_souvenir_share),
-            onClick = {
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, shareText)
-                }
-                context.startActivity(Intent.createChooser(send, null))
-            },
-            style = HydraIconButtonStyle.Scrim,
-            size = 44.dp,
-            iconSize = 18.dp,
-        )
         if (onReportClick != null || onVisibilityClick != null || onDeleteClick != null) {
             var menuOpen by remember { mutableStateOf(false) }
             Box {
