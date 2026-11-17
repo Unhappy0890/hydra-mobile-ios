@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.core.data.network
 
+import android.net.Uri
 import gg.hydralauncher.mobile.core.data.di.ApplicationScope
 import gg.hydralauncher.mobile.core.data.repository.NotificationsRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
@@ -125,9 +126,9 @@ internal class NetworkNotificationsRepository @Inject constructor(
             return Game.id(shop, objectId)
         }
         fun screenshotTarget(): ScreenshotTarget? {
-            val query = url?.substringAfter('?', "")?.split('&')?.associate { it.substringBefore('=') to it.substringAfter('=', "") }.orEmpty()
-            val owner = query["userId"]?.takeIf { it.isNotBlank() } ?: return null
-            val screenshot = query["screenshot"]?.takeIf { it.isNotBlank() } ?: text("screenshotId") ?: return null
+            val link = url?.let(Uri::parse)?.takeIf { it.isHierarchical }
+            val owner = link?.getQueryParameter("userId")?.takeIf { it.isNotBlank() } ?: return null
+            val screenshot = link.getQueryParameter("screenshot")?.takeIf { it.isNotBlank() } ?: text("screenshotId") ?: return null
             return ScreenshotTarget(owner, screenshot)
         }
         fun user(idKey: String, nameKey: String): UserSummary? {

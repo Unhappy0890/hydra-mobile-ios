@@ -117,11 +117,12 @@ class GameScreenshotsViewModel @Inject constructor(
         viewModelScope.launch {
             val result = repository.setLiked(screenshot.owner.id, screenshot.id, liked)
             liking.remove(screenshot.id)
+            val latest = find(screenshot.id)
             if (result == null) {
-                replace(screenshot)
+                latest?.let { replace(it.copy(likedByMe = screenshot.likedByMe, likes = screenshot.likes)) }
                 likeFailures.send(Unit)
             } else {
-                find(screenshot.id)?.let { replace(it.copy(likedByMe = result.likedByMe, likes = result.likes ?: it.likes)) }
+                latest?.let { replace(it.copy(likedByMe = result.likedByMe, likes = result.likes ?: it.likes)) }
             }
         }
     }

@@ -162,7 +162,7 @@ class ScreenshotViewModel @Inject constructor(
             val result = repository.setLiked(ownerId, screenshotId, liked)
             liking = false
             if (result == null) {
-                replace(shot)
+                current?.let { replace(it.copy(likedByMe = shot.likedByMe, likes = shot.likes)) }
                 eventChannel.send(ScreenshotEvent.LikeFailed)
             } else {
                 current?.let { replace(it.copy(likedByMe = result.likedByMe, likes = result.likes ?: it.likes)) }

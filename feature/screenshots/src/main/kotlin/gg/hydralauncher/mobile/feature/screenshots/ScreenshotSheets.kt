@@ -61,7 +61,7 @@ internal fun ScreenshotSettingsSheet(
     var comments by rememberSaveable { mutableStateOf(screenshot.commentsEnabled) }
     val edit = ScreenshotEdit(
         description = description.trim().takeIf { it != screenshot.description.orEmpty() },
-        visibility = visibility.takeIf { it != screenshot.visibility },
+        visibility = visibility.takeIf { it != (screenshot.visibility ?: ProfileVisibility.Public) },
         isSpoiler = spoiler.takeIf { it != screenshot.isSpoiler },
         commentsEnabled = comments.takeIf { commentsFeature && it != screenshot.commentsEnabled },
     )

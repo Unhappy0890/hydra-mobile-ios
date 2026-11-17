@@ -77,19 +77,18 @@ class GameViewModel @Inject constructor(
 
     private val _screenshots = MutableStateFlow<GameScreenshotPreview?>(null)
     val screenshots: StateFlow<GameScreenshotPreview?> = _screenshots.asStateFlow()
+    private val previewReloads = MutableStateFlow(0)
 
     init {
         viewModelScope.launch {
-            screenshotsRepository.features.collectLatest { features ->
+            combine(screenshotsRepository.features, previewReloads) { features, _ -> features }.collectLatest { features ->
                 _screenshots.value = if (features.enabled) loadScreenshotPreview(features.comments) else null
             }
         }
         viewModelScope.launch {
             screenshotsRepository.changes.collect { change ->
                 val preview = _screenshots.updateAndGet { preview -> preview?.copy(screenshots = preview.screenshots.applying(change)) }
-                if (preview != null && preview.mine && preview.screenshots.isEmpty()) {
-                    _screenshots.value = loadScreenshotPreview(preview.showComments)
-                }
+                if (preview != null && preview.mine && preview.screenshots.isEmpty()) previewReloads.update { it + 1 }
             }
         }
     }

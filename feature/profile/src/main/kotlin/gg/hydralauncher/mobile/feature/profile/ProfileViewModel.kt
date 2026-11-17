@@ -318,13 +318,12 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             val result = screenshotsRepository.setLiked(screenshot.owner.id, screenshot.id, liked)
             likingScreenshots.remove(screenshot.id)
+            val latest = _screenshots.value.screenshots.firstOrNull { it.id == screenshot.id }
             if (result == null) {
-                replaceScreenshot(screenshot)
+                latest?.let { replaceScreenshot(it.copy(likedByMe = screenshot.likedByMe, likes = screenshot.likes)) }
                 eventChannel.send(ProfileEvent.LikeFailed)
             } else {
-                _screenshots.value.screenshots.firstOrNull { it.id == screenshot.id }?.let {
-                    replaceScreenshot(it.copy(likedByMe = result.likedByMe, likes = result.likes ?: it.likes))
-                }
+                latest?.let { replaceScreenshot(it.copy(likedByMe = result.likedByMe, likes = result.likes ?: it.likes)) }
             }
         }
     }
