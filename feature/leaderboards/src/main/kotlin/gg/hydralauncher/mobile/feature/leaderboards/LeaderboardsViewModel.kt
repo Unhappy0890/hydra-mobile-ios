@@ -32,7 +32,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -67,7 +66,7 @@ class LeaderboardsViewModel @Inject constructor(
     session: SessionRepository,
 ) : ViewModel() {
 
-    private val state = MutableStateFlow(LeaderboardsUiState(features = repository.features.value))
+    private val state = MutableStateFlow(LeaderboardsUiState(features = repository.features.value, signedIn = session.signedIn.value))
     val uiState: StateFlow<LeaderboardsUiState> = state.asStateFlow()
 
     private val reportResults = Channel<LeaderboardReportResult>(Channel.BUFFERED)
@@ -82,18 +81,17 @@ class LeaderboardsViewModel @Inject constructor(
             repository.features.collect { features -> state.update { it.copy(features = features) } }
         }
         viewModelScope.launch {
-            session.signedIn
-                .mapLatest { signedIn -> signedIn to if (signedIn) viewerOrNull(repository) else null }
-                .collect { (signedIn, me) ->
-                    state.update {
-                        it.copy(
-                            signedIn = signedIn,
-                            me = me,
-                            tab = if (signedIn) it.tab else LeaderboardTab.Rankings,
-                            filters = if (signedIn) it.filters else it.filters.copy(scope = LeaderboardScope.Global),
-                        )
-                    }
+            session.signedIn.collectLatest { signedIn ->
+                state.update {
+                    it.copy(
+                        signedIn = signedIn,
+                        me = it.me.takeIf { signedIn },
+                        tab = if (signedIn) it.tab else LeaderboardTab.Rankings,
+                        filters = if (signedIn) it.filters else it.filters.copy(scope = LeaderboardScope.Global),
+                    )
                 }
+                if (signedIn) viewerOrNull(repository)?.let { me -> state.update { it.copy(me = me) } }
+            }
         }
         viewModelScope.launch {
             combine(
@@ -122,7 +120,7 @@ class LeaderboardsViewModel @Inject constructor(
     fun selectTab(tab: LeaderboardTab) {
         if (tab != LeaderboardTab.Rankings && !state.value.signedIn) return
         state.update { it.copy(tab = tab) }
-        reloadTabData()
+        reloadTabData(refreshStats = true)
     }
 
     fun selectMetric(metricId: String) = state.update { it.copy(metricId = metricId, visible = BOARD_PAGE) }
@@ -146,13 +144,13 @@ class LeaderboardsViewModel @Inject constructor(
         }
     }
 
-    private fun reloadTabData() {
+    private fun reloadTabData(refreshStats: Boolean = false) {
         val current = state.value
         if (!current.signedIn || !current.features.enabled) return
         when (current.tab) {
             LeaderboardTab.Rankings -> Unit
             LeaderboardTab.Games -> if (current.games !is Load.Ready) loadGames(current.filters)
-            LeaderboardTab.Stats -> refreshStats()
+            LeaderboardTab.Stats -> if (refreshStats || current.activity !is Load.Ready || current.streaks !is Load.Ready) refreshStats()
         }
     }
 

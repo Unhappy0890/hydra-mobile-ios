@@ -10,6 +10,7 @@ import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.model.LeaderboardBundle
 import gg.hydralauncher.mobile.core.model.LeaderboardEntry
 import gg.hydralauncher.mobile.core.model.LeaderboardFeatures
+import gg.hydralauncher.mobile.core.model.LeaderboardMetric
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardReportContext
 import gg.hydralauncher.mobile.core.model.LeaderboardReportResult
@@ -27,7 +28,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -59,6 +59,7 @@ class GameLeaderboardViewModel @Inject constructor(
             gameId = route.gameId,
             title = route.title,
             features = repository.features.value,
+            signedIn = session.signedIn.value,
             filters = BoardFilters(
                 period = LeaderboardPeriod.entries.firstOrNull { it.apiValue == route.period } ?: LeaderboardPeriod.Week,
                 scope = LeaderboardScope.entries.firstOrNull { it.apiValue == route.scope } ?: LeaderboardScope.Global,
@@ -77,17 +78,16 @@ class GameLeaderboardViewModel @Inject constructor(
             repository.features.collect { features -> state.update { it.copy(features = features) } }
         }
         viewModelScope.launch {
-            session.signedIn
-                .mapLatest { signedIn -> signedIn to if (signedIn) viewerOrNull(repository) else null }
-                .collect { (signedIn, me) ->
-                    state.update {
-                        it.copy(
-                            signedIn = signedIn,
-                            me = me,
-                            filters = if (signedIn) it.filters else it.filters.copy(scope = LeaderboardScope.Global),
-                        )
-                    }
+            session.signedIn.collectLatest { signedIn ->
+                state.update {
+                    it.copy(
+                        signedIn = signedIn,
+                        me = it.me.takeIf { signedIn },
+                        filters = if (signedIn) it.filters else it.filters.copy(scope = LeaderboardScope.Global),
+                    )
                 }
+                if (signedIn) viewerOrNull(repository)?.let { me -> state.update { it.copy(me = me) } }
+            }
         }
         viewModelScope.launch {
             combine(
@@ -106,6 +106,7 @@ class GameLeaderboardViewModel @Inject constructor(
                     state.update { current ->
                         val bundle = (boards as? Load.Ready)?.value
                         val metric = current.metricId?.takeIf { id -> bundle?.metrics?.any { it.id == id } != false }
+                            ?: bundle?.metrics?.firstOrNull { it.id == LeaderboardMetric.PLAYTIME }?.id
                             ?: bundle?.metrics?.firstOrNull()?.id
                         current.copy(boards = boards, metricId = metric)
                     }

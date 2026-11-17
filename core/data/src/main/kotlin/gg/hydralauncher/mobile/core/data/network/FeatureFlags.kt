@@ -25,16 +25,18 @@ internal class FeatureFlags @Inject constructor(
     network: NetworkMonitor,
     @ApplicationScope scope: CoroutineScope,
 ) {
-    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val _enabled = MutableStateFlow(prefs.getStringSet(KEY_LAST_KNOWN, null).orEmpty().toSet())
+    private val prefs by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    private val _enabled = MutableStateFlow<Set<String>>(emptySet())
     val enabled: StateFlow<Set<String>> = _enabled.asStateFlow()
 
     init {
         scope.launch {
-            var sessionChanged = false
-            session.signedIn.collectLatest {
-                if (sessionChanged) _enabled.value = emptySet()
-                sessionChanged = true
+            val cached = withContext(Dispatchers.IO) { prefs.getStringSet(KEY_LAST_KNOWN, null)?.toSet() }
+            if (cached != null) _enabled.compareAndSet(emptySet(), cached)
+            var wasSignedIn = false
+            session.signedIn.collectLatest { signedIn ->
+                if (wasSignedIn && !signedIn) _enabled.value = emptySet()
+                wasSignedIn = signedIn
                 if (!load()) network.whenBackOnline { load() }
             }
         }

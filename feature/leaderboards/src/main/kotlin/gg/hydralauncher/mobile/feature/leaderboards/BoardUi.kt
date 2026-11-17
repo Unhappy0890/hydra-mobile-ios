@@ -71,6 +71,9 @@ import kotlinx.coroutines.delay
 
 private val CardShape = RoundedCornerShape(4.dp)
 private const val COUNTDOWN_TICK_MILLIS = 30_000L
+private const val FIRST_ROLLOVER_RETRY_MILLIS = 30_000L
+private const val MAX_ROLLOVER_RETRY_MILLIS = 300_000L
+private const val MAX_ROLLOVER_DOUBLINGS = 4
 private const val FIRST_PLACE_AVATAR = 64
 private const val PODIUM_AVATAR = 56
 
@@ -131,11 +134,12 @@ internal fun BoardPeriodHeader(period: LeaderboardPeriod, range: WeekRange, onWe
                 fontWeight = FontWeight.Bold,
             )
             var now by remember { mutableStateOf(Instant.now()) }
+            val rollover = remember { WeekRollover() }
             LaunchedEffect(range) {
                 while (true) {
                     now = Instant.now()
+                    if (!now.isBefore(range.end) && rollover.shouldRetry(range.end, now)) onWeekEnd()
                     delay(COUNTDOWN_TICK_MILLIS)
-                    if (!now.isBefore(range.end)) onWeekEnd()
                 }
             }
             Text(
@@ -144,6 +148,25 @@ internal fun BoardPeriodHeader(period: LeaderboardPeriod, range: WeekRange, onWe
                 color = HydraColors.Body,
             )
         }
+    }
+}
+
+private class WeekRollover {
+    private var end: Instant? = null
+    private var attempts = 0
+    private var nextAt: Instant = Instant.MIN
+
+    fun shouldRetry(weekEnd: Instant, now: Instant): Boolean {
+        if (weekEnd != end) {
+            end = weekEnd
+            attempts = 0
+            nextAt = now
+        }
+        if (now.isBefore(nextAt)) return false
+        val backoff = (FIRST_ROLLOVER_RETRY_MILLIS shl attempts.coerceAtMost(MAX_ROLLOVER_DOUBLINGS)).coerceAtMost(MAX_ROLLOVER_RETRY_MILLIS)
+        nextAt = now.plusMillis(backoff)
+        attempts++
+        return true
     }
 }
 
