@@ -10,6 +10,7 @@ import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
+import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
 import gg.hydralauncher.mobile.core.data.util.LoadState
 import gg.hydralauncher.mobile.core.data.util.asLoadState
 import gg.hydralauncher.mobile.core.model.Friend
@@ -21,11 +22,18 @@ import gg.hydralauncher.mobile.core.model.ProfileLibrarySort
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.ReportReason
 import gg.hydralauncher.mobile.core.model.Review
+import gg.hydralauncher.mobile.core.model.Screenshot
+import gg.hydralauncher.mobile.core.model.ScreenshotChange
+import gg.hydralauncher.mobile.core.model.ScreenshotFeatures
+import gg.hydralauncher.mobile.core.model.ScreenshotGameFilter
+import gg.hydralauncher.mobile.core.model.ScreenshotSort
+import gg.hydralauncher.mobile.core.model.ScreenshotsHidden
 import gg.hydralauncher.mobile.core.model.Souvenir
 import gg.hydralauncher.mobile.core.model.SouvenirSort
 import gg.hydralauncher.mobile.core.model.UserProfile
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.model.Vote
+import gg.hydralauncher.mobile.core.model.applying
 import gg.hydralauncher.mobile.feature.profile.navigation.ProfileRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -38,6 +46,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
@@ -80,6 +89,19 @@ data class ProfileSouvenirsState(
     val total: Int = 0,
     val loading: Boolean = false,
     val nextSkip: Int? = null,
+)
+
+data class ProfileScreenshotsState(
+    val screenshots: List<Screenshot> = emptyList(),
+    val total: Int? = null,
+    val sort: ScreenshotSort = ScreenshotSort.Recent,
+    val game: ScreenshotGameFilter? = null,
+    val games: List<ScreenshotGameFilter> = emptyList(),
+    val hidden: ScreenshotsHidden? = null,
+    val nextCursor: String? = null,
+    val loading: Boolean = false,
+    val failed: Boolean = false,
+    val loaded: Boolean = false,
 )
 
 /** Everyone in the "View all" friends sheet. */
@@ -130,6 +152,7 @@ class ProfileViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val catalogueRepository: CatalogueRepository,
     private val networkMonitor: NetworkMonitor,
+    private val screenshotsRepository: ScreenshotsRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<ProfileRoute>()
@@ -164,6 +187,15 @@ class ProfileViewModel @Inject constructor(
     private val _souvenirs = MutableStateFlow(ProfileSouvenirsState())
     val souvenirs: StateFlow<ProfileSouvenirsState> = _souvenirs.asStateFlow()
 
+    private val _screenshots = MutableStateFlow(ProfileScreenshotsState())
+    val screenshots: StateFlow<ProfileScreenshotsState> = _screenshots.asStateFlow()
+
+    val screenshotFeatures: StateFlow<ScreenshotFeatures> = screenshotsRepository.features
+
+    private val screenshotOwner = MutableStateFlow<String?>(null)
+    private var screenshotJob: Job? = null
+    private val likingScreenshots = mutableSetOf<String>()
+
     private val _friends = MutableStateFlow(ProfileFriendsState())
     val friends: StateFlow<ProfileFriendsState> = _friends.asStateFlow()
 
@@ -191,6 +223,7 @@ class ProfileViewModel @Inject constructor(
                     catalogueRepository.rememberReviews(profile.reviews)
                     val changedUser = ownerId != profile.user.id
                     ownerId = profile.user.id
+                    screenshotOwner.value = profile.user.id.takeUnless { profile.isPrivate }
                     if (profile.isPrivate) return@collect
                     _souvenirs.value = ProfileSouvenirsState(
                         souvenirs = profile.souvenirs,
@@ -206,6 +239,105 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun retry() = attempts.update { it + 1 }
+
+    init {
+        viewModelScope.launch {
+            combine(screenshotOwner, screenshotsRepository.features.map { it.enabled }, ::Pair)
+                .distinctUntilChanged()
+                .collect { (owner, enabled) ->
+                    screenshotJob?.cancel()
+                    _screenshots.value = ProfileScreenshotsState()
+                    if (owner == null || !enabled) return@collect
+                    loadScreenshots(reset = true)
+                    launch {
+                        val games = load { screenshotsRepository.userScreenshotGames(owner) }.orEmpty()
+                        _screenshots.update { it.copy(games = games) }
+                    }
+                }
+        }
+        viewModelScope.launch {
+            screenshotsRepository.changes.collect { change -> applyScreenshotChange(change) }
+        }
+    }
+
+    fun setScreenshotSort(sort: ScreenshotSort) {
+        if (sort == _screenshots.value.sort) return
+        _screenshots.update { it.copy(sort = sort) }
+        loadScreenshots(reset = true)
+    }
+
+    fun setScreenshotGame(game: ScreenshotGameFilter?) {
+        if (game == _screenshots.value.game) return
+        _screenshots.update { it.copy(game = game) }
+        loadScreenshots(reset = true)
+    }
+
+    fun loadMoreScreenshots() {
+        val state = _screenshots.value
+        if (state.loading || state.nextCursor == null) return
+        loadScreenshots(reset = false)
+    }
+
+    fun retryScreenshots() = loadScreenshots(reset = !_screenshots.value.loaded)
+
+    private fun loadScreenshots(reset: Boolean) {
+        val owner = screenshotOwner.value ?: return
+        val state = _screenshots.value
+        screenshotJob?.cancel()
+        _screenshots.update {
+            if (reset) it.copy(screenshots = emptyList(), nextCursor = null, loading = true, failed = false, loaded = false) else it.copy(loading = true, failed = false)
+        }
+        screenshotJob = viewModelScope.launch {
+            val page = load { screenshotsRepository.userScreenshots(owner, state.sort, state.game, if (reset) null else state.nextCursor) }
+            _screenshots.update {
+                when {
+                    page == null -> it.copy(loading = false, failed = true)
+                    reset -> it.copy(
+                        screenshots = page.screenshots,
+                        total = if (state.game == null) page.total ?: it.total else it.total,
+                        hidden = page.hidden,
+                        nextCursor = page.nextCursor,
+                        loading = false,
+                        loaded = true,
+                    )
+                    else -> it.copy(
+                        screenshots = (it.screenshots + page.screenshots).distinctBy { shot -> shot.id },
+                        nextCursor = page.nextCursor,
+                        loading = false,
+                        loaded = true,
+                    )
+                }
+            }
+        }
+    }
+
+    fun toggleScreenshotLike(screenshot: Screenshot) {
+        if (!screenshot.isApproved || !likingScreenshots.add(screenshot.id)) return
+        val liked = !screenshot.likedByMe
+        replaceScreenshot(screenshot.copy(likedByMe = liked, likes = (screenshot.likes + if (liked) 1 else -1).coerceAtLeast(0)))
+        viewModelScope.launch {
+            val result = screenshotsRepository.setLiked(screenshot.owner.id, screenshot.id, liked)
+            likingScreenshots.remove(screenshot.id)
+            val latest = _screenshots.value.screenshots.firstOrNull { it.id == screenshot.id }
+            if (result == null) {
+                latest?.let { replaceScreenshot(it.copy(likedByMe = screenshot.likedByMe, likes = screenshot.likes)) }
+                eventChannel.send(ProfileEvent.LikeFailed)
+            } else {
+                latest?.let { replaceScreenshot(it.copy(likedByMe = result.likedByMe, likes = result.likes ?: it.likes)) }
+            }
+        }
+    }
+
+    private fun replaceScreenshot(screenshot: Screenshot) {
+        applyScreenshotChange(ScreenshotChange.Updated(screenshot))
+        screenshotsRepository.publish(screenshot)
+    }
+
+    private fun applyScreenshotChange(change: ScreenshotChange) = _screenshots.update { state ->
+        val screenshots = state.screenshots.applying(change)
+        val removed = state.screenshots.size - screenshots.size
+        state.copy(screenshots = screenshots, total = state.total?.minus(removed)?.coerceAtLeast(0))
+    }
 
     // Library tab
 
@@ -342,7 +474,7 @@ class ProfileViewModel @Inject constructor(
     private val _profileSaving = MutableStateFlow(false)
     val profileSaving: StateFlow<Boolean> = _profileSaving.asStateFlow()
 
-    fun saveDisplayName(name: String) = saveProfile { profileRepository.updateDisplayName(name) }
+    fun saveProfileDetails(displayName: String?, bio: String?) = saveProfile { profileRepository.updateProfileDetails(displayName, bio) }
 
     fun uploadProfileImage(target: ProfileImageTarget, bytes: ByteArray, mimeType: String) = saveProfile {
         when (target) {

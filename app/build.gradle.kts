@@ -65,6 +65,7 @@ dependencies {
     implementation(projects.feature.profile)
     implementation(projects.feature.game)
     implementation(projects.feature.notifications)
+    implementation(projects.feature.screenshots)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)

@@ -117,7 +117,9 @@
     <string name="profile_edit">Edit profile</string>
     <string name="profile_display_name">Display name</string>
     <string name="profile_display_name_length">Use %1$d to %2$d characters</string>
-    <string name="profile_save_name">Save name</string>
+    <string name="profile_bio">Bio</string>
+    <string name="profile_bio_placeholder">Tell people a bit about yourself</string>
+    <string name="profile_save_details">Save</string>
     <string name="profile_change_avatar">Change profile picture</string>
     <string name="profile_change_banner">Change banner</string>
     <string name="profile_banner_cloud_only">Hydra Cloud</string>
@@ -136,4 +138,19 @@
     <string name="profile_delete_souvenir_title">Delete this souvenir?</string>
     <string name="profile_delete_souvenir_text">The screenshot is removed from your profile. This can\'t be undone.</string>
     <string name="profile_delete">Delete</string>
+    <string name="profile_tab_screenshots">Screenshots</string>
+    <string name="profile_screenshots_friends_only">Only friends can see these screenshots</string>
+    <string name="profile_screenshots_private">These screenshots are private</string>
+    <string name="profile_screenshots_hidden_message">The owner chose who can see their screenshots.</string>
+    <string name="profile_screenshots_recent">Recent</string>
+    <string name="profile_screenshots_top">Top</string>
+    <string name="profile_screenshots_failed">Could not load screenshots</string>
+    <string name="profile_screenshots_empty">No screenshots yet</string>
+    <string name="profile_screenshots_empty_self">Take screenshots while playing in Hydra on your PC. You can review each one before it\'s published.</string>
+    <string name="profile_screenshots_empty_other">This user hasn\'t shared any screenshots yet.</string>
+    <string name="profile_screenshots_none_for_game">No screenshots for this game</string>
+    <string name="profile_screenshots_none_for_game_message">Pick another game or show all games.</string>
+    <string name="profile_screenshots_all_games">All games</string>
+    <string name="profile_screenshots_custom_games">Custom games</string>
+    <string name="profile_screenshots_game_count">%1$s (%2$d)</string>
 </resources>

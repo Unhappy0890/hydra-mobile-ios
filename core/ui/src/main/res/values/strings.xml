@@ -29,8 +29,6 @@
         <item quantity="one">%1$d like</item>
         <item quantity="other">%1$d likes</item>
     </plurals>
-    <string name="core_ui_souvenir_share">Share souvenir</string>
-    <string name="core_ui_souvenir_share_text">%1$s in %2$s, on Hydra: %3$s</string>
     <string name="core_ui_souvenir_report">Report souvenir</string>
     <string name="core_ui_souvenir_more">More options</string>
     <string name="core_ui_souvenir_zoom">%1$s×</string>
@@ -74,4 +72,25 @@
     <string name="core_ui_review_vote_failed">Couldn\'t save your vote. Try again.</string>
     <string name="core_ui_review_deleted">Review deleted</string>
     <string name="core_ui_review_delete_failed">Couldn\'t delete your review. Try again.</string>
+    <string name="core_ui_screenshot_open">Open screenshot</string>
+    <string name="core_ui_screenshot_spoiler">Spoiler, tap to reveal</string>
+    <string name="core_ui_screenshot_sensitive">Sensitive content</string>
+    <string name="core_ui_screenshot_like">Like</string>
+    <string name="core_ui_screenshot_unlike">Unlike</string>
+    <string name="core_ui_screenshot_only_me">Only me</string>
+    <string name="core_ui_screenshot_friends_only">Friends only</string>
+    <string name="core_ui_screenshot_custom_game">Custom game</string>
+    <string name="core_ui_screenshot_unknown_game">Unknown game</string>
+    <string name="core_ui_screenshot_sensitive_title">This screenshot may not be suitable for all ages</string>
+    <string name="core_ui_screenshot_sensitive_text">It may show nudity or sexual content.</string>
+    <string name="core_ui_screenshot_sensitive_spoiler_text">It may show nudity or sexual content, and it\'s marked as a spoiler.</string>
+    <string name="core_ui_screenshot_show">Show screenshot</string>
+    <plurals name="core_ui_screenshot_likes">
+        <item quantity="one">%d like</item>
+        <item quantity="other">%d likes</item>
+    </plurals>
+    <plurals name="core_ui_screenshot_comments">
+        <item quantity="one">%d comment</item>
+        <item quantity="other">%d comments</item>
+    </plurals>
 </resources>

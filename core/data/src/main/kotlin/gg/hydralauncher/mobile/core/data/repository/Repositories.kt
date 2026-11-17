@@ -18,9 +18,9 @@ import gg.hydralauncher.mobile.core.model.ChatReportReason
 import gg.hydralauncher.mobile.core.model.ChatReportResult
 import gg.hydralauncher.mobile.core.model.ChatSendResult
 import gg.hydralauncher.mobile.core.model.ChatThread
-import gg.hydralauncher.mobile.core.model.ConversationPaging
 import gg.hydralauncher.mobile.core.model.CollectionResult
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
+import gg.hydralauncher.mobile.core.model.ConversationPaging
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendPage
 import gg.hydralauncher.mobile.core.model.FriendRequest
@@ -40,13 +40,29 @@ import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.ReviewPage
 import gg.hydralauncher.mobile.core.model.ReviewReply
 import gg.hydralauncher.mobile.core.model.ReviewSort
+import gg.hydralauncher.mobile.core.model.Screenshot
+import gg.hydralauncher.mobile.core.model.ScreenshotChange
+import gg.hydralauncher.mobile.core.model.ScreenshotCommentPage
+import gg.hydralauncher.mobile.core.model.ScreenshotCommentResult
+import gg.hydralauncher.mobile.core.model.ScreenshotCommentSort
+import gg.hydralauncher.mobile.core.model.ScreenshotEdit
+import gg.hydralauncher.mobile.core.model.ScreenshotEditResult
+import gg.hydralauncher.mobile.core.model.ScreenshotFeatures
+import gg.hydralauncher.mobile.core.model.ScreenshotGameFilter
+import gg.hydralauncher.mobile.core.model.ScreenshotLike
+import gg.hydralauncher.mobile.core.model.ScreenshotPage
+import gg.hydralauncher.mobile.core.model.ScreenshotReportReason
+import gg.hydralauncher.mobile.core.model.ScreenshotReportResult
+import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.model.SouvenirPage
 import gg.hydralauncher.mobile.core.model.SouvenirSort
 import gg.hydralauncher.mobile.core.model.UserProfile
 import gg.hydralauncher.mobile.core.model.UserSettings
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.model.Vote
+import gg.hydralauncher.mobile.core.model.VoteTally
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -299,7 +315,7 @@ interface ProfileRepository {
 
     suspend fun deleteSouvenir(souvenirId: String): Boolean
 
-    suspend fun updateDisplayName(displayName: String): ProfileEditResult
+    suspend fun updateProfileDetails(displayName: String?, bio: String?): ProfileEditResult
 
     suspend fun uploadProfileImage(bytes: ByteArray, mimeType: String): ProfileEditResult
 
@@ -313,6 +329,44 @@ interface ProfileRepository {
         const val SOUVENIR_PAGE_SIZE = 24
         const val FRIEND_PAGE_SIZE = 20
     }
+}
+
+interface ScreenshotsRepository {
+    val features: StateFlow<ScreenshotFeatures>
+
+    val changes: SharedFlow<ScreenshotChange>
+
+    fun publish(screenshot: Screenshot)
+
+    suspend fun userScreenshots(userId: String, sort: ScreenshotSort, game: ScreenshotGameFilter?, cursor: String?): ScreenshotPage
+
+    suspend fun userScreenshotGames(userId: String): List<ScreenshotGameFilter>
+
+    suspend fun screenshot(ownerId: String, screenshotId: String): Screenshot
+
+    suspend fun gameScreenshots(gameId: String, sort: ScreenshotSort, cursor: String?): ScreenshotPage
+
+    suspend fun myGameScreenshots(gameId: String, cursor: String?): ScreenshotPage?
+
+    suspend fun setLiked(ownerId: String, screenshotId: String, liked: Boolean): ScreenshotLike?
+
+    suspend fun report(ownerId: String, screenshotId: String, reason: ScreenshotReportReason, description: String): ScreenshotReportResult
+
+    suspend fun update(screenshot: Screenshot, edit: ScreenshotEdit): ScreenshotEditResult
+
+    suspend fun delete(screenshotId: String): Boolean
+
+    suspend fun comments(ownerId: String, screenshotId: String, sort: ScreenshotCommentSort, cursor: String?): ScreenshotCommentPage
+
+    suspend fun postComment(ownerId: String, screenshotId: String, bodyHtml: String): ScreenshotCommentResult
+
+    suspend fun editComment(ownerId: String, screenshotId: String, commentId: String, bodyHtml: String): ScreenshotCommentResult
+
+    suspend fun deleteComment(ownerId: String, screenshotId: String, commentId: String): Boolean
+
+    suspend fun voteComment(ownerId: String, screenshotId: String, commentId: String, vote: Vote): VoteTally?
+
+    suspend fun reportComment(ownerId: String, screenshotId: String, commentId: String, reason: ScreenshotReportReason, description: String): ScreenshotReportResult
 }
 
 interface NotificationsRepository {

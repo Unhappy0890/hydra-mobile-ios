@@ -2,9 +2,6 @@ package gg.hydralauncher.mobile.core.data.network
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import gg.hydralauncher.mobile.core.data.di.ApplicationScope
-import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
-import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.data.repository.SettingsRepository
 import gg.hydralauncher.mobile.core.model.BlockedUser
 import gg.hydralauncher.mobile.core.model.CloudSubscription
@@ -17,12 +14,8 @@ import gg.hydralauncher.mobile.core.network.model.MeDto
 import gg.hydralauncher.mobile.core.network.model.UpdateProfileRequestDto
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.launch
 
 /** Profile visibility and Hydra Cloud from your account. */
 @Singleton
@@ -30,34 +23,15 @@ internal class NetworkSettingsRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: HydraApi,
     private val account: AccountRepository,
-    session: SessionRepository,
-    network: NetworkMonitor,
-    @ApplicationScope scope: CoroutineScope,
+    featureFlags: FeatureFlags,
 ) : SettingsRepository {
 
     private val appVersion: String by lazy {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
     }
 
-    private val features = MutableStateFlow<Set<String>>(emptySet())
-
-    init {
-        scope.launch {
-            session.signedIn.collectLatest { signedIn ->
-                if (!signedIn) return@collectLatest
-                if (!loadFeatures()) network.whenBackOnline { loadFeatures() }
-            }
-        }
-    }
-
-    private suspend fun loadFeatures(): Boolean {
-        val enabled = attempt { api.features() } ?: return false
-        features.value = enabled.toSet()
-        return true
-    }
-
-    override val settings: Flow<UserSettings> = combine(account.me, features) { me, enabled ->
-        val screenshots = SCREENSHOTS in enabled
+    override val settings: Flow<UserSettings> = combine(account.me, featureFlags.enabled) { me, enabled ->
+        val screenshots = FeatureFlags.SCREENSHOTS in enabled
         UserSettings(
             profileVisibility = visibilityOf(me?.profileVisibility),
             appVersion = appVersion,
@@ -65,7 +39,7 @@ internal class NetworkSettingsRepository @Inject constructor(
             souvenirsVisibility = me?.souvenirsVisibility?.let(::visibilityOf) ?: ProfileVisibility.Private,
             screenshotsVisibility = me?.screenshotsVisibility?.takeIf { screenshots }?.let(::visibilityOf),
             screenshotCommentsPolicy = me?.screenshotCommentsPolicy
-                ?.takeIf { screenshots && SCREENSHOT_COMMENTS in enabled }
+                ?.takeIf { screenshots && FeatureFlags.SCREENSHOT_COMMENTS in enabled }
                 ?.let(::commentsPolicyOf),
             allowCloudGifts = me?.allowCloudGifts ?: true,
         )
@@ -131,8 +105,6 @@ internal class NetworkSettingsRepository @Inject constructor(
     }
 
     private companion object {
-        const val SCREENSHOTS = "SCREENSHOTS"
-        const val SCREENSHOT_COMMENTS = "SCREENSHOT_COMMENTS"
         const val BLOCKS_PAGE_SIZE = 100
     }
 }

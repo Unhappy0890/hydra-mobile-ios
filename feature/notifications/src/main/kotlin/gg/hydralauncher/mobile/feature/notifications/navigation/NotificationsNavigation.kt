@@ -19,6 +19,7 @@ fun NavGraphBuilder.notificationsScreen(
     onMyProfileClick: () -> Unit,
     onGameClick: (gameId: String) -> Unit,
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
+    onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
 ) {
     composable<NotificationsRoute> {
         ProvideNavTransition {
@@ -28,6 +29,7 @@ fun NavGraphBuilder.notificationsScreen(
                 onMyProfileClick = onMyProfileClick,
                 onGameClick = onGameClick,
                 onReviewClick = onReviewClick,
+                onScreenshotClick = onScreenshotClick,
             )
         }
     }

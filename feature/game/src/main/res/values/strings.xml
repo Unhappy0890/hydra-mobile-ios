@@ -227,4 +227,8 @@
     <string name="thread_delete_review_text">Your review and every reply to it will be removed. This can\'t be undone.</string>
     <string name="thread_review_deleted">Review deleted</string>
     <string name="thread_review_delete_failed">Couldn\'t delete your review. Try again.</string>
+    <string name="game_screenshots_mine">My Screenshots</string>
+    <string name="game_screenshots_community">Community Screenshots</string>
+    <string name="game_screenshots_empty">No screenshots for this game yet.</string>
+    <string name="game_screenshots_view_all">View all</string>
 </resources>

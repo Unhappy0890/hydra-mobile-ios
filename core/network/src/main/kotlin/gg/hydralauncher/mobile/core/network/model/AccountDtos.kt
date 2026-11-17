@@ -45,6 +45,7 @@ data class UpdateProfileRequestDto(
     val screenshotCommentsPolicy: String? = null,
     val allowCloudGifts: Boolean? = null,
     val displayName: String? = null,
+    val bio: String? = null,
     val profileImageUrl: String? = null,
     val backgroundImageUrl: String? = null,
 )

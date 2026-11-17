@@ -150,9 +150,12 @@ internal fun GameScreen(
     onAchievementsClick: (gameId: String) -> Unit,
     onReviewsClick: (gameId: String) -> Unit,
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
+    onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
+    onScreenshotsClick: (gameId: String, title: String, mine: Boolean) -> Unit,
     viewModel: GameViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val screenshots by viewModel.screenshots.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
 
@@ -186,6 +189,9 @@ internal fun GameScreen(
         uiState = uiState,
         accent = accent,
         reviewActions = reviewActions,
+        screenshots = screenshots,
+        onScreenshotClick = onScreenshotClick,
+        onScreenshotsClick = { title, mine -> onScreenshotsClick(viewModel.gameId, title, mine) },
         onBack = onBack,
         onRetry = viewModel::retry,
         onGameClick = onGameClick,
@@ -239,6 +245,9 @@ internal fun GameContent(
     uiState: GameUiState,
     accent: AccentColors,
     reviewActions: ReviewActions,
+    screenshots: GameScreenshotPreview?,
+    onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
+    onScreenshotsClick: (title: String, mine: Boolean) -> Unit,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onGameClick: (String) -> Unit,
@@ -302,6 +311,9 @@ internal fun GameContent(
                     state = uiState,
                     accent = accent,
                     reviewActions = reviewActions,
+                    screenshots = screenshots,
+                    onScreenshotClick = onScreenshotClick,
+                    onScreenshotsClick = onScreenshotsClick,
                     listState = listState,
                     bar = bar,
                     onAddToLibrary = onAddToLibrary,
@@ -357,6 +369,9 @@ private fun GameDetailsList(
     state: GameUiState.Success,
     accent: AccentColors,
     reviewActions: ReviewActions,
+    screenshots: GameScreenshotPreview?,
+    onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
+    onScreenshotsClick: (title: String, mine: Boolean) -> Unit,
     listState: androidx.compose.foundation.lazy.LazyListState,
     bar: HeroBarState,
     onAddToLibrary: () -> Unit,
@@ -433,6 +448,15 @@ private fun GameDetailsList(
                     total = details.achievementsTotal,
                     inLibrary = details.inLibrary,
                     onSeeAll = onSeeAllAchievements,
+                )
+            }
+        }
+        screenshots?.let { preview ->
+            item(key = "screenshots") {
+                GameScreenshotsSection(
+                    preview = preview,
+                    onScreenshotClick = onScreenshotClick,
+                    onSeeAll = { onScreenshotsClick(details.game.title, preview.mine) },
                 )
             }
         }

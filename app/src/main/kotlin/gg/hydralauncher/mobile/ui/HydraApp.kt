@@ -70,6 +70,9 @@ import gg.hydralauncher.mobile.feature.library.navigation.hiddenGamesScreen
 import gg.hydralauncher.mobile.feature.library.navigation.navigateToHiddenGames
 import gg.hydralauncher.mobile.feature.notifications.navigation.navigateToNotifications
 import gg.hydralauncher.mobile.feature.notifications.navigation.notificationsScreen
+import gg.hydralauncher.mobile.feature.screenshots.navigation.navigateToGameScreenshots
+import gg.hydralauncher.mobile.feature.screenshots.navigation.navigateToScreenshot
+import gg.hydralauncher.mobile.feature.screenshots.navigation.screenshotsScreens
 import gg.hydralauncher.mobile.feature.onboarding.OnboardingRoute
 import gg.hydralauncher.mobile.feature.profile.navigation.ProfileRoute
 import gg.hydralauncher.mobile.feature.profile.navigation.navigateToProfile
@@ -230,6 +233,8 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onAchievementsClick = navController::navigateToAchievements,
                             onReviewsClick = navController::navigateToReviews,
                             onReviewClick = navController::navigateToReviewThread,
+                            onScreenshotClick = navController::navigateToScreenshot,
+                            onScreenshotsClick = navController::navigateToGameScreenshots,
                         )
                         profileScreen(
                             onBack = navController::popBackStack,
@@ -242,6 +247,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onProfileClick = navController::navigateToProfile,
                             onReviewClick = navController::navigateToReviewThread,
                             onMessageClick = navController::navigateToConversation,
+                            onScreenshotClick = navController::navigateToScreenshot,
                         )
                         conversationScreen(
                             onBack = navController::popBackStack,
@@ -253,6 +259,13 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onMyProfileClick = { navController.navigate(ProfileRoute(ProfileRepository.SELF)) },
                             onGameClick = navController::navigateToGame,
                             onReviewClick = navController::navigateToReviewThread,
+                            onScreenshotClick = navController::navigateToScreenshot,
+                        )
+                        screenshotsScreens(
+                            onBack = navController::popBackStack,
+                            onProfileClick = navController::navigateToProfile,
+                            onGameClick = navController::navigateToGame,
+                            onScreenshotClick = navController::navigateToScreenshot,
                         )
                         hiddenGamesScreen(
                             onBack = navController::popBackStack,
