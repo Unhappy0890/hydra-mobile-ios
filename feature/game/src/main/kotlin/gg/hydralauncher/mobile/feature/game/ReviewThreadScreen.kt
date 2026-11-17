@@ -129,13 +129,9 @@ internal fun ReviewThreadScreen(
         onProfileClick = onProfileClick,
         onVoteReview = { vote -> if (account.signedIn) viewModel.voteReview(vote) else promptSignIn(signInToVote) },
         onVoteReply = { reply, vote -> if (account.signedIn) viewModel.voteReply(reply.id, vote) else promptSignIn(signInToVote) },
-        onReplyTo = { reply ->
-            viewModel.startReply(reply)
-            replyFocus.requestFocus()
-        },
+        onReply = { replyFocus.requestFocus() },
         onSignIn = account.signIn,
         onReplyTextChange = viewModel::setReplyText,
-        onClearReplyTarget = viewModel::clearReplyTarget,
         onCancelReply = viewModel::cancelReply,
         onSubmitReply = viewModel::submitReply,
         onDeleteReply = { reply -> viewModel.deleteReply(reply.id) },
@@ -154,11 +150,9 @@ internal fun ReviewThreadContent(
     onProfileClick: (UserSummary) -> Unit,
     onVoteReview: (Vote) -> Unit,
     onVoteReply: (ReviewReply, Vote) -> Unit,
-    /** Null replies to the review itself. */
-    onReplyTo: (ReviewReply?) -> Unit,
+    onReply: () -> Unit,
     onSignIn: () -> Unit,
     onReplyTextChange: (String) -> Unit,
-    onClearReplyTarget: () -> Unit,
     onCancelReply: () -> Unit,
     onSubmitReply: () -> Unit,
     onDeleteReply: (ReviewReply) -> Unit,
@@ -214,7 +208,7 @@ internal fun ReviewThreadContent(
                             review = uiState.review,
                             onProfileClick = { onProfileClick(uiState.review.author) },
                             onVote = onVoteReview,
-                            onReply = if (signedIn && uiState.canReply) ({ onReplyTo(null) }) else null,
+                            onReply = if (signedIn && uiState.canReply) onReply else null,
                             onDelete = if (uiState.review.isOwn) onDeleteReview else null,
                         )
                     }
@@ -262,7 +256,6 @@ internal fun ReviewThreadContent(
                     focusRequester = replyFocus,
                     onSignIn = onSignIn,
                     onTextChange = onReplyTextChange,
-                    onClearTarget = onClearReplyTarget,
                     onCancel = onCancelReply,
                     onSubmit = onSubmitReply,
                 )
@@ -564,7 +557,6 @@ private fun ReplyBar(
     focusRequester: FocusRequester,
     onSignIn: () -> Unit,
     onTextChange: (String) -> Unit,
-    onClearTarget: () -> Unit,
     onCancel: () -> Unit,
     onSubmit: () -> Unit,
 ) {
@@ -614,32 +606,7 @@ private fun ReplyBar(
                 }
 
                 else -> {
-                    val expanded = focused || draft.text.isNotEmpty() || draft.replyingTo != null
-                    if (draft.replyingTo != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(HydraIcons.Reply, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(14.dp))
-                            Text(
-                                stringResource(R.string.thread_replying_to, draft.replyingTo),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-                                color = HydraColors.Secondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(start = 6.dp),
-                            )
-                            HydraIconButton(
-                                icon = HydraIcons.Close,
-                                contentDescription = stringResource(R.string.thread_reply_to_review_instead),
-                                onClick = onClearTarget,
-                                style = HydraIconButtonStyle.Plain,
-                                size = 40.dp,
-                                iconSize = 16.dp,
-                                tint = HydraColors.Secondary,
-                                modifier = Modifier.offset(x = 10.dp),
-                            )
-                        }
-                    }
+                    val expanded = focused || draft.text.isNotEmpty()
                     OutlinedTextField(
                         value = draft.text,
                         onValueChange = onTextChange,

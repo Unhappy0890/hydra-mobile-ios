@@ -70,7 +70,7 @@ class NotificationsViewModel @Inject constructor(
 
     init {
         reload()
-        viewModelScope.launch { notificationsRepository.changes.collect { reload() } }
+        viewModelScope.launch { notificationsRepository.changes.collect { refreshTop() } }
     }
 
     fun reload() {
@@ -90,6 +90,28 @@ class NotificationsViewModel @Inject constructor(
                 } else {
                     current.copy(notifications = page.notifications, total = page.total, nextSkip = page.nextSkip, loading = false)
                 }
+            }
+            notificationsRepository.refreshCount()
+        }
+    }
+
+    private fun refreshTop() {
+        if (state.value.notifications.size <= NotificationsRepository.NOTIFICATION_PAGE_SIZE) {
+            reload()
+            return
+        }
+        viewModelScope.launch { friendsRepository.refreshRequests() }
+        viewModelScope.launch {
+            val page = load { notificationsRepository.page(skip = 0) } ?: return@launch
+            state.update { latest ->
+                val known = latest.notifications.mapTo(mutableSetOf()) { it.id }
+                val fresh = page.notifications.filterNot { it.id in known }
+                val updated = page.notifications.associateBy { it.id }
+                latest.copy(
+                    notifications = fresh + latest.notifications.map { updated[it.id] ?: it },
+                    total = page.total,
+                    nextSkip = latest.nextSkip?.plus(fresh.size),
+                )
             }
             notificationsRepository.refreshCount()
         }

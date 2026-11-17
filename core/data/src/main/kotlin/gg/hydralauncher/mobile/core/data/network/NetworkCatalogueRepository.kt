@@ -117,15 +117,20 @@ internal class NetworkCatalogueRepository @Inject constructor(
     private val surpriseLock = Mutex()
     private var surprisePool: List<String> = emptyList()
     private var surpriseIndex = 0
+    private var surpriseListsLoaded = 0
 
     override suspend fun surpriseGameId(): String? = surpriseLock.withLock {
-        if (surprisePool.isEmpty()) {
+        if (surprisePool.isEmpty() || surpriseListsLoaded < SURPRISE_LISTS) {
             val lists = listOf("hidden_gems", Year.now().value.toString(), "top250", "most_played")
-            surprisePool = coroutineScope {
-                lists.map { list -> async { attempt { steam250AppIds(steam250.list(list).string()) }.orEmpty() } }
+            val loaded = coroutineScope {
+                lists.map { list -> async { attempt { steam250AppIds(steam250.list(list).string()) } } }
                     .awaitAll()
-            }.flatten().distinct().shuffled()
-            surpriseIndex = 0
+            }.filterNotNull()
+            if (loaded.size > surpriseListsLoaded || surprisePool.isEmpty()) {
+                surprisePool = loaded.flatten().distinct().shuffled()
+                surpriseListsLoaded = loaded.size
+                surpriseIndex = 0
+            }
         }
         if (surprisePool.isEmpty()) return@withLock null
         if (surpriseIndex >= surprisePool.size) {
@@ -553,6 +558,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
 private const val MIN_PAGE_SIZE = 5
 private const val MAX_PAGE_SIZE = 100
 private const val MAX_REVIEW_LOOKUP_PAGES = 5
+private const val SURPRISE_LISTS = 4
 
 private val GAMES = ListSerializer(ShopAssetsDto.serializer())
 private val UNLOCKS = ListSerializer(UnlockedAchievementDto.serializer())

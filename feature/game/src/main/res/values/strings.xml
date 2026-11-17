@@ -183,8 +183,6 @@
         <item quantity="other">Play for %1$d hours to add a comment on a review for this game</item>
     </plurals>
     <string name="thread_reply_placeholder">Write a reply…</string>
-    <string name="thread_replying_to">Replying to %1$s</string>
-    <string name="thread_reply_to_review_instead">Reply to the review instead</string>
     <string name="thread_cancel">Cancel</string>
     <string name="thread_post_reply">Reply</string>
     <string name="thread_reply_posted">Reply posted</string>

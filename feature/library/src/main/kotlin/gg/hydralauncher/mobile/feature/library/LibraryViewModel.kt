@@ -329,7 +329,6 @@ class LibraryViewModel @Inject constructor(
 
     private fun gameFor(gameId: String): LibraryGame? = uiState.value.allGames.firstOrNull { it.game.id == gameId }
 
-    /** Offline, edits aren't tried: they'd only show and then roll back. */
     fun toggleHiddenFromOthers(gameId: String) {
         val hidden = gameFor(gameId)?.isHiddenFromOthers ?: return
         launchEdit(
@@ -344,6 +343,7 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
+    /** Offline, edits aren't tried: they'd only show and then roll back. */
     private fun launchEdit(@StringRes ok: Int, @StringRes failed: Int, edit: suspend () -> Boolean) {
         viewModelScope.launch {
             val text = when {
