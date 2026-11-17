@@ -54,8 +54,11 @@ class RecompilationViewModel @Inject constructor(
 
     private var loadJob: Job? = null
 
+    private var releasesJob: Job? = null
+
     fun load() {
         loadJob?.cancel()
+        releasesJob?.cancel()
         loadJob = viewModelScope.launch {
             state.update { it.copy(details = RecompLoad.Loading, readme = RecompLoad.Loading, releases = RecompLoad.Loading) }
             launch {
@@ -66,11 +69,21 @@ class RecompilationViewModel @Inject constructor(
                 val readme = recompLoad { repository.readme(route.objectId, route.slug, Locale.getDefault().toLanguageTag()) }
                 state.update { it.copy(readme = readme) }
             }
-            launch {
-                val releases = recompLoad { repository.releases(route.objectId, route.slug) }
-                state.update { it.copy(releases = releases) }
-            }
+            launch { fetchReleases() }
         }
+    }
+
+    fun loadReleases() {
+        releasesJob?.cancel()
+        releasesJob = viewModelScope.launch {
+            state.update { it.copy(releases = RecompLoad.Loading) }
+            fetchReleases()
+        }
+    }
+
+    private suspend fun fetchReleases() {
+        val releases = recompLoad { repository.releases(route.objectId, route.slug) }
+        state.update { it.copy(releases = releases) }
     }
 
     fun selectTab(tab: RecompilationTab) = state.update { it.copy(tab = tab) }

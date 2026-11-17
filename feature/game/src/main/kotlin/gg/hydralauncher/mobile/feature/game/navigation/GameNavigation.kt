@@ -1,8 +1,10 @@
 package gg.hydralauncher.mobile.feature.game.navigation
 
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.UserSummary
@@ -26,6 +28,15 @@ data class ReviewsRoute(val gameId: String)
 data class ReviewThreadRoute(val gameId: String, val reviewId: String)
 
 fun NavController.navigateToGame(gameId: String) = navigate(GameRoute(gameId))
+
+fun NavController.navigateBackToGame(gameId: String) {
+    val previous = previousBackStackEntry
+    if (previous?.destination?.hasRoute<GameRoute>() == true && previous.toRoute<GameRoute>().gameId == gameId) {
+        popBackStack()
+    } else {
+        navigateToGame(gameId)
+    }
+}
 
 fun NavController.navigateToAchievements(gameId: String) = navigate(AchievementsRoute(gameId))
 

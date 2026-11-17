@@ -24,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -145,7 +144,7 @@ internal fun RecompilationScreen(
                                 icon = HydraIcons.Download,
                                 title = stringResource(R.string.recomp_error_title),
                                 message = stringResource(R.string.recomp_error_message),
-                                action = { HydraButton(text = stringResource(R.string.recomp_retry), onClick = viewModel::load, style = HydraButtonStyle.Outline, height = 40.dp) },
+                                action = { HydraButton(text = stringResource(R.string.recomp_retry), onClick = viewModel::loadReleases, style = HydraButtonStyle.Outline, height = 40.dp) },
                             )
                         }
                         is RecompLoad.Ready -> if (loaded.value.isEmpty()) {
@@ -157,7 +156,7 @@ internal fun RecompilationScreen(
                                 )
                             }
                         } else {
-                            items(loaded.value, key = { it.tag }) { release ->
+                            items(loaded.value, key = { "release-${it.tag}" }) { release ->
                                 ReleaseCard(release, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
                             }
                         }
@@ -328,7 +327,7 @@ private fun ReadmeSection(readme: RecompLoad<RecompilationReadme>, details: Reco
 @Composable
 private fun CollapsibleMarkdown(markdown: String, previewDp: Int, expandLabel: String, collapseLabel: String, fadeColor: Color = HydraColors.Background) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var overflows by remember { mutableStateOf(false) }
+    var overflows by rememberSaveable { mutableStateOf(false) }
     val previewPx = with(LocalDensity.current) { previewDp.dp.roundToPx() }
     val collapsed = overflows && !expanded
     Column {
@@ -336,7 +335,7 @@ private fun CollapsibleMarkdown(markdown: String, previewDp: Int, expandLabel: S
             Box(
                 Modifier
                     .wrapContentHeight(Alignment.Top, unbounded = true)
-                    .onSizeChanged { if (!expanded) overflows = it.height > previewPx },
+                    .onSizeChanged { overflows = it.height > previewPx },
             ) { HydraMarkdown(markdown) }
             if (collapsed) {
                 Box(
