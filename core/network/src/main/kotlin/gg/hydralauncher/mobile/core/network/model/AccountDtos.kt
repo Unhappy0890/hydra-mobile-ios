@@ -92,7 +92,6 @@ data class LibraryGameDto(
     val isFavorite: Boolean = false,
     val isPinned: Boolean = false,
     val isHiddenFromOthers: Boolean = false,
-    val isConcealed: Boolean = false,
     val collectionIds: List<String> = emptyList(),
     /** LaunchBox console name for classics, e.g. `Sony Playstation 2`. */
     val platform: String? = null,

@@ -69,6 +69,8 @@ internal class NetworkFriendsRepository @Inject constructor(
         }
     }
 
+    override suspend fun refreshRequests() = loadRequests()
+
     override suspend fun acceptRequest(requestId: String): Boolean {
         if (!session.signedIn.value) return false
         requestState.update { list -> list.filterNot { it.id == requestId } }

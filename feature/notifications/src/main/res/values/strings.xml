@@ -23,6 +23,7 @@
     <string name="notifications_refuse">Refuse</string>
     <string name="notifications_request_accepted">Friend request accepted</string>
     <string name="notifications_request_refused">Friend request refused</string>
+    <string name="notifications_request_answered">Friend request already answered</string>
     <string name="notifications_friend_request_received">%1$s sent you a friend request</string>
     <string name="notifications_friend_request_accepted">%1$s accepted your friend request</string>
     <string name="notifications_badge_received">You earned a new badge: %1$s</string>

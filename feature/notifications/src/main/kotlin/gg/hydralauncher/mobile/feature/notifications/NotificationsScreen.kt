@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.feature.notifications
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -183,7 +184,7 @@ internal fun NotificationsScreen(
                 items(state.notifications, key = { it.id }) { notification ->
                     NotificationRow(
                         notification = notification,
-                        answered = state.answeredRequests[notification.id],
+                        requestStatus = state.requestStatus(notification),
                         onClick = { openTarget(notification) },
                         onAnswer = { accept -> viewModel.answerRequest(notification, accept) },
                         onDelete = { viewModel.delete(notification) },
@@ -243,7 +244,7 @@ internal fun NotificationsScreen(
 @Composable
 private fun NotificationRow(
     notification: HydraNotification,
-    answered: Boolean?,
+    requestStatus: FriendRequestStatus?,
     onClick: () -> Unit,
     onAnswer: (accept: Boolean) -> Unit,
     onDelete: () -> Unit,
@@ -269,9 +270,9 @@ private fun NotificationRow(
             if (notification.createdAt > 0) {
                 Text(formatRelativeTime(notification.createdAt), style = MaterialTheme.typography.labelSmall, color = HydraColors.Secondary)
             }
-            if (kind is NotificationKind.FriendRequestReceived) {
-                when (answered) {
-                    null -> Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            when (requestStatus) {
+                null -> Unit
+                FriendRequestStatus.Pending -> Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         HydraButton(
                             text = stringResource(R.string.notifications_accept),
                             onClick = { onAnswer(true) },
@@ -284,9 +285,9 @@ private fun NotificationRow(
                             height = 34.dp,
                         )
                     }
-                    true -> Text(stringResource(R.string.notifications_request_accepted), style = MaterialTheme.typography.labelMedium, color = HydraColors.Secondary)
-                    false -> Text(stringResource(R.string.notifications_request_refused), style = MaterialTheme.typography.labelMedium, color = HydraColors.Secondary)
-                }
+                FriendRequestStatus.Accepted -> RequestStatusText(R.string.notifications_request_accepted)
+                FriendRequestStatus.Refused -> RequestStatusText(R.string.notifications_request_refused)
+                FriendRequestStatus.Answered -> RequestStatusText(R.string.notifications_request_answered)
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -386,4 +387,9 @@ private fun notificationText(kind: NotificationKind): String = when (kind) {
     NotificationKind.RetroAchievementsCredentialsInvalid -> stringResource(R.string.notifications_ra_credentials_invalid)
     NotificationKind.RetroAchievementsCredentialsRestored -> stringResource(R.string.notifications_ra_credentials_restored)
     is NotificationKind.Other -> stringResource(R.string.notifications_other)
+}
+
+@Composable
+private fun RequestStatusText(@StringRes text: Int) {
+    Text(stringResource(text), style = MaterialTheme.typography.labelMedium, color = HydraColors.Secondary)
 }

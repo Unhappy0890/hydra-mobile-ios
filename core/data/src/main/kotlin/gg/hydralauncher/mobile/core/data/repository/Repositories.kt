@@ -178,6 +178,7 @@ interface LibrarySearchHistoryRepository {
 interface FriendsRepository {
     val friends: Flow<List<Friend>>
     val requests: Flow<List<FriendRequest>>
+    suspend fun refreshRequests()
     suspend fun acceptRequest(requestId: String): Boolean
     suspend fun refuseRequest(requestId: String): Boolean
     suspend fun cancelRequest(requestId: String)

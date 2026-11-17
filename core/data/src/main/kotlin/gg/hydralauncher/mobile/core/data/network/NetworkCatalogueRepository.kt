@@ -298,7 +298,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
         val me = account.current()?.id
         var skip = 0
         repeat(MAX_REVIEW_LOOKUP_PAGES) {
-            val page = api.reviews(shop, objectId, ReviewSort.Oldest.apiValue, take = MAX_PAGE_SIZE, skip = skip)
+            val page = api.reviews(shop, objectId, ReviewSort.Newest.apiValue, take = MAX_PAGE_SIZE, skip = skip)
             page.reviews.firstOrNull { it.id == reviewId && !it.isBlocked }?.let { found ->
                 return found.toModel(summary, me).also { remember(listOf(it)) }
             }
@@ -552,7 +552,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
 /** The API's page size limits for search, reviews and replies. */
 private const val MIN_PAGE_SIZE = 5
 private const val MAX_PAGE_SIZE = 100
-private const val MAX_REVIEW_LOOKUP_PAGES = 20
+private const val MAX_REVIEW_LOOKUP_PAGES = 5
 
 private val GAMES = ListSerializer(ShopAssetsDto.serializer())
 private val UNLOCKS = ListSerializer(UnlockedAchievementDto.serializer())

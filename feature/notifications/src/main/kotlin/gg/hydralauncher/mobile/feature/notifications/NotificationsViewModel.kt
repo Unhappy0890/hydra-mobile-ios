@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.NotificationsRepository
+import gg.hydralauncher.mobile.core.model.FriendRequest
 import gg.hydralauncher.mobile.core.model.HydraNotification
 import gg.hydralauncher.mobile.core.model.NotificationKind
 import javax.inject.Inject
@@ -13,9 +14,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -26,9 +29,23 @@ data class NotificationsUiState(
     val loading: Boolean = true,
     val failed: Boolean = false,
     val answeredRequests: Map<String, Boolean> = emptyMap(),
+    val pendingRequests: Set<String> = emptySet(),
+    val friendIds: Set<String> = emptySet(),
 ) {
     val hasUnread: Boolean get() = notifications.any { !it.isRead }
+
+    fun requestStatus(notification: HydraNotification): FriendRequestStatus? {
+        val kind = notification.kind as? NotificationKind.FriendRequestReceived ?: return null
+        answeredRequests[notification.id]?.let { accepted -> return if (accepted) FriendRequestStatus.Accepted else FriendRequestStatus.Refused }
+        return when (kind.user.id) {
+            in pendingRequests -> FriendRequestStatus.Pending
+            in friendIds -> FriendRequestStatus.Accepted
+            else -> FriendRequestStatus.Answered
+        }
+    }
 }
+
+enum class FriendRequestStatus { Pending, Accepted, Refused, Answered }
 
 enum class NotificationsEvent { ActionFailed, RefreshFailed, AllRead, Cleared, RequestAccepted, RequestRefused }
 
@@ -39,7 +56,12 @@ class NotificationsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val state = MutableStateFlow(NotificationsUiState())
-    val uiState: StateFlow<NotificationsUiState> = state.asStateFlow()
+    val uiState: StateFlow<NotificationsUiState> = combine(state, friendsRepository.requests, friendsRepository.friends) { current, requests, friends ->
+        current.copy(
+            pendingRequests = requests.filter { it.direction == FriendRequest.Direction.Received }.mapTo(mutableSetOf()) { it.user.id },
+            friendIds = friends.mapTo(mutableSetOf()) { it.user.id },
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, NotificationsUiState())
 
     private val eventFlow = MutableSharedFlow<NotificationsEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<NotificationsEvent> = eventFlow.asSharedFlow()
@@ -54,6 +76,7 @@ class NotificationsViewModel @Inject constructor(
     fun reload() {
         pageJob?.cancel()
         state.update { it.copy(loading = true, failed = false) }
+        viewModelScope.launch { friendsRepository.refreshRequests() }
         pageJob = viewModelScope.launch {
             val page = load { notificationsRepository.page(skip = 0) }
             if (page == null && state.value.notifications.isNotEmpty()) {
@@ -103,20 +126,21 @@ class NotificationsViewModel @Inject constructor(
     }
 
     fun markAllRead() {
-        val before = state.value.notifications
+        val unread = state.value.notifications.filterNot { it.isRead }.mapTo(mutableSetOf()) { it.id }
         state.update { it.copy(notifications = it.notifications.map { n -> n.copy(isRead = true) }) }
         viewModelScope.launch {
             if (notificationsRepository.markAllRead()) {
                 eventFlow.emit(NotificationsEvent.AllRead)
             } else {
-                state.update { it.copy(notifications = before) }
+                state.update { it.copy(notifications = it.notifications.map { n -> if (n.id in unread) n.copy(isRead = false) else n }) }
                 eventFlow.emit(NotificationsEvent.ActionFailed)
             }
         }
     }
 
     fun delete(notification: HydraNotification) {
-        val before = state.value
+        val index = state.value.notifications.indexOfFirst { it.id == notification.id }
+        if (index < 0) return
         state.update {
             it.copy(
                 notifications = it.notifications.filterNot { n -> n.id == notification.id },
@@ -126,7 +150,17 @@ class NotificationsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             if (!notificationsRepository.delete(notification.id, wasUnread = !notification.isRead)) {
-                state.value = before
+                state.update { current ->
+                    if (current.notifications.any { it.id == notification.id }) {
+                        current
+                    } else {
+                        current.copy(
+                            notifications = current.notifications.toMutableList().apply { add(index.coerceAtMost(size), notification) },
+                            total = current.total + 1,
+                            nextSkip = current.nextSkip?.plus(1),
+                        )
+                    }
+                }
                 eventFlow.emit(NotificationsEvent.ActionFailed)
             }
         }
@@ -134,13 +168,12 @@ class NotificationsViewModel @Inject constructor(
 
     fun clearAll() {
         pageJob?.cancel()
-        val before = state.value.copy(loading = false)
-        state.update { it.copy(notifications = emptyList(), total = 0, nextSkip = null) }
+        state.update { it.copy(notifications = emptyList(), total = 0, nextSkip = null, loading = false) }
         viewModelScope.launch {
             if (notificationsRepository.clearAll()) {
                 eventFlow.emit(NotificationsEvent.Cleared)
             } else {
-                state.value = before
+                reload()
                 eventFlow.emit(NotificationsEvent.ActionFailed)
             }
         }
