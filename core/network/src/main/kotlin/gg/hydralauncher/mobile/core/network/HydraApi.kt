@@ -49,6 +49,10 @@ import gg.hydralauncher.mobile.core.network.model.PlayActivityDto
 import gg.hydralauncher.mobile.core.network.model.ProfileImageUploadDto
 import gg.hydralauncher.mobile.core.network.model.ProtonDbDto
 import gg.hydralauncher.mobile.core.network.model.RealtimeTokenDto
+import gg.hydralauncher.mobile.core.network.model.RecompilationDetailsDto
+import gg.hydralauncher.mobile.core.network.model.RecompilationReadmeDto
+import gg.hydralauncher.mobile.core.network.model.RecompilationReleasesDto
+import gg.hydralauncher.mobile.core.network.model.RecompilationSummaryDto
 import gg.hydralauncher.mobile.core.network.model.ReportRequestDto
 import gg.hydralauncher.mobile.core.network.model.ReviewAnswerDto
 import gg.hydralauncher.mobile.core.network.model.ReviewAnswersResponseDto
@@ -463,6 +467,22 @@ interface HydraApi {
 
     @GET("profile/me")
     suspend fun me(): MeDto
+
+    @GET("games/launchbox/{objectId}/recompilations")
+    suspend fun gameRecompilations(@Path("objectId") objectId: String): List<RecompilationSummaryDto>
+
+    @GET("games/launchbox/{objectId}/recompilations/{slug}")
+    suspend fun recompilation(@Path("objectId") objectId: String, @Path("slug") slug: String): RecompilationDetailsDto
+
+    @GET("games/launchbox/{objectId}/recompilations/{slug}/readme")
+    suspend fun recompilationReadme(
+        @Path("objectId") objectId: String,
+        @Path("slug") slug: String,
+        @Query("language") language: String,
+    ): RecompilationReadmeDto
+
+    @GET("games/launchbox/{objectId}/recompilations/{slug}/releases")
+    suspend fun recompilationReleases(@Path("objectId") objectId: String, @Path("slug") slug: String): RecompilationReleasesDto
 
     @GET("profile/usage/cloud-saves")
     suspend fun cloudSavesUsage(): CloudSavesUsageDto

@@ -46,6 +46,7 @@ fun NavGraphBuilder.gameScreen(
     onScreenshotsClick: (gameId: String, title: String, mine: Boolean) -> Unit,
     onRankingClick: (gameId: String, title: String, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
     onCloudSavesClick: (gameId: String, title: String) -> Unit,
+    onRecompilationClick: (objectId: String, slug: String) -> Unit,
 ) {
     composable<GameRoute> {
         ProvideNavTransition {
@@ -60,6 +61,7 @@ fun NavGraphBuilder.gameScreen(
                 onScreenshotsClick = onScreenshotsClick,
                 onRankingClick = onRankingClick,
                 onCloudSavesClick = onCloudSavesClick,
+                onRecompilationClick = onRecompilationClick,
             )
         }
     }

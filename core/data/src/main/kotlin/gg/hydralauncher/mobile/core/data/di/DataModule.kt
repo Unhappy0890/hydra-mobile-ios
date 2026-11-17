@@ -23,6 +23,7 @@ import gg.hydralauncher.mobile.core.data.network.NetworkLeaderboardsRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkLibraryRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkNotificationsRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkProfileRepository
+import gg.hydralauncher.mobile.core.data.network.NetworkRecompilationsRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkScreenshotsRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkSettingsRepository
 import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
@@ -36,6 +37,7 @@ import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.NotificationsRepository
 import gg.hydralauncher.mobile.core.data.repository.OnboardingRepository
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
+import gg.hydralauncher.mobile.core.data.repository.RecompilationsRepository
 import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
 import gg.hydralauncher.mobile.core.data.repository.SearchHistoryRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
@@ -63,6 +65,7 @@ internal abstract class DataModule {
     @Binds abstract fun screenshots(impl: NetworkScreenshotsRepository): ScreenshotsRepository
     @Binds abstract fun leaderboards(impl: NetworkLeaderboardsRepository): LeaderboardsRepository
     @Binds abstract fun cloud(impl: NetworkCloudRepository): CloudRepository
+    @Binds abstract fun recompilations(impl: NetworkRecompilationsRepository): RecompilationsRepository
     @Binds abstract fun session(impl: SessionManager): SessionRepository
     @Binds abstract fun authTokens(impl: SessionManager): AuthTokenSource
     @Binds abstract fun sessionStore(impl: EncryptedSessionStore): SessionStore

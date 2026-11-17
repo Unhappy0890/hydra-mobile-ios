@@ -82,6 +82,8 @@ import gg.hydralauncher.mobile.feature.onboarding.OnboardingRoute
 import gg.hydralauncher.mobile.feature.profile.navigation.ProfileRoute
 import gg.hydralauncher.mobile.feature.profile.navigation.navigateToProfile
 import gg.hydralauncher.mobile.feature.profile.navigation.profileScreen
+import gg.hydralauncher.mobile.feature.recompilations.navigation.navigateToRecompilation
+import gg.hydralauncher.mobile.feature.recompilations.navigation.recompilationScreen
 import gg.hydralauncher.mobile.feature.screenshots.navigation.navigateToGameScreenshots
 import gg.hydralauncher.mobile.feature.screenshots.navigation.navigateToScreenshot
 import gg.hydralauncher.mobile.feature.screenshots.navigation.screenshotsScreens
@@ -245,6 +247,10 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                 }
                             }
                         }
+                        recompilationScreen(
+                            onBack = navController::popBackStack,
+                            onGameClick = navController::navigateToGame,
+                        )
                         cloudScreens(
                             onBack = navController::popBackStack,
                             onGameCloudClick = navController::navigateToGameCloud,
@@ -274,6 +280,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onScreenshotsClick = navController::navigateToGameScreenshots,
                             onRankingClick = navController::navigateToGameLeaderboard,
                             onCloudSavesClick = { gameId, title -> navController.navigateToGameCloud(gameId, title) },
+                            onRecompilationClick = navController::navigateToRecompilation,
                         )
                         profileScreen(
                             onBack = navController::popBackStack,

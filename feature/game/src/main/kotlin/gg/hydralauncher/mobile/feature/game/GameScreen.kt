@@ -156,9 +156,12 @@ internal fun GameScreen(
     onScreenshotsClick: (gameId: String, title: String, mine: Boolean) -> Unit,
     onRankingClick: (gameId: String, title: String, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
     onCloudSavesClick: (gameId: String, title: String) -> Unit,
+    onRecompilationClick: (objectId: String, slug: String) -> Unit,
     viewModel: GameViewModel = hiltViewModel(),
     rankingViewModel: GameRankingViewModel = hiltViewModel(),
+    recompilationsViewModel: GameRecompilationsViewModel = hiltViewModel(),
 ) {
+    val recompilations by recompilationsViewModel.recompilations.collectAsStateWithLifecycle()
     val ranking by rankingViewModel.uiState.collectAsStateWithLifecycle()
     val cloudActive by viewModel.cloudActive.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -199,6 +202,11 @@ internal fun GameScreen(
         screenshots = screenshots,
         onScreenshotClick = onScreenshotClick,
         onScreenshotsClick = { title, mine -> onScreenshotsClick(viewModel.gameId, title, mine) },
+        recompilationsSection = if (recompilations.isNotEmpty()) {
+            { GameRecompilationsSection(recompilations, onClick = { onRecompilationClick(it.objectId, it.slug) }) }
+        } else {
+            null
+        },
         cloudSection = if (cloudActive) {
             { title -> GameCloudEntry(onClick = { onCloudSavesClick(viewModel.gameId, title) }) }
         } else {
@@ -276,6 +284,7 @@ internal fun GameContent(
     onScreenshotsClick: (title: String, mine: Boolean) -> Unit,
     rankingSection: (@Composable (title: String) -> Unit)?,
     cloudSection: (@Composable (title: String) -> Unit)?,
+    recompilationsSection: (@Composable () -> Unit)?,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onGameClick: (String) -> Unit,
@@ -344,6 +353,7 @@ internal fun GameContent(
                     onScreenshotsClick = onScreenshotsClick,
                     rankingSection = rankingSection,
                     cloudSection = cloudSection,
+                    recompilationsSection = recompilationsSection,
                     listState = listState,
                     bar = bar,
                     onAddToLibrary = onAddToLibrary,
@@ -404,6 +414,7 @@ private fun GameDetailsList(
     onScreenshotsClick: (title: String, mine: Boolean) -> Unit,
     rankingSection: (@Composable (title: String) -> Unit)?,
     cloudSection: (@Composable (title: String) -> Unit)?,
+    recompilationsSection: (@Composable () -> Unit)?,
     listState: androidx.compose.foundation.lazy.LazyListState,
     bar: HeroBarState,
     onAddToLibrary: () -> Unit,
@@ -460,6 +471,9 @@ private fun GameDetailsList(
         val description = details.game.description?.takeIf { it.isNotBlank() }
         if (description != null || details.game.genres.isNotEmpty()) {
             item(key = "about") { AboutSection(description, details.game.genres) }
+        }
+        recompilationsSection?.let { section ->
+            item(key = "recompilations") { section() }
         }
         if (details.howLongToBeat.isNotEmpty()) {
             item(key = "hltb") { HowLongToBeatSection(details.howLongToBeat) }

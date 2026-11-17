@@ -5,6 +5,7 @@ ksp = "2.3.12"
 hilt = "2.60.1"
 androidxHilt = "1.4.0"
 composeBom = "2026.09.00"
+markdownRenderer = "0.46.0"
 activityCompose = "1.13.0"
 coreKtx = "1.19.1"
 coreSplashscreen = "1.2.0"
@@ -24,6 +25,7 @@ targetSdk = "37"
 minSdk = "26"
 
 [libraries]
+markdown-renderer-m3 = { group = "com.mikepenz", name = "multiplatform-markdown-renderer-m3", version.ref = "markdownRenderer" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }

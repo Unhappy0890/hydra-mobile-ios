@@ -94,6 +94,11 @@
         <item quantity="other">%d comments</item>
     </plurals>
     <string name="core_ui_you">You</string>
+    <string name="core_ui_tested_platinum">Platinum</string>
+    <string name="core_ui_tested_gold">Gold</string>
+    <string name="core_ui_tested_silver">Silver</string>
+    <string name="core_ui_tested_bronze">Bronze</string>
+    <string name="core_ui_tested_untested">Untested</string>
     <string name="core_ui_medal_gold">Gold</string>
     <string name="core_ui_medal_silver">Silver</string>
     <string name="core_ui_medal_bronze">Bronze</string>

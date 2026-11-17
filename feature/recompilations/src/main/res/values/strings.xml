@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recomp_back">Back</string>
+    <string name="recomp_by">by %1$s</string>
+    <string name="recomp_pc_note">A PC version of this game. Install and play it from Hydra on your PC.</string>
+    <string name="recomp_tab_overview">Overview</string>
+    <string name="recomp_tab_releases">Releases</string>
+    <string name="recomp_not_found_title">Project not found</string>
+    <string name="recomp_not_found_message">This PC version isn\'t available right now.</string>
+    <string name="recomp_error_title">Couldn\'t load this project</string>
+    <string name="recomp_error_message">Check your connection and try again.</string>
+    <string name="recomp_retry">Try again</string>
+    <string name="recomp_tested_title">Tested on Hydra</string>
+    <plurals name="recomp_features_work">
+        <item quantity="one">%1$d of %2$d features work</item>
+        <item quantity="other">%1$d of %2$d features work</item>
+    </plurals>
+    <string name="recomp_feature_launch">Launches from Hydra</string>
+    <string name="recomp_feature_playtime">Tracks playtime</string>
+    <string name="recomp_feature_cloud_saves">Cloud saves</string>
+    <string name="recomp_feature_controller">Controller</string>
+    <string name="recomp_feature_testing">Testing</string>
+    <string name="recomp_readme">README</string>
+    <string name="recomp_readme_from">From %1$s</string>
+    <string name="recomp_readme_unavailable">README unavailable.</string>
+    <string name="recomp_readme_show_full">Show full README</string>
+    <string name="recomp_show_more">Show more</string>
+    <string name="recomp_show_less">Show less</string>
+    <string name="recomp_github">GitHub</string>
+    <string name="recomp_about">About the project</string>
+    <string name="recomp_about_game">Game</string>
+    <string name="recomp_about_version">Version</string>
+    <string name="recomp_about_downloads">Downloads</string>
+    <string name="recomp_about_systems">Systems</string>
+    <string name="recomp_about_license">License</string>
+    <string name="recomp_about_rom">Needs</string>
+    <string name="recomp_github_repository">GitHub repository</string>
+    <string name="recomp_system_windows">Windows</string>
+    <string name="recomp_system_linux">Linux</string>
+    <string name="recomp_system_macos">macOS</string>
+    <string name="recomp_latest">Latest</string>
+    <string name="recomp_no_releases_title">No releases yet</string>
+    <string name="recomp_no_releases_message">This project hasn\'t published a release.</string>
+    <string name="recomp_no_release_notes">No release notes.</string>
+    <string name="recomp_view_on_github">View on GitHub</string>
+</resources>

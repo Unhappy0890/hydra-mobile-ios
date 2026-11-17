@@ -68,6 +68,7 @@ dependencies {
     implementation(projects.feature.screenshots)
     implementation(projects.feature.leaderboards)
     implementation(projects.feature.cloud)
+    implementation(projects.feature.recompilations)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
