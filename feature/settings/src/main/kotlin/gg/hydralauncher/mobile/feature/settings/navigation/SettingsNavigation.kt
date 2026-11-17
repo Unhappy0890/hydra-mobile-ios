@@ -15,8 +15,9 @@ import kotlinx.serialization.Serializable
 fun SettingsTab(
     onMyProfileClick: (me: UserSummary) -> Unit,
     onBlockedUsersClick: () -> Unit,
+    onCloudSavesClick: () -> Unit,
 ) {
-    SettingsScreen(onMyProfileClick = onMyProfileClick, onBlockedUsersClick = onBlockedUsersClick)
+    SettingsScreen(onMyProfileClick = onMyProfileClick, onBlockedUsersClick = onBlockedUsersClick, onCloudSavesClick = onCloudSavesClick)
 }
 
 @Serializable

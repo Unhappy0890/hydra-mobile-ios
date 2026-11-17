@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cloud_back">Back</string>
+    <string name="cloud_hydra_cloud">Hydra Cloud</string>
+    <string name="cloud_saves_title">Cloud saves</string>
+    <string name="cloud_your_games">Your games</string>
+    <plurals name="cloud_summary">
+        <item quantity="one">%1$d game · %2$s in the cloud</item>
+        <item quantity="other">%1$d games · %2$s in the cloud</item>
+    </plurals>
+    <plurals name="cloud_files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+    <string name="cloud_backups_count">%1$d of %2$d backups</string>
+    <string name="cloud_backups_tag">Backups</string>
+    <string name="cloud_pc_note">Syncing and restoring saves happen in Hydra on your PC.</string>
+    <string name="cloud_inactive_title">Hydra Cloud isn\'t active</string>
+    <string name="cloud_inactive_message">Cloud saves are part of Hydra Cloud.</string>
+    <string name="cloud_error_title">Couldn\'t load your cloud saves</string>
+    <string name="cloud_error_message">Check your connection and try again.</string>
+    <string name="cloud_retry">Try again</string>
+    <string name="cloud_empty_title">No cloud saves yet</string>
+    <string name="cloud_empty_message">Saves you sync from Hydra on your PC show up here.</string>
+    <string name="cloud_saves_section">Cloud saves</string>
+    <string name="cloud_active_snapshot">Active snapshot</string>
+    <string name="cloud_no_snapshot_title">Not created</string>
+    <string name="cloud_no_snapshot_message">No saves have been uploaded to the cloud for this game.</string>
+    <string name="cloud_delete_snapshot">Delete cloud copy</string>
+    <string name="cloud_delete_snapshot_title">Delete the cloud copy?</string>
+    <string name="cloud_delete_snapshot_message">This removes this game\'s saves from Hydra Cloud. Saves on your PC aren\'t touched.</string>
+    <string name="cloud_snapshot_deleted">Cloud copy deleted</string>
+    <string name="cloud_snapshot_delete_failed">Couldn\'t delete the cloud copy</string>
+    <string name="cloud_backups_section">Legacy backups</string>
+    <string name="cloud_backups_description">Backups made before the new cloud save system. They\'ll only be kept for a few months.</string>
+    <string name="cloud_backup_from">Backup from %1$s</string>
+    <string name="cloud_no_download_option">No download option info</string>
+    <string name="cloud_backup_options">Backup options</string>
+    <string name="cloud_pinned">Pinned</string>
+    <string name="cloud_pin">Pin so automatic backups don\'t overwrite it</string>
+    <string name="cloud_unpin">Unpin</string>
+    <string name="cloud_rename">Rename</string>
+    <string name="cloud_delete">Delete</string>
+    <string name="cloud_cancel">Cancel</string>
+    <string name="cloud_save">Save changes</string>
+    <string name="cloud_rename_title">Rename backup</string>
+    <string name="cloud_rename_message">Give the backup a more descriptive name.</string>
+    <string name="cloud_rename_placeholder">Backup name</string>
+    <string name="cloud_delete_backup_title">Delete this backup?</string>
+    <string name="cloud_delete_backup_message">It will be removed from Hydra Cloud for good.</string>
+    <string name="cloud_backup_renamed">Backup renamed</string>
+    <string name="cloud_backup_pinned">Backup pinned</string>
+    <string name="cloud_backup_unpinned">Backup unpinned</string>
+    <string name="cloud_backup_deleted">Backup deleted</string>
+    <string name="cloud_pin_limit">Leave at least one free slot for automatic backups</string>
+    <string name="cloud_pinned_undeletable">Unpin the backup before deleting it</string>
+    <string name="cloud_action_failed">Something went wrong. Try again.</string>
+    <plurals name="cloud_gift_title">
+        <item quantity="one">You received %d month of Hydra Cloud</item>
+        <item quantity="other">You received %d months of Hydra Cloud</item>
+    </plurals>
+    <string name="cloud_gift_accept">Accept gift</string>
+    <string name="cloud_gift_later">Decide later</string>
+    <string name="cloud_gift_resolved">This gift has already been handled.</string>
+    <string name="cloud_gift_accepted">Hydra Cloud is active. Enjoy!</string>
+    <string name="cloud_gift_accept_failed">Couldn\'t accept the gift. Try again.</string>
+</resources>

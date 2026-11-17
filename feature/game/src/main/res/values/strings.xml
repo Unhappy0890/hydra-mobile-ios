@@ -232,6 +232,8 @@
     <string name="game_screenshots_empty">No screenshots for this game yet.</string>
     <string name="game_screenshots_view_all">View all</string>
     <string name="game_ranking_title">Ranking</string>
+    <string name="game_cloud_title">Cloud saves</string>
+    <string name="game_cloud_subtitle">This game\'s saves and backups in Hydra Cloud</string>
     <string name="game_ranking_global">Global</string>
     <string name="game_ranking_friends">Friends</string>
     <string name="game_ranking_week">This week</string>

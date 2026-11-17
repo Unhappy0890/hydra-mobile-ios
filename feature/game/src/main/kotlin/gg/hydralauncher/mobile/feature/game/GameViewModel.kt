@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
+import gg.hydralauncher.mobile.core.data.repository.CloudRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
@@ -58,7 +59,10 @@ class GameViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val networkMonitor: NetworkMonitor,
     private val screenshotsRepository: ScreenshotsRepository,
+    cloudRepository: CloudRepository,
 ) : ViewModel() {
+
+    val cloudActive: StateFlow<Boolean> = cloudRepository.cloudActive
 
     val gameId = savedStateHandle.toRoute<GameRoute>().gameId
     private val composer = ReviewComposer()

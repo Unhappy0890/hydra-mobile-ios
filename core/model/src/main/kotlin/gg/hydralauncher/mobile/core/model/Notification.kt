@@ -19,7 +19,7 @@ sealed interface NotificationKind {
     data class ScreenshotLiked(val gameTitle: String?, val count: Int, val target: ScreenshotTarget? = null) : NotificationKind
     data class ScreenshotCommented(val gameTitle: String?, val commenterName: String, val target: ScreenshotTarget? = null) : NotificationKind
     data class ScreenshotCommentUpvoted(val gameTitle: String?, val count: Int, val target: ScreenshotTarget? = null) : NotificationKind
-    data class CloudGiftReceived(val buyerName: String, val months: Int) : NotificationKind
+    data class CloudGiftReceived(val buyerName: String, val months: Int, val giftId: String? = null) : NotificationKind
     data class RetroAchievementsSyncFailed(val gameId: String?, val gameTitle: String) : NotificationKind
     data object RetroAchievementsCredentialsInvalid : NotificationKind
     data object RetroAchievementsCredentialsRestored : NotificationKind

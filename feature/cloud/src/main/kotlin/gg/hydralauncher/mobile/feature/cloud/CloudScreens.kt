@@ -1,0 +1,668 @@
+package gg.hydralauncher.mobile.feature.cloud
+
+import android.text.Html
+import android.text.format.DateUtils
+import android.text.format.Formatter
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import gg.hydralauncher.mobile.core.data.repository.CloudRepository
+import gg.hydralauncher.mobile.core.designsystem.component.CloudLogoTile
+import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
+import gg.hydralauncher.mobile.core.designsystem.component.HydraBottomSheet
+import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
+import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
+import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
+import gg.hydralauncher.mobile.core.designsystem.component.SheetActionItem
+import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
+import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.model.CloudBackup
+import gg.hydralauncher.mobile.core.model.CloudGame
+import gg.hydralauncher.mobile.core.model.CloudGift
+import gg.hydralauncher.mobile.core.model.CloudSnapshot
+import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.core.ui.LocalAppCoroutineScope
+import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.UserAvatar
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.launch
+
+private val CardShape = RoundedCornerShape(8.dp)
+private const val DATE_FLAGS = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH
+
+@Composable
+private fun bytes(value: Long): String = Formatter.formatShortFileSize(LocalContext.current, value)
+
+@Composable
+private fun dateTime(millis: Long): String = DateUtils.formatDateTime(LocalContext.current, millis, DATE_FLAGS)
+
+@Composable
+private fun BackTopBar(title: String, subtitle: String?, onBack: () -> Unit) {
+    HydraTopAppBar(
+        title = title,
+        subtitle = subtitle,
+        navigationIcon = {
+            HydraIconButton(
+                icon = HydraIcons.ArrowBack,
+                contentDescription = stringResource(R.string.cloud_back),
+                onClick = onBack,
+                style = HydraIconButtonStyle.Plain,
+                size = 48.dp,
+                iconSize = 22.dp,
+                tint = HydraColors.Muted,
+            )
+        },
+    )
+}
+
+@Composable
+private fun SectionTitle(title: String, count: String? = null, modifier: Modifier = Modifier) {
+    Row(modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        if (count != null) {
+            Text(
+                count,
+                style = MaterialTheme.typography.labelMedium,
+                color = HydraColors.Body,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(HydraColors.Border)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MetaLine(icon: ImageVector, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(icon, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(14.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun PcNote(modifier: Modifier = Modifier) {
+    Text(
+        stringResource(R.string.cloud_pc_note),
+        style = MaterialTheme.typography.bodySmall,
+        color = HydraColors.Secondary,
+        textAlign = TextAlign.Center,
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun NotActive() {
+    EmptyState(
+        icon = HydraIcons.Cloud,
+        title = stringResource(R.string.cloud_inactive_title),
+        message = stringResource(R.string.cloud_inactive_message),
+    )
+}
+
+@Composable
+private fun LoadFailed(onRetry: () -> Unit) {
+    EmptyState(
+        icon = HydraIcons.Cloud,
+        title = stringResource(R.string.cloud_error_title),
+        message = stringResource(R.string.cloud_error_message),
+        action = { HydraButton(text = stringResource(R.string.cloud_retry), onClick = onRetry, style = HydraButtonStyle.Outline, height = 40.dp) },
+    )
+}
+
+@Composable
+internal fun CloudSavesScreen(
+    onBack: () -> Unit,
+    onGameClick: (gameId: String, title: String, recompilationSlug: String?) -> Unit,
+    viewModel: CloudSavesViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
+        BackTopBar(stringResource(R.string.cloud_saves_title), null, onBack)
+        when {
+            !state.active -> NotActive()
+            else -> when (val games = state.games) {
+                CloudLoad.Loading -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(4) { Box(Modifier.fillMaxWidth().height(92.dp).clip(CardShape).background(HydraColors.SurfaceLow)) }
+                }
+                CloudLoad.Failed -> LoadFailed(viewModel::refresh)
+                is CloudLoad.Ready -> LazyColumn(
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item(key = "summary") { CloudSummary(games.value) }
+                    item(key = "title") { SectionTitle(stringResource(R.string.cloud_your_games), games.value.size.toString(), Modifier.padding(top = 12.dp)) }
+                    if (games.value.isEmpty()) {
+                        item(key = "empty") {
+                            EmptyState(
+                                icon = HydraIcons.Cloud,
+                                title = stringResource(R.string.cloud_empty_title),
+                                message = stringResource(R.string.cloud_empty_message),
+                            )
+                        }
+                    }
+                    items(games.value, key = { it.gameId + (it.recompilationSlug ?: "") }) { game ->
+                        CloudGameCard(game, onClick = { onGameClick(game.gameId, game.title, game.recompilationSlug) })
+                    }
+                    item(key = "note") { PcNote(Modifier.padding(top = 16.dp)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CloudSummary(games: List<CloudGame>) {
+    val total = games.sumOf { (it.snapshot?.sizeBytes ?: 0L) + (it.backups?.sizeBytes ?: 0L) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(CardShape)
+            .background(HydraColors.SurfaceLow)
+            .border(1.dp, Brush.linearGradient(listOf(HydraColors.CloudStart.copy(alpha = 0.7f), HydraColors.CloudEnd.copy(alpha = 0.7f))), CardShape)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        CloudLogoTile(subscribed = true)
+        Column {
+            Text(stringResource(R.string.cloud_hydra_cloud), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Text(
+                pluralStringResource(R.plurals.cloud_summary, games.size, games.size, bytes(total)),
+                style = MaterialTheme.typography.bodySmall,
+                color = HydraColors.Secondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CloudGameCard(game: CloudGame, onClick: () -> Unit) {
+    HydraCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            GameIcon(game.iconUrl)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        game.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (game.backups != null) BackupsTag()
+                }
+                val snapshot = game.snapshot
+                val backups = game.backups
+                val detail = when {
+                    snapshot != null -> listOf(
+                        pluralStringResource(R.plurals.cloud_files, snapshot.fileCount, snapshot.fileCount),
+                        bytes(snapshot.sizeBytes),
+                        dateTime(snapshot.updatedAt),
+                    )
+                    backups != null -> listOf(
+                        stringResource(R.string.cloud_backups_count, backups.count, CloudRepository.BACKUPS_PER_GAME),
+                        bytes(backups.sizeBytes),
+                    )
+                    else -> emptyList()
+                }
+                Text(detail.joinToString(" • "), style = MaterialTheme.typography.bodySmall, color = HydraColors.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                snapshot?.hostname?.let { MetaLine(HydraIcons.Monitor, it) }
+            }
+            Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun GameIcon(url: String?) {
+    val modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp))
+    if (url == null) {
+        Box(modifier.background(HydraColors.SurfaceHighest), contentAlignment = Alignment.Center) {
+            Icon(HydraIcons.Gamepad, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(22.dp))
+        }
+    } else {
+        NetworkImage(url = url, contentDescription = null, modifier = modifier, placeholderColor = HydraColors.SurfaceHighest)
+    }
+}
+
+@Composable
+private fun BackupsTag() {
+    Text(
+        stringResource(R.string.cloud_backups_tag),
+        style = MaterialTheme.typography.labelSmall,
+        color = HydraColors.Muted,
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(Brush.horizontalGradient(listOf(HydraColors.BrandBlue, HydraColors.BrandTeal)))
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun GameCloudScreen(
+    onBack: () -> Unit,
+    viewModel: GameCloudViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbar = LocalSnackbarHostState.current
+    val resources = LocalResources.current
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event -> snackbar.showSnackbar(resources.getString(event.message)) }
+    }
+    var confirmDeleteSnapshot by rememberSaveable { mutableStateOf(false) }
+    var optionsFor by remember { mutableStateOf<CloudBackup?>(null) }
+    var renaming by remember { mutableStateOf<CloudBackup?>(null) }
+    var deleting by remember { mutableStateOf<CloudBackup?>(null) }
+
+    Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
+        BackTopBar(state.title, stringResource(R.string.cloud_hydra_cloud), onBack)
+        if (!state.active) {
+            NotActive()
+            return@Column
+        }
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item(key = "snapshot-title") { SectionTitle(stringResource(R.string.cloud_saves_section)) }
+            item(key = "snapshot") {
+                when (val snapshot = state.snapshot) {
+                    CloudLoad.Loading -> Box(Modifier.fillMaxWidth().height(120.dp).clip(CardShape).background(HydraColors.SurfaceLow))
+                    CloudLoad.Failed -> LoadFailed(viewModel::refresh)
+                    is CloudLoad.Ready -> SnapshotCard(snapshot.value, busy = state.busy, onDelete = { confirmDeleteSnapshot = true })
+                }
+            }
+            item(key = "note") { PcNote(Modifier.padding(vertical = 8.dp)) }
+            val backups = state.backups
+            if (state.showsBackups && !(backups is CloudLoad.Ready && backups.value.isEmpty())) {
+                item(key = "backups-title") {
+                    Column(Modifier.padding(top = 12.dp)) {
+                        SectionTitle(
+                            stringResource(R.string.cloud_backups_section),
+                            (backups as? CloudLoad.Ready)?.let { "${it.value.size} / ${CloudRepository.BACKUPS_PER_GAME}" },
+                        )
+                        Text(stringResource(R.string.cloud_backups_description), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+                    }
+                }
+                when (backups) {
+                    CloudLoad.Loading -> item(key = "backups-loading") {
+                        Box(Modifier.fillMaxWidth().height(112.dp).clip(CardShape).background(HydraColors.SurfaceLow))
+                    }
+                    CloudLoad.Failed -> item(key = "backups-failed") { LoadFailed(viewModel::refresh) }
+                    is CloudLoad.Ready -> items(backups.value, key = { it.id }) { backup ->
+                        BackupCard(backup, onOptions = { optionsFor = backup })
+                    }
+                }
+            }
+        }
+    }
+
+    if (confirmDeleteSnapshot) {
+        CloudConfirmDialog(
+            title = stringResource(R.string.cloud_delete_snapshot_title),
+            text = stringResource(R.string.cloud_delete_snapshot_message),
+            confirm = stringResource(R.string.cloud_delete),
+            onConfirm = {
+                confirmDeleteSnapshot = false
+                viewModel.deleteSnapshot()
+            },
+            onDismiss = { confirmDeleteSnapshot = false },
+        )
+    }
+    optionsFor?.let { backup ->
+        HydraBottomSheet(onDismissRequest = { optionsFor = null }) {
+            Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
+                SheetActionItem(
+                    icon = HydraIcons.Pin,
+                    label = stringResource(if (backup.isPinned) R.string.cloud_unpin else R.string.cloud_pin),
+                    onClick = {
+                        optionsFor = null
+                        viewModel.setPinned(backup, !backup.isPinned)
+                    },
+                )
+                SheetActionItem(
+                    icon = HydraIcons.Pencil,
+                    label = stringResource(R.string.cloud_rename),
+                    onClick = {
+                        optionsFor = null
+                        renaming = backup
+                    },
+                )
+                if (!backup.isPinned) {
+                    SheetActionItem(
+                        icon = HydraIcons.Trash,
+                        label = stringResource(R.string.cloud_delete),
+                        destructive = true,
+                        onClick = {
+                            optionsFor = null
+                            deleting = backup
+                        },
+                    )
+                }
+            }
+        }
+    }
+    renaming?.let { backup ->
+        RenameSheet(
+            initial = backup.label.orEmpty(),
+            onDismiss = { renaming = null },
+            onSave = { label ->
+                renaming = null
+                viewModel.rename(backup, label)
+            },
+        )
+    }
+    deleting?.let { backup ->
+        CloudConfirmDialog(
+            title = stringResource(R.string.cloud_delete_backup_title),
+            text = stringResource(R.string.cloud_delete_backup_message),
+            confirm = stringResource(R.string.cloud_delete),
+            onConfirm = {
+                deleting = null
+                viewModel.delete(backup)
+            },
+            onDismiss = { deleting = null },
+        )
+    }
+}
+
+@Composable
+private fun SnapshotCard(snapshot: CloudSnapshot?, busy: Boolean, onDelete: () -> Unit) {
+    HydraCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+        if (snapshot == null) {
+            Text(stringResource(R.string.cloud_no_snapshot_title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Text(
+                stringResource(R.string.cloud_no_snapshot_message),
+                style = MaterialTheme.typography.bodySmall,
+                color = HydraColors.Secondary,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            return@HydraCard
+        }
+        Text(stringResource(R.string.cloud_active_snapshot), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MetaLine(HydraIcons.Clock, dateTime(snapshot.updatedAt))
+            MetaLine(HydraIcons.Folder, pluralStringResource(R.plurals.cloud_files, snapshot.fileCount, snapshot.fileCount) + " · " + bytes(snapshot.sizeBytes))
+        }
+        HydraButton(
+            text = stringResource(R.string.cloud_delete_snapshot),
+            onClick = onDelete,
+            style = HydraButtonStyle.Danger,
+            leadingIcon = HydraIcons.Trash,
+            enabled = !busy,
+            height = 44.dp,
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+        )
+    }
+}
+
+@Composable
+private fun BackupCard(backup: CloudBackup, onOptions: () -> Unit) {
+    HydraCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (backup.isPinned) Icon(HydraIcons.Pin, contentDescription = stringResource(R.string.cloud_pinned), tint = HydraColors.Body, modifier = Modifier.size(14.dp))
+                    Text(
+                        backup.label ?: stringResource(R.string.cloud_backup_from, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(backup.createdAt))),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Text(bytes(backup.sizeBytes), style = MaterialTheme.typography.labelSmall, color = HydraColors.Secondary)
+                }
+                backup.hostname?.let { MetaLine(HydraIcons.Monitor, it) }
+                MetaLine(HydraIcons.Info, backup.downloadOptionTitle ?: stringResource(R.string.cloud_no_download_option))
+                MetaLine(HydraIcons.Clock, dateTime(backup.createdAt))
+            }
+            HydraIconButton(
+                icon = HydraIcons.MoreVertical,
+                contentDescription = stringResource(R.string.cloud_backup_options),
+                onClick = onOptions,
+                style = HydraIconButtonStyle.Plain,
+                size = 44.dp,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RenameSheet(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(initial) }
+    val shape = RoundedCornerShape(8.dp)
+    HydraBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier.padding(horizontal = 24.dp).navigationBarsPadding().imePadding().padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.cloud_rename_title), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.cloud_rename_message), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+            }
+            val placeholder = stringResource(R.string.cloud_rename_placeholder)
+            BasicTextField(
+                value = name,
+                onValueChange = { name = it.take(CloudRepository.BACKUP_LABEL_MAX) },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = HydraColors.Muted),
+                cursorBrush = SolidColor(HydraColors.Muted),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth(),
+                decorationBox = { inner ->
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(HydraColors.Background, shape)
+                            .border(1.dp, HydraColors.BorderStrong, shape)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                    ) {
+                        if (name.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = HydraColors.Placeholder)
+                        inner()
+                    }
+                },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HydraButton(text = stringResource(R.string.cloud_cancel), onClick = onDismiss, style = HydraButtonStyle.Outline, modifier = Modifier.weight(1f))
+                HydraButton(
+                    text = stringResource(R.string.cloud_save),
+                    onClick = { onSave(name) },
+                    enabled = name.isNotBlank() && name.trim() != initial,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CloudConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = HydraColors.SurfaceHigh,
+        titleContentColor = HydraColors.Muted,
+        textContentColor = HydraColors.Body,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(confirm, color = HydraColors.ErrorText) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cloud_cancel), color = HydraColors.Muted) } },
+    )
+}
+
+private val GameCloudEvent.message: Int
+    get() = when (this) {
+        GameCloudEvent.SnapshotDeleted -> R.string.cloud_snapshot_deleted
+        GameCloudEvent.SnapshotDeleteFailed -> R.string.cloud_snapshot_delete_failed
+        GameCloudEvent.BackupRenamed -> R.string.cloud_backup_renamed
+        GameCloudEvent.BackupPinned -> R.string.cloud_backup_pinned
+        GameCloudEvent.BackupUnpinned -> R.string.cloud_backup_unpinned
+        GameCloudEvent.BackupDeleted -> R.string.cloud_backup_deleted
+        GameCloudEvent.PinLimitReached -> R.string.cloud_pin_limit
+        GameCloudEvent.PinnedCannotBeDeleted -> R.string.cloud_pinned_undeletable
+        GameCloudEvent.ActionFailed -> R.string.cloud_action_failed
+    }
+
+@Composable
+internal fun CloudGiftScreen(
+    onBack: () -> Unit,
+    onProfileClick: (UserSummary) -> Unit,
+    viewModel: CloudGiftViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbar = LocalSnackbarHostState.current
+    val resources = LocalResources.current
+    val appScope = LocalAppCoroutineScope.current
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                CloudGiftEvent.Accepted -> {
+                    appScope.launch { snackbar.showSnackbar(resources.getString(R.string.cloud_gift_accepted)) }
+                    onBack()
+                }
+                CloudGiftEvent.AcceptFailed -> snackbar.showSnackbar(resources.getString(R.string.cloud_gift_accept_failed))
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
+        BackTopBar(stringResource(R.string.cloud_hydra_cloud), null, onBack)
+        when (val gift = state.gift) {
+            CloudLoad.Loading -> Unit
+            CloudLoad.Failed -> LoadFailed(viewModel::load)
+            is CloudLoad.Ready -> GiftContent(
+                gift = gift.value,
+                accepting = state.accepting,
+                onAccept = viewModel::accept,
+                onLater = onBack,
+                onProfileClick = onProfileClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun GiftContent(
+    gift: CloudGift,
+    accepting: Boolean,
+    onAccept: () -> Unit,
+    onLater: () -> Unit,
+    onProfileClick: (UserSummary) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+    ) {
+        CloudLogoTile(subscribed = true, size = 96.dp)
+        Text(
+            pluralStringResource(R.plurals.cloud_gift_title, gift.months, gift.months),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+        gift.messageHtml?.let { html ->
+            HydraCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+                Text(
+                    "“" + remember(html) { Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT).toString().trim() } + "”",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = HydraColors.Body,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        gift.buyer?.let { buyer ->
+            Row(
+                modifier = Modifier.clip(CardShape).padding(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                UserAvatar(user = buyer, size = 40.dp, modifier = Modifier.clip(RoundedCornerShape(4.dp)))
+                TextButton(onClick = { onProfileClick(buyer) }) {
+                    Text(buyer.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = HydraColors.Body)
+                }
+            }
+        }
+        if (gift.pendingAcceptance) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HydraButton(
+                    text = stringResource(R.string.cloud_gift_accept),
+                    onClick = onAccept,
+                    enabled = !accepting,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                HydraButton(
+                    text = stringResource(R.string.cloud_gift_later),
+                    onClick = onLater,
+                    style = HydraButtonStyle.Outline,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        } else {
+            Text(
+                stringResource(R.string.cloud_gift_resolved),
+                style = MaterialTheme.typography.bodyMedium,
+                color = HydraColors.Secondary,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}

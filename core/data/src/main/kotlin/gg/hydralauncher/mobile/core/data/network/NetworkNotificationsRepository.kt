@@ -156,7 +156,7 @@ internal class NetworkNotificationsRepository @Inject constructor(
             "SCREENSHOT_LIKE" -> NotificationKind.ScreenshotLiked(text("gameTitle"), number("likeCount"), screenshotTarget())
             "SCREENSHOT_COMMENT" -> NotificationKind.ScreenshotCommented(text("gameTitle"), text("commenterDisplayName").orEmpty(), screenshotTarget())
             "SCREENSHOT_COMMENT_UPVOTE" -> NotificationKind.ScreenshotCommentUpvoted(text("gameTitle"), number("upvoteCount"), screenshotTarget())
-            "CLOUD_GIFT_RECEIVED" -> NotificationKind.CloudGiftReceived(text("buyerDisplayName").orEmpty(), number("durationMonths"))
+            "CLOUD_GIFT_RECEIVED" -> NotificationKind.CloudGiftReceived(text("buyerDisplayName").orEmpty(), number("durationMonths"), text("giftId"))
             "RETROACHIEVEMENTS_SYNC_FAILED" -> NotificationKind.RetroAchievementsSyncFailed(gameId(), text("gameTitle").orEmpty())
             "RETROACHIEVEMENTS_CREDENTIALS_INVALID" -> NotificationKind.RetroAchievementsCredentialsInvalid
             "RETROACHIEVEMENTS_CREDENTIALS_RESTORED" -> NotificationKind.RetroAchievementsCredentialsRestored
