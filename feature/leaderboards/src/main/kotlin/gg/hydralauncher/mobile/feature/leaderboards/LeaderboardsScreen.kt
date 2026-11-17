@@ -181,7 +181,7 @@ private fun RankingsTab(
     val board = metric?.let { bundle.boards[it.id] }
     val callbacks = BoardCallbacks(
         onProfileClick = { onProfileClick(it.toSummary()) },
-        onReport = onReport.takeIf { state.features.reports && state.signedIn },
+        onReport = onReport.takeIf { state.features.reports && state.signedIn && state.me != null },
         onShowMore = viewModel::showMore,
         onSeeAllTime = { viewModel.setPeriod(LeaderboardPeriod.AllTime) },
         onFindFriends = onFindFriends,

@@ -82,6 +82,10 @@ class LeaderboardsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             session.signedIn.collectLatest { signedIn ->
+                if (!signedIn) {
+                    gamesJob?.cancel()
+                    statsJob?.cancel()
+                }
                 state.update {
                     it.copy(
                         signedIn = signedIn,

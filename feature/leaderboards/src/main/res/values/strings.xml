@@ -13,6 +13,9 @@
     <string name="leaderboards_period_week">Week</string>
     <string name="leaderboards_period_all">All time</string>
     <string name="leaderboards_resets_in">Resets in %1$s</string>
+    <string name="leaderboards_countdown_days">%1$dd %2$dh</string>
+    <string name="leaderboards_countdown_hours">%1$dh %2$dm</string>
+    <string name="leaderboards_countdown_minutes">%1$dm</string>
     <string name="leaderboards_all_time">All time</string>
     <string name="leaderboards_all_time_subtitle">Records accumulated since each player joined Hydra</string>
     <string name="leaderboards_metric_playtime">Playtime</string>

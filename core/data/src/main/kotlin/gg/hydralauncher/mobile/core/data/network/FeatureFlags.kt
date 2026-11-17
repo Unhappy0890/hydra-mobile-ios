@@ -39,6 +39,7 @@ internal class FeatureFlags @Inject constructor(
             var wasSignedIn = false
             session.signedIn.collectLatest { signedIn ->
                 if (wasSignedIn && !signedIn) {
+                    _known.value = false
                     _enabled.value = emptySet()
                     withContext(Dispatchers.IO) { prefs.edit().remove(KEY_LAST_KNOWN).apply() }
                 }
@@ -51,6 +52,7 @@ internal class FeatureFlags @Inject constructor(
     private suspend fun load(): Boolean {
         val flags = attempt { api.features() }?.toSet() ?: return false
         _enabled.value = flags
+        _known.value = true
         withContext(Dispatchers.IO) { prefs.edit().putStringSet(KEY_LAST_KNOWN, flags).apply() }
         return true
     }

@@ -123,7 +123,7 @@ internal fun GameLeaderboardScreen(
                             visible = state.visible,
                             callbacks = BoardCallbacks(
                                 onProfileClick = { onProfileClick(it.toSummary()) },
-                                onReport = { entry: LeaderboardEntry -> reporting = entry }.takeIf { state.features.reports && state.signedIn },
+                                onReport = { entry: LeaderboardEntry -> reporting = entry }.takeIf { state.features.reports && state.signedIn && state.me != null },
                                 onShowMore = viewModel::showMore,
                                 onSeeAllTime = { viewModel.setPeriod(LeaderboardPeriod.AllTime) },
                                 onFindFriends = onFindFriends,

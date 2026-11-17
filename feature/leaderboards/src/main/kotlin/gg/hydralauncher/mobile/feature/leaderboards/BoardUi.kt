@@ -170,15 +170,16 @@ private class WeekRollover {
     }
 }
 
+@Composable
 private fun countdown(left: Duration): String {
     val safe = if (left.isNegative) Duration.ZERO else left
-    val days = safe.toDays()
-    val hours = safe.toHours() % 24
-    val minutes = safe.toMinutes() % 60
+    val days = safe.toDays().toInt()
+    val hours = (safe.toHours() % 24).toInt()
+    val minutes = (safe.toMinutes() % 60).toInt()
     return when {
-        days > 0 -> "${days}d ${hours}h"
-        hours > 0 -> "${hours}h ${minutes}m"
-        else -> "${minutes}m"
+        days > 0 -> stringResource(R.string.leaderboards_countdown_days, days, hours)
+        hours > 0 -> stringResource(R.string.leaderboards_countdown_hours, hours, minutes)
+        else -> stringResource(R.string.leaderboards_countdown_minutes, minutes)
     }
 }
 

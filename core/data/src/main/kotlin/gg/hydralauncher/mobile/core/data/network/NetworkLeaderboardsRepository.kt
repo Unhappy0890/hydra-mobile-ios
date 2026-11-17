@@ -78,7 +78,7 @@ internal class NetworkLeaderboardsRepository @Inject constructor(
     }
 
     override suspend fun myGames(period: LeaderboardPeriod, scope: LeaderboardScope): List<MyGameRanking> = boardsCall {
-        api.myLeaderboardGames(period.apiValue, scope.apiValue).games
+        api.myLeaderboardGames(period.apiValue, allowed(scope).apiValue).games
             .filter { it.rank > 0 && it.objectId.isNotBlank() }
             .map { game ->
                 MyGameRanking(
