@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -119,6 +121,16 @@ class ScreenshotViewModel @Inject constructor(
 
     init {
         refresh()
+        viewModelScope.launch {
+            repository.features.map { it.comments }.distinctUntilChanged().collect { enabled ->
+                if (!enabled) {
+                    commentsJob?.cancel()
+                    feed.update { it.copy(loading = false) }
+                } else if (current != null && !feed.value.loaded && !feed.value.loading) {
+                    loadComments(reset = true)
+                }
+            }
+        }
     }
 
     fun refresh() {
@@ -135,7 +147,7 @@ class ScreenshotViewModel @Inject constructor(
             }
             current?.let { shot ->
                 repository.publish(shot)
-                loadComments(reset = true)
+                if (repository.features.value.comments) loadComments(reset = true)
             }
         }
     }
@@ -201,7 +213,7 @@ class ScreenshotViewModel @Inject constructor(
     private fun loadComments(reset: Boolean) {
         val state = feed.value
         commentsJob?.cancel()
-        feed.update { it.copy(loading = true, failed = false) }
+        feed.update { if (reset) it.copy(comments = emptyList(), nextCursor = null, loaded = false, loading = true, failed = false) else it.copy(loading = true, failed = false) }
         commentsJob = viewModelScope.launch {
             val page = try {
                 repository.comments(ownerId, screenshotId, state.sort, if (reset) null else state.nextCursor)
@@ -284,7 +296,7 @@ class ScreenshotViewModel @Inject constructor(
     fun deleteComment(comment: ScreenshotComment) {
         viewModelScope.launch {
             if (repository.deleteComment(ownerId, screenshotId, comment.id)) {
-                feed.update { it.copy(comments = it.comments.filterNot { item -> item.id == comment.id }, total = (it.total - 1).coerceAtLeast(0)) }
+                feed.update { it.copy(comments = it.comments.filterNot { item -> item.id == comment.id }, total = (it.total - if (comment.isHidden) 0 else 1).coerceAtLeast(0)) }
                 if (!comment.isHidden) current?.let { replace(it.copy(comments = (it.comments - 1).coerceAtLeast(0))) }
                 if (draft.value.editing?.id == comment.id) draft.value = CommentDraft()
                 eventChannel.send(ScreenshotEvent.CommentDeleted)

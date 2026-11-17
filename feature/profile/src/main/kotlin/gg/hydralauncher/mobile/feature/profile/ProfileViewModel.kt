@@ -194,6 +194,7 @@ class ProfileViewModel @Inject constructor(
 
     private val screenshotOwner = MutableStateFlow<String?>(null)
     private var screenshotJob: Job? = null
+    private val likingScreenshots = mutableSetOf<String>()
 
     private val _friends = MutableStateFlow(ProfileFriendsState())
     val friends: StateFlow<ProfileFriendsState> = _friends.asStateFlow()
@@ -284,7 +285,7 @@ class ProfileViewModel @Inject constructor(
         val state = _screenshots.value
         screenshotJob?.cancel()
         _screenshots.update {
-            if (reset) it.copy(screenshots = emptyList(), nextCursor = null, loading = true, failed = false) else it.copy(loading = true, failed = false)
+            if (reset) it.copy(screenshots = emptyList(), nextCursor = null, loading = true, failed = false, loaded = false) else it.copy(loading = true, failed = false)
         }
         screenshotJob = viewModelScope.launch {
             val page = load { screenshotsRepository.userScreenshots(owner, state.sort, state.game, if (reset) null else state.nextCursor) }
@@ -311,13 +312,19 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun toggleScreenshotLike(screenshot: Screenshot) {
-        if (!screenshot.isApproved) return
+        if (!screenshot.isApproved || !likingScreenshots.add(screenshot.id)) return
         val liked = !screenshot.likedByMe
         replaceScreenshot(screenshot.copy(likedByMe = liked, likes = (screenshot.likes + if (liked) 1 else -1).coerceAtLeast(0)))
         viewModelScope.launch {
-            if (screenshotsRepository.setLiked(screenshot.owner.id, screenshot.id, liked) == null) {
+            val result = screenshotsRepository.setLiked(screenshot.owner.id, screenshot.id, liked)
+            likingScreenshots.remove(screenshot.id)
+            if (result == null) {
                 replaceScreenshot(screenshot)
                 eventChannel.send(ProfileEvent.LikeFailed)
+            } else {
+                _screenshots.value.screenshots.firstOrNull { it.id == screenshot.id }?.let {
+                    replaceScreenshot(it.copy(likedByMe = result.likedByMe, likes = result.likes ?: it.likes))
+                }
             }
         }
     }

@@ -68,6 +68,7 @@ class GameScreenshotsViewModel @Inject constructor(
 
     private var communityJob: Job? = null
     private var mineJob: Job? = null
+    private val liking = mutableSetOf<String>()
 
     init {
         if (route.mine) loadMine(reset = true) else loadCommunity(reset = true)
@@ -110,22 +111,29 @@ class GameScreenshotsViewModel @Inject constructor(
     }
 
     fun toggleLike(screenshot: Screenshot) {
-        if (!screenshot.isApproved) return
+        if (!screenshot.isApproved || !liking.add(screenshot.id)) return
         val liked = !screenshot.likedByMe
         replace(screenshot.copy(likedByMe = liked, likes = (screenshot.likes + if (liked) 1 else -1).coerceAtLeast(0)))
         viewModelScope.launch {
             val result = repository.setLiked(screenshot.owner.id, screenshot.id, liked)
+            liking.remove(screenshot.id)
             if (result == null) {
                 replace(screenshot)
                 likeFailures.send(Unit)
+            } else {
+                find(screenshot.id)?.let { replace(it.copy(likedByMe = result.likedByMe, likes = result.likes ?: it.likes)) }
             }
         }
+    }
+
+    private fun find(id: String): Screenshot? = _uiState.value.let { state ->
+        state.community.screenshots.firstOrNull { it.id == id } ?: state.mine.screenshots.firstOrNull { it.id == id }
     }
 
     private fun loadCommunity(reset: Boolean) {
         val state = _uiState.value
         communityJob?.cancel()
-        _uiState.update { it.copy(community = it.community.copy(loading = true, failed = false, screenshots = if (reset) emptyList() else it.community.screenshots)) }
+        _uiState.update { it.copy(community = it.community.starting(reset)) }
         communityJob = viewModelScope.launch {
             val page = fetch { repository.gameScreenshots(gameId, state.sort, if (reset) null else state.community.nextCursor) }
             _uiState.update { it.copy(community = it.community.merge(page, reset)) }
@@ -135,7 +143,7 @@ class GameScreenshotsViewModel @Inject constructor(
     private fun loadMine(reset: Boolean) {
         val state = _uiState.value
         mineJob?.cancel()
-        _uiState.update { it.copy(mine = it.mine.copy(loading = true, failed = false)) }
+        _uiState.update { it.copy(mine = it.mine.starting(reset)) }
         mineJob = viewModelScope.launch {
             val page = fetch { repository.myGameScreenshots(gameId, if (reset) null else state.mine.nextCursor) }
             _uiState.update { it.copy(mine = it.mine.merge(page, reset)) }
@@ -161,6 +169,9 @@ class GameScreenshotsViewModel @Inject constructor(
     } catch (_: Exception) {
         null
     }
+
+    private fun ScreenshotFeed.starting(reset: Boolean): ScreenshotFeed =
+        if (reset) ScreenshotFeed(loading = true) else copy(loading = true, failed = false)
 
     private fun ScreenshotFeed.merge(page: ScreenshotPage?, reset: Boolean): ScreenshotFeed = when {
         page == null -> copy(loading = false, failed = true)

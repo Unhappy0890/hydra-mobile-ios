@@ -81,7 +81,9 @@ internal fun GameScreenshotsScreen(
             last >= listState.layoutInfo.totalItemsCount - 3
         }
     }
-    LaunchedEffect(nearEnd, state.tab) { if (nearEnd) viewModel.loadMore() }
+    LaunchedEffect(nearEnd, state.tab, feed.nextCursor, feed.loading, feed.failed) {
+        if (nearEnd && !feed.loading && !feed.failed) viewModel.loadMore()
+    }
 
     Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
         HydraTopAppBar(

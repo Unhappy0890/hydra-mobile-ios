@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 
 data class GameScreenshotPreview(
@@ -85,7 +86,10 @@ class GameViewModel @Inject constructor(
         }
         viewModelScope.launch {
             screenshotsRepository.changes.collect { change ->
-                _screenshots.update { preview -> preview?.copy(screenshots = preview.screenshots.applying(change)) }
+                val preview = _screenshots.updateAndGet { preview -> preview?.copy(screenshots = preview.screenshots.applying(change)) }
+                if (preview != null && preview.mine && preview.screenshots.isEmpty()) {
+                    _screenshots.value = loadScreenshotPreview(preview.showComments)
+                }
             }
         }
     }
