@@ -36,6 +36,7 @@ data object TabsRoute
  */
 @Composable
 internal fun HydraTabsShell(
+    destinations: List<TopLevelDestination>,
     currentTab: TopLevelDestination,
     friendsBadge: Int,
     onSelectTab: (TopLevelDestination) -> Unit,
@@ -53,6 +54,7 @@ internal fun HydraTabsShell(
         contentWindowInsets = WindowInsets(0.dp),
         bottomBar = {
             HydraNavigationBar(
+                destinations = destinations,
                 current = currentTab,
                 friendsBadge = friendsBadge,
                 onSelect = { tab ->

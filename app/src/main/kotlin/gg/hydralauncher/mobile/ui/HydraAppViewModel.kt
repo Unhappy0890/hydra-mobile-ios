@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.ChatRepository
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
+import gg.hydralauncher.mobile.core.data.repository.LeaderboardsRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.NotificationsRepository
 import gg.hydralauncher.mobile.core.data.repository.OnboardingRepository
@@ -13,8 +14,8 @@ import gg.hydralauncher.mobile.core.model.FriendRequest
 import javax.inject.Inject
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -31,7 +32,16 @@ class HydraAppViewModel @Inject constructor(
     networkMonitor: NetworkMonitor,
     private val chatRepository: ChatRepository,
     private val notificationsRepository: NotificationsRepository,
+    leaderboardsRepository: LeaderboardsRepository,
 ) : ViewModel() {
+    val destinations: StateFlow<List<TopLevelDestination>> = leaderboardsRepository.features
+        .map { features -> TopLevelDestination.entries.filter { it != TopLevelDestination.Ranking || features.enabled } }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            TopLevelDestination.entries.filter { it != TopLevelDestination.Ranking || leaderboardsRepository.features.value.enabled },
+        )
+
     val notificationsBadge: StateFlow<Int> = notificationsRepository.unreadCount
 
     /** Received requests and unread messages drive the Friends tab badge. */
