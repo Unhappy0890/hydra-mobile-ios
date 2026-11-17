@@ -13,8 +13,12 @@ fun HomeTab(
     onMyProfileClick: (me: UserSummary) -> Unit,
     onSeeLibraryClick: () -> Unit,
     onSeeFriendsClick: () -> Unit,
+    notificationsBadge: Int,
+    onNotificationsClick: () -> Unit,
 ) {
     HomeScreen(
+        notificationsBadge = notificationsBadge,
+        onNotificationsClick = onNotificationsClick,
         onSearchClick = onSearchClick,
         onGameClick = onGameClick,
         onProfileClick = onProfileClick,

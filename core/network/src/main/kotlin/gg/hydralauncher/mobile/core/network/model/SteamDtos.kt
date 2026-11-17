@@ -28,7 +28,13 @@ data class SteamAppDetailsDto(
      * Kept raw so an unexpected shape drops the ratings, not the whole details payload.
      */
     val ratings: JsonElement? = null,
+    @SerialName("controller_support") val controllerSupport: String? = null,
+    val categories: List<SteamCategoryDto> = emptyList(),
+    @SerialName("supported_languages") val supportedLanguages: String? = null,
 )
+
+@Serializable
+data class SteamCategoryDto(val id: Int)
 
 @Serializable
 data class SteamGenreDto(val id: String? = null, val description: String)

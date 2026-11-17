@@ -77,6 +77,7 @@ data class Souvenir(
     val isPlatinum: Boolean = false,
     /** Achievements unlocked in the same moment, besides the main one. */
     val otherAchievements: Int = 0,
+    val visibility: ProfileVisibility? = null,
 )
 
 /** Server-side souvenir orders, as on desktop. */
@@ -156,8 +157,23 @@ enum class ProfileVisibility(val label: String) {
     Private("Private"),
 }
 
+enum class CommentsPolicy { Everyone, Friends, Nobody }
+
 data class UserSettings(
     val profileVisibility: ProfileVisibility,
     val appVersion: String,
     val cloud: CloudSubscription?,
+    val souvenirsVisibility: ProfileVisibility = ProfileVisibility.Private,
+    val screenshotsVisibility: ProfileVisibility? = null,
+    val screenshotCommentsPolicy: CommentsPolicy? = null,
+    val allowCloudGifts: Boolean = true,
 )
+
+data class BlockedUser(val user: UserSummary, val blockedAt: Long)
+
+enum class ProfileEditResult { Saved, Failed, NeedsCloud, TooLarge, Unsupported, Unreadable }
+
+object ProfileImageLimits {
+    const val AVATAR_BYTES = 10 * 1024 * 1024
+    const val BANNER_BYTES = 20 * 1024 * 1024
+}

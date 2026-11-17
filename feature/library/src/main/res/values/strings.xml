@@ -185,4 +185,19 @@
     <string name="library_reset_playtime_store_note">This resets Hydra playtime only (%1$s). Steam and Epic keep the time they report.</string>
     <string name="library_playtime_reset">Playtime reset successfully</string>
     <string name="library_playtime_reset_failed">Failed to reset playtime</string>
+    <string name="library_action_hide_from_others">Hide from others</string>
+    <string name="library_action_show_to_others">Show to others</string>
+    <string name="library_action_move_to_hidden">Move to Hidden games</string>
+    <string name="library_hidden_from_others">Hidden from other people</string>
+    <string name="library_shown_to_others">Visible to other people again</string>
+    <string name="library_moved_to_hidden">Moved to Hidden games</string>
+    <string name="library_hide_failed">Couldn\'t change that. Try again.</string>
+    <string name="library_hidden_games">Hidden games</string>
+    <string name="library_hidden_games_empty_title">No hidden games</string>
+    <string name="library_hidden_games_empty_message">Games you move to Hidden games leave your library and show up here.</string>
+    <string name="library_hidden_games_error_title">Couldn\'t load hidden games</string>
+    <string name="library_hidden_games_error_message">Check your connection and try again.</string>
+    <string name="library_unhide">Unhide</string>
+    <string name="library_unhidden">%1$s is back in your library</string>
+    <string name="library_retry">Retry</string>
 </resources>

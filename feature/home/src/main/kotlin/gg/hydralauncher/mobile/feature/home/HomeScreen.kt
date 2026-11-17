@@ -29,13 +29,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -46,6 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import gg.hydralauncher.mobile.core.designsystem.component.CountBadge
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
@@ -83,6 +88,8 @@ internal val TopBarHeight = 64.dp
 
 @Composable
 internal fun HomeScreen(
+    notificationsBadge: Int,
+    onNotificationsClick: () -> Unit,
     onSearchClick: () -> Unit,
     onGameClick: (gameId: String) -> Unit,
     onProfileClick: (UserSummary) -> Unit,
@@ -98,9 +105,22 @@ internal fun HomeScreen(
     val account = LocalAccountAccess.current
     val promptSignIn = rememberSignInSnackbar()
 
+    var surprising by remember { mutableStateOf(false) }
+    val surpriseFailed = stringResource(R.string.home_surprise_failed)
     HomeContent(
         uiState = uiState,
+        notificationsBadge = notificationsBadge,
+        onNotificationsClick = onNotificationsClick,
         onSearchClick = onSearchClick,
+        onSurpriseClick = surprise@{
+            if (surprising) return@surprise
+            surprising = true
+            scope.launch {
+                val gameId = viewModel.surpriseGameId()
+                surprising = false
+                if (gameId != null) onGameClick(gameId) else snackbar.showSnackbar(surpriseFailed)
+            }
+        },
         onGameClick = onGameClick,
         onProfileClick = onProfileClick,
         onMyProfileClick = onMyProfileClick,
@@ -121,7 +141,10 @@ internal fun HomeScreen(
 @Composable
 internal fun HomeContent(
     uiState: HomeUiState,
+    notificationsBadge: Int,
+    onNotificationsClick: () -> Unit,
     onSearchClick: () -> Unit,
+    onSurpriseClick: () -> Unit,
     onGameClick: (gameId: String) -> Unit,
     onProfileClick: (UserSummary) -> Unit,
     onMyProfileClick: (me: UserSummary) -> Unit,
@@ -220,6 +243,13 @@ internal fun HomeContent(
                 SectionHeader(
                     title = stringResource(R.string.home_catalogue),
                     modifier = Modifier.padding(top = 16.dp),
+                    action = {
+                        HydraTextButton(
+                            text = stringResource(R.string.home_surprise_me),
+                            onClick = onSurpriseClick,
+                            leadingIcon = HydraIcons.Shuffle,
+                        )
+                    },
                 )
             }
             item(key = "catalogue-tabs") {
@@ -274,6 +304,8 @@ internal fun HomeContent(
         HomeTopBar(
             me = uiState.me,
             fill = barFill,
+            notificationsBadge = notificationsBadge,
+            onNotificationsClick = onNotificationsClick,
             onSearchClick = onSearchClick,
             onMyProfileClick = onMyProfileClick,
         )
@@ -289,6 +321,8 @@ internal fun HomeContent(
 private fun HomeTopBar(
     me: UserSummary?,
     fill: () -> Float,
+    notificationsBadge: Int,
+    onNotificationsClick: () -> Unit,
     onSearchClick: () -> Unit,
     onMyProfileClick: (me: UserSummary) -> Unit,
 ) {
@@ -319,6 +353,30 @@ private fun HomeTopBar(
                 tint = HydraColors.Muted,
                 scrimAlpha = { 1f - fill() },
             )
+            if (me != null && LocalAccountAccess.current.signedIn) {
+                Box(contentAlignment = Alignment.TopEnd) {
+                    HydraIconButton(
+                        icon = HydraIcons.Bell,
+                        contentDescription = if (notificationsBadge > 0) {
+                            pluralStringResource(R.plurals.home_notifications_unread, notificationsBadge, notificationsBadge)
+                        } else {
+                            stringResource(R.string.home_notifications)
+                        },
+                        onClick = onNotificationsClick,
+                        style = HydraIconButtonStyle.Scrim,
+                        size = 48.dp,
+                        iconSize = 22.dp,
+                        tint = HydraColors.Muted,
+                        scrimAlpha = { 1f - fill() },
+                    )
+                    if (notificationsBadge > 0) {
+                        CountBadge(
+                            count = notificationsBadge.coerceAtMost(99),
+                            modifier = Modifier.padding(top = 4.dp, end = 2.dp),
+                        )
+                    }
+                }
+            }
             if (me != null) MyAvatarButton(me, onClick = { onMyProfileClick(me) })
         }
         Box(Modifier.fillMaxWidth().height(1.dp).drawBehind { drawRect(HydraColors.Border, alpha = fill()) })

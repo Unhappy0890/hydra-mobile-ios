@@ -76,6 +76,7 @@ import gg.hydralauncher.mobile.core.model.CatalogueEntry
 import gg.hydralauncher.mobile.core.model.CatalogueFilter
 import gg.hydralauncher.mobile.core.model.CatalogueFilters
 import gg.hydralauncher.mobile.core.model.CatalogueMode
+import gg.hydralauncher.mobile.core.model.CatalogueSort
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
@@ -92,6 +93,7 @@ internal fun SearchScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val filterOptions by viewModel.filterOptions.collectAsStateWithLifecycle()
     var openFilter by rememberSaveable { mutableStateOf<CatalogueFilter?>(null) }
+    var openSheet by rememberSaveable { mutableStateOf<SearchSheet?>(null) }
     LaunchedEffect(openFilter) { viewModel.openFilter(openFilter) }
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
@@ -105,6 +107,7 @@ internal fun SearchScreen(
         onQueryChange = viewModel::onQueryChange,
         onModeChange = viewModel::onModeChange,
         onFilterClick = { openFilter = it },
+        onSheetClick = { openSheet = it },
         onClearFilters = viewModel::clearFilters,
         onClear = viewModel::clearQuery,
         onSubmit = viewModel::onSubmit,
@@ -137,6 +140,20 @@ internal fun SearchScreen(
             onDismiss = { openFilter = null },
         )
     }
+
+    when (openSheet) {
+        SearchSheet.Sort -> SortSheet(
+            selected = uiState.filters.sort,
+            onSelect = viewModel::setSort,
+            onDismiss = { openSheet = null },
+        )
+        SearchSheet.ReleaseYear -> ReleaseYearSheet(
+            selected = uiState.filters.releaseYears,
+            onChange = viewModel::setReleaseYears,
+            onDismiss = { openSheet = null },
+        )
+        null -> Unit
+    }
 }
 
 @Composable
@@ -146,6 +163,7 @@ internal fun SearchContent(
     onQueryChange: (String) -> Unit,
     onModeChange: (CatalogueMode) -> Unit,
     onFilterClick: (CatalogueFilter) -> Unit,
+    onSheetClick: (SearchSheet) -> Unit,
     onClearFilters: () -> Unit,
     onClear: () -> Unit,
     onSubmit: () -> Unit,
@@ -178,7 +196,7 @@ internal fun SearchContent(
             // Mode and filters come before typing too: filters alone browse the catalogue, as on desktop.
             val filterChips: LazyListScope.() -> Unit = {
                 item(key = "filters") {
-                    FilterChips(uiState.mode, uiState.filters, onModeChange, onFilterClick, onClearFilters)
+                    FilterChips(uiState.mode, uiState.filters, onModeChange, onFilterClick, onSheetClick, onClearFilters)
                 }
             }
             if (!uiState.showsResults) {
@@ -414,6 +432,7 @@ private fun FilterChips(
     filters: CatalogueFilters,
     onModeChange: (CatalogueMode) -> Unit,
     onFilterClick: (CatalogueFilter) -> Unit,
+    onSheetClick: (SearchSheet) -> Unit,
     onClearFilters: () -> Unit,
 ) {
     LazyRow(
@@ -444,6 +463,25 @@ private fun FilterChips(
                 label = if (picked == 0) name else stringResource(R.string.search_filter_picked, name, picked),
                 onClick = { onFilterClick(filter) },
                 selected = picked > 0,
+                trailingIcon = HydraIcons.ChevronDown,
+            )
+        }
+        item(key = "release-year") {
+            val years = filters.releaseYears
+            HydraChip(
+                label = years?.let { stringResource(R.string.search_release_year_range, it.first, it.last) }
+                    ?: stringResource(R.string.search_filter_release_year),
+                onClick = { onSheetClick(SearchSheet.ReleaseYear) },
+                selected = years != null,
+                trailingIcon = HydraIcons.ChevronDown,
+            )
+        }
+        item(key = "sort") {
+            val sorted = filters.sort != CatalogueSort.Popularity
+            HydraChip(
+                label = if (sorted) stringResource(filters.sort.labelRes) else stringResource(R.string.search_sort),
+                onClick = { onSheetClick(SearchSheet.Sort) },
+                selected = sorted,
                 trailingIcon = HydraIcons.ChevronDown,
             )
         }

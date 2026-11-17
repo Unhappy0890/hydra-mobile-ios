@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,9 +27,13 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.CurrentGame
 import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.UserSummary
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.MainScope
 
 /** App-wide snackbar host provided by the app shell. */
 val LocalSnackbarHostState = compositionLocalOf { SnackbarHostState() }
+
+val LocalAppCoroutineScope = staticCompositionLocalOf<CoroutineScope> { MainScope() }
 
 private val AvatarPalette = listOf(
     Color(0xFFC084FC), Color(0xFF2DD4BF), Color(0xFFFB923C), Color(0xFF38BDF8),

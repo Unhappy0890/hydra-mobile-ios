@@ -2,6 +2,7 @@ package gg.hydralauncher.mobile.core.data.repository
 
 import gg.hydralauncher.mobile.core.model.ArtworkKind
 import gg.hydralauncher.mobile.core.model.ArtworkOption
+import gg.hydralauncher.mobile.core.model.BlockedUser
 import gg.hydralauncher.mobile.core.model.CatalogueCategory
 import gg.hydralauncher.mobile.core.model.CatalogueEntry
 import gg.hydralauncher.mobile.core.model.CatalogueFilter
@@ -19,6 +20,7 @@ import gg.hydralauncher.mobile.core.model.ChatSendResult
 import gg.hydralauncher.mobile.core.model.ChatThread
 import gg.hydralauncher.mobile.core.model.ConversationPaging
 import gg.hydralauncher.mobile.core.model.CollectionResult
+import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendPage
 import gg.hydralauncher.mobile.core.model.FriendRequest
@@ -26,6 +28,8 @@ import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.GameCollection
 import gg.hydralauncher.mobile.core.model.GameDetails
 import gg.hydralauncher.mobile.core.model.LibraryGame
+import gg.hydralauncher.mobile.core.model.NotificationPage
+import gg.hydralauncher.mobile.core.model.ProfileEditResult
 import gg.hydralauncher.mobile.core.model.ProfileLibraryPage
 import gg.hydralauncher.mobile.core.model.ProfileLibraryPlatform
 import gg.hydralauncher.mobile.core.model.ProfileLibrarySort
@@ -71,6 +75,8 @@ interface CatalogueRepository {
     suspend fun filterOptions(mode: CatalogueMode, filter: CatalogueFilter): List<CatalogueFilterOption>
     fun gameDetails(gameId: String): Flow<GameDetails>
 
+    suspend fun surpriseGameId(): String?
+
     /** One page of reviews, [skip] reviews in. Throws like the flows above. */
     suspend fun reviewPage(gameId: String, sort: ReviewSort, skip: Int, take: Int = REVIEW_PAGE_SIZE): ReviewPage
 
@@ -110,6 +116,10 @@ interface CatalogueRepository {
     /** Deletes one of your replies; false when it couldn't be deleted. */
     suspend fun deleteReply(gameId: String, reviewId: String, replyId: String): Boolean
 
+    val deletedReviews: StateFlow<Set<String>>
+
+    suspend fun deleteReview(gameId: String, reviewId: String): Boolean
+
     companion object {
         const val REVIEW_PAGE_SIZE = 20
         const val REPLY_PAGE_SIZE = 20
@@ -135,6 +145,10 @@ interface LibraryRepository {
     suspend fun deleteCollection(collectionId: String): Boolean
     suspend fun setCollections(gameId: String, collectionIds: Set<String>): Boolean
     suspend fun setPinned(gameId: String, pinned: Boolean): Boolean
+    suspend fun setHiddenFromOthers(gameId: String, hidden: Boolean): Boolean
+    suspend fun moveToHiddenGames(gameId: String): Boolean
+    suspend fun hiddenGames(): List<LibraryGame>
+    suspend fun restoreFromHiddenGames(game: LibraryGame): Boolean
     /** Sets Hydra's share of the playtime and marks it as manually updated; Steam's share stays. */
     suspend fun updatePlaytime(gameId: String, hydraMinutes: Int): Boolean
     /** Zeroes Hydra's share of the playtime and clears the manually updated mark. */
@@ -164,8 +178,9 @@ interface LibrarySearchHistoryRepository {
 interface FriendsRepository {
     val friends: Flow<List<Friend>>
     val requests: Flow<List<FriendRequest>>
-    suspend fun acceptRequest(requestId: String)
-    suspend fun refuseRequest(requestId: String)
+    suspend fun refreshRequests()
+    suspend fun acceptRequest(requestId: String): Boolean
+    suspend fun refuseRequest(requestId: String): Boolean
     suspend fun cancelRequest(requestId: String)
     /** Looks a user up by friend code; null when the code matches nobody. */
     suspend fun findByFriendCode(code: String): UserSummary?
@@ -280,11 +295,38 @@ interface ProfileRepository {
 
     suspend fun reportSouvenir(ownerId: String, souvenirId: String, reason: ReportReason, description: String): Boolean
 
+    suspend fun setSouvenirVisibility(souvenirId: String, visibility: ProfileVisibility): Boolean
+
+    suspend fun deleteSouvenir(souvenirId: String): Boolean
+
+    suspend fun updateDisplayName(displayName: String): ProfileEditResult
+
+    suspend fun uploadProfileImage(bytes: ByteArray, mimeType: String): ProfileEditResult
+
+    suspend fun uploadBanner(bytes: ByteArray, mimeType: String): ProfileEditResult
+
+    suspend fun removeBanner(): ProfileEditResult
+
     companion object {
         const val SELF = "me"
         const val LIBRARY_PAGE_SIZE = 12
         const val SOUVENIR_PAGE_SIZE = 24
         const val FRIEND_PAGE_SIZE = 20
+    }
+}
+
+interface NotificationsRepository {
+    val unreadCount: StateFlow<Int>
+    val changes: Flow<Unit>
+    suspend fun refreshCount()
+    suspend fun page(skip: Int, take: Int = NOTIFICATION_PAGE_SIZE): NotificationPage
+    suspend fun markRead(id: String): Boolean
+    suspend fun markAllRead(): Boolean
+    suspend fun delete(id: String, wasUnread: Boolean): Boolean
+    suspend fun clearAll(): Boolean
+
+    companion object {
+        const val NOTIFICATION_PAGE_SIZE = 20
     }
 }
 
@@ -297,6 +339,12 @@ interface SearchHistoryRepository {
 interface SettingsRepository {
     val settings: Flow<UserSettings>
     suspend fun setProfileVisibility(visibility: ProfileVisibility)
+    suspend fun setSouvenirsVisibility(visibility: ProfileVisibility): Boolean
+    suspend fun setScreenshotsVisibility(visibility: ProfileVisibility): Boolean
+    suspend fun setScreenshotCommentsPolicy(policy: CommentsPolicy): Boolean
+    suspend fun setAllowCloudGifts(allow: Boolean): Boolean
+    suspend fun blockedUsers(): List<BlockedUser>
+    suspend fun unblock(userId: String): Boolean
 }
 
 /**

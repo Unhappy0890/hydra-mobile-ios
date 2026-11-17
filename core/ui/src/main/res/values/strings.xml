@@ -63,4 +63,15 @@
     <string name="core_ui_library_epic_badge">Imported from the Epic library linked to this profile.</string>
     <string name="core_ui_library_steam_and_epic_badge">Imported from the Steam and Epic Games libraries linked to this profile.</string>
     <string name="core_ui_library_manual_playtime">This playtime has been manually updated</string>
+    <string name="core_ui_souvenir_visibility">Change visibility</string>
+    <string name="core_ui_souvenir_delete">Delete souvenir</string>
+    <string name="core_ui_review_options">Review options</string>
+    <string name="core_ui_review_delete">Delete review</string>
+    <string name="core_ui_review_delete_title">Delete your review?</string>
+    <string name="core_ui_review_delete_text">Your review and every reply to it will be removed. This can\'t be undone.</string>
+    <string name="core_ui_cancel">Cancel</string>
+    <string name="core_ui_review_sign_in_to_vote">Sign in to vote on reviews</string>
+    <string name="core_ui_review_vote_failed">Couldn\'t save your vote. Try again.</string>
+    <string name="core_ui_review_deleted">Review deleted</string>
+    <string name="core_ui_review_delete_failed">Couldn\'t delete your review. Try again.</string>
 </resources>

@@ -410,7 +410,7 @@ class AccountRepositoriesTest {
         routes["GET /users/Fr000009"] = json("""{"id":"Fr000009","displayName":"Eva","profileVisibility":"FRIENDS"}""")
         val account = AccountRepository(api, SignedIn, offline, network, scope)
         val friends = FixedFriends()
-        val profiles = NetworkProfileRepository(api, account, friends, SignedIn, offline)
+        val profiles = NetworkProfileRepository(api, account, friends, SignedIn, offline, OkHttpClient())
 
         val own = eventually { profiles.profile("me").first() }
         assertEquals(Relation.Self, own.relation)
@@ -435,7 +435,7 @@ class AccountRepositoriesTest {
         routes["POST /users/Fr000009/souvenirs/Sv000001/like"] = empty()
         routes["POST /users/Fr000009/report"] = empty()
         val account = AccountRepository(api, SignedIn, offline, network, scope)
-        val profiles = NetworkProfileRepository(api, account, FixedFriends(), SignedIn, offline)
+        val profiles = NetworkProfileRepository(api, account, FixedFriends(), SignedIn, offline, OkHttpClient())
 
         val library = eventually {
             profiles.libraryPage("Fr000009", ProfileLibrarySort.Playtime, ProfileLibraryPlatform.Pc, skip = 0, take = 5)

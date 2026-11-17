@@ -18,4 +18,25 @@
     <string name="settings_sign_out_text">Your library is linked with your current account. When signing out, your library will not be visible anymore, and no progress will be saved. Continue with sign out?</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_visibility_saved">Profile visibility updated</string>
+    <string name="settings_souvenirs_visibility">Souvenirs visibility</string>
+    <string name="settings_screenshots_visibility">Screenshots visibility</string>
+    <string name="settings_screenshot_comments">Screenshot comments</string>
+    <string name="settings_comments_everyone">Everyone</string>
+    <string name="settings_comments_friends">Friends only</string>
+    <string name="settings_comments_nobody">Nobody</string>
+    <string name="settings_allow_cloud_gifts">Accept Hydra Cloud gifts</string>
+    <string name="settings_allow_cloud_gifts_subtitle">Let other users gift you a Hydra Cloud subscription</string>
+    <string name="settings_blocked_users">Blocked users</string>
+    <string name="settings_saved">Settings saved</string>
+    <string name="settings_save_failed">Couldn\'t save that. Try again.</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_retry">Retry</string>
+    <string name="blocked_unblock">Unblock</string>
+    <string name="blocked_unblocked">%1$s is unblocked</string>
+    <string name="blocked_unblock_failed">Couldn\'t unblock. Try again.</string>
+    <string name="blocked_since">Blocked on %1$s</string>
+    <string name="blocked_empty_title">No blocked users</string>
+    <string name="blocked_empty_message">People you block show up here, and you can unblock them at any time.</string>
+    <string name="blocked_error_title">Couldn\'t load blocked users</string>
+    <string name="blocked_error_message">Check your connection and try again.</string>
 </resources>

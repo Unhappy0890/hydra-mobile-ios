@@ -38,10 +38,8 @@ data class ReplyFeed(
     val status: FeedStatus = FeedStatus.Loading,
 )
 
-/** Reply composer; [replyingTo] names the replier being answered, null for the review itself. */
 data class ReplyDraft(
     val text: String = "",
-    val replyingTo: String? = null,
     val isSubmitting: Boolean = false,
 ) {
     val canSubmit: Boolean get() = text.isNotBlank() && !isSubmitting
@@ -66,6 +64,8 @@ sealed interface ReviewThreadEvent {
     data object ReplyFailed : ReviewThreadEvent
     data object ReplyDeleted : ReviewThreadEvent
     data object DeleteFailed : ReviewThreadEvent
+    data object ReviewDeleted : ReviewThreadEvent
+    data object ReviewDeleteFailed : ReviewThreadEvent
 }
 
 /** One review with its replies: votes, replying and deleting your own replies. */
@@ -182,28 +182,8 @@ class ReviewThreadViewModel @Inject constructor(
         }
     }
 
-    /** Starts a reply to the review, or to [reply] with its author mentioned, as desktop does. */
-    fun startReply(reply: ReviewReply? = null) {
-        draft.update { current ->
-            val name = reply?.author?.displayName
-            val mention = name?.let { "@$it " }.orEmpty()
-            val text = when {
-                mention.isEmpty() -> current.text
-                current.text.isBlank() -> mention
-                current.text.startsWith(mention) -> current.text
-                else -> mention + current.text
-            }
-            current.copy(text = text.take(MAX_REPLY_LENGTH), replyingTo = name)
-        }
-    }
-
     fun setReplyText(text: String) {
         draft.update { it.copy(text = text.take(MAX_REPLY_LENGTH)) }
-    }
-
-    /** Back to replying to the review; the mention stays in the text for you to keep or delete. */
-    fun clearReplyTarget() {
-        draft.update { it.copy(replyingTo = null) }
     }
 
     fun cancelReply() {
@@ -226,6 +206,14 @@ class ReviewThreadViewModel @Inject constructor(
             // merging by id keeps a single copy, so the offset stays as it is.
             feed.update { it.copy(replies = merge(it.replies, listOf(reply)), totalCount = it.totalCount + 1) }
             eventChannel.send(ReviewThreadEvent.ReplyPosted)
+        }
+    }
+
+    fun deleteReview() {
+        viewModelScope.launch {
+            eventChannel.send(
+                if (catalogueRepository.deleteReview(gameId, reviewId)) ReviewThreadEvent.ReviewDeleted else ReviewThreadEvent.ReviewDeleteFailed,
+            )
         }
     }
 

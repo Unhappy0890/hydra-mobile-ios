@@ -123,6 +123,8 @@ internal fun GameActionsSheet(
     onOpenGame: () -> Unit,
     onCollection: () -> Unit,
     onTogglePin: () -> Unit,
+    onToggleHiddenFromOthers: () -> Unit,
+    onMoveToHidden: () -> Unit,
     onCustomize: () -> Unit,
     onProperties: () -> Unit,
     onRemove: () -> Unit,
@@ -181,6 +183,18 @@ internal fun GameActionsSheet(
             icon = HydraIcons.Pin,
             label = stringResource(if (game.isPinned) R.string.library_action_unpin else R.string.library_action_pin),
             onClick = { dismiss(onTogglePin) },
+        )
+        SheetActionItem(
+            icon = if (game.isHiddenFromOthers) HydraIcons.Eye else HydraIcons.EyeOff,
+            label = stringResource(
+                if (game.isHiddenFromOthers) R.string.library_action_show_to_others else R.string.library_action_hide_from_others,
+            ),
+            onClick = { dismiss(onToggleHiddenFromOthers) },
+        )
+        SheetActionItem(
+            icon = HydraIcons.Lock,
+            label = stringResource(R.string.library_action_move_to_hidden),
+            onClick = { dismiss(onMoveToHidden) },
         )
         SheetActionItem(
             icon = HydraIcons.Palette,
@@ -341,6 +355,7 @@ internal fun SortFilterSheet(
     onCreateCollection: () -> Unit,
     onConsolesChange: (Set<String>) -> Unit,
     onReset: () -> Unit,
+    onHiddenGames: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     LibrarySheetHost(onDismiss = onDismiss) { dismiss ->
@@ -431,6 +446,15 @@ internal fun SortFilterSheet(
                 }
             }
         }
+        HydraDivider(Modifier.padding(top = 12.dp), color = HydraColors.Border)
+        SheetActionItem(
+            icon = HydraIcons.Lock,
+            label = stringResource(R.string.library_hidden_games),
+            onClick = { dismiss(onHiddenGames) },
+            trailing = {
+                Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(18.dp))
+            },
+        )
         val count = uiState.games.size
         HydraButton(
             text = pluralStringResource(R.plurals.library_show_games, count, count),

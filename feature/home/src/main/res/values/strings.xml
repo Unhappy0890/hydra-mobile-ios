@@ -9,6 +9,13 @@
     <string name="home_friends_playing">Friends playing now</string>
     <string name="home_see_all">See all</string>
     <string name="home_catalogue">Catalogue</string>
+    <string name="home_surprise_me">Surprise me</string>
+    <string name="home_notifications">Notifications</string>
+    <plurals name="home_notifications_unread">
+        <item quantity="one">Notifications, %1$d unread</item>
+        <item quantity="other">Notifications, %1$d unread</item>
+    </plurals>
+    <string name="home_surprise_failed">Couldn\'t pick a game. Try again.</string>
     <string name="home_category_hot_now">Hot now</string>
     <string name="home_category_top_week">Top of the week</string>
     <string name="home_category_games_to_beat">Games to beat</string>

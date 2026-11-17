@@ -329,6 +329,20 @@ class LibraryViewModel @Inject constructor(
 
     private fun gameFor(gameId: String): LibraryGame? = uiState.value.allGames.firstOrNull { it.game.id == gameId }
 
+    fun toggleHiddenFromOthers(gameId: String) {
+        val hidden = gameFor(gameId)?.isHiddenFromOthers ?: return
+        launchEdit(
+            ok = if (hidden) R.string.library_shown_to_others else R.string.library_hidden_from_others,
+            failed = R.string.library_hide_failed,
+        ) { libraryRepository.setHiddenFromOthers(gameId, !hidden) }
+    }
+
+    fun moveToHiddenGames(gameId: String) {
+        launchEdit(ok = R.string.library_moved_to_hidden, failed = R.string.library_hide_failed) {
+            libraryRepository.moveToHiddenGames(gameId)
+        }
+    }
+
     /** Offline, edits aren't tried: they'd only show and then roll back. */
     private fun launchEdit(@StringRes ok: Int, @StringRes failed: Int, edit: suspend () -> Boolean) {
         viewModelScope.launch {

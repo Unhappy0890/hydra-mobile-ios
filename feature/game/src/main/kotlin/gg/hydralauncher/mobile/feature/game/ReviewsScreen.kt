@@ -52,6 +52,8 @@ import gg.hydralauncher.mobile.core.model.ReviewSummary
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.rememberReviewActions
+import gg.hydralauncher.mobile.core.ui.ReviewActions
 import gg.hydralauncher.mobile.core.ui.ReviewCard
 import gg.hydralauncher.mobile.core.ui.ReviewHeader
 import gg.hydralauncher.mobile.core.ui.formatRating
@@ -77,8 +79,10 @@ internal fun ReviewsScreen(
     val promptSignIn = rememberSignInSnackbar()
     val signInToReview = stringResource(R.string.game_sign_in_to_review)
 
+    val reviewActions = rememberReviewActions(onVote = viewModel::voteReview, onDelete = viewModel::deleteReview)
     ReviewsContent(
         uiState = uiState,
+        reviewActions = reviewActions,
         onBack = onBack,
         onRetry = viewModel::retry,
         onRetryPage = viewModel::retryPage,
@@ -100,6 +104,7 @@ internal fun ReviewsScreen(
 @Composable
 internal fun ReviewsContent(
     uiState: ReviewsUiState,
+    reviewActions: ReviewActions,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onRetryPage: () -> Unit,
@@ -173,7 +178,9 @@ internal fun ReviewsContent(
                     item(key = "hero") {
                         SubpageHero(uiState.game, overline = title, bar = bar)
                     }
-                    item(key = "summary") { RatingSummary(uiState.summary, onWriteReview) }
+                    item(key = "summary") {
+                        RatingSummary(uiState.summary, onWriteReview.takeIf { feed.reviews.none { it.isOwn } })
+                    }
                     item(key = "tabs") {
                         SortTabs(feed.sort, onSortChange, Modifier.padding(top = 16.dp, bottom = 8.dp))
                     }
@@ -205,8 +212,9 @@ internal fun ReviewsContent(
                                     review = review,
                                     header = ReviewHeader.Author,
                                     onHeaderClick = { onProfileClick(review.author) },
-                                    onMoreClick = {},
                                     onClick = { onReviewClick(review.id) },
+                                    onVote = reviewActions.voteOn(review),
+                                    onDelete = reviewActions.deleteOf(review),
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                                 )
                             }
@@ -236,7 +244,7 @@ internal fun ReviewsContent(
 
 /** Ring filled to the average score out of five, with the count and the write action beside it. */
 @Composable
-private fun RatingSummary(summary: ReviewSummary, onWriteReview: () -> Unit) {
+private fun RatingSummary(summary: ReviewSummary, onWriteReview: (() -> Unit)?) {
     val average = summary.average?.takeIf { summary.count > 0 }
     val ratingDescription = average?.let { stringResource(R.string.game_rating_description, formatRating(it)) }
     Row(
@@ -275,14 +283,16 @@ private fun RatingSummary(summary: ReviewSummary, onWriteReview: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = HydraColors.Secondary,
             )
-            HydraButton(
-                text = stringResource(R.string.reviews_write),
-                onClick = onWriteReview,
-                style = HydraButtonStyle.Outline,
-                leadingIcon = HydraIcons.Pencil,
-                height = 40.dp,
-                modifier = Modifier.padding(top = 6.dp),
-            )
+            if (onWriteReview != null) {
+                HydraButton(
+                    text = stringResource(R.string.reviews_write),
+                    onClick = onWriteReview,
+                    style = HydraButtonStyle.Outline,
+                    leadingIcon = HydraIcons.Pencil,
+                    height = 40.dp,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
         }
     }
 }

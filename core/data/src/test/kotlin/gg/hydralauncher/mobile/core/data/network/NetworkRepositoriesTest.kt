@@ -11,6 +11,7 @@ import gg.hydralauncher.mobile.core.model.ProfileLibrarySort
 import gg.hydralauncher.mobile.core.model.Relation
 import gg.hydralauncher.mobile.core.model.ReviewSort
 import gg.hydralauncher.mobile.core.network.createHydraApi
+import gg.hydralauncher.mobile.core.network.createSteam250Api
 import gg.hydralauncher.mobile.core.network.createSteamStoreApi
 import java.io.IOException
 import java.util.Locale
@@ -90,6 +91,7 @@ class NetworkRepositoriesTest {
     private fun catalogue(): NetworkCatalogueRepository = NetworkCatalogueRepository(
         api = api,
         steam = createSteamStoreApi(OkHttpClient(), server.url("/").toString()),
+        steam250 = createSteam250Api(OkHttpClient(), server.url("/").toString()),
         library = EmptyLibrary(),
         friends = FixedFriends(),
         account = account,
@@ -262,6 +264,7 @@ class NetworkRepositoriesTest {
         return NetworkCatalogueRepository(
             api = createHydraApi(OkHttpClient(), url),
             steam = createSteamStoreApi(OkHttpClient(), url),
+            steam250 = createSteam250Api(OkHttpClient(), url),
             library = EmptyLibrary(),
             friends = FixedFriends(),
             account = account,
@@ -291,12 +294,12 @@ class NetworkRepositoriesTest {
 
     @Test
     fun offlineAVisitedProfileOpensFromItsCopy() = runTest {
-        val online = NetworkProfileRepository(api, account, FixedFriends(), TestSession(signedIn = false), offline)
+        val online = NetworkProfileRepository(api, account, FixedFriends(), TestSession(signedIn = false), offline, OkHttpClient())
         val before = online.profile("user0001").first()
         val gone = MockWebServer().apply { start() }
         val unreachable = createHydraApi(OkHttpClient(), gone.url("/").toString()).also { gone.close() }
 
-        val after = NetworkProfileRepository(unreachable, account, FixedFriends(), TestSession(signedIn = false), offline)
+        val after = NetworkProfileRepository(unreachable, account, FixedFriends(), TestSession(signedIn = false), offline, OkHttpClient())
             .profile("user0001")
             .first()
 
@@ -307,7 +310,7 @@ class NetworkRepositoriesTest {
 
     @Test
     fun remoteProfileIsReadAnonymously() = runTest {
-        val repo = NetworkProfileRepository(api, account, FixedFriends(), TestSession(signedIn = false), offline)
+        val repo = NetworkProfileRepository(api, account, FixedFriends(), TestSession(signedIn = false), offline, OkHttpClient())
 
         val profile = repo.profile("user0001").first()
 
@@ -324,7 +327,7 @@ class NetworkRepositoriesTest {
 
     @Test
     fun remoteProfileLibraryPagesUseTheLibraryCard() = runTest {
-        val repo = NetworkProfileRepository(api, account, FixedFriends(), TestSession(signedIn = false), offline)
+        val repo = NetworkProfileRepository(api, account, FixedFriends(), TestSession(signedIn = false), offline, OkHttpClient())
 
         val page = repo.libraryPage("user0001", ProfileLibrarySort.PlayedRecently, ProfileLibraryPlatform.All, skip = 0)
 

@@ -86,14 +86,14 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.MinCoverWidth
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.SectionHeader
-import gg.hydralauncher.mobile.core.designsystem.component.WideLayoutMinWidth
-import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
-import gg.hydralauncher.mobile.core.designsystem.component.rowItemWidth
 import gg.hydralauncher.mobile.core.designsystem.component.StatItem
 import gg.hydralauncher.mobile.core.designsystem.component.StatsCard
 import gg.hydralauncher.mobile.core.designsystem.component.StatusBadge
+import gg.hydralauncher.mobile.core.designsystem.component.WideLayoutMinWidth
 import gg.hydralauncher.mobile.core.designsystem.component.heroScrollFade
 import gg.hydralauncher.mobile.core.designsystem.component.rememberAnimationsEnabled
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
+import gg.hydralauncher.mobile.core.designsystem.component.rowItemWidth
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Achievement
@@ -102,14 +102,16 @@ import gg.hydralauncher.mobile.core.model.GameDetails
 import gg.hydralauncher.mobile.core.model.HowLongToBeatEntry
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameCover
-import gg.hydralauncher.mobile.core.ui.RowPageButtons
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.ReviewActions
 import gg.hydralauncher.mobile.core.ui.ReviewCard
 import gg.hydralauncher.mobile.core.ui.ReviewHeader
+import gg.hydralauncher.mobile.core.ui.RowPageButtons
 import gg.hydralauncher.mobile.core.ui.formatCompact
 import gg.hydralauncher.mobile.core.ui.formatPercent
 import gg.hydralauncher.mobile.core.ui.formatRating
+import gg.hydralauncher.mobile.core.ui.rememberReviewActions
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import kotlinx.coroutines.launch
 
@@ -179,9 +181,11 @@ internal fun GameScreen(
         }
     }
 
+    val reviewActions = rememberReviewActions(onVote = viewModel::voteReview, onDelete = viewModel::deleteReview)
     GameContent(
         uiState = uiState,
         accent = accent,
+        reviewActions = reviewActions,
         onBack = onBack,
         onRetry = viewModel::retry,
         onGameClick = onGameClick,
@@ -234,6 +238,7 @@ internal fun GameScreen(
 internal fun GameContent(
     uiState: GameUiState,
     accent: AccentColors,
+    reviewActions: ReviewActions,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onGameClick: (String) -> Unit,
@@ -296,6 +301,7 @@ internal fun GameContent(
                 GameDetailsList(
                     state = uiState,
                     accent = accent,
+                    reviewActions = reviewActions,
                     listState = listState,
                     bar = bar,
                     onAddToLibrary = onAddToLibrary,
@@ -350,6 +356,7 @@ internal fun GameContent(
 private fun GameDetailsList(
     state: GameUiState.Success,
     accent: AccentColors,
+    reviewActions: ReviewActions,
     listState: androidx.compose.foundation.lazy.LazyListState,
     bar: HeroBarState,
     onAddToLibrary: () -> Unit,
@@ -410,6 +417,15 @@ private fun GameDetailsList(
         if (details.howLongToBeat.isNotEmpty()) {
             item(key = "hltb") { HowLongToBeatSection(details.howLongToBeat) }
         }
+        details.protonDb?.let { rating ->
+            item(key = "protondb") { ProtonDbSection(rating, details.game.id.substringAfter(':')) }
+        }
+        details.controllerSupport?.let { support ->
+            item(key = "controller") { ControllerSupportSection(support) }
+        }
+        if (details.languages.isNotEmpty()) {
+            item(key = "languages") { LanguagesSection(details.languages) }
+        }
         if (details.achievementsTotal > 0) {
             item(key = "achievements") {
                 AchievementsSection(
@@ -423,7 +439,7 @@ private fun GameDetailsList(
         item(key = "reviews-header") {
             ReviewsHeader(
                 summary = details.reviewSummary,
-                onRate = onRate,
+                onRate = onRate.takeIf { details.reviews.none { it.isOwn } },
                 modifier = Modifier.padding(top = 16.dp),
             )
         }
@@ -441,8 +457,9 @@ private fun GameDetailsList(
                     review = review,
                     header = ReviewHeader.Author,
                     onHeaderClick = { onProfileClick(review.author) },
-                    onMoreClick = {},
                     onClick = { onReviewClick(review.id) },
+                    onVote = reviewActions.voteOn(review),
+                    onDelete = reviewActions.deleteOf(review),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
@@ -1024,11 +1041,11 @@ private fun SimilarGamesSection(games: List<Game>, onGameClick: (String) -> Unit
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.semantics { heading() },
+        modifier = modifier.semantics { heading() },
     )
 }
 

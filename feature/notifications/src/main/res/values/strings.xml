@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_back">Back</string>
+    <string name="notifications_more">More options</string>
+    <string name="notifications_mark_all_read">Mark all as read</string>
+    <string name="notifications_clear_all">Clear all</string>
+    <string name="notifications_clear_title">Clear all notifications?</string>
+    <string name="notifications_clear_text">Every notification will be removed. This can\'t be undone.</string>
+    <string name="notifications_cancel">Cancel</string>
+    <string name="notifications_dismiss">Dismiss</string>
+    <string name="notifications_retry">Retry</string>
+    <string name="notifications_load_more_failed">Couldn\'t load more notifications</string>
+    <string name="notifications_error_title">Couldn\'t load notifications</string>
+    <string name="notifications_error_message">Check your connection and try again.</string>
+    <string name="notifications_empty_title">You\'re all caught up</string>
+    <string name="notifications_empty_message">Friend requests, badges, review replies and likes show up here.</string>
+    <string name="notifications_refresh_failed">Couldn\'t refresh notifications</string>
+    <string name="notifications_action_failed">Couldn\'t do that. Try again.</string>
+    <string name="notifications_all_read">All notifications marked as read</string>
+    <string name="notifications_cleared">Notifications cleared</string>
+    <string name="notifications_accept">Accept</string>
+    <string name="notifications_refuse">Refuse</string>
+    <string name="notifications_request_accepted">Friend request accepted</string>
+    <string name="notifications_request_refused">Friend request refused</string>
+    <string name="notifications_request_answered">Friend request already answered</string>
+    <string name="notifications_friend_request_received">%1$s sent you a friend request</string>
+    <string name="notifications_friend_request_accepted">%1$s accepted your friend request</string>
+    <string name="notifications_badge_received">You earned a new badge: %1$s</string>
+    <plurals name="notifications_review_upvoted">
+        <item quantity="one">Your review of %2$s got an upvote</item>
+        <item quantity="other">Your review of %2$s got %1$d upvotes</item>
+    </plurals>
+    <string name="notifications_review_replied">%1$s replied to your review of %2$s</string>
+    <plurals name="notifications_reply_upvoted">
+        <item quantity="one">Your reply on %2$s got an upvote</item>
+        <item quantity="other">Your reply on %2$s got %1$d upvotes</item>
+    </plurals>
+    <plurals name="notifications_souvenir_liked">
+        <item quantity="one">Someone liked your souvenir of %2$s</item>
+        <item quantity="other">%1$d people liked your souvenir of %2$s</item>
+    </plurals>
+    <plurals name="notifications_screenshot_liked">
+        <item quantity="one">Someone liked your screenshot</item>
+        <item quantity="other">%1$d people liked your screenshot</item>
+    </plurals>
+    <string name="notifications_screenshot_commented">%1$s commented on your screenshot</string>
+    <plurals name="notifications_screenshot_comment_upvoted">
+        <item quantity="one">Your comment got an upvote</item>
+        <item quantity="other">Your comment got %1$d upvotes</item>
+    </plurals>
+    <plurals name="notifications_cloud_gift">
+        <item quantity="one">%1$s gifted you %2$d month of Hydra Cloud</item>
+        <item quantity="other">%1$s gifted you %2$d months of Hydra Cloud</item>
+    </plurals>
+    <string name="notifications_ra_sync_failed">Couldn\'t sync RetroAchievements for %1$s</string>
+    <string name="notifications_ra_credentials_invalid">Your RetroAchievements login stopped working. Reconnect it on desktop.</string>
+    <string name="notifications_ra_credentials_restored">Your RetroAchievements connection works again</string>
+    <string name="notifications_other">You have a new notification</string>
+</resources>

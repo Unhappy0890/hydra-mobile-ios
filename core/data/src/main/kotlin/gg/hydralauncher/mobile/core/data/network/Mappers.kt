@@ -2,10 +2,14 @@ package gg.hydralauncher.mobile.core.data.network
 
 import gg.hydralauncher.mobile.core.model.Achievement
 import gg.hydralauncher.mobile.core.model.Badge
+import gg.hydralauncher.mobile.core.model.CommentsPolicy
+import gg.hydralauncher.mobile.core.model.ControllerSupport
 import gg.hydralauncher.mobile.core.model.CurrentGame
+import gg.hydralauncher.mobile.core.model.DeckCompatibility
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendRequest
 import gg.hydralauncher.mobile.core.model.Game
+import gg.hydralauncher.mobile.core.model.GameLanguage
 import gg.hydralauncher.mobile.core.model.GameMedia
 import gg.hydralauncher.mobile.core.model.GameStats
 import gg.hydralauncher.mobile.core.model.GameSummary
@@ -15,6 +19,8 @@ import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.PegiRating
 import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
+import gg.hydralauncher.mobile.core.model.ProtonDbRating
+import gg.hydralauncher.mobile.core.model.ProtonTier
 import gg.hydralauncher.mobile.core.model.RecentGame
 import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.ReviewReply
@@ -32,6 +38,7 @@ import gg.hydralauncher.mobile.core.network.model.GameStatsDto
 import gg.hydralauncher.mobile.core.network.model.HowLongToBeatDto
 import gg.hydralauncher.mobile.core.network.model.LibraryGameDto
 import gg.hydralauncher.mobile.core.network.model.MeDto
+import gg.hydralauncher.mobile.core.network.model.ProtonDbDto
 import gg.hydralauncher.mobile.core.network.model.ReviewAnswerDto
 import gg.hydralauncher.mobile.core.network.model.ShopAssetsDto
 import gg.hydralauncher.mobile.core.network.model.ShopDetailsDto
@@ -45,6 +52,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -160,6 +168,36 @@ internal fun ShopDetailsDto.toMedia(): List<GameMedia> =
     }
 
 private val PegiAges = setOf(3, 7, 12, 16, 18)
+
+private const val FULL_CONTROLLER_CATEGORY = 28
+private const val PARTIAL_CONTROLLER_CATEGORY = 18
+
+internal fun SteamAppDetailsDto.controllerSupportLevel(): ControllerSupport? = when {
+    controllerSupport == "full" -> ControllerSupport.Full
+    controllerSupport == "partial" -> ControllerSupport.Partial
+    categories.any { it.id == FULL_CONTROLLER_CATEGORY } -> ControllerSupport.Full
+    categories.any { it.id == PARTIAL_CONTROLLER_CATEGORY } -> ControllerSupport.Partial
+    else -> null
+}
+
+internal fun SteamAppDetailsDto.languages(): List<GameLanguage> =
+    supportedLanguages.orEmpty()
+        .split("<br>", ignoreCase = true)
+        .first()
+        .split(",")
+        .mapNotNull { raw ->
+            val name = raw.replace(HtmlTag, "").replace("*", "").trim()
+            name.takeIf { it.isNotEmpty() }?.let { GameLanguage(it, fullAudio = "*" in raw) }
+        }
+        .distinctBy { it.name }
+
+internal fun ProtonDbDto.toModel(): ProtonDbRating = ProtonDbRating(
+    tier = ProtonTier.entries.firstOrNull { it.name.equals(tier?.trim(), ignoreCase = true) },
+    scorePercent = score?.let { (it * 100).roundToInt() },
+    reports = total,
+    deck = DeckCompatibility.entries.firstOrNull { it.name.equals(deckCompatibility, ignoreCase = true) }
+        ?: DeckCompatibility.Unknown,
+)
 
 /** `ratings.pegi` as Steam lists it: `{"rating": "16", "descriptors": "Violence\r\nIn-Game Purchases"}`. */
 internal fun SteamAppDetailsDto.pegiRating(): PegiRating? {
@@ -374,6 +412,7 @@ internal fun SouvenirDto.toModel(): Souvenir? {
         isRare = achievements.any { it.isRare == true },
         isPlatinum = achievements.any { it.isPlatinum == true },
         otherAchievements = (achievements.size - 1).coerceAtLeast(0),
+        visibility = visibility?.let(::visibilityOf),
     )
 }
 
@@ -404,6 +443,7 @@ internal fun LibraryGameDto.toLibraryGame(): LibraryGame {
         isFavorite = isFavorite,
         collectionIds = collectionIds.toSet(),
         isPinned = isPinned,
+        isHiddenFromOthers = isHiddenFromOthers,
         platform = platform?.takeIf { it.isNotBlank() },
         hasSteamImport = hasActiveSteamImport,
         hasEpicImport = hasActiveEpicImport,
@@ -475,6 +515,7 @@ private fun List<LibraryGameDto>.toMergedGame(): LibraryGame {
         lastPlayedAt = all.mapNotNull { it.lastPlayedAt }.maxOrNull(),
         isFavorite = all.any { it.isFavorite },
         isPinned = all.any { it.isPinned },
+        isHiddenFromOthers = all.any { it.isHiddenFromOthers },
         collectionIds = all.flatMapTo(mutableSetOf()) { it.collectionIds },
         hasSteamImport = all.any { it.hasSteamImport },
         hasEpicImport = all.any { it.hasEpicImport },
@@ -521,6 +562,20 @@ internal fun visibilityOf(value: String?): ProfileVisibility = when (value) {
     "PRIVATE" -> ProfileVisibility.Private
     else -> ProfileVisibility.Public
 }
+
+internal fun commentsPolicyOf(value: String?): CommentsPolicy? = when (value) {
+    "EVERYONE" -> CommentsPolicy.Everyone
+    "FRIENDS" -> CommentsPolicy.Friends
+    "NOBODY" -> CommentsPolicy.Nobody
+    else -> null
+}
+
+internal val CommentsPolicy.apiValue: String
+    get() = when (this) {
+        CommentsPolicy.Everyone -> "EVERYONE"
+        CommentsPolicy.Friends -> "FRIENDS"
+        CommentsPolicy.Nobody -> "NOBODY"
+    }
 
 internal val ProfileVisibility.apiValue: String
     get() = when (this) {

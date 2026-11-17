@@ -103,7 +103,7 @@ fun HydraSearchLauncher(
 @Composable
 fun HydraSwitch(
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Switch(

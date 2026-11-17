@@ -123,6 +123,7 @@ private data class PropertiesRequest(val gameId: String, val tab: PropertiesTab)
 internal fun LibraryScreen(
     onGameClick: (gameId: String) -> Unit,
     onMyProfileClick: (me: UserSummary) -> Unit,
+    onHiddenGamesClick: () -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -211,6 +212,8 @@ internal fun LibraryScreen(
                     onOpenGame = { onGameClick(game.game.id) },
                     onCollection = { sheet = LibrarySheet.GameCollection(game.game.id) },
                     onTogglePin = { viewModel.togglePin(game.game.id) },
+                    onToggleHiddenFromOthers = { viewModel.toggleHiddenFromOthers(game.game.id) },
+                    onMoveToHidden = { viewModel.moveToHiddenGames(game.game.id) },
                     onCustomize = { properties = PropertiesRequest(game.game.id, PropertiesTab.Customization) },
                     onProperties = { properties = PropertiesRequest(game.game.id, PropertiesTab.Customization) },
                     onRemove = { dialog = LibraryDialog.RemoveGame(game.game.id) },
@@ -241,6 +244,7 @@ internal fun LibraryScreen(
             onCreateCollection = { dialog = LibraryDialog.CreateCollection(addGameId = null) },
             onConsolesChange = viewModel::onConsolesChange,
             onReset = viewModel::resetSortAndFilters,
+            onHiddenGames = onHiddenGamesClick,
             onDismiss = { sheet = null },
         )
         is LibrarySheet.CollectionOptions -> {

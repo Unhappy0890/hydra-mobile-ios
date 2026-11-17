@@ -7,11 +7,13 @@ import dagger.hilt.components.SingletonComponent
 import gg.hydralauncher.mobile.core.network.BuildConfig
 import gg.hydralauncher.mobile.core.network.HydraApi
 import gg.hydralauncher.mobile.core.network.HydraAuthApi
+import gg.hydralauncher.mobile.core.network.Steam250Api
 import gg.hydralauncher.mobile.core.network.SteamStoreApi
 import gg.hydralauncher.mobile.core.network.auth.AuthTokenSource
 import gg.hydralauncher.mobile.core.network.auth.HydraAuthInterceptor
 import gg.hydralauncher.mobile.core.network.createHydraApi
 import gg.hydralauncher.mobile.core.network.createHydraAuthApi
+import gg.hydralauncher.mobile.core.network.createSteam250Api
 import gg.hydralauncher.mobile.core.network.createSteamStoreApi
 import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
@@ -74,4 +76,8 @@ internal object NetworkModule {
     @Provides
     @Singleton
     fun steamStoreApi(client: OkHttpClient): SteamStoreApi = createSteamStoreApi(client)
+
+    @Provides
+    @Singleton
+    fun steam250Api(client: OkHttpClient): Steam250Api = createSteam250Api(client)
 }

@@ -14,6 +14,7 @@ import gg.hydralauncher.mobile.core.model.CatalogueFilter
 import gg.hydralauncher.mobile.core.model.CatalogueFilterOption
 import gg.hydralauncher.mobile.core.model.CatalogueFilters
 import gg.hydralauncher.mobile.core.model.CatalogueMode
+import gg.hydralauncher.mobile.core.model.CatalogueSort
 import gg.hydralauncher.mobile.core.model.Game
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -191,6 +192,10 @@ class SearchViewModel @Inject constructor(
     fun clearFilter(filter: CatalogueFilter) = updateFilters { it.with(filter, emptySet()) }
 
     fun clearFilters() = updateFilters { CatalogueFilters() }
+
+    fun setSort(sort: CatalogueSort) = updateFilters { it.withSort(sort) }
+
+    fun setReleaseYears(years: IntRange?) = updateFilters { it.withReleaseYears(years) }
 
     private fun updateFilters(change: (CatalogueFilters) -> CatalogueFilters) {
         val current = mode.value

@@ -12,6 +12,7 @@ import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.ReviewSort
 import gg.hydralauncher.mobile.core.model.ReviewSummary
+import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.feature.game.navigation.ReviewsRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -87,7 +88,27 @@ class ReviewsViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReviewsUiState.Loading)
 
+    suspend fun voteReview(review: Review, vote: Vote): Boolean = catalogueRepository.voteReview(gameId, review.id, vote)
+
+    suspend fun deleteReview(review: Review): Boolean = catalogueRepository.deleteReview(gameId, review.id)
+
     init {
+        viewModelScope.launch {
+            catalogueRepository.deletedReviews.collect { removed ->
+                feed.update { current ->
+                    val gone = current.reviews.count { it.id in removed }
+                    if (gone == 0) {
+                        current
+                    } else {
+                        current.copy(
+                            reviews = current.reviews.filterNot { it.id in removed },
+                            totalCount = current.totalCount?.minus(gone)?.coerceAtLeast(0),
+                            nextSkip = current.nextSkip?.minus(gone)?.coerceAtLeast(0),
+                        )
+                    }
+                }
+            }
+        }
         loadNextPage()
     }
 
@@ -129,10 +150,13 @@ class ReviewsViewModel @Inject constructor(
             }
             feed.update {
                 if (it.sort != current.sort) return@update it
+                val removed = catalogueRepository.deletedReviews.value
+                val fresh = page.reviews.filterNot { review -> review.id in removed }
+                val stale = page.reviews.size - fresh.size
                 it.copy(
-                    reviews = (it.reviews + page.reviews).distinctBy { review -> review.id },
-                    totalCount = page.totalCount,
-                    nextSkip = page.nextSkip,
+                    reviews = (it.reviews + fresh).distinctBy { review -> review.id },
+                    totalCount = (page.totalCount - stale).coerceAtLeast(0),
+                    nextSkip = page.nextSkip?.let { next -> ((it.nextSkip ?: skip) + next - skip - stale).coerceAtLeast(0) },
                     status = FeedStatus.Idle,
                 )
             }

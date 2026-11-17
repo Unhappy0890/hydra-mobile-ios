@@ -19,11 +19,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -56,9 +67,32 @@ fun ReviewCard(
     header: ReviewHeader,
     modifier: Modifier = Modifier,
     onHeaderClick: () -> Unit = {},
-    onMoreClick: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
+    onVote: ((Vote) -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
+    var confirmDelete by rememberSaveable(review.id) { mutableStateOf(false) }
+    if (confirmDelete && onDelete != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            containerColor = HydraColors.SurfaceHigh,
+            titleContentColor = HydraColors.Muted,
+            textContentColor = HydraColors.Body,
+            title = { Text(stringResource(R.string.core_ui_review_delete_title)) },
+            text = { Text(stringResource(R.string.core_ui_review_delete_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onDelete()
+                }) { Text(stringResource(R.string.core_ui_review_delete), color = HydraColors.ErrorText) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) {
+                    Text(stringResource(R.string.core_ui_cancel), color = HydraColors.Muted)
+                }
+            },
+        )
+    }
     HydraCard(
         modifier = modifier.fillMaxWidth(),
         onClick = onClick,
@@ -92,8 +126,33 @@ fun ReviewCard(
                     }
                 }
             }
-            if (onMoreClick != null) {
-                HydraIconButton(HydraIcons.MoreVertical, "More options", onMoreClick, style = HydraIconButtonStyle.Plain, size = 36.dp, iconSize = 18.dp)
+            if (onDelete != null) {
+                var menuOpen by remember { mutableStateOf(false) }
+                Box {
+                    HydraIconButton(
+                        HydraIcons.MoreVertical,
+                        stringResource(R.string.core_ui_review_options),
+                        { menuOpen = true },
+                        style = HydraIconButtonStyle.Plain,
+                        size = 36.dp,
+                        iconSize = 18.dp,
+                    )
+                    DropdownMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false },
+                        shape = RoundedCornerShape(8.dp),
+                        containerColor = HydraColors.SurfaceHigh,
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.core_ui_review_delete), style = MaterialTheme.typography.bodyMedium, color = HydraColors.ErrorText) },
+                            leadingIcon = { Icon(HydraIcons.Trash, contentDescription = null, tint = HydraColors.ErrorText, modifier = Modifier.size(18.dp)) },
+                            onClick = {
+                                menuOpen = false
+                                confirmDelete = true
+                            },
+                        )
+                    }
+                }
             }
         }
         TranslatableBody(
@@ -109,19 +168,21 @@ fun ReviewCard(
         Row(
             modifier = Modifier.padding(top = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (onVote != null) 8.dp else 16.dp),
         ) {
             ReviewCount(
                 HydraIcons.ThumbsUp,
                 review.upvotes.toString(),
                 pluralStringResource(R.plurals.core_ui_upvotes, review.upvotes, review.upvotes),
                 highlighted = review.myVote == Vote.Up,
+                onClick = onVote?.let { vote -> { vote(Vote.Up) } },
             )
             ReviewCount(
                 HydraIcons.ThumbsDown,
                 review.downvotes.toString(),
                 pluralStringResource(R.plurals.core_ui_downvotes, review.downvotes, review.downvotes),
                 highlighted = review.myVote == Vote.Down,
+                onClick = onVote?.let { vote -> { vote(Vote.Down) } },
             )
             if (header == ReviewHeader.Author && review.replyCount > 0) {
                 val replies = pluralStringResource(R.plurals.core_ui_replies, review.replyCount, review.replyCount)
@@ -138,10 +199,27 @@ private fun ReviewCount(
     text: String,
     description: String,
     highlighted: Boolean = false,
+    onClick: (() -> Unit)? = null,
 ) {
-    val color = if (highlighted) HydraColors.Muted else HydraColors.Secondary
+    val color = when {
+        highlighted -> HydraColors.Muted
+        onClick != null -> HydraColors.Body
+        else -> HydraColors.Secondary
+    }
+    val interactive = if (onClick != null) {
+        val shape = RoundedCornerShape(8.dp)
+        Modifier
+            .heightIn(min = 36.dp)
+            .clip(shape)
+            .background(if (highlighted) HydraColors.Indicator else Color.Transparent, shape)
+            .border(1.dp, if (highlighted) HydraColors.Muted else HydraColors.Border, shape)
+            .toggleable(value = highlighted, role = Role.Button, onValueChange = { onClick() })
+            .padding(horizontal = 12.dp)
+    } else {
+        Modifier
+    }
     Row(
-        modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+        modifier = interactive.clearAndSetSemantics { contentDescription = description },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
