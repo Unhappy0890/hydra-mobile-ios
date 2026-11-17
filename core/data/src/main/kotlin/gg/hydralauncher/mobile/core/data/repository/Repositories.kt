@@ -299,7 +299,7 @@ interface ProfileRepository {
 
     suspend fun deleteSouvenir(souvenirId: String): Boolean
 
-    suspend fun updateDisplayName(displayName: String): ProfileEditResult
+    suspend fun updateProfileDetails(displayName: String?, bio: String?): ProfileEditResult
 
     suspend fun uploadProfileImage(bytes: ByteArray, mimeType: String): ProfileEditResult
 

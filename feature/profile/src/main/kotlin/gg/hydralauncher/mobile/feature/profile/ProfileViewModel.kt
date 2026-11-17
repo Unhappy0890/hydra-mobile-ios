@@ -342,7 +342,7 @@ class ProfileViewModel @Inject constructor(
     private val _profileSaving = MutableStateFlow(false)
     val profileSaving: StateFlow<Boolean> = _profileSaving.asStateFlow()
 
-    fun saveDisplayName(name: String) = saveProfile { profileRepository.updateDisplayName(name) }
+    fun saveProfileDetails(displayName: String?, bio: String?) = saveProfile { profileRepository.updateProfileDetails(displayName, bio) }
 
     fun uploadProfileImage(target: ProfileImageTarget, bytes: ByteArray, mimeType: String) = saveProfile {
         when (target) {

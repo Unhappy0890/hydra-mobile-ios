@@ -40,6 +40,7 @@ import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ProfileEditResult
 import gg.hydralauncher.mobile.core.model.ProfileImageLimits
+import gg.hydralauncher.mobile.core.model.ProfileTextLimits
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import kotlin.coroutines.cancellation.CancellationException
@@ -66,16 +67,18 @@ enum class ProfileImageTarget { Avatar, Banner }
 @Composable
 internal fun EditProfileSheet(
     displayName: String,
+    bio: String,
     hasBanner: Boolean,
     isCloudSubscriber: Boolean,
     saving: Boolean,
-    onSaveName: (String) -> Unit,
+    onSave: (displayName: String?, bio: String?) -> Unit,
     onPickImage: (ProfileImageTarget, bytes: ByteArray, mimeType: String) -> Unit,
     onPickFailed: (ProfileEditResult) -> Unit,
     onRemoveBanner: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf(displayName) }
+    var about by rememberSaveable { mutableStateOf(bio.trim()) }
     var target by rememberSaveable { mutableStateOf(ProfileImageTarget.Avatar) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -105,6 +108,19 @@ internal fun EditProfileSheet(
     }
     val trimmed = name.trim()
     val nameValid = trimmed.length in DisplayNameLength
+    val nameChange = trimmed.takeIf { it != displayName }
+    val bioChange = about.trim().takeIf { it != bio.trim() }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = HydraColors.Muted,
+        unfocusedBorderColor = HydraColors.Border,
+        focusedContainerColor = HydraColors.Background,
+        unfocusedContainerColor = HydraColors.Background,
+        cursorColor = HydraColors.Muted,
+        focusedTextColor = HydraColors.Muted,
+        unfocusedTextColor = HydraColors.Muted,
+        focusedLabelColor = HydraColors.Muted,
+        unfocusedLabelColor = HydraColors.Secondary,
+    )
     HydraBottomSheet(onDismissRequest = onDismiss) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
@@ -135,25 +151,29 @@ internal fun EditProfileSheet(
                         color = HydraColors.Secondary,
                     )
                 },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
                 textStyle = MaterialTheme.typography.bodyLarge,
                 shape = RoundedCornerShape(8.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = HydraColors.Muted,
-                    unfocusedBorderColor = HydraColors.Border,
-                    focusedContainerColor = HydraColors.Background,
-                    unfocusedContainerColor = HydraColors.Background,
-                    cursorColor = HydraColors.Muted,
-                    focusedTextColor = HydraColors.Muted,
-                    unfocusedTextColor = HydraColors.Muted,
-                    focusedLabelColor = HydraColors.Muted,
-                    unfocusedLabelColor = HydraColors.Secondary,
-                ),
+                colors = fieldColors,
+            )
+            OutlinedTextField(
+                value = about,
+                onValueChange = { about = it.take(ProfileTextLimits.BIO_LENGTH) },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3,
+                maxLines = 6,
+                label = { Text(stringResource(R.string.profile_bio)) },
+                placeholder = { Text(stringResource(R.string.profile_bio_placeholder), color = HydraColors.Secondary) },
+                supportingText = { Text("${about.length}/${ProfileTextLimits.BIO_LENGTH}", color = HydraColors.Secondary) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                textStyle = MaterialTheme.typography.bodyLarge,
+                shape = RoundedCornerShape(8.dp),
+                colors = fieldColors,
             )
             HydraButton(
-                text = stringResource(R.string.profile_save_name),
-                onClick = { onSaveName(trimmed) },
-                enabled = nameValid && trimmed != displayName && !saving,
+                text = stringResource(R.string.profile_save_details),
+                onClick = { onSave(nameChange, bioChange) },
+                enabled = nameValid && (nameChange != null || bioChange != null) && !saving,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

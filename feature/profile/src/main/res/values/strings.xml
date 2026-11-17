@@ -117,7 +117,9 @@
     <string name="profile_edit">Edit profile</string>
     <string name="profile_display_name">Display name</string>
     <string name="profile_display_name_length">Use %1$d to %2$d characters</string>
-    <string name="profile_save_name">Save name</string>
+    <string name="profile_bio">Bio</string>
+    <string name="profile_bio_placeholder">Tell people a bit about yourself</string>
+    <string name="profile_save_details">Save</string>
     <string name="profile_change_avatar">Change profile picture</string>
     <string name="profile_change_banner">Change banner</string>
     <string name="profile_banner_cloud_only">Hydra Cloud</string>

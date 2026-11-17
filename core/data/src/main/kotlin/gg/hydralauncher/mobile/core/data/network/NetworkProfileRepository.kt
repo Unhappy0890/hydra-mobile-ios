@@ -13,6 +13,7 @@ import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.ProfileEditResult
 import gg.hydralauncher.mobile.core.model.ProfileImageLimits
+import gg.hydralauncher.mobile.core.model.ProfileTextLimits
 import gg.hydralauncher.mobile.core.model.ProfileLibraryPage
 import gg.hydralauncher.mobile.core.model.ProfileLibraryPlatform
 import gg.hydralauncher.mobile.core.model.ProfileLibrarySort
@@ -263,11 +264,14 @@ internal class NetworkProfileRepository @Inject constructor(
 
     override suspend fun deleteSouvenir(souvenirId: String): Boolean = attempt { api.deleteSouvenir(souvenirId) } != null
 
-    override suspend fun updateDisplayName(displayName: String): ProfileEditResult {
-        val name = displayName.trim()
-        if (name.length !in DISPLAY_NAME_LENGTH) return ProfileEditResult.Failed
-        attempt { api.updateProfile(UpdateProfileRequestDto(displayName = name)) } ?: return ProfileEditResult.Failed
-        account.update { it.copy(displayName = name) }
+    override suspend fun updateProfileDetails(displayName: String?, bio: String?): ProfileEditResult {
+        val name = displayName?.trim()
+        val about = bio?.trim()
+        if (name == null && about == null) return ProfileEditResult.Saved
+        if (name != null && name.length !in DISPLAY_NAME_LENGTH) return ProfileEditResult.Failed
+        if (about != null && about.length > ProfileTextLimits.BIO_LENGTH) return ProfileEditResult.Failed
+        attempt { api.updateProfile(UpdateProfileRequestDto(displayName = name, bio = about)) } ?: return ProfileEditResult.Failed
+        account.update { me -> me.copy(displayName = name ?: me.displayName, bio = about ?: me.bio) }
         return ProfileEditResult.Saved
     }
 

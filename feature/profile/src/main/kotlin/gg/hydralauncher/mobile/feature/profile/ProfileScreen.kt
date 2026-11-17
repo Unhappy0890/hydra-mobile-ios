@@ -300,10 +300,11 @@ internal fun ProfileScreen(
     if (editingProfile && ownProfile != null) {
         EditProfileSheet(
             displayName = ownProfile.user.displayName,
+            bio = ownProfile.bio,
             hasBanner = ownProfile.backgroundUrl != null,
             isCloudSubscriber = ownProfile.user.isCloudSubscriber,
             saving = profileSaving,
-            onSaveName = viewModel::saveDisplayName,
+            onSave = viewModel::saveProfileDetails,
             onPickImage = viewModel::uploadProfileImage,
             onPickFailed = viewModel::reportPickFailure,
             onRemoveBanner = viewModel::removeBanner,
