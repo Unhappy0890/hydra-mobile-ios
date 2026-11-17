@@ -423,7 +423,7 @@ class NetworkChatRepositoryTest {
                 ],"nextCursor":"next"}""",
         )
         val repo = repository()
-        while (repo.conversations.first().size < 2) delay(20)
+        while (!repo.conversationPaging.value.firstPageLoaded) delay(20)
 
         val rows = repo.conversations.first()
         assertEquals(listOf("Mira", "Kael"), rows.map { it.friend.displayName })
@@ -433,7 +433,7 @@ class NetworkChatRepositoryTest {
         routes["GET /profile/chats"] = json("""{"conversations":[],"nextCursor":null}""")
         repo.loadMoreConversations()
         while (sent("GET", "/profile/chats").size < 2) delay(20)
-        assertEquals("cursor=next", sent("GET", "/profile/chats").last().url.query!!.substringAfter("&"))
+        assertEquals(listOf(null, "next"), sent("GET", "/profile/chats").map { it.url.queryParameter("cursor") })
     }
 
     @Test
