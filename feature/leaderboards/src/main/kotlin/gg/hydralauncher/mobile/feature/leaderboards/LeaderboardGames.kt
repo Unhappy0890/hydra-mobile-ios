@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -32,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import gg.hydralauncher.mobile.core.designsystem.component.BannerBackground
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -123,11 +123,13 @@ private fun GameRankingCard(game: MyGameRanking, me: LeaderboardUser?, onClick: 
             .background(Color(0x08FFFFFF))
             .border(1.dp, HydraColors.Divider, GameCardShape)
             .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        game.leader?.bannerUrl?.let { banner ->
-            NetworkImage(url = banner, contentDescription = null, modifier = Modifier.matchParentSize().alpha(0.5f), placeholderColor = Color.Transparent)
-            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to Color(0xFF151515), 0.7f to Color(0x80151515), 1f to Color.Transparent)))
-        }
+        BannerBackground(
+            url = game.leader?.bannerUrl,
+            scrim = Brush.horizontalGradient(0f to Color(0xFF151515), 0.7f to Color(0x80151515), 1f to Color.Transparent),
+            imageAlpha = 0.5f,
+        )
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

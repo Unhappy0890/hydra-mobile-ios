@@ -41,11 +41,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import gg.hydralauncher.mobile.core.designsystem.component.BannerBackground
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSegmented
-import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Leaderboard
@@ -340,14 +340,11 @@ internal fun PodiumCard(
             VerticalLabel(medal.label().uppercase())
         }
         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            if (banner != null) {
-                NetworkImage(url = banner, contentDescription = null, modifier = Modifier.matchParentSize(), placeholderColor = Color.Transparent)
+            if (banner == null) {
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0xFF1F1F1F), Color(0xFF161616)))))
+            } else {
+                BannerBackground(banner, Brush.verticalGradient(listOf(Color(0x73121212), Color(0xF5121212))))
             }
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .background(Brush.verticalGradient(listOf(Color(0x73121212), Color(0xF5121212)))),
-            )
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),

@@ -31,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -44,11 +43,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import gg.hydralauncher.mobile.core.designsystem.component.BannerBackground
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
-import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Leaderboard
 import gg.hydralauncher.mobile.core.model.LeaderboardEntry
@@ -287,16 +286,13 @@ private fun MetricCard(
             )
             .border(1.dp, HydraColors.Divider, SideShape)
             .clickable(role = Role.Tab, onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        leader?.user?.bannerUrl?.let { banner ->
-            NetworkImage(
-                url = banner,
-                contentDescription = null,
-                modifier = Modifier.matchParentSize().alpha(0.5f),
-                placeholderColor = Color.Transparent,
-            )
-            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to Color(0xFF151515), 0.7f to Color(0x80151515), 1f to Color.Transparent)))
-        }
+        BannerBackground(
+            url = leader?.user?.bannerUrl,
+            scrim = Brush.horizontalGradient(0f to Color(0xFF151515), 0.7f to Color(0x80151515), 1f to Color.Transparent),
+            imageAlpha = 0.5f,
+        )
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

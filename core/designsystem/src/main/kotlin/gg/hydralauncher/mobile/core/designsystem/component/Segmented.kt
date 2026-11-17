@@ -39,7 +39,6 @@ fun <T> HydraSegmented(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     title: String? = null,
-    fill: Boolean = true,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (title != null) {
@@ -49,7 +48,6 @@ fun <T> HydraSegmented(
             modifier = Modifier
                 .height(IntrinsicSize.Min)
                 .clip(SegmentedShape)
-                .background(HydraColors.SurfaceLowest)
                 .border(1.dp, HydraColors.Border, SegmentedShape)
                 .padding(2.dp)
                 .selectableGroup(),
@@ -59,7 +57,7 @@ fun <T> HydraSegmented(
                 val isSelected = option == selected
                 Box(
                     modifier = Modifier
-                        .then(if (fill) Modifier.weight(1f) else Modifier)
+                        .weight(1f)
                         .height(32.dp)
                         .clip(SegmentShape)
                         .background(if (isSelected) SelectedSegment else Color.Transparent)

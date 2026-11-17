@@ -33,7 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
+import gg.hydralauncher.mobile.core.designsystem.component.BannerBackground
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.LeaderboardEntry
@@ -127,14 +127,7 @@ fun LeaderboardRow(
             .border(1.dp, if (tinted) HydraColors.Divider else Color(0x0AFFFFFF), RowShape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
-        if (banner != null) {
-            NetworkImage(url = banner, contentDescription = null, modifier = Modifier.matchParentSize(), placeholderColor = Color.Transparent)
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .background(Brush.horizontalGradient(listOf(Color(0xF00D0D0D), Color(0xB80D0D0D), Color(0x660D0D0D)))),
-            )
-        }
+        BannerBackground(banner, Brush.horizontalGradient(listOf(Color(0xF00D0D0D), Color(0xB80D0D0D), Color(0x660D0D0D))))
         Row(
             modifier = Modifier.fillMaxHeight().padding(end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,

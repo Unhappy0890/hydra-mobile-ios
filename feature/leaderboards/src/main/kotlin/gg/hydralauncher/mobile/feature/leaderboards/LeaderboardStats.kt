@@ -41,10 +41,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import gg.hydralauncher.mobile.core.designsystem.component.BannerBackground
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
-import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.FriendStreak
 import gg.hydralauncher.mobile.core.model.LeaderboardBundle
@@ -148,10 +148,7 @@ private fun SummaryCard(bundle: LeaderboardBundle, state: LeaderboardsUiState, o
             .border(1.dp, HydraColors.Border, CardShape),
     ) {
         Box(Modifier.fillMaxWidth()) {
-            if (banner != null) {
-                NetworkImage(url = banner, contentDescription = null, modifier = Modifier.matchParentSize(), placeholderColor = Color.Transparent)
-                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x26121212), Color(0xD9121212), Color(0xFF121212)))))
-            }
+            BannerBackground(banner, Brush.verticalGradient(listOf(Color(0x26121212), Color(0xD9121212), Color(0xFF121212))))
             Row(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -251,10 +248,7 @@ private fun FriendStreakRow(friend: FriendStreak, onClick: () -> Unit) {
             .clip(CardShape)
             .clickable(role = Role.Button, onClick = onClick),
     ) {
-        friend.user.bannerUrl?.let { banner ->
-            NetworkImage(url = banner, contentDescription = null, modifier = Modifier.matchParentSize(), placeholderColor = Color.Transparent)
-            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color(0xBF000000), Color(0x4D000000)))))
-        }
+        BannerBackground(friend.user.bannerUrl, Brush.horizontalGradient(listOf(Color(0xBF000000), Color(0x4D000000))))
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -435,8 +429,8 @@ private fun SelectedDay(date: LocalDate, today: LocalDate, day: PlayDay?) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(6.dp))
-            .background(HydraColors.SurfaceLowest)
-            .border(1.dp, HydraColors.BorderStrong, RoundedCornerShape(6.dp))
+            .background(Color(0x0AFFFFFF))
+            .border(1.dp, HydraColors.Border, RoundedCornerShape(6.dp))
             .padding(8.dp),
     )
 }
