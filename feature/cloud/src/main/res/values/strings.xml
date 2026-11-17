@@ -59,6 +59,7 @@
         <item quantity="one">You received %d month of Hydra Cloud</item>
         <item quantity="other">You received %d months of Hydra Cloud</item>
     </plurals>
+    <string name="cloud_gift_error_title">Couldn\'t load this gift</string>
     <string name="cloud_gift_accept">Accept gift</string>
     <string name="cloud_gift_later">Decide later</string>
     <string name="cloud_gift_resolved">This gift has already been handled.</string>

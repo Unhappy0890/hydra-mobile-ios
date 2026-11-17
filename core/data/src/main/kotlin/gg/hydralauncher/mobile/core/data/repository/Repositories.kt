@@ -350,6 +350,8 @@ interface ProfileRepository {
 interface CloudRepository {
     val cloudActive: StateFlow<Boolean>
 
+    val changes: SharedFlow<Unit>
+
     suspend fun cloudGames(): List<CloudGame>
 
     suspend fun snapshot(gameId: String, recompilationSlug: String?): CloudSnapshot?

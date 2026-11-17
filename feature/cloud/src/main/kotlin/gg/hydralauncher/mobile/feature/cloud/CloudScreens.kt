@@ -155,10 +155,10 @@ private fun NotActive() {
 }
 
 @Composable
-private fun LoadFailed(onRetry: () -> Unit) {
+private fun LoadFailed(onRetry: () -> Unit, title: String = stringResource(R.string.cloud_error_title)) {
     EmptyState(
         icon = HydraIcons.Cloud,
-        title = stringResource(R.string.cloud_error_title),
+        title = title,
         message = stringResource(R.string.cloud_error_message),
         action = { HydraButton(text = stringResource(R.string.cloud_retry), onClick = onRetry, style = HydraButtonStyle.Outline, height = 40.dp) },
     )
@@ -586,7 +586,7 @@ internal fun CloudGiftScreen(
         BackTopBar(stringResource(R.string.cloud_hydra_cloud), null, onBack)
         when (val gift = state.gift) {
             CloudLoad.Loading -> Unit
-            CloudLoad.Failed -> LoadFailed(viewModel::load)
+            CloudLoad.Failed -> LoadFailed(viewModel::load, stringResource(R.string.cloud_gift_error_title))
             is CloudLoad.Ready -> GiftContent(
                 gift = gift.value,
                 accepting = state.accepting,

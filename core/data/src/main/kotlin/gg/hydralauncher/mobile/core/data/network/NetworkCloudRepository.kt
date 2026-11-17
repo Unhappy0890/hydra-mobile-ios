@@ -19,8 +19,11 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import retrofit2.HttpException
@@ -35,6 +38,9 @@ internal class NetworkCloudRepository @Inject constructor(
     override val cloudActive: StateFlow<Boolean> = account.me
         .map { it?.cloudSubscription()?.active == true }
         .stateIn(scope, SharingStarted.Eagerly, account.me.value?.cloudSubscription()?.active == true)
+
+    private val changeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override val changes: SharedFlow<Unit> = changeEvents.asSharedFlow()
 
     override suspend fun cloudGames(): List<CloudGame> = coroutineScope {
         val snapshots = async { api.cloudSavesUsage().cloudSaves }
@@ -82,7 +88,7 @@ internal class NetworkCloudRepository @Inject constructor(
         }
 
     override suspend fun deleteSnapshot(gameId: String, recompilationSlug: String?): Boolean =
-        attempt { api.deleteCloudSnapshots(shopOf(gameId), objectIdOf(gameId), recompilationSlug) } != null
+        (attempt { api.deleteCloudSnapshots(shopOf(gameId), objectIdOf(gameId), recompilationSlug) } != null).alsoChanged()
 
     override suspend fun backups(gameId: String): List<CloudBackup> {
         if (shopOf(gameId) !in CloudRepository.BACKUP_SHOPS) return emptyList()
@@ -103,7 +109,7 @@ internal class NetworkCloudRepository @Inject constructor(
 
     override suspend fun renameBackup(backupId: String, label: String): Boolean {
         val trimmed = label.trim().take(CloudRepository.BACKUP_LABEL_MAX).ifBlank { return false }
-        return attempt { api.renameGameArtifact(backupId, GameArtifactLabelDto(trimmed)) } != null
+        return (attempt { api.renameGameArtifact(backupId, GameArtifactLabelDto(trimmed)) } != null).alsoChanged()
     }
 
     override suspend fun setBackupPinned(backupId: String, pinned: Boolean): CloudBackupResult = backupCall {
@@ -129,8 +135,11 @@ internal class NetworkCloudRepository @Inject constructor(
         return true
     }
 
+    private fun Boolean.alsoChanged(): Boolean = also { if (it) changeEvents.tryEmit(Unit) }
+
     private suspend inline fun backupCall(block: () -> Unit): CloudBackupResult = try {
         block()
+        changeEvents.tryEmit(Unit)
         CloudBackupResult.Done
     } catch (cancellation: CancellationException) {
         throw cancellation

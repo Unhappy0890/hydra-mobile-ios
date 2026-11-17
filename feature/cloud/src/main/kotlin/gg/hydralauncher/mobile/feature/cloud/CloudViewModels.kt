@@ -59,11 +59,14 @@ class CloudSavesViewModel @Inject constructor(
                 if (active) refresh()
             }
         }
+        viewModelScope.launch {
+            repository.changes.collect { if (state.value.active) refresh(quietly = true) }
+        }
     }
 
-    fun refresh() {
+    fun refresh(quietly: Boolean = false) {
         viewModelScope.launch {
-            state.update { it.copy(games = CloudLoad.Loading) }
+            if (!quietly || state.value.games !is CloudLoad.Ready) state.update { it.copy(games = CloudLoad.Loading) }
             val games = cloudLoad { repository.cloudGames() }
             state.update { it.copy(games = games) }
         }
