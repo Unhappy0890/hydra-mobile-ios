@@ -4,7 +4,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.res.stringResource
 import gg.hydralauncher.mobile.core.model.Review
@@ -35,7 +34,6 @@ fun rememberReviewActions(
 ): ReviewActions {
     val account = rememberUpdatedState(LocalAccountAccess.current)
     val snackbar = LocalSnackbarHostState.current
-    val scope = rememberCoroutineScope()
     val appScope = LocalAppCoroutineScope.current
     val promptSignIn = rememberSignInSnackbar()
     val voteRequest = rememberUpdatedState(onVote)
@@ -48,12 +46,21 @@ fun rememberReviewActions(
 
     fun CoroutineScope.toast(message: String) = launch { snackbar.showSnackbar(message, duration = SnackbarDuration.Short) }
 
-    return remember(scope, appScope, snackbar) {
+    return remember(appScope, snackbar) {
+        val voting = mutableSetOf<String>()
         ReviewActions(
             signedIn = { account.value.signedIn },
             canDelete = { deletable.value(it) },
             vote = { review, choice ->
-                scope.launch { if (!voteRequest.value(review, choice)) toast(voteFailed) }
+                if (voting.add(review.id)) {
+                    appScope.launch {
+                        try {
+                            if (!voteRequest.value(review, choice)) toast(voteFailed)
+                        } finally {
+                            voting.remove(review.id)
+                        }
+                    }
+                }
             },
             delete = { review ->
                 appScope.launch { toast(if (deleteRequest.value(review)) deleted else deleteFailed) }

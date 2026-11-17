@@ -150,10 +150,13 @@ class ReviewsViewModel @Inject constructor(
             }
             feed.update {
                 if (it.sort != current.sort) return@update it
+                val removed = catalogueRepository.deletedReviews.value
+                val fresh = page.reviews.filterNot { review -> review.id in removed }
+                val stale = page.reviews.size - fresh.size
                 it.copy(
-                    reviews = (it.reviews + page.reviews).distinctBy { review -> review.id },
-                    totalCount = page.totalCount,
-                    nextSkip = page.nextSkip,
+                    reviews = (it.reviews + fresh).distinctBy { review -> review.id },
+                    totalCount = (page.totalCount - stale).coerceAtLeast(0),
+                    nextSkip = page.nextSkip?.let { next -> ((it.nextSkip ?: skip) + next - skip - stale).coerceAtLeast(0) },
                     status = FeedStatus.Idle,
                 )
             }
