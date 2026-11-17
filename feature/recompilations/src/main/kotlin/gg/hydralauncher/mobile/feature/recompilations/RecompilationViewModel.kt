@@ -14,7 +14,7 @@ import gg.hydralauncher.mobile.feature.recompilations.navigation.RecompilationRo
 import java.util.Locale
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.async
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,13 +52,24 @@ class RecompilationViewModel @Inject constructor(
         load()
     }
 
+    private var loadJob: Job? = null
+
     fun load() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             state.update { it.copy(details = RecompLoad.Loading, readme = RecompLoad.Loading, releases = RecompLoad.Loading) }
-            val details = async { recompLoad { repository.details(route.objectId, route.slug) } }
-            val readme = async { recompLoad { repository.readme(route.objectId, route.slug, Locale.getDefault().toLanguageTag()) } }
-            val releases = async { recompLoad { repository.releases(route.objectId, route.slug) } }
-            state.update { it.copy(details = details.await(), readme = readme.await(), releases = releases.await()) }
+            launch {
+                val details = recompLoad { repository.details(route.objectId, route.slug) }
+                state.update { it.copy(details = details) }
+            }
+            launch {
+                val readme = recompLoad { repository.readme(route.objectId, route.slug, Locale.getDefault().toLanguageTag()) }
+                state.update { it.copy(readme = readme) }
+            }
+            launch {
+                val releases = recompLoad { repository.releases(route.objectId, route.slug) }
+                state.update { it.copy(releases = releases) }
+            }
         }
     }
 

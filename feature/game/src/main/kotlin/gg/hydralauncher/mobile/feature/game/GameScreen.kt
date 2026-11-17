@@ -227,7 +227,10 @@ internal fun GameScreen(
             null
         },
         onBack = onBack,
-        onRetry = viewModel::retry,
+        onRetry = {
+            viewModel.retry()
+            recompilationsViewModel.retry()
+        },
         onGameClick = onGameClick,
         onAddToLibrary = {
             if (!account.signedIn) {

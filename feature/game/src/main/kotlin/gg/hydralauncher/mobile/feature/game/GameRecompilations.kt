@@ -27,6 +27,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.RecompilationsRepository
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
@@ -42,12 +43,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @HiltViewModel
 class GameRecompilationsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     repository: RecompilationsRepository,
+    networkMonitor: NetworkMonitor,
 ) : ViewModel() {
 
     private val gameId = savedStateHandle.toRoute<GameRoute>().gameId
@@ -55,23 +59,26 @@ class GameRecompilationsViewModel @Inject constructor(
     private val state = MutableStateFlow<List<RecompilationSummary>>(emptyList())
     val recompilations: StateFlow<List<RecompilationSummary>> = state.asStateFlow()
 
+    private val reloads = MutableStateFlow(0)
+
     init {
         viewModelScope.launch {
-            repository.enabled.collectLatest { enabled ->
-                state.value = if (!enabled) {
-                    emptyList()
-                } else {
-                    try {
-                        repository.forGame(gameId)
-                    } catch (cancellation: CancellationException) {
-                        throw cancellation
-                    } catch (_: Exception) {
-                        emptyList()
-                    }
+            combine(repository.enabled, networkMonitor.isOnline, reloads) { enabled, _, _ -> enabled }.collectLatest { enabled ->
+                if (!enabled) {
+                    state.value = emptyList()
+                    return@collectLatest
+                }
+                try {
+                    state.value = repository.forGame(gameId)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (_: Exception) {
                 }
             }
         }
     }
+
+    fun retry() = reloads.update { it + 1 }
 }
 
 @Composable
