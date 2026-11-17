@@ -97,7 +97,7 @@ internal fun RecompilationScreen(
     ) {
         item(key = "hero") { Hero(details, onBack) }
         when {
-            !state.enabled || state.details == RecompLoad.NotFound -> item(key = "missing") {
+            state.details == RecompLoad.NotFound -> item(key = "missing") {
                 EmptyState(
                     icon = HydraIcons.Monitor,
                     title = stringResource(R.string.recomp_not_found_title),

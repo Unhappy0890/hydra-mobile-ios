@@ -31,7 +31,6 @@ sealed interface RecompLoad<out T> {
 enum class RecompilationTab { Overview, Releases }
 
 data class RecompilationUiState(
-    val enabled: Boolean,
     val tab: RecompilationTab = RecompilationTab.Overview,
     val details: RecompLoad<RecompilationDetails> = RecompLoad.Loading,
     val readme: RecompLoad<RecompilationReadme> = RecompLoad.Loading,
@@ -46,13 +45,10 @@ class RecompilationViewModel @Inject constructor(
 
     private val route = savedStateHandle.toRoute<RecompilationRoute>()
 
-    private val state = MutableStateFlow(RecompilationUiState(enabled = repository.enabled.value))
+    private val state = MutableStateFlow(RecompilationUiState())
     val uiState: StateFlow<RecompilationUiState> = state.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            repository.enabled.collect { enabled -> state.update { it.copy(enabled = enabled) } }
-        }
         load()
     }
 
