@@ -95,7 +95,10 @@ class GameLeaderboardViewModel @Inject constructor(
                 reloads,
             ) { key, _ -> key }
                 .collectLatest { (enabled, _, filters) ->
-                    if (!enabled) return@collectLatest
+                    if (!enabled) {
+                        state.update { it.copy(boards = Load.Unavailable) }
+                        return@collectLatest
+                    }
                     state.update { it.copy(boards = Load.Loading, visible = BOARD_PAGE) }
                     val boards = load {
                         repository.gameBoards(route.gameId, filters.period, filters.scope, LeaderboardsRepository.FULL_BOARD_SIZE)

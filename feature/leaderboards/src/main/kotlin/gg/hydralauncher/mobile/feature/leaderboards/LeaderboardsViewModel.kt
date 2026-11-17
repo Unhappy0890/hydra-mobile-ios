@@ -101,9 +101,13 @@ class LeaderboardsViewModel @Inject constructor(
                 reloads,
             ) { key, _ -> key }
                 .collectLatest { (enabled, _, filters) ->
-                    if (!enabled) return@collectLatest
+                    gamesJob?.cancel()
+                    if (!enabled) {
+                        state.update { it.copy(boards = Load.Unavailable, games = Load.Unavailable) }
+                        return@collectLatest
+                    }
                     state.update { it.copy(boards = Load.Loading, visible = BOARD_PAGE, games = Load.Loading) }
-                    reloadTabData(onlyIfMissing = true)
+                    reloadTabData()
                     val boards = load { repository.globalBoards(filters.period, filters.scope) }
                     state.update { current ->
                         val bundle = (boards as? Load.Ready)?.value
@@ -118,7 +122,7 @@ class LeaderboardsViewModel @Inject constructor(
     fun selectTab(tab: LeaderboardTab) {
         if (tab != LeaderboardTab.Rankings && !state.value.signedIn) return
         state.update { it.copy(tab = tab) }
-        reloadTabData(onlyIfMissing = true)
+        reloadTabData()
     }
 
     fun selectMetric(metricId: String) = state.update { it.copy(metricId = metricId, visible = BOARD_PAGE) }
@@ -142,32 +146,43 @@ class LeaderboardsViewModel @Inject constructor(
         }
     }
 
-    private fun reloadTabData(onlyIfMissing: Boolean = false) {
+    private fun reloadTabData() {
         val current = state.value
         if (!current.signedIn || !current.features.enabled) return
-        val filters = current.filters
         when (current.tab) {
             LeaderboardTab.Rankings -> Unit
-            LeaderboardTab.Games -> if (!onlyIfMissing || current.games !is Load.Ready) {
-                gamesJob?.cancel()
-                state.update { it.copy(games = Load.Loading) }
-                gamesJob = viewModelScope.launch {
-                    val games = load { repository.myGames(filters.period, filters.scope) }
-                    state.update { it.copy(games = games) }
-                }
-            }
-            LeaderboardTab.Stats -> if (!onlyIfMissing || current.activity !is Load.Ready || current.streaks !is Load.Ready) {
-                statsJob?.cancel()
-                state.update { it.copy(activity = Load.Loading, streaks = Load.Loading) }
-                statsJob = viewModelScope.launch {
-                    val activity = async { load { repository.playActivity() } }
-                    val streaks = async { load { repository.friendStreaks() } }
-                    state.update { it.copy(activity = activity.await(), streaks = streaks.await()) }
-                }
+            LeaderboardTab.Games -> if (current.games !is Load.Ready) loadGames(current.filters)
+            LeaderboardTab.Stats -> refreshStats()
+        }
+    }
+
+    private fun loadGames(filters: BoardFilters) {
+        gamesJob?.cancel()
+        state.update { it.copy(games = Load.Loading) }
+        gamesJob = viewModelScope.launch {
+            val games = load { repository.myGames(filters.period, filters.scope) }
+            state.update { it.copy(games = games) }
+        }
+    }
+
+    private fun refreshStats() {
+        statsJob?.cancel()
+        state.update { it.copy(activity = it.activity.refreshing(), streaks = it.streaks.refreshing()) }
+        statsJob = viewModelScope.launch {
+            val activity = async { load { repository.playActivity() } }
+            val streaks = async { load { repository.friendStreaks() } }
+            val loadedActivity = activity.await()
+            val loadedStreaks = streaks.await()
+            state.update {
+                it.copy(activity = loadedActivity.orKeep(it.activity), streaks = loadedStreaks.orKeep(it.streaks))
             }
         }
     }
 }
+
+private fun <T> Load<T>.refreshing(): Load<T> = if (this is Load.Ready) this else Load.Loading
+
+private fun <T> Load<T>.orKeep(previous: Load<T>): Load<T> = if (this == Load.Failed && previous is Load.Ready) previous else this
 
 internal suspend fun viewerOrNull(repository: LeaderboardsRepository): LeaderboardUser? =
     (load { repository.viewer() } as? Load.Ready)?.value
