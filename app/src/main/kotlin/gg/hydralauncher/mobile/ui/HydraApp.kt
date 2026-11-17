@@ -116,6 +116,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
     val notificationsBadge by viewModel.notificationsBadge.collectAsStateWithLifecycle()
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
     val destinations by viewModel.destinations.collectAsStateWithLifecycle()
+    val destinationsKnown by viewModel.destinationsKnown.collectAsStateWithLifecycle()
     val offline by viewModel.offline.collectAsStateWithLifecycle()
     val account = remember(signedIn) { AccountAccess(signedIn, viewModel::signIn) }
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -124,8 +125,8 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
 
     // The tab shell's selection. Detail screens sit above the shell, so they never change it.
     var currentTab by rememberSaveable { mutableStateOf(TopLevelDestination.Home) }
-    LaunchedEffect(destinations) {
-        if (currentTab !in destinations) currentTab = TopLevelDestination.Home
+    LaunchedEffect(destinations, destinationsKnown) {
+        if (destinationsKnown && currentTab !in destinations) currentTab = TopLevelDestination.Home
     }
 
     // Snackbars rest on the bottom bar on tabs, and on the system navigation bar on detail screens.

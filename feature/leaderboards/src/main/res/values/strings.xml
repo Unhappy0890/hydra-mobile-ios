@@ -42,7 +42,7 @@
     <string name="leaderboards_insight_reach_top">About %1$s more to reach the top %2$d.</string>
     <string name="leaderboards_insight_reach_rank">About %1$s more to reach #%2$d.</string>
     <string name="leaderboards_insight_behind">About %1$s more to pass %2$s and reach #%3$d.</string>
-    <string name="leaderboards_insight_behind_week">About %1$s more by Sunday to pass %2$s and reach #%3$d.</string>
+    <string name="leaderboards_insight_behind_week">About %1$s more before the weekly reset to pass %2$s and reach #%3$d.</string>
     <string name="leaderboards_insight_next_podium">About %1$s more to reach the podium.</string>
     <string name="leaderboards_insight_next_lead">About %1$s more to take the lead.</string>
     <string name="leaderboards_error_title">Couldn\'t load this ranking</string>

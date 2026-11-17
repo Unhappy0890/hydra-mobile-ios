@@ -31,7 +31,7 @@ import kotlinx.serialization.Serializable
 data object TabsRoute
 
 /**
- * Hosts the four tab roots under the bottom bar. Tabs are sections, not stacks: switching keeps each
+ * Hosts the tab roots under the bottom bar. Tabs are sections, not stacks: switching keeps each
  * tab's scroll and filters, tapping the selected tab scrolls it to the top, and back returns to Home.
  */
 @Composable

@@ -38,6 +38,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import retrofit2.HttpException
@@ -51,9 +52,9 @@ internal class NetworkLeaderboardsRepository @Inject constructor(
     @ApplicationScope scope: CoroutineScope,
 ) : LeaderboardsRepository {
 
-    override val features: StateFlow<LeaderboardFeatures> = featureFlags.enabled
-        .map { it.toLeaderboardFeatures() }
-        .stateIn(scope, SharingStarted.Eagerly, featureFlags.enabled.value.toLeaderboardFeatures())
+    override val features: StateFlow<LeaderboardFeatures> = combine(featureFlags.enabled, featureFlags.known) { flags, known ->
+        flags.toLeaderboardFeatures(known)
+    }.stateIn(scope, SharingStarted.Eagerly, featureFlags.enabled.value.toLeaderboardFeatures(featureFlags.known.value))
 
     override suspend fun viewer(): LeaderboardUser? = account.current()?.let { me ->
         LeaderboardUser(me.id, me.displayName, me.profileImageUrl, bannerUrl = null)
@@ -90,6 +91,7 @@ internal class NetworkLeaderboardsRepository @Inject constructor(
                     leader = game.leader?.toModel(),
                 )
             }
+            .distinctBy { it.gameId }
     }
 
     override suspend fun playActivity(): PlayActivity = boardsCall {
@@ -160,7 +162,8 @@ internal class NetworkLeaderboardsRepository @Inject constructor(
     }
 }
 
-private fun Set<String>.toLeaderboardFeatures() = LeaderboardFeatures(
+private fun Set<String>.toLeaderboardFeatures(known: Boolean) = LeaderboardFeatures(
+    known = known,
     enabled = FeatureFlags.GLOBAL_LEADERBOARDS in this,
     extended = FeatureFlags.GAME_LEADERBOARDS_EXTENDED in this,
     reports = FeatureFlags.LEADERBOARD_REPORTS in this,

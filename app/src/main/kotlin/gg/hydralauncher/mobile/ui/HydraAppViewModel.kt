@@ -42,6 +42,10 @@ class HydraAppViewModel @Inject constructor(
             TopLevelDestination.entries.filter { it != TopLevelDestination.Ranking || leaderboardsRepository.features.value.enabled },
         )
 
+    val destinationsKnown: StateFlow<Boolean> = leaderboardsRepository.features
+        .map { it.known }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, leaderboardsRepository.features.value.known)
+
     val notificationsBadge: StateFlow<Int> = notificationsRepository.unreadCount
 
     /** Received requests and unread messages drive the Friends tab badge. */

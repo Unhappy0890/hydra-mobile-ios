@@ -88,6 +88,9 @@ class LeaderboardsViewModel @Inject constructor(
                         me = it.me.takeIf { signedIn },
                         tab = if (signedIn) it.tab else LeaderboardTab.Rankings,
                         filters = if (signedIn) it.filters else it.filters.copy(scope = LeaderboardScope.Global),
+                        games = if (signedIn) it.games else Load.Loading,
+                        activity = if (signedIn) it.activity else Load.Loading,
+                        streaks = if (signedIn) it.streaks else Load.Loading,
                     )
                 }
                 if (signedIn) viewerOrNull(repository)?.let { me -> state.update { it.copy(me = me) } }

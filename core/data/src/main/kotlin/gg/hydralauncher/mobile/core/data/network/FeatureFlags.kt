@@ -28,14 +28,20 @@ internal class FeatureFlags @Inject constructor(
     private val prefs by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     private val _enabled = MutableStateFlow<Set<String>>(emptySet())
     val enabled: StateFlow<Set<String>> = _enabled.asStateFlow()
+    private val _known = MutableStateFlow(false)
+    val known: StateFlow<Boolean> = _known.asStateFlow()
 
     init {
         scope.launch {
             val cached = withContext(Dispatchers.IO) { prefs.getStringSet(KEY_LAST_KNOWN, null)?.toSet() }
             if (cached != null) _enabled.compareAndSet(emptySet(), cached)
+            _known.value = true
             var wasSignedIn = false
             session.signedIn.collectLatest { signedIn ->
-                if (wasSignedIn && !signedIn) _enabled.value = emptySet()
+                if (wasSignedIn && !signedIn) {
+                    _enabled.value = emptySet()
+                    withContext(Dispatchers.IO) { prefs.edit().remove(KEY_LAST_KNOWN).apply() }
+                }
                 wasSignedIn = signedIn
                 if (!load()) network.whenBackOnline { load() }
             }

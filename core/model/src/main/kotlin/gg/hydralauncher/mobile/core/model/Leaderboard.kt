@@ -97,6 +97,7 @@ data class FriendStreak(
 )
 
 data class LeaderboardFeatures(
+    val known: Boolean,
     val enabled: Boolean,
     val extended: Boolean,
     val reports: Boolean,
