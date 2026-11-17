@@ -15,6 +15,7 @@ import gg.hydralauncher.mobile.feature.cloud.navigation.CloudGiftRoute
 import gg.hydralauncher.mobile.feature.cloud.navigation.GameCloudRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -64,8 +65,11 @@ class CloudSavesViewModel @Inject constructor(
         }
     }
 
+    private var refreshJob: Job? = null
+
     fun refresh(quietly: Boolean = false) {
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             if (!quietly || state.value.games !is CloudLoad.Ready) state.update { it.copy(games = CloudLoad.Loading) }
             val games = cloudLoad { repository.cloudGames() }
             state.update { it.copy(games = games) }
@@ -121,8 +125,11 @@ class GameCloudViewModel @Inject constructor(
         }
     }
 
+    private var refreshJob: Job? = null
+
     fun refresh() {
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             state.update { it.copy(snapshot = CloudLoad.Loading, backups = if (showsBackups) CloudLoad.Loading else CloudLoad.Ready(emptyList())) }
             val snapshot = async { cloudLoad { repository.snapshot(route.gameId, route.recompilationSlug) } }
             val backups = async { if (showsBackups) cloudLoad { repository.backups(route.gameId) } else CloudLoad.Ready(emptyList()) }
