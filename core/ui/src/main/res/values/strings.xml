@@ -93,4 +93,14 @@
         <item quantity="one">%d comment</item>
         <item quantity="other">%d comments</item>
     </plurals>
+    <string name="core_ui_you">You</string>
+    <string name="core_ui_medal_gold">Gold</string>
+    <string name="core_ui_medal_silver">Silver</string>
+    <string name="core_ui_medal_bronze">Bronze</string>
+    <string name="core_ui_value_minutes">%1$s min</string>
+    <string name="core_ui_value_hours">%1$s h</string>
+    <plurals name="core_ui_leaderboard_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
 </resources>

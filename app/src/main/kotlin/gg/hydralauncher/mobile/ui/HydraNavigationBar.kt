@@ -27,11 +27,13 @@ enum class TopLevelDestination(val label: String, val icon: ImageVector) {
     Home("Home", HydraIcons.Home),
     Library("Library", HydraIcons.Library),
     Friends("Friends", HydraIcons.Friends),
+    Ranking("Ranking", HydraIcons.Trophy),
     Settings("Settings", HydraIcons.Settings),
 }
 
 @Composable
 fun HydraNavigationBar(
+    destinations: List<TopLevelDestination>,
     current: TopLevelDestination,
     /** Friend requests plus unread messages. */
     friendsBadge: Int,
@@ -45,7 +47,7 @@ fun HydraNavigationBar(
         containerColor = HydraColors.NavigationBar,
         tonalElevation = 0.dp,
     ) {
-        TopLevelDestination.entries.forEach { tab ->
+        destinations.forEach { tab ->
             val selected = tab == current
             NavigationBarItem(
                 selected = selected,

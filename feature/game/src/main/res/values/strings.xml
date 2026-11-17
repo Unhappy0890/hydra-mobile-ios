@@ -231,4 +231,20 @@
     <string name="game_screenshots_community">Community Screenshots</string>
     <string name="game_screenshots_empty">No screenshots for this game yet.</string>
     <string name="game_screenshots_view_all">View all</string>
+    <string name="game_ranking_title">Ranking</string>
+    <string name="game_ranking_global">Global</string>
+    <string name="game_ranking_friends">Friends</string>
+    <string name="game_ranking_week">This week</string>
+    <string name="game_ranking_all_time">All time</string>
+    <string name="game_ranking_error">Couldn\'t load the ranking.</string>
+    <string name="game_ranking_retry">Try again</string>
+    <string name="game_ranking_empty_week">No one played this week.</string>
+    <string name="game_ranking_see_all_time">View all-time ranking</string>
+    <string name="game_ranking_empty_all">No one on this ranking yet.</string>
+    <string name="game_ranking_empty_friends">None of your friends are on this ranking yet.</string>
+    <string name="game_ranking_solo">Only you so far.</string>
+    <string name="game_ranking_leading">You lead this ranking</string>
+    <string name="game_ranking_to_rank">%1$s to reach #%2$d</string>
+    <string name="game_ranking_to_top">%1$s to reach the top %2$d</string>
+    <string name="game_ranking_view_full">View full ranking</string>
 </resources>

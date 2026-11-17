@@ -27,15 +27,20 @@ import gg.hydralauncher.mobile.core.network.model.CreateReviewAnswerRequestDto
 import gg.hydralauncher.mobile.core.network.model.CreateReviewRequestDto
 import gg.hydralauncher.mobile.core.network.model.EpicShopDetailsDto
 import gg.hydralauncher.mobile.core.network.model.FriendRequestDto
+import gg.hydralauncher.mobile.core.network.model.FriendStreaksDto
 import gg.hydralauncher.mobile.core.network.model.GameStatsDto
 import gg.hydralauncher.mobile.core.network.model.HowLongToBeatDto
 import gg.hydralauncher.mobile.core.network.model.ImageUploadRequestDto
+import gg.hydralauncher.mobile.core.network.model.LeaderboardBundleDto
+import gg.hydralauncher.mobile.core.network.model.LeaderboardMyGamesDto
+import gg.hydralauncher.mobile.core.network.model.LeaderboardReportRequestDto
 import gg.hydralauncher.mobile.core.network.model.LibraryGameDto
 import gg.hydralauncher.mobile.core.network.model.MarkChatReadRequestDto
 import gg.hydralauncher.mobile.core.network.model.MarkNotificationReadDto
 import gg.hydralauncher.mobile.core.network.model.MeDto
 import gg.hydralauncher.mobile.core.network.model.NotificationCountDto
 import gg.hydralauncher.mobile.core.network.model.NotificationsPageDto
+import gg.hydralauncher.mobile.core.network.model.PlayActivityDto
 import gg.hydralauncher.mobile.core.network.model.ProfileImageUploadDto
 import gg.hydralauncher.mobile.core.network.model.ProtonDbDto
 import gg.hydralauncher.mobile.core.network.model.RealtimeTokenDto
@@ -321,6 +326,34 @@ interface HydraApi {
 
     @POST("users/{userId}/report")
     suspend fun reportUser(@Path("userId") userId: String, @Body request: ReportRequestDto)
+
+    @POST("users/{userId}/report")
+    suspend fun reportLeaderboardEntry(@Path("userId") userId: String, @Body request: LeaderboardReportRequestDto)
+
+    @GET("leaderboards")
+    suspend fun leaderboards(
+        @Query("window") window: String,
+        @Query("scope") scope: String,
+        @Query("take") take: Int,
+    ): LeaderboardBundleDto
+
+    @GET("games/{shop}/{objectId}/leaderboards")
+    suspend fun gameLeaderboards(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Query("range") range: String,
+        @Query("scope") scope: String,
+        @Query("take") take: Int,
+    ): LeaderboardBundleDto
+
+    @GET("leaderboards/me/games")
+    suspend fun myLeaderboardGames(@Query("window") window: String, @Query("scope") scope: String): LeaderboardMyGamesDto
+
+    @GET("users/me/play-activity")
+    suspend fun playActivity(@Query("weeks") weeks: Int): PlayActivityDto
+
+    @GET("users/me/friends/streaks")
+    suspend fun friendStreaks(): FriendStreaksDto
 
     /** Likes [souvenirId], or takes the like back when it's already yours. */
     @POST("users/{userId}/souvenirs/{souvenirId}/like")

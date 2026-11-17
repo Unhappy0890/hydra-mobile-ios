@@ -3,6 +3,8 @@ package gg.hydralauncher.mobile.feature.game.navigation
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
+import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
 import gg.hydralauncher.mobile.feature.game.AchievementsScreen
@@ -42,6 +44,7 @@ fun NavGraphBuilder.gameScreen(
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
     onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
     onScreenshotsClick: (gameId: String, title: String, mine: Boolean) -> Unit,
+    onRankingClick: (gameId: String, title: String, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
 ) {
     composable<GameRoute> {
         ProvideNavTransition {
@@ -54,6 +57,7 @@ fun NavGraphBuilder.gameScreen(
                 onReviewClick = onReviewClick,
                 onScreenshotClick = onScreenshotClick,
                 onScreenshotsClick = onScreenshotsClick,
+                onRankingClick = onRankingClick,
             )
         }
     }

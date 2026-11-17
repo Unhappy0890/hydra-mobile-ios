@@ -100,6 +100,8 @@ import gg.hydralauncher.mobile.core.model.Achievement
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.GameDetails
 import gg.hydralauncher.mobile.core.model.HowLongToBeatEntry
+import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
+import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
@@ -152,8 +154,11 @@ internal fun GameScreen(
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
     onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
     onScreenshotsClick: (gameId: String, title: String, mine: Boolean) -> Unit,
+    onRankingClick: (gameId: String, title: String, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
     viewModel: GameViewModel = hiltViewModel(),
+    rankingViewModel: GameRankingViewModel = hiltViewModel(),
 ) {
+    val ranking by rankingViewModel.uiState.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val screenshots by viewModel.screenshots.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbarHostState.current
@@ -192,6 +197,20 @@ internal fun GameScreen(
         screenshots = screenshots,
         onScreenshotClick = onScreenshotClick,
         onScreenshotsClick = { title, mine -> onScreenshotsClick(viewModel.gameId, title, mine) },
+        rankingSection = if (ranking.visible) {
+            { title ->
+                GameRankingSection(
+                    state = ranking,
+                    onPeriod = rankingViewModel::setPeriod,
+                    onScope = rankingViewModel::setScope,
+                    onRetry = rankingViewModel::retry,
+                    onProfileClick = { onProfileClick(it.toSummary()) },
+                    onViewFull = { onRankingClick(rankingViewModel.gameId, title, ranking.period, ranking.scope) },
+                )
+            }
+        } else {
+            null
+        },
         onBack = onBack,
         onRetry = viewModel::retry,
         onGameClick = onGameClick,
@@ -248,6 +267,7 @@ internal fun GameContent(
     screenshots: GameScreenshotPreview?,
     onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
     onScreenshotsClick: (title: String, mine: Boolean) -> Unit,
+    rankingSection: (@Composable (title: String) -> Unit)?,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onGameClick: (String) -> Unit,
@@ -314,6 +334,7 @@ internal fun GameContent(
                     screenshots = screenshots,
                     onScreenshotClick = onScreenshotClick,
                     onScreenshotsClick = onScreenshotsClick,
+                    rankingSection = rankingSection,
                     listState = listState,
                     bar = bar,
                     onAddToLibrary = onAddToLibrary,
@@ -372,6 +393,7 @@ private fun GameDetailsList(
     screenshots: GameScreenshotPreview?,
     onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
     onScreenshotsClick: (title: String, mine: Boolean) -> Unit,
+    rankingSection: (@Composable (title: String) -> Unit)?,
     listState: androidx.compose.foundation.lazy.LazyListState,
     bar: HeroBarState,
     onAddToLibrary: () -> Unit,
@@ -450,6 +472,9 @@ private fun GameDetailsList(
                     onSeeAll = onSeeAllAchievements,
                 )
             }
+        }
+        rankingSection?.let { section ->
+            item(key = "ranking") { section(details.game.title) }
         }
         screenshots?.let { preview ->
             item(key = "screenshots") {

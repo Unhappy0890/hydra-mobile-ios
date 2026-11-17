@@ -24,11 +24,22 @@ import gg.hydralauncher.mobile.core.model.ConversationPaging
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendPage
 import gg.hydralauncher.mobile.core.model.FriendRequest
+import gg.hydralauncher.mobile.core.model.FriendStreak
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.GameCollection
 import gg.hydralauncher.mobile.core.model.GameDetails
+import gg.hydralauncher.mobile.core.model.LeaderboardBundle
+import gg.hydralauncher.mobile.core.model.LeaderboardEntry
+import gg.hydralauncher.mobile.core.model.LeaderboardFeatures
+import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
+import gg.hydralauncher.mobile.core.model.LeaderboardReportContext
+import gg.hydralauncher.mobile.core.model.LeaderboardReportResult
+import gg.hydralauncher.mobile.core.model.LeaderboardScope
+import gg.hydralauncher.mobile.core.model.LeaderboardUser
 import gg.hydralauncher.mobile.core.model.LibraryGame
+import gg.hydralauncher.mobile.core.model.MyGameRanking
 import gg.hydralauncher.mobile.core.model.NotificationPage
+import gg.hydralauncher.mobile.core.model.PlayActivity
 import gg.hydralauncher.mobile.core.model.ProfileEditResult
 import gg.hydralauncher.mobile.core.model.ProfileLibraryPage
 import gg.hydralauncher.mobile.core.model.ProfileLibraryPlatform
@@ -328,6 +339,33 @@ interface ProfileRepository {
         const val LIBRARY_PAGE_SIZE = 12
         const val SOUVENIR_PAGE_SIZE = 24
         const val FRIEND_PAGE_SIZE = 20
+    }
+}
+
+interface LeaderboardsRepository {
+    val features: StateFlow<LeaderboardFeatures>
+
+    suspend fun viewer(): LeaderboardUser?
+
+    suspend fun globalBoards(period: LeaderboardPeriod, scope: LeaderboardScope): LeaderboardBundle
+
+    suspend fun gameBoards(gameId: String, period: LeaderboardPeriod, scope: LeaderboardScope, take: Int): LeaderboardBundle
+
+    suspend fun myGames(period: LeaderboardPeriod, scope: LeaderboardScope): List<MyGameRanking>
+
+    suspend fun playActivity(): PlayActivity
+
+    suspend fun friendStreaks(): List<FriendStreak>
+
+    suspend fun report(entry: LeaderboardEntry, context: LeaderboardReportContext, description: String): LeaderboardReportResult
+
+    companion object {
+        val BOARD_SHOPS = setOf("steam", "epic", "launchbox")
+        const val FULL_BOARD_SIZE = 100
+        const val CARD_BOARD_SIZE = 10
+
+        fun hasBoard(gameId: String): Boolean =
+            gameId.substringBefore(':') in BOARD_SHOPS && gameId.substringAfter(':', "").isNotBlank()
     }
 }
 

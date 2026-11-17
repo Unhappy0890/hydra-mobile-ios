@@ -31,11 +31,12 @@ import kotlinx.serialization.Serializable
 data object TabsRoute
 
 /**
- * Hosts the four tab roots under the bottom bar. Tabs are sections, not stacks: switching keeps each
+ * Hosts the tab roots under the bottom bar. Tabs are sections, not stacks: switching keeps each
  * tab's scroll and filters, tapping the selected tab scrolls it to the top, and back returns to Home.
  */
 @Composable
 internal fun HydraTabsShell(
+    destinations: List<TopLevelDestination>,
     currentTab: TopLevelDestination,
     friendsBadge: Int,
     onSelectTab: (TopLevelDestination) -> Unit,
@@ -53,6 +54,7 @@ internal fun HydraTabsShell(
         contentWindowInsets = WindowInsets(0.dp),
         bottomBar = {
             HydraNavigationBar(
+                destinations = destinations,
                 current = currentTab,
                 friendsBadge = friendsBadge,
                 onSelect = { tab ->

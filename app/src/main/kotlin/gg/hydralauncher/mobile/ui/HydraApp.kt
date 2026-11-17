@@ -13,8 +13,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,8 +48,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
+import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraTheme
 import gg.hydralauncher.mobile.core.ui.AccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
@@ -65,18 +66,21 @@ import gg.hydralauncher.mobile.feature.game.navigation.navigateToGame
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToReviewThread
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToReviews
 import gg.hydralauncher.mobile.feature.home.navigation.HomeTab
+import gg.hydralauncher.mobile.feature.leaderboards.navigation.LeaderboardsTab
+import gg.hydralauncher.mobile.feature.leaderboards.navigation.leaderboardScreens
+import gg.hydralauncher.mobile.feature.leaderboards.navigation.navigateToGameLeaderboard
 import gg.hydralauncher.mobile.feature.library.navigation.LibraryTab
 import gg.hydralauncher.mobile.feature.library.navigation.hiddenGamesScreen
 import gg.hydralauncher.mobile.feature.library.navigation.navigateToHiddenGames
 import gg.hydralauncher.mobile.feature.notifications.navigation.navigateToNotifications
 import gg.hydralauncher.mobile.feature.notifications.navigation.notificationsScreen
-import gg.hydralauncher.mobile.feature.screenshots.navigation.navigateToGameScreenshots
-import gg.hydralauncher.mobile.feature.screenshots.navigation.navigateToScreenshot
-import gg.hydralauncher.mobile.feature.screenshots.navigation.screenshotsScreens
 import gg.hydralauncher.mobile.feature.onboarding.OnboardingRoute
 import gg.hydralauncher.mobile.feature.profile.navigation.ProfileRoute
 import gg.hydralauncher.mobile.feature.profile.navigation.navigateToProfile
 import gg.hydralauncher.mobile.feature.profile.navigation.profileScreen
+import gg.hydralauncher.mobile.feature.screenshots.navigation.navigateToGameScreenshots
+import gg.hydralauncher.mobile.feature.screenshots.navigation.navigateToScreenshot
+import gg.hydralauncher.mobile.feature.screenshots.navigation.screenshotsScreens
 import gg.hydralauncher.mobile.feature.search.navigation.navigateToSearch
 import gg.hydralauncher.mobile.feature.search.navigation.searchScreen
 import gg.hydralauncher.mobile.feature.settings.navigation.SettingsTab
@@ -111,6 +115,8 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
     val friendsBadge by viewModel.friendsBadge.collectAsStateWithLifecycle()
     val notificationsBadge by viewModel.notificationsBadge.collectAsStateWithLifecycle()
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
+    val destinations by viewModel.destinations.collectAsStateWithLifecycle()
+    val destinationsKnown by viewModel.destinationsKnown.collectAsStateWithLifecycle()
     val offline by viewModel.offline.collectAsStateWithLifecycle()
     val account = remember(signedIn) { AccountAccess(signedIn, viewModel::signIn) }
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -119,6 +125,9 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
 
     // The tab shell's selection. Detail screens sit above the shell, so they never change it.
     var currentTab by rememberSaveable { mutableStateOf(TopLevelDestination.Home) }
+    LaunchedEffect(destinations, destinationsKnown) {
+        if (destinationsKnown && currentTab !in destinations) currentTab = TopLevelDestination.Home
+    }
 
     // Snackbars rest on the bottom bar on tabs, and on the system navigation bar on detail screens.
     var barHeightPx by remember { mutableIntStateOf(0) }
@@ -187,6 +196,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                         composable<TabsRoute> {
                             ProvideNavTransition {
                                 HydraTabsShell(
+                                    destinations = destinations,
                                     currentTab = currentTab,
                                     friendsBadge = friendsBadge,
                                     onSelectTab = { currentTab = it },
@@ -214,6 +224,14 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                             onGameClick = navController::navigateToGame,
                                             onMessageClick = navController::navigateToConversation,
                                         )
+                                        TopLevelDestination.Ranking -> LeaderboardsTab(
+                                            onProfileClick = navController::navigateToProfile,
+                                            onMyProfileClick = navController::navigateToProfile,
+                                            onGameBoardClick = { gameId, title, period, scope ->
+                                                navController.navigateToGameLeaderboard(gameId, title, period, scope)
+                                            },
+                                            onFindFriends = { currentTab = TopLevelDestination.Friends },
+                                        )
                                         TopLevelDestination.Settings -> SettingsTab(
                                             onMyProfileClick = navController::navigateToProfile,
                                             onBlockedUsersClick = navController::navigateToBlockedUsers,
@@ -222,6 +240,15 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                 }
                             }
                         }
+                        leaderboardScreens(
+                            onBack = navController::popBackStack,
+                            onProfileClick = navController::navigateToProfile,
+                            onGameClick = navController::navigateToGame,
+                            onFindFriends = {
+                                currentTab = TopLevelDestination.Friends
+                                navController.popBackStack<TabsRoute>(inclusive = false)
+                            },
+                        )
                         searchScreen(
                             onBack = navController::popBackStack,
                             onGameClick = navController::navigateToGame,
@@ -235,6 +262,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onReviewClick = navController::navigateToReviewThread,
                             onScreenshotClick = navController::navigateToScreenshot,
                             onScreenshotsClick = navController::navigateToGameScreenshots,
+                            onRankingClick = navController::navigateToGameLeaderboard,
                         )
                         profileScreen(
                             onBack = navController::popBackStack,
