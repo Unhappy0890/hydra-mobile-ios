@@ -43,6 +43,14 @@ import gg.hydralauncher.mobile.core.network.model.ReportRequestDto
 import gg.hydralauncher.mobile.core.network.model.ReviewAnswerDto
 import gg.hydralauncher.mobile.core.network.model.ReviewAnswersResponseDto
 import gg.hydralauncher.mobile.core.network.model.ReviewsResponseDto
+import gg.hydralauncher.mobile.core.network.model.ScreenshotCommentDto
+import gg.hydralauncher.mobile.core.network.model.ScreenshotCommentRequestDto
+import gg.hydralauncher.mobile.core.network.model.ScreenshotCommentVoteDto
+import gg.hydralauncher.mobile.core.network.model.ScreenshotCommentsPageDto
+import gg.hydralauncher.mobile.core.network.model.ScreenshotDto
+import gg.hydralauncher.mobile.core.network.model.ScreenshotGamesDto
+import gg.hydralauncher.mobile.core.network.model.ScreenshotLikeDto
+import gg.hydralauncher.mobile.core.network.model.ScreenshotPageDto
 import gg.hydralauncher.mobile.core.network.model.SearchSuggestionDto
 import gg.hydralauncher.mobile.core.network.model.SendChatMessageRequestDto
 import gg.hydralauncher.mobile.core.network.model.SendFriendRequestDto
@@ -51,13 +59,14 @@ import gg.hydralauncher.mobile.core.network.model.SetCollectionsRequestDto
 import gg.hydralauncher.mobile.core.network.model.ShopAssetsDto
 import gg.hydralauncher.mobile.core.network.model.ShopDetailsDto
 import gg.hydralauncher.mobile.core.network.model.SouvenirVisibilityRequestDto
+import gg.hydralauncher.mobile.core.network.model.UnlockedAchievementDto
+import gg.hydralauncher.mobile.core.network.model.UpdatePlaytimeRequestDto
+import gg.hydralauncher.mobile.core.network.model.UpdateProfileRequestDto
+import gg.hydralauncher.mobile.core.network.model.UpdateScreenshotRequestDto
 import gg.hydralauncher.mobile.core.network.model.UserFriendsDto
 import gg.hydralauncher.mobile.core.network.model.UserLibraryDto
 import gg.hydralauncher.mobile.core.network.model.UserProfileDto
 import gg.hydralauncher.mobile.core.network.model.UserReviewsResponseDto
-import gg.hydralauncher.mobile.core.network.model.UnlockedAchievementDto
-import gg.hydralauncher.mobile.core.network.model.UpdatePlaytimeRequestDto
-import gg.hydralauncher.mobile.core.network.model.UpdateProfileRequestDto
 import gg.hydralauncher.mobile.core.network.model.UserStatsDto
 import gg.hydralauncher.mobile.core.network.model.VoteCountsDto
 import kotlinx.serialization.json.JsonObject
@@ -321,6 +330,93 @@ interface HydraApi {
     suspend fun reportSouvenir(
         @Path("userId") userId: String,
         @Path("souvenirId") souvenirId: String,
+        @Body request: ReportRequestDto,
+    )
+
+    @GET("users/{userId}/screenshots")
+    suspend fun userScreenshots(
+        @Path("userId") userId: String,
+        @Query("sort") sort: String,
+        @Query("cursor") cursor: String? = null,
+        @Query("shop") shop: String? = null,
+        @Query("objectId") objectId: String? = null,
+        @Query("take") take: Int = 24,
+    ): ScreenshotPageDto
+
+    @GET("users/{userId}/screenshots/games")
+    suspend fun userScreenshotGames(@Path("userId") userId: String): ScreenshotGamesDto
+
+    @GET("users/{userId}/screenshots/{id}")
+    suspend fun screenshot(@Path("userId") userId: String, @Path("id") id: String): ScreenshotDto
+
+    @GET("games/{shop}/{objectId}/screenshots")
+    suspend fun gameScreenshots(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Query("sort") sort: String,
+        @Query("cursor") cursor: String? = null,
+        @Query("take") take: Int = 24,
+    ): ScreenshotPageDto
+
+    @PUT("users/{userId}/screenshots/{id}/like")
+    suspend fun likeScreenshot(@Path("userId") userId: String, @Path("id") id: String): ScreenshotLikeDto
+
+    @DELETE("users/{userId}/screenshots/{id}/like")
+    suspend fun unlikeScreenshot(@Path("userId") userId: String, @Path("id") id: String): ScreenshotLikeDto
+
+    @POST("users/{userId}/screenshots/{id}/report")
+    suspend fun reportScreenshot(@Path("userId") userId: String, @Path("id") id: String, @Body request: ReportRequestDto)
+
+    @PATCH("profile/screenshots/{id}")
+    suspend fun updateScreenshot(@Path("id") id: String, @Body request: UpdateScreenshotRequestDto): ScreenshotDto
+
+    @DELETE("profile/screenshots/{id}")
+    suspend fun deleteScreenshot(@Path("id") id: String)
+
+    @GET("users/{userId}/screenshots/{id}/comments")
+    suspend fun screenshotComments(
+        @Path("userId") userId: String,
+        @Path("id") id: String,
+        @Query("sort") sort: String,
+        @Query("cursor") cursor: String? = null,
+        @Query("take") take: Int = 20,
+    ): ScreenshotCommentsPageDto
+
+    @POST("users/{userId}/screenshots/{id}/comments")
+    suspend fun postScreenshotComment(
+        @Path("userId") userId: String,
+        @Path("id") id: String,
+        @Body request: ScreenshotCommentRequestDto,
+    ): ScreenshotCommentDto
+
+    @PATCH("users/{userId}/screenshots/{id}/comments/{commentId}")
+    suspend fun editScreenshotComment(
+        @Path("userId") userId: String,
+        @Path("id") id: String,
+        @Path("commentId") commentId: String,
+        @Body request: ScreenshotCommentRequestDto,
+    ): ScreenshotCommentDto
+
+    @DELETE("users/{userId}/screenshots/{id}/comments/{commentId}")
+    suspend fun deleteScreenshotComment(
+        @Path("userId") userId: String,
+        @Path("id") id: String,
+        @Path("commentId") commentId: String,
+    )
+
+    @PUT("users/{userId}/screenshots/{id}/comments/{commentId}/{vote}")
+    suspend fun voteScreenshotComment(
+        @Path("userId") userId: String,
+        @Path("id") id: String,
+        @Path("commentId") commentId: String,
+        @Path("vote") vote: String,
+    ): ScreenshotCommentVoteDto
+
+    @POST("users/{userId}/screenshots/{id}/comments/{commentId}/report")
+    suspend fun reportScreenshotComment(
+        @Path("userId") userId: String,
+        @Path("id") id: String,
+        @Path("commentId") commentId: String,
         @Body request: ReportRequestDto,
     )
 

@@ -7,6 +7,7 @@ import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.HydraNotification
 import gg.hydralauncher.mobile.core.model.NotificationKind
 import gg.hydralauncher.mobile.core.model.NotificationPage
+import gg.hydralauncher.mobile.core.model.ScreenshotTarget
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.network.HydraApi
 import gg.hydralauncher.mobile.core.network.model.MarkNotificationReadDto
@@ -123,6 +124,12 @@ internal class NetworkNotificationsRepository @Inject constructor(
             val objectId = text("objectId") ?: return null
             return Game.id(shop, objectId)
         }
+        fun screenshotTarget(): ScreenshotTarget? {
+            val query = url?.substringAfter('?', "")?.split('&')?.associate { it.substringBefore('=') to it.substringAfter('=', "") }.orEmpty()
+            val owner = query["userId"]?.takeIf { it.isNotBlank() } ?: return null
+            val screenshot = query["screenshot"]?.takeIf { it.isNotBlank() } ?: text("screenshotId") ?: return null
+            return ScreenshotTarget(owner, screenshot)
+        }
         fun user(idKey: String, nameKey: String): UserSummary? {
             val userId = text(idKey) ?: return null
             return UserSummary(userId, text(nameKey).orEmpty(), pictureUrl, isCloudSubscriber = false)
@@ -145,9 +152,9 @@ internal class NetworkNotificationsRepository @Inject constructor(
                 achievementName = text("primaryAchievementName") ?: text("achievementName"),
                 count = number("likeCount"),
             )
-            "SCREENSHOT_LIKE" -> NotificationKind.ScreenshotLiked(text("gameTitle"), number("likeCount"))
-            "SCREENSHOT_COMMENT" -> NotificationKind.ScreenshotCommented(text("gameTitle"), text("commenterDisplayName").orEmpty())
-            "SCREENSHOT_COMMENT_UPVOTE" -> NotificationKind.ScreenshotCommentUpvoted(text("gameTitle"), number("upvoteCount"))
+            "SCREENSHOT_LIKE" -> NotificationKind.ScreenshotLiked(text("gameTitle"), number("likeCount"), screenshotTarget())
+            "SCREENSHOT_COMMENT" -> NotificationKind.ScreenshotCommented(text("gameTitle"), text("commenterDisplayName").orEmpty(), screenshotTarget())
+            "SCREENSHOT_COMMENT_UPVOTE" -> NotificationKind.ScreenshotCommentUpvoted(text("gameTitle"), number("upvoteCount"), screenshotTarget())
             "CLOUD_GIFT_RECEIVED" -> NotificationKind.CloudGiftReceived(text("buyerDisplayName").orEmpty(), number("durationMonths"))
             "RETROACHIEVEMENTS_SYNC_FAILED" -> NotificationKind.RetroAchievementsSyncFailed(gameId(), text("gameTitle").orEmpty())
             "RETROACHIEVEMENTS_CREDENTIALS_INVALID" -> NotificationKind.RetroAchievementsCredentialsInvalid

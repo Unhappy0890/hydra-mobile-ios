@@ -8,23 +8,36 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
+import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
 import gg.hydralauncher.mobile.core.data.util.LoadState
 import gg.hydralauncher.mobile.core.data.util.asLoadState
 import gg.hydralauncher.mobile.core.model.GameDetails
 import gg.hydralauncher.mobile.core.model.Review
+import gg.hydralauncher.mobile.core.model.Screenshot
+import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.model.Vote
+import gg.hydralauncher.mobile.core.model.applying
 import gg.hydralauncher.mobile.feature.game.navigation.GameRoute
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+data class GameScreenshotPreview(
+    val mine: Boolean,
+    val screenshots: List<Screenshot>,
+    val showComments: Boolean,
+)
 
 sealed interface GameUiState {
     data object Loading : GameUiState
@@ -43,6 +56,7 @@ class GameViewModel @Inject constructor(
     private val catalogueRepository: CatalogueRepository,
     private val libraryRepository: LibraryRepository,
     private val networkMonitor: NetworkMonitor,
+    private val screenshotsRepository: ScreenshotsRepository,
 ) : ViewModel() {
 
     val gameId = savedStateHandle.toRoute<GameRoute>().gameId
@@ -59,6 +73,37 @@ class GameViewModel @Inject constructor(
             is LoadState.Success -> GameUiState.Success(details = details.data, draft = draft)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GameUiState.Loading)
+
+    private val _screenshots = MutableStateFlow<GameScreenshotPreview?>(null)
+    val screenshots: StateFlow<GameScreenshotPreview?> = _screenshots.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            screenshotsRepository.features.collectLatest { features ->
+                _screenshots.value = if (features.enabled) loadScreenshotPreview(features.comments) else null
+            }
+        }
+        viewModelScope.launch {
+            screenshotsRepository.changes.collect { change ->
+                _screenshots.update { preview -> preview?.copy(screenshots = preview.screenshots.applying(change)) }
+            }
+        }
+    }
+
+    private suspend fun loadScreenshotPreview(showComments: Boolean): GameScreenshotPreview? {
+        val mine = attemptPage { screenshotsRepository.myGameScreenshots(gameId, null)?.screenshots }.orEmpty()
+        if (mine.isNotEmpty()) return GameScreenshotPreview(mine = true, screenshots = mine.take(SCREENSHOT_PREVIEW_SIZE), showComments = showComments)
+        val community = attemptPage { screenshotsRepository.gameScreenshots(gameId, ScreenshotSort.Top, null).screenshots } ?: return null
+        return GameScreenshotPreview(mine = false, screenshots = community.take(SCREENSHOT_PREVIEW_SIZE), showComments = showComments)
+    }
+
+    private suspend inline fun <T> attemptPage(block: () -> T): T? = try {
+        block()
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (_: Exception) {
+        null
+    }
 
     /** Library edits aren't tried offline: they'd only show and then roll back. */
     val isOffline: Boolean get() = !networkMonitor.isOnline.value
@@ -102,4 +147,8 @@ class GameViewModel @Inject constructor(
     suspend fun voteReview(review: Review, vote: Vote): Boolean = catalogueRepository.voteReview(gameId, review.id, vote)
 
     suspend fun deleteReview(review: Review): Boolean = catalogueRepository.deleteReview(gameId, review.id)
+
+    private companion object {
+        const val SCREENSHOT_PREVIEW_SIZE = 4
+    }
 }

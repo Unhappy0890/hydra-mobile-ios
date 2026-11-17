@@ -1,0 +1,314 @@
+package gg.hydralauncher.mobile.core.data.network
+
+import gg.hydralauncher.mobile.core.data.di.ApplicationScope
+import gg.hydralauncher.mobile.core.data.repository.NotFoundException
+import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
+import gg.hydralauncher.mobile.core.model.Screenshot
+import gg.hydralauncher.mobile.core.model.ScreenshotChange
+import gg.hydralauncher.mobile.core.model.ScreenshotComment
+import gg.hydralauncher.mobile.core.model.ScreenshotCommentPage
+import gg.hydralauncher.mobile.core.model.ScreenshotCommentResult
+import gg.hydralauncher.mobile.core.model.ScreenshotCommentSort
+import gg.hydralauncher.mobile.core.model.ScreenshotEdit
+import gg.hydralauncher.mobile.core.model.ScreenshotEditResult
+import gg.hydralauncher.mobile.core.model.ScreenshotFeatures
+import gg.hydralauncher.mobile.core.model.ScreenshotGame
+import gg.hydralauncher.mobile.core.model.ScreenshotGameFilter
+import gg.hydralauncher.mobile.core.model.ScreenshotLike
+import gg.hydralauncher.mobile.core.model.ScreenshotModeration
+import gg.hydralauncher.mobile.core.model.ScreenshotPage
+import gg.hydralauncher.mobile.core.model.ScreenshotReportReason
+import gg.hydralauncher.mobile.core.model.ScreenshotReportResult
+import gg.hydralauncher.mobile.core.model.ScreenshotSort
+import gg.hydralauncher.mobile.core.model.ScreenshotsHidden
+import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.core.model.Vote
+import gg.hydralauncher.mobile.core.model.VoteTally
+import gg.hydralauncher.mobile.core.network.HydraApi
+import gg.hydralauncher.mobile.core.network.model.ReportRequestDto
+import gg.hydralauncher.mobile.core.network.model.ScreenshotCommentDto
+import gg.hydralauncher.mobile.core.network.model.ScreenshotCommentRequestDto
+import gg.hydralauncher.mobile.core.network.model.ScreenshotDto
+import gg.hydralauncher.mobile.core.network.model.ScreenshotPageDto
+import gg.hydralauncher.mobile.core.network.model.UpdateScreenshotRequestDto
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import retrofit2.HttpException
+
+@Singleton
+internal class NetworkScreenshotsRepository @Inject constructor(
+    private val api: HydraApi,
+    private val account: AccountRepository,
+    featureFlags: FeatureFlags,
+    @ApplicationScope scope: CoroutineScope,
+) : ScreenshotsRepository {
+
+    override val features: StateFlow<ScreenshotFeatures> = featureFlags.enabled
+        .map { it.toScreenshotFeatures() }
+        .stateIn(scope, SharingStarted.Eagerly, featureFlags.enabled.value.toScreenshotFeatures())
+
+    private val changeEvents = MutableSharedFlow<ScreenshotChange>(extraBufferCapacity = CHANGE_BUFFER)
+    override val changes: SharedFlow<ScreenshotChange> = changeEvents.asSharedFlow()
+
+    override fun publish(screenshot: Screenshot) {
+        changeEvents.tryEmit(ScreenshotChange.Updated(screenshot))
+    }
+
+    override suspend fun userScreenshots(
+        userId: String,
+        sort: ScreenshotSort,
+        game: ScreenshotGameFilter?,
+        cursor: String?,
+    ): ScreenshotPage = notFoundOn404 {
+        api.userScreenshots(
+            userId = userId,
+            sort = sort.apiValue,
+            cursor = cursor,
+            shop = game?.shop,
+            objectId = game?.objectId,
+        ).toModel(myId())
+    }
+
+    override suspend fun userScreenshotGames(userId: String): List<ScreenshotGameFilter> =
+        notFoundOn404 { api.userScreenshotGames(userId) }.items.map {
+            ScreenshotGameFilter(it.shop, it.objectId, it.title, it.iconUrl, it.count)
+        }
+
+    override suspend fun screenshot(ownerId: String, screenshotId: String): Screenshot =
+        notFoundOn404 { api.screenshot(ownerId, screenshotId) }.toModel(myId())
+
+    override suspend fun gameScreenshots(gameId: String, sort: ScreenshotSort, cursor: String?): ScreenshotPage {
+        val shop = gameId.substringBefore(':')
+        val objectId = gameId.substringAfter(':')
+        return api.gameScreenshots(shop, objectId, sort.apiValue, cursor).toModel(myId())
+    }
+
+    override suspend fun myGameScreenshots(gameId: String, cursor: String?): ScreenshotPage? {
+        val myId = myId() ?: return null
+        val game = ScreenshotGameFilter(gameId.substringBefore(':'), gameId.substringAfter(':'), null, null, 0)
+        return userScreenshots(myId, ScreenshotSort.Recent, game, cursor)
+    }
+
+    override suspend fun setLiked(ownerId: String, screenshotId: String, liked: Boolean): ScreenshotLike? = attempt {
+        val result = if (liked) api.likeScreenshot(ownerId, screenshotId) else api.unlikeScreenshot(ownerId, screenshotId)
+        ScreenshotLike(result.likeCount, result.likedByMe)
+    }
+
+    override suspend fun report(
+        ownerId: String,
+        screenshotId: String,
+        reason: ScreenshotReportReason,
+        description: String,
+    ): ScreenshotReportResult = sendReport {
+        api.reportScreenshot(ownerId, screenshotId, ReportRequestDto(reason.apiValue, description.trim().ifBlank { null }))
+    }
+
+    override suspend fun update(screenshot: Screenshot, edit: ScreenshotEdit): ScreenshotEditResult {
+        val request = UpdateScreenshotRequestDto(
+            description = edit.description?.trim(),
+            visibility = edit.visibility?.apiValue,
+            isSpoiler = edit.isSpoiler,
+            commentsEnabled = edit.commentsEnabled,
+        )
+        return try {
+            val saved = api.updateScreenshot(screenshot.id, request)
+            ScreenshotEditResult.Saved(saved.toModel(myId()), saved.textModeration?.description == "hidden")
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: HttpException) {
+            if (error.code() == 429) ScreenshotEditResult.RateLimited else ScreenshotEditResult.Failed
+        } catch (_: Exception) {
+            ScreenshotEditResult.Failed
+        }
+    }
+
+    private suspend fun myId(): String? = account.current()?.id
+
+    override suspend fun delete(screenshotId: String): Boolean {
+        attempt { api.deleteScreenshot(screenshotId) } ?: return false
+        changeEvents.tryEmit(ScreenshotChange.Deleted(screenshotId))
+        return true
+    }
+
+    override suspend fun comments(
+        ownerId: String,
+        screenshotId: String,
+        sort: ScreenshotCommentSort,
+        cursor: String?,
+    ): ScreenshotCommentPage {
+        val page = api.screenshotComments(ownerId, screenshotId, sort.apiValue, cursor)
+        return ScreenshotCommentPage(page.items.map { it.toModel() }, page.total, page.nextCursor)
+    }
+
+    override suspend fun postComment(ownerId: String, screenshotId: String, bodyHtml: String): ScreenshotCommentResult =
+        sendComment { api.postScreenshotComment(ownerId, screenshotId, ScreenshotCommentRequestDto(bodyHtml)) }
+
+    override suspend fun editComment(
+        ownerId: String,
+        screenshotId: String,
+        commentId: String,
+        bodyHtml: String,
+    ): ScreenshotCommentResult =
+        sendComment { api.editScreenshotComment(ownerId, screenshotId, commentId, ScreenshotCommentRequestDto(bodyHtml)) }
+
+    override suspend fun deleteComment(ownerId: String, screenshotId: String, commentId: String): Boolean =
+        attempt { api.deleteScreenshotComment(ownerId, screenshotId, commentId) } != null
+
+    override suspend fun voteComment(ownerId: String, screenshotId: String, commentId: String, vote: Vote): VoteTally? =
+        attempt {
+            val counts = api.voteScreenshotComment(ownerId, screenshotId, commentId, vote.apiValue)
+            VoteTally(counts.upvotes, counts.downvotes, voteOf(counts.myVote))
+        }
+
+    override suspend fun reportComment(
+        ownerId: String,
+        screenshotId: String,
+        commentId: String,
+        reason: ScreenshotReportReason,
+        description: String,
+    ): ScreenshotReportResult = sendReport {
+        api.reportScreenshotComment(ownerId, screenshotId, commentId, ReportRequestDto(reason.apiValue, description.trim().ifBlank { null }))
+    }
+
+    private suspend inline fun <T> notFoundOn404(block: () -> T): T = try {
+        block()
+    } catch (error: HttpException) {
+        when (error.code()) {
+            403, 404 -> throw NotFoundException("Screenshots unavailable (${error.code()})")
+            else -> throw error
+        }
+    }
+
+    private suspend inline fun sendReport(send: () -> Unit): ScreenshotReportResult = try {
+        send()
+        ScreenshotReportResult.Sent
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (error: HttpException) {
+        when (error.code()) {
+            409 -> ScreenshotReportResult.AlreadyReported
+            429 -> ScreenshotReportResult.RateLimited
+            else -> ScreenshotReportResult.Failed
+        }
+    } catch (_: Exception) {
+        ScreenshotReportResult.Failed
+    }
+
+    private suspend inline fun sendComment(send: () -> ScreenshotCommentDto): ScreenshotCommentResult = try {
+        val comment = send()
+        ScreenshotCommentResult.Posted(comment.toModel(), comment.moderation == "hidden" || comment.isHidden)
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (error: HttpException) {
+        when (error.code()) {
+            403 -> ScreenshotCommentResult.NotAllowed
+            429 -> ScreenshotCommentResult.RateLimited
+            else -> ScreenshotCommentResult.Failed
+        }
+    } catch (_: Exception) {
+        ScreenshotCommentResult.Failed
+    }
+}
+
+private fun Set<String>.toScreenshotFeatures(): ScreenshotFeatures {
+    val enabled = FeatureFlags.SCREENSHOTS in this
+    return ScreenshotFeatures(enabled = enabled, comments = enabled && FeatureFlags.SCREENSHOT_COMMENTS in this)
+}
+
+private val ScreenshotSort.apiValue: String
+    get() = when (this) {
+        ScreenshotSort.Recent -> "recent"
+        ScreenshotSort.Top -> "top"
+    }
+
+private val ScreenshotCommentSort.apiValue: String
+    get() = when (this) {
+        ScreenshotCommentSort.Newest -> "newest"
+        ScreenshotCommentSort.Top -> "top"
+    }
+
+private val ScreenshotReportReason.apiValue: String
+    get() = when (this) {
+        ScreenshotReportReason.Hate -> "hate"
+        ScreenshotReportReason.NotGameScreenshot -> "not_game_screenshot"
+        ScreenshotReportReason.PersonalInformation -> "personal_information"
+        ScreenshotReportReason.SexualContent -> "sexual_content"
+        ScreenshotReportReason.Spam -> "spam"
+        ScreenshotReportReason.Violence -> "violence"
+        ScreenshotReportReason.Other -> "other"
+    }
+
+private fun voteOf(value: String?): Vote? = when (value) {
+    "UPVOTE" -> Vote.Up
+    "DOWNVOTE" -> Vote.Down
+    else -> null
+}
+
+private fun ScreenshotPageDto.toModel(myId: String?) = ScreenshotPage(
+    screenshots = items.map { it.toModel(myId) },
+    total = total,
+    hidden = when (hiddenReason) {
+        "FRIENDS_ONLY" -> ScreenshotsHidden.FriendsOnly
+        "PRIVATE" -> ScreenshotsHidden.Private
+        else -> null
+    },
+    nextCursor = nextCursor,
+)
+
+internal fun ScreenshotDto.toModel(myId: String?) = Screenshot(
+    id = id,
+    owner = UserSummary(owner.id, owner.displayName, owner.profileImageUrl, isCloudSubscriber = false),
+    imageUrl = imageUrl,
+    thumbnailUrl = thumbnailUrl ?: imageUrl,
+    width = width,
+    height = height,
+    capturedAt = capturedAt,
+    createdAt = createdAt,
+    game = ScreenshotGame(
+        shop = shop,
+        objectId = objectId,
+        title = gameTitle,
+        iconUrl = gameIconUrl,
+        isCustom = isCustomGame || objectId == null,
+    ),
+    description = description?.takeIf { it.isNotBlank() },
+    isSpoiler = isSpoiler,
+    isSensitive = isSensitive,
+    likes = likeCount,
+    comments = commentCount,
+    likedByMe = likedByMe,
+    commentsEnabled = commentsEnabled,
+    canComment = canComment,
+    visibility = visibility?.let(::visibilityOf),
+    moderation = when (moderationStatus) {
+        "PENDING" -> ScreenshotModeration.Pending
+        "BLOCKED" -> ScreenshotModeration.Blocked
+        else -> ScreenshotModeration.Approved
+    },
+    descriptionHiddenFromOthers = descriptionModerationStatus == "BLOCKED",
+    isMine = myId != null && owner.id == myId,
+)
+
+private fun ScreenshotCommentDto.toModel() = ScreenshotComment(
+    id = id,
+    bodyHtml = bodyHtml,
+    createdAt = createdAt,
+    editedAt = editedAt,
+    author = UserSummary(author.id, author.displayName, author.profileImageUrl, isCloudSubscriber = author.backgroundImageUrl != null),
+    authorBannerUrl = author.backgroundImageUrl,
+    votes = VoteTally(upvotes, downvotes, voteOf(myVote)),
+    isHidden = isHidden,
+    isOwn = isOwn,
+    canDelete = canDelete,
+)
+
+private const val CHANGE_BUFFER = 64

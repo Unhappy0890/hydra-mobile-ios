@@ -123,6 +123,10 @@ import gg.hydralauncher.mobile.core.model.ProfileStats
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.Relation
 import gg.hydralauncher.mobile.core.model.ReportReason
+import gg.hydralauncher.mobile.core.model.Screenshot
+import gg.hydralauncher.mobile.core.model.ScreenshotFeatures
+import gg.hydralauncher.mobile.core.model.ScreenshotGameFilter
+import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.model.Souvenir
 import gg.hydralauncher.mobile.core.model.SouvenirSort
 import gg.hydralauncher.mobile.core.model.UserProfile
@@ -167,7 +171,7 @@ private val TabsTopPadding = 16.dp
 /** How close to the end of the list the next page is asked for. */
 private const val LOAD_MORE_THRESHOLD = 4
 
-private enum class ProfileTab { Library, Reviews, Souvenirs }
+private enum class ProfileTab { Library, Reviews, Souvenirs, Screenshots }
 
 private enum class ProfileDialog { UndoFriendship, Block }
 
@@ -202,6 +206,12 @@ internal class ProfileActions(
     val onEditProfile: () -> Unit,
     val onSetSouvenirVisibility: (Souvenir, ProfileVisibility) -> Unit,
     val onDeleteSouvenir: (Souvenir) -> Unit,
+    val onScreenshotSort: (ScreenshotSort) -> Unit,
+    val onScreenshotGame: (ScreenshotGameFilter?) -> Unit,
+    val onLoadMoreScreenshots: () -> Unit,
+    val onRetryScreenshots: () -> Unit,
+    val onScreenshotLike: (Screenshot) -> Unit,
+    val onScreenshotClick: (Screenshot) -> Unit,
 )
 
 @Composable
@@ -212,11 +222,14 @@ internal fun ProfileScreen(
     onProfileClick: (UserSummary) -> Unit,
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
     onMessageClick: (UserSummary) -> Unit,
+    onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val library by viewModel.library.collectAsStateWithLifecycle()
     val souvenirs by viewModel.souvenirs.collectAsStateWithLifecycle()
+    val screenshots by viewModel.screenshots.collectAsStateWithLifecycle()
+    val screenshotFeatures by viewModel.screenshotFeatures.collectAsStateWithLifecycle()
     val friends by viewModel.friends.collectAsStateWithLifecycle()
     val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
     val profileSaving by viewModel.profileSaving.collectAsStateWithLifecycle()
@@ -293,6 +306,12 @@ internal fun ProfileScreen(
             onEditProfile = { editingProfile = true },
             onSetSouvenirVisibility = viewModel::setSouvenirVisibility,
             onDeleteSouvenir = viewModel::deleteSouvenir,
+            onScreenshotSort = viewModel::setScreenshotSort,
+            onScreenshotGame = viewModel::setScreenshotGame,
+            onLoadMoreScreenshots = viewModel::loadMoreScreenshots,
+            onRetryScreenshots = viewModel::retryScreenshots,
+            onScreenshotLike = viewModel::toggleScreenshotLike,
+            onScreenshotClick = { onScreenshotClick(it.owner.id, it.id) },
         )
     }
 
@@ -316,6 +335,8 @@ internal fun ProfileScreen(
         uiState = uiState,
         library = library,
         souvenirs = souvenirs,
+        screenshots = screenshots,
+        screenshotFeatures = screenshotFeatures,
         friends = friends,
         favoriteIds = favoriteIds,
         preview = viewModel.preview,
@@ -328,6 +349,8 @@ internal fun ProfileContent(
     uiState: ProfileUiState,
     library: ProfileLibraryState,
     souvenirs: ProfileSouvenirsState,
+    screenshots: ProfileScreenshotsState,
+    screenshotFeatures: ScreenshotFeatures,
     friends: ProfileFriendsState,
     favoriteIds: Set<String>,
     preview: UserSummary?,
@@ -341,7 +364,8 @@ internal fun ProfileContent(
     var dialog by rememberSaveable { mutableStateOf<ProfileDialog?>(null) }
     val listState = rememberLazyListState()
     var topBarHeightPx by remember { mutableIntStateOf(0) }
-    var tabIndex by rememberSaveable { mutableIntStateOf(ProfileTab.Library.ordinal) }
+    var savedTabIndex by rememberSaveable { mutableIntStateOf(ProfileTab.Library.ordinal) }
+    val tabIndex = if (!screenshotFeatures.enabled && savedTabIndex == ProfileTab.Screenshots.ordinal) ProfileTab.Library.ordinal else savedTabIndex
     val profile = (uiState as? ProfileUiState.Success)?.profile
     val share = rememberShareProfile()
     val copyFriendCode = rememberCopyFriendCode()
@@ -359,7 +383,7 @@ internal fun ProfileContent(
     val selectTab: (ProfileTab) -> Unit = { selected ->
         // Switching while stuck starts the new tab at its top rather than somewhere in the old one's scroll.
         if (tabsStuck && selected.ordinal != tabIndex) scrollToTabs = true
-        tabIndex = selected.ordinal
+        savedTabIndex = selected.ordinal
     }
     LaunchedEffect(tabIndex) {
         if (!scrollToTabs) return@LaunchedEffect
@@ -416,6 +440,8 @@ internal fun ProfileContent(
                 profile = uiState.profile,
                 library = library,
                 souvenirs = souvenirs,
+                screenshots = screenshots,
+                screenshotFeatures = screenshotFeatures,
                 favoriteIds = favoriteIds,
                 listState = listState,
                 tab = ProfileTab.entries[tabIndex],
@@ -488,6 +514,8 @@ internal fun ProfileContent(
                     selected = ProfileTab.entries[tabIndex],
                     reviewCount = profile.reviews.size,
                     souvenirCount = souvenirs.total,
+                    screenshotCount = screenshots.total,
+                    showScreenshots = screenshotFeatures.enabled,
                     onSelect = selectTab,
                 )
             }
@@ -575,6 +603,8 @@ private fun ProfileBody(
     profile: UserProfile,
     library: ProfileLibraryState,
     souvenirs: ProfileSouvenirsState,
+    screenshots: ProfileScreenshotsState,
+    screenshotFeatures: ScreenshotFeatures,
     friends: ProfileFriendsState,
     favoriteIds: Set<String>,
     listState: LazyListState,
@@ -729,6 +759,7 @@ private fun ProfileBody(
                 when (currentTab) {
                     ProfileTab.Library -> actions.onLoadMoreLibrary()
                     ProfileTab.Souvenirs -> actions.onLoadMoreSouvenirs()
+                    ProfileTab.Screenshots -> actions.onLoadMoreScreenshots()
                     ProfileTab.Reviews -> Unit
                 }
             }
@@ -791,6 +822,8 @@ private fun ProfileBody(
                     selected = tab,
                     reviewCount = profile.reviews.size,
                     souvenirCount = souvenirs.total,
+                    screenshotCount = screenshots.total,
+                    showScreenshots = screenshotFeatures.enabled,
                     onSelect = onSelectTab,
                     modifier = Modifier.padding(top = TabsTopPadding),
                 )
@@ -815,6 +848,13 @@ private fun ProfileBody(
                     onToggleGroup = { groupByGame = !groupByGame },
                     onSouvenirClick = { viewingSouvenirId = it.id },
                     onLike = onLike,
+                )
+                ProfileTab.Screenshots -> screenshotsTab(
+                    state = screenshots,
+                    isSelf = isSelf,
+                    showComments = screenshotFeatures.comments,
+                    actions = actions,
+                    onLike = { shot -> if (signedIn) actions.onScreenshotLike(shot) else signInSnackbar(signInToLike) },
                 )
             }
         }
@@ -1397,21 +1437,26 @@ private fun ProfileTabs(
     selected: ProfileTab,
     reviewCount: Int,
     souvenirCount: Int,
+    screenshotCount: Int?,
+    showScreenshots: Boolean,
     onSelect: (ProfileTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tabs = ProfileTab.entries.map { tab ->
+    val visible = ProfileTab.entries.filter { it != ProfileTab.Screenshots || showScreenshots }
+    val tabs = visible.map { tab ->
         when (tab) {
             ProfileTab.Library -> HydraTab(stringResource(R.string.profile_tab_library))
             ProfileTab.Reviews -> HydraTab(stringResource(R.string.profile_tab_reviews), count = reviewCount)
             ProfileTab.Souvenirs -> HydraTab(stringResource(R.string.profile_tab_souvenirs), count = souvenirCount)
+            ProfileTab.Screenshots -> HydraTab(stringResource(R.string.profile_tab_screenshots), count = screenshotCount?.takeIf { it > 0 })
         }
     }
     HydraTabRow(
         tabs = tabs,
-        selectedIndex = selected.ordinal,
-        onSelect = { onSelect(ProfileTab.entries[it]) },
+        selectedIndex = visible.indexOf(selected).coerceAtLeast(0),
+        onSelect = { onSelect(visible[it]) },
         modifier = modifier.background(HydraColors.Background),
+        scrollable = showScreenshots,
     )
 }
 

@@ -70,6 +70,7 @@ internal fun NotificationsScreen(
     onMyProfileClick: () -> Unit,
     onGameClick: (gameId: String) -> Unit,
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
+    onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
     viewModel: NotificationsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -100,6 +101,9 @@ internal fun NotificationsScreen(
             is NotificationKind.ReplyUpvoted -> onReviewClick(kind.gameId, kind.reviewId)
             is NotificationKind.BadgeReceived, is NotificationKind.SouvenirLiked -> onMyProfileClick()
             is NotificationKind.RetroAchievementsSyncFailed -> kind.gameId?.let(onGameClick)
+            is NotificationKind.ScreenshotLiked -> kind.target?.let { onScreenshotClick(it.ownerId, it.screenshotId) }
+            is NotificationKind.ScreenshotCommented -> kind.target?.let { onScreenshotClick(it.ownerId, it.screenshotId) }
+            is NotificationKind.ScreenshotCommentUpvoted -> kind.target?.let { onScreenshotClick(it.ownerId, it.screenshotId) }
             else -> Unit
         }
     }
