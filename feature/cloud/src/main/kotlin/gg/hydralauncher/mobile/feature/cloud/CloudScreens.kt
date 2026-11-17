@@ -311,9 +311,10 @@ internal fun GameCloudScreen(
         viewModel.events.collect { event -> snackbar.showSnackbar(resources.getString(event.message)) }
     }
     var confirmDeleteSnapshot by rememberSaveable { mutableStateOf(false) }
-    var optionsFor by remember { mutableStateOf<CloudBackup?>(null) }
-    var renaming by remember { mutableStateOf<CloudBackup?>(null) }
-    var deleting by remember { mutableStateOf<CloudBackup?>(null) }
+    var optionsForId by rememberSaveable { mutableStateOf<String?>(null) }
+    var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val loadedBackups = (state.backups as? CloudLoad.Ready)?.value.orEmpty()
 
     Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
         BackTopBar(state.title, stringResource(R.string.cloud_hydra_cloud), onBack)
@@ -351,7 +352,7 @@ internal fun GameCloudScreen(
                     }
                     CloudLoad.Failed -> item(key = "backups-failed") { LoadFailed(viewModel::refresh) }
                     is CloudLoad.Ready -> items(backups.value, key = { it.id }) { backup ->
-                        BackupCard(backup, onOptions = { optionsFor = backup })
+                        BackupCard(backup, enabled = !state.busy, onOptions = { optionsForId = backup.id })
                     }
                 }
             }
@@ -370,14 +371,14 @@ internal fun GameCloudScreen(
             onDismiss = { confirmDeleteSnapshot = false },
         )
     }
-    optionsFor?.let { backup ->
-        HydraBottomSheet(onDismissRequest = { optionsFor = null }) {
+    loadedBackups.find { it.id == optionsForId }?.let { backup ->
+        HydraBottomSheet(onDismissRequest = { optionsForId = null }) {
             Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
                 SheetActionItem(
                     icon = HydraIcons.Pin,
                     label = stringResource(if (backup.isPinned) R.string.cloud_unpin else R.string.cloud_pin),
                     onClick = {
-                        optionsFor = null
+                        optionsForId = null
                         viewModel.setPinned(backup, !backup.isPinned)
                     },
                 )
@@ -385,8 +386,8 @@ internal fun GameCloudScreen(
                     icon = HydraIcons.Pencil,
                     label = stringResource(R.string.cloud_rename),
                     onClick = {
-                        optionsFor = null
-                        renaming = backup
+                        optionsForId = null
+                        renamingId = backup.id
                     },
                 )
                 if (!backup.isPinned) {
@@ -395,34 +396,34 @@ internal fun GameCloudScreen(
                         label = stringResource(R.string.cloud_delete),
                         destructive = true,
                         onClick = {
-                            optionsFor = null
-                            deleting = backup
+                            optionsForId = null
+                            deletingId = backup.id
                         },
                     )
                 }
             }
         }
     }
-    renaming?.let { backup ->
+    loadedBackups.find { it.id == renamingId }?.let { backup ->
         RenameSheet(
             initial = backup.label.orEmpty(),
-            onDismiss = { renaming = null },
+            onDismiss = { renamingId = null },
             onSave = { label ->
-                renaming = null
+                renamingId = null
                 viewModel.rename(backup, label)
             },
         )
     }
-    deleting?.let { backup ->
+    loadedBackups.find { it.id == deletingId }?.let { backup ->
         CloudConfirmDialog(
             title = stringResource(R.string.cloud_delete_backup_title),
             text = stringResource(R.string.cloud_delete_backup_message),
             confirm = stringResource(R.string.cloud_delete),
             onConfirm = {
-                deleting = null
+                deletingId = null
                 viewModel.delete(backup)
             },
-            onDismiss = { deleting = null },
+            onDismiss = { deletingId = null },
         )
     }
 }
@@ -458,7 +459,7 @@ private fun SnapshotCard(snapshot: CloudSnapshot?, busy: Boolean, onDelete: () -
 }
 
 @Composable
-private fun BackupCard(backup: CloudBackup, onOptions: () -> Unit) {
+private fun BackupCard(backup: CloudBackup, enabled: Boolean, onOptions: () -> Unit) {
     HydraCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -484,6 +485,7 @@ private fun BackupCard(backup: CloudBackup, onOptions: () -> Unit) {
                 onClick = onOptions,
                 style = HydraIconButtonStyle.Plain,
                 size = 44.dp,
+                enabled = enabled,
             )
         }
     }
@@ -589,7 +591,7 @@ internal fun CloudGiftScreen(
     Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
         BackTopBar(stringResource(R.string.cloud_hydra_cloud), null, onBack)
         when (val gift = state.gift) {
-            CloudLoad.Loading -> Unit
+            CloudLoad.Loading -> GiftPlaceholder()
             CloudLoad.Failed -> LoadFailed(viewModel::load, stringResource(R.string.cloud_gift_error_title))
             is CloudLoad.Ready -> GiftContent(
                 gift = gift.value,
@@ -612,6 +614,20 @@ private fun GiftContent(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         GiftColumn(gift, accepting, onAccept, onLater, onProfileClick, Modifier.heightIn(min = maxHeight).verticalScroll(rememberScrollState()))
+    }
+}
+
+@Composable
+private fun GiftPlaceholder() {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+    ) {
+        Box(Modifier.size(96.dp).clip(CardShape).background(HydraColors.SurfaceLow))
+        Box(Modifier.fillMaxWidth(0.7f).height(28.dp).clip(CardShape).background(HydraColors.SurfaceLow))
+        Box(Modifier.fillMaxWidth().height(96.dp).clip(CardShape).background(HydraColors.SurfaceLow))
+        Box(Modifier.fillMaxWidth().height(48.dp).clip(CardShape).background(HydraColors.SurfaceLow))
     }
 }
 

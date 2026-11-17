@@ -77,7 +77,7 @@ internal class NetworkCloudRepository @Inject constructor(
     }
 
     override suspend fun snapshot(gameId: String, recompilationSlug: String?): CloudSnapshot? =
-        api.cloudSnapshots(shopOf(gameId), objectIdOf(gameId), recompilationSlug).firstOrNull()?.let { snapshot ->
+        api.cloudSnapshots(shopOf(gameId), objectIdOf(gameId), recompilationSlug).maxByOrNull { it.version }?.let { snapshot ->
             CloudSnapshot(
                 id = snapshot.id,
                 version = snapshot.version,
