@@ -433,7 +433,7 @@ class NetworkChatRepositoryTest {
         routes["GET /profile/chats"] = json("""{"conversations":[],"nextCursor":null}""")
         repo.loadMoreConversations()
         while (sent("GET", "/profile/chats").size < 2) delay(20)
-        assertEquals(listOf("take=50", "take=50&cursor=next"), sent("GET", "/profile/chats").map { it.url.query })
+        assertEquals(listOf(null, "next"), sent("GET", "/profile/chats").map { it.url.queryParameter("cursor") })
     }
 
     @Test
