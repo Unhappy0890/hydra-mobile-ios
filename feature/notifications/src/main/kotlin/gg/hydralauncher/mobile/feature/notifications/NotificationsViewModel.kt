@@ -157,6 +157,17 @@ class NotificationsViewModel @Inject constructor(
             if (!notificationsRepository.markRead(notification.id)) {
                 replace(notification)
                 if (unreadOnly && state.value.unreadOnly) shiftSkip(1)
+            } else if (unreadOnly) {
+                state.update { current ->
+                    if (!current.unreadOnly) {
+                        current
+                    } else {
+                        current.copy(
+                            notifications = current.notifications.filterNot { it.id == notification.id },
+                            total = (current.total - 1).coerceAtLeast(0),
+                        )
+                    }
+                }
             }
         }
     }
