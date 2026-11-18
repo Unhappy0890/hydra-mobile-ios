@@ -80,7 +80,7 @@ internal class AccountRepository @Inject constructor(
                     update { it.copy(language = language) }
                     offline.write(Shelf.Account, LANGUAGE_KEY, String.serializer(), language)
                 }
-                result.exceptionOrNull() is HttpException -> offline.write(Shelf.Account, LANGUAGE_KEY, String.serializer(), language)
+                result.exceptionOrNull().isRejection() -> offline.write(Shelf.Account, LANGUAGE_KEY, String.serializer(), language)
                 else -> languageSynced = false
             }
         }
@@ -94,6 +94,14 @@ internal class AccountRepository @Inject constructor(
     private companion object {
         const val KEY = "me"
         const val LANGUAGE_KEY = "profile-language"
+        const val HTTP_TIMEOUT = 408
+        const val HTTP_TOO_MANY_REQUESTS = 429
+        val CLIENT_ERRORS = 400..499
+
+        fun Throwable?.isRejection(): Boolean {
+            val code = (this as? HttpException)?.code() ?: return false
+            return code in CLIENT_ERRORS && code != HTTP_TIMEOUT && code != HTTP_TOO_MANY_REQUESTS
+        }
 
         fun profileLanguage(locale: Locale): String = when (locale.language) {
             "pt" -> if (locale.country == "PT") "pt-PT" else "pt-BR"

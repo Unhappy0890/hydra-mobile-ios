@@ -68,6 +68,7 @@ class GameRankingViewModel @Inject constructor(
                     scope = if (signedIn && features.extended) scope else LeaderboardScope.Global,
                 )
             }.collectLatest { request ->
+                boards = emptyMap()
                 state.update {
                     it.copy(
                         visible = request.visible,
@@ -76,6 +77,7 @@ class GameRankingViewModel @Inject constructor(
                         period = request.period,
                         scope = request.scope,
                         board = GameRankingBoard.Loading,
+                        metrics = emptyList(),
                     )
                 }
                 if (!request.visible) return@collectLatest
@@ -117,6 +119,7 @@ class GameRankingViewModel @Inject constructor(
     fun retry() = reloads.update { it + 1 }
 
     fun selectMetric(id: String) {
+        if (state.value.board !is GameRankingBoard.Ready) return
         val metric = state.value.metrics.firstOrNull { it.id == id } ?: return
         val leaderboard = boards[id] ?: return
         metricId = id
