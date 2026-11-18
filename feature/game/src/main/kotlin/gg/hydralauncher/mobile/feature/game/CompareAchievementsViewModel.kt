@@ -35,7 +35,7 @@ enum class CompareSort { MostCommon, MostRare, Recent }
 sealed interface CompareEntry {
     val key: String
 
-    data class SetHeader(val set: AchievementSet?, val unlocked: Int, val total: Int) : CompareEntry {
+    data class SetHeader(val set: AchievementSet?, val unlocked: Int, val total: Int, val mine: Int? = null) : CompareEntry {
         override val key: String get() = "set-${set?.id}"
     }
 
@@ -184,7 +184,7 @@ class CompareAchievementsViewModel @Inject constructor(
             sort = choices.sort,
             query = choices.query,
             filters = available.map { option -> option to all.count { it.passes(option, comparing) } },
-            entries = entriesOf(all, shown, ::concealed),
+            entries = entriesOf(all, shown, comparing, ::concealed),
         )
     }
 
@@ -228,6 +228,7 @@ private fun CompareSort.comparator(comparing: Boolean): Comparator<ComparedAchie
 private fun entriesOf(
     all: List<ComparedAchievement>,
     shown: List<ComparedAchievement>,
+    comparing: Boolean,
     concealed: (ComparedAchievement) -> Boolean,
 ): List<CompareEntry> {
     val groups = all.groupBy { it.set?.id }
@@ -243,7 +244,8 @@ private fun entriesOf(
         } else {
             val members = groups[set?.id].orEmpty()
             val unlocked = members.count { it.theirs.unlocked }
-            listOf(CompareEntry.SetHeader(set, unlocked, members.size)) + rows.map { CompareEntry.Row(it, concealed(it)) }
+            val mine = members.count { it.mine?.unlocked == true }.takeIf { comparing }
+            listOf(CompareEntry.SetHeader(set, unlocked, members.size, mine)) + rows.map { CompareEntry.Row(it, concealed(it)) }
         }
     }
 }

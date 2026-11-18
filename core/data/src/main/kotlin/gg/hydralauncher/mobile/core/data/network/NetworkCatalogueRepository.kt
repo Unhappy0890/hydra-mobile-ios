@@ -453,7 +453,6 @@ internal class NetworkCatalogueRepository @Inject constructor(
             return when {
                 SUBSCRIPTION_REQUIRED in error -> ComparisonResult.NeedsCloud
                 PROFILE_NOT_VISIBLE in error -> ComparisonResult.ProfileHidden
-                failure.code() == HTTP_NOT_FOUND -> ComparisonResult.ProfileHidden
                 else -> throw failure
             }
         }
@@ -650,7 +649,6 @@ private const val SURPRISE_LISTS = 4
 private const val COMBINED_TIMEOUT_MS = 5_000L
 private const val SUBSCRIPTION_REQUIRED = "subscription/active-subscription-required"
 private const val PROFILE_NOT_VISIBLE = "profile/profile-not-visibile"
-private const val HTTP_NOT_FOUND = 404
 private const val RECOMPILATION_FILTER = "has"
 private val COMBINED_SHOPS = setOf("steam", "epic")
 

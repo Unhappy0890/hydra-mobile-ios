@@ -449,8 +449,27 @@ private fun CompareSetHeader(header: CompareEntry.SetHeader, numbers: NumberForm
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(name, style = MaterialTheme.typography.labelLarge, color = HydraColors.Muted, modifier = Modifier.weight(1f).semantics { heading() })
-        Text("${numbers.format(header.unlocked)} / ${numbers.format(header.total)}", style = MaterialTheme.typography.labelMedium, color = HydraColors.Secondary)
+        val total = numbers.format(header.total)
+        val mine = header.mine
+        if (mine == null) {
+            Text("${numbers.format(header.unlocked)} / $total", style = MaterialTheme.typography.labelMedium, color = HydraColors.Secondary)
+        } else {
+            SetCount("${numbers.format(mine)} / $total")
+            SetCount("${numbers.format(header.unlocked)} / $total")
+        }
     }
+}
+
+@Composable
+private fun SetCount(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = HydraColors.Secondary,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        modifier = Modifier.width(StatusCellWidth),
+    )
 }
 
 @Composable
