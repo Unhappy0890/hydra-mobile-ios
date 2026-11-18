@@ -168,6 +168,8 @@ class NotificationsViewModel @Inject constructor(
                         )
                     }
                 }
+                val emptied = state.value.let { it.unreadOnly && it.notifications.isEmpty() && it.nextSkip != null }
+                if (emptied) reload()
             }
         }
     }
