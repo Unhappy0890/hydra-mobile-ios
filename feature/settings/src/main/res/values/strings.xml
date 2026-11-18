@@ -6,6 +6,8 @@
     <string name="settings_guest_subtitle">Sign in to sync your library and friends</string>
     <string name="settings_hydra_cloud">Hydra Cloud</string>
     <string name="settings_cloud_renews_on">Renews on %1$s</string>
+    <string name="settings_cloud_active_until">Active until %1$s</string>
+    <string name="settings_cloud_expired_on">Expired on %1$s</string>
     <string name="settings_cloud_pitch">Cloud saves, profile art and more</string>
     <string name="settings_section_account">Account</string>
     <string name="settings_profile_visibility">Profile visibility</string>

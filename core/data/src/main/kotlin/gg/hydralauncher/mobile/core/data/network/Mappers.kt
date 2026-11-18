@@ -2,6 +2,7 @@ package gg.hydralauncher.mobile.core.data.network
 
 import gg.hydralauncher.mobile.core.model.Achievement
 import gg.hydralauncher.mobile.core.model.Badge
+import gg.hydralauncher.mobile.core.model.CloudSubscription
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.ControllerSupport
 import gg.hydralauncher.mobile.core.model.CurrentGame
@@ -554,6 +555,13 @@ internal fun FriendRequestDto.toModel() = FriendRequest(
 /** When Hydra Cloud runs out, or null without an active plan. */
 internal fun MeDto.cloudExpiresAt(now: Long = System.currentTimeMillis()): Long? =
     subscription?.expiresAt?.let(::parseInstant)?.takeIf { it > now }
+
+internal fun MeDto.cloudSubscription(now: Long = System.currentTimeMillis()): CloudSubscription? {
+    val plan = subscription ?: return null
+    val expiresAt = plan.expiresAt?.let(::parseInstant)?.takeIf { it > 0 } ?: return null
+    val active = expiresAt > now
+    return CloudSubscription(expiresAt = expiresAt, active = active, renewing = active && plan.status == "active")
+}
 
 internal fun MeDto.toSummary() = UserSummary(id, displayName, profileImageUrl, isCloudSubscriber = cloudExpiresAt() != null)
 

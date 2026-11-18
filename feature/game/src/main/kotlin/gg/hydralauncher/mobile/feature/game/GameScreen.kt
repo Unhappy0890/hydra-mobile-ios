@@ -155,10 +155,12 @@ internal fun GameScreen(
     onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
     onScreenshotsClick: (gameId: String, title: String, mine: Boolean) -> Unit,
     onRankingClick: (gameId: String, title: String, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
+    onCloudSavesClick: (gameId: String, title: String) -> Unit,
     viewModel: GameViewModel = hiltViewModel(),
     rankingViewModel: GameRankingViewModel = hiltViewModel(),
 ) {
     val ranking by rankingViewModel.uiState.collectAsStateWithLifecycle()
+    val cloudActive by viewModel.cloudActive.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val screenshots by viewModel.screenshots.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbarHostState.current
@@ -197,6 +199,11 @@ internal fun GameScreen(
         screenshots = screenshots,
         onScreenshotClick = onScreenshotClick,
         onScreenshotsClick = { title, mine -> onScreenshotsClick(viewModel.gameId, title, mine) },
+        cloudSection = if (cloudActive) {
+            { title -> GameCloudEntry(onClick = { onCloudSavesClick(viewModel.gameId, title) }) }
+        } else {
+            null
+        },
         rankingSection = if (ranking.visible) {
             { title ->
                 GameRankingSection(
@@ -268,6 +275,7 @@ internal fun GameContent(
     onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
     onScreenshotsClick: (title: String, mine: Boolean) -> Unit,
     rankingSection: (@Composable (title: String) -> Unit)?,
+    cloudSection: (@Composable (title: String) -> Unit)?,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onGameClick: (String) -> Unit,
@@ -335,6 +343,7 @@ internal fun GameContent(
                     onScreenshotClick = onScreenshotClick,
                     onScreenshotsClick = onScreenshotsClick,
                     rankingSection = rankingSection,
+                    cloudSection = cloudSection,
                     listState = listState,
                     bar = bar,
                     onAddToLibrary = onAddToLibrary,
@@ -394,6 +403,7 @@ private fun GameDetailsList(
     onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
     onScreenshotsClick: (title: String, mine: Boolean) -> Unit,
     rankingSection: (@Composable (title: String) -> Unit)?,
+    cloudSection: (@Composable (title: String) -> Unit)?,
     listState: androidx.compose.foundation.lazy.LazyListState,
     bar: HeroBarState,
     onAddToLibrary: () -> Unit,
@@ -475,6 +485,9 @@ private fun GameDetailsList(
         }
         rankingSection?.let { section ->
             item(key = "ranking") { section(details.game.title) }
+        }
+        cloudSection?.let { section ->
+            item(key = "cloud") { section(details.game.title) }
         }
         screenshots?.let { preview ->
             item(key = "screenshots") {

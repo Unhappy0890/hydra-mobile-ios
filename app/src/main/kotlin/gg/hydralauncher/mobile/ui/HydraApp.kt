@@ -57,6 +57,10 @@ import gg.hydralauncher.mobile.core.ui.LocalAppCoroutineScope
 import gg.hydralauncher.mobile.core.ui.LocalSharedTransitionScope
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
+import gg.hydralauncher.mobile.feature.cloud.navigation.cloudScreens
+import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudGift
+import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudSaves
+import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToGameCloud
 import gg.hydralauncher.mobile.feature.friends.navigation.FriendsTab
 import gg.hydralauncher.mobile.feature.friends.navigation.conversationScreen
 import gg.hydralauncher.mobile.feature.friends.navigation.navigateToConversation
@@ -235,11 +239,17 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                         TopLevelDestination.Settings -> SettingsTab(
                                             onMyProfileClick = navController::navigateToProfile,
                                             onBlockedUsersClick = navController::navigateToBlockedUsers,
+                                            onCloudSavesClick = navController::navigateToCloudSaves,
                                         )
                                     }
                                 }
                             }
                         }
+                        cloudScreens(
+                            onBack = navController::popBackStack,
+                            onGameCloudClick = navController::navigateToGameCloud,
+                            onProfileClick = navController::navigateToProfile,
+                        )
                         leaderboardScreens(
                             onBack = navController::popBackStack,
                             onProfileClick = navController::navigateToProfile,
@@ -263,6 +273,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onScreenshotClick = navController::navigateToScreenshot,
                             onScreenshotsClick = navController::navigateToGameScreenshots,
                             onRankingClick = navController::navigateToGameLeaderboard,
+                            onCloudSavesClick = { gameId, title -> navController.navigateToGameCloud(gameId, title) },
                         )
                         profileScreen(
                             onBack = navController::popBackStack,
@@ -288,6 +299,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onGameClick = navController::navigateToGame,
                             onReviewClick = navController::navigateToReviewThread,
                             onScreenshotClick = navController::navigateToScreenshot,
+                            onCloudGiftClick = navController::navigateToCloudGift,
                         )
                         screenshotsScreens(
                             onBack = navController::popBackStack,

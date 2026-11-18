@@ -148,7 +148,9 @@ data class FriendPage(
 enum class ReportReason { Hate, SexualContent, Violence, Spam, Other }
 
 data class CloudSubscription(
-    val renewsAt: Long,
+    val expiresAt: Long,
+    val active: Boolean,
+    val renewing: Boolean,
 )
 
 enum class ProfileVisibility(val label: String) {

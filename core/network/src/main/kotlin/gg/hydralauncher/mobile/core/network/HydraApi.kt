@@ -21,6 +21,9 @@ import gg.hydralauncher.mobile.core.network.model.ChatReactionsDto
 import gg.hydralauncher.mobile.core.network.model.ChatReportRequestDto
 import gg.hydralauncher.mobile.core.network.model.ChatUnreadCountDto
 import gg.hydralauncher.mobile.core.network.model.ChatUnreadSummaryDto
+import gg.hydralauncher.mobile.core.network.model.CloudGiftDto
+import gg.hydralauncher.mobile.core.network.model.CloudSavesUsageDto
+import gg.hydralauncher.mobile.core.network.model.CloudSnapshotDto
 import gg.hydralauncher.mobile.core.network.model.CollectionDto
 import gg.hydralauncher.mobile.core.network.model.CreateCollectionRequestDto
 import gg.hydralauncher.mobile.core.network.model.CreateReviewAnswerRequestDto
@@ -28,6 +31,8 @@ import gg.hydralauncher.mobile.core.network.model.CreateReviewRequestDto
 import gg.hydralauncher.mobile.core.network.model.EpicShopDetailsDto
 import gg.hydralauncher.mobile.core.network.model.FriendRequestDto
 import gg.hydralauncher.mobile.core.network.model.FriendStreaksDto
+import gg.hydralauncher.mobile.core.network.model.GameArtifactDto
+import gg.hydralauncher.mobile.core.network.model.GameArtifactLabelDto
 import gg.hydralauncher.mobile.core.network.model.GameStatsDto
 import gg.hydralauncher.mobile.core.network.model.HowLongToBeatDto
 import gg.hydralauncher.mobile.core.network.model.ImageUploadRequestDto
@@ -64,6 +69,7 @@ import gg.hydralauncher.mobile.core.network.model.SetCollectionsRequestDto
 import gg.hydralauncher.mobile.core.network.model.ShopAssetsDto
 import gg.hydralauncher.mobile.core.network.model.ShopDetailsDto
 import gg.hydralauncher.mobile.core.network.model.SouvenirVisibilityRequestDto
+import gg.hydralauncher.mobile.core.network.model.SubscriptionUsageDto
 import gg.hydralauncher.mobile.core.network.model.UnlockedAchievementDto
 import gg.hydralauncher.mobile.core.network.model.UpdatePlaytimeRequestDto
 import gg.hydralauncher.mobile.core.network.model.UpdateProfileRequestDto
@@ -457,6 +463,47 @@ interface HydraApi {
 
     @GET("profile/me")
     suspend fun me(): MeDto
+
+    @GET("profile/usage/cloud-saves")
+    suspend fun cloudSavesUsage(): CloudSavesUsageDto
+
+    @GET("profile/usage")
+    suspend fun subscriptionUsage(): SubscriptionUsageDto
+
+    @GET("profile/cloud-saves/snapshots")
+    suspend fun cloudSnapshots(
+        @Query("shop") shop: String,
+        @Query("objectId") objectId: String,
+        @Query("recompilationSlug") recompilationSlug: String? = null,
+    ): List<CloudSnapshotDto>
+
+    @DELETE("profile/cloud-saves/snapshots")
+    suspend fun deleteCloudSnapshots(
+        @Query("shop") shop: String,
+        @Query("objectId") objectId: String,
+        @Query("recompilationSlug") recompilationSlug: String? = null,
+    )
+
+    @GET("profile/games/artifacts")
+    suspend fun gameArtifacts(@Query("shop") shop: String, @Query("objectId") objectId: String): List<GameArtifactDto>
+
+    @PUT("profile/games/artifacts/{id}")
+    suspend fun renameGameArtifact(@Path("id") id: String, @Body request: GameArtifactLabelDto)
+
+    @PUT("profile/games/artifacts/{id}/freeze")
+    suspend fun freezeGameArtifact(@Path("id") id: String)
+
+    @PUT("profile/games/artifacts/{id}/unfreeze")
+    suspend fun unfreezeGameArtifact(@Path("id") id: String)
+
+    @DELETE("profile/games/artifacts/{id}")
+    suspend fun deleteGameArtifact(@Path("id") id: String)
+
+    @GET("cloud-gifts/{id}")
+    suspend fun cloudGift(@Path("id") id: String): CloudGiftDto
+
+    @POST("cloud-gifts/{id}/accept")
+    suspend fun acceptCloudGift(@Path("id") id: String)
 
     @GET("profile/notifications")
     suspend fun notifications(@Query("take") take: Int, @Query("skip") skip: Int): NotificationsPageDto

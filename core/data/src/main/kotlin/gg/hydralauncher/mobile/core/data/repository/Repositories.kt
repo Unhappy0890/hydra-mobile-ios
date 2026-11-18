@@ -18,6 +18,11 @@ import gg.hydralauncher.mobile.core.model.ChatReportReason
 import gg.hydralauncher.mobile.core.model.ChatReportResult
 import gg.hydralauncher.mobile.core.model.ChatSendResult
 import gg.hydralauncher.mobile.core.model.ChatThread
+import gg.hydralauncher.mobile.core.model.CloudBackup
+import gg.hydralauncher.mobile.core.model.CloudBackupResult
+import gg.hydralauncher.mobile.core.model.CloudGame
+import gg.hydralauncher.mobile.core.model.CloudGift
+import gg.hydralauncher.mobile.core.model.CloudSnapshot
 import gg.hydralauncher.mobile.core.model.CollectionResult
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.ConversationPaging
@@ -339,6 +344,36 @@ interface ProfileRepository {
         const val LIBRARY_PAGE_SIZE = 12
         const val SOUVENIR_PAGE_SIZE = 24
         const val FRIEND_PAGE_SIZE = 20
+    }
+}
+
+interface CloudRepository {
+    val cloudActive: StateFlow<Boolean>
+
+    val changes: SharedFlow<Unit>
+
+    suspend fun cloudGames(): List<CloudGame>
+
+    suspend fun snapshot(gameId: String, recompilationSlug: String?): CloudSnapshot?
+
+    suspend fun deleteSnapshot(gameId: String, recompilationSlug: String?): Boolean
+
+    suspend fun backups(gameId: String): List<CloudBackup>
+
+    suspend fun renameBackup(backupId: String, label: String): Boolean
+
+    suspend fun setBackupPinned(backupId: String, pinned: Boolean): CloudBackupResult
+
+    suspend fun deleteBackup(backupId: String): CloudBackupResult
+
+    suspend fun gift(giftId: String): CloudGift
+
+    suspend fun acceptGift(giftId: String): Boolean
+
+    companion object {
+        val BACKUP_SHOPS = setOf("steam", "launchbox")
+        const val BACKUPS_PER_GAME = 4
+        const val BACKUP_LABEL_MAX = 255
     }
 }
 

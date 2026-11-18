@@ -1,12 +1,6 @@
 package gg.hydralauncher.mobile.feature.settings
 
 import androidx.compose.foundation.BorderStroke
-import gg.hydralauncher.mobile.core.model.CommentsPolicy
-import gg.hydralauncher.mobile.core.designsystem.component.HydraSwitch
-import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -36,6 +31,7 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,13 +40,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,11 +53,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.Avatar
 import gg.hydralauncher.mobile.core.designsystem.component.CloudBadge
+import gg.hydralauncher.mobile.core.designsystem.component.CloudLogoTile
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
+import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
+import gg.hydralauncher.mobile.core.designsystem.component.HydraSwitch
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
 import gg.hydralauncher.mobile.core.designsystem.component.Overline
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.UserSettings
 import gg.hydralauncher.mobile.core.model.UserSummary
@@ -83,6 +80,7 @@ private const val HYDRA_URL = "https://hydralauncher.gg"
 internal fun SettingsScreen(
     onMyProfileClick: (me: UserSummary) -> Unit,
     onBlockedUsersClick: () -> Unit,
+    onCloudSavesClick: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -106,6 +104,7 @@ internal fun SettingsScreen(
             }
         },
         onBlockedUsersClick = onBlockedUsersClick,
+        onCloudSavesClick = onCloudSavesClick,
         onSignIn = viewModel::signIn,
         onSignOut = viewModel::signOut,
     )
@@ -129,6 +128,7 @@ internal fun SettingsContent(
     onBlockedUsersClick: () -> Unit,
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
+    onCloudSavesClick: () -> Unit = {},
 ) {
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
@@ -169,6 +169,7 @@ internal fun SettingsContent(
                             item {
                                 CloudCard(
                                     settings = settings,
+                                    onClick = onCloudSavesClick,
                                     modifier = Modifier.padding(top = 12.dp),
                                 )
                             }
@@ -374,15 +375,14 @@ private fun AccountCard(me: UserSummary, title: String, subtitle: String, onClic
     }
 }
 
-private val CloudTileColor = Color(0xFF0F2326)
-
 @Composable
 private fun CloudCard(
     settings: UserSettings,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(8.dp)
-    val subscribed = settings.cloud != null
+    val subscribed = settings.cloud?.active == true
     val cardBorder = if (subscribed) {
         Modifier.border(
             1.dp,
@@ -398,6 +398,7 @@ private fun CloudCard(
             .clip(shape)
             .background(HydraColors.SurfaceLow)
             .then(cardBorder)
+            .then(if (subscribed) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -405,50 +406,21 @@ private fun CloudCard(
         CloudLogoTile(subscribed)
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.settings_hydra_cloud), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
-            val subtitle = settings.cloud?.let {
-                stringResource(R.string.settings_cloud_renews_on, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it.renewsAt)))
-            } ?: stringResource(R.string.settings_cloud_pitch)
+            val cloud = settings.cloud
+            val date = cloud?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it.expiresAt)) }
+            val subtitle = when {
+                cloud == null -> stringResource(R.string.settings_cloud_pitch)
+                cloud.renewing -> stringResource(R.string.settings_cloud_renews_on, date.orEmpty())
+                cloud.active -> stringResource(R.string.settings_cloud_active_until, date.orEmpty())
+                else -> stringResource(R.string.settings_cloud_expired_on, date.orEmpty())
+            }
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
         }
-    }
-}
-
-@Composable
-private fun CloudLogoTile(subscribed: Boolean) {
-    val shape = RoundedCornerShape(8.dp)
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(shape)
-            .background(if (subscribed) CloudTileColor else HydraColors.Background)
-            .border(1.dp, if (subscribed) HydraColors.CloudBorder.copy(alpha = 0.35f) else HydraColors.Border, shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = HydraIcons.HydraLogo,
-            contentDescription = null,
-            tint = HydraColors.CloudText,
-            modifier = Modifier
-                .size(width = 26.dp, height = 23.dp)
-                .then(if (subscribed) Modifier.gradientTint() else Modifier),
-        )
-    }
-}
-
-/** Paints the drawn content with the Hydra Cloud gradient (teal → light cyan). */
-private fun Modifier.gradientTint(): Modifier = this
-    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-    .drawWithCache {
-        val brush = Brush.linearGradient(
-            colors = listOf(HydraColors.CloudStart, Color(0xFF7FF0F7)),
-            start = androidx.compose.ui.geometry.Offset(0f, size.height),
-            end = androidx.compose.ui.geometry.Offset(size.width, 0f),
-        )
-        onDrawWithContent {
-            drawContent()
-            drawRect(brush, blendMode = BlendMode.SrcIn)
+        if (subscribed) {
+            Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(18.dp))
         }
     }
+}
 
 @Composable
 private fun GroupTitle(text: String) {

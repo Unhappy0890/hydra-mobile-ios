@@ -4,7 +4,6 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import gg.hydralauncher.mobile.core.data.repository.SettingsRepository
 import gg.hydralauncher.mobile.core.model.BlockedUser
-import gg.hydralauncher.mobile.core.model.CloudSubscription
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.UserSettings
@@ -35,7 +34,7 @@ internal class NetworkSettingsRepository @Inject constructor(
         UserSettings(
             profileVisibility = visibilityOf(me?.profileVisibility),
             appVersion = appVersion,
-            cloud = me?.cloudExpiresAt()?.let(::CloudSubscription),
+            cloud = me?.cloudSubscription(),
             souvenirsVisibility = me?.souvenirsVisibility?.let(::visibilityOf) ?: ProfileVisibility.Private,
             screenshotsVisibility = me?.screenshotsVisibility?.takeIf { screenshots }?.let(::visibilityOf),
             screenshotCommentsPolicy = me?.screenshotCommentsPolicy
