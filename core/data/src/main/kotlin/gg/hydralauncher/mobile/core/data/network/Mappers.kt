@@ -680,7 +680,9 @@ internal fun ComparedAchievementsDto.toModel(
     val byIcon = definitions.groupBy { it.iconUrl }
     fun definitionOf(item: ComparedAchievementDto): Achievement? {
         val candidates = byIcon[item.icon].orEmpty()
-        return candidates.singleOrNull() ?: candidates.firstOrNull { it.name == item.displayName }
+        return candidates.singleOrNull()
+            ?: candidates.firstOrNull { it.name == item.displayName }
+            ?: definitions.firstOrNull { it.name == item.displayName }
     }
     val hasOwner = achievements.any { it.ownerStat != null }
     return AchievementComparison(
