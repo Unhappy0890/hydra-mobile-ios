@@ -605,11 +605,11 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun acceptRequest() = friendAct(ProfileEvent.RequestAccepted) {
-        requestFor(FriendRequest.Direction.Received)?.let { friendsRepository.acceptRequest(it.id) } != null
+        requestFor(FriendRequest.Direction.Received)?.let { friendsRepository.acceptRequest(it.id) } == true
     }
 
     fun refuseRequest() = friendAct(ProfileEvent.RequestRefused) {
-        requestFor(FriendRequest.Direction.Received)?.let { friendsRepository.refuseRequest(it.id) } != null
+        requestFor(FriendRequest.Direction.Received)?.let { friendsRepository.refuseRequest(it.id) } == true
     }
 
     fun undoFriendship() = friendAct(ProfileEvent.FriendshipRemoved) {

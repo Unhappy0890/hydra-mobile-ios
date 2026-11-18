@@ -187,6 +187,9 @@ internal fun GameScreen(
     val undoLabel = stringResource(R.string.game_undo)
     val submittedMessage = stringResource(R.string.game_review_submitted)
     val submitFailedMessage = stringResource(R.string.game_review_submit_failed)
+    LaunchedEffect(viewModel) {
+        viewModel.reviewResults.collect { posted -> snackbar.showSnackbar(if (posted) submittedMessage else submitFailedMessage) }
+    }
     val account = LocalAccountAccess.current
     val promptSignIn = rememberSignInSnackbar()
     val signInToAdd = stringResource(R.string.game_sign_in_to_add)
@@ -290,9 +293,7 @@ internal fun GameScreen(
             onRate = { score -> if (account.signedIn) viewModel.openReview(score) else promptSignIn(signInToReview) },
             onReviewScoreChange = viewModel::setReviewScore,
             onReviewTextChange = viewModel::setReviewText,
-            onSubmitReview = {
-                viewModel.submitReview { posted -> showSnackbar(if (posted) submittedMessage else submitFailedMessage) }
-            },
+            onSubmitReview = viewModel::submitReview,
             onDismissReview = viewModel::dismissReview,
             reviewGate = reviewGate,
             onDismissReviewPrompt = viewModel::dismissReviewPrompt,

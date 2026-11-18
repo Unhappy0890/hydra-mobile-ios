@@ -275,8 +275,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onProfileClick = navController::navigateToProfile,
                             onGameClick = navController::navigateBackToGame,
                             onFindFriends = {
-                                currentTab = TopLevelDestination.Friends
-                                navController.popToOnce<TabsRoute>(inclusive = false)
+                                if (navController.popToOnce<TabsRoute>(inclusive = false)) currentTab = TopLevelDestination.Friends
                             },
                         )
                         searchScreen(
@@ -302,8 +301,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onGameClick = navController::navigateToGame,
                             onFriendsClick = {
                                 // Drop the detail screens and land on the Friends section.
-                                currentTab = TopLevelDestination.Friends
-                                navController.popToOnce<TabsRoute>(inclusive = false)
+                                if (navController.popToOnce<TabsRoute>(inclusive = false)) currentTab = TopLevelDestination.Friends
                             },
                             onProfileClick = navController::navigateToProfile,
                             onReviewClick = navController::navigateToReviewThread,

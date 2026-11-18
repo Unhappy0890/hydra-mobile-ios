@@ -25,6 +25,7 @@ import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -222,16 +224,19 @@ class GameViewModel @Inject constructor(
 
     fun dismissReview() = composer.dismiss()
 
-    fun submitReview(onResult: (posted: Boolean) -> Unit) {
+    fun submitReview() {
         viewModelScope.launch {
             val posted = composer.submit { score, text -> catalogueRepository.submitReview(gameId, score, text) } ?: return@launch
             if (posted) {
                 reviewed.value = true
                 retry()
             }
-            onResult(posted)
+            reviewResultChannel.send(posted)
         }
     }
+
+    private val reviewResultChannel = Channel<Boolean>(Channel.BUFFERED)
+    val reviewResults: Flow<Boolean> = reviewResultChannel.receiveAsFlow()
 
     suspend fun voteReview(review: Review, vote: Vote): Boolean = catalogueRepository.voteReview(gameId, review.id, vote)
 
