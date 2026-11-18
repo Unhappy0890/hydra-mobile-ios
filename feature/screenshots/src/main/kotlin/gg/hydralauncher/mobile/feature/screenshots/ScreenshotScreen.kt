@@ -75,6 +75,7 @@ import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalAppCoroutineScope
+import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ScreenshotMedia
 import gg.hydralauncher.mobile.core.ui.UserAvatar
@@ -253,7 +254,8 @@ internal fun ScreenshotScreen(
 private fun ScreenshotMenu(screenshot: Screenshot, onSelect: (ScreenshotDialog) -> Unit, onShare: () -> Unit, onSave: () -> Unit) {
     val signedIn = LocalAccountAccess.current.signedIn
     val owner = screenshot.isMine
-    val exportable = screenshot.imageUrl != null && (owner || screenshot.isApproved)
+    val sensitiveCovered = screenshot.isSensitive && !owner && !LocalDisplayPreferences.current.showSensitiveScreenshots
+    val exportable = screenshot.imageUrl != null && (owner || screenshot.isApproved) && !sensitiveCovered
     val reportable = !owner && signedIn && screenshot.isApproved
     if (!owner && !exportable && !reportable) return
     var open by remember { mutableStateOf(false) }

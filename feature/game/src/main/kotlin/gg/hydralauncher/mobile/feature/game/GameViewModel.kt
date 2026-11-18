@@ -22,6 +22,7 @@ import gg.hydralauncher.mobile.feature.game.navigation.GameRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -69,7 +70,24 @@ class GameViewModel @Inject constructor(
     val fromSurprise = route.fromSurprise
 
     private val prefetchedSuggestion = MutableStateFlow<String?>(null)
-    val nextSuggestion: StateFlow<String?> = prefetchedSuggestion.asStateFlow()
+    private var suggestionJob: Job? = null
+
+    fun takeSuggestion(onReady: (gameId: String) -> Unit) {
+        prefetchedSuggestion.value?.let { return onReady(it) }
+        if (suggestionJob?.isActive == true) return
+        suggestionJob = viewModelScope.launch {
+            val next = pickSuggestion()
+            prefetchedSuggestion.value = next
+            next?.let(onReady)
+        }
+    }
+
+    private suspend fun pickSuggestion(): String? {
+        repeat(SUGGESTION_ATTEMPTS) {
+            catalogueRepository.surpriseGameId()?.takeIf { it != gameId }?.let { return it }
+        }
+        return null
+    }
     private val composer = ReviewComposer()
     private val detailsRetry = MutableStateFlow(0)
 
@@ -89,7 +107,7 @@ class GameViewModel @Inject constructor(
     private val previewReloads = MutableStateFlow(0)
 
     init {
-        if (fromSurprise) viewModelScope.launch { prefetchedSuggestion.value = catalogueRepository.surpriseGameId() }
+        if (fromSurprise) viewModelScope.launch { prefetchedSuggestion.value = pickSuggestion() }
         viewModelScope.launch {
             combine(screenshotsRepository.features, previewReloads) { features, _ -> features }.collectLatest { features ->
                 _screenshots.value = if (features.enabled) loadScreenshotPreview(features.comments) else null
@@ -162,6 +180,7 @@ class GameViewModel @Inject constructor(
     suspend fun deleteReview(review: Review): Boolean = catalogueRepository.deleteReview(gameId, review.id)
 
     private companion object {
+        const val SUGGESTION_ATTEMPTS = 3
         const val SCREENSHOT_PREVIEW_SIZE = 4
     }
 }

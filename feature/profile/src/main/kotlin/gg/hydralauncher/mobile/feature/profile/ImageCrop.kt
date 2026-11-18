@@ -63,12 +63,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal data class CropSpec(val outputWidth: Int, val outputHeight: Int, val round: Boolean) {
+internal data class CropSpec(val outputWidth: Int, val outputHeight: Int) {
     val aspect: Float get() = outputWidth.toFloat() / outputHeight
 
     companion object {
-        val Avatar = CropSpec(512, 512, round = false)
-        val Banner = CropSpec(1600, 400, round = false)
+        val Avatar = CropSpec(512, 512)
+        val Banner = CropSpec(1600, 400)
     }
 }
 
@@ -238,7 +238,7 @@ private fun CropStage(bitmap: Bitmap, spec: CropSpec, onAreaChange: (Rect) -> Un
                     dstOffset = IntOffset((frame.left + offset.x).roundToInt(), (frame.top + offset.y).roundToInt()),
                     dstSize = IntSize((bitmap.width * scale).roundToInt(), (bitmap.height * scale).roundToInt()),
                 )
-                val window = Path().apply { if (spec.round) addOval(frame) else addRoundRect(RoundRect(frame, CornerRadius(8.dp.toPx()))) }
+                val window = Path().apply { addRoundRect(RoundRect(frame, CornerRadius(8.dp.toPx()))) }
                 clipPath(window, ClipOp.Difference) { drawRect(Color.Black.copy(alpha = 0.6f)) }
                 drawPath(window, Color.White.copy(alpha = 0.8f), style = Stroke(1.dp.toPx()))
             }

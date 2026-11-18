@@ -198,7 +198,6 @@ internal fun GameScreen(
     }
 
     val reviewActions = rememberReviewActions(onVote = viewModel::voteReview, onDelete = viewModel::deleteReview)
-    val nextSuggestion by viewModel.nextSuggestion.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize()) {
         GameContent(
             uiState = uiState,
@@ -283,8 +282,7 @@ internal fun GameScreen(
         if (viewModel.fromSurprise) {
             HydraButton(
                 text = stringResource(R.string.game_next_suggestion),
-                onClick = { nextSuggestion?.let(onNextSuggestion) },
-                enabled = nextSuggestion != null,
+                onClick = { viewModel.takeSuggestion(onNextSuggestion) },
                 style = HydraButtonStyle.Outline,
                 leadingIcon = HydraIcons.Shuffle,
                 height = 44.dp,

@@ -152,10 +152,10 @@ internal class NetworkCloudRepository @Inject constructor(
 
     override suspend fun renameEmulatorSave(saveId: String, label: String): Boolean {
         val trimmed = label.trim().take(CloudRepository.BACKUP_LABEL_MAX).ifBlank { return false }
-        return attempt { api.renameEmulationSave(saveId, EmulationSaveLabelDto(trimmed)) } != null
+        return (attempt { api.renameEmulationSave(saveId, EmulationSaveLabelDto(trimmed)) } != null).alsoChanged()
     }
 
-    override suspend fun deleteEmulatorSave(saveId: String): Boolean = attempt { api.deleteEmulationSave(saveId) } != null
+    override suspend fun deleteEmulatorSave(saveId: String): Boolean = (attempt { api.deleteEmulationSave(saveId) } != null).alsoChanged()
 
     override suspend fun renameBackup(backupId: String, label: String): Boolean {
         val trimmed = label.trim().take(CloudRepository.BACKUP_LABEL_MAX).ifBlank { return false }

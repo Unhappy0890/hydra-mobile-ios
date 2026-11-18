@@ -54,7 +54,10 @@ private suspend fun download(url: String): ScreenshotFile = withContext(Dispatch
 internal suspend fun shareScreenshot(context: Context, url: String, id: String, chooserTitle: String) {
     val file = download(url)
     val uri = withContext(Dispatchers.IO) {
-        val folder = File(context.cacheDir, "shared").apply { mkdirs() }
+        val folder = File(context.cacheDir, "shared").apply {
+            deleteRecursively()
+            mkdirs()
+        }
         val target = File(folder, "screenshot-$id.${file.extension}").apply { writeBytes(file.bytes) }
         FileProvider.getUriForFile(context, "${context.packageName}.files", target)
     }

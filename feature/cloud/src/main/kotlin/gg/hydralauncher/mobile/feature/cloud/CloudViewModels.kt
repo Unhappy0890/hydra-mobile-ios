@@ -213,7 +213,8 @@ class GameCloudViewModel @Inject constructor(
 
     fun renameEmulatorSave(save: EmulatorSave, label: String) = act {
         if (repository.renameEmulatorSave(save.id, label)) {
-            updateEmulatorSaves { list -> list.map { if (it.id == save.id) it.copy(name = label.trim(), label = label.trim()) else it } }
+            val saved = label.trim().take(CloudRepository.BACKUP_LABEL_MAX)
+            updateEmulatorSaves { list -> list.map { if (it.id == save.id) it.copy(name = saved, label = saved) else it } }
             GameCloudEvent.EmulatorSaveRenamed
         } else {
             GameCloudEvent.ActionFailed
