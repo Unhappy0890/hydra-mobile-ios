@@ -1,10 +1,12 @@
 package gg.hydralauncher.mobile.core.data.auth
 
+import android.net.Uri
 import gg.hydralauncher.mobile.core.data.di.ApplicationScope
 import gg.hydralauncher.mobile.core.data.local.AuthCallback
 import gg.hydralauncher.mobile.core.data.local.OfflineStore
 import gg.hydralauncher.mobile.core.data.repository.OnboardingRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
+import gg.hydralauncher.mobile.core.model.AccountPage
 import gg.hydralauncher.mobile.core.model.AuthSession
 import gg.hydralauncher.mobile.core.network.BuildConfig
 import gg.hydralauncher.mobile.core.network.HydraAuthApi
@@ -67,6 +69,13 @@ internal class SessionManager @Inject constructor(
     }
 
     override fun signInUrl(language: String): String = "${BuildConfig.HYDRA_AUTH_URL}/?lng=$language"
+
+    override suspend fun accountUpdateUrl(page: AccountPage, language: String): String {
+        val token = withContext(Dispatchers.IO) { accessToken() }.orEmpty()
+        return "${BuildConfig.HYDRA_AUTH_URL}${page.path}?lng=${Uri.encode(language)}&token=${Uri.encode(token)}"
+    }
+
+    override fun isAccountUpdatedCallback(url: String): Boolean = url.startsWith(ACCOUNT_UPDATED)
 
     override fun isSignInHost(host: String): Boolean =
         SIGN_IN_HOSTS.any { host.equals(it, ignoreCase = true) || host.endsWith(".$it", ignoreCase = true) }
@@ -183,6 +192,7 @@ internal class SessionManager @Inject constructor(
 
     private companion object {
         const val BEARER = "Bearer "
+        const val ACCOUNT_UPDATED = "hydralauncher://update-account"
         const val LOGOUT_TIMEOUT_SECONDS = 5L
 
         /** Social sign-in goes auth page → API → provider → API → auth page, all in the sheet. */

@@ -231,6 +231,9 @@ data class ChatReactionEventDto(
     val updatedAt: String = "",
 )
 
+@Serializable
+data class FriendPresenceEventDto(val friendId: String, val isOnline: Boolean)
+
 /** `chatTyping`: only the friend gets it, at most every 3 seconds. */
 @Serializable
 data class ChatTypingEventDto(val senderId: String)

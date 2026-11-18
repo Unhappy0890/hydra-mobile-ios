@@ -69,6 +69,7 @@ import gg.hydralauncher.mobile.feature.game.navigation.gameScreen
 import gg.hydralauncher.mobile.feature.game.navigation.navigateBackToGame
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToAchievements
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToGame
+import gg.hydralauncher.mobile.feature.game.navigation.navigateToRecompilationReviews
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToReviewThread
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToReviews
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToSurpriseGame
@@ -258,6 +259,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                         recompilationScreen(
                             onBack = navController::popBackStack,
                             onGameClick = navController::navigateBackToGame,
+                            onReviewsClick = navController::navigateToRecompilationReviews,
                         )
                         cloudScreens(
                             onBack = navController::popBackStack,
@@ -316,6 +318,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onReviewClick = navController::navigateToReviewThread,
                             onScreenshotClick = navController::navigateToScreenshot,
                             onCloudGiftClick = navController::navigateToCloudGift,
+                            onSouvenirClick = { ownerId, souvenirId -> navController.navigate(ProfileRoute(ownerId, souvenirId = souvenirId)) },
                         )
                         screenshotsScreens(
                             onBack = navController::popBackStack,

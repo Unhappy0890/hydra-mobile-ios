@@ -21,6 +21,7 @@ data class Game(
     val pegi: PegiRating? = null,
     /** LaunchBox console for classics, e.g. "Sony Playstation 2"; null for PC games or when unknown. */
     val platform: String? = null,
+    val hasRecompilation: Boolean = false,
 ) {
     val shop: String get() = id.substringBefore(':')
     val objectId: String get() = id.substringAfter(':')
@@ -187,10 +188,11 @@ data class CatalogueFilters(
     private val picked: Map<CatalogueFilter, Set<String>> = emptyMap(),
     val releaseYears: IntRange? = null,
     val sort: CatalogueSort = CatalogueSort.Popularity,
+    val onlyRecompilations: Boolean = false,
 ) {
     operator fun get(filter: CatalogueFilter): Set<String> = picked[filter].orEmpty()
 
-    val count: Int get() = picked.values.sumOf { it.size } + if (releaseYears != null) 1 else 0
+    val count: Int get() = picked.values.sumOf { it.size } + (if (releaseYears != null) 1 else 0) + (if (onlyRecompilations) 1 else 0)
 
     val isEmpty: Boolean get() = count == 0 && sort == CatalogueSort.Popularity
 
@@ -203,6 +205,8 @@ data class CatalogueFilters(
     fun withReleaseYears(years: IntRange?): CatalogueFilters = copy(releaseYears = years)
 
     fun withSort(sort: CatalogueSort): CatalogueFilters = copy(sort = sort)
+
+    fun withOnlyRecompilations(only: Boolean): CatalogueFilters = copy(onlyRecompilations = only)
 
     companion object {
         const val MIN_RELEASE_YEAR = 1970

@@ -65,6 +65,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Game
+import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.RecompilationDetails
 import gg.hydralauncher.mobile.core.model.RecompilationReadme
 import gg.hydralauncher.mobile.core.model.RecompilationRelease
@@ -72,6 +73,8 @@ import gg.hydralauncher.mobile.core.model.RecompilationTested
 import gg.hydralauncher.mobile.core.model.TestedFeature
 import gg.hydralauncher.mobile.core.model.TestedFeatureStatus
 import gg.hydralauncher.mobile.core.ui.TestedMedal
+import gg.hydralauncher.mobile.core.ui.formatPlaytime
+import gg.hydralauncher.mobile.core.ui.formatRating
 import gg.hydralauncher.mobile.core.ui.testedLevelLabel
 import java.text.DateFormat
 import java.text.NumberFormat
@@ -85,16 +88,18 @@ private const val NOTES_PREVIEW_DP = 140
 internal fun RecompilationScreen(
     onBack: () -> Unit,
     onGameClick: (gameId: String) -> Unit,
+    onReviewsClick: (objectId: String, slug: String, name: String) -> Unit = { _, _, _ -> },
     viewModel: RecompilationViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val libraryEntry by viewModel.libraryEntry.collectAsStateWithLifecycle()
     val details = (state.details as? RecompLoad.Ready)?.value
     val releases = (state.releases as? RecompLoad.Ready)?.value
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(HydraColors.Background),
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
-        item(key = "hero") { Hero(details, onBack) }
+        item(key = "hero") { Hero(details, onBack, libraryEntry) }
         when {
             state.details == RecompLoad.NotFound -> item(key = "missing") {
                 EmptyState(
@@ -130,6 +135,13 @@ internal fun RecompilationScreen(
                 when (state.tab) {
                     RecompilationTab.Overview -> {
                         item(key = "tested") { TestedCard(details.summary.tested, Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp)) }
+                        item(key = "reviews") {
+                            ReviewsCard(
+                                details = details,
+                                onClick = { onReviewsClick(details.summary.objectId, details.summary.slug, details.summary.name) },
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp),
+                            )
+                        }
                         item(key = "readme") { ReadmeSection(state.readme, details, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) }
                         item(key = "about") {
                             AboutCard(details, onGameClick, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp))
@@ -168,7 +180,7 @@ internal fun RecompilationScreen(
 }
 
 @Composable
-private fun Hero(details: RecompilationDetails?, onBack: () -> Unit) {
+private fun Hero(details: RecompilationDetails?, onBack: () -> Unit, libraryEntry: LibraryGame? = null) {
     Box(Modifier.fillMaxWidth()) {
         BannerBackground(
             url = details?.heroUrl,
@@ -204,6 +216,20 @@ private fun Hero(details: RecompilationDetails?, onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = HydraColors.Body,
                         )
+                        libraryEntry?.let { entry ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(HydraIcons.Clock, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(14.dp))
+                                Text(
+                                    if (entry.playtimeMinutes <= 0) {
+                                        stringResource(R.string.recomp_not_played, details.gameTitle)
+                                    } else {
+                                        stringResource(R.string.recomp_played_for, formatPlaytime(entry.playtimeMinutes))
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = HydraColors.Secondary,
+                                )
+                            }
+                        }
                     }
                 }
                 Text(
@@ -212,6 +238,30 @@ private fun Hero(details: RecompilationDetails?, onBack: () -> Unit) {
                     color = HydraColors.Secondary,
                     modifier = Modifier.padding(start = 8.dp, top = 16.dp),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReviewsCard(details: RecompilationDetails, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionTitle(stringResource(R.string.recomp_reviews))
+        HydraCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(HydraIcons.StarFilled, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(18.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        details.averageScore?.let(::formatRating) ?: stringResource(R.string.recomp_reviews_none),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        pluralStringResource(R.plurals.recomp_reviews_count, details.reviewCount, details.reviewCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HydraColors.Secondary,
+                    )
+                }
+                Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(18.dp))
             }
         }
     }

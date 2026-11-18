@@ -6,4 +6,5 @@ data class DisplayPreferences(
     val showSensitiveScreenshots: Boolean = false,
     val showHiddenAchievementDescriptions: Boolean = false,
     val hideCommunityScreenshots: Boolean = false,
+    val reviewPromptDismissedAt: Long = 0L,
 )

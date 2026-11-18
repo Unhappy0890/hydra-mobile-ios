@@ -5,8 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.repository.NotFoundException
 import gg.hydralauncher.mobile.core.data.repository.RecompilationsRepository
+import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.RecompilationDetails
 import gg.hydralauncher.mobile.core.model.RecompilationReadme
 import gg.hydralauncher.mobile.core.model.RecompilationRelease
@@ -16,8 +18,11 @@ import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -41,9 +46,14 @@ data class RecompilationUiState(
 class RecompilationViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: RecompilationsRepository,
+    libraryRepository: LibraryRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<RecompilationRoute>()
+
+    val libraryEntry: StateFlow<LibraryGame?> = libraryRepository.games
+        .map { games -> games.firstOrNull { it.includes("${LibraryGame.CLASSICS_SHOP}:${route.objectId}") } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val state = MutableStateFlow(RecompilationUiState())
     val uiState: StateFlow<RecompilationUiState> = state.asStateFlow()

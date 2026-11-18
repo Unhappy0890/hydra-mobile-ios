@@ -7,6 +7,8 @@ import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.network.HydraApi
 import gg.hydralauncher.mobile.core.network.model.MeDto
+import gg.hydralauncher.mobile.core.network.model.UpdateProfileRequestDto
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +33,8 @@ internal class AccountRepository @Inject constructor(
 ) {
     private val state = MutableStateFlow<MeDto?>(null)
 
+    @Volatile private var languageSynced = false
+
     /** Null when signed out, or signed in but never loaded on this device. */
     val me: StateFlow<MeDto?> = state.asStateFlow()
 
@@ -38,6 +42,7 @@ internal class AccountRepository @Inject constructor(
         scope.launch {
             session.signedIn.collectLatest { signedIn ->
                 state.value = null
+                languageSynced = false
                 if (!signedIn) return@collectLatest
                 offline.read(Shelf.Account, KEY, MeDto.serializer())?.let { state.value = it }
                 refresh()
@@ -51,7 +56,23 @@ internal class AccountRepository @Inject constructor(
 
     /** The account from the API, or the saved copy when offline. */
     suspend fun refresh(): MeDto? =
-        attempt { offline.fetch(Shelf.Account, KEY, MeDto.serializer()) { api.me() } }?.also { state.value = it }
+        attempt { offline.fetch(Shelf.Account, KEY, MeDto.serializer()) { api.me() } }?.also {
+            state.value = it
+            syncLanguage(it)
+        }
+
+    private fun syncLanguage(me: MeDto) {
+        val language = profileLanguage(Locale.getDefault())
+        if (languageSynced || me.language == language) return
+        languageSynced = true
+        scope.launch {
+            if (attempt { api.updateProfile(UpdateProfileRequestDto(language = language)) } != null) {
+                update { it.copy(language = language) }
+            } else {
+                languageSynced = false
+            }
+        }
+    }
 
     fun update(transform: (MeDto) -> MeDto) {
         val updated = state.updateAndGet { it?.let(transform) } ?: return
@@ -60,5 +81,11 @@ internal class AccountRepository @Inject constructor(
 
     private companion object {
         const val KEY = "me"
+
+        fun profileLanguage(locale: Locale): String = when (locale.language) {
+            "pt" -> if (locale.country == "PT") "pt-PT" else "pt-BR"
+            "" -> "en"
+            else -> locale.language
+        }
     }
 }

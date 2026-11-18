@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="notifications_tab_all">All</string>
+    <string name="notifications_tab_unread">Unread</string>
+    <string name="notifications_empty_unread">No notifications match this filter.</string>
     <string name="notifications_title">Notifications</string>
     <string name="notifications_back">Back</string>
     <string name="notifications_more">More options</string>

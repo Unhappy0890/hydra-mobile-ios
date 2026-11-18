@@ -18,6 +18,7 @@ data class ProfileRoute(
     val displayName: String? = null,
     val avatarUrl: String? = null,
     val isCloudSubscriber: Boolean = false,
+    val souvenirId: String? = null,
 )
 
 fun NavController.navigateToProfile(user: UserSummary) =

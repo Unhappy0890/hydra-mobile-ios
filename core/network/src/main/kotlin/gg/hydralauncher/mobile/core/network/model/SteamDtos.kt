@@ -31,6 +31,7 @@ data class SteamAppDetailsDto(
     @SerialName("controller_support") val controllerSupport: String? = null,
     val categories: List<SteamCategoryDto> = emptyList(),
     @SerialName("supported_languages") val supportedLanguages: String? = null,
+    @SerialName("pc_requirements") val pcRequirements: JsonElement? = null,
 )
 
 @Serializable

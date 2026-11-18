@@ -51,6 +51,8 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
@@ -72,6 +74,7 @@ internal fun NotificationsScreen(
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
     onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
     onCloudGiftClick: (giftId: String) -> Unit,
+    onSouvenirClick: (ownerId: String, souvenirId: String) -> Unit = { _, _ -> onMyProfileClick() },
     viewModel: NotificationsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -100,7 +103,12 @@ internal fun NotificationsScreen(
             is NotificationKind.ReviewUpvoted -> onReviewClick(kind.gameId, kind.reviewId)
             is NotificationKind.ReviewReplied -> onReviewClick(kind.gameId, kind.reviewId)
             is NotificationKind.ReplyUpvoted -> onReviewClick(kind.gameId, kind.reviewId)
-            is NotificationKind.BadgeReceived, is NotificationKind.SouvenirLiked -> onMyProfileClick()
+            is NotificationKind.BadgeReceived -> onMyProfileClick()
+            is NotificationKind.SouvenirLiked -> {
+                val owner = kind.ownerId
+                val souvenir = kind.souvenirId
+                if (owner != null && souvenir != null) onSouvenirClick(owner, souvenir) else onMyProfileClick()
+            }
             is NotificationKind.RetroAchievementsSyncFailed -> kind.gameId?.let(onGameClick)
             is NotificationKind.ScreenshotLiked -> kind.target?.let { onScreenshotClick(it.ownerId, it.screenshotId) }
             is NotificationKind.ScreenshotCommented -> kind.target?.let { onScreenshotClick(it.ownerId, it.screenshotId) }
@@ -161,7 +169,14 @@ internal fun NotificationsScreen(
                 }
             },
         )
-        HydraDivider()
+        HydraTabRow(
+            tabs = listOf(
+                HydraTab(stringResource(R.string.notifications_tab_all)),
+                HydraTab(stringResource(R.string.notifications_tab_unread)),
+            ),
+            selectedIndex = if (uiState.unreadOnly) 1 else 0,
+            onSelect = { viewModel.setUnreadOnly(it == 1) },
+        )
         val state = uiState
         when {
             state.notifications.isEmpty() && state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -184,7 +199,7 @@ internal fun NotificationsScreen(
             state.notifications.isEmpty() -> EmptyState(
                 icon = HydraIcons.Bell,
                 title = stringResource(R.string.notifications_empty_title),
-                message = stringResource(R.string.notifications_empty_message),
+                message = stringResource(if (state.unreadOnly) R.string.notifications_empty_unread else R.string.notifications_empty_message),
             )
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 4.dp)) {
                 items(state.notifications, key = { it.id }) { notification ->

@@ -7,6 +7,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
+import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
 import gg.hydralauncher.mobile.feature.game.AchievementsScreen
@@ -22,7 +23,7 @@ data class GameRoute(val gameId: String, val fromSurprise: Boolean = false)
 data class AchievementsRoute(val gameId: String)
 
 @Serializable
-data class ReviewsRoute(val gameId: String)
+data class ReviewsRoute(val gameId: String, val recompilationSlug: String? = null, val recompilationName: String? = null)
 
 @Serializable
 data class ReviewThreadRoute(val gameId: String, val reviewId: String)
@@ -50,6 +51,9 @@ fun NavController.navigateBackToGame(gameId: String) {
 fun NavController.navigateToAchievements(gameId: String) = navigate(AchievementsRoute(gameId))
 
 fun NavController.navigateToReviews(gameId: String) = navigate(ReviewsRoute(gameId))
+
+fun NavController.navigateToRecompilationReviews(objectId: String, slug: String, name: String) =
+    navigate(ReviewsRoute("${LibraryGame.CLASSICS_SHOP}:$objectId", recompilationSlug = slug, recompilationName = name))
 
 fun NavController.navigateToReviewThread(gameId: String, reviewId: String) =
     navigate(ReviewThreadRoute(gameId, reviewId))

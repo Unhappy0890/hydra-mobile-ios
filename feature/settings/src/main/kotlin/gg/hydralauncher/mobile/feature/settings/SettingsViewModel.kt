@@ -9,17 +9,21 @@ import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.data.repository.SettingsRepository
+import gg.hydralauncher.mobile.core.model.AccountPage
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.UserSettings
 import gg.hydralauncher.mobile.core.model.UserSummary
+import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -34,6 +38,8 @@ sealed interface SettingsUiState {
         val screenshotsEnabled: Boolean = false,
     ) : SettingsUiState
 }
+
+data class AccountUpdate(val page: AccountPage, val url: String)
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -57,6 +63,34 @@ class SettingsViewModel @Inject constructor(
 
     private val saveResults = MutableSharedFlow<Boolean>(extraBufferCapacity = 4)
     val saved: SharedFlow<Boolean> = saveResults.asSharedFlow()
+
+    private val accountUpdateState = MutableStateFlow<AccountUpdate?>(null)
+    val accountUpdate: StateFlow<AccountUpdate?> = accountUpdateState.asStateFlow()
+
+    private val accountUpdatedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val accountUpdated: SharedFlow<Unit> = accountUpdatedEvents.asSharedFlow()
+
+    fun openAccountPage(page: AccountPage) {
+        viewModelScope.launch {
+            accountUpdateState.value = AccountUpdate(page, sessionRepository.accountUpdateUrl(page, Locale.getDefault().language.ifEmpty { "en" }))
+        }
+    }
+
+    fun closeAccountPage() {
+        accountUpdateState.value = null
+    }
+
+    fun onAccountUpdated() {
+        accountUpdateState.value = null
+        viewModelScope.launch {
+            settingsRepository.refreshAccount()
+            accountUpdatedEvents.emit(Unit)
+        }
+    }
+
+    fun isAuthHost(host: String): Boolean = sessionRepository.isSignInHost(host)
+
+    fun isAccountUpdatedCallback(url: String): Boolean = sessionRepository.isAccountUpdatedCallback(url)
 
     fun setProfileVisibility(visibility: ProfileVisibility) {
         viewModelScope.launch { settingsRepository.setProfileVisibility(visibility) }

@@ -31,6 +31,7 @@ data class NotificationsUiState(
     val answeredRequests: Map<String, Boolean> = emptyMap(),
     val pendingRequests: Set<String> = emptySet(),
     val friendIds: Set<String> = emptySet(),
+    val unreadOnly: Boolean = false,
 ) {
     val hasUnread: Boolean get() = notifications.any { !it.isRead }
 
@@ -73,12 +74,18 @@ class NotificationsViewModel @Inject constructor(
         viewModelScope.launch { notificationsRepository.changes.collect { refreshTop() } }
     }
 
+    fun setUnreadOnly(only: Boolean) {
+        if (state.value.unreadOnly == only) return
+        state.update { it.copy(unreadOnly = only, notifications = emptyList(), nextSkip = 0) }
+        reload()
+    }
+
     fun reload() {
         pageJob?.cancel()
         state.update { it.copy(loading = true, failed = false) }
         viewModelScope.launch { friendsRepository.refreshRequests() }
         pageJob = viewModelScope.launch {
-            val page = load { notificationsRepository.page(skip = 0) }
+            val page = load { notificationsRepository.page(skip = 0, unreadOnly = state.value.unreadOnly) }
             if (page == null && state.value.notifications.isNotEmpty()) {
                 state.update { it.copy(loading = false) }
                 eventFlow.emit(NotificationsEvent.RefreshFailed)
@@ -101,9 +108,11 @@ class NotificationsViewModel @Inject constructor(
             return
         }
         viewModelScope.launch { friendsRepository.refreshRequests() }
+        val unreadOnly = state.value.unreadOnly
         viewModelScope.launch {
-            val page = load { notificationsRepository.page(skip = 0) } ?: return@launch
+            val page = load { notificationsRepository.page(skip = 0, unreadOnly = unreadOnly) } ?: return@launch
             state.update { latest ->
+                if (latest.unreadOnly != unreadOnly) return@update latest
                 val known = latest.notifications.mapTo(mutableSetOf()) { it.id }
                 val fresh = page.notifications.filterNot { it.id in known }
                 val updated = page.notifications.associateBy { it.id }
@@ -123,7 +132,7 @@ class NotificationsViewModel @Inject constructor(
         if (current.loading || current.notifications.isEmpty()) return
         state.update { it.copy(loading = true, failed = false) }
         pageJob = viewModelScope.launch {
-            val page = load { notificationsRepository.page(skip = skip) }
+            val page = load { notificationsRepository.page(skip = skip, unreadOnly = state.value.unreadOnly) }
             state.update { latest ->
                 if (page == null) {
                     latest.copy(loading = false, failed = true)

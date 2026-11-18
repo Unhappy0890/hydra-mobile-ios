@@ -26,6 +26,7 @@ import gg.hydralauncher.mobile.core.network.model.CloudSavesUsageDto
 import gg.hydralauncher.mobile.core.network.model.CloudSnapshotDto
 import gg.hydralauncher.mobile.core.network.model.CollectionDto
 import gg.hydralauncher.mobile.core.network.model.CollectionOrderRequestDto
+import gg.hydralauncher.mobile.core.network.model.CombinedAchievementsDto
 import gg.hydralauncher.mobile.core.network.model.CreateCollectionRequestDto
 import gg.hydralauncher.mobile.core.network.model.CreateReviewAnswerRequestDto
 import gg.hydralauncher.mobile.core.network.model.CreateReviewRequestDto
@@ -59,6 +60,7 @@ import gg.hydralauncher.mobile.core.network.model.RecompilationSummaryDto
 import gg.hydralauncher.mobile.core.network.model.ReportRequestDto
 import gg.hydralauncher.mobile.core.network.model.ReviewAnswerDto
 import gg.hydralauncher.mobile.core.network.model.ReviewAnswersResponseDto
+import gg.hydralauncher.mobile.core.network.model.ReviewCheckDto
 import gg.hydralauncher.mobile.core.network.model.ReviewsResponseDto
 import gg.hydralauncher.mobile.core.network.model.ScreenshotCommentDto
 import gg.hydralauncher.mobile.core.network.model.ScreenshotCommentRequestDto
@@ -74,6 +76,8 @@ import gg.hydralauncher.mobile.core.network.model.SendFriendRequestDto
 import gg.hydralauncher.mobile.core.network.model.SetArtworkRequestDto
 import gg.hydralauncher.mobile.core.network.model.SetCollectionsRequestDto
 import gg.hydralauncher.mobile.core.network.model.ShopAssetsDto
+import gg.hydralauncher.mobile.core.network.model.ShopDetailsBatchItemDto
+import gg.hydralauncher.mobile.core.network.model.ShopDetailsBatchRequestDto
 import gg.hydralauncher.mobile.core.network.model.ShopDetailsDto
 import gg.hydralauncher.mobile.core.network.model.SnapshotManifestDto
 import gg.hydralauncher.mobile.core.network.model.SouvenirVisibilityRequestDto
@@ -206,7 +210,15 @@ interface HydraApi {
         @Query("sortBy") sortBy: String,
         @Query("take") take: Int = 20,
         @Query("skip") skip: Int = 0,
+        @Query("recompilationSlug") recompilationSlug: String? = null,
     ): ReviewsResponseDto
+
+    @GET("games/{shop}/{objectId}/reviews/check")
+    suspend fun reviewCheck(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Query("recompilationSlug") recompilationSlug: String? = null,
+    ): ReviewCheckDto
 
     /** Replies to a review, oldest first. Your own replies show even while held for moderation. */
     @GET("games/{shop}/{objectId}/reviews/{reviewId}/answers")
@@ -268,6 +280,16 @@ interface HydraApi {
         /** Achievement names and descriptions come back in this language; the API defaults to English. */
         @Query("language") language: String? = null,
     ): ResponseBody
+
+    @POST("games/shop-details")
+    suspend fun shopDetailsBatch(@Body request: ShopDetailsBatchRequestDto): List<ShopDetailsBatchItemDto>
+
+    @GET("profile/achievements/combined")
+    suspend fun combinedAchievements(
+        @Query("shop") shop: String,
+        @Query("objectId") objectId: String,
+        @Query("language") language: String,
+    ): CombinedAchievementsDto
 
     /** Only your unlocked achievements; `[]` when the game isn't in your library. */
     @GET("users/{userId}/games/achievements")
@@ -542,7 +564,11 @@ interface HydraApi {
     suspend fun acceptCloudGift(@Path("id") id: String)
 
     @GET("profile/notifications")
-    suspend fun notifications(@Query("take") take: Int, @Query("skip") skip: Int): NotificationsPageDto
+    suspend fun notifications(
+        @Query("take") take: Int,
+        @Query("skip") skip: Int,
+        @Query("filter") filter: String? = null,
+    ): NotificationsPageDto
 
     @GET("profile/notifications/count")
     suspend fun notificationCount(): NotificationCountDto

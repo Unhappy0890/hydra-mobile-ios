@@ -69,8 +69,8 @@ internal class NetworkNotificationsRepository @Inject constructor(
         attempt { api.notificationCount() }?.let { unread.value = it.count }
     }
 
-    override suspend fun page(skip: Int, take: Int): NotificationPage {
-        val response = api.notifications(take = take, skip = skip)
+    override suspend fun page(skip: Int, take: Int, unreadOnly: Boolean): NotificationPage {
+        val response = api.notifications(take = take, skip = skip, filter = UNREAD.takeIf { unreadOnly })
         val titles = badges()
         val notifications = response.notifications.map { it.toModel(titles) }
         val loaded = skip + response.notifications.size
@@ -152,6 +152,8 @@ internal class NetworkNotificationsRepository @Inject constructor(
                 gameTitle = text("gameTitle").orEmpty(),
                 achievementName = text("primaryAchievementName") ?: text("achievementName"),
                 count = number("likeCount"),
+                ownerId = url?.let(Uri::parse)?.takeIf { it.isHierarchical }?.getQueryParameter("userId")?.takeIf { it.isNotBlank() },
+                souvenirId = text("souvenirId"),
             )
             "SCREENSHOT_LIKE" -> NotificationKind.ScreenshotLiked(text("gameTitle"), number("likeCount"), screenshotTarget())
             "SCREENSHOT_COMMENT" -> NotificationKind.ScreenshotCommented(text("gameTitle"), text("commenterDisplayName").orEmpty(), screenshotTarget())
@@ -182,3 +184,5 @@ internal class NetworkNotificationsRepository @Inject constructor(
     }
 
 }
+
+private const val UNREAD = "unread"

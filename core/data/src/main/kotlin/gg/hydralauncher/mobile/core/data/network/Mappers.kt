@@ -1,6 +1,7 @@
 package gg.hydralauncher.mobile.core.data.network
 
 import gg.hydralauncher.mobile.core.model.Achievement
+import gg.hydralauncher.mobile.core.model.AchievementSet
 import gg.hydralauncher.mobile.core.model.Badge
 import gg.hydralauncher.mobile.core.model.CloudSubscription
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
@@ -91,6 +92,7 @@ internal fun CatalogueSearchResultDto.toGame(): Game = Game(
     publisher = publishers.firstOrNull(),
     releaseYear = releaseYear,
     platform = platform,
+    hasRecompilation = recompilations.isNotEmpty(),
 )
 
 /**
@@ -263,6 +265,8 @@ internal fun AchievementDto.toModel() = Achievement(
     lockedIconUrl = icongray,
     points = points,
     hidden = hidden,
+    rarityPercent = globalUnlockPercentage,
+    set = set?.let { AchievementSet(it.id, it.name?.takeIf { name -> name.isNotBlank() }, it.order) },
 )
 
 internal fun UserFriendDto.toSummary() = UserSummary(
@@ -361,6 +365,8 @@ internal fun GameReviewDto.toModel(
         originalLanguage = detectedLanguage.takeIf { translated != null },
         myVote = voteOf(hasUpvoted, hasDownvoted),
         isOwn = isOwn,
+        isBlocked = isBlocked,
+        recompilationName = recompilation?.name?.takeIf { it.isNotBlank() },
     )
 }
 
@@ -379,6 +385,7 @@ internal fun ReviewAnswerDto.toModel(meId: String? = null, language: String = de
         originalLanguage = detectedLanguage.takeIf { translated != null },
         myVote = voteOf(hasUpvoted, hasDownvoted),
         isOwn = isOwn,
+        isBlocked = isBlocked,
     )
 }
 

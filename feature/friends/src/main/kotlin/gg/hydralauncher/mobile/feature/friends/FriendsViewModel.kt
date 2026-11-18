@@ -7,6 +7,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import gg.hydralauncher.mobile.core.data.repository.ChatRepository
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
@@ -38,6 +39,7 @@ sealed interface FriendsUiState {
         val online: List<Friend>,
         val offline: List<Friend>,
         val isFiltering: Boolean,
+        val unread: Map<String, Int> = emptyMap(),
     ) : FriendsUiState {
         val hasRequests: Boolean get() = received.isNotEmpty() || sent.isNotEmpty()
         val isEmpty: Boolean get() = !hasRequests && online.isEmpty() && offline.isEmpty()
@@ -68,6 +70,7 @@ class FriendsViewModel @Inject constructor(
     private val friendsRepository: FriendsRepository,
     private val profileRepository: ProfileRepository,
     private val networkMonitor: NetworkMonitor,
+    chatRepository: ChatRepository,
 ) : ViewModel() {
 
     /** Held as Compose state so the text field never lags behind the flow. */
@@ -79,7 +82,12 @@ class FriendsViewModel @Inject constructor(
         friendsRepository.requests,
         profileRepository.me,
         snapshotFlow { query },
-    ) { friends, requests, me, rawQuery ->
+        chatRepository.conversations,
+    ) { friends, requests, me, rawQuery, conversations ->
+        val unread = conversations.filter { it.unreadCount > 0 }.associate { it.friend.id to it.unreadCount }
+        val lastMessageAt = conversations.associate { it.friend.id to it.lastMessageAt }
+        val byUnread = compareByDescending<Friend> { (unread[it.user.id] ?: 0) > 0 }
+            .thenByDescending { if ((unread[it.user.id] ?: 0) > 0) lastMessageAt[it.user.id] ?: 0L else 0L }
         val q = rawQuery.trim()
         fun matches(user: UserSummary) = q.isEmpty() || user.displayName.contains(q, ignoreCase = true)
         val visibleRequests = requests.filter { matches(it.user) }
@@ -92,12 +100,13 @@ class FriendsViewModel @Inject constructor(
             sent = visibleRequests.filter { it.direction == FriendRequest.Direction.Sent },
             online = visibleFriends
                 .filter { it.presence.isOnline }
-                .sortedBy { if (it.presence == Presence.InGame) 0 else 1 },
+                .sortedWith(byUnread.thenBy { if (it.presence == Presence.InGame) 0 else 1 }),
             // Also friends whose presence is unknown, as when the list comes from the offline copy.
             offline = visibleFriends
                 .filterNot { it.presence.isOnline }
-                .sortedBy { it.user.displayName.lowercase() },
+                .sortedWith(byUnread.thenBy { it.user.displayName.lowercase() }),
             isFiltering = q.isNotEmpty(),
+            unread = unread,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FriendsUiState.Loading)
 

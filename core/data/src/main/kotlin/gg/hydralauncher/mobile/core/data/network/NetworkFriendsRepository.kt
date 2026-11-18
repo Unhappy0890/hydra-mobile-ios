@@ -18,7 +18,9 @@ import gg.hydralauncher.mobile.core.network.model.UserFriendDto
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +42,7 @@ internal class NetworkFriendsRepository @Inject constructor(
     @ApplicationScope scope: CoroutineScope,
     private val offline: OfflineStore,
     network: NetworkMonitor,
+    friendSignals: FriendSignals = FriendSignals(),
 ) : FriendsRepository {
 
     private val friendState = MutableStateFlow<List<Friend>>(emptyList())
@@ -59,6 +62,7 @@ internal class NetworkFriendsRepository @Inject constructor(
                     launch { loadFriends() }
                     launch { loadRequests() }
                 }
+                launch { followSignals(friendSignals) }
                 network.whenBackOnline {
                     coroutineScope {
                         launch { loadFriends() }
@@ -70,6 +74,32 @@ internal class NetworkFriendsRepository @Inject constructor(
     }
 
     override suspend fun refreshRequests() = loadRequests()
+
+    private suspend fun followSignals(signals: FriendSignals): Unit = coroutineScope {
+        var reload: Job? = null
+        signals.signals.collect { signal ->
+            when (signal) {
+                is FriendSignal.Presence -> friendState.update { list ->
+                    list.map { friend ->
+                        if (friend.user.id != signal.friendId) {
+                            friend
+                        } else if (signal.online) {
+                            friend.copy(presence = if (friend.currentGame != null) Presence.InGame else Presence.Online)
+                        } else {
+                            friend.copy(presence = Presence.Offline, currentGame = null)
+                        }
+                    }
+                }
+                FriendSignal.GameSession -> if (reload?.isActive != true) {
+                    reload = launch {
+                        loadFriends()
+                        delay(GAME_SESSION_THROTTLE_MS)
+                    }
+                }
+                FriendSignal.Requests -> launch { loadRequests() }
+            }
+        }
+    }
 
     override suspend fun acceptRequest(requestId: String): Boolean {
         if (!session.signedIn.value) return false
@@ -156,6 +186,7 @@ internal class NetworkFriendsRepository @Inject constructor(
         const val REFUSED = "REFUSED"
 
         const val FRIENDS_KEY = "friends"
+        const val GAME_SESSION_THROTTLE_MS = 10_000L
         const val REQUESTS_KEY = "friend-requests"
         val FRIENDS = ListSerializer(UserFriendDto.serializer())
         val REQUESTS = ListSerializer(FriendRequestDto.serializer())

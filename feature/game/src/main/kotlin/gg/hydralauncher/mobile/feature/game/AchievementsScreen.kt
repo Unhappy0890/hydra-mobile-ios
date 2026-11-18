@@ -67,11 +67,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
+import gg.hydralauncher.mobile.core.designsystem.component.FullscreenImageViewer
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
+import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
+import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.StatItem
 import gg.hydralauncher.mobile.core.designsystem.component.StatsCard
 import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
@@ -81,6 +84,7 @@ import gg.hydralauncher.mobile.core.model.Achievement
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.formatPercent
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import java.text.DateFormat
@@ -113,6 +117,7 @@ internal fun AchievementsScreen(
         onFilterChange = viewModel::setFilter,
         onSortChange = viewModel::setSort,
         onReveal = viewModel::reveal,
+        onQueryChange = viewModel::setQuery,
         onAddToLibrary = {
             if (account.signedIn) {
                 viewModel.addToLibrary()
@@ -137,8 +142,13 @@ internal fun AchievementsContent(
     onReveal: (String) -> Unit,
     onAddToLibrary: () -> Unit,
     modifier: Modifier = Modifier,
+    onQueryChange: (String) -> Unit = {},
 ) {
     val title = stringResource(R.string.game_achievements)
+    var souvenir by rememberSaveable { mutableStateOf<String?>(null) }
+    souvenir?.let { url ->
+        FullscreenImageViewer(url = url, contentDescription = stringResource(R.string.achievements_view_souvenir), onDismiss = { souvenir = null })
+    }
     Box(
         modifier
             .fillMaxSize()
@@ -205,17 +215,39 @@ internal fun AchievementsContent(
                         item(key = "stats") { CatalogueSummary(uiState.progress, numbers) }
                         item(key = "track") { TrackProgressCard(onAddToLibrary) }
                     }
-                    uiState.sections.forEach { section ->
-                        achievementSection(
-                            section = section,
-                            owned = uiState.inLibrary,
-                            revealed = uiState.revealed,
-                            showHidden = showHidden,
-                            numbers = numbers,
-                            formatDate = { dates.format(Date(it)) },
-                            onSortChange = onSortChange,
-                            onReveal = onReveal,
+                    item(key = "search") {
+                        HydraSearchField(
+                            value = uiState.query,
+                            onValueChange = onQueryChange,
+                            placeholder = stringResource(R.string.achievements_search),
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
                         )
+                    }
+                    val searching = uiState.query.isNotBlank()
+                    if (searching && uiState.sections.all { it.achievements.isEmpty() }) {
+                        item(key = "no-matches") {
+                            EmptyState(
+                                icon = HydraIcons.Search,
+                                title = stringResource(R.string.achievements_no_matches),
+                                message = stringResource(R.string.achievements_no_matches_message),
+                            )
+                        }
+                    } else {
+                        uiState.sections.forEach { section ->
+                            achievementSection(
+                                section = section,
+                                owned = uiState.inLibrary,
+                                revealed = uiState.revealed,
+                                showHidden = showHidden,
+                                numbers = numbers,
+                                formatDate = { dates.format(Date(it)) },
+                                onSortChange = onSortChange,
+                                onReveal = onReveal,
+                                sets = uiState.sets.takeIf { uiState.grouped },
+                                searching = searching,
+                                onSouvenir = { souvenir = it },
+                            )
+                        }
                     }
                 }
                 SubpageTopBar(title, bar, onBack)
@@ -382,7 +414,11 @@ private fun LazyListScope.achievementSection(
     formatDate: (Long) -> String,
     onSortChange: (AchievementSectionKind, AchievementSort) -> Unit,
     onReveal: (String) -> Unit,
+    sets: List<AchievementSetGroup>? = null,
+    searching: Boolean = false,
+    onSouvenir: (String) -> Unit = {},
 ) {
+    if (searching && section.achievements.isEmpty()) return
     item(key = "header-${section.kind}") {
         SectionTitleRow(section, onSortChange = { onSortChange(section.kind, it) })
     }
@@ -404,17 +440,46 @@ private fun LazyListScope.achievementSection(
         }
         return
     }
-    itemsIndexed(section.achievements, key = { _, achievement -> "${section.kind}-${achievement.id}" }) { index, achievement ->
-        AchievementItem(
-            achievement = achievement,
-            owned = owned,
-            covered = achievement.hidden && !achievement.isUnlocked && !showHidden && achievement.id !in revealed,
-            numbers = numbers,
-            formatDate = formatDate,
-            onReveal = { onReveal(achievement.id) },
-            isFirst = index == 0,
-            isLast = index == section.achievements.lastIndex,
-        )
+    val groups = if (sets == null) {
+        listOf(null to section.achievements)
+    } else {
+        sets.mapNotNull { group ->
+            section.achievements.filter { it.set?.id == group.set?.id }.takeIf { it.isNotEmpty() }?.let { group to it }
+        }
+    }
+    groups.forEach { (group, items) ->
+        if (group != null) {
+            item(key = "set-${section.kind}-${group.set?.id}") { SetHeader(group) }
+        }
+        itemsIndexed(items, key = { _, achievement -> "${section.kind}-${achievement.id}" }) { index, achievement ->
+            AchievementItem(
+                achievement = achievement,
+                owned = owned,
+                covered = achievement.hidden && !achievement.isUnlocked && !showHidden && achievement.id !in revealed,
+                numbers = numbers,
+                formatDate = formatDate,
+                onReveal = { onReveal(achievement.id) },
+                isFirst = index == 0,
+                isLast = index == items.lastIndex,
+                onSouvenir = onSouvenir,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SetHeader(group: AchievementSetGroup) {
+    val set = group.set
+    val name = when {
+        set == null -> stringResource(R.string.achievements_set_other)
+        else -> set.name ?: stringResource(R.string.achievements_set_base)
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(name, style = MaterialTheme.typography.labelLarge, color = HydraColors.Muted, modifier = Modifier.weight(1f).semantics { heading() })
+        Text("${group.unlocked} / ${group.total}", style = MaterialTheme.typography.labelMedium, color = HydraColors.Secondary)
     }
 }
 
@@ -505,6 +570,8 @@ private fun sortLabel(sort: AchievementSort): String = stringResource(
         AchievementSort.GameOrder -> R.string.achievements_sort_game_order
         AchievementSort.MostPoints -> R.string.achievements_sort_most_points
         AchievementSort.FewestPoints -> R.string.achievements_sort_fewest_points
+        AchievementSort.MostCommon -> R.string.achievements_sort_most_common
+        AchievementSort.MostRare -> R.string.achievements_sort_most_rare
     },
 )
 
@@ -522,6 +589,7 @@ private fun AchievementItem(
     onReveal: () -> Unit,
     isFirst: Boolean,
     isLast: Boolean,
+    onSouvenir: (String) -> Unit = {},
 ) {
     val locked = owned && !achievement.isUnlocked
     val revealLabel = stringResource(R.string.achievements_reveal)
@@ -565,6 +633,32 @@ private fun AchievementItem(
                         modifier = Modifier.padding(top = 3.dp),
                     )
                 }
+                achievement.rarityPercent?.takeIf { !covered }?.let { percent ->
+                    Row(
+                        modifier = Modifier.padding(top = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(HydraIcons.Players, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(12.dp))
+                        Text(
+                            stringResource(R.string.game_achievement_rarity, formatPercent(percent)),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Normal,
+                            color = HydraColors.Secondary,
+                        )
+                    }
+                }
+            }
+            achievement.souvenirUrl?.takeIf { achievement.isUnlocked }?.let { url ->
+                NetworkImage(
+                    url = url,
+                    contentDescription = stringResource(R.string.achievements_souvenir_alt, achievement.name),
+                    modifier = Modifier
+                        .size(width = 56.dp, height = 36.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .border(1.dp, HydraColors.BorderStrong, RoundedCornerShape(4.dp))
+                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.achievements_view_souvenir)) { onSouvenir(url) },
+                )
             }
             achievement.points?.let { points ->
                 Column(horizontalAlignment = Alignment.End) {

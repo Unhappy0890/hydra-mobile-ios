@@ -38,6 +38,8 @@ data class RecompilationDetails(
     val gameTitle: String,
     val gamePlatform: String?,
     val heroUrl: String?,
+    val reviewCount: Int = 0,
+    val averageScore: Double? = null,
 )
 
 data class RecompilationReadme(

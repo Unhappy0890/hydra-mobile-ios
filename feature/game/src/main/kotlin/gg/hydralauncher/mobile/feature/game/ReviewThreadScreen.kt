@@ -375,6 +375,19 @@ private fun ReplyItem(
     onVote: (Vote) -> Unit,
     onDelete: (() -> Unit)?,
 ) {
+    var blockedShown by rememberSaveable(reply.id) { mutableStateOf(false) }
+    if (reply.isBlocked && !blockedShown) {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.game_reply_blocked),
+                style = MaterialTheme.typography.bodySmall,
+                color = HydraColors.Secondary,
+                modifier = Modifier.weight(1f),
+            )
+            HydraTextButton(stringResource(R.string.game_reply_blocked_show), { blockedShown = true })
+        }
+        return
+    }
     var confirmDelete by rememberSaveable(reply.id) { mutableStateOf(false) }
     Row(
         modifier = Modifier

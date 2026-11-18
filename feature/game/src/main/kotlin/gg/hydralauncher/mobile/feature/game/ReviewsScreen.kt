@@ -52,11 +52,11 @@ import gg.hydralauncher.mobile.core.model.ReviewSummary
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
-import gg.hydralauncher.mobile.core.ui.rememberReviewActions
 import gg.hydralauncher.mobile.core.ui.ReviewActions
 import gg.hydralauncher.mobile.core.ui.ReviewCard
 import gg.hydralauncher.mobile.core.ui.ReviewHeader
 import gg.hydralauncher.mobile.core.ui.formatRating
+import gg.hydralauncher.mobile.core.ui.rememberReviewActions
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import kotlinx.coroutines.launch
 
@@ -120,6 +120,7 @@ internal fun ReviewsContent(
     modifier: Modifier = Modifier,
 ) {
     val title = stringResource(R.string.game_reviews)
+    val signedIn = LocalAccountAccess.current.signedIn
     Box(
         modifier
             .fillMaxSize()
@@ -176,10 +177,15 @@ internal fun ReviewsContent(
                     contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 ) {
                     item(key = "hero") {
-                        SubpageHero(uiState.game, overline = title, bar = bar)
+                        SubpageHero(uiState.game, overline = uiState.recompilationName?.let { "$title · $it" } ?: title, bar = bar)
                     }
+                    val canWrite = feed.reviews.none { it.isOwn }
+                    val locked = canWrite && signedIn && !hasReviewPlaytime(uiState.playtimeMinutes)
                     item(key = "summary") {
-                        RatingSummary(uiState.summary, onWriteReview.takeIf { feed.reviews.none { it.isOwn } })
+                        RatingSummary(uiState.summary, onWriteReview.takeIf { canWrite && !locked })
+                    }
+                    if (locked) {
+                        item(key = "locked") { ReviewLockedNotice(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) }
                     }
                     item(key = "tabs") {
                         SortTabs(feed.sort, onSortChange, Modifier.padding(top = 16.dp, bottom = 8.dp))

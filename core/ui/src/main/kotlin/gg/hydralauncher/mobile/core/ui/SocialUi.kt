@@ -1,52 +1,54 @@
 package gg.hydralauncher.mobile.core.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.border
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.OverlayPill
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
@@ -71,6 +73,11 @@ fun ReviewCard(
     onVote: ((Vote) -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
 ) {
+    var blockedShown by rememberSaveable(review.id) { mutableStateOf(false) }
+    if (review.isBlocked && !blockedShown) {
+        BlockedNotice(stringResource(R.string.core_ui_review_blocked), onShow = { blockedShown = true }, modifier = modifier)
+        return
+    }
     var confirmDelete by rememberSaveable(review.id) { mutableStateOf(false) }
     if (confirmDelete && onDelete != null) {
         AlertDialog(
@@ -155,6 +162,9 @@ fun ReviewCard(
                 }
             }
         }
+        review.recompilationName?.let { name ->
+            Box(Modifier.padding(top = 8.dp)) { MetaItem(HydraIcons.Monitor, stringResource(R.string.core_ui_review_played_with, name)) }
+        }
         TranslatableBody(
             key = review.id,
             content = review.content,
@@ -188,6 +198,21 @@ fun ReviewCard(
                 val replies = pluralStringResource(R.plurals.core_ui_replies, review.replyCount, review.replyCount)
                 ReviewCount(HydraIcons.Message, replies, replies)
             }
+            if (review.isBlocked) {
+                Spacer(Modifier.weight(1f))
+                HydraTextButton(stringResource(R.string.core_ui_hide), { blockedShown = false })
+            }
+        }
+    }
+}
+
+@Composable
+fun BlockedNotice(text: String, onShow: () -> Unit, modifier: Modifier = Modifier) {
+    HydraCard(modifier = modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(HydraIcons.Ban, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(16.dp))
+            Text(text, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary, modifier = Modifier.weight(1f).padding(start = 10.dp))
+            HydraTextButton(stringResource(R.string.core_ui_show), onShow)
         }
     }
 }

@@ -48,9 +48,11 @@ import androidx.compose.ui.unit.dp
 import gg.hydralauncher.mobile.core.designsystem.component.CountBadge
 import gg.hydralauncher.mobile.core.designsystem.component.HydraBottomSheet
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.model.GameDetails
 import gg.hydralauncher.mobile.core.model.ReviewSummary
 import gg.hydralauncher.mobile.core.ui.formatRating
 
@@ -62,6 +64,7 @@ internal fun ReviewsHeader(
     summary: ReviewSummary,
     onRate: ((score: Int) -> Unit)?,
     modifier: Modifier = Modifier,
+    locked: Boolean = false,
 ) {
     Column(modifier.padding(horizontal = 16.dp)) {
         Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -85,9 +88,75 @@ internal fun ReviewsHeader(
             Box(Modifier.height(12.dp))
         }
 
-        if (onRate != null) {
+        if (locked) {
+            ReviewLockedNotice()
+            Box(Modifier.height(8.dp))
+        } else if (onRate != null) {
             RatePrompt(onRate)
             Box(Modifier.height(8.dp))
+        }
+    }
+}
+
+internal data class ReviewGate(val canRate: Boolean = true, val locked: Boolean = false, val showPrompt: Boolean = false)
+
+internal fun reviewGateOf(details: GameDetails, signedIn: Boolean, hasReviewed: Boolean?, promptDismissedAt: Long): ReviewGate {
+    val reviewed = hasReviewed == true || details.reviews.any { it.isOwn }
+    val enoughPlaytime = hasReviewPlaytime(details.playtimeMinutes)
+    val promptQuiet = System.currentTimeMillis() - promptDismissedAt < REVIEW_PROMPT_QUIET_MILLIS
+    return ReviewGate(
+        canRate = !reviewed && (!signedIn || enoughPlaytime),
+        locked = signedIn && !reviewed && !enoughPlaytime,
+        showPrompt = signedIn && details.inLibrary && enoughPlaytime && hasReviewed == false && !promptQuiet,
+    )
+}
+
+internal fun hasReviewPlaytime(minutes: Int): Boolean = minutes >= REVIEW_MIN_PLAYTIME_MINUTES
+
+private const val REVIEW_MIN_PLAYTIME_MINUTES = 60
+private const val REVIEW_PROMPT_QUIET_MILLIS = 7L * 24 * 60 * 60 * 1000
+
+@Composable
+internal fun ReviewLockedNotice(modifier: Modifier = Modifier) {
+    HydraCard(modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(HydraIcons.Lock, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(20.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.game_review_locked), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    pluralStringResource(R.plurals.game_review_locked_message, 1, 1),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HydraColors.Secondary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ReviewPromptCard(onLater: () -> Unit, onYes: () -> Unit, modifier: Modifier = Modifier) {
+    HydraCard(modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+        Text(stringResource(R.string.game_review_prompt_title), style = MaterialTheme.typography.titleSmall)
+        Text(
+            stringResource(R.string.game_review_prompt_message),
+            style = MaterialTheme.typography.bodySmall,
+            color = HydraColors.Secondary,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HydraButton(
+                text = stringResource(R.string.game_review_prompt_later),
+                onClick = onLater,
+                style = HydraButtonStyle.Outline,
+                height = 40.dp,
+                modifier = Modifier.weight(1f),
+            )
+            HydraButton(
+                text = stringResource(R.string.game_review_prompt_yes),
+                onClick = onYes,
+                height = 40.dp,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }

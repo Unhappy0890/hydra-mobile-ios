@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="recomp_reviews">Reviews</string>
+    <string name="recomp_reviews_none">No rating yet</string>
+    <plurals name="recomp_reviews_count">
+        <item quantity="one">%d review</item>
+        <item quantity="other">%d reviews</item>
+    </plurals>
+    <string name="recomp_played_for">Played for %1$s</string>
+    <string name="recomp_not_played">You haven\'t played %1$s yet</string>
     <string name="recomp_back">Back</string>
     <string name="recomp_by">by %1$s</string>
     <string name="recomp_pc_note">A PC version of this game. Install and play it from Hydra on your PC.</string>

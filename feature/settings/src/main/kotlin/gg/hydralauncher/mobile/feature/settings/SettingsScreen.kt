@@ -61,6 +61,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
 import gg.hydralauncher.mobile.core.designsystem.component.Overline
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.model.AccountPage
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.UserSettings
@@ -91,6 +92,20 @@ internal fun SettingsScreen(
             snackbar.showSnackbar(resources.getString(if (saved) R.string.settings_saved else R.string.settings_save_failed))
         }
     }
+    LaunchedEffect(viewModel) {
+        viewModel.accountUpdated.collect { snackbar.showSnackbar(resources.getString(R.string.settings_account_updated)) }
+    }
+    val accountUpdate by viewModel.accountUpdate.collectAsStateWithLifecycle()
+    accountUpdate?.let { update ->
+        AccountUpdateSheet(
+            url = update.url,
+            title = stringResource(if (update.page == AccountPage.Email) R.string.settings_update_email else R.string.settings_update_password),
+            isAuthHost = viewModel::isAuthHost,
+            isDone = viewModel::isAccountUpdatedCallback,
+            onDone = viewModel::onAccountUpdated,
+            onClose = viewModel::closeAccountPage,
+        )
+    }
     SettingsContent(
         uiState = uiState,
         onMyProfileClick = onMyProfileClick,
@@ -114,6 +129,7 @@ internal fun SettingsScreen(
         },
         onSignIn = viewModel::signIn,
         onSignOut = viewModel::signOut,
+        onAccountPage = viewModel::openAccountPage,
     )
 }
 
@@ -145,6 +161,7 @@ internal fun SettingsContent(
     onSignOut: () -> Unit,
     onCloudSavesClick: () -> Unit = {},
     onDisplayChange: (DisplayChange) -> Unit = {},
+    onAccountPage: (AccountPage) -> Unit = {},
 ) {
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
@@ -191,6 +208,33 @@ internal fun SettingsContent(
                             }
 
                             item { GroupTitle(stringResource(R.string.settings_section_account)) }
+                            item {
+                                HydraCard(Modifier.fillMaxWidth()) {
+                                    settings.username?.let { username ->
+                                        SettingsRow(
+                                            icon = HydraIcons.User,
+                                            title = stringResource(R.string.settings_username),
+                                            subtitle = username,
+                                            showChevron = false,
+                                            onClick = null,
+                                        )
+                                        HydraDivider()
+                                    }
+                                    SettingsRow(
+                                        icon = HydraIcons.Message,
+                                        title = stringResource(R.string.settings_update_email),
+                                        subtitle = settings.email ?: stringResource(R.string.settings_no_email),
+                                        onClick = { onAccountPage(AccountPage.Email) },
+                                    )
+                                    HydraDivider()
+                                    SettingsRow(
+                                        icon = HydraIcons.Lock,
+                                        title = stringResource(R.string.settings_update_password),
+                                        onClick = { onAccountPage(AccountPage.Password) },
+                                    )
+                                }
+                            }
+                            item { GroupTitle(stringResource(R.string.settings_section_privacy)) }
                             item {
                                 HydraCard(Modifier.fillMaxWidth()) {
                                     SettingsRow(
@@ -479,7 +523,7 @@ private fun GroupTitle(text: String) {
 private fun SettingsRow(
     icon: ImageVector,
     title: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     subtitle: String? = null,
     trailingText: String? = null,
     showChevron: Boolean = true,
@@ -488,7 +532,7 @@ private fun SettingsRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = if (subtitle != null) 64.dp else 56.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),

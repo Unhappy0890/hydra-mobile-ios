@@ -68,6 +68,11 @@
     <string name="core_ui_review_delete_title">Delete your review?</string>
     <string name="core_ui_review_delete_text">Your review and every reply to it will be removed. This can\'t be undone.</string>
     <string name="core_ui_cancel">Cancel</string>
+    <string name="core_ui_review_blocked">Review from blocked user</string>
+    <string name="core_ui_reply_blocked">Reply from blocked user</string>
+    <string name="core_ui_show">Show</string>
+    <string name="core_ui_hide">Hide</string>
+    <string name="core_ui_review_played_with">Played with %1$s</string>
     <string name="core_ui_review_sign_in_to_vote">Sign in to vote on reviews</string>
     <string name="core_ui_review_vote_failed">Couldn\'t save your vote. Try again.</string>
     <string name="core_ui_review_deleted">Review deleted</string>

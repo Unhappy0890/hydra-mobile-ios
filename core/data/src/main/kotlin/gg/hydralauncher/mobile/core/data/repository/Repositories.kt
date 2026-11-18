@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.core.data.repository
 
+import gg.hydralauncher.mobile.core.model.AccountPage
 import gg.hydralauncher.mobile.core.model.ArtworkKind
 import gg.hydralauncher.mobile.core.model.ArtworkOption
 import gg.hydralauncher.mobile.core.model.BlockedUser
@@ -117,10 +118,18 @@ interface CatalogueRepository {
     suspend fun surpriseGameId(): String?
 
     /** One page of reviews, [skip] reviews in. Throws like the flows above. */
-    suspend fun reviewPage(gameId: String, sort: ReviewSort, skip: Int, take: Int = REVIEW_PAGE_SIZE): ReviewPage
+    suspend fun reviewPage(
+        gameId: String,
+        sort: ReviewSort,
+        skip: Int,
+        take: Int = REVIEW_PAGE_SIZE,
+        recompilationSlug: String? = null,
+    ): ReviewPage
+
+    suspend fun hasReviewed(gameId: String, recompilationSlug: String? = null): Boolean?
 
     /** Posts your review ([score] is 1–5 stars); false when it couldn't be posted, e.g. signed out. */
-    suspend fun submitReview(gameId: String, score: Int, text: String): Boolean
+    suspend fun submitReview(gameId: String, score: Int, text: String, recompilationSlug: String? = null): Boolean
 
     /**
      * The latest copy of each review changed this session (your votes, reply counts), by id.
@@ -475,7 +484,7 @@ interface NotificationsRepository {
     val unreadCount: StateFlow<Int>
     val changes: Flow<Unit>
     suspend fun refreshCount()
-    suspend fun page(skip: Int, take: Int = NOTIFICATION_PAGE_SIZE): NotificationPage
+    suspend fun page(skip: Int, take: Int = NOTIFICATION_PAGE_SIZE, unreadOnly: Boolean = false): NotificationPage
     suspend fun markRead(id: String): Boolean
     suspend fun markAllRead(): Boolean
     suspend fun delete(id: String, wasUnread: Boolean): Boolean
@@ -493,6 +502,7 @@ interface DisplayPreferencesRepository {
     fun setShowSensitiveScreenshots(show: Boolean)
     fun setShowHiddenAchievementDescriptions(show: Boolean)
     fun setHideCommunityScreenshots(hide: Boolean)
+    fun dismissReviewPrompt(at: Long)
 }
 
 interface SearchHistoryRepository {
@@ -504,6 +514,7 @@ interface SearchHistoryRepository {
 
 interface SettingsRepository {
     val settings: Flow<UserSettings>
+    suspend fun refreshAccount()
     suspend fun setProfileVisibility(visibility: ProfileVisibility)
     suspend fun setSouvenirsVisibility(visibility: ProfileVisibility): Boolean
     suspend fun setScreenshotsVisibility(visibility: ProfileVisibility): Boolean
@@ -523,6 +534,10 @@ interface SessionRepository {
 
     /** Hosted sign-in page to load in the web view. */
     fun signInUrl(language: String): String
+
+    suspend fun accountUpdateUrl(page: AccountPage, language: String): String
+
+    fun isAccountUpdatedCallback(url: String): Boolean
 
     /** Hosts the sign-in web view may browse; links anywhere else open in the browser. */
     fun isSignInHost(host: String): Boolean

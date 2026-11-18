@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -64,6 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.CountBadge
@@ -239,6 +241,17 @@ internal fun FriendsContent(
     }
     val searchVisible = searchOpen && success != null && section == FriendsSection.Friends
     BackHandler(enabled = searchVisible, onBack = closeSearch)
+    var messagesQuery by rememberSaveable { mutableStateOf("") }
+    var messagesSearchOpen by rememberSaveable { mutableStateOf(false) }
+    var focusMessagesSearch by remember { mutableStateOf(false) }
+    val closeMessagesSearch = {
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        messagesSearchOpen = false
+        focusMessagesSearch = false
+        messagesQuery = ""
+    }
+    BackHandler(enabled = messagesSearchOpen && section == FriendsSection.Messages, onBack = closeMessagesSearch)
 
     Scaffold(
         modifier = modifier,
@@ -256,6 +269,26 @@ internal fun FriendsContent(
                                     if (searchOpen) R.string.friends_close_search else R.string.friends_search_placeholder,
                                 ),
                                 onClick = { if (searchOpen) closeSearch() else openSearch() },
+                                style = HydraIconButtonStyle.Plain,
+                                size = 48.dp,
+                                iconSize = 22.dp,
+                            )
+                        }
+                        if (signedIn && section == FriendsSection.Messages) {
+                            HydraIconButton(
+                                icon = HydraIcons.Search,
+                                contentDescription = stringResource(
+                                    if (messagesSearchOpen) R.string.friends_close_search else R.string.messages_search_placeholder,
+                                ),
+                                onClick = {
+                                    if (messagesSearchOpen) {
+                                        closeMessagesSearch()
+                                    } else {
+                                        messagesSearchOpen = true
+                                        focusMessagesSearch = true
+                                        scope.launch { messagesState.scrollToItem(0) }
+                                    }
+                                },
                                 style = HydraIconButtonStyle.Plain,
                                 size = 48.dp,
                                 iconSize = 22.dp,
@@ -298,6 +331,11 @@ internal fun FriendsContent(
                 contentPadding = padding,
                 onConversationClick = onMessageClick,
                 onLoadMore = onMoreConversations,
+                query = messagesQuery,
+                showSearch = messagesSearchOpen,
+                focusSearch = focusMessagesSearch,
+                onSearchFocused = { focusMessagesSearch = false },
+                onQueryChange = { messagesQuery = it },
             )
             uiState == FriendsUiState.Loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = HydraColors.Muted)
@@ -506,6 +544,7 @@ private fun FriendsList(
                         friend = friend,
                         onClick = { onProfileClick(friend.user) },
                         onMoreClick = { onMoreClick(friend.user.id) },
+                        unread = state.unread[friend.user.id] ?: 0,
                     )
                 }
             }
@@ -528,6 +567,7 @@ private fun FriendsList(
                         friend = friend,
                         onClick = { onProfileClick(friend.user) },
                         onMoreClick = { onMoreClick(friend.user.id) },
+                        unread = state.unread[friend.user.id] ?: 0,
                     )
                 }
             }
@@ -666,9 +706,11 @@ private fun FriendRow(
     friend: Friend,
     onClick: () -> Unit,
     onMoreClick: () -> Unit,
+    unread: Int = 0,
 ) {
     val offline = friend.presence == Presence.Offline
     val onBanner = friend.bannerUrl != null
+    val unreadLabel = pluralStringResource(R.plurals.friends_unread_messages, unread, unread)
     // Every row is an inset card so banner and plain rows line up; plain cards stay transparent.
     Box(
         modifier = Modifier
@@ -694,6 +736,19 @@ private fun FriendRow(
             ) {
                 FriendName(friend.user.displayName, muted = offline, onBanner = onBanner)
                 FriendStatus(friend, onBanner = onBanner)
+            }
+            if (unread > 0) {
+                Text(
+                    if (unread > 99) "99+" else unread.toString(),
+                    fontSize = 11.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = HydraColors.Background,
+                    modifier = Modifier
+                        .semantics { contentDescription = unreadLabel }
+                        .background(HydraColors.Muted, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 6.dp),
+                )
             }
             HydraIconButton(
                 icon = HydraIcons.MoreVertical,

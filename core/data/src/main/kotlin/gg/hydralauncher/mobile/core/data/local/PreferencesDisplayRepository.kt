@@ -32,12 +32,15 @@ internal class PreferencesDisplayRepository @Inject constructor(
 
     override fun setHideCommunityScreenshots(hide: Boolean) = update { it.copy(hideCommunityScreenshots = hide) }
 
+    override fun dismissReviewPrompt(at: Long) = update { it.copy(reviewPromptDismissedAt = at) }
+
     private fun read() = DisplayPreferences(
         librarySort = prefs.getString(KEY_LIBRARY_SORT, null),
         libraryView = prefs.getString(KEY_LIBRARY_VIEW, null),
         showSensitiveScreenshots = prefs.getBoolean(KEY_SENSITIVE, false),
         showHiddenAchievementDescriptions = prefs.getBoolean(KEY_HIDDEN_ACHIEVEMENTS, false),
         hideCommunityScreenshots = prefs.getBoolean(KEY_HIDE_COMMUNITY, false),
+        reviewPromptDismissedAt = prefs.getLong(KEY_REVIEW_PROMPT, 0L),
     )
 
     private fun update(transform: (DisplayPreferences) -> DisplayPreferences) {
@@ -48,6 +51,7 @@ internal class PreferencesDisplayRepository @Inject constructor(
             .putBoolean(KEY_SENSITIVE, next.showSensitiveScreenshots)
             .putBoolean(KEY_HIDDEN_ACHIEVEMENTS, next.showHiddenAchievementDescriptions)
             .putBoolean(KEY_HIDE_COMMUNITY, next.hideCommunityScreenshots)
+            .putLong(KEY_REVIEW_PROMPT, next.reviewPromptDismissedAt)
             .apply()
     }
 
@@ -58,5 +62,6 @@ internal class PreferencesDisplayRepository @Inject constructor(
         const val KEY_SENSITIVE = "show_sensitive_screenshots"
         const val KEY_HIDDEN_ACHIEVEMENTS = "show_hidden_achievement_descriptions"
         const val KEY_HIDE_COMMUNITY = "hide_community_screenshots"
+        const val KEY_REVIEW_PROMPT = "review_prompt_dismissed_at"
     }
 }

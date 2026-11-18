@@ -44,6 +44,7 @@ data class CatalogueSearchRequestDto(
     val take: Int,
     val skip: Int,
     val releaseYear: ReleaseYearRangeDto? = null,
+    val recompilation: String? = null,
 )
 
 @Serializable
@@ -87,7 +88,17 @@ data class CatalogueSearchResultDto(
     val publishers: List<String> = emptyList(),
     /** LaunchBox console for classics, e.g. `Sony Playstation 2`. */
     val platform: String? = null,
+    val recompilations: List<SearchRecompilationDto> = emptyList(),
 )
+
+@Serializable
+data class ShopDetailsBatchRequestDto(val shop: String, val objectIds: List<String>, val language: String)
+
+@Serializable
+data class ShopDetailsBatchItemDto(val objectId: String, val skus: List<String> = emptyList())
+
+@Serializable
+data class SearchRecompilationDto(val slug: String, val name: String = "")
 
 /**
  * `games/launchbox/{objectId}/shop-details`: LaunchBox store text and screenshots for a classic,
@@ -171,6 +182,29 @@ data class AchievementDto(
     val icongray: String? = null,
     val hidden: Boolean = false,
     val points: Int? = null,
+    val globalUnlockPercentage: Double? = null,
+    val set: AchievementSetDto? = null,
+)
+
+@Serializable
+data class AchievementSetDto(val id: Long, val name: String? = null, val order: Int = 0)
+
+@Serializable
+data class CombinedAchievementsDto(
+    val canonicalId: String? = null,
+    val achievements: List<CombinedAchievementDto> = emptyList(),
+)
+
+@Serializable
+data class CombinedAchievementDto(val variants: List<CombinedAchievementVariantDto> = emptyList())
+
+@Serializable
+data class CombinedAchievementVariantDto(
+    val shop: String,
+    val objectId: String,
+    val name: String,
+    val unlockTime: Long? = null,
+    val imageUrl: String? = null,
 )
 
 @Serializable
@@ -212,7 +246,11 @@ data class GameReviewDto(
     val isBlocked: Boolean = false,
     val hasUpvoted: Boolean = false,
     val hasDownvoted: Boolean = false,
+    val recompilation: ReviewRecompilationDto? = null,
 )
+
+@Serializable
+data class ReviewRecompilationDto(val slug: String, val name: String, val iconUrl: String? = null, val isPublished: Boolean = true)
 
 /** A reply to a review; the API calls them answers. */
 @Serializable

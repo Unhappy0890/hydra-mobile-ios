@@ -1,6 +1,7 @@
 package gg.hydralauncher.mobile.feature.game
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,10 +24,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSegmented
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Leaderboard
 import gg.hydralauncher.mobile.core.model.LeaderboardEntry
+import gg.hydralauncher.mobile.core.model.LeaderboardMetric
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.LeaderboardUser
@@ -42,6 +46,7 @@ internal fun GameRankingSection(
     onPeriod: (LeaderboardPeriod) -> Unit,
     onScope: (LeaderboardScope) -> Unit,
     onRetry: () -> Unit,
+    onMetric: (String) -> Unit = {},
     onProfileClick: (LeaderboardUser) -> Unit,
     onViewFull: () -> Unit,
 ) {
@@ -77,6 +82,18 @@ internal fun GameRankingSection(
                 onSelect = onPeriod,
                 modifier = Modifier.weight(1f),
             )
+        }
+        val selectedMetric = (state.board as? GameRankingBoard.Ready)?.metric?.id
+        if (state.metrics.size > 1) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.metrics.forEach { metric ->
+                    HydraChip(
+                        label = gameMetricTitle(metric),
+                        onClick = { onMetric(metric.id) },
+                        selected = metric.id == selectedMetric,
+                    )
+                }
+            }
         }
         when (val board = state.board) {
             GameRankingBoard.Loading -> repeat(3) {
@@ -195,4 +212,11 @@ private fun RankingMessage(text: String, action: String? = null, onAction: () ->
         Text(text, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
         if (action != null) HydraButton(text = action, onClick = onAction, style = HydraButtonStyle.Outline, height = 40.dp)
     }
+}
+
+@Composable
+private fun gameMetricTitle(metric: LeaderboardMetric): String = when (metric.id) {
+    LeaderboardMetric.PLAYTIME -> stringResource(R.string.game_ranking_metric_playtime)
+    LeaderboardMetric.STREAK -> stringResource(R.string.game_ranking_metric_streak)
+    else -> metric.label
 }
