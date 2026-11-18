@@ -189,6 +189,7 @@ internal class NetworkLibraryRepository @Inject constructor(
             entry.memberIds.filter { copy -> collectionId in (entry.copyCollections[copy] ?: entry.collectionIds) }
         }
         val positions = ordered.withIndex().associate { (index, entry) -> entry.game.id to index }
+        val previous = games.filter { collectionId in it.collectionIds }.associate { it.game.id to it.collectionPositions[collectionId] }
         gameState.update { list ->
             list.map { game ->
                 if (collectionId !in game.collectionIds) return@map game
@@ -200,7 +201,19 @@ internal class NetworkLibraryRepository @Inject constructor(
         }
         val request = CollectionOrderRequestDto(copies.map { CollectionOrderGameDto(it.substringBefore(':'), it.substringAfter(':')) })
         val saved = attempt { api.setCollectionOrder(collectionId, request) } != null
-        if (saved) resyncSoon() else gameState.value = games
+        if (saved) {
+            resyncSoon()
+        } else {
+            gameState.update { list ->
+                list.map { game ->
+                    if (game.game.id !in previous) return@map game
+                    val position = previous[game.game.id]
+                    game.copy(
+                        collectionPositions = if (position == null) game.collectionPositions - collectionId else game.collectionPositions + (collectionId to position),
+                    )
+                }
+            }
+        }
         return saved
     }
 

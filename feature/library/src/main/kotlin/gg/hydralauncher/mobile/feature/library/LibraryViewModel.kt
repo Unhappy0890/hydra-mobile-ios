@@ -194,6 +194,7 @@ class LibraryViewModel @Inject constructor(
     /** The Sort & filter sheet's Reset. The view mode is a display preference, so it stays. */
     fun resetSortAndFilters() {
         savedStateHandle[KEY_SORT] = LibrarySort.TitleAsc.name
+        displayPreferences.setLibrarySort(LibrarySort.TitleAsc.name)
         savedStateHandle[KEY_COLLECTION] = COLLECTION_ALL
         savedStateHandle[KEY_CONSOLES] = ArrayList<String>()
     }
