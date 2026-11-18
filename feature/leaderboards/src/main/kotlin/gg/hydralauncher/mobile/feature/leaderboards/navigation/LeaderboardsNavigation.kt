@@ -33,12 +33,14 @@ fun LeaderboardsTab(
     onMyProfileClick: (UserSummary) -> Unit,
     onGameBoardClick: (gameId: String, title: String, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
     onFindFriends: () -> Unit,
+    onLibraryClick: () -> Unit,
 ) {
     LeaderboardsScreen(
         onProfileClick = onProfileClick,
         onMyProfileClick = onMyProfileClick,
         onGameBoardClick = onGameBoardClick,
         onFindFriends = onFindFriends,
+        onLibraryClick = onLibraryClick,
     )
 }
 

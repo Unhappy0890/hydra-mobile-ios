@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,6 +43,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraBottomSheet
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
+import gg.hydralauncher.mobile.core.designsystem.component.HydraSegmented
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -51,6 +53,21 @@ import kotlinx.coroutines.launch
 
 /** Longer lists get a search box, as every section of the desktop sidebar has. */
 private const val SEARCHABLE_FROM = 13
+
+private enum class PlatformGroup(val labelRes: Int) {
+    Sony(R.string.search_platform_group_sony),
+    Nintendo(R.string.search_platform_group_nintendo),
+    Other(R.string.search_platform_group_other),
+}
+
+private fun platformGroupOf(name: String): PlatformGroup {
+    val lower = name.lowercase()
+    return when {
+        lower.startsWith("sony ") -> PlatformGroup.Sony
+        "nintendo" in lower -> PlatformGroup.Nintendo
+        else -> PlatformGroup.Other
+    }
+}
 
 /**
  * One section of the desktop catalogue's filter sidebar: a checkbox per choice, a search box over
@@ -111,7 +128,36 @@ internal fun FilterSheet(
                         },
                     )
                 }
-                is LoadState.Success -> OptionList(options.data, selected, onToggle, searchable = options.data.size >= SEARCHABLE_FROM)
+                is LoadState.Success -> {
+                    val groups = remember(filter, options.data) {
+                        if (filter == CatalogueFilter.Platforms) {
+                            options.data.groupBy { platformGroupOf(it.label) }.toSortedMap()
+                        } else {
+                            sortedMapOf()
+                        }
+                    }
+                    if (groups.size > 1) {
+                        var group by rememberSaveable {
+                            mutableStateOf(groups.keys.firstOrNull { key -> groups.getValue(key).any { it.value in selected } } ?: groups.firstKey())
+                        }
+                        val active = group.takeIf { it in groups } ?: groups.firstKey()
+                        HydraSegmented(
+                            options = groups.keys.toList(),
+                            selected = active,
+                            label = { key ->
+                                val picked = groups.getValue(key).count { it.value in selected }
+                                val name = stringResource(key.labelRes)
+                                if (picked > 0) "$name · $picked" else name
+                            },
+                            onSelect = { group = it },
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                        )
+                        val shown = groups.getValue(active)
+                        key(active) { OptionList(shown, selected, onToggle, searchable = shown.size >= SEARCHABLE_FROM) }
+                    } else {
+                        OptionList(options.data, selected, onToggle, searchable = options.data.size >= SEARCHABLE_FROM)
+                    }
+                }
             }
             HydraButton(
                 text = stringResource(R.string.search_filter_done),

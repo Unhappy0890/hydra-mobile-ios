@@ -75,6 +75,7 @@ enum class ScreenshotEvent {
     ReportFailed,
     Saved,
     DescriptionHidden,
+    TitleNotAllowed,
     SaveRateLimited,
     SaveFailed,
     Deleted,
@@ -182,7 +183,13 @@ class ScreenshotViewModel @Inject constructor(
             when (val result = repository.update(shot, edit)) {
                 is ScreenshotEditResult.Saved -> {
                     replace(result.screenshot.copy(likedByMe = shot.likedByMe, owner = shot.owner))
-                    eventChannel.send(if (result.descriptionHidden) ScreenshotEvent.DescriptionHidden else ScreenshotEvent.Saved)
+                    eventChannel.send(
+                        when {
+                            result.titleHidden -> ScreenshotEvent.TitleNotAllowed
+                            result.descriptionHidden -> ScreenshotEvent.DescriptionHidden
+                            else -> ScreenshotEvent.Saved
+                        },
+                    )
                 }
                 ScreenshotEditResult.RateLimited -> eventChannel.send(ScreenshotEvent.SaveRateLimited)
                 ScreenshotEditResult.Failed -> eventChannel.send(ScreenshotEvent.SaveFailed)

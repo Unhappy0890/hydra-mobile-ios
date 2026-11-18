@@ -66,10 +66,11 @@ data class ScreenshotEdit(
     val visibility: ProfileVisibility? = null,
     val isSpoiler: Boolean? = null,
     val commentsEnabled: Boolean? = null,
+    val customGameTitle: String? = null,
 )
 
 sealed interface ScreenshotEditResult {
-    data class Saved(val screenshot: Screenshot, val descriptionHidden: Boolean) : ScreenshotEditResult
+    data class Saved(val screenshot: Screenshot, val descriptionHidden: Boolean, val titleHidden: Boolean = false) : ScreenshotEditResult
     data object RateLimited : ScreenshotEditResult
     data object Failed : ScreenshotEditResult
 }

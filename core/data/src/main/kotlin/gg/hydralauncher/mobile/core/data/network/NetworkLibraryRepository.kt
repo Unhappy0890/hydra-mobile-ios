@@ -17,6 +17,8 @@ import gg.hydralauncher.mobile.core.network.HydraApi
 import gg.hydralauncher.mobile.core.network.addGameBody
 import gg.hydralauncher.mobile.core.network.model.ArtworkUploadRequestDto
 import gg.hydralauncher.mobile.core.network.model.CollectionDto
+import gg.hydralauncher.mobile.core.network.model.CollectionOrderGameDto
+import gg.hydralauncher.mobile.core.network.model.CollectionOrderRequestDto
 import gg.hydralauncher.mobile.core.network.model.CreateCollectionRequestDto
 import gg.hydralauncher.mobile.core.network.model.LibraryGameDto
 import gg.hydralauncher.mobile.core.network.model.SetArtworkRequestDto
@@ -171,9 +173,48 @@ internal class NetworkLibraryRepository @Inject constructor(
 
     override suspend fun setCollections(gameId: String, collectionIds: Set<String>): Boolean {
         val entry = find(gameId) ?: return false
-        return saveForEveryCopy(entry, { it.copy(collectionIds = collectionIds) }) { shop, objectId ->
+        val edited = { game: LibraryGame ->
+            game.copy(collectionIds = collectionIds, copyCollections = game.memberIds.associateWith { collectionIds })
+        }
+        return saveForEveryCopy(entry, edited) { shop, objectId ->
             api.setGameCollections(shop, objectId, SetCollectionsRequestDto(collectionIds.toList()))
         }
+    }
+
+    override suspend fun setCollectionOrder(collectionId: String, gameIds: List<String>): Boolean {
+        if (!session.signedIn.value) return false
+        val games = gameState.value
+        val ordered = gameIds.mapNotNull { id -> games.firstOrNull { it.game.id == id } }
+        val copies = ordered.flatMap { entry ->
+            entry.memberIds.filter { copy -> collectionId in (entry.copyCollections[copy] ?: entry.collectionIds) }
+        }
+        val positions = ordered.withIndex().associate { (index, entry) -> entry.game.id to index }
+        val previous = games.filter { collectionId in it.collectionIds }.associate { it.game.id to it.collectionPositions[collectionId] }
+        gameState.update { list ->
+            list.map { game ->
+                if (collectionId !in game.collectionIds) return@map game
+                val position = positions[game.game.id]
+                game.copy(
+                    collectionPositions = if (position == null) game.collectionPositions - collectionId else game.collectionPositions + (collectionId to position),
+                )
+            }
+        }
+        val request = CollectionOrderRequestDto(copies.map { CollectionOrderGameDto(it.substringBefore(':'), it.substringAfter(':')) })
+        val saved = attempt { api.setCollectionOrder(collectionId, request) } != null
+        if (saved) {
+            resyncSoon()
+        } else {
+            gameState.update { list ->
+                list.map { game ->
+                    if (game.game.id !in previous) return@map game
+                    val position = previous[game.game.id]
+                    game.copy(
+                        collectionPositions = if (position == null) game.collectionPositions - collectionId else game.collectionPositions + (collectionId to position),
+                    )
+                }
+            }
+        }
+        return saved
     }
 
     override suspend fun setPinned(gameId: String, pinned: Boolean): Boolean {

@@ -40,6 +40,10 @@ internal class PreferencesSearchHistoryRepository @Inject constructor(
         save(state.updateAndGet { (listOf(q) + it.filterNot { item -> item == q }).take(LIMIT) })
     }
 
+    override suspend fun remove(query: String) {
+        save(state.updateAndGet { it - query })
+    }
+
     override suspend fun clear() {
         state.value = emptyList()
         save(emptyList())

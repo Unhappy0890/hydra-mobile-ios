@@ -1,6 +1,7 @@
 package gg.hydralauncher.mobile.core.network.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonPrimitive
 
 @Serializable
 data class CloudSavesUsageDto(
@@ -76,4 +77,43 @@ data class CloudGiftUserDto(
     val id: String,
     val displayName: String = "",
     val profileImageUrl: String? = null,
+)
+
+@Serializable
+data class EmulationSaveDto(
+    val id: String,
+    val platform: String? = null,
+    val fileName: String? = null,
+    val label: String? = null,
+    val hostname: String? = null,
+    val artifactLengthInBytes: Long? = null,
+    val localLastModifiedAt: String? = null,
+    val updatedAt: String? = null,
+    val objectId: String? = null,
+)
+
+@Serializable
+data class EmulationSaveLabelDto(val label: String)
+
+@Serializable
+data class SnapshotManifestDto(
+    val variants: List<SnapshotVariantDto> = emptyList(),
+    val files: List<SnapshotFileDto> = emptyList(),
+)
+
+@Serializable
+data class SnapshotVariantDto(
+    val variantId: JsonPrimitive,
+    val kind: String = "default",
+    val steamId64: String? = null,
+    val concreteFolderId: String? = null,
+)
+
+@Serializable
+data class SnapshotFileDto(
+    val variantId: JsonPrimitive,
+    val rawPath: String = "",
+    val relativePath: String = "",
+    val sizeBytes: Long = 0,
+    val lastModifiedAt: String? = null,
 )

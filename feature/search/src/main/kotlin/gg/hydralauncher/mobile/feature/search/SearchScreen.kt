@@ -112,6 +112,7 @@ internal fun SearchScreen(
         onClear = viewModel::clearQuery,
         onSubmit = viewModel::onSubmit,
         onRecentPick = viewModel::onRecentSearchPick,
+        onForgetRecent = viewModel::forgetRecentSearch,
         onClearRecents = viewModel::clearRecentSearches,
         onRetry = viewModel::retry,
         onLoadMore = viewModel::loadMore,
@@ -168,6 +169,7 @@ internal fun SearchContent(
     onClear: () -> Unit,
     onSubmit: () -> Unit,
     onRecentPick: (String) -> Unit,
+    onForgetRecent: (String) -> Unit,
     onClearRecents: () -> Unit,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
@@ -223,12 +225,12 @@ internal fun SearchContent(
                         }
                     }
                     items(uiState.recentSearches, key = { "recent-$it" }) { recent ->
-                        RecentSearchRow(text = recent, onPick = { onRecentPick(recent) })
+                        RecentSearchRow(text = recent, onPick = { onRecentPick(recent) }, onForget = { onForgetRecent(recent) })
                     }
                 }
             } else {
                 items(uiState.recentSearches, key = { "recent-$it" }) { recent ->
-                    RecentSearchRow(text = recent, onPick = { onRecentPick(recent) })
+                    RecentSearchRow(text = recent, onPick = { onRecentPick(recent) }, onForget = { onForgetRecent(recent) })
                 }
                 if (uiState.recentSearches.isNotEmpty()) {
                     item(key = "recent-divider") {
@@ -396,7 +398,7 @@ private fun SearchBar(
 }
 
 @Composable
-private fun RecentSearchRow(text: String, onPick: () -> Unit) {
+private fun RecentSearchRow(text: String, onPick: () -> Unit, onForget: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -421,6 +423,15 @@ private fun RecentSearchRow(text: String, onPick: () -> Unit) {
             style = HydraIconButtonStyle.Plain,
             size = 48.dp,
             tint = HydraColors.Secondary,
+        )
+        HydraIconButton(
+            icon = HydraIcons.Close,
+            contentDescription = stringResource(R.string.search_remove_from_history, text),
+            onClick = onForget,
+            style = HydraIconButtonStyle.Plain,
+            size = 40.dp,
+            iconSize = 16.dp,
+            tint = HydraColors.Placeholder,
         )
     }
 }

@@ -94,6 +94,7 @@ data class LibraryGameDto(
     val isPinned: Boolean = false,
     val isHiddenFromOthers: Boolean = false,
     val collectionIds: List<String> = emptyList(),
+    val collectionPositions: Map<String, Int> = emptyMap(),
     /** LaunchBox console name for classics, e.g. `Sony Playstation 2`. */
     val platform: String? = null,
     val hasActiveSteamImport: Boolean = false,
@@ -132,6 +133,12 @@ data class CreateCollectionRequestDto(val name: String)
 /** Replaces the game's whole set of collections; empty clears it. */
 @Serializable
 data class SetCollectionsRequestDto(val collectionIds: List<String>)
+
+@Serializable
+data class CollectionOrderRequestDto(val games: List<CollectionOrderGameDto>)
+
+@Serializable
+data class CollectionOrderGameDto(val shop: String, val objectId: String)
 
 /** Hydra playtime only; Steam's share stays as Steam reports it. */
 @Serializable

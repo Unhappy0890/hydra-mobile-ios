@@ -65,4 +65,19 @@
     <string name="cloud_gift_resolved">This gift has already been handled.</string>
     <string name="cloud_gift_accepted">Hydra Cloud is active. Enjoy!</string>
     <string name="cloud_gift_accept_failed">Couldn\'t accept the gift. Try again.</string>
+    <string name="cloud_view_files">View files</string>
+    <string name="cloud_snapshot_files_title">Files in the cloud</string>
+    <string name="cloud_snapshot_files_failed">Couldn\'t load the files</string>
+    <string name="cloud_variant_default">Default</string>
+    <string name="cloud_variant_steam">Steam ••••%1$s</string>
+    <string name="cloud_variant_profile">Profile ••••%1$s</string>
+    <string name="cloud_emulator_saves_section">Emulator saves</string>
+    <string name="cloud_emulator_saves_description">Memory card saves backed up from the emulators Hydra runs on your PC.</string>
+    <string name="cloud_emulator_save_options">Save options</string>
+    <string name="cloud_emulator_save_rename">Rename cloud save</string>
+    <string name="cloud_emulator_save_rename_message">Give this save a label so it\'s easy to recognise.</string>
+    <string name="cloud_emulator_save_delete_title">Delete this cloud save?</string>
+    <string name="cloud_emulator_save_delete_message">%1$s will be permanently removed from Hydra Cloud. This cannot be undone.</string>
+    <string name="cloud_emulator_save_renamed">Cloud save renamed</string>
+    <string name="cloud_emulator_save_deleted">Cloud save deleted</string>
 </resources>

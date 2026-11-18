@@ -443,6 +443,8 @@ internal fun LibraryGameDto.toLibraryGame(): LibraryGame {
         achievementsTotal = achievementCount,
         isFavorite = isFavorite,
         collectionIds = collectionIds.toSet(),
+        collectionPositions = collectionPositions,
+        copyCollections = mapOf(Game.id(shop, objectId) to collectionIds.toSet()),
         isPinned = isPinned,
         isHiddenFromOthers = isHiddenFromOthers,
         platform = platform?.takeIf { it.isNotBlank() },
@@ -518,6 +520,10 @@ private fun List<LibraryGameDto>.toMergedGame(): LibraryGame {
         isPinned = all.any { it.isPinned },
         isHiddenFromOthers = all.any { it.isHiddenFromOthers },
         collectionIds = all.flatMapTo(mutableSetOf()) { it.collectionIds },
+        collectionPositions = all.flatMap { it.collectionPositions.entries }
+            .groupBy({ it.key }, { it.value })
+            .mapValues { (_, positions) -> positions.min() },
+        copyCollections = all.fold(emptyMap()) { merged, copy -> merged + copy.copyCollections },
         hasSteamImport = all.any { it.hasSteamImport },
         hasEpicImport = all.any { it.hasEpicImport },
         defaultArtwork = presentation.defaultArtwork,

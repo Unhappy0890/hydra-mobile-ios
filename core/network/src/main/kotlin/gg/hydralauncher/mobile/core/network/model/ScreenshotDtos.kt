@@ -1,6 +1,7 @@
 package gg.hydralauncher.mobile.core.network.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class ScreenshotPageDto(
@@ -70,10 +71,11 @@ data class UpdateScreenshotRequestDto(
     val visibility: String? = null,
     val isSpoiler: Boolean? = null,
     val commentsEnabled: Boolean? = null,
+    val customGameTitle: JsonElement? = null,
 )
 
 @Serializable
-data class ScreenshotTextModerationDto(val description: String? = null)
+data class ScreenshotTextModerationDto(val description: String? = null, val title: String? = null)
 
 @Serializable
 data class ScreenshotCommentsPageDto(

@@ -11,6 +11,7 @@ import gg.hydralauncher.mobile.core.data.auth.SessionManager
 import gg.hydralauncher.mobile.core.data.auth.SessionStore
 import gg.hydralauncher.mobile.core.data.chat.AndroidChatImagePreparer
 import gg.hydralauncher.mobile.core.data.chat.ChatImagePreparer
+import gg.hydralauncher.mobile.core.data.local.PreferencesDisplayRepository
 import gg.hydralauncher.mobile.core.data.local.PreferencesLibrarySearchHistoryRepository
 import gg.hydralauncher.mobile.core.data.local.PreferencesOnboardingRepository
 import gg.hydralauncher.mobile.core.data.local.PreferencesSearchHistoryRepository
@@ -29,6 +30,7 @@ import gg.hydralauncher.mobile.core.data.network.NetworkSettingsRepository
 import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
 import gg.hydralauncher.mobile.core.data.repository.ChatRepository
 import gg.hydralauncher.mobile.core.data.repository.CloudRepository
+import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.LeaderboardsRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
@@ -59,6 +61,7 @@ internal abstract class DataModule {
     @Binds abstract fun chatImages(impl: AndroidChatImagePreparer): ChatImagePreparer
     @Binds abstract fun profile(impl: NetworkProfileRepository): ProfileRepository
     @Binds abstract fun searchHistory(impl: PreferencesSearchHistoryRepository): SearchHistoryRepository
+    @Binds abstract fun displayPreferences(impl: PreferencesDisplayRepository): DisplayPreferencesRepository
     @Binds abstract fun librarySearchHistory(impl: PreferencesLibrarySearchHistoryRepository): LibrarySearchHistoryRepository
     @Binds abstract fun settings(impl: NetworkSettingsRepository): SettingsRepository
     @Binds abstract fun notifications(impl: NetworkNotificationsRepository): NotificationsRepository

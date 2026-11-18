@@ -54,6 +54,7 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraTheme
 import gg.hydralauncher.mobile.core.ui.AccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalAppCoroutineScope
+import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import gg.hydralauncher.mobile.core.ui.LocalSharedTransitionScope
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
@@ -70,6 +71,8 @@ import gg.hydralauncher.mobile.feature.game.navigation.navigateToAchievements
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToGame
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToReviewThread
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToReviews
+import gg.hydralauncher.mobile.feature.game.navigation.navigateToSurpriseGame
+import gg.hydralauncher.mobile.feature.game.navigation.replaceWithSurpriseGame
 import gg.hydralauncher.mobile.feature.home.navigation.HomeTab
 import gg.hydralauncher.mobile.feature.leaderboards.navigation.LeaderboardsTab
 import gg.hydralauncher.mobile.feature.leaderboards.navigation.leaderboardScreens
@@ -122,6 +125,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
     val friendsBadge by viewModel.friendsBadge.collectAsStateWithLifecycle()
     val notificationsBadge by viewModel.notificationsBadge.collectAsStateWithLifecycle()
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
+    val displayPreferences by viewModel.displayPreferences.collectAsStateWithLifecycle()
     val destinations by viewModel.destinations.collectAsStateWithLifecycle()
     val destinationsKnown by viewModel.destinationsKnown.collectAsStateWithLifecycle()
     val offline by viewModel.offline.collectAsStateWithLifecycle()
@@ -182,6 +186,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                 LocalSnackbarHostState provides snackbarHostState,
                 LocalAppCoroutineScope provides appScope,
                 LocalAccountAccess provides account,
+                LocalDisplayPreferences provides displayPreferences,
                 LocalSharedTransitionScope provides this,
             ) {
                 Box(
@@ -219,6 +224,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                             onSeeFriendsClick = { currentTab = TopLevelDestination.Friends },
                                             notificationsBadge = notificationsBadge,
                                             onNotificationsClick = navController::navigateToNotifications,
+                                            onSurpriseGameClick = navController::navigateToSurpriseGame,
                                         )
                                         TopLevelDestination.Library -> LibraryTab(
                                             onGameClick = navController::navigateToGame,
@@ -238,6 +244,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                                 navController.navigateToGameLeaderboard(gameId, title, period, scope)
                                             },
                                             onFindFriends = { currentTab = TopLevelDestination.Friends },
+                                            onLibraryClick = { currentTab = TopLevelDestination.Library },
                                         )
                                         TopLevelDestination.Settings -> SettingsTab(
                                             onMyProfileClick = navController::navigateToProfile,
@@ -260,7 +267,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                         leaderboardScreens(
                             onBack = navController::popBackStack,
                             onProfileClick = navController::navigateToProfile,
-                            onGameClick = navController::navigateToGame,
+                            onGameClick = navController::navigateBackToGame,
                             onFindFriends = {
                                 currentTab = TopLevelDestination.Friends
                                 navController.popBackStack<TabsRoute>(inclusive = false)
@@ -282,6 +289,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onRankingClick = navController::navigateToGameLeaderboard,
                             onCloudSavesClick = { gameId, title -> navController.navigateToGameCloud(gameId, title) },
                             onRecompilationClick = navController::navigateToRecompilation,
+                            onNextSuggestion = navController::replaceWithSurpriseGame,
                         )
                         profileScreen(
                             onBack = navController::popBackStack,

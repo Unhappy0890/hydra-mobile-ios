@@ -96,6 +96,7 @@ internal fun HomeScreen(
     onMyProfileClick: (me: UserSummary) -> Unit,
     onSeeLibraryClick: () -> Unit,
     onSeeFriendsClick: () -> Unit,
+    onSurpriseGameClick: (gameId: String) -> Unit = onGameClick,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -118,7 +119,7 @@ internal fun HomeScreen(
             scope.launch {
                 val gameId = viewModel.surpriseGameId()
                 surprising = false
-                if (gameId != null) onGameClick(gameId) else snackbar.showSnackbar(surpriseFailed)
+                if (gameId != null) onSurpriseGameClick(gameId) else snackbar.showSnackbar(surpriseFailed)
             }
         },
         onGameClick = onGameClick,

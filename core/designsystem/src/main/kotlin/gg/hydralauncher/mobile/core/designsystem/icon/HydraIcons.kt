@@ -101,6 +101,7 @@ object HydraIcons {
     val Flame by lazy { stroke("M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z") }
     val TrendingUp by lazy { stroke("M22 7l-8.5 8.5-5-5L2 17", "M16 7h6v6") }
     val MoreVertical by lazy { fill(circle(12f, 5f, 1.8f), circle(12f, 12f, 1.8f), circle(12f, 19f, 1.8f)) }
+    val GripVertical by lazy { fill(circle(9f, 5f, 1.6f), circle(9f, 12f, 1.6f), circle(9f, 19f, 1.6f), circle(15f, 5f, 1.6f), circle(15f, 12f, 1.6f), circle(15f, 19f, 1.6f)) }
     val UserPlus by lazy { stroke("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", circle(9f, 7f, 4f), "M19 8v6", "M22 11h-6") }
     val UserMinus by lazy { stroke("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", circle(9f, 7f, 4f), "M22 11h-6") }
     val User by lazy { stroke(circle(12f, 8f, 4f), "M4 21a8 8 0 0 1 16 0") }

@@ -69,6 +69,7 @@ internal fun LeaderboardsScreen(
     onMyProfileClick: (UserSummary) -> Unit,
     onGameBoardClick: (gameId: String, title: String, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
     onFindFriends: () -> Unit,
+    onLibraryClick: () -> Unit,
     viewModel: LeaderboardsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -109,6 +110,7 @@ internal fun LeaderboardsScreen(
                 viewModel = viewModel,
                 onProfileClick = onProfileClick,
                 onFindFriends = onFindFriends,
+                onLibraryClick = onLibraryClick,
                 onReport = { reporting = it },
             )
             LeaderboardTab.Games -> GamesTab(
@@ -171,6 +173,7 @@ private fun RankingsTab(
     viewModel: LeaderboardsViewModel,
     onProfileClick: (UserSummary) -> Unit,
     onFindFriends: () -> Unit,
+    onLibraryClick: () -> Unit,
     onReport: (LeaderboardEntry) -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -184,6 +187,7 @@ private fun RankingsTab(
         onShowMore = viewModel::showMore,
         onSeeAllTime = { viewModel.setPeriod(LeaderboardPeriod.AllTime) },
         onFindFriends = onFindFriends,
+        onOpenLibrary = onLibraryClick,
     )
     LazyColumn(
         state = listState,

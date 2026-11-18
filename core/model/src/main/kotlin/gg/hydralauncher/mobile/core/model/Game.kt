@@ -50,6 +50,8 @@ data class LibraryGame(
     val achievementsTotal: Int,
     val isFavorite: Boolean,
     val collectionIds: Set<String>,
+    val collectionPositions: Map<String, Int> = emptyMap(),
+    val copyCollections: Map<String, Set<String>> = emptyMap(),
     val isPinned: Boolean = false,
     val isHiddenFromOthers: Boolean = false,
     /** LaunchBox console name for classics, e.g. "Sony Playstation 2"; null for PC games. */
@@ -146,6 +148,7 @@ enum class LibrarySort {
     MostPlayed,
     Achievements,
     TitleDesc,
+    Custom,
 }
 
 enum class CatalogueCategory(val label: String) {

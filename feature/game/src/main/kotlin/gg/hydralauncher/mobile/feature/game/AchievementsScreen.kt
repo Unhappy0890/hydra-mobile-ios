@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -34,7 +35,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +79,7 @@ import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Achievement
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
+import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
@@ -175,6 +176,7 @@ internal fun AchievementsContent(
                 val locale = LocalConfiguration.current.locales[0]
                 val numbers = remember(locale) { NumberFormat.getIntegerInstance(locale) }
                 val dates = remember(locale) { DateFormat.getDateInstance(DateFormat.MEDIUM, locale) }
+                val showHidden = LocalDisplayPreferences.current.showHiddenAchievementDescriptions
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
@@ -208,6 +210,7 @@ internal fun AchievementsContent(
                             section = section,
                             owned = uiState.inLibrary,
                             revealed = uiState.revealed,
+                            showHidden = showHidden,
                             numbers = numbers,
                             formatDate = { dates.format(Date(it)) },
                             onSortChange = onSortChange,
@@ -374,6 +377,7 @@ private fun LazyListScope.achievementSection(
     section: AchievementSection,
     owned: Boolean,
     revealed: Set<String>,
+    showHidden: Boolean,
     numbers: NumberFormat,
     formatDate: (Long) -> String,
     onSortChange: (AchievementSectionKind, AchievementSort) -> Unit,
@@ -404,7 +408,7 @@ private fun LazyListScope.achievementSection(
         AchievementItem(
             achievement = achievement,
             owned = owned,
-            covered = achievement.hidden && !achievement.isUnlocked && achievement.id !in revealed,
+            covered = achievement.hidden && !achievement.isUnlocked && !showHidden && achievement.id !in revealed,
             numbers = numbers,
             formatDate = formatDate,
             onReveal = { onReveal(achievement.id) },

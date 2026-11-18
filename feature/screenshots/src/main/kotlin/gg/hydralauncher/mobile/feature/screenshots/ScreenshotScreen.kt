@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -74,6 +75,7 @@ import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalAppCoroutineScope
+import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ScreenshotMedia
 import gg.hydralauncher.mobile.core.ui.UserAvatar
@@ -83,6 +85,7 @@ import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import gg.hydralauncher.mobile.core.ui.screenshotGameTitle
 import java.text.DateFormat
 import java.util.Date
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 
 private sealed interface ScreenshotDialog {
@@ -117,6 +120,28 @@ internal fun ScreenshotScreen(
     }
     var dialog by remember { mutableStateOf<ScreenshotDialog?>(null) }
     val screenshot = (state.load as? ScreenshotLoad.Ready)?.screenshot
+    val context = LocalContext.current
+    val chooserTitle = stringResource(R.string.screenshots_share)
+    fun export(save: Boolean) {
+        val shot = screenshot ?: return
+        val url = shot.imageUrl ?: return
+        appScope.launch {
+            val message = try {
+                if (save) {
+                    saveScreenshotToGallery(context, url, shot.id)
+                    R.string.screenshots_saved_to_device
+                } else {
+                    shareScreenshot(context, url, shot.id, chooserTitle)
+                    null
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                R.string.screenshots_export_failed
+            }
+            message?.let { snackbar.showSnackbar(resources.getString(it)) }
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
         HydraTopAppBar(
@@ -133,7 +158,9 @@ internal fun ScreenshotScreen(
                 )
             },
             actions = {
-                if (screenshot != null) ScreenshotMenu(screenshot, onSelect = { dialog = it })
+                if (screenshot != null) {
+                    ScreenshotMenu(screenshot, onSelect = { dialog = it }, onShare = { export(save = false) }, onSave = { export(save = true) })
+                }
             },
         )
         when (val load = state.load) {
@@ -224,10 +251,13 @@ internal fun ScreenshotScreen(
 }
 
 @Composable
-private fun ScreenshotMenu(screenshot: Screenshot, onSelect: (ScreenshotDialog) -> Unit) {
+private fun ScreenshotMenu(screenshot: Screenshot, onSelect: (ScreenshotDialog) -> Unit, onShare: () -> Unit, onSave: () -> Unit) {
     val signedIn = LocalAccountAccess.current.signedIn
     val owner = screenshot.isMine
-    if (!owner && (!signedIn || !screenshot.isApproved)) return
+    val sensitiveCovered = screenshot.isSensitive && !owner && !LocalDisplayPreferences.current.showSensitiveScreenshots
+    val exportable = screenshot.imageUrl != null && (owner || screenshot.isApproved) && !sensitiveCovered
+    val reportable = !owner && signedIn && screenshot.isApproved
+    if (!owner && !exportable && !reportable) return
     var open by remember { mutableStateOf(false) }
     Box {
         HydraIconButton(
@@ -240,6 +270,18 @@ private fun ScreenshotMenu(screenshot: Screenshot, onSelect: (ScreenshotDialog) 
             tint = HydraColors.Muted,
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(8.dp), containerColor = HydraColors.SurfaceHigh) {
+            if (exportable) {
+                MenuItem(HydraIcons.Share, stringResource(R.string.screenshots_share)) {
+                    open = false
+                    onShare()
+                }
+                if (canSaveToGallery) {
+                    MenuItem(HydraIcons.Download, stringResource(R.string.screenshots_save_to_device)) {
+                        open = false
+                        onSave()
+                    }
+                }
+            }
             if (owner) {
                 MenuItem(HydraIcons.Settings, stringResource(R.string.screenshots_settings)) {
                     open = false
@@ -249,7 +291,7 @@ private fun ScreenshotMenu(screenshot: Screenshot, onSelect: (ScreenshotDialog) 
                     open = false
                     onSelect(ScreenshotDialog.Delete)
                 }
-            } else {
+            } else if (reportable) {
                 MenuItem(HydraIcons.Flag, stringResource(R.string.screenshots_report)) {
                     open = false
                     onSelect(ScreenshotDialog.Report)
@@ -734,6 +776,7 @@ private val ScreenshotEvent.message: Int
         ScreenshotEvent.ReportFailed -> R.string.screenshots_report_failed
         ScreenshotEvent.Saved -> R.string.screenshots_saved
         ScreenshotEvent.DescriptionHidden -> R.string.screenshots_description_hidden
+        ScreenshotEvent.TitleNotAllowed -> R.string.screenshots_title_not_allowed
         ScreenshotEvent.SaveRateLimited -> R.string.screenshots_save_rate_limited
         ScreenshotEvent.SaveFailed -> R.string.screenshots_save_failed
         ScreenshotEvent.Deleted -> R.string.screenshots_deleted

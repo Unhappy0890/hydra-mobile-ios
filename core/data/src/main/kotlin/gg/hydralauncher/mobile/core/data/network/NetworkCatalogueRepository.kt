@@ -34,13 +34,12 @@ import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.network.HydraApi
 import gg.hydralauncher.mobile.core.network.Steam250Api
 import gg.hydralauncher.mobile.core.network.SteamStoreApi
-import gg.hydralauncher.mobile.core.network.steam250AppIds
 import gg.hydralauncher.mobile.core.network.model.AchievementDto
 import gg.hydralauncher.mobile.core.network.model.CatalogueFiltersDto
 import gg.hydralauncher.mobile.core.network.model.CatalogueSearchRequestDto
-import gg.hydralauncher.mobile.core.network.model.EpicShopDetailsDto
 import gg.hydralauncher.mobile.core.network.model.CreateReviewAnswerRequestDto
 import gg.hydralauncher.mobile.core.network.model.CreateReviewRequestDto
+import gg.hydralauncher.mobile.core.network.model.EpicShopDetailsDto
 import gg.hydralauncher.mobile.core.network.model.GameStatsDto
 import gg.hydralauncher.mobile.core.network.model.HowLongToBeatDto
 import gg.hydralauncher.mobile.core.network.model.ProtonDbDto
@@ -50,6 +49,7 @@ import gg.hydralauncher.mobile.core.network.model.ShopAssetsDto
 import gg.hydralauncher.mobile.core.network.model.ShopDetailsDto
 import gg.hydralauncher.mobile.core.network.model.SteamAppDetailsDto
 import gg.hydralauncher.mobile.core.network.model.UnlockedAchievementDto
+import gg.hydralauncher.mobile.core.network.steam250AppIds
 import java.text.Collator
 import java.time.Year
 import java.util.Locale
@@ -57,6 +57,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -191,8 +192,27 @@ internal class NetworkCatalogueRepository @Inject constructor(
             sortOrder = if (filters.sort.ascending) "asc" else "desc",
             releaseYear = filters.releaseYears?.let { ReleaseYearRangeDto(gte = it.first, lte = it.last) },
         )
-        val response = api.search(request)
-        return CatalogueSearchPage(response.edges.map { it.toGame() }, response.count)
+        return coroutineScope {
+            val labels = async { if (classics) emptyMap() else localGenreLabels() }
+            val response = api.search(request)
+            val games = response.edges.map { it.toGame() }
+            val local = labels.await()
+            CatalogueSearchPage(
+                if (local.isEmpty()) games else games.map { game -> game.copy(genres = game.genres.map { local[it] ?: it }) },
+                response.count,
+            )
+        }
+    }
+
+    private suspend fun localGenreLabels(): Map<String, String> {
+        if (steamMetadataLanguage == "en") return emptyMap()
+        return try {
+            filterOptions(CatalogueMode.Modern, CatalogueFilter.Genres).associate { it.value to it.label }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {
+            emptyMap()
+        }
     }
 
     private val filterOptionsCache = ConcurrentHashMap<String, List<CatalogueFilterOption>>()

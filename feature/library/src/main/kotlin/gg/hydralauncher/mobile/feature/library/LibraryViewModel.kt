@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.repository.LibrarySearchHistoryRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
@@ -78,6 +79,7 @@ class LibraryViewModel @Inject constructor(
     private val searchHistory: LibrarySearchHistoryRepository,
     profileRepository: ProfileRepository,
     private val networkMonitor: NetworkMonitor,
+    private val displayPreferences: DisplayPreferencesRepository,
 ) : ViewModel() {
 
     /** Games hidden while their "removed" snackbar can still be undone. */
@@ -91,10 +93,10 @@ class LibraryViewModel @Inject constructor(
         savedStateHandle.getStateFlow(KEY_QUERY, ""),
         savedStateHandle.getStateFlow(KEY_CATEGORY, LibraryCategory.All.name),
         savedStateHandle.getStateFlow(KEY_CONSOLES, ArrayList<String>()),
-        savedStateHandle.getStateFlow(KEY_SORT, LibrarySort.TitleAsc.name),
+        savedStateHandle.getStateFlow(KEY_SORT, displayPreferences.preferences.value.librarySort ?: LibrarySort.TitleAsc.name),
         combine(
             savedStateHandle.getStateFlow(KEY_COLLECTION, COLLECTION_ALL),
-            savedStateHandle.getStateFlow(KEY_VIEW, LibraryViewMode.Compact.name),
+            savedStateHandle.getStateFlow(KEY_VIEW, displayPreferences.preferences.value.libraryView ?: LibraryViewMode.Compact.name),
         ) { collection, view -> collection to view },
     ) { query, category, consoles, sort, (collection, view) ->
         SavedFilters(
@@ -122,7 +124,8 @@ class LibraryViewModel @Inject constructor(
         account,
     ) { games, collections, saved, (me, recent, isSyncing) ->
         val collection = resolveCollection(saved.collectionKey, collections)
-        val filters = LibraryFilters(saved.query, saved.category, saved.consoles, collection, saved.sort)
+        val sort = saved.sort.takeUnless { it == LibrarySort.Custom && collection !is CollectionFilter.Custom } ?: LibrarySort.TitleAsc
+        val filters = LibraryFilters(saved.query, saved.category, saved.consoles, collection, sort)
         LibraryUiState(
             isLoading = false,
             me = me,
@@ -130,7 +133,7 @@ class LibraryViewModel @Inject constructor(
             category = saved.category,
             consoles = saved.consoles,
             availableConsoles = games.consoles(),
-            sort = saved.sort,
+            sort = sort,
             collectionFilter = collection,
             viewMode = saved.viewMode,
             games = games.filterAndSort(filters),
@@ -172,6 +175,7 @@ class LibraryViewModel @Inject constructor(
 
     fun onSortSelect(sort: LibrarySort) {
         savedStateHandle[KEY_SORT] = sort.name
+        if (sort != LibrarySort.Custom) displayPreferences.setLibrarySort(sort.name)
     }
 
     fun onCollectionSelect(filter: CollectionFilter) {
@@ -184,11 +188,13 @@ class LibraryViewModel @Inject constructor(
 
     fun onViewModeSelect(mode: LibraryViewMode) {
         savedStateHandle[KEY_VIEW] = mode.name
+        displayPreferences.setLibraryView(mode.name)
     }
 
     /** The Sort & filter sheet's Reset. The view mode is a display preference, so it stays. */
     fun resetSortAndFilters() {
         savedStateHandle[KEY_SORT] = LibrarySort.TitleAsc.name
+        displayPreferences.setLibrarySort(LibrarySort.TitleAsc.name)
         savedStateHandle[KEY_COLLECTION] = COLLECTION_ALL
         savedStateHandle[KEY_CONSOLES] = ArrayList<String>()
     }
@@ -289,6 +295,19 @@ class LibraryViewModel @Inject constructor(
     fun deleteCollection(collectionId: String) {
         launchEdit(ok = R.string.library_collection_deleted, failed = R.string.library_collection_delete_failed) {
             libraryRepository.deleteCollection(collectionId)
+        }
+    }
+
+    fun saveCollectionOrder(collectionId: String, gameIds: List<String>) {
+        onSortSelect(LibrarySort.Custom)
+        launchEdit(ok = R.string.library_custom_order_saved, failed = R.string.library_custom_order_save_failed) {
+            libraryRepository.setCollectionOrder(collectionId, gameIds)
+        }
+    }
+
+    fun resetCollectionOrder(collectionId: String) {
+        launchEdit(ok = R.string.library_custom_order_reset, failed = R.string.library_custom_order_save_failed) {
+            libraryRepository.setCollectionOrder(collectionId, emptyList())
         }
     }
 
