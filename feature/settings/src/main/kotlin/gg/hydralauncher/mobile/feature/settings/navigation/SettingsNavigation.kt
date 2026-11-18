@@ -6,6 +6,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
+import gg.hydralauncher.mobile.core.ui.navigateOnce
 import gg.hydralauncher.mobile.feature.settings.BlockedUsersScreen
 import gg.hydralauncher.mobile.feature.settings.SettingsScreen
 import kotlinx.serialization.Serializable
@@ -23,7 +24,7 @@ fun SettingsTab(
 @Serializable
 data object BlockedUsersRoute
 
-fun NavController.navigateToBlockedUsers() = navigate(BlockedUsersRoute)
+fun NavController.navigateToBlockedUsers() = navigateOnce(BlockedUsersRoute)
 
 fun NavGraphBuilder.blockedUsersScreen(
     onBack: () -> Unit,

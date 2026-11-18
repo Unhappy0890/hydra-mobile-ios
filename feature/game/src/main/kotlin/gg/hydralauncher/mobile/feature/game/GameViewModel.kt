@@ -20,6 +20,7 @@ import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.model.applying
 import gg.hydralauncher.mobile.feature.game.navigation.GameRoute
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -77,6 +78,7 @@ class GameViewModel @Inject constructor(
     private var suggestionJob: Job? = null
 
     private val reviewed = MutableStateFlow<Boolean?>(null)
+    private val libraryBusy = AtomicBoolean(false)
     val hasReviewed: StateFlow<Boolean?> = reviewed.asStateFlow()
     val reviewPromptDismissedAt: StateFlow<Long> = displayPreferences.preferences
         .map { it.reviewPromptDismissedAt }
@@ -169,20 +171,28 @@ class GameViewModel @Inject constructor(
     }
 
     /** With [favorite], also favorites it once it's in, as the heart does for a game not yet added. */
-    fun addToLibrary(favorite: Boolean = false) {
-        val game = (uiState.value as? GameUiState.Success)?.details?.game ?: return
-        viewModelScope.launch {
+    fun addToLibrary(favorite: Boolean = false): Boolean {
+        val game = (uiState.value as? GameUiState.Success)?.details?.game ?: return false
+        return libraryAct {
             libraryRepository.addToLibrary(game)
             if (favorite) libraryRepository.toggleFavorite(gameId)
         }
     }
 
-    fun removeFromLibrary() {
-        viewModelScope.launch { libraryRepository.removeFromLibrary(gameId) }
-    }
+    fun removeFromLibrary(): Boolean = libraryAct { libraryRepository.removeFromLibrary(gameId) }
 
-    fun toggleFavorite() {
-        viewModelScope.launch { libraryRepository.toggleFavorite(gameId) }
+    fun toggleFavorite(): Boolean = libraryAct { libraryRepository.toggleFavorite(gameId) }
+
+    private fun libraryAct(block: suspend () -> Unit): Boolean {
+        if (!libraryBusy.compareAndSet(false, true)) return false
+        viewModelScope.launch {
+            try {
+                block()
+            } finally {
+                libraryBusy.set(false)
+            }
+        }
+        return true
     }
 
     fun openReview(score: Int) = composer.open(score)
@@ -193,13 +203,14 @@ class GameViewModel @Inject constructor(
 
     fun dismissReview() = composer.dismiss()
 
-    fun submitReview() {
+    fun submitReview(onResult: (posted: Boolean) -> Unit) {
         viewModelScope.launch {
-            val posted = composer.submit { score, text -> catalogueRepository.submitReview(gameId, score, text) }
+            val posted = composer.submit { score, text -> catalogueRepository.submitReview(gameId, score, text) } ?: return@launch
             if (posted) {
                 reviewed.value = true
                 retry()
             }
+            onResult(posted)
         }
     }
 

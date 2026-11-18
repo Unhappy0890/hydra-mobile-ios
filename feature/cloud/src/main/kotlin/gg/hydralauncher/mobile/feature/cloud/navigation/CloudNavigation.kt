@@ -5,6 +5,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
+import gg.hydralauncher.mobile.core.ui.navigateOnce
 import gg.hydralauncher.mobile.feature.cloud.CloudGiftScreen
 import gg.hydralauncher.mobile.feature.cloud.CloudSavesScreen
 import gg.hydralauncher.mobile.feature.cloud.GameCloudScreen
@@ -19,12 +20,12 @@ data class GameCloudRoute(val gameId: String, val title: String, val recompilati
 @Serializable
 data class CloudGiftRoute(val giftId: String)
 
-fun NavController.navigateToCloudSaves() = navigate(CloudSavesRoute)
+fun NavController.navigateToCloudSaves() = navigateOnce(CloudSavesRoute)
 
 fun NavController.navigateToGameCloud(gameId: String, title: String, recompilationSlug: String? = null) =
-    navigate(GameCloudRoute(gameId, title, recompilationSlug))
+    navigateOnce(GameCloudRoute(gameId, title, recompilationSlug))
 
-fun NavController.navigateToCloudGift(giftId: String) = navigate(CloudGiftRoute(giftId))
+fun NavController.navigateToCloudGift(giftId: String) = navigateOnce(CloudGiftRoute(giftId))
 
 fun NavGraphBuilder.cloudScreens(
     onBack: () -> Unit,

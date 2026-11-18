@@ -53,6 +53,7 @@
     <string name="game_review_counter">%1$d/1000</string>
     <string name="game_review_submit">Submit</string>
     <string name="game_review_submitted">Review submitted</string>
+    <string name="game_review_submit_failed">Couldn\'t post your review. Try again.</string>
     <string name="game_sign_in_to_review">Sign in to review games</string>
 
     <string name="game_details">Details</string>

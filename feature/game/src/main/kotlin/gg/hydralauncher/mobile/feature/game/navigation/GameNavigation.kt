@@ -10,6 +10,8 @@ import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
+import gg.hydralauncher.mobile.core.ui.navigateOnce
+import gg.hydralauncher.mobile.core.ui.popOnce
 import gg.hydralauncher.mobile.feature.game.AchievementsScreen
 import gg.hydralauncher.mobile.feature.game.CompareAchievementsScreen
 import gg.hydralauncher.mobile.feature.game.GameScreen
@@ -32,13 +34,13 @@ data class ReviewsRoute(val gameId: String, val recompilationSlug: String? = nul
 @Serializable
 data class ReviewThreadRoute(val gameId: String, val reviewId: String)
 
-fun NavController.navigateToGame(gameId: String) = navigate(GameRoute(gameId))
+fun NavController.navigateToGame(gameId: String) = navigateOnce(GameRoute(gameId))
 
-fun NavController.navigateToSurpriseGame(gameId: String) = navigate(GameRoute(gameId, fromSurprise = true))
+fun NavController.navigateToSurpriseGame(gameId: String) = navigateOnce(GameRoute(gameId, fromSurprise = true))
 
 fun NavController.replaceWithSurpriseGame(gameId: String) {
     val current = currentBackStackEntry?.destination?.id
-    navigate(GameRoute(gameId, fromSurprise = true)) {
+    navigateOnce(GameRoute(gameId, fromSurprise = true)) {
         if (current != null) popUpTo(current) { inclusive = true }
     }
 }
@@ -46,24 +48,24 @@ fun NavController.replaceWithSurpriseGame(gameId: String) {
 fun NavController.navigateBackToGame(gameId: String) {
     val previous = previousBackStackEntry
     if (previous?.destination?.hasRoute<GameRoute>() == true && previous.toRoute<GameRoute>().gameId == gameId) {
-        popBackStack()
+        popOnce()
     } else {
         navigateToGame(gameId)
     }
 }
 
-fun NavController.navigateToAchievements(gameId: String) = navigate(AchievementsRoute(gameId))
+fun NavController.navigateToAchievements(gameId: String) = navigateOnce(AchievementsRoute(gameId))
 
-fun NavController.navigateToReviews(gameId: String) = navigate(ReviewsRoute(gameId))
+fun NavController.navigateToReviews(gameId: String) = navigateOnce(ReviewsRoute(gameId))
 
 fun NavController.navigateToCompareAchievements(gameId: String, userId: String) =
-    navigate(CompareAchievementsRoute(gameId, userId))
+    navigateOnce(CompareAchievementsRoute(gameId, userId))
 
 fun NavController.navigateToRecompilationReviews(objectId: String, slug: String, name: String) =
-    navigate(ReviewsRoute("${LibraryGame.CLASSICS_SHOP}:$objectId", recompilationSlug = slug, recompilationName = name))
+    navigateOnce(ReviewsRoute("${LibraryGame.CLASSICS_SHOP}:$objectId", recompilationSlug = slug, recompilationName = name))
 
 fun NavController.navigateToReviewThread(gameId: String, reviewId: String) =
-    navigate(ReviewThreadRoute(gameId, reviewId))
+    navigateOnce(ReviewThreadRoute(gameId, reviewId))
 
 /** The game page plus its "See all" pages (achievements, reviews) and review threads. */
 fun NavGraphBuilder.gameScreen(

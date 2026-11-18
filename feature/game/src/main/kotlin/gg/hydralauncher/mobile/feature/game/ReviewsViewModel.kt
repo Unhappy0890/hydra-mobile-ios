@@ -211,9 +211,10 @@ class ReviewsViewModel @Inject constructor(
 
     fun dismissReview() = composer.dismiss()
 
-    fun submitReview() {
+    fun submitReview(onResult: (posted: Boolean) -> Unit) {
         viewModelScope.launch {
-            val posted = composer.submit { score, text -> catalogueRepository.submitReview(gameId, score, text, slug) }
+            val posted = composer.submit { score, text -> catalogueRepository.submitReview(gameId, score, text, slug) } ?: return@launch
+            onResult(posted)
             if (!posted) return@launch
             reviewed.value = true
             slug?.let(::loadPortSummary)

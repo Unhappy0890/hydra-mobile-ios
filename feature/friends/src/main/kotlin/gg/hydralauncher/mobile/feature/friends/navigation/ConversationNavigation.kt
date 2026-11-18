@@ -5,6 +5,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
+import gg.hydralauncher.mobile.core.ui.navigateOnce
 import gg.hydralauncher.mobile.feature.friends.chat.ConversationScreen
 import kotlinx.serialization.Serializable
 
@@ -18,7 +19,7 @@ data class ConversationRoute(
 )
 
 fun NavController.navigateToConversation(friend: UserSummary) =
-    navigate(ConversationRoute(friend.id, friend.displayName, friend.avatarUrl, friend.isCloudSubscriber)) {
+    navigateOnce(ConversationRoute(friend.id, friend.displayName, friend.avatarUrl, friend.isCloudSubscriber)) {
         // Opening the same conversation again (from a profile it links to) goes back to it.
         launchSingleTop = true
     }

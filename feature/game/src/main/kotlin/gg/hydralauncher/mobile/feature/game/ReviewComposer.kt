@@ -10,8 +10,9 @@ data class ReviewDraft(
     val isOpen: Boolean = false,
     val score: Int = 0,
     val text: String = "",
+    val isSubmitting: Boolean = false,
 ) {
-    val canSubmit: Boolean get() = score in 1..5 && text.isNotBlank()
+    val canSubmit: Boolean get() = score in 1..5 && text.isNotBlank() && !isSubmitting
 }
 
 /** Review form state shared by the game page and the reviews page. */
@@ -35,17 +36,15 @@ internal class ReviewComposer {
         state.update { it.copy(isOpen = false) }
     }
 
-    private var submitting = false
-
-    /** Posts the draft with [post]; clears it once posted, keeps it for another try otherwise. */
-    suspend fun submit(post: suspend (score: Int, text: String) -> Boolean): Boolean {
+    /** Posts the draft with [post]; clears it once posted, keeps it for another try otherwise. Null when it wasn't sent. */
+    suspend fun submit(post: suspend (score: Int, text: String) -> Boolean): Boolean? {
         val draft = state.value
-        if (!draft.canSubmit || submitting) return false
-        submitting = true
+        if (!draft.canSubmit) return null
+        state.update { it.copy(isSubmitting = true) }
         val posted = try {
             post(draft.score, draft.text.trim())
         } finally {
-            submitting = false
+            state.update { it.copy(isSubmitting = false) }
         }
         if (posted) state.value = ReviewDraft()
         return posted

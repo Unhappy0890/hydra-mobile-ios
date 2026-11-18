@@ -58,6 +58,9 @@ import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import gg.hydralauncher.mobile.core.ui.LocalSharedTransitionScope
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
+import gg.hydralauncher.mobile.core.ui.navigateOnce
+import gg.hydralauncher.mobile.core.ui.popOnce
+import gg.hydralauncher.mobile.core.ui.popToOnce
 import gg.hydralauncher.mobile.feature.cloud.navigation.cloudScreens
 import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudGift
 import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudSaves
@@ -258,30 +261,30 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             }
                         }
                         recompilationScreen(
-                            onBack = navController::popBackStack,
+                            onBack = navController::popOnce,
                             onGameClick = navController::navigateBackToGame,
                             onReviewsClick = navController::navigateToRecompilationReviews,
                         )
                         cloudScreens(
-                            onBack = navController::popBackStack,
+                            onBack = navController::popOnce,
                             onGameCloudClick = navController::navigateToGameCloud,
                             onProfileClick = navController::navigateToProfile,
                         )
                         leaderboardScreens(
-                            onBack = navController::popBackStack,
+                            onBack = navController::popOnce,
                             onProfileClick = navController::navigateToProfile,
                             onGameClick = navController::navigateBackToGame,
                             onFindFriends = {
                                 currentTab = TopLevelDestination.Friends
-                                navController.popBackStack<TabsRoute>(inclusive = false)
+                                navController.popToOnce<TabsRoute>(inclusive = false)
                             },
                         )
                         searchScreen(
-                            onBack = navController::popBackStack,
+                            onBack = navController::popOnce,
                             onGameClick = navController::navigateToGame,
                         )
                         gameScreen(
-                            onBack = navController::popBackStack,
+                            onBack = navController::popOnce,
                             onProfileClick = navController::navigateToProfile,
                             onGameClick = navController::navigateToGame,
                             onAchievementsClick = navController::navigateToAchievements,
@@ -295,12 +298,12 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onNextSuggestion = navController::replaceWithSurpriseGame,
                         )
                         profileScreen(
-                            onBack = navController::popBackStack,
+                            onBack = navController::popOnce,
                             onGameClick = navController::navigateToGame,
                             onFriendsClick = {
                                 // Drop the detail screens and land on the Friends section.
                                 currentTab = TopLevelDestination.Friends
-                                navController.popBackStack<TabsRoute>(inclusive = false)
+                                navController.popToOnce<TabsRoute>(inclusive = false)
                             },
                             onProfileClick = navController::navigateToProfile,
                             onReviewClick = navController::navigateToReviewThread,
@@ -309,31 +312,31 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onCompareClick = navController::navigateToCompareAchievements,
                         )
                         conversationScreen(
-                            onBack = navController::popBackStack,
+                            onBack = navController::popOnce,
                             onProfileClick = navController::navigateToProfile,
                         )
                         notificationsScreen(
-                            onBack = navController::popBackStack,
+                            onBack = navController::popOnce,
                             onProfileClick = navController::navigateToProfile,
-                            onMyProfileClick = { navController.navigate(ProfileRoute(ProfileRepository.SELF)) },
+                            onMyProfileClick = { navController.navigateOnce(ProfileRoute(ProfileRepository.SELF)) },
                             onGameClick = navController::navigateToGame,
                             onReviewClick = navController::navigateToReviewThread,
                             onScreenshotClick = navController::navigateToScreenshot,
                             onCloudGiftClick = navController::navigateToCloudGift,
-                            onSouvenirClick = { ownerId, souvenirId -> navController.navigate(ProfileRoute(ownerId, souvenirId = souvenirId)) },
+                            onSouvenirClick = { ownerId, souvenirId -> navController.navigateOnce(ProfileRoute(ownerId, souvenirId = souvenirId)) },
                         )
                         screenshotsScreens(
-                            onBack = navController::popBackStack,
+                            onBack = navController::popOnce,
                             onProfileClick = navController::navigateToProfile,
                             onGameClick = navController::navigateToGame,
                             onScreenshotClick = navController::navigateToScreenshot,
                         )
                         hiddenGamesScreen(
-                            onBack = navController::popBackStack,
+                            onBack = navController::popOnce,
                             onGameClick = navController::navigateToGame,
                         )
                         blockedUsersScreen(
-                            onBack = navController::popBackStack,
+                            onBack = navController::popOnce,
                             onProfileClick = navController::navigateToProfile,
                         )
                     }

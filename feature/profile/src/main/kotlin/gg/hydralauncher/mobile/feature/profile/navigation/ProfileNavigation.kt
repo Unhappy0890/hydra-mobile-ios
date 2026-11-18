@@ -5,6 +5,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
+import gg.hydralauncher.mobile.core.ui.navigateOnce
 import gg.hydralauncher.mobile.feature.profile.ProfileScreen
 import kotlinx.serialization.Serializable
 
@@ -22,7 +23,7 @@ data class ProfileRoute(
 )
 
 fun NavController.navigateToProfile(user: UserSummary) =
-    navigate(ProfileRoute(user.id, user.displayName, user.avatarUrl, user.isCloudSubscriber))
+    navigateOnce(ProfileRoute(user.id, user.displayName, user.avatarUrl, user.isCloudSubscriber))
 
 fun NavGraphBuilder.profileScreen(
     onBack: () -> Unit,

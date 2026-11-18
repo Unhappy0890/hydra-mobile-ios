@@ -6,6 +6,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
+import gg.hydralauncher.mobile.core.ui.navigateOnce
 import gg.hydralauncher.mobile.feature.library.HiddenGamesScreen
 import gg.hydralauncher.mobile.feature.library.LibraryScreen
 import kotlinx.serialization.Serializable
@@ -23,7 +24,7 @@ fun LibraryTab(
 @Serializable
 data object HiddenGamesRoute
 
-fun NavController.navigateToHiddenGames() = navigate(HiddenGamesRoute)
+fun NavController.navigateToHiddenGames() = navigateOnce(HiddenGamesRoute)
 
 fun NavGraphBuilder.hiddenGamesScreen(
     onBack: () -> Unit,

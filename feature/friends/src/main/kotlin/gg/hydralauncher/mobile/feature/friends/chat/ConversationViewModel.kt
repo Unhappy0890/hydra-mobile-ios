@@ -242,16 +242,23 @@ internal class ConversationViewModel @Inject constructor(
 
     /** Picking your current reaction takes it back; any other replaces it. */
     fun react(seq: Int, emoji: String) {
+        if (!reacting.add(seq)) return
         rememberEmoji(emoji)
         val mine = thread.value.messages.firstOrNull { it.seq == seq }?.reactions?.firstOrNull { it.fromMe }?.emoji
         viewModelScope.launch {
-            when (chat.react(friend.id, seq, emoji.takeIf { it != mine })) {
-                ChatReactResult.Saved -> Unit
-                ChatReactResult.RateLimited -> showHint(ReactionHint.RateLimited)
-                ChatReactResult.Failed -> showHint(ReactionHint.Failed)
+            try {
+                when (chat.react(friend.id, seq, emoji.takeIf { it != mine })) {
+                    ChatReactResult.Saved -> Unit
+                    ChatReactResult.RateLimited -> showHint(ReactionHint.RateLimited)
+                    ChatReactResult.Failed -> showHint(ReactionHint.Failed)
+                }
+            } finally {
+                reacting.remove(seq)
             }
         }
     }
+
+    private val reacting = mutableSetOf<Int>()
 
     fun insertEmoji(emoji: String) {
         rememberEmoji(emoji)

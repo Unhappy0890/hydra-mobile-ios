@@ -228,13 +228,14 @@ class LibraryViewModel @Inject constructor(
         launchEdit(
             ok = if (wasFavorite) R.string.library_favorite_removed else R.string.library_favorite_added,
             failed = R.string.library_favorite_failed,
+            gameId = gameId,
         ) { libraryRepository.toggleFavorite(gameId) }
     }
 
     fun toggleCollection(gameId: String, collectionId: String) {
         val current = gameFor(gameId)?.collectionIds ?: return
         val next = if (collectionId in current) current - collectionId else current + collectionId
-        launchEdit(ok = R.string.library_collection_updated, failed = R.string.library_collection_update_failed) {
+        launchEdit(ok = R.string.library_collection_updated, failed = R.string.library_collection_update_failed, gameId = gameId) {
             libraryRepository.setCollections(gameId, next)
         }
     }
@@ -244,6 +245,7 @@ class LibraryViewModel @Inject constructor(
         launchEdit(
             ok = if (pinned) R.string.library_pin_removed else R.string.library_pin_added,
             failed = R.string.library_pin_failed,
+            gameId = gameId,
         ) { libraryRepository.setPinned(gameId, !pinned) }
     }
 
@@ -353,26 +355,34 @@ class LibraryViewModel @Inject constructor(
         launchEdit(
             ok = if (hidden) R.string.library_shown_to_others else R.string.library_hidden_from_others,
             failed = R.string.library_hide_failed,
+            gameId = gameId,
         ) { libraryRepository.setHiddenFromOthers(gameId, !hidden) }
     }
 
     fun moveToHiddenGames(gameId: String) {
-        launchEdit(ok = R.string.library_moved_to_hidden, failed = R.string.library_hide_failed) {
+        launchEdit(ok = R.string.library_moved_to_hidden, failed = R.string.library_hide_failed, gameId = gameId) {
             libraryRepository.moveToHiddenGames(gameId)
         }
     }
 
     /** Offline, edits aren't tried: they'd only show and then roll back. */
-    private fun launchEdit(@StringRes ok: Int, @StringRes failed: Int, edit: suspend () -> Boolean) {
+    private fun launchEdit(@StringRes ok: Int, @StringRes failed: Int, gameId: String? = null, edit: suspend () -> Boolean) {
+        if (gameId != null && !editingGames.add(gameId)) return
         viewModelScope.launch {
-            val text = when {
-                isOffline() -> R.string.library_offline
-                edit() -> ok
-                else -> failed
+            try {
+                val text = when {
+                    isOffline() -> R.string.library_offline
+                    edit() -> ok
+                    else -> failed
+                }
+                messageChannel.send(LibraryMessage(text))
+            } finally {
+                if (gameId != null) editingGames.remove(gameId)
             }
-            messageChannel.send(LibraryMessage(text))
         }
     }
+
+    private val editingGames = mutableSetOf<String>()
 
     private fun isOffline(): Boolean = !networkMonitor.isOnline.value
 

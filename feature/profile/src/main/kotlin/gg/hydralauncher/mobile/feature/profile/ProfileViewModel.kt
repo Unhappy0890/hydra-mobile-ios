@@ -159,6 +159,8 @@ class ProfileViewModel @Inject constructor(
 
     val cloudActive: StateFlow<Boolean> = cloudRepository.cloudActive
 
+    private val friendActionRunning = MutableStateFlow(false)
+
     private val route = savedStateHandle.toRoute<ProfileRoute>()
     val initialSouvenirId: String? = route.souvenirId
     private val userId: String = route.userId
@@ -200,6 +202,7 @@ class ProfileViewModel @Inject constructor(
     private val screenshotOwner = MutableStateFlow<String?>(null)
     private var screenshotJob: Job? = null
     private val likingScreenshots = mutableSetOf<String>()
+    private val likingSouvenirs = mutableSetOf<String>()
 
     private val _friends = MutableStateFlow(ProfileFriendsState())
     val friends: StateFlow<ProfileFriendsState> = _friends.asStateFlow()
@@ -433,13 +436,18 @@ class ProfileViewModel @Inject constructor(
             eventChannel.trySend(ProfileEvent.Offline)
             return
         }
+        if (!likingSouvenirs.add(souvenir.id)) return
         val before = _souvenirs.value.souvenirs.firstOrNull { it.id == souvenir.id } ?: souvenir
         val liked = !before.likedByMe
         replaceSouvenir(before.copy(likedByMe = liked, likes = (before.likes + if (liked) 1 else -1).coerceAtLeast(0)))
         viewModelScope.launch {
-            if (!profileRepository.toggleSouvenirLike(owner, souvenir.id)) {
-                replaceSouvenir(before)
-                eventChannel.send(ProfileEvent.LikeFailed)
+            try {
+                if (!profileRepository.toggleSouvenirLike(owner, souvenir.id)) {
+                    replaceSouvenir(before)
+                    eventChannel.send(ProfileEvent.LikeFailed)
+                }
+            } finally {
+                likingSouvenirs.remove(souvenir.id)
             }
         }
     }
@@ -587,23 +595,47 @@ class ProfileViewModel @Inject constructor(
 
     // Friend requests
 
-    fun sendRequest() = act(ProfileEvent.RequestSent) { friendsRepository.sendRequest(userId) }
-
-    fun cancelRequest() = act(ProfileEvent.RequestCancelled) {
-        requestFor(FriendRequest.Direction.Sent)?.let { friendsRepository.cancelRequest(it.id) }
+    fun sendRequest() = friendAct(ProfileEvent.RequestSent) {
+        friendsRepository.sendRequest(userId)
+        true
     }
 
-    fun acceptRequest() = act(ProfileEvent.RequestAccepted) {
-        requestFor(FriendRequest.Direction.Received)?.let { friendsRepository.acceptRequest(it.id) }
+    fun cancelRequest() = friendAct(ProfileEvent.RequestCancelled) {
+        requestFor(FriendRequest.Direction.Sent)?.let { friendsRepository.cancelRequest(it.id) } != null
     }
 
-    fun refuseRequest() = act(ProfileEvent.RequestRefused) {
-        requestFor(FriendRequest.Direction.Received)?.let { friendsRepository.refuseRequest(it.id) }
+    fun acceptRequest() = friendAct(ProfileEvent.RequestAccepted) {
+        requestFor(FriendRequest.Direction.Received)?.let { friendsRepository.acceptRequest(it.id) } != null
     }
 
-    fun undoFriendship() = act(ProfileEvent.FriendshipRemoved) { friendsRepository.undoFriendship(userId) }
+    fun refuseRequest() = friendAct(ProfileEvent.RequestRefused) {
+        requestFor(FriendRequest.Direction.Received)?.let { friendsRepository.refuseRequest(it.id) } != null
+    }
 
-    fun blockUser() = act(ProfileEvent.UserBlocked) { friendsRepository.blockUser(userId) }
+    fun undoFriendship() = friendAct(ProfileEvent.FriendshipRemoved) {
+        friendsRepository.undoFriendship(userId)
+        true
+    }
+
+    fun blockUser() = friendAct(ProfileEvent.UserBlocked) {
+        friendsRepository.blockUser(userId)
+        true
+    }
+
+    private fun friendAct(event: ProfileEvent, block: suspend () -> Boolean) {
+        if (!friendActionRunning.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            try {
+                if (!networkMonitor.isOnline.value) {
+                    eventChannel.send(ProfileEvent.Offline)
+                    return@launch
+                }
+                if (block()) eventChannel.send(event)
+            } finally {
+                friendActionRunning.value = false
+            }
+        }
+    }
 
     private suspend fun requestFor(direction: FriendRequest.Direction): FriendRequest? =
         friendsRepository.requests.first().firstOrNull { it.user.id == userId && it.direction == direction }
