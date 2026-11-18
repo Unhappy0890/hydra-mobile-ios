@@ -121,12 +121,13 @@ internal fun MessagesList(
     val needle = query.trim()
     val shown = if (needle.isEmpty()) conversations else conversations.filter { it.conversation.friend.displayName.contains(needle, ignoreCase = true) }
     val rowCount by rememberUpdatedState(conversations.size)
+    val shownCount by rememberUpdatedState(shown.size)
     // A failed page waits for Retry instead of refiring on every scroll.
     val autoLoad by rememberUpdatedState(paging.firstPageLoaded && !paging.olderFailed)
     LaunchedEffect(listState) {
         snapshotFlow {
             val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            if (autoLoad && rowCount > 0 && last >= rowCount - 5) rowCount else -1
+            if (autoLoad && rowCount > 0 && last >= shownCount - 5) rowCount else -1
         }.collect { nearEnd -> if (nearEnd >= 0) onLoadMore() }
     }
     if (conversations.isEmpty()) {

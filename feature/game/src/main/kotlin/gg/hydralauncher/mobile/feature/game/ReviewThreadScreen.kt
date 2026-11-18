@@ -74,6 +74,7 @@ import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.ReviewReply
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.model.Vote
+import gg.hydralauncher.mobile.core.ui.BlockedNotice
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalAppCoroutineScope
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
@@ -272,6 +273,11 @@ private fun ThreadReview(
     onReply: (() -> Unit)?,
     onDelete: (() -> Unit)?,
 ) {
+    var blockedShown by rememberSaveable(review.id) { mutableStateOf(false) }
+    if (review.isBlocked && !blockedShown) {
+        BlockedNotice(stringResource(R.string.game_review_blocked), onShow = { blockedShown = true })
+        return
+    }
     var confirmDelete by rememberSaveable(review.id) { mutableStateOf(false) }
     if (confirmDelete && onDelete != null) {
         DeleteReviewDialog(

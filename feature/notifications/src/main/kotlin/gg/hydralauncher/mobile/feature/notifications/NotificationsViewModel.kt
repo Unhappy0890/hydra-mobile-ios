@@ -150,17 +150,27 @@ class NotificationsViewModel @Inject constructor(
 
     fun open(notification: HydraNotification) {
         if (notification.isRead) return
+        val unreadOnly = state.value.unreadOnly
         replace(notification.copy(isRead = true))
+        if (unreadOnly) shiftSkip(-1)
         viewModelScope.launch {
-            if (!notificationsRepository.markRead(notification.id)) replace(notification)
+            if (!notificationsRepository.markRead(notification.id)) {
+                replace(notification)
+                if (unreadOnly && state.value.unreadOnly) shiftSkip(1)
+            }
         }
     }
+
+    private fun shiftSkip(by: Int) = state.update { it.copy(nextSkip = it.nextSkip?.plus(by)?.coerceAtLeast(0)) }
 
     fun markAllRead() {
         val unread = state.value.notifications.filterNot { it.isRead }.mapTo(mutableSetOf()) { it.id }
         state.update { it.copy(notifications = it.notifications.map { n -> n.copy(isRead = true) }) }
         viewModelScope.launch {
             if (notificationsRepository.markAllRead()) {
+                state.update {
+                    if (it.unreadOnly) it.copy(notifications = it.notifications.filterNot { n -> n.id in unread }, nextSkip = null) else it
+                }
                 eventFlow.emit(NotificationsEvent.AllRead)
             } else {
                 state.update { it.copy(notifications = it.notifications.map { n -> if (n.id in unread) n.copy(isRead = false) else n }) }

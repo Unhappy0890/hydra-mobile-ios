@@ -628,10 +628,15 @@ private fun ProfileBody(
     var groupByGame by rememberSaveable { mutableStateOf(false) }
     var viewingSouvenirId by rememberSaveable { mutableStateOf<String?>(null) }
     var linkedSouvenirOpened by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(initialSouvenirId, souvenirs.souvenirs) {
-        if (!linkedSouvenirOpened && initialSouvenirId != null && souvenirs.souvenirs.any { it.id == initialSouvenirId }) {
-            linkedSouvenirOpened = true
-            viewingSouvenirId = initialSouvenirId
+    LaunchedEffect(initialSouvenirId, souvenirs.souvenirs, souvenirs.loading, souvenirs.nextSkip) {
+        if (linkedSouvenirOpened || initialSouvenirId == null || souvenirs.loading) return@LaunchedEffect
+        when {
+            souvenirs.souvenirs.any { it.id == initialSouvenirId } -> {
+                linkedSouvenirOpened = true
+                viewingSouvenirId = initialSouvenirId
+            }
+            souvenirs.nextSkip != null -> actions.onLoadMoreSouvenirs()
+            souvenirs.souvenirs.isNotEmpty() -> linkedSouvenirOpened = true
         }
     }
     var reportingSouvenirId by rememberSaveable { mutableStateOf<String?>(null) }

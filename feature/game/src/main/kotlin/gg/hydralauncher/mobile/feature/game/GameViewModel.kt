@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -128,6 +129,11 @@ class GameViewModel @Inject constructor(
 
     init {
         if (fromSurprise) viewModelScope.launch { prefetchedSuggestion.value = pickSuggestion() }
+        viewModelScope.launch {
+            catalogueRepository.deletedReviews.drop(1).collect {
+                if (reviewed.value == true) reviewed.value = catalogueRepository.hasReviewed(gameId)
+            }
+        }
         viewModelScope.launch {
             combine(screenshotsRepository.features, previewReloads) { features, _ -> features }.collectLatest { features ->
                 _screenshots.value = if (features.enabled) loadScreenshotPreview(features.comments) else null

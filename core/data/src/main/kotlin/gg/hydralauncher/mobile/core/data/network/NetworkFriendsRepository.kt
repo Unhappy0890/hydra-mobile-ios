@@ -15,6 +15,7 @@ import gg.hydralauncher.mobile.core.network.model.AnswerFriendRequestDto
 import gg.hydralauncher.mobile.core.network.model.FriendRequestDto
 import gg.hydralauncher.mobile.core.network.model.SendFriendRequestDto
 import gg.hydralauncher.mobile.core.network.model.UserFriendDto
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -77,6 +78,7 @@ internal class NetworkFriendsRepository @Inject constructor(
 
     private suspend fun followSignals(signals: FriendSignals): Unit = coroutineScope {
         var reload: Job? = null
+        val pending = AtomicBoolean(false)
         signals.signals.collect { signal ->
             when (signal) {
                 is FriendSignal.Presence -> friendState.update { list ->
@@ -90,10 +92,15 @@ internal class NetworkFriendsRepository @Inject constructor(
                         }
                     }
                 }
-                FriendSignal.GameSession -> if (reload?.isActive != true) {
-                    reload = launch {
-                        loadFriends()
-                        delay(GAME_SESSION_THROTTLE_MS)
+                FriendSignal.GameSession -> {
+                    pending.set(true)
+                    if (reload?.isActive != true) {
+                        reload = launch {
+                            while (pending.getAndSet(false)) {
+                                loadFriends()
+                                delay(GAME_SESSION_THROTTLE_MS)
+                            }
+                        }
                     }
                 }
                 FriendSignal.Requests -> launch { loadRequests() }

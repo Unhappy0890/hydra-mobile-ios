@@ -260,6 +260,7 @@
     <string name="game_review_prompt_later">Maybe later</string>
     <string name="game_review_prompt_yes">Yes</string>
     <string name="game_reply_blocked">Reply from blocked user</string>
+    <string name="game_review_blocked">Review from blocked user</string>
     <string name="game_reply_blocked_show">Show</string>
     <string name="game_ranking_metric_playtime">Playtime</string>
     <string name="game_ranking_metric_streak">Play streak</string>
