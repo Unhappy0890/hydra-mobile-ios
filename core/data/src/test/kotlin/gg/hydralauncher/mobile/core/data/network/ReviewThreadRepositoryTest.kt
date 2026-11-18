@@ -75,17 +75,19 @@ class ReviewThreadRepositoryTest {
     )
 
     @Test
-    fun replyPagesTranslateAndSkipBlockedReplies() = runTest {
+    fun replyPagesTranslateAndFlagBlockedReplies() = runTest {
         val page = catalogue().replyPage(GAME, REVIEW, skip = 0)
 
         assertEquals(3, page.totalCount)
-        assertEquals(listOf("6RQ7ZEgD", "Kq2mV8rT"), page.replies.map { it.id })
-        assertEquals("<p>Sample translated reply.</p>", page.replies[0].content)
-        assertEquals("<p>Sample reply.</p>", page.replies[0].originalContent)
-        assertEquals("pt", page.replies[0].originalLanguage)
-        assertEquals(Vote.Up, page.replies[0].myVote)
+        assertEquals(listOf("6RQ7ZEgD", "Kq2mV8rT"), page.replies.filterNot { it.isBlocked }.map { it.id })
+        assertEquals(1, page.replies.count { it.isBlocked })
+        val visible = page.replies.filterNot { it.isBlocked }
+        assertEquals("<p>Sample translated reply.</p>", visible[0].content)
+        assertEquals("<p>Sample reply.</p>", visible[0].originalContent)
+        assertEquals("pt", visible[0].originalLanguage)
+        assertEquals(Vote.Up, visible[0].myVote)
         // A blank detected language means untranslated.
-        assertNull(page.replies[1].originalLanguage)
+        assertNull(visible[1].originalLanguage)
         // Fewer replies than a page, so that was the last one.
         assertNull(page.nextSkip)
     }

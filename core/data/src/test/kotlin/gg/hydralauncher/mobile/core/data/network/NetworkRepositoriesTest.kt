@@ -141,7 +141,7 @@ class NetworkRepositoriesTest {
         // Every screenshot, not the hero standing in for them.
         assertEquals(5, details.media.size)
         assertTrue(details.media.all { it.type == GameMedia.Type.Screenshot && it.fullUrl.startsWith("https://cdn.losbroxas.org/launchbox/") })
-        assertEquals("en-US", requests.single { it.url.encodedPath.endsWith("/shop-details") }.url.queryParameter("language"))
+        assertEquals("en-US", requests.single { it.method == "GET" && it.url.encodedPath.endsWith("/shop-details") }.url.queryParameter("language"))
         // Classics have no Steam page to ask.
         assertTrue(requests.none { it.url.encodedPath == "/api/appdetails" })
     }

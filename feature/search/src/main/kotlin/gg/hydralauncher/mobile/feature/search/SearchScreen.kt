@@ -109,6 +109,7 @@ internal fun SearchScreen(
         onFilterClick = { openFilter = it },
         onSheetClick = { openSheet = it },
         onClearFilters = viewModel::clearFilters,
+        onToggleRecompilations = viewModel::toggleRecompilations,
         onClear = viewModel::clearQuery,
         onSubmit = viewModel::onSubmit,
         onRecentPick = viewModel::onRecentSearchPick,
@@ -167,6 +168,7 @@ internal fun SearchContent(
     onSheetClick: (SearchSheet) -> Unit,
     onClearFilters: () -> Unit,
     onClear: () -> Unit,
+    onToggleRecompilations: () -> Unit = {},
     onSubmit: () -> Unit,
     onRecentPick: (String) -> Unit,
     onForgetRecent: (String) -> Unit,
@@ -198,7 +200,16 @@ internal fun SearchContent(
             // Mode and filters come before typing too: filters alone browse the catalogue, as on desktop.
             val filterChips: LazyListScope.() -> Unit = {
                 item(key = "filters") {
-                    FilterChips(uiState.mode, uiState.filters, onModeChange, onFilterClick, onSheetClick, onClearFilters)
+                    FilterChips(
+                        uiState.mode,
+                        uiState.filters,
+                        onModeChange,
+                        onFilterClick,
+                        onSheetClick,
+                        onClearFilters,
+                        showRecompilations = uiState.recompilationsEnabled && uiState.mode == CatalogueMode.Classics,
+                        onToggleRecompilations = onToggleRecompilations,
+                    )
                 }
             }
             if (!uiState.showsResults) {
@@ -300,6 +311,7 @@ internal fun SearchContent(
                                 query = uiState.resultsQuery,
                                 onClick = { onResultClick(entry) },
                                 onAdd = { onAddToLibrary(entry) },
+                                showRecompBadge = uiState.recompilationsEnabled,
                             )
                         }
                         if (results.hasMore) {
@@ -445,6 +457,8 @@ private fun FilterChips(
     onFilterClick: (CatalogueFilter) -> Unit,
     onSheetClick: (SearchSheet) -> Unit,
     onClearFilters: () -> Unit,
+    showRecompilations: Boolean = false,
+    onToggleRecompilations: () -> Unit = {},
 ) {
     LazyRow(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp),
@@ -466,6 +480,16 @@ private fun FilterChips(
                     .height(20.dp)
                     .background(HydraColors.Border),
             )
+        }
+        if (showRecompilations) {
+            item(key = "recompilations") {
+                HydraChip(
+                    label = stringResource(R.string.search_filter_recomps),
+                    onClick = onToggleRecompilations,
+                    selected = filters.onlyRecompilations,
+                    leadingIcon = HydraIcons.Monitor,
+                )
+            }
         }
         items(CatalogueFilter.of(mode), key = { it.name }) { filter ->
             val picked = filters[filter].size
@@ -561,6 +585,7 @@ private fun SearchResultRow(
     query: String,
     onClick: () -> Unit,
     onAdd: () -> Unit,
+    showRecompBadge: Boolean = false,
 ) {
     val game = entry.game
     Row(
@@ -593,7 +618,10 @@ private fun SearchResultRow(
             }
             // Classics show their console instead: one game often came out on several.
             val tag = game.platform ?: game.genres.firstOrNull()?.takeIf { byline.isNotEmpty() }
-            tag?.let { HydraTag(it) }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                tag?.let { HydraTag(it) }
+                if (game.hasRecompilation && showRecompBadge) HydraTag(stringResource(R.string.search_recomp_badge))
+            }
         }
         if (entry.inLibrary) {
             HydraIconButton(

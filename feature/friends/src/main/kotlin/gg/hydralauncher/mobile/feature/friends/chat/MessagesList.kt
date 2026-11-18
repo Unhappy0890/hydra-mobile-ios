@@ -31,6 +31,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -42,14 +44,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.ChatRepository
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -108,15 +111,23 @@ internal fun MessagesList(
     contentPadding: PaddingValues,
     onConversationClick: (UserSummary) -> Unit,
     onLoadMore: () -> Unit,
+    query: String = "",
+    showSearch: Boolean = false,
+    focusSearch: Boolean = false,
+    onSearchFocused: () -> Unit = {},
+    onQueryChange: (String) -> Unit = {},
 ) {
     if (conversations == null) return
+    val needle = query.trim()
+    val shown = if (needle.isEmpty()) conversations else conversations.filter { it.conversation.friend.displayName.contains(needle, ignoreCase = true) }
     val rowCount by rememberUpdatedState(conversations.size)
+    val shownCount by rememberUpdatedState(shown.size)
     // A failed page waits for Retry instead of refiring on every scroll.
     val autoLoad by rememberUpdatedState(paging.firstPageLoaded && !paging.olderFailed)
     LaunchedEffect(listState) {
         snapshotFlow {
             val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            if (autoLoad && rowCount > 0 && last >= rowCount - 5) rowCount else -1
+            if (autoLoad && rowCount > 0 && last >= shownCount - 5) rowCount else -1
         }.collect { nearEnd -> if (nearEnd >= 0) onLoadMore() }
     }
     if (conversations.isEmpty()) {
@@ -152,7 +163,38 @@ internal fun MessagesList(
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "top") { Box(Modifier.height(8.dp)) }
-        items(conversations, key = { it.conversation.friend.id }) { item ->
+        if (showSearch) {
+            item(key = "search") {
+                val focusRequester = remember { FocusRequester() }
+                LaunchedEffect(focusSearch) {
+                    if (focusSearch) {
+                        focusRequester.requestFocus()
+                        onSearchFocused()
+                    }
+                }
+                HydraSearchField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    placeholder = stringResource(R.string.messages_search_placeholder),
+                    modifier = Modifier
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
+                        .focusRequester(focusRequester),
+                )
+            }
+        }
+        val stillSearching = needle.isNotEmpty() && paging.hasOlder && !paging.olderFailed
+        if (shown.isEmpty() && stillSearching && !paging.loadingOlder) {
+            item(key = "older") { OlderLoading() }
+        } else if (shown.isEmpty() && !stillSearching) {
+            item(key = "no-matches") {
+                EmptyState(
+                    icon = HydraIcons.Search,
+                    title = stringResource(R.string.messages_no_results),
+                    message = stringResource(R.string.friends_no_results_text),
+                )
+            }
+        }
+        items(shown, key = { it.conversation.friend.id }) { item ->
             ConversationRow(item, onClick = { onConversationClick(item.conversation.friend) })
         }
         if (paging.loadingOlder) {

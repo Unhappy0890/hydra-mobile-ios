@@ -60,6 +60,8 @@ internal class NetworkRecompilationsRepository @Inject constructor(
             gameTitle = dto.game?.title.orEmpty(),
             gamePlatform = dto.game?.platform,
             heroUrl = dto.game?.libraryHeroImageUrl,
+            reviewCount = dto.reviewCount,
+            averageScore = dto.averageScore,
         )
     }
 

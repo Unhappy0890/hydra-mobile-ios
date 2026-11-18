@@ -44,6 +44,8 @@ data class RecompilationDetailsDto(
     val systems: List<String> = emptyList(),
     val romRequirement: String? = null,
     val game: RecompilationGameDto? = null,
+    val reviewCount: Int = 0,
+    val averageScore: Double? = null,
 )
 
 @Serializable

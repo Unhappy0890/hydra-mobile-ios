@@ -5,6 +5,7 @@ import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
+import gg.hydralauncher.mobile.core.model.AccountPage
 import gg.hydralauncher.mobile.core.model.ArtworkKind
 import gg.hydralauncher.mobile.core.model.ArtworkOption
 import gg.hydralauncher.mobile.core.model.CollectionResult
@@ -25,6 +26,8 @@ import kotlinx.coroutines.flow.flowOf
 internal class TestSession(signedIn: Boolean) : SessionRepository {
     override val signedIn: StateFlow<Boolean> = MutableStateFlow(signedIn)
     override fun signInUrl(language: String) = ""
+    override suspend fun accountUpdateUrl(page: AccountPage, language: String) = ""
+    override fun isAccountUpdatedCallback(url: String) = false
     override fun isSignInHost(host: String) = false
     override fun isAuthCallback(url: String) = false
     override suspend fun completeSignIn(callbackUrl: String) = false

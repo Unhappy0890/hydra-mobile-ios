@@ -156,6 +156,7 @@ class ProfileViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<ProfileRoute>()
+    val initialSouvenirId: String? = route.souvenirId
     private val userId: String = route.userId
 
     /** The user as the previous screen showed them; the screen shows it while the profile loads. */

@@ -343,6 +343,7 @@ internal fun ProfileScreen(
         favoriteIds = favoriteIds,
         preview = viewModel.preview,
         actions = actions,
+        initialSouvenirId = viewModel.initialSouvenirId,
     )
 }
 
@@ -357,6 +358,7 @@ internal fun ProfileContent(
     favoriteIds: Set<String>,
     preview: UserSummary?,
     actions: ProfileActions,
+    initialSouvenirId: String? = null,
 ) {
     val signedIn = LocalAccountAccess.current.signedIn
     val signInSnackbar = rememberSignInSnackbar()
@@ -366,7 +368,7 @@ internal fun ProfileContent(
     var dialog by rememberSaveable { mutableStateOf<ProfileDialog?>(null) }
     val listState = rememberLazyListState()
     var topBarHeightPx by remember { mutableIntStateOf(0) }
-    var savedTabIndex by rememberSaveable { mutableIntStateOf(ProfileTab.Library.ordinal) }
+    var savedTabIndex by rememberSaveable { mutableIntStateOf(if (initialSouvenirId != null) ProfileTab.Souvenirs.ordinal else ProfileTab.Library.ordinal) }
     val tabIndex = if (!screenshotFeatures.enabled && savedTabIndex == ProfileTab.Screenshots.ordinal) ProfileTab.Library.ordinal else savedTabIndex
     val profile = (uiState as? ProfileUiState.Success)?.profile
     val share = rememberShareProfile()
@@ -453,6 +455,7 @@ internal fun ProfileContent(
                 onShare = { share(uiState.profile) },
                 onShowFriends = actions.onLoadFriends,
                 friends = friends,
+                initialSouvenirId = initialSouvenirId,
             )
         }
 
@@ -616,6 +619,7 @@ private fun ProfileBody(
     onOpenMenu: () -> Unit,
     onShare: () -> Unit,
     onShowFriends: () -> Unit,
+    initialSouvenirId: String? = null,
 ) {
     val isSelf = profile.relation == Relation.Self
     val signedIn = LocalAccountAccess.current.signedIn
@@ -623,6 +627,22 @@ private fun ProfileBody(
     val signInToLike = stringResource(R.string.profile_sign_in_to_like)
     var groupByGame by rememberSaveable { mutableStateOf(false) }
     var viewingSouvenirId by rememberSaveable { mutableStateOf<String?>(null) }
+    var linkedSouvenirOpened by rememberSaveable { mutableStateOf(false) }
+    var linkedPageRequested by rememberSaveable { mutableStateOf<Int?>(null) }
+    LaunchedEffect(initialSouvenirId, souvenirs.souvenirs, souvenirs.loading, souvenirs.nextSkip) {
+        if (linkedSouvenirOpened || initialSouvenirId == null || souvenirs.loading) return@LaunchedEffect
+        when {
+            souvenirs.souvenirs.any { it.id == initialSouvenirId } -> {
+                linkedSouvenirOpened = true
+                viewingSouvenirId = initialSouvenirId
+            }
+            souvenirs.nextSkip != null && souvenirs.nextSkip != linkedPageRequested -> {
+                linkedPageRequested = souvenirs.nextSkip
+                actions.onLoadMoreSouvenirs()
+            }
+            souvenirs.souvenirs.isNotEmpty() -> linkedSouvenirOpened = true
+        }
+    }
     var reportingSouvenirId by rememberSaveable { mutableStateOf<String?>(null) }
     var visibilitySouvenirId by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingSouvenirId by rememberSaveable { mutableStateOf<String?>(null) }

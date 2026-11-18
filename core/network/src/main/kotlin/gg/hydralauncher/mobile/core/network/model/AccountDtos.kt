@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
 data class MeDto(
     val id: String,
     val username: String = "",
+    val email: String? = null,
     val displayName: String,
     val profileImageUrl: String? = null,
     val backgroundImageUrl: String? = null,
@@ -48,6 +49,7 @@ data class UpdateProfileRequestDto(
     val bio: String? = null,
     val profileImageUrl: String? = null,
     val backgroundImageUrl: String? = null,
+    val language: String? = null,
 )
 
 @Serializable
@@ -202,7 +204,11 @@ data class AnswerFriendRequestDto(val requestState: String)
 data class CreateReviewRequestDto(
     val reviewHtml: String,
     val score: Int,
+    val recompilationSlug: String? = null,
 )
+
+@Serializable
+data class ReviewCheckDto(val hasReviewed: Boolean = false)
 
 /** One of your unlocked achievements (`GET /users/{id}/games/achievements`). */
 @Serializable
@@ -210,4 +216,5 @@ data class UnlockedAchievementDto(
     val name: String,
     /** Epoch millis. */
     val unlockTime: Long? = null,
+    val imageUrl: String? = null,
 )

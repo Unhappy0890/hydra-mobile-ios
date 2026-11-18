@@ -215,8 +215,8 @@ private fun CropStage(bitmap: Bitmap, spec: CropSpec, onAreaChange: (Rect) -> Un
             mutableStateOf(Offset((frameWidth - bitmap.width * minScale) / 2, (frameHeight - bitmap.height * minScale) / 2))
         }
         fun clamped(candidate: Offset, atScale: Float) = Offset(
-            candidate.x.coerceIn(frameWidth - bitmap.width * atScale, 0f),
-            candidate.y.coerceIn(frameHeight - bitmap.height * atScale, 0f),
+            candidate.x.coerceIn(min(frameWidth - bitmap.width * atScale, 0f), 0f),
+            candidate.y.coerceIn(min(frameHeight - bitmap.height * atScale, 0f), 0f),
         )
         SideEffect { onAreaChange(Rect(Offset(-offset.x / scale, -offset.y / scale), Size(frameWidth / scale, frameHeight / scale))) }
         Box(

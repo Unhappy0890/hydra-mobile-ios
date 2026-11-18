@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.feature.game
 
+import android.text.format.DateUtils
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -40,6 +41,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,11 +67,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
@@ -82,6 +87,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraFavoriteButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraProgressBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraSegmented
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTag
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.MinCoverWidth
@@ -100,9 +106,11 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Achievement
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.GameDetails
+import gg.hydralauncher.mobile.core.model.GameRegion
 import gg.hydralauncher.mobile.core.model.HowLongToBeatEntry
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
+import gg.hydralauncher.mobile.core.model.SystemRequirements
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
@@ -114,6 +122,7 @@ import gg.hydralauncher.mobile.core.ui.ReviewHeader
 import gg.hydralauncher.mobile.core.ui.RowPageButtons
 import gg.hydralauncher.mobile.core.ui.formatCompact
 import gg.hydralauncher.mobile.core.ui.formatPercent
+import gg.hydralauncher.mobile.core.ui.formatPlaytime
 import gg.hydralauncher.mobile.core.ui.formatRating
 import gg.hydralauncher.mobile.core.ui.rememberReviewActions
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
@@ -198,6 +207,15 @@ internal fun GameScreen(
     }
 
     val reviewActions = rememberReviewActions(onVote = viewModel::voteReview, onDelete = viewModel::deleteReview)
+    val hasReviewed by viewModel.hasReviewed.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(account.signedIn) {
+        viewModel.loadReviewed(account.signedIn)
+        onPauseOrDispose {}
+    }
+    val promptDismissedAt by viewModel.reviewPromptDismissedAt.collectAsStateWithLifecycle()
+    val reviewGate = (uiState as? GameUiState.Success)?.details
+        ?.let { reviewGateOf(it, account.signedIn, hasReviewed, promptDismissedAt) }
+        ?: ReviewGate()
     Box(Modifier.fillMaxSize()) {
         GameContent(
             uiState = uiState,
@@ -223,6 +241,7 @@ internal fun GameScreen(
                         onPeriod = rankingViewModel::setPeriod,
                         onScope = rankingViewModel::setScope,
                         onRetry = rankingViewModel::retry,
+                        onMetric = rankingViewModel::selectMetric,
                         onProfileClick = { onProfileClick(it.toSummary()) },
                         onViewFull = { onRankingClick(rankingViewModel.gameId, title, ranking.period, ranking.scope) },
                     )
@@ -278,6 +297,8 @@ internal fun GameScreen(
                 showSnackbar(submittedMessage)
             },
             onDismissReview = viewModel::dismissReview,
+            reviewGate = reviewGate,
+            onDismissReviewPrompt = viewModel::dismissReviewPrompt,
         )
         if (viewModel.fromSurprise) {
             HydraButton(
@@ -321,6 +342,8 @@ internal fun GameContent(
     onSubmitReview: () -> Unit,
     onDismissReview: () -> Unit,
     modifier: Modifier = Modifier,
+    reviewGate: ReviewGate = ReviewGate(),
+    onDismissReviewPrompt: () -> Unit = {},
 ) {
     Box(
         modifier
@@ -382,6 +405,8 @@ internal fun GameContent(
                     onSeeAllReviews = onSeeAllReviews,
                     onReviewClick = onReviewClick,
                     onRate = onRate,
+                    reviewGate = reviewGate,
+                    onDismissReviewPrompt = onDismissReviewPrompt,
                     onGameClick = onGameClick,
                     onRatingClick = { ratingOpen = true },
                 )
@@ -445,6 +470,8 @@ private fun GameDetailsList(
     onRate: (Int) -> Unit,
     onGameClick: (String) -> Unit,
     onRatingClick: () -> Unit,
+    reviewGate: ReviewGate = ReviewGate(),
+    onDismissReviewPrompt: () -> Unit = {},
 ) {
     val details = state.details
     // The logo nearly always spells out the title, so the text title only stands in for a missing logo.
@@ -466,10 +493,22 @@ private fun GameDetailsList(
                 accent = accent,
                 onAddToLibrary = onAddToLibrary,
                 onRemoveFromLibrary = onRemoveFromLibrary,
+                playtimeMinutes = details.playtimeMinutes,
+                lastPlayedAt = details.lastPlayedAt,
+                manualPlaytime = details.manualPlaytime,
             )
         }
         if (details.media.isNotEmpty()) {
             item(key = "media") { MediaCarousel(details.media, Modifier.padding(top = 24.dp)) }
+        }
+        if (reviewGate.showPrompt && details.reviews.none { it.isOwn }) {
+            item(key = "review-prompt") {
+                ReviewPromptCard(
+                    onLater = onDismissReviewPrompt,
+                    onYes = { onRate(0) },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                )
+            }
         }
         details.stats?.let { stats ->
             item(key = "stats") {
@@ -534,7 +573,8 @@ private fun GameDetailsList(
         item(key = "reviews-header") {
             ReviewsHeader(
                 summary = details.reviewSummary,
-                onRate = onRate.takeIf { details.reviews.none { it.isOwn } },
+                onRate = onRate.takeIf { reviewGate.canRate && details.reviews.none { it.isOwn } },
+                locked = reviewGate.locked && details.reviews.none { it.isOwn },
                 modifier = Modifier.padding(top = 16.dp),
             )
         }
@@ -573,7 +613,10 @@ private fun GameDetailsList(
         if (details.similar.isNotEmpty()) {
             item(key = "similar") { SimilarGamesSection(details.similar, onGameClick) }
         }
-        item(key = "details") { DetailsSection(details.game, onRatingClick) }
+        details.requirements?.let { requirements ->
+            item(key = "requirements") { RequirementsSection(requirements) }
+        }
+        item(key = "details") { DetailsSection(details.game, onRatingClick, regions = details.regions) }
     }
 }
 
@@ -691,6 +734,9 @@ private fun GameTitle(
     accent: AccentColors,
     onAddToLibrary: () -> Unit,
     onRemoveFromLibrary: () -> Unit,
+    playtimeMinutes: Int = 0,
+    lastPlayedAt: Long? = null,
+    manualPlaytime: Boolean = false,
 ) {
     Column(
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
@@ -718,6 +764,27 @@ private fun GameTitle(
                 overflow = TextOverflow.StartEllipsis,
                 modifier = Modifier.weight(1f),
             )
+        }
+        if (inLibrary) PlaytimeLine(playtimeMinutes, lastPlayedAt, manualPlaytime)
+    }
+}
+
+@Composable
+private fun PlaytimeLine(playtimeMinutes: Int, lastPlayedAt: Long?, manualPlaytime: Boolean) {
+    val text = if (playtimeMinutes <= 0) {
+        stringResource(R.string.game_not_played_yet)
+    } else {
+        val played = stringResource(R.string.game_played_for, formatPlaytime(playtimeMinutes))
+        val last = lastPlayedAt?.let {
+            stringResource(R.string.game_last_played, DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString())
+        }
+        listOfNotNull(played, last).joinToString(" · ")
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(HydraIcons.Clock, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(14.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+        if (manualPlaytime && playtimeMinutes > 0) {
+            Text(stringResource(R.string.game_playtime_manual), style = MaterialTheme.typography.labelSmall, color = HydraColors.Placeholder)
         }
     }
 }
@@ -1056,10 +1123,12 @@ private fun AchievementRow(achievement: Achievement, locked: Boolean) {
 }
 
 @Composable
-private fun DetailsSection(game: Game, onRatingClick: () -> Unit) {
+private fun DetailsSection(game: Game, onRatingClick: () -> Unit, regions: List<GameRegion> = emptyList()) {
+    val regionNames = regions.map { stringResource(it.labelRes) }.joinToString(", ").takeIf { it.isNotEmpty() }
     val rows = listOf(
         // Classics only: the console this release is for.
         stringResource(R.string.game_platform) to game.platform,
+        stringResource(R.string.game_regions) to regionNames,
         stringResource(R.string.game_developer) to game.developer,
         stringResource(R.string.game_publisher) to game.publisher,
         stringResource(R.string.game_release_date) to game.releaseDate,
@@ -1087,6 +1156,42 @@ private fun DetailsSection(game: Game, onRatingClick: () -> Unit) {
                 if (rows.isNotEmpty()) HydraDivider()
                 AgeRatingRow(pegi, onClick = onRatingClick)
             }
+        }
+    }
+}
+
+private val GameRegion.labelRes: Int
+    get() = when (this) {
+        GameRegion.Usa -> R.string.game_region_usa
+        GameRegion.Europe -> R.string.game_region_europe
+        GameRegion.Japan -> R.string.game_region_japan
+        GameRegion.Korea -> R.string.game_region_korea
+        GameRegion.Asia -> R.string.game_region_asia
+    }
+
+private enum class RequirementLevel { Minimum, Recommended }
+
+@Composable
+private fun RequirementsSection(requirements: SystemRequirements) {
+    val levels = listOfNotNull(
+        RequirementLevel.Minimum.takeIf { requirements.minimumHtml != null },
+        RequirementLevel.Recommended.takeIf { requirements.recommendedHtml != null },
+    )
+    var level by rememberSaveable { mutableStateOf(levels.first()) }
+    val html = (if (level == RequirementLevel.Minimum) requirements.minimumHtml else requirements.recommendedHtml).orEmpty()
+    val text = remember(html) { AnnotatedString.fromHtml(html.trim()) }
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle(stringResource(R.string.game_requirements))
+        if (levels.size > 1) {
+            HydraSegmented(
+                options = levels,
+                selected = level,
+                label = { stringResource(if (it == RequirementLevel.Minimum) R.string.game_requirements_minimum else R.string.game_requirements_recommended) },
+                onSelect = { level = it },
+            )
+        }
+        HydraCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+            Text(text, style = MaterialTheme.typography.bodySmall, color = HydraColors.Body)
         }
     }
 }

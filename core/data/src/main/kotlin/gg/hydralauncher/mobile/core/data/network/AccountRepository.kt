@@ -7,6 +7,8 @@ import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.network.HydraApi
 import gg.hydralauncher.mobile.core.network.model.MeDto
+import gg.hydralauncher.mobile.core.network.model.UpdateProfileRequestDto
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +18,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.serializer
+import retrofit2.HttpException
 
 /**
  * The signed-in user as `GET /profile/me` reports them, shared by the profile and settings.
@@ -31,6 +35,8 @@ internal class AccountRepository @Inject constructor(
 ) {
     private val state = MutableStateFlow<MeDto?>(null)
 
+    @Volatile private var languageSynced = false
+
     /** Null when signed out, or signed in but never loaded on this device. */
     val me: StateFlow<MeDto?> = state.asStateFlow()
 
@@ -38,6 +44,7 @@ internal class AccountRepository @Inject constructor(
         scope.launch {
             session.signedIn.collectLatest { signedIn ->
                 state.value = null
+                languageSynced = false
                 if (!signedIn) return@collectLatest
                 offline.read(Shelf.Account, KEY, MeDto.serializer())?.let { state.value = it }
                 refresh()
@@ -51,7 +58,33 @@ internal class AccountRepository @Inject constructor(
 
     /** The account from the API, or the saved copy when offline. */
     suspend fun refresh(): MeDto? =
-        attempt { offline.fetch(Shelf.Account, KEY, MeDto.serializer()) { api.me() } }?.also { state.value = it }
+        attempt { offline.fetch(Shelf.Account, KEY, MeDto.serializer()) { api.me() } }?.also {
+            state.value = it
+            syncLanguage(it)
+        }
+
+    private fun syncLanguage(me: MeDto) {
+        if (languageSynced) return
+        languageSynced = true
+        scope.launch {
+            val language = profileLanguage(Locale.getDefault())
+            val lastSent = offline.read(Shelf.Account, LANGUAGE_KEY, String.serializer())
+            val keepServerChoice = lastSent == null && !me.language.isNullOrBlank()
+            if (me.language == language || lastSent == language || keepServerChoice) {
+                offline.write(Shelf.Account, LANGUAGE_KEY, String.serializer(), language)
+                return@launch
+            }
+            val result = attemptResult { api.updateProfile(UpdateProfileRequestDto(language = language)) }
+            when {
+                result.isSuccess -> {
+                    update { it.copy(language = language) }
+                    offline.write(Shelf.Account, LANGUAGE_KEY, String.serializer(), language)
+                }
+                result.exceptionOrNull().isRejection() -> offline.write(Shelf.Account, LANGUAGE_KEY, String.serializer(), language)
+                else -> languageSynced = false
+            }
+        }
+    }
 
     fun update(transform: (MeDto) -> MeDto) {
         val updated = state.updateAndGet { it?.let(transform) } ?: return
@@ -60,5 +93,20 @@ internal class AccountRepository @Inject constructor(
 
     private companion object {
         const val KEY = "me"
+        const val LANGUAGE_KEY = "profile-language"
+        const val HTTP_TIMEOUT = 408
+        const val HTTP_TOO_MANY_REQUESTS = 429
+        val CLIENT_ERRORS = 400..499
+
+        fun Throwable?.isRejection(): Boolean {
+            val code = (this as? HttpException)?.code() ?: return false
+            return code in CLIENT_ERRORS && code != HTTP_TIMEOUT && code != HTTP_TOO_MANY_REQUESTS
+        }
+
+        fun profileLanguage(locale: Locale): String = when (locale.language) {
+            "pt" -> if (locale.country == "PT") "pt-PT" else "pt-BR"
+            "" -> "en"
+            else -> locale.language
+        }
     }
 }

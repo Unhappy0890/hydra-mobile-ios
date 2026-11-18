@@ -9,3 +9,8 @@ data class AuthSession(
     val refreshToken: String,
     val expiresAtMillis: Long,
 )
+
+enum class AccountPage(val path: String) {
+    Email("/update-email"),
+    Password("/update-password"),
+}

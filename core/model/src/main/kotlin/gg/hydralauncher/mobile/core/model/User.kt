@@ -169,6 +169,8 @@ data class UserSettings(
     val screenshotsVisibility: ProfileVisibility? = null,
     val screenshotCommentsPolicy: CommentsPolicy? = null,
     val allowCloudGifts: Boolean = true,
+    val username: String? = null,
+    val email: String? = null,
 )
 
 data class BlockedUser(val user: UserSummary, val blockedAt: Long)

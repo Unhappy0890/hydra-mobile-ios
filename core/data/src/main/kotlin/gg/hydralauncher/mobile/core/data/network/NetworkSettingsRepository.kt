@@ -41,7 +41,13 @@ internal class NetworkSettingsRepository @Inject constructor(
                 ?.takeIf { screenshots && FeatureFlags.SCREENSHOT_COMMENTS in enabled }
                 ?.let(::commentsPolicyOf),
             allowCloudGifts = me?.allowCloudGifts ?: true,
+            username = me?.username?.takeIf { it.isNotBlank() },
+            email = me?.email?.takeIf { it.isNotBlank() },
         )
+    }
+
+    override suspend fun refreshAccount() {
+        account.refresh()
     }
 
     override suspend fun setProfileVisibility(visibility: ProfileVisibility) {

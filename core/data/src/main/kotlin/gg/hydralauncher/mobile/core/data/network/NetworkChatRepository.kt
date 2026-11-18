@@ -15,8 +15,8 @@ import gg.hydralauncher.mobile.core.data.chat.mergedWith
 import gg.hydralauncher.mobile.core.data.chat.pick
 import gg.hydralauncher.mobile.core.data.chat.toMessage
 import gg.hydralauncher.mobile.core.data.chat.toReactions
-import gg.hydralauncher.mobile.core.data.chat.withReaction
 import gg.hydralauncher.mobile.core.data.chat.withHidden
+import gg.hydralauncher.mobile.core.data.chat.withReaction
 import gg.hydralauncher.mobile.core.data.chat.withReactions
 import gg.hydralauncher.mobile.core.data.di.ApplicationScope
 import gg.hydralauncher.mobile.core.data.local.OfflineStore
@@ -53,6 +53,7 @@ import gg.hydralauncher.mobile.core.network.model.ChatReactionEventDto
 import gg.hydralauncher.mobile.core.network.model.ChatReactionRequestDto
 import gg.hydralauncher.mobile.core.network.model.ChatReportRequestDto
 import gg.hydralauncher.mobile.core.network.model.ChatTypingEventDto
+import gg.hydralauncher.mobile.core.network.model.FriendPresenceEventDto
 import gg.hydralauncher.mobile.core.network.model.MarkChatReadRequestDto
 import gg.hydralauncher.mobile.core.network.model.RealtimeEnvelopeDto
 import gg.hydralauncher.mobile.core.network.model.SendChatAttachmentDto
@@ -72,11 +73,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -126,6 +127,7 @@ internal class NetworkChatRepository @Inject constructor(
     private val client: OkHttpClient,
     private val imagePreparer: ChatImagePreparer,
     @ApplicationScope private val scope: CoroutineScope,
+    private val friendSignals: FriendSignals = FriendSignals(),
 ) : ChatRepository {
 
     private val realtime = RealtimeConnection(client, mintToken = { api.realtimeToken() })
@@ -567,9 +569,23 @@ internal class NetworkChatRepository @Inject constructor(
 
     /** One realtime event; internal so tests can feed the socket's frames in. */
     internal suspend fun handle(envelope: RealtimeEnvelopeDto) {
-        if (envelope.event == "notification") {
-            notificationSignalFlow.tryEmit(Unit)
-            return
+        when (envelope.event) {
+            "notification" -> {
+                notificationSignalFlow.tryEmit(Unit)
+                return
+            }
+            "friendPresence" -> {
+                envelope.payload.decode(FriendPresenceEventDto.serializer())?.let { friendSignals.emit(FriendSignal.Presence(it.friendId, it.isOnline)) }
+                return
+            }
+            "friendGameSession" -> {
+                friendSignals.emit(FriendSignal.GameSession)
+                return
+            }
+            "friendRequest" -> {
+                friendSignals.emit(FriendSignal.Requests)
+                return
+            }
         }
         val me = myId() ?: return
         when (envelope.event) {
@@ -695,7 +711,7 @@ internal class NetworkChatRepository @Inject constructor(
         }
         conversationsCursor = page.nextCursor
         addConversations(page.conversations)
-        paging.update { it.copy(firstPageLoaded = true, firstPageFailed = false) }
+        paging.update { it.copy(firstPageLoaded = true, firstPageFailed = false, hasOlder = page.nextCursor != null) }
     }
 
     override fun loadMoreConversations() {
@@ -713,7 +729,7 @@ internal class NetworkChatRepository @Inject constructor(
                 conversationsCursor = page.nextCursor
                 addConversations(page.conversations)
             }
-            paging.update { it.copy(loadingOlder = false, olderFailed = page == null) }
+            paging.update { it.copy(loadingOlder = false, olderFailed = page == null, hasOlder = conversationsCursor != null) }
         }
     }
 

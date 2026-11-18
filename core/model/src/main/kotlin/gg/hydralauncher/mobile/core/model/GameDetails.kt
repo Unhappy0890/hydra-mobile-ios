@@ -16,7 +16,18 @@ data class GameDetails(
     val controllerSupport: ControllerSupport? = null,
     val languages: List<GameLanguage> = emptyList(),
     val protonDb: ProtonDbRating? = null,
+    val playtimeMinutes: Int = 0,
+    val lastPlayedAt: Long? = null,
+    val manualPlaytime: Boolean = false,
+    val requirements: SystemRequirements? = null,
+    val regions: List<GameRegion> = emptyList(),
 )
+
+data class SystemRequirements(val minimumHtml: String?, val recommendedHtml: String?)
+
+enum class GameRegion { Usa, Europe, Japan, Korea, Asia }
+
+data class AchievementSet(val id: Long, val name: String?, val order: Int)
 
 enum class ControllerSupport { Full, Partial }
 
@@ -73,6 +84,8 @@ data class Achievement(
     val unlockedAt: Long? = null,
     /** Spoiler achievement: its name and description stay covered until unlocked or revealed. */
     val hidden: Boolean = false,
+    val set: AchievementSet? = null,
+    val souvenirUrl: String? = null,
 ) {
     val isRare: Boolean get() = rarityPercent != null && rarityPercent < 10.0
     val isUnlocked: Boolean get() = unlockedAt != null
@@ -115,6 +128,8 @@ data class Review(
     val myVote: Vote? = null,
     /** Written by the signed-in user. */
     val isOwn: Boolean = false,
+    val isBlocked: Boolean = false,
+    val recompilationName: String? = null,
 ) {
     val isTranslated: Boolean get() = originalLanguage != null
     val tally: VoteTally get() = VoteTally(upvotes, downvotes, myVote)
@@ -144,6 +159,7 @@ data class ReviewReply(
     val originalLanguage: String? = null,
     val myVote: Vote? = null,
     val isOwn: Boolean = false,
+    val isBlocked: Boolean = false,
 ) {
     val tally: VoteTally get() = VoteTally(upvotes, downvotes, myVote)
 

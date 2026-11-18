@@ -15,10 +15,11 @@ fun NavController.navigateToRecompilation(objectId: String, slug: String) = navi
 fun NavGraphBuilder.recompilationScreen(
     onBack: () -> Unit,
     onGameClick: (gameId: String) -> Unit,
+    onReviewsClick: (objectId: String, slug: String, name: String) -> Unit,
 ) {
     composable<RecompilationRoute> {
         ProvideNavTransition {
-            RecompilationScreen(onBack = onBack, onGameClick = onGameClick)
+            RecompilationScreen(onBack = onBack, onGameClick = onGameClick, onReviewsClick = onReviewsClick)
         }
     }
 }

@@ -19,6 +19,7 @@ import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.GameDetails
 import gg.hydralauncher.mobile.core.model.GameLanguage
 import gg.hydralauncher.mobile.core.model.GameMedia
+import gg.hydralauncher.mobile.core.model.GameRegion
 import gg.hydralauncher.mobile.core.model.GameStats
 import gg.hydralauncher.mobile.core.model.GameSummary
 import gg.hydralauncher.mobile.core.model.HowLongToBeatEntry
@@ -30,6 +31,7 @@ import gg.hydralauncher.mobile.core.model.ReviewPage
 import gg.hydralauncher.mobile.core.model.ReviewReply
 import gg.hydralauncher.mobile.core.model.ReviewSort
 import gg.hydralauncher.mobile.core.model.ReviewSummary
+import gg.hydralauncher.mobile.core.model.SystemRequirements
 import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.network.HydraApi
 import gg.hydralauncher.mobile.core.network.Steam250Api
@@ -46,6 +48,8 @@ import gg.hydralauncher.mobile.core.network.model.ProtonDbDto
 import gg.hydralauncher.mobile.core.network.model.ReleaseYearRangeDto
 import gg.hydralauncher.mobile.core.network.model.ReviewsResponseDto
 import gg.hydralauncher.mobile.core.network.model.ShopAssetsDto
+import gg.hydralauncher.mobile.core.network.model.ShopDetailsBatchItemDto
+import gg.hydralauncher.mobile.core.network.model.ShopDetailsBatchRequestDto
 import gg.hydralauncher.mobile.core.network.model.ShopDetailsDto
 import gg.hydralauncher.mobile.core.network.model.SteamAppDetailsDto
 import gg.hydralauncher.mobile.core.network.model.UnlockedAchievementDto
@@ -66,11 +70,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.nullable
@@ -111,6 +117,8 @@ internal class NetworkCatalogueRepository @Inject constructor(
         val controllerSupport: ControllerSupport?,
         val languages: List<GameLanguage>,
         val protonDb: ProtonDbRating?,
+        val requirements: SystemRequirements? = null,
+        val regions: List<GameRegion> = emptyList(),
     )
 
     private val detailsCache = ConcurrentHashMap<String, RemoteDetails>()
@@ -191,6 +199,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
             sortBy = filters.sort.apiValue,
             sortOrder = if (filters.sort.ascending) "asc" else "desc",
             releaseYear = filters.releaseYears?.let { ReleaseYearRangeDto(gte = it.first, lte = it.last) },
+            recompilation = RECOMPILATION_FILTER.takeIf { classics && filters.onlyRecompilations },
         )
         return coroutineScope {
             val labels = async { if (classics) emptyMap() else localGenreLabels() }
@@ -279,11 +288,14 @@ internal class NetworkCatalogueRepository @Inject constructor(
                 game = remote.game,
                 inLibrary = entry != null,
                 isFavorite = entry?.isFavorite == true,
+                playtimeMinutes = entry?.playtimeMinutes ?: 0,
+                lastPlayedAt = entry?.lastPlayedAt,
+                manualPlaytime = entry?.hasManuallyUpdatedPlaytime == true,
                 media = remote.media,
                 stats = remote.stats,
                 howLongToBeat = remote.howLongToBeat,
                 achievements = remote.achievements.map { achievement ->
-                    unlocked[achievement.id]?.let { achievement.copy(unlockedAt = it) } ?: achievement
+                    unlocked[achievement.id]?.let { achievement.copy(unlockedAt = it.at, souvenirUrl = it.souvenirUrl) } ?: achievement
                 },
                 achievementsTotal = remote.achievements.size,
                 reviewSummary = ReviewSummary(
@@ -297,19 +309,21 @@ internal class NetworkCatalogueRepository @Inject constructor(
                 languages = remote.languages,
                 protonDb = remote.protonDb,
                 similar = remote.similar,
+                requirements = remote.requirements,
+                regions = remote.regions,
             )
         }
 
-    override suspend fun reviewPage(gameId: String, sort: ReviewSort, skip: Int, take: Int): ReviewPage {
+    override suspend fun reviewPage(gameId: String, sort: ReviewSort, skip: Int, take: Int, recompilationSlug: String?): ReviewPage {
         val (shop, objectId) = split(gameId)
         val summary = detailsCache[gameId]?.game?.let { GameSummary(it.id, it.title, it.coverUrl) }
         // The API rejects pages smaller than five.
         val size = take.coerceAtLeast(MIN_PAGE_SIZE)
         val me = account.current()?.id
-        val page = api.reviews(shop, objectId, sort.apiValue, take = size, skip = skip)
+        val page = api.reviews(shop, objectId, sort.apiValue, take = size, skip = skip, recompilationSlug = recompilationSlug)
         val next = skip + page.reviews.size
         return ReviewPage(
-            reviews = page.reviews.filterNot { it.isBlocked }.map { it.toModel(summary, me) }.also(::remember),
+            reviews = page.reviews.map { it.toModel(summary, me) }.also(::remember),
             totalCount = page.totalCount,
             nextSkip = next.takeIf { page.reviews.size >= size && it < page.totalCount },
         )
@@ -324,7 +338,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
         var skip = 0
         repeat(MAX_REVIEW_LOOKUP_PAGES) {
             val page = api.reviews(shop, objectId, ReviewSort.Newest.apiValue, take = MAX_PAGE_SIZE, skip = skip)
-            page.reviews.firstOrNull { it.id == reviewId && !it.isBlocked }?.let { found ->
+            page.reviews.firstOrNull { it.id == reviewId }?.let { found ->
                 return found.toModel(summary, me).also { remember(listOf(it)) }
             }
             skip += page.reviews.size
@@ -346,7 +360,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
         }
         val next = skip + page.answers.size
         return ReplyPage(
-            replies = page.answers.filterNot { it.isBlocked }.map { it.toModel(me) },
+            replies = page.answers.map { it.toModel(me) },
             totalCount = page.totalCount,
             nextSkip = next.takeIf { page.answers.size >= size && it < page.totalCount },
         )
@@ -421,9 +435,15 @@ internal class NetworkCatalogueRepository @Inject constructor(
         }
     }
 
-    override suspend fun submitReview(gameId: String, score: Int, text: String): Boolean {
+    override suspend fun hasReviewed(gameId: String, recompilationSlug: String?): Boolean? {
+        if (account.current() == null) return null
         val (shop, objectId) = split(gameId)
-        attempt { api.postReview(shop, objectId, CreateReviewRequestDto(reviewHtml(text), score)) } ?: return false
+        return attempt { api.reviewCheck(shop, objectId, recompilationSlug) }?.hasReviewed
+    }
+
+    override suspend fun submitReview(gameId: String, score: Int, text: String, recompilationSlug: String?): Boolean {
+        val (shop, objectId) = split(gameId)
+        attempt { api.postReview(shop, objectId, CreateReviewRequestDto(reviewHtml(text), score, recompilationSlug)) } ?: return false
         // The page's review list is cached; drop it so the new review shows.
         detailsCache.remove(gameId)
         return true
@@ -493,6 +513,15 @@ internal class NetworkCatalogueRepository @Inject constructor(
                 if (shop != "steam") return@async null
                 attempt { part("protondb", ProtonDbDto.serializer().nullable) { api.protonDb(shop, objectId) } }?.toModel()
             }
+            val regions = async {
+                if (shop != LibraryGame.CLASSICS_SHOP) return@async emptyList()
+                val locale = Locale.getDefault().toLanguageTag()
+                attempt {
+                    part("skus-$locale", ListSerializer(ShopDetailsBatchItemDto.serializer())) {
+                        api.shopDetailsBatch(ShopDetailsBatchRequestDto(shop, listOf(objectId), locale))
+                    }
+                }?.firstOrNull { it.objectId == objectId }?.skus.orEmpty()
+            }
             val me = async { account.current()?.id }
             val similar = async {
                 attempt {
@@ -533,7 +562,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
                 stats = stats.await(),
                 howLongToBeat = hltb.await(),
                 achievements = achievements.await().map { it.toModel() },
-                reviews = reviewPage?.reviews.orEmpty().filterNot { it.isBlocked }
+                reviews = reviewPage?.reviews.orEmpty()
                     .map { it.toModel(summary, me.await()) }
                     .also(::remember),
                 reviewCount = reviewPage?.totalCount ?: 0,
@@ -541,6 +570,8 @@ internal class NetworkCatalogueRepository @Inject constructor(
                 controllerSupport = storeDto?.controllerSupportLevel(),
                 languages = storeDto?.languages().orEmpty(),
                 protonDb = protonDb.await(),
+                requirements = storeDto?.requirements(),
+                regions = regionsOf(regions.await(), game.platform),
             ).also {
                 // A page pieced together from saved copies is fetched again on the next visit.
                 if (!stale.get()) detailsCache[gameId] = it
@@ -549,7 +580,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
     }
 
     /** Your unlock times by achievement id; empty until loaded, when signed out, or if you don't own it. */
-    private fun unlocks(gameId: String): Flow<Map<String, Long>> = flow {
+    private fun unlocks(gameId: String): Flow<Map<String, Unlock>> = flow {
         emit(emptyMap())
         val me = account.current() ?: return@flow
         val (shop, objectId) = split(gameId)
@@ -557,9 +588,22 @@ internal class NetworkCatalogueRepository @Inject constructor(
             offline.fetch(Shelf.Browse, "game/$shop/$objectId/unlocks-${me.id}-$language", UNLOCKS) {
                 api.unlockedAchievements(me.id, shop, objectId, language)
             }
-        } ?: return@flow
-        emit(unlocked.associate { it.name to (it.unlockTime ?: 0L) })
+        }
+        val own = unlocked.orEmpty().associate { it.name to Unlock(it.unlockTime ?: 0L, it.imageUrl) }
+        if (unlocked != null) emit(own)
+        if (shop !in COMBINED_SHOPS || library.games.first().none { it.includes(gameId) }) return@flow
+        val combined = withTimeoutOrNull(COMBINED_TIMEOUT_MS) { attempt { api.combinedAchievements(shop, objectId, language) } }
+            ?: return@flow
+        val merged = own.toMutableMap()
+        combined.achievements.forEach { group ->
+            val mine = group.variants.firstOrNull { it.shop == shop && it.objectId == objectId } ?: return@forEach
+            val source = group.variants.filter { it.unlockTime != null }.minByOrNull { if (it.shop == "steam") 0 else 1 } ?: return@forEach
+            merged[mine.name] = Unlock(source.unlockTime ?: 0L, source.imageUrl ?: mine.imageUrl ?: own[mine.name]?.souvenirUrl)
+        }
+        if (merged != own) emit(merged)
     }
+
+    private data class Unlock(val at: Long, val souvenirUrl: String?)
 
     private fun Flow<List<Game>>.withOwnership(): Flow<List<CatalogueEntry>> =
         combine(library.games.map { owned -> owned.flatMapTo(HashSet()) { it.memberIds } }) { games, owned ->
@@ -579,6 +623,9 @@ private const val MIN_PAGE_SIZE = 5
 private const val MAX_PAGE_SIZE = 100
 private const val MAX_REVIEW_LOOKUP_PAGES = 5
 private const val SURPRISE_LISTS = 4
+private const val COMBINED_TIMEOUT_MS = 5_000L
+private const val RECOMPILATION_FILTER = "has"
+private val COMBINED_SHOPS = setOf("steam", "epic")
 
 private val GAMES = ListSerializer(ShopAssetsDto.serializer())
 private val UNLOCKS = ListSerializer(UnlockedAchievementDto.serializer())

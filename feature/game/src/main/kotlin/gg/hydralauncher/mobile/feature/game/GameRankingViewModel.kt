@@ -37,6 +37,7 @@ data class GameRankingUiState(
     val period: LeaderboardPeriod = LeaderboardPeriod.Week,
     val scope: LeaderboardScope = LeaderboardScope.Global,
     val board: GameRankingBoard = GameRankingBoard.Loading,
+    val metrics: List<LeaderboardMetric> = emptyList(),
 )
 
 @HiltViewModel
@@ -52,6 +53,8 @@ class GameRankingViewModel @Inject constructor(
     val uiState: StateFlow<GameRankingUiState> = state.asStateFlow()
 
     private val filters = MutableStateFlow(LeaderboardPeriod.Week to LeaderboardScope.Global)
+    private var boards: Map<String, Leaderboard> = emptyMap()
+    private var metricId: String = LeaderboardMetric.PLAYTIME
     private val reloads = MutableStateFlow(0)
 
     init {
@@ -65,6 +68,7 @@ class GameRankingViewModel @Inject constructor(
                     scope = if (signedIn && features.extended) scope else LeaderboardScope.Global,
                 )
             }.collectLatest { request ->
+                boards = emptyMap()
                 state.update {
                     it.copy(
                         visible = request.visible,
@@ -73,13 +77,19 @@ class GameRankingViewModel @Inject constructor(
                         period = request.period,
                         scope = request.scope,
                         board = GameRankingBoard.Loading,
+                        metrics = emptyList(),
                     )
                 }
                 if (!request.visible) return@collectLatest
                 val viewer = if (request.signedIn) attemptViewer() else null
                 val board = try {
                     val bundle = repository.gameBoards(gameId, request.period, request.scope, LeaderboardsRepository.CARD_BOARD_SIZE)
-                    val metric = bundle.metrics.firstOrNull { it.id == LeaderboardMetric.PLAYTIME } ?: bundle.metrics.firstOrNull()
+                    boards = bundle.boards
+                    val shown = if (request.extended) bundle.metrics.filter { it.id in bundle.boards } else emptyList()
+                    state.update { it.copy(metrics = shown) }
+                    val metric = bundle.metrics.firstOrNull { it.id == metricId }
+                        ?: bundle.metrics.firstOrNull { it.id == LeaderboardMetric.PLAYTIME }
+                        ?: bundle.metrics.firstOrNull()
                     val leaderboard = metric?.let { bundle.boards[it.id] }
                     if (metric != null && leaderboard != null) GameRankingBoard.Ready(metric, leaderboard) else null
                 } catch (cancellation: CancellationException) {
@@ -107,6 +117,14 @@ class GameRankingViewModel @Inject constructor(
     fun setScope(scope: LeaderboardScope) = filters.update { it.copy(second = scope) }
 
     fun retry() = reloads.update { it + 1 }
+
+    fun selectMetric(id: String) {
+        if (state.value.board !is GameRankingBoard.Ready) return
+        val metric = state.value.metrics.firstOrNull { it.id == id } ?: return
+        val leaderboard = boards[id] ?: return
+        metricId = id
+        state.update { it.copy(board = GameRankingBoard.Ready(metric, leaderboard)) }
+    }
 
     private data class RankingRequest(
         val visible: Boolean,

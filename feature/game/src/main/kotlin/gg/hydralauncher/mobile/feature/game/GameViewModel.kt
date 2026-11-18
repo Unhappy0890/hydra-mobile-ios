@@ -7,6 +7,7 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
 import gg.hydralauncher.mobile.core.data.repository.CloudRepository
+import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
@@ -30,7 +31,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -61,6 +64,7 @@ class GameViewModel @Inject constructor(
     private val networkMonitor: NetworkMonitor,
     private val screenshotsRepository: ScreenshotsRepository,
     cloudRepository: CloudRepository,
+    private val displayPreferences: DisplayPreferencesRepository,
 ) : ViewModel() {
 
     val cloudActive: StateFlow<Boolean> = cloudRepository.cloudActive
@@ -71,6 +75,22 @@ class GameViewModel @Inject constructor(
 
     private val prefetchedSuggestion = MutableStateFlow<String?>(null)
     private var suggestionJob: Job? = null
+
+    private val reviewed = MutableStateFlow<Boolean?>(null)
+    val hasReviewed: StateFlow<Boolean?> = reviewed.asStateFlow()
+    val reviewPromptDismissedAt: StateFlow<Long> = displayPreferences.preferences
+        .map { it.reviewPromptDismissedAt }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, displayPreferences.preferences.value.reviewPromptDismissedAt)
+
+    fun loadReviewed(signedIn: Boolean) {
+        if (!signedIn) {
+            reviewed.value = null
+            return
+        }
+        viewModelScope.launch { catalogueRepository.hasReviewed(gameId)?.let { reviewed.value = it } }
+    }
+
+    fun dismissReviewPrompt() = displayPreferences.dismissReviewPrompt(System.currentTimeMillis())
 
     fun takeSuggestion(onReady: (gameId: String) -> Unit) {
         prefetchedSuggestion.value?.let { return onReady(it) }
@@ -108,6 +128,11 @@ class GameViewModel @Inject constructor(
 
     init {
         if (fromSurprise) viewModelScope.launch { prefetchedSuggestion.value = pickSuggestion() }
+        viewModelScope.launch {
+            catalogueRepository.deletedReviews.drop(1).collect {
+                if (reviewed.value == true) reviewed.value = catalogueRepository.hasReviewed(gameId)
+            }
+        }
         viewModelScope.launch {
             combine(screenshotsRepository.features, previewReloads) { features, _ -> features }.collectLatest { features ->
                 _screenshots.value = if (features.enabled) loadScreenshotPreview(features.comments) else null
@@ -171,7 +196,10 @@ class GameViewModel @Inject constructor(
     fun submitReview() {
         viewModelScope.launch {
             val posted = composer.submit { score, text -> catalogueRepository.submitReview(gameId, score, text) }
-            if (posted) retry()
+            if (posted) {
+                reviewed.value = true
+                retry()
+            }
         }
     }
 

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
+import gg.hydralauncher.mobile.core.data.repository.RecompilationsRepository
 import gg.hydralauncher.mobile.core.data.repository.SearchHistoryRepository
 import gg.hydralauncher.mobile.core.data.util.LoadState
 import gg.hydralauncher.mobile.core.data.util.asLoadState
@@ -66,6 +67,7 @@ data class SearchUiState(
     val results: SearchResults = SearchResults.Idle,
     /** The query [results] belong to; used to highlight matches. */
     val resultsQuery: String = "",
+    val recompilationsEnabled: Boolean = false,
 ) {
     val hasQuery: Boolean get() = query.isNotBlank()
 
@@ -93,13 +95,19 @@ class SearchViewModel @Inject constructor(
     private val catalogueRepository: CatalogueRepository,
     private val searchHistoryRepository: SearchHistoryRepository,
     private val libraryRepository: LibraryRepository,
+    recompilationsRepository: RecompilationsRepository,
 ) : ViewModel() {
+
+    private val recompilationsEnabled = recompilationsRepository.enabled
 
     private val query: StateFlow<String> = savedStateHandle.getStateFlow(QUERY_KEY, "")
     private val mode: StateFlow<CatalogueMode> = savedStateHandle.getStateFlow(MODE_KEY, CatalogueMode.Modern)
     private val filtersByMode = MutableStateFlow<Map<CatalogueMode, CatalogueFilters>>(emptyMap())
     private val filters: Flow<CatalogueFilters> =
-        combine(mode, filtersByMode) { current, all -> all[current] ?: CatalogueFilters() }.distinctUntilChanged()
+        combine(mode, filtersByMode, recompilationsEnabled) { current, all, recomps ->
+            val picked = all[current] ?: CatalogueFilters()
+            if (recomps) picked else picked.withOnlyRecompilations(false)
+        }.distinctUntilChanged()
 
     /** Bumped by "Retry" so the same search runs again. */
     private val retry = MutableStateFlow(0)
@@ -130,9 +138,9 @@ class SearchViewModel @Inject constructor(
         query,
         mode,
         filters,
-        searchHistoryRepository.recentSearches,
+        combine(searchHistoryRepository.recentSearches, recompilationsEnabled) { history, recomps -> history to recomps },
         results,
-    ) { current, currentMode, currentFilters, history, answer ->
+    ) { current, currentMode, currentFilters, (history, recomps), answer ->
         val q = current.trim().lowercase()
         SearchUiState(
             query = current,
@@ -153,6 +161,7 @@ class SearchViewModel @Inject constructor(
                 else -> answer.results
             },
             resultsQuery = answer.key.query,
+            recompilationsEnabled = recomps,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
 
@@ -196,6 +205,8 @@ class SearchViewModel @Inject constructor(
     fun setSort(sort: CatalogueSort) = updateFilters { it.withSort(sort) }
 
     fun setReleaseYears(years: IntRange?) = updateFilters { it.withReleaseYears(years) }
+
+    fun toggleRecompilations() = updateFilters { it.withOnlyRecompilations(!it.onlyRecompilations) }
 
     private fun updateFilters(change: (CatalogueFilters) -> CatalogueFilters) {
         val current = mode.value

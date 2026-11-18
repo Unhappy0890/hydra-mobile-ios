@@ -176,7 +176,7 @@ internal class NetworkProfileRepository @Inject constructor(
             ),
             relation = if (self != null) Relation.Self else Relation.Unknown,
             recentGames = user.recentGames.map { it.toRecentGame(currentGame?.game?.id) },
-            reviews = reviews.await()?.reviews.orEmpty().filterNot { it.isBlocked }.map { it.toModel(null, meId = self?.id) },
+            reviews = reviews.await()?.reviews.orEmpty().map { it.toModel(null, meId = self?.id) },
             souvenirs = souvenirs.await()?.souvenirs.orEmpty(),
             bio = user.bio,
             isPrivate = isPrivate,
