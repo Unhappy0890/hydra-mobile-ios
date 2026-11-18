@@ -63,11 +63,13 @@ internal class NetworkFriendsRepository @Inject constructor(
                     launch { loadFriends() }
                     launch { loadRequests() }
                 }
-                launch { followSignals(friendSignals) }
-                network.whenBackOnline {
-                    coroutineScope {
-                        launch { loadFriends() }
-                        launch { loadRequests() }
+                coroutineScope {
+                    launch { followSignals(friendSignals) }
+                    network.whenBackOnline {
+                        coroutineScope {
+                            launch { loadFriends() }
+                            launch { loadRequests() }
+                        }
                     }
                 }
             }

@@ -104,7 +104,10 @@ class SearchViewModel @Inject constructor(
     private val mode: StateFlow<CatalogueMode> = savedStateHandle.getStateFlow(MODE_KEY, CatalogueMode.Modern)
     private val filtersByMode = MutableStateFlow<Map<CatalogueMode, CatalogueFilters>>(emptyMap())
     private val filters: Flow<CatalogueFilters> =
-        combine(mode, filtersByMode) { current, all -> all[current] ?: CatalogueFilters() }.distinctUntilChanged()
+        combine(mode, filtersByMode, recompilationsEnabled) { current, all, recomps ->
+            val picked = all[current] ?: CatalogueFilters()
+            if (recomps) picked else picked.withOnlyRecompilations(false)
+        }.distinctUntilChanged()
 
     /** Bumped by "Retry" so the same search runs again. */
     private val retry = MutableStateFlow(0)

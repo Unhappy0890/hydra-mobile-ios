@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -50,6 +51,7 @@ sealed interface ReviewsUiState {
         val draft: ReviewDraft,
         val recompilationName: String? = null,
         val playtimeMinutes: Int = 0,
+        val hasReviewed: Boolean = false,
     ) : ReviewsUiState
 }
 
@@ -65,6 +67,7 @@ class ReviewsViewModel @Inject constructor(
     val gameId = route.gameId
     private val slug = route.recompilationSlug
     private val portSummary = MutableStateFlow<ReviewSummary?>(null)
+    private val reviewed = MutableStateFlow<Boolean?>(null)
     private val composer = ReviewComposer()
     private val retry = MutableStateFlow(0)
     private val feed = MutableStateFlow(ReviewFeed(ReviewSort.MostVoted))
@@ -76,8 +79,8 @@ class ReviewsViewModel @Inject constructor(
         details,
         feed,
         composer.draft,
-        combine(catalogueRepository.reviewUpdates, portSummary) { updated, port -> updated to port },
-    ) { details, feed, draft, (updated, port) ->
+        combine(catalogueRepository.reviewUpdates, portSummary, reviewed, ::Triple),
+    ) { details, feed, draft, (updated, port, hasReviewed) ->
         when (details) {
             LoadState.Loading -> ReviewsUiState.Loading
             is LoadState.Error -> if (details.isNotFound) ReviewsUiState.NotFound else ReviewsUiState.Error
@@ -92,6 +95,7 @@ class ReviewsViewModel @Inject constructor(
                     draft = draft,
                     recompilationName = route.recompilationName,
                     playtimeMinutes = details.data.playtimeMinutes,
+                    hasReviewed = hasReviewed == true,
                 )
             }
         }
@@ -116,6 +120,12 @@ class ReviewsViewModel @Inject constructor(
                         )
                     }
                 }
+            }
+        }
+        viewModelScope.launch {
+            reviewed.value = catalogueRepository.hasReviewed(gameId, slug)
+            catalogueRepository.deletedReviews.drop(1).collect {
+                if (reviewed.value == true) reviewed.value = catalogueRepository.hasReviewed(gameId, slug)
             }
         }
         loadNextPage()
@@ -198,6 +208,7 @@ class ReviewsViewModel @Inject constructor(
         viewModelScope.launch {
             val posted = composer.submit { score, text -> catalogueRepository.submitReview(gameId, score, text, slug) }
             if (!posted) return@launch
+            reviewed.value = true
             slug?.let(::loadPortSummary)
             retry.update { it + 1 }
             // Start the feed over so the new review is in it.

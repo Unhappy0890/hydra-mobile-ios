@@ -179,7 +179,7 @@ internal fun ReviewsContent(
                     item(key = "hero") {
                         SubpageHero(uiState.game, overline = uiState.recompilationName?.let { "$title · $it" } ?: title, bar = bar)
                     }
-                    val canWrite = feed.reviews.none { it.isOwn }
+                    val canWrite = !uiState.hasReviewed && feed.reviews.none { it.isOwn }
                     val locked = canWrite && signedIn && !hasReviewPlaytime(uiState.playtimeMinutes)
                     item(key = "summary") {
                         RatingSummary(uiState.summary, onWriteReview.takeIf { canWrite && !locked })
