@@ -22,6 +22,7 @@ private class ScreenshotFile(val bytes: ByteArray, val mimeType: String, val ext
 private const val CONNECT_TIMEOUT_MS = 15_000
 private const val READ_TIMEOUT_MS = 30_000
 private const val MAX_IMAGE_BYTES = 32 * 1024 * 1024
+private const val SHARED_FILE_MAX_AGE_MS = 24L * 60 * 60 * 1000
 
 private suspend fun download(url: String): ScreenshotFile = withContext(Dispatchers.IO) {
     val connection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -54,10 +55,9 @@ private suspend fun download(url: String): ScreenshotFile = withContext(Dispatch
 internal suspend fun shareScreenshot(context: Context, url: String, id: String, chooserTitle: String) {
     val file = download(url)
     val uri = withContext(Dispatchers.IO) {
-        val folder = File(context.cacheDir, "shared").apply {
-            deleteRecursively()
-            mkdirs()
-        }
+        val folder = File(context.cacheDir, "shared").apply { mkdirs() }
+        val cutoff = System.currentTimeMillis() - SHARED_FILE_MAX_AGE_MS
+        folder.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
         val target = File(folder, "screenshot-$id.${file.extension}").apply { writeBytes(file.bytes) }
         FileProvider.getUriForFile(context, "${context.packageName}.files", target)
     }
