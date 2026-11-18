@@ -63,6 +63,7 @@ internal class FeatureFlags @Inject constructor(
         const val GLOBAL_LEADERBOARDS = "GLOBAL_LEADERBOARDS"
         const val GAME_LEADERBOARDS_EXTENDED = "GAME_LEADERBOARDS_EXTENDED"
         const val LEADERBOARD_REPORTS = "LEADERBOARD_REPORTS"
+        const val RECOMPILATIONS = "RECOMPILATIONS"
         private const val PREFS = "hydra_feature_flags"
         private const val KEY_LAST_KNOWN = "last_known"
     }

@@ -1,8 +1,10 @@
 package gg.hydralauncher.mobile.feature.game.navigation
 
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.UserSummary
@@ -27,6 +29,15 @@ data class ReviewThreadRoute(val gameId: String, val reviewId: String)
 
 fun NavController.navigateToGame(gameId: String) = navigate(GameRoute(gameId))
 
+fun NavController.navigateBackToGame(gameId: String) {
+    val previous = previousBackStackEntry
+    if (previous?.destination?.hasRoute<GameRoute>() == true && previous.toRoute<GameRoute>().gameId == gameId) {
+        popBackStack()
+    } else {
+        navigateToGame(gameId)
+    }
+}
+
 fun NavController.navigateToAchievements(gameId: String) = navigate(AchievementsRoute(gameId))
 
 fun NavController.navigateToReviews(gameId: String) = navigate(ReviewsRoute(gameId))
@@ -46,6 +57,7 @@ fun NavGraphBuilder.gameScreen(
     onScreenshotsClick: (gameId: String, title: String, mine: Boolean) -> Unit,
     onRankingClick: (gameId: String, title: String, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
     onCloudSavesClick: (gameId: String, title: String) -> Unit,
+    onRecompilationClick: (objectId: String, slug: String) -> Unit,
 ) {
     composable<GameRoute> {
         ProvideNavTransition {
@@ -60,6 +72,7 @@ fun NavGraphBuilder.gameScreen(
                 onScreenshotsClick = onScreenshotsClick,
                 onRankingClick = onRankingClick,
                 onCloudSavesClick = onCloudSavesClick,
+                onRecompilationClick = onRecompilationClick,
             )
         }
     }

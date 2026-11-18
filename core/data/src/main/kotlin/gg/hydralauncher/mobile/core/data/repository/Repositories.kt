@@ -50,6 +50,10 @@ import gg.hydralauncher.mobile.core.model.ProfileLibraryPage
 import gg.hydralauncher.mobile.core.model.ProfileLibraryPlatform
 import gg.hydralauncher.mobile.core.model.ProfileLibrarySort
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
+import gg.hydralauncher.mobile.core.model.RecompilationDetails
+import gg.hydralauncher.mobile.core.model.RecompilationReadme
+import gg.hydralauncher.mobile.core.model.RecompilationRelease
+import gg.hydralauncher.mobile.core.model.RecompilationSummary
 import gg.hydralauncher.mobile.core.model.ReplyPage
 import gg.hydralauncher.mobile.core.model.ReportReason
 import gg.hydralauncher.mobile.core.model.Review
@@ -345,6 +349,18 @@ interface ProfileRepository {
         const val SOUVENIR_PAGE_SIZE = 24
         const val FRIEND_PAGE_SIZE = 20
     }
+}
+
+interface RecompilationsRepository {
+    val enabled: StateFlow<Boolean>
+
+    suspend fun forGame(gameId: String): List<RecompilationSummary>
+
+    suspend fun details(objectId: String, slug: String): RecompilationDetails
+
+    suspend fun readme(objectId: String, slug: String, language: String): RecompilationReadme
+
+    suspend fun releases(objectId: String, slug: String): List<RecompilationRelease>
 }
 
 interface CloudRepository {
