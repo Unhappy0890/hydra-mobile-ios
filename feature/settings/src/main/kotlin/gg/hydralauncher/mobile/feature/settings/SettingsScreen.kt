@@ -130,7 +130,6 @@ internal fun SettingsScreen(
                 is DisplayChange.CommunityScreenshots -> viewModel.setHideCommunityScreenshots(change.enabled)
             }
         },
-        onSignIn = viewModel::signIn,
         onSignOut = viewModel::signOut,
         onAccountPage = viewModel::openAccountPage,
     )
@@ -160,7 +159,6 @@ internal fun SettingsContent(
     onProfileVisibility: (ProfileVisibility) -> Unit,
     onPrivacyChange: (PrivacyChange) -> Unit,
     onBlockedUsersClick: () -> Unit,
-    onSignIn: () -> Unit,
     onSignOut: () -> Unit,
     onCloudSavesClick: () -> Unit = {},
     onDisplayChange: (DisplayChange) -> Unit = {},
@@ -287,16 +285,6 @@ internal fun SettingsContent(
                                     )
                                 }
                             }
-                        } else {
-                            // Cloud and profile visibility belong to an account; a guest only gets the way in.
-                            item {
-                                AccountCard(
-                                    me = uiState.me,
-                                    title = stringResource(R.string.settings_guest),
-                                    subtitle = stringResource(R.string.settings_guest_subtitle),
-                                    onClick = onSignIn,
-                                )
-                            }
                         }
 
                         item { GroupTitle(stringResource(R.string.settings_section_content)) }
@@ -345,25 +333,24 @@ internal fun SettingsContent(
                         }
 
                         item {
-                            val signedIn = uiState.signedIn
                             OutlinedButton(
-                                onClick = { if (signedIn) showSignOutDialog = true else onSignIn() },
+                                onClick = { showSignOutDialog = true },
                                 modifier = Modifier.padding(top = 24.dp).fillMaxWidth().height(48.dp),
                                 shape = RoundedCornerShape(8.dp),
                                 border = BorderStroke(1.dp, HydraColors.Border),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     // Opaque so the banner backdrop never shows through the label on short screens.
                                     containerColor = HydraColors.Background,
-                                    contentColor = if (signedIn) HydraColors.ErrorText else HydraColors.Muted,
+                                    contentColor = HydraColors.ErrorText,
                                 ),
                             ) {
                                 Icon(
-                                    if (signedIn) HydraIcons.LogOut else HydraIcons.LogIn,
+                                    HydraIcons.LogOut,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Text(
-                                    stringResource(if (signedIn) R.string.settings_sign_out else R.string.settings_sign_in),
+                                    stringResource(R.string.settings_sign_out),
                                     style = MaterialTheme.typography.labelLarge,
                                     modifier = Modifier.padding(start = 10.dp),
                                 )

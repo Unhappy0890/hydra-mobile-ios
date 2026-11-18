@@ -535,6 +535,8 @@ interface SettingsRepository {
 interface SessionRepository {
     val signedIn: StateFlow<Boolean>
 
+    val restored: StateFlow<Boolean>
+
     /** Hosted sign-in page to load in the web view. */
     fun signInUrl(language: String): String
 
