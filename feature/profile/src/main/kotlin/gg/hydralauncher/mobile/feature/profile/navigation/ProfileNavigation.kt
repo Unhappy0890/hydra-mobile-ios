@@ -32,6 +32,7 @@ fun NavGraphBuilder.profileScreen(
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
     onMessageClick: (UserSummary) -> Unit,
     onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
+    onCompareClick: (gameId: String, userId: String) -> Unit,
 ) {
     composable<ProfileRoute> {
         ProvideNavTransition {
@@ -43,6 +44,7 @@ fun NavGraphBuilder.profileScreen(
                 onReviewClick = onReviewClick,
                 onMessageClick = onMessageClick,
                 onScreenshotClick = onScreenshotClick,
+                onCompareClick = onCompareClick,
             )
         }
     }

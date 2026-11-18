@@ -27,6 +27,7 @@ import gg.hydralauncher.mobile.core.model.CloudSnapshot
 import gg.hydralauncher.mobile.core.model.CloudSnapshotFile
 import gg.hydralauncher.mobile.core.model.CollectionResult
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
+import gg.hydralauncher.mobile.core.model.ComparisonResult
 import gg.hydralauncher.mobile.core.model.ConversationPaging
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
 import gg.hydralauncher.mobile.core.model.EmulatorSave
@@ -127,6 +128,8 @@ interface CatalogueRepository {
     ): ReviewPage
 
     suspend fun hasReviewed(gameId: String, recompilationSlug: String? = null): Boolean?
+
+    suspend fun compareAchievements(gameId: String, userId: String): ComparisonResult
 
     /** Posts your review ([score] is 1–5 stars); false when it couldn't be posted, e.g. signed out. */
     suspend fun submitReview(gameId: String, score: Int, text: String, recompilationSlug: String? = null): Boolean

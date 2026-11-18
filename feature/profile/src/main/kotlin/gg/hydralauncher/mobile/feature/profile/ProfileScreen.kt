@@ -182,6 +182,7 @@ private enum class ProfileDialog { UndoFriendship, Block }
 internal class ProfileActions(
     val onBack: () -> Unit,
     val onGameClick: (gameId: String) -> Unit,
+    val onLibraryGameClick: (LibraryGame) -> Unit,
     val onFriendsTabClick: () -> Unit,
     val onProfileClick: (UserSummary) -> Unit,
     val onReviewClick: (gameId: String, reviewId: String) -> Unit,
@@ -225,9 +226,13 @@ internal fun ProfileScreen(
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
     onMessageClick: (UserSummary) -> Unit,
     onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
+    onCompareClick: (gameId: String, userId: String) -> Unit = { gameId, _ -> onGameClick(gameId) },
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val cloudActive by viewModel.cloudActive.collectAsStateWithLifecycle()
+    val latestCloudActive by rememberUpdatedState(cloudActive)
+    val latestProfile by rememberUpdatedState((uiState as? ProfileUiState.Success)?.profile)
     val library by viewModel.library.collectAsStateWithLifecycle()
     val souvenirs by viewModel.souvenirs.collectAsStateWithLifecycle()
     val screenshots by viewModel.screenshots.collectAsStateWithLifecycle()
@@ -282,6 +287,12 @@ internal fun ProfileScreen(
         ProfileActions(
             onBack = onBack,
             onGameClick = onGameClick,
+            onLibraryGameClick = { game ->
+                val owner = latestProfile
+                val canCompare = owner != null && owner.relation != Relation.Self && latestCloudActive &&
+                    owner.user.isCloudSubscriber && game.achievementsTotal > 0
+                if (canCompare) onCompareClick(game.game.id, owner.user.id) else onGameClick(game.game.id)
+            },
             onFriendsTabClick = onFriendsClick,
             onProfileClick = onProfileClick,
             onReviewClick = onReviewClick,
@@ -1626,7 +1637,7 @@ private fun LazyListScope.gameRows(
                 LibraryGameCard(
                     // Store badges are the owner's business; desktop only shows them on your own profile.
                     entry = if (isSelf) game else game.copy(hasSteamImport = false, hasEpicImport = false),
-                    onClick = { actions.onGameClick(game.game.id) },
+                    onClick = { actions.onLibraryGameClick(game) },
                     onLongClick = if (isSelf) ({ onGameLongClick(game) }) else null,
                     playingNow = game.game.id == playingId,
                     showPlatinum = true,

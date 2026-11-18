@@ -210,7 +210,9 @@ private fun fold(text: String): String =
 
 private val DIACRITICS = Regex("\\p{Mn}+")
 
-internal fun Achievement.matches(query: String, concealed: Boolean): Boolean {
+internal fun Achievement.matches(query: String, concealed: Boolean): Boolean = matchesSearch(query, name, description, concealed)
+
+internal fun matchesSearch(query: String, name: String, description: String?, concealed: Boolean): Boolean {
     val needle = fold(query.trim())
     if (needle.isEmpty()) return true
     if (concealed) return false

@@ -1,10 +1,14 @@
 package gg.hydralauncher.mobile.core.data.network
 
 import gg.hydralauncher.mobile.core.model.Achievement
+import gg.hydralauncher.mobile.core.model.AchievementComparison
 import gg.hydralauncher.mobile.core.model.AchievementSet
 import gg.hydralauncher.mobile.core.model.Badge
 import gg.hydralauncher.mobile.core.model.CloudSubscription
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
+import gg.hydralauncher.mobile.core.model.ComparedAchievement
+import gg.hydralauncher.mobile.core.model.ComparedPlayer
+import gg.hydralauncher.mobile.core.model.ComparedUnlock
 import gg.hydralauncher.mobile.core.model.ControllerSupport
 import gg.hydralauncher.mobile.core.model.CurrentGame
 import gg.hydralauncher.mobile.core.model.DeckCompatibility
@@ -32,6 +36,9 @@ import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.network.model.AchievementDto
 import gg.hydralauncher.mobile.core.network.model.BadgeDto
 import gg.hydralauncher.mobile.core.network.model.CatalogueSearchResultDto
+import gg.hydralauncher.mobile.core.network.model.ComparedAchievementDto
+import gg.hydralauncher.mobile.core.network.model.ComparedAchievementsDto
+import gg.hydralauncher.mobile.core.network.model.ComparedStatDto
 import gg.hydralauncher.mobile.core.network.model.CurrentGameDto
 import gg.hydralauncher.mobile.core.network.model.EpicShopDetailsDto
 import gg.hydralauncher.mobile.core.network.model.FriendRequestDto
@@ -664,3 +671,54 @@ internal fun steamLanguage(locale: Locale = Locale.getDefault()): String = when 
     "uk" -> "ukrainian"
     else -> "english"
 }
+
+internal fun ComparedAchievementsDto.toModel(
+    definitions: List<Achievement>,
+    ownerName: String?,
+    ownerAvatarUrl: String?,
+): AchievementComparison {
+    val byIcon = definitions.groupBy { it.iconUrl }
+    fun definitionOf(item: ComparedAchievementDto): Achievement? {
+        val candidates = byIcon[item.icon].orEmpty()
+        return candidates.singleOrNull() ?: candidates.firstOrNull { it.name == item.displayName }
+    }
+    val hasOwner = achievements.any { it.ownerStat != null }
+    return AchievementComparison(
+        pointsTotal = achievementsPointsTotal,
+        owner = ComparedPlayer(
+            name = ownerName.orEmpty(),
+            avatarUrl = ownerAvatarUrl,
+            unlocked = owner.unlockedAchievementCount,
+            total = owner.totalAchievementCount,
+            points = owner.achievementsPointsEarnedSum,
+        ).takeIf { hasOwner },
+        target = ComparedPlayer(
+            name = target.displayName,
+            avatarUrl = target.profileImageUrl,
+            unlocked = target.unlockedAchievementCount,
+            total = target.totalAchievementCount,
+            points = target.achievementsPointsEarnedSum,
+        ),
+        achievements = achievements.mapIndexed { index, item ->
+            val definition = definitionOf(item)
+            ComparedAchievement(
+                key = "$index-${item.displayName}",
+                name = item.displayName,
+                description = item.description?.takeIf { it.isNotBlank() },
+                iconUrl = item.icon,
+                hidden = item.hidden,
+                points = item.points,
+                rarityPercent = item.globalUnlockPercentage ?: definition?.rarityPercent,
+                set = item.set?.let { AchievementSet(it.id, it.name?.takeIf { name -> name.isNotBlank() }, it.order) } ?: definition?.set,
+                mine = item.ownerStat?.toModel(),
+                theirs = item.targetStat.toModel(),
+            )
+        },
+    )
+}
+
+private fun ComparedStatDto.toModel() = ComparedUnlock(
+    unlocked = unlocked,
+    at = unlockTime?.takeIf { unlocked && it > 0 },
+    hardcoreAt = hardcoreUnlockTime?.takeIf { unlocked && it > 0 },
+)
