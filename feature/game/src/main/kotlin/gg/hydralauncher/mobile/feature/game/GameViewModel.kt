@@ -183,17 +183,36 @@ class GameViewModel @Inject constructor(
 
     fun toggleFavorite(): Boolean = libraryAct { libraryRepository.toggleFavorite(gameId) }
 
-    private fun libraryAct(block: suspend () -> Unit): Boolean {
-        if (!libraryBusy.compareAndSet(false, true)) return false
+    fun undoAdd() {
+        libraryAct(queue = true) { libraryRepository.removeFromLibrary(gameId) }
+    }
+
+    fun undoRemove() {
+        val game = (uiState.value as? GameUiState.Success)?.details?.game ?: return
+        libraryAct(queue = true) { libraryRepository.addToLibrary(game) }
+    }
+
+    private fun libraryAct(queue: Boolean = false, block: suspend () -> Unit): Boolean {
+        if (!libraryBusy.compareAndSet(false, true)) {
+            if (queue) queuedLibraryAction = block
+            return false
+        }
         viewModelScope.launch {
             try {
                 block()
+                while (true) {
+                    val next = queuedLibraryAction ?: break
+                    queuedLibraryAction = null
+                    next()
+                }
             } finally {
                 libraryBusy.set(false)
             }
         }
         return true
     }
+
+    private var queuedLibraryAction: (suspend () -> Unit)? = null
 
     fun openReview(score: Int) = composer.open(score)
 

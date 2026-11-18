@@ -262,14 +262,14 @@ internal fun GameScreen(
                 } else if (viewModel.isOffline) {
                     showSnackbar(offlineMessage)
                 } else if (viewModel.addToLibrary()) {
-                    showSnackbar(addedMessage) { viewModel.removeFromLibrary() }
+                    showSnackbar(addedMessage) { viewModel.undoAdd() }
                 }
             },
             onRemoveFromLibrary = {
                 if (viewModel.isOffline) {
                     showSnackbar(offlineMessage)
                 } else if (viewModel.removeFromLibrary()) {
-                    showSnackbar(removedMessage) { viewModel.addToLibrary() }
+                    showSnackbar(removedMessage) { viewModel.undoRemove() }
                 }
             },
             onToggleFavorite = { if (viewModel.isOffline) showSnackbar(offlineMessage) else viewModel.toggleFavorite() },
@@ -280,7 +280,7 @@ internal fun GameScreen(
                 } else if (viewModel.isOffline) {
                     showSnackbar(offlineMessage)
                 } else if (viewModel.addToLibrary(favorite = true)) {
-                    showSnackbar(addedMessage) { viewModel.removeFromLibrary() }
+                    showSnackbar(addedMessage) { viewModel.undoAdd() }
                 }
             },
             onProfileClick = onProfileClick,

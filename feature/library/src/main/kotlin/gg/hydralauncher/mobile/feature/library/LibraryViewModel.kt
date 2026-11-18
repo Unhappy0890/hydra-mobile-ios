@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class LibraryUiState(
     val isLoading: Boolean = true,
@@ -228,14 +230,19 @@ class LibraryViewModel @Inject constructor(
         launchEdit(
             ok = if (wasFavorite) R.string.library_favorite_removed else R.string.library_favorite_added,
             failed = R.string.library_favorite_failed,
-            gameId = gameId,
+            edit = EditKey(gameId, "favorite"),
         ) { libraryRepository.toggleFavorite(gameId) }
     }
 
     fun toggleCollection(gameId: String, collectionId: String) {
-        val current = gameFor(gameId)?.collectionIds ?: return
-        val next = if (collectionId in current) current - collectionId else current + collectionId
-        launchEdit(ok = R.string.library_collection_updated, failed = R.string.library_collection_update_failed, gameId = gameId) {
+        if (gameFor(gameId) == null) return
+        launchEdit(
+            ok = R.string.library_collection_updated,
+            failed = R.string.library_collection_update_failed,
+            edit = EditKey(gameId, "collection:$collectionId"),
+        ) {
+            val current = gameFor(gameId)?.collectionIds ?: return@launchEdit false
+            val next = if (collectionId in current) current - collectionId else current + collectionId
             libraryRepository.setCollections(gameId, next)
         }
     }
@@ -245,7 +252,7 @@ class LibraryViewModel @Inject constructor(
         launchEdit(
             ok = if (pinned) R.string.library_pin_removed else R.string.library_pin_added,
             failed = R.string.library_pin_failed,
-            gameId = gameId,
+            edit = EditKey(gameId, "pin"),
         ) { libraryRepository.setPinned(gameId, !pinned) }
     }
 
@@ -355,34 +362,37 @@ class LibraryViewModel @Inject constructor(
         launchEdit(
             ok = if (hidden) R.string.library_shown_to_others else R.string.library_hidden_from_others,
             failed = R.string.library_hide_failed,
-            gameId = gameId,
+            edit = EditKey(gameId, "hide-from-others"),
         ) { libraryRepository.setHiddenFromOthers(gameId, !hidden) }
     }
 
     fun moveToHiddenGames(gameId: String) {
-        launchEdit(ok = R.string.library_moved_to_hidden, failed = R.string.library_hide_failed, gameId = gameId) {
+        launchEdit(ok = R.string.library_moved_to_hidden, failed = R.string.library_hide_failed, edit = EditKey(gameId, "move-to-hidden")) {
             libraryRepository.moveToHiddenGames(gameId)
         }
     }
 
     /** Offline, edits aren't tried: they'd only show and then roll back. */
-    private fun launchEdit(@StringRes ok: Int, @StringRes failed: Int, gameId: String? = null, edit: suspend () -> Boolean) {
-        if (gameId != null && !editingGames.add(gameId)) return
+    private fun launchEdit(@StringRes ok: Int, @StringRes failed: Int, edit: EditKey? = null, change: suspend () -> Boolean) {
+        if (edit != null && !runningEdits.add(edit)) return
         viewModelScope.launch {
             try {
                 val text = when {
                     isOffline() -> R.string.library_offline
-                    edit() -> ok
+                    edit?.let { gameLocks.getOrPut(it.gameId) { Mutex() }.withLock { change() } } ?: change() -> ok
                     else -> failed
                 }
                 messageChannel.send(LibraryMessage(text))
             } finally {
-                if (gameId != null) editingGames.remove(gameId)
+                if (edit != null) runningEdits.remove(edit)
             }
         }
     }
 
-    private val editingGames = mutableSetOf<String>()
+    private data class EditKey(val gameId: String, val action: String)
+
+    private val runningEdits = mutableSetOf<EditKey>()
+    private val gameLocks = mutableMapOf<String, Mutex>()
 
     private fun isOffline(): Boolean = !networkMonitor.isOnline.value
 
