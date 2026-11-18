@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
@@ -207,7 +208,10 @@ internal fun GameScreen(
 
     val reviewActions = rememberReviewActions(onVote = viewModel::voteReview, onDelete = viewModel::deleteReview)
     val hasReviewed by viewModel.hasReviewed.collectAsStateWithLifecycle()
-    LaunchedEffect(account.signedIn) { viewModel.loadReviewed(account.signedIn) }
+    LifecycleResumeEffect(account.signedIn) {
+        viewModel.loadReviewed(account.signedIn)
+        onPauseOrDispose {}
+    }
     val promptDismissedAt by viewModel.reviewPromptDismissedAt.collectAsStateWithLifecycle()
     val reviewGate = (uiState as? GameUiState.Success)?.details
         ?.let { reviewGateOf(it, account.signedIn, hasReviewed, promptDismissedAt) }

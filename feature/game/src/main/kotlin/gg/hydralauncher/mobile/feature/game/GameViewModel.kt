@@ -87,8 +87,7 @@ class GameViewModel @Inject constructor(
             reviewed.value = null
             return
         }
-        if (reviewed.value != null) return
-        viewModelScope.launch { reviewed.value = catalogueRepository.hasReviewed(gameId) }
+        viewModelScope.launch { catalogueRepository.hasReviewed(gameId)?.let { reviewed.value = it } }
     }
 
     fun dismissReviewPrompt() = displayPreferences.dismissReviewPrompt(System.currentTimeMillis())

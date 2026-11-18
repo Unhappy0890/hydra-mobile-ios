@@ -95,6 +95,9 @@ internal fun SettingsScreen(
     LaunchedEffect(viewModel) {
         viewModel.accountUpdated.collect { snackbar.showSnackbar(resources.getString(R.string.settings_account_updated)) }
     }
+    LaunchedEffect(viewModel) {
+        viewModel.accountPageFailed.collect { snackbar.showSnackbar(resources.getString(R.string.settings_account_page_failed)) }
+    }
     val accountUpdate by viewModel.accountUpdate.collectAsStateWithLifecycle()
     accountUpdate?.let { update ->
         AccountUpdateSheet(

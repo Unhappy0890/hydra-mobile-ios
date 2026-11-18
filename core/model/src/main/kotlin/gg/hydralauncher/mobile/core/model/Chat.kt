@@ -121,6 +121,7 @@ data class ConversationPaging(
     val firstPageFailed: Boolean = false,
     val loadingOlder: Boolean = false,
     val olderFailed: Boolean = false,
+    val hasOlder: Boolean = false,
 )
 
 data class ChatPreview(

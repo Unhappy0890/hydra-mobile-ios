@@ -68,11 +68,15 @@ class SettingsViewModel @Inject constructor(
     val accountUpdate: StateFlow<AccountUpdate?> = accountUpdateState.asStateFlow()
 
     private val accountUpdatedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    private val accountPageFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val accountPageFailed: SharedFlow<Unit> = accountPageFailures.asSharedFlow()
     val accountUpdated: SharedFlow<Unit> = accountUpdatedEvents.asSharedFlow()
 
     fun openAccountPage(page: AccountPage) {
         viewModelScope.launch {
-            accountUpdateState.value = AccountUpdate(page, sessionRepository.accountUpdateUrl(page, Locale.getDefault().language.ifEmpty { "en" }))
+            val url = sessionRepository.accountUpdateUrl(page, Locale.getDefault().language.ifEmpty { "en" })
+            if (url == null) accountPageFailures.emit(Unit) else accountUpdateState.value = AccountUpdate(page, url)
         }
     }
 

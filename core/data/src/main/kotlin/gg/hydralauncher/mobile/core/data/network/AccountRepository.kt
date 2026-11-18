@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.serializer
+import retrofit2.HttpException
 
 /**
  * The signed-in user as `GET /profile/me` reports them, shared by the profile and settings.
@@ -62,14 +64,24 @@ internal class AccountRepository @Inject constructor(
         }
 
     private fun syncLanguage(me: MeDto) {
-        val language = profileLanguage(Locale.getDefault())
-        if (languageSynced || me.language == language) return
+        if (languageSynced) return
         languageSynced = true
         scope.launch {
-            if (attempt { api.updateProfile(UpdateProfileRequestDto(language = language)) } != null) {
-                update { it.copy(language = language) }
-            } else {
-                languageSynced = false
+            val language = profileLanguage(Locale.getDefault())
+            val lastSent = offline.read(Shelf.Account, LANGUAGE_KEY, String.serializer())
+            val keepServerChoice = lastSent == null && !me.language.isNullOrBlank()
+            if (me.language == language || lastSent == language || keepServerChoice) {
+                offline.write(Shelf.Account, LANGUAGE_KEY, String.serializer(), language)
+                return@launch
+            }
+            val result = attemptResult { api.updateProfile(UpdateProfileRequestDto(language = language)) }
+            when {
+                result.isSuccess -> {
+                    update { it.copy(language = language) }
+                    offline.write(Shelf.Account, LANGUAGE_KEY, String.serializer(), language)
+                }
+                result.exceptionOrNull() is HttpException -> offline.write(Shelf.Account, LANGUAGE_KEY, String.serializer(), language)
+                else -> languageSynced = false
             }
         }
     }
@@ -81,6 +93,7 @@ internal class AccountRepository @Inject constructor(
 
     private companion object {
         const val KEY = "me"
+        const val LANGUAGE_KEY = "profile-language"
 
         fun profileLanguage(locale: Locale): String = when (locale.language) {
             "pt" -> if (locale.country == "PT") "pt-PT" else "pt-BR"

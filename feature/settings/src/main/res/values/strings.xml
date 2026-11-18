@@ -44,6 +44,7 @@
     <string name="settings_blocked_users">Blocked users</string>
     <string name="settings_saved">Settings saved</string>
     <string name="settings_save_failed">Couldn\'t save that. Try again.</string>
+    <string name="settings_account_page_failed">Couldn\'t open this page. Sign in again and retry.</string>
     <string name="settings_back">Back</string>
     <string name="settings_retry">Retry</string>
     <string name="blocked_unblock">Unblock</string>

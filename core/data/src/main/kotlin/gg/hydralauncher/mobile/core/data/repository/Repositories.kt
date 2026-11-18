@@ -535,7 +535,7 @@ interface SessionRepository {
     /** Hosted sign-in page to load in the web view. */
     fun signInUrl(language: String): String
 
-    suspend fun accountUpdateUrl(page: AccountPage, language: String): String
+    suspend fun accountUpdateUrl(page: AccountPage, language: String): String?
 
     fun isAccountUpdatedCallback(url: String): Boolean
 

@@ -711,7 +711,7 @@ internal class NetworkChatRepository @Inject constructor(
         }
         conversationsCursor = page.nextCursor
         addConversations(page.conversations)
-        paging.update { it.copy(firstPageLoaded = true, firstPageFailed = false) }
+        paging.update { it.copy(firstPageLoaded = true, firstPageFailed = false, hasOlder = page.nextCursor != null) }
     }
 
     override fun loadMoreConversations() {
@@ -729,7 +729,7 @@ internal class NetworkChatRepository @Inject constructor(
                 conversationsCursor = page.nextCursor
                 addConversations(page.conversations)
             }
-            paging.update { it.copy(loadingOlder = false, olderFailed = page == null) }
+            paging.update { it.copy(loadingOlder = false, olderFailed = page == null, hasOlder = conversationsCursor != null) }
         }
     }
 

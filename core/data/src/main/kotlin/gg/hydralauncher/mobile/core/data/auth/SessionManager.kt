@@ -70,8 +70,8 @@ internal class SessionManager @Inject constructor(
 
     override fun signInUrl(language: String): String = "${BuildConfig.HYDRA_AUTH_URL}/?lng=$language"
 
-    override suspend fun accountUpdateUrl(page: AccountPage, language: String): String {
-        val token = withContext(Dispatchers.IO) { accessToken() }.orEmpty()
+    override suspend fun accountUpdateUrl(page: AccountPage, language: String): String? {
+        val token = withContext(Dispatchers.IO) { accessToken() }?.takeIf { it.isNotBlank() } ?: return null
         return "${BuildConfig.HYDRA_AUTH_URL}${page.path}?lng=${Uri.encode(language)}&token=${Uri.encode(token)}"
     }
 

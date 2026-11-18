@@ -51,7 +51,7 @@ sealed interface ReviewsUiState {
         val draft: ReviewDraft,
         val recompilationName: String? = null,
         val playtimeMinutes: Int = 0,
-        val hasReviewed: Boolean = false,
+        val hasReviewed: Boolean? = null,
     ) : ReviewsUiState
 }
 
@@ -95,7 +95,7 @@ class ReviewsViewModel @Inject constructor(
                     draft = draft,
                     recompilationName = route.recompilationName,
                     playtimeMinutes = details.data.playtimeMinutes,
-                    hasReviewed = hasReviewed == true,
+                    hasReviewed = hasReviewed,
                 )
             }
         }
@@ -123,13 +123,20 @@ class ReviewsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            reviewed.value = catalogueRepository.hasReviewed(gameId, slug)
             catalogueRepository.deletedReviews.drop(1).collect {
                 if (reviewed.value == true) reviewed.value = catalogueRepository.hasReviewed(gameId, slug)
             }
         }
         loadNextPage()
         if (slug != null) loadPortSummary(slug)
+    }
+
+    fun loadReviewed(signedIn: Boolean) {
+        if (!signedIn) {
+            reviewed.value = null
+            return
+        }
+        viewModelScope.launch { reviewed.value = catalogueRepository.hasReviewed(gameId, slug) ?: false }
     }
 
     private fun loadPortSummary(slug: String) {

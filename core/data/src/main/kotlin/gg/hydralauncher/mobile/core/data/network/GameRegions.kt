@@ -18,7 +18,9 @@ private val SONY_PREFIXES = mapOf(
 private val PSP_SERIAL = Regex("^(?:UL|UC|NP)([A-Z])[A-Z][-_ .]?\\d{5}$")
 private val DOLPHIN_ID = Regex("^[A-Z0-9]{6}$")
 
-private fun regionOf(sku: String): GameRegion? {
+private val DOLPHIN_PLATFORMS = listOf("gamecube", "wii")
+
+private fun regionOf(sku: String, dolphin: Boolean): GameRegion? {
     val code = sku.trim().uppercase()
     SONY_PREFIXES.entries.firstOrNull { (_, prefixes) -> code.take(4) in prefixes }?.let { return it.key }
     PSP_SERIAL.find(code)?.let { match ->
@@ -31,7 +33,7 @@ private fun regionOf(sku: String): GameRegion? {
             else -> null
         }
     }
-    if (DOLPHIN_ID.matches(code)) {
+    if (dolphin && DOLPHIN_ID.matches(code)) {
         return when (code[3]) {
             'B', 'E', 'N' -> GameRegion.Usa
             'D', 'F', 'H', 'I', 'L', 'M', 'P', 'R', 'S', 'U', 'V', 'X', 'Y', 'Z' -> GameRegion.Europe
@@ -44,8 +46,10 @@ private fun regionOf(sku: String): GameRegion? {
     return null
 }
 
-internal fun regionsOf(skus: List<String>): List<GameRegion> =
-    skus.mapNotNullTo(mutableSetOf(), ::regionOf).sortedBy { it.ordinal }
+internal fun regionsOf(skus: List<String>, platform: String?): List<GameRegion> {
+    val dolphin = platform?.lowercase()?.let { name -> DOLPHIN_PLATFORMS.any { it in name } } == true
+    return skus.mapNotNullTo(mutableSetOf()) { regionOf(it, dolphin) }.sortedBy { it.ordinal }
+}
 
 internal fun SteamAppDetailsDto.requirements(): SystemRequirements? {
     val requirements = pcRequirements as? JsonObject ?: return null

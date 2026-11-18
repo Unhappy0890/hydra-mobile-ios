@@ -60,11 +60,11 @@ internal class NetworkFriendsRepository @Inject constructor(
                 if (!signedIn) return@collectLatest
                 restore()
                 coroutineScope {
-                    launch { loadFriends() }
-                    launch { loadRequests() }
-                }
-                coroutineScope {
                     launch { followSignals(friendSignals) }
+                    coroutineScope {
+                        launch { loadFriends() }
+                        launch { loadRequests() }
+                    }
                     network.whenBackOnline {
                         coroutineScope {
                             launch { loadFriends() }

@@ -80,6 +80,7 @@ internal fun ReviewsScreen(
     val signInToReview = stringResource(R.string.game_sign_in_to_review)
 
     val reviewActions = rememberReviewActions(onVote = viewModel::voteReview, onDelete = viewModel::deleteReview)
+    LaunchedEffect(account.signedIn) { viewModel.loadReviewed(account.signedIn) }
     ReviewsContent(
         uiState = uiState,
         reviewActions = reviewActions,
@@ -179,7 +180,8 @@ internal fun ReviewsContent(
                     item(key = "hero") {
                         SubpageHero(uiState.game, overline = uiState.recompilationName?.let { "$title · $it" } ?: title, bar = bar)
                     }
-                    val canWrite = !uiState.hasReviewed && feed.reviews.none { it.isOwn }
+                    val reviewKnown = !signedIn || uiState.hasReviewed != null
+                    val canWrite = reviewKnown && uiState.hasReviewed != true && feed.reviews.none { it.isOwn }
                     val locked = canWrite && signedIn && !hasReviewPlaytime(uiState.playtimeMinutes)
                     item(key = "summary") {
                         RatingSummary(uiState.summary, onWriteReview.takeIf { canWrite && !locked })

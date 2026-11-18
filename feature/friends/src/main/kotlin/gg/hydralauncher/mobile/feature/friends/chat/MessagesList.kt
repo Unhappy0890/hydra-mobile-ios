@@ -182,7 +182,10 @@ internal fun MessagesList(
                 )
             }
         }
-        if (shown.isEmpty()) {
+        val stillSearching = needle.isNotEmpty() && paging.hasOlder && !paging.olderFailed
+        if (shown.isEmpty() && stillSearching && !paging.loadingOlder) {
+            item(key = "older") { OlderLoading() }
+        } else if (shown.isEmpty() && !stillSearching) {
             item(key = "no-matches") {
                 EmptyState(
                     icon = HydraIcons.Search,

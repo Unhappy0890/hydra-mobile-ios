@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -519,7 +520,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
                     part("skus-$locale", ListSerializer(ShopDetailsBatchItemDto.serializer())) {
                         api.shopDetailsBatch(ShopDetailsBatchRequestDto(shop, listOf(objectId), locale))
                     }
-                }?.firstOrNull { it.objectId == objectId }?.skus?.let(::regionsOf).orEmpty()
+                }?.firstOrNull { it.objectId == objectId }?.skus.orEmpty()
             }
             val me = async { account.current()?.id }
             val similar = async {
@@ -570,7 +571,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
                 languages = storeDto?.languages().orEmpty(),
                 protonDb = protonDb.await(),
                 requirements = storeDto?.requirements(),
-                regions = regions.await(),
+                regions = regionsOf(regions.await(), game.platform),
             ).also {
                 // A page pieced together from saved copies is fetched again on the next visit.
                 if (!stale.get()) detailsCache[gameId] = it
@@ -590,7 +591,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
         }
         val own = unlocked.orEmpty().associate { it.name to Unlock(it.unlockTime ?: 0L, it.imageUrl) }
         if (unlocked != null) emit(own)
-        if (shop !in COMBINED_SHOPS) return@flow
+        if (shop !in COMBINED_SHOPS || library.games.first().none { it.includes(gameId) }) return@flow
         val combined = withTimeoutOrNull(COMBINED_TIMEOUT_MS) { attempt { api.combinedAchievements(shop, objectId, language) } }
             ?: return@flow
         val merged = own.toMutableMap()
