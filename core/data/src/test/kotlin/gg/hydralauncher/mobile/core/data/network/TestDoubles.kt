@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.flowOf
 
 /** A session that is always signed in or always signed out. */
 internal class TestSession(signedIn: Boolean) : SessionRepository {
+    override val restored: StateFlow<Boolean> = MutableStateFlow(true)
     override val signedIn: StateFlow<Boolean> = MutableStateFlow(signedIn)
     override fun signInUrl(language: String) = ""
     override suspend fun accountUpdateUrl(page: AccountPage, language: String) = ""

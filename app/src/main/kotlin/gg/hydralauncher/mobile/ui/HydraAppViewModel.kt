@@ -65,9 +65,13 @@ class HydraAppViewModel @Inject constructor(
     }
 
     /** Onboarding (with the first-entrance splash) until it's finished once, then Main. */
-    val launchState: StateFlow<LaunchState> = onboardingRepository.completed
-        .map { completed -> if (completed) LaunchState.Main else LaunchState.Onboarding }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, LaunchState.Loading)
+    val launchState: StateFlow<LaunchState> = combine(onboardingRepository.completed, sessionRepository.restored) { completed, restored ->
+        when {
+            !restored -> LaunchState.Loading
+            completed -> LaunchState.Main
+            else -> LaunchState.Onboarding
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, LaunchState.Loading)
 
     /** Drives the offline banner; a blip while switching networks doesn't show it. */
     @OptIn(FlowPreview::class)

@@ -56,6 +56,9 @@ internal class SessionManager @Inject constructor(
     private val signedInState = MutableStateFlow(false)
     override val signedIn: StateFlow<Boolean> = signedInState.asStateFlow()
 
+    private val restoredState = MutableStateFlow(false)
+    override val restored: StateFlow<Boolean> = restoredState.asStateFlow()
+
     init {
         // Hilt builds this on the main thread; the Keystore read must not run there.
         scope.launch {
@@ -65,6 +68,7 @@ internal class SessionManager @Inject constructor(
                 if (stored == null) onboardingRepository.reset()
             } finally {
                 loaded.countDown()
+                restoredState.value = true
             }
         }
     }
