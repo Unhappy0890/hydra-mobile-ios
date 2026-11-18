@@ -25,7 +25,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
@@ -47,6 +50,7 @@ import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
+import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ScreenshotCard
 import gg.hydralauncher.mobile.core.ui.SignInPrompt
@@ -68,6 +72,9 @@ internal fun GameScreenshotsScreen(
     LaunchedEffect(viewModel) {
         viewModel.likeFailed.collect { snackbar.showSnackbar(resources.getString(R.string.screenshots_like_failed)) }
     }
+    var showCommunityAnyway by rememberSaveable { mutableStateOf(false) }
+    val communityHidden = state.tab == GameScreenshotsTab.Community &&
+        LocalDisplayPreferences.current.hideCommunityScreenshots && !showCommunityAnyway
     val feed = if (state.tab == GameScreenshotsTab.Community) state.community else state.mine
     val shown = if (state.tab == GameScreenshotsTab.Community && state.hideSpoilers) {
         feed.screenshots.filterNot { it.isSpoiler }
@@ -81,8 +88,8 @@ internal fun GameScreenshotsScreen(
             last >= listState.layoutInfo.totalItemsCount - 3
         }
     }
-    LaunchedEffect(nearEnd, state.tab, feed.nextCursor, feed.loading, feed.failed) {
-        if (nearEnd && !feed.loading && !feed.failed) viewModel.loadMore()
+    LaunchedEffect(nearEnd, state.tab, feed.nextCursor, feed.loading, feed.failed, communityHidden) {
+        if (nearEnd && !communityHidden && !feed.loading && !feed.failed) viewModel.loadMore()
     }
 
     Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
@@ -115,7 +122,7 @@ internal fun GameScreenshotsScreen(
             contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (state.tab == GameScreenshotsTab.Community) {
+            if (state.tab == GameScreenshotsTab.Community && !communityHidden) {
                 item(key = "toolbar") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -157,6 +164,22 @@ internal fun GameScreenshotsScreen(
                         icon = HydraIcons.Image,
                         title = stringResource(R.string.screenshots_mine_sign_in),
                         message = stringResource(R.string.screenshots_mine_sign_in_message),
+                    )
+                }
+            } else if (communityHidden) {
+                item(key = "community-hidden") {
+                    EmptyState(
+                        icon = HydraIcons.EyeOff,
+                        title = stringResource(R.string.screenshots_community_hidden),
+                        message = stringResource(R.string.screenshots_community_hidden_message),
+                        action = {
+                            HydraButton(
+                                text = stringResource(R.string.screenshots_community_show_anyway),
+                                onClick = { showCommunityAnyway = true },
+                                style = HydraButtonStyle.Outline,
+                                height = 40.dp,
+                            )
+                        },
                     )
                 }
             } else {

@@ -5,6 +5,10 @@
     <string name="search_recent">Recent searches</string>
     <string name="search_clear_all">Clear all</string>
     <string name="search_fill">Search for %1$s</string>
+    <string name="search_platform_group_sony">Sony</string>
+    <string name="search_platform_group_nintendo">Nintendo</string>
+    <string name="search_platform_group_other">Other</string>
+    <string name="search_remove_from_history">Remove %1$s from history</string>
     <plurals name="search_results_count">
         <item quantity="one">%1$s result in the catalogue</item>
         <item quantity="other">%1$s results in the catalogue</item>

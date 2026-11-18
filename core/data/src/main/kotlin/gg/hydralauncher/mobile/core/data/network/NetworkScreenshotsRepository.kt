@@ -42,6 +42,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import retrofit2.HttpException
 
 @Singleton
@@ -118,10 +120,15 @@ internal class NetworkScreenshotsRepository @Inject constructor(
             visibility = edit.visibility?.apiValue,
             isSpoiler = edit.isSpoiler,
             commentsEnabled = edit.commentsEnabled,
+            customGameTitle = edit.customGameTitle?.let { title -> title.trim().takeIf { it.isNotEmpty() }?.let(::JsonPrimitive) ?: JsonNull },
         )
         return try {
             val saved = api.updateScreenshot(screenshot.id, request)
-            ScreenshotEditResult.Saved(saved.toModel(myId()), saved.textModeration?.description == "hidden")
+            ScreenshotEditResult.Saved(
+                screenshot = saved.toModel(myId()),
+                descriptionHidden = saved.textModeration?.description == HIDDEN,
+                titleHidden = saved.textModeration?.title == HIDDEN,
+            )
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: HttpException) {
@@ -312,3 +319,4 @@ private fun ScreenshotCommentDto.toModel() = ScreenshotComment(
 )
 
 private const val CHANGE_BUFFER = 64
+private const val HIDDEN = "hidden"

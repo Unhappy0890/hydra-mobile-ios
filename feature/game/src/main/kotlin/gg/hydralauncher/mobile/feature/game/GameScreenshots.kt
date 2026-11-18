@@ -21,6 +21,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Screenshot
+import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import gg.hydralauncher.mobile.core.ui.ScreenshotMedia
 import gg.hydralauncher.mobile.core.ui.ScreenshotStats
 import gg.hydralauncher.mobile.core.ui.rememberScreenshotReveal
@@ -31,15 +32,17 @@ internal fun GameScreenshotsSection(
     onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
     onSeeAll: () -> Unit,
 ) {
+    val communityHidden = !preview.mine && LocalDisplayPreferences.current.hideCommunityScreenshots
+    val screenshots = if (communityHidden) emptyList() else preview.screenshots
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
         Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(if (preview.mine) R.string.game_screenshots_mine else R.string.game_screenshots_community),
+                stringResource(if (preview.mine || communityHidden) R.string.game_screenshots_mine else R.string.game_screenshots_community),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() },
             )
         }
-        if (preview.screenshots.isEmpty()) {
+        if (screenshots.isEmpty()) {
             Text(
                 stringResource(R.string.game_screenshots_empty),
                 style = MaterialTheme.typography.bodySmall,
@@ -48,7 +51,7 @@ internal fun GameScreenshotsSection(
             )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                preview.screenshots.chunked(2).forEach { row ->
+                screenshots.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { screenshot ->
                             ScreenshotThumbnail(

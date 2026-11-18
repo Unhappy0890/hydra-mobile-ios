@@ -16,7 +16,7 @@ import gg.hydralauncher.mobile.feature.game.ReviewsScreen
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class GameRoute(val gameId: String)
+data class GameRoute(val gameId: String, val fromSurprise: Boolean = false)
 
 @Serializable
 data class AchievementsRoute(val gameId: String)
@@ -28,6 +28,15 @@ data class ReviewsRoute(val gameId: String)
 data class ReviewThreadRoute(val gameId: String, val reviewId: String)
 
 fun NavController.navigateToGame(gameId: String) = navigate(GameRoute(gameId))
+
+fun NavController.navigateToSurpriseGame(gameId: String) = navigate(GameRoute(gameId, fromSurprise = true))
+
+fun NavController.replaceWithSurpriseGame(gameId: String) {
+    val current = currentBackStackEntry?.destination?.id
+    navigate(GameRoute(gameId, fromSurprise = true)) {
+        if (current != null) popUpTo(current) { inclusive = true }
+    }
+}
 
 fun NavController.navigateBackToGame(gameId: String) {
     val previous = previousBackStackEntry
@@ -58,6 +67,7 @@ fun NavGraphBuilder.gameScreen(
     onRankingClick: (gameId: String, title: String, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
     onCloudSavesClick: (gameId: String, title: String) -> Unit,
     onRecompilationClick: (objectId: String, slug: String) -> Unit,
+    onNextSuggestion: (gameId: String) -> Unit,
 ) {
     composable<GameRoute> {
         ProvideNavTransition {
@@ -73,6 +83,7 @@ fun NavGraphBuilder.gameScreen(
                 onRankingClick = onRankingClick,
                 onCloudSavesClick = onCloudSavesClick,
                 onRecompilationClick = onRecompilationClick,
+                onNextSuggestion = onNextSuggestion,
             )
         }
     }

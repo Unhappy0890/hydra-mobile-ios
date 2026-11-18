@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.feature.profile
 
+import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
@@ -20,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -49,6 +51,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val DisplayNameLength = 3..50
+private const val CROP_SOURCE_BYTES = 40 * 1024 * 1024
+private const val GIF_MIME = "image/gif"
+
+private class PendingCrop(val target: ProfileImageTarget, val bitmap: Bitmap)
 
 private fun InputStream.readAtMost(limit: Int): ByteArray {
     val out = ByteArrayOutputStream()
@@ -62,6 +68,12 @@ private fun InputStream.readAtMost(limit: Int): ByteArray {
 }
 
 enum class ProfileImageTarget { Avatar, Banner }
+
+private val ProfileImageTarget.byteLimit: Int
+    get() = when (this) {
+        ProfileImageTarget.Avatar -> ProfileImageLimits.AVATAR_BYTES
+        ProfileImageTarget.Banner -> ProfileImageLimits.BANNER_BYTES
+    }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,6 +92,7 @@ internal fun EditProfileSheet(
     var name by rememberSaveable { mutableStateOf(displayName) }
     var about by rememberSaveable { mutableStateOf(bio.trim()) }
     var target by rememberSaveable { mutableStateOf(ProfileImageTarget.Avatar) }
+    var pendingCrop by remember { mutableStateOf<PendingCrop?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
@@ -87,22 +100,22 @@ internal fun EditProfileSheet(
         val picked = target
         scope.launch {
             val resolver = context.contentResolver
-            val limit = when (picked) {
-                ProfileImageTarget.Avatar -> ProfileImageLimits.AVATAR_BYTES
-                ProfileImageTarget.Banner -> ProfileImageLimits.BANNER_BYTES
-            }
+            val limit = picked.byteLimit
+            val mimeType = resolver.getType(uri)
+            val readLimit = if (mimeType == GIF_MIME) limit else CROP_SOURCE_BYTES
             val read = try {
-                withContext(Dispatchers.IO) { resolver.openInputStream(uri)?.use { it.readAtMost(limit) } }
+                withContext(Dispatchers.IO) { resolver.openInputStream(uri)?.use { it.readAtMost(readLimit) } }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
                 null
             }
-            val mimeType = resolver.getType(uri)
             when {
                 read == null || mimeType == null -> onPickFailed(ProfileEditResult.Unreadable)
-                read.size > limit -> onPickFailed(ProfileEditResult.TooLarge)
-                else -> onPickImage(picked, read, mimeType)
+                read.size > readLimit -> onPickFailed(ProfileEditResult.TooLarge)
+                mimeType == GIF_MIME -> onPickImage(picked, read, mimeType)
+                else -> decodeForCrop(read)?.let { pendingCrop = PendingCrop(picked, it) }
+                    ?: onPickFailed(ProfileEditResult.Unreadable)
             }
         }
     }
@@ -214,6 +227,26 @@ internal fun EditProfileSheet(
             onClick = onDismiss,
             style = HydraButtonStyle.Outline,
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+        )
+    }
+    pendingCrop?.let { crop ->
+        ImageCropDialog(
+            bitmap = crop.bitmap,
+            spec = if (crop.target == ProfileImageTarget.Avatar) CropSpec.Avatar else CropSpec.Banner,
+            title = stringResource(if (crop.target == ProfileImageTarget.Avatar) R.string.profile_crop_avatar else R.string.profile_crop_banner),
+            onApply = { image ->
+                pendingCrop = null
+                if (image.bytes.size > crop.target.byteLimit) {
+                    onPickFailed(ProfileEditResult.TooLarge)
+                } else {
+                    onPickImage(crop.target, image.bytes, image.mimeType)
+                }
+            },
+            onFailed = {
+                pendingCrop = null
+                onPickFailed(ProfileEditResult.Unreadable)
+            },
+            onDismiss = { pendingCrop = null },
         )
     }
 }

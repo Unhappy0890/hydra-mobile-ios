@@ -4,6 +4,13 @@
     <string name="profile_share">Share profile</string>
     <string name="profile_more">More options</string>
     <string name="profile_friends">Friends</string>
+    <string name="profile_recent_activity">Recent activity</string>
+    <string name="profile_crop_avatar">Adjust profile picture</string>
+    <string name="profile_crop_banner">Adjust banner</string>
+    <string name="profile_crop_hint">Drag the image to reposition it, then pinch to resize it.</string>
+    <string name="profile_crop_cancel">Cancel</string>
+    <string name="profile_crop_apply">Apply</string>
+    <string name="profile_playing_now">Playing now</string>
     <string name="profile_send_message">Send message</string>
     <string name="profile_add_friend">Add friend</string>
     <string name="profile_cancel_request">Cancel request</string>

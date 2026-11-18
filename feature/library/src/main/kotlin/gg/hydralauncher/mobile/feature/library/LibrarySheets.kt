@@ -357,6 +357,7 @@ internal fun SortFilterSheet(
     onReset: () -> Unit,
     onHiddenGames: () -> Unit,
     onDismiss: () -> Unit,
+    onReorder: () -> Unit = {},
 ) {
     LibrarySheetHost(onDismiss = onDismiss) { dismiss ->
         val canReset = uiState.sort != LibrarySort.TitleAsc || uiState.sheetFiltersActive
@@ -376,11 +377,21 @@ internal fun SortFilterSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SheetSection(stringResource(R.string.library_sort_by)) {
-                LibrarySort.entries.forEach { sort ->
+                val customCollection = uiState.collectionFilter is CollectionFilter.Custom
+                LibrarySort.entries.filter { it != LibrarySort.Custom || customCollection }.forEach { sort ->
                     SheetChip(
                         label = stringResource(sort.labelRes()),
                         selected = sort == uiState.sort,
                         onClick = { onSortSelect(sort) },
+                    )
+                }
+                if (customCollection) {
+                    SheetChip(
+                        label = stringResource(R.string.library_reorder_games),
+                        selected = false,
+                        onClick = { dismiss(onReorder) },
+                        icon = HydraIcons.GripVertical,
+                        role = Role.Button,
                     )
                 }
             }
@@ -481,6 +492,9 @@ internal fun CollectionOptionsSheet(
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
+    hasCustomOrder: Boolean = false,
+    onReorder: () -> Unit = {},
+    onResetOrder: () -> Unit = {},
 ) {
     LibrarySheetHost(onDismiss = onDismiss) { dismiss ->
         Row(
@@ -514,6 +528,20 @@ internal fun CollectionOptionsSheet(
             label = stringResource(R.string.library_rename_collection),
             onClick = { dismiss(onRename) },
         )
+        if (gameCount > 1) {
+            SheetActionItem(
+                icon = HydraIcons.GripVertical,
+                label = stringResource(R.string.library_reorder_games),
+                onClick = { dismiss(onReorder) },
+            )
+        }
+        if (hasCustomOrder) {
+            SheetActionItem(
+                icon = HydraIcons.Sync,
+                label = stringResource(R.string.library_reset_custom_order),
+                onClick = { dismiss(onResetOrder) },
+            )
+        }
         SheetActionItem(
             icon = HydraIcons.Trash,
             label = stringResource(R.string.library_delete_collection),
@@ -530,6 +558,7 @@ internal fun LibrarySort.labelRes(): Int = when (this) {
     LibrarySort.MostPlayed -> R.string.library_sort_most_played
     LibrarySort.Achievements -> R.string.library_sort_achievements
     LibrarySort.TitleDesc -> R.string.library_sort_title_desc
+    LibrarySort.Custom -> R.string.library_sort_custom
 }
 
 /**

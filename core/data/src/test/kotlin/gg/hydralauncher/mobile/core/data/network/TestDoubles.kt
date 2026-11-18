@@ -42,6 +42,7 @@ internal class EmptyLibrary : LibraryRepository {
     override suspend fun renameCollection(collectionId: String, name: String): CollectionResult = CollectionResult.Failed
     override suspend fun deleteCollection(collectionId: String) = false
     override suspend fun setCollections(gameId: String, collectionIds: Set<String>) = false
+    override suspend fun setCollectionOrder(collectionId: String, gameIds: List<String>) = false
     override suspend fun setPinned(gameId: String, pinned: Boolean) = false
     override suspend fun setHiddenFromOthers(gameId: String, hidden: Boolean) = false
     override suspend fun moveToHiddenGames(gameId: String) = false

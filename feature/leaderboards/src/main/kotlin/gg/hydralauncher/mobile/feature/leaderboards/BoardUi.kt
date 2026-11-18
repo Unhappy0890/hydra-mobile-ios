@@ -83,6 +83,9 @@ internal data class BoardCallbacks(
     val onShowMore: () -> Unit,
     val onSeeAllTime: () -> Unit,
     val onFindFriends: () -> Unit,
+    val onOpenLibrary: (() -> Unit)? = null,
+    val onOpenGame: (() -> Unit)? = null,
+    val onSeeGlobal: (() -> Unit)? = null,
 )
 
 internal fun metricIcon(id: String): ImageVector = when (id) {
@@ -416,12 +419,22 @@ internal fun LazyListScope.boardItems(
     val others = board.othersThan(me?.id)
     when {
         filters.scope == LeaderboardScope.Friends && others.isEmpty() -> padded("empty-friends") {
-            BoardEmpty(
-                title = stringResource(R.string.leaderboards_empty_friends_title),
-                message = stringResource(R.string.leaderboards_empty_friends_message),
-                action = stringResource(R.string.leaderboards_find_friends),
-                onAction = callbacks.onFindFriends,
-            )
+            val seeGlobal = callbacks.onSeeGlobal
+            if (seeGlobal != null) {
+                BoardEmpty(
+                    title = stringResource(R.string.leaderboards_empty_game_friends_title),
+                    message = stringResource(R.string.leaderboards_empty_game_friends_message),
+                    action = stringResource(R.string.leaderboards_see_global),
+                    onAction = seeGlobal,
+                )
+            } else {
+                BoardEmpty(
+                    title = stringResource(R.string.leaderboards_empty_friends_title),
+                    message = stringResource(R.string.leaderboards_empty_friends_message),
+                    action = stringResource(R.string.leaderboards_find_friends),
+                    onAction = callbacks.onFindFriends,
+                )
+            }
         }
         board.entries.isEmpty() && filters.period == LeaderboardPeriod.Week -> padded("empty-week") {
             BoardEmpty(
@@ -432,10 +445,26 @@ internal fun LazyListScope.boardItems(
             )
         }
         board.entries.isEmpty() -> padded("empty-all") {
-            BoardEmpty(
-                title = stringResource(R.string.leaderboards_empty_all_title),
-                message = stringResource(R.string.leaderboards_empty_all_message),
-            )
+            val openGame = callbacks.onOpenGame
+            val openLibrary = callbacks.onOpenLibrary
+            when {
+                openGame != null -> BoardEmpty(
+                    title = stringResource(R.string.leaderboards_empty_all_title),
+                    message = stringResource(R.string.leaderboards_empty_all_game_message),
+                    action = stringResource(R.string.leaderboards_open_game),
+                    onAction = openGame,
+                )
+                openLibrary != null -> BoardEmpty(
+                    title = stringResource(R.string.leaderboards_empty_all_title),
+                    message = stringResource(R.string.leaderboards_empty_all_library_message),
+                    action = stringResource(R.string.leaderboards_go_to_library),
+                    onAction = openLibrary,
+                )
+                else -> BoardEmpty(
+                    title = stringResource(R.string.leaderboards_empty_all_title),
+                    message = stringResource(R.string.leaderboards_empty_all_message),
+                )
+            }
         }
         else -> {
             val rows = board.rows(visible, me)

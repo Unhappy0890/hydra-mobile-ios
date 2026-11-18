@@ -127,6 +127,8 @@ internal fun GameLeaderboardScreen(
                                 onShowMore = viewModel::showMore,
                                 onSeeAllTime = { viewModel.setPeriod(LeaderboardPeriod.AllTime) },
                                 onFindFriends = onFindFriends,
+                                onOpenGame = { onGameClick(state.gameId) },
+                                onSeeGlobal = { viewModel.setScope(LeaderboardScope.Global) },
                             ),
                         )
                     }

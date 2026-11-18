@@ -61,6 +61,12 @@
     <string name="leaderboards_empty_friends_title">None of your friends are here yet</string>
     <string name="leaderboards_empty_friends_message">Friends show up once they play through Hydra.</string>
     <string name="leaderboards_find_friends">Find friends</string>
+    <string name="leaderboards_see_global">See global ranking</string>
+    <string name="leaderboards_go_to_library">Go to library</string>
+    <string name="leaderboards_empty_all_library_message">Nobody has scored on this metric so far. Open your library and start playing to be the first.</string>
+    <string name="leaderboards_empty_all_game_message">Nobody has scored on this ranking so far. Open the game page and play to be the first.</string>
+    <string name="leaderboards_empty_game_friends_title">No friends in this ranking</string>
+    <string name="leaderboards_empty_game_friends_message">When a friend plays this game, they show up here so you can compare your ranks.</string>
     <string name="leaderboards_signed_out_hint">Sign in to see your position, your games and your friends\' ranking.</string>
     <string name="leaderboards_you">You</string>
     <string name="leaderboards_games_search">Search your rankings</string>

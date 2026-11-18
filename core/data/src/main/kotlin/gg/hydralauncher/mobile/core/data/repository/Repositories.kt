@@ -23,9 +23,12 @@ import gg.hydralauncher.mobile.core.model.CloudBackupResult
 import gg.hydralauncher.mobile.core.model.CloudGame
 import gg.hydralauncher.mobile.core.model.CloudGift
 import gg.hydralauncher.mobile.core.model.CloudSnapshot
+import gg.hydralauncher.mobile.core.model.CloudSnapshotFile
 import gg.hydralauncher.mobile.core.model.CollectionResult
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.ConversationPaging
+import gg.hydralauncher.mobile.core.model.DisplayPreferences
+import gg.hydralauncher.mobile.core.model.EmulatorSave
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendPage
 import gg.hydralauncher.mobile.core.model.FriendRequest
@@ -180,6 +183,8 @@ interface LibraryRepository {
     /** Games stay in the library; they just leave the collection. */
     suspend fun deleteCollection(collectionId: String): Boolean
     suspend fun setCollections(gameId: String, collectionIds: Set<String>): Boolean
+
+    suspend fun setCollectionOrder(collectionId: String, gameIds: List<String>): Boolean
     suspend fun setPinned(gameId: String, pinned: Boolean): Boolean
     suspend fun setHiddenFromOthers(gameId: String, hidden: Boolean): Boolean
     suspend fun moveToHiddenGames(gameId: String): Boolean
@@ -376,6 +381,14 @@ interface CloudRepository {
 
     suspend fun backups(gameId: String): List<CloudBackup>
 
+    suspend fun snapshotFiles(snapshotId: String): List<CloudSnapshotFile>
+
+    suspend fun emulatorSaves(gameId: String): List<EmulatorSave>
+
+    suspend fun renameEmulatorSave(saveId: String, label: String): Boolean
+
+    suspend fun deleteEmulatorSave(saveId: String): Boolean
+
     suspend fun renameBackup(backupId: String, label: String): Boolean
 
     suspend fun setBackupPinned(backupId: String, pinned: Boolean): CloudBackupResult
@@ -473,9 +486,19 @@ interface NotificationsRepository {
     }
 }
 
+interface DisplayPreferencesRepository {
+    val preferences: StateFlow<DisplayPreferences>
+    fun setLibrarySort(sort: String)
+    fun setLibraryView(view: String)
+    fun setShowSensitiveScreenshots(show: Boolean)
+    fun setShowHiddenAchievementDescriptions(show: Boolean)
+    fun setHideCommunityScreenshots(hide: Boolean)
+}
+
 interface SearchHistoryRepository {
     val recentSearches: Flow<List<String>>
     suspend fun add(query: String)
+    suspend fun remove(query: String)
     suspend fun clear()
 }
 

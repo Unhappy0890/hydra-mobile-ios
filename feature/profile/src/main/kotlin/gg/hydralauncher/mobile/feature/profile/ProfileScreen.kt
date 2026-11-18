@@ -121,6 +121,7 @@ import gg.hydralauncher.mobile.core.model.ProfileLibraryPlatform
 import gg.hydralauncher.mobile.core.model.ProfileLibrarySort
 import gg.hydralauncher.mobile.core.model.ProfileStats
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
+import gg.hydralauncher.mobile.core.model.RecentGame
 import gg.hydralauncher.mobile.core.model.Relation
 import gg.hydralauncher.mobile.core.model.ReportReason
 import gg.hydralauncher.mobile.core.model.Screenshot
@@ -145,6 +146,7 @@ import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.avatarColor
 import gg.hydralauncher.mobile.core.ui.avatarImageUrl
 import gg.hydralauncher.mobile.core.ui.formatCompact
+import gg.hydralauncher.mobile.core.ui.formatPlaytime
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
 import gg.hydralauncher.mobile.core.ui.rememberReviewActions
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
@@ -800,6 +802,9 @@ private fun ProfileBody(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
                 )
             }
+            if (profile.recentGames.isNotEmpty()) {
+                item(key = "recent-games") { RecentGamesStrip(profile.recentGames, onGameClick = actions.onGameClick) }
+            }
             if (profile.showsFriendsStrip) {
                 item(key = "friends") {
                     FriendsStrip(
@@ -1303,6 +1308,60 @@ private fun FriendsStrip(
                     FriendTile(friend, onClick = { onFriendClick(friend.user) })
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RecentGamesStrip(games: List<RecentGame>, onGameClick: (gameId: String) -> Unit) {
+    Column(Modifier.padding(top = 8.dp)) {
+        SectionHeader(title = stringResource(R.string.profile_recent_activity))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(games, key = { it.game.id }) { recent ->
+                RecentGameTile(recent, onClick = { onGameClick(recent.game.id) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentGameTile(recent: RecentGame, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .width(96.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        NetworkImage(
+            url = recent.game.coverUrl,
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(4.dp))
+                .border(1.dp, HydraColors.Border, RoundedCornerShape(4.dp)),
+        )
+        Text(
+            recent.game.title,
+            style = MaterialTheme.typography.labelMedium,
+            color = HydraColors.Muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(HydraIcons.Clock, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(12.dp))
+            Text(
+                if (recent.isPlayingNow) stringResource(R.string.profile_playing_now) else formatPlaytime(recent.playtimeMinutes),
+                style = MaterialTheme.typography.labelSmall,
+                color = HydraColors.Secondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

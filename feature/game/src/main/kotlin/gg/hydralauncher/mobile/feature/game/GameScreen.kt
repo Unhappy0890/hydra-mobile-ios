@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -105,6 +106,7 @@ import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
+import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ReviewActions
 import gg.hydralauncher.mobile.core.ui.ReviewCard
@@ -157,6 +159,7 @@ internal fun GameScreen(
     onRankingClick: (gameId: String, title: String, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
     onCloudSavesClick: (gameId: String, title: String) -> Unit,
     onRecompilationClick: (objectId: String, slug: String) -> Unit,
+    onNextSuggestion: (gameId: String) -> Unit = {},
     viewModel: GameViewModel = hiltViewModel(),
     rankingViewModel: GameRankingViewModel = hiltViewModel(),
     recompilationsViewModel: GameRecompilationsViewModel = hiltViewModel(),
@@ -195,86 +198,101 @@ internal fun GameScreen(
     }
 
     val reviewActions = rememberReviewActions(onVote = viewModel::voteReview, onDelete = viewModel::deleteReview)
-    GameContent(
-        uiState = uiState,
-        accent = accent,
-        reviewActions = reviewActions,
-        screenshots = screenshots,
-        onScreenshotClick = onScreenshotClick,
-        onScreenshotsClick = { title, mine -> onScreenshotsClick(viewModel.gameId, title, mine) },
-        recompilationsSection = if (recompilations.isNotEmpty()) {
-            { GameRecompilationsSection(recompilations, onClick = { onRecompilationClick(it.objectId, it.slug) }) }
-        } else {
-            null
-        },
-        cloudSection = if (cloudActive) {
-            { title -> GameCloudEntry(onClick = { onCloudSavesClick(viewModel.gameId, title) }) }
-        } else {
-            null
-        },
-        rankingSection = if (ranking.visible) {
-            { title ->
-                GameRankingSection(
-                    state = ranking,
-                    onPeriod = rankingViewModel::setPeriod,
-                    onScope = rankingViewModel::setScope,
-                    onRetry = rankingViewModel::retry,
-                    onProfileClick = { onProfileClick(it.toSummary()) },
-                    onViewFull = { onRankingClick(rankingViewModel.gameId, title, ranking.period, ranking.scope) },
-                )
-            }
-        } else {
-            null
-        },
-        onBack = onBack,
-        onRetry = {
-            viewModel.retry()
-            recompilationsViewModel.retry()
-        },
-        onGameClick = onGameClick,
-        onAddToLibrary = {
-            if (!account.signedIn) {
-                promptSignIn(signInToAdd)
-            } else if (viewModel.isOffline) {
-                showSnackbar(offlineMessage)
+    val nextSuggestion by viewModel.nextSuggestion.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize()) {
+        GameContent(
+            uiState = uiState,
+            accent = accent,
+            reviewActions = reviewActions,
+            screenshots = screenshots,
+            onScreenshotClick = onScreenshotClick,
+            onScreenshotsClick = { title, mine -> onScreenshotsClick(viewModel.gameId, title, mine) },
+            recompilationsSection = if (recompilations.isNotEmpty()) {
+                { GameRecompilationsSection(recompilations, onClick = { onRecompilationClick(it.objectId, it.slug) }) }
             } else {
-                viewModel.addToLibrary()
-                showSnackbar(addedMessage) { viewModel.removeFromLibrary() }
-            }
-        },
-        onRemoveFromLibrary = {
-            if (viewModel.isOffline) {
-                showSnackbar(offlineMessage)
+                null
+            },
+            cloudSection = if (cloudActive) {
+                { title -> GameCloudEntry(onClick = { onCloudSavesClick(viewModel.gameId, title) }) }
             } else {
-                viewModel.removeFromLibrary()
-                showSnackbar(removedMessage) { viewModel.addToLibrary() }
-            }
-        },
-        onToggleFavorite = { if (viewModel.isOffline) showSnackbar(offlineMessage) else viewModel.toggleFavorite() },
-        // Favoriting a game that isn't in the library adds it first, so the heart always works.
-        onAddAsFavorite = {
-            if (!account.signedIn) {
-                promptSignIn(signInToFavorite)
-            } else if (viewModel.isOffline) {
-                showSnackbar(offlineMessage)
+                null
+            },
+            rankingSection = if (ranking.visible) {
+                { title ->
+                    GameRankingSection(
+                        state = ranking,
+                        onPeriod = rankingViewModel::setPeriod,
+                        onScope = rankingViewModel::setScope,
+                        onRetry = rankingViewModel::retry,
+                        onProfileClick = { onProfileClick(it.toSummary()) },
+                        onViewFull = { onRankingClick(rankingViewModel.gameId, title, ranking.period, ranking.scope) },
+                    )
+                }
             } else {
-                viewModel.addToLibrary(favorite = true)
-                showSnackbar(addedMessage) { viewModel.removeFromLibrary() }
-            }
-        },
-        onProfileClick = onProfileClick,
-        onSeeAllAchievements = { onAchievementsClick(viewModel.gameId) },
-        onSeeAllReviews = { onReviewsClick(viewModel.gameId) },
-        onReviewClick = { reviewId -> onReviewClick(viewModel.gameId, reviewId) },
-        onRate = { score -> if (account.signedIn) viewModel.openReview(score) else promptSignIn(signInToReview) },
-        onReviewScoreChange = viewModel::setReviewScore,
-        onReviewTextChange = viewModel::setReviewText,
-        onSubmitReview = {
-            viewModel.submitReview()
-            showSnackbar(submittedMessage)
-        },
-        onDismissReview = viewModel::dismissReview,
-    )
+                null
+            },
+            onBack = onBack,
+            onRetry = {
+                viewModel.retry()
+                recompilationsViewModel.retry()
+            },
+            onGameClick = onGameClick,
+            onAddToLibrary = {
+                if (!account.signedIn) {
+                    promptSignIn(signInToAdd)
+                } else if (viewModel.isOffline) {
+                    showSnackbar(offlineMessage)
+                } else {
+                    viewModel.addToLibrary()
+                    showSnackbar(addedMessage) { viewModel.removeFromLibrary() }
+                }
+            },
+            onRemoveFromLibrary = {
+                if (viewModel.isOffline) {
+                    showSnackbar(offlineMessage)
+                } else {
+                    viewModel.removeFromLibrary()
+                    showSnackbar(removedMessage) { viewModel.addToLibrary() }
+                }
+            },
+            onToggleFavorite = { if (viewModel.isOffline) showSnackbar(offlineMessage) else viewModel.toggleFavorite() },
+            // Favoriting a game that isn't in the library adds it first, so the heart always works.
+            onAddAsFavorite = {
+                if (!account.signedIn) {
+                    promptSignIn(signInToFavorite)
+                } else if (viewModel.isOffline) {
+                    showSnackbar(offlineMessage)
+                } else {
+                    viewModel.addToLibrary(favorite = true)
+                    showSnackbar(addedMessage) { viewModel.removeFromLibrary() }
+                }
+            },
+            onProfileClick = onProfileClick,
+            onSeeAllAchievements = { onAchievementsClick(viewModel.gameId) },
+            onSeeAllReviews = { onReviewsClick(viewModel.gameId) },
+            onReviewClick = { reviewId -> onReviewClick(viewModel.gameId, reviewId) },
+            onRate = { score -> if (account.signedIn) viewModel.openReview(score) else promptSignIn(signInToReview) },
+            onReviewScoreChange = viewModel::setReviewScore,
+            onReviewTextChange = viewModel::setReviewText,
+            onSubmitReview = {
+                viewModel.submitReview()
+                showSnackbar(submittedMessage)
+            },
+            onDismissReview = viewModel::dismissReview,
+        )
+        if (viewModel.fromSurprise) {
+            HydraButton(
+                text = stringResource(R.string.game_next_suggestion),
+                onClick = { nextSuggestion?.let(onNextSuggestion) },
+                enabled = nextSuggestion != null,
+                style = HydraButtonStyle.Outline,
+                leadingIcon = HydraIcons.Shuffle,
+                height = 44.dp,
+                containerColor = HydraColors.Background,
+                modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
+            )
+        }
+    }
 }
 
 @Composable
@@ -931,6 +949,7 @@ private fun AchievementsSection(
             )
         }
         val unlocked = achievements.count { it.isUnlocked }
+        val showHidden = LocalDisplayPreferences.current.showHiddenAchievementDescriptions
         Row(
             modifier = Modifier.padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -955,7 +974,7 @@ private fun AchievementsSection(
         }
         // Latest unlocks first when owned; spoilers stay on the full page.
         achievements
-            .filterNot { it.hidden && !it.isUnlocked }
+            .filterNot { it.hidden && !it.isUnlocked && !showHidden }
             .let { visible -> if (inLibrary) visible.sortedByDescending { it.unlockedAt ?: Long.MIN_VALUE } else visible }
             .take(PREVIEW_ACHIEVEMENTS)
             .forEach { AchievementRow(it, locked = inLibrary && !it.isUnlocked) }

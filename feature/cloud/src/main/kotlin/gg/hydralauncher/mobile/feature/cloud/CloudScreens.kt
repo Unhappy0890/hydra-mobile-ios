@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +77,9 @@ import gg.hydralauncher.mobile.core.model.CloudBackup
 import gg.hydralauncher.mobile.core.model.CloudGame
 import gg.hydralauncher.mobile.core.model.CloudGift
 import gg.hydralauncher.mobile.core.model.CloudSnapshot
+import gg.hydralauncher.mobile.core.model.CloudSnapshotFile
+import gg.hydralauncher.mobile.core.model.EmulatorSave
+import gg.hydralauncher.mobile.core.model.SnapshotVariant
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.LocalAppCoroutineScope
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
@@ -315,6 +319,10 @@ internal fun GameCloudScreen(
     var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
     val loadedBackups = (state.backups as? CloudLoad.Ready)?.value.orEmpty()
+    var saveOptionsId by rememberSaveable { mutableStateOf<String?>(null) }
+    var saveRenamingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var saveDeletingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val loadedSaves = (state.emulatorSaves as? CloudLoad.Ready)?.value.orEmpty()
 
     Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
         BackTopBar(state.title, stringResource(R.string.cloud_hydra_cloud), onBack)
@@ -331,7 +339,12 @@ internal fun GameCloudScreen(
                 when (val snapshot = state.snapshot) {
                     CloudLoad.Loading -> Box(Modifier.fillMaxWidth().height(120.dp).clip(CardShape).background(HydraColors.SurfaceLow))
                     CloudLoad.Failed -> LoadFailed(viewModel::refresh)
-                    is CloudLoad.Ready -> SnapshotCard(snapshot.value, busy = state.busy, onDelete = { confirmDeleteSnapshot = true })
+                    is CloudLoad.Ready -> SnapshotCard(
+                        snapshot = snapshot.value,
+                        busy = state.busy,
+                        onDelete = { confirmDeleteSnapshot = true },
+                        onViewFiles = { snapshot.value?.let { viewModel.showFiles(it.id) } },
+                    )
                 }
             }
             item(key = "note") { PcNote(Modifier.padding(vertical = 8.dp)) }
@@ -356,6 +369,24 @@ internal fun GameCloudScreen(
                     }
                 }
             }
+            val saves = state.emulatorSaves
+            if (!(saves is CloudLoad.Ready && saves.value.isEmpty())) {
+                item(key = "emulator-title") {
+                    Column(Modifier.padding(top = 12.dp)) {
+                        SectionTitle(stringResource(R.string.cloud_emulator_saves_section), (saves as? CloudLoad.Ready)?.value?.size?.toString())
+                        Text(stringResource(R.string.cloud_emulator_saves_description), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+                    }
+                }
+                when (saves) {
+                    CloudLoad.Loading -> item(key = "emulator-loading") {
+                        Box(Modifier.fillMaxWidth().height(96.dp).clip(CardShape).background(HydraColors.SurfaceLow))
+                    }
+                    CloudLoad.Failed -> item(key = "emulator-failed") { LoadFailed(viewModel::refresh) }
+                    is CloudLoad.Ready -> items(saves.value, key = { "emulator-${it.id}" }) { save ->
+                        EmulatorSaveCard(save, enabled = !state.busy, onOptions = { saveOptionsId = save.id })
+                    }
+                }
+            }
         }
     }
 
@@ -369,6 +400,56 @@ internal fun GameCloudScreen(
                 viewModel.deleteSnapshot()
             },
             onDismiss = { confirmDeleteSnapshot = false },
+        )
+    }
+    state.files?.let { files ->
+        SnapshotFilesSheet(files, onRetry = { (state.snapshot as? CloudLoad.Ready)?.value?.let { viewModel.showFiles(it.id) } }, onDismiss = viewModel::hideFiles)
+    }
+    loadedSaves.find { it.id == saveOptionsId }?.let { save ->
+        HydraBottomSheet(onDismissRequest = { saveOptionsId = null }) {
+            Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
+                SheetActionItem(
+                    icon = HydraIcons.Pencil,
+                    label = stringResource(R.string.cloud_emulator_save_rename),
+                    onClick = {
+                        saveOptionsId = null
+                        saveRenamingId = save.id
+                    },
+                )
+                SheetActionItem(
+                    icon = HydraIcons.Trash,
+                    label = stringResource(R.string.cloud_delete),
+                    destructive = true,
+                    onClick = {
+                        saveOptionsId = null
+                        saveDeletingId = save.id
+                    },
+                )
+            }
+        }
+    }
+    loadedSaves.find { it.id == saveRenamingId }?.let { save ->
+        RenameSheet(
+            initial = save.label ?: save.fileName.orEmpty(),
+            onDismiss = { saveRenamingId = null },
+            onSave = { label ->
+                saveRenamingId = null
+                viewModel.renameEmulatorSave(save, label)
+            },
+            title = stringResource(R.string.cloud_emulator_save_rename),
+            message = stringResource(R.string.cloud_emulator_save_rename_message),
+        )
+    }
+    loadedSaves.find { it.id == saveDeletingId }?.let { save ->
+        CloudConfirmDialog(
+            title = stringResource(R.string.cloud_emulator_save_delete_title),
+            text = stringResource(R.string.cloud_emulator_save_delete_message, save.name),
+            confirm = stringResource(R.string.cloud_delete),
+            onConfirm = {
+                saveDeletingId = null
+                viewModel.deleteEmulatorSave(save)
+            },
+            onDismiss = { saveDeletingId = null },
         )
     }
     loadedBackups.find { it.id == optionsForId }?.let { backup ->
@@ -429,7 +510,7 @@ internal fun GameCloudScreen(
 }
 
 @Composable
-private fun SnapshotCard(snapshot: CloudSnapshot?, busy: Boolean, onDelete: () -> Unit) {
+private fun SnapshotCard(snapshot: CloudSnapshot?, busy: Boolean, onDelete: () -> Unit, onViewFiles: () -> Unit) {
     HydraCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
         if (snapshot == null) {
             Text(stringResource(R.string.cloud_no_snapshot_title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
@@ -447,15 +528,113 @@ private fun SnapshotCard(snapshot: CloudSnapshot?, busy: Boolean, onDelete: () -
             MetaLine(HydraIcons.Folder, pluralStringResource(R.plurals.cloud_files, snapshot.fileCount, snapshot.fileCount) + " · " + bytes(snapshot.sizeBytes))
         }
         HydraButton(
+            text = stringResource(R.string.cloud_view_files),
+            onClick = onViewFiles,
+            style = HydraButtonStyle.Outline,
+            leadingIcon = HydraIcons.Folder,
+            height = 44.dp,
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+        )
+        HydraButton(
             text = stringResource(R.string.cloud_delete_snapshot),
             onClick = onDelete,
             style = HydraButtonStyle.Danger,
             leadingIcon = HydraIcons.Trash,
             enabled = !busy,
             height = 44.dp,
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         )
     }
+}
+
+@Composable
+private fun EmulatorSaveCard(save: EmulatorSave, enabled: Boolean, onOptions: () -> Unit) {
+    HydraCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        save.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    save.sizeBytes?.let { Text(bytes(it), style = MaterialTheme.typography.labelSmall, color = HydraColors.Secondary) }
+                }
+                save.fileName?.takeIf { it != save.name }?.let { MetaLine(HydraIcons.Folder, it) }
+                save.hostname?.let { MetaLine(HydraIcons.Monitor, it) }
+                save.modifiedAt?.let { MetaLine(HydraIcons.Clock, dateTime(it)) }
+            }
+            HydraIconButton(
+                icon = HydraIcons.MoreVertical,
+                contentDescription = stringResource(R.string.cloud_emulator_save_options),
+                onClick = onOptions,
+                style = HydraIconButtonStyle.Plain,
+                size = 44.dp,
+                enabled = enabled,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SnapshotFilesSheet(files: CloudLoad<List<CloudSnapshotFile>>, onRetry: () -> Unit, onDismiss: () -> Unit) {
+    HydraBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+            Text(
+                stringResource(R.string.cloud_snapshot_files_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            when (files) {
+                CloudLoad.Loading -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                }
+                CloudLoad.Failed -> LoadFailed(onRetry, stringResource(R.string.cloud_snapshot_files_failed))
+                is CloudLoad.Ready -> {
+                    val roots = files.value.groupBy { it.variant to it.rawPath }
+                    Text(
+                        pluralStringResource(R.plurals.cloud_files, files.value.size, files.value.size) + " · " + bytes(files.value.sumOf { it.sizeBytes }),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HydraColors.Secondary,
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
+                    )
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+                        roots.forEach { (root, rootFiles) ->
+                            item(key = "root-${root.first}-${root.second}") {
+                                Text(
+                                    variantLabel(root.first) + " · " + root.second,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = HydraColors.Muted,
+                                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp),
+                                )
+                            }
+                            items(rootFiles.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.relativePath }), key = { "file-${root.first}-${root.second}-${it.relativePath}" }) { file ->
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp)) {
+                                    Text(file.relativePath, style = MaterialTheme.typography.bodyMedium, color = HydraColors.Body)
+                                    Text(
+                                        listOfNotNull(bytes(file.sizeBytes), file.modifiedAt?.let { dateTime(it) }).joinToString(" · "),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = HydraColors.Secondary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun variantLabel(variant: SnapshotVariant): String = when (variant) {
+    SnapshotVariant.Default -> stringResource(R.string.cloud_variant_default)
+    is SnapshotVariant.SteamAccount -> stringResource(R.string.cloud_variant_steam, variant.lastDigits)
+    is SnapshotVariant.Profile -> stringResource(R.string.cloud_variant_profile, variant.lastDigits)
 }
 
 @Composable
@@ -493,7 +672,13 @@ private fun BackupCard(backup: CloudBackup, enabled: Boolean, onOptions: () -> U
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RenameSheet(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+private fun RenameSheet(
+    initial: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+    title: String = stringResource(R.string.cloud_rename_title),
+    message: String = stringResource(R.string.cloud_rename_message),
+) {
     var name by rememberSaveable { mutableStateOf(initial) }
     val shape = RoundedCornerShape(8.dp)
     HydraBottomSheet(onDismissRequest = onDismiss) {
@@ -502,8 +687,8 @@ private fun RenameSheet(initial: String, onDismiss: () -> Unit, onSave: (String)
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.cloud_rename_title), style = MaterialTheme.typography.titleLarge)
-                Text(stringResource(R.string.cloud_rename_message), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+                Text(title, style = MaterialTheme.typography.titleLarge)
+                Text(message, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
             }
             val placeholder = stringResource(R.string.cloud_rename_placeholder)
             BasicTextField(
@@ -562,6 +747,8 @@ private val GameCloudEvent.message: Int
         GameCloudEvent.BackupPinned -> R.string.cloud_backup_pinned
         GameCloudEvent.BackupUnpinned -> R.string.cloud_backup_unpinned
         GameCloudEvent.BackupDeleted -> R.string.cloud_backup_deleted
+        GameCloudEvent.EmulatorSaveRenamed -> R.string.cloud_emulator_save_renamed
+        GameCloudEvent.EmulatorSaveDeleted -> R.string.cloud_emulator_save_deleted
         GameCloudEvent.PinLimitReached -> R.string.cloud_pin_limit
         GameCloudEvent.PinnedCannotBeDeleted -> R.string.cloud_pinned_undeletable
         GameCloudEvent.ActionFailed -> R.string.cloud_action_failed

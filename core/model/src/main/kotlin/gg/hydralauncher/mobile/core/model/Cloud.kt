@@ -48,3 +48,27 @@ data class CloudGift(
     val buyer: UserSummary?,
     val pendingAcceptance: Boolean,
 )
+
+data class EmulatorSave(
+    val id: String,
+    val name: String,
+    val fileName: String?,
+    val sizeBytes: Long?,
+    val hostname: String?,
+    val modifiedAt: Long?,
+    val label: String?,
+)
+
+sealed interface SnapshotVariant {
+    data object Default : SnapshotVariant
+    data class SteamAccount(val lastDigits: String) : SnapshotVariant
+    data class Profile(val lastDigits: String) : SnapshotVariant
+}
+
+data class CloudSnapshotFile(
+    val variant: SnapshotVariant,
+    val rawPath: String,
+    val relativePath: String,
+    val sizeBytes: Long,
+    val modifiedAt: Long?,
+)

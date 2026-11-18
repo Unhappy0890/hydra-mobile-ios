@@ -11,6 +11,9 @@ import gg.hydralauncher.mobile.core.model.CloudBackupResult
 import gg.hydralauncher.mobile.core.model.CloudGame
 import gg.hydralauncher.mobile.core.model.CloudGift
 import gg.hydralauncher.mobile.core.model.CloudSnapshot
+import gg.hydralauncher.mobile.core.model.CloudSnapshotFile
+import gg.hydralauncher.mobile.core.model.EmulatorSave
+import gg.hydralauncher.mobile.core.model.LibraryGame.Companion.CLASSICS_SHOP
 import gg.hydralauncher.mobile.feature.cloud.navigation.CloudGiftRoute
 import gg.hydralauncher.mobile.feature.cloud.navigation.GameCloudRoute
 import javax.inject.Inject
@@ -83,6 +86,8 @@ data class GameCloudUiState(
     val showsBackups: Boolean,
     val snapshot: CloudLoad<CloudSnapshot?> = CloudLoad.Loading,
     val backups: CloudLoad<List<CloudBackup>> = CloudLoad.Loading,
+    val emulatorSaves: CloudLoad<List<EmulatorSave>> = CloudLoad.Ready(emptyList()),
+    val files: CloudLoad<List<CloudSnapshotFile>>? = null,
     val busy: Boolean = false,
 )
 
@@ -93,6 +98,8 @@ enum class GameCloudEvent {
     BackupPinned,
     BackupUnpinned,
     BackupDeleted,
+    EmulatorSaveRenamed,
+    EmulatorSaveDeleted,
     PinLimitReached,
     PinnedCannotBeDeleted,
     ActionFailed,
@@ -107,6 +114,7 @@ class GameCloudViewModel @Inject constructor(
     private val route = savedStateHandle.toRoute<GameCloudRoute>()
     private val showsBackups = route.recompilationSlug == null &&
         route.gameId.substringBefore(':') in CloudRepository.BACKUP_SHOPS
+    private val showsEmulatorSaves = route.recompilationSlug == null && route.gameId.substringBefore(':') == CLASSICS_SHOP
 
     private val state = MutableStateFlow(
         GameCloudUiState(title = route.title, active = repository.cloudActive.value, showsBackups = showsBackups),
@@ -130,10 +138,17 @@ class GameCloudViewModel @Inject constructor(
     fun refresh() {
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
-            state.update { it.copy(snapshot = CloudLoad.Loading, backups = if (showsBackups) CloudLoad.Loading else CloudLoad.Ready(emptyList())) }
+            state.update {
+                it.copy(
+                    snapshot = CloudLoad.Loading,
+                    backups = if (showsBackups) CloudLoad.Loading else CloudLoad.Ready(emptyList()),
+                    emulatorSaves = if (showsEmulatorSaves) CloudLoad.Loading else CloudLoad.Ready(emptyList()),
+                )
+            }
             val snapshot = async { cloudLoad { repository.snapshot(route.gameId, route.recompilationSlug) } }
             val backups = async { if (showsBackups) cloudLoad { repository.backups(route.gameId) } else CloudLoad.Ready(emptyList()) }
-            state.update { it.copy(snapshot = snapshot.await(), backups = backups.await()) }
+            val emulatorSaves = async { if (showsEmulatorSaves) cloudLoad { repository.emulatorSaves(route.gameId) } else CloudLoad.Ready(emptyList()) }
+            state.update { it.copy(snapshot = snapshot.await(), backups = backups.await(), emulatorSaves = emulatorSaves.await()) }
         }
     }
 
@@ -178,6 +193,45 @@ class GameCloudViewModel @Inject constructor(
             CloudBackupResult.PinnedCannotBeDeleted -> GameCloudEvent.PinnedCannotBeDeleted
             CloudBackupResult.PinLimitReached, CloudBackupResult.Failed -> GameCloudEvent.ActionFailed
         }
+    }
+
+    private var filesJob: Job? = null
+
+    fun showFiles(snapshotId: String) {
+        filesJob?.cancel()
+        filesJob = viewModelScope.launch {
+            state.update { it.copy(files = CloudLoad.Loading) }
+            val files = cloudLoad { repository.snapshotFiles(snapshotId) }
+            state.update { it.copy(files = files) }
+        }
+    }
+
+    fun hideFiles() {
+        filesJob?.cancel()
+        state.update { it.copy(files = null) }
+    }
+
+    fun renameEmulatorSave(save: EmulatorSave, label: String) = act {
+        if (repository.renameEmulatorSave(save.id, label)) {
+            updateEmulatorSaves { list -> list.map { if (it.id == save.id) it.copy(name = label.trim(), label = label.trim()) else it } }
+            GameCloudEvent.EmulatorSaveRenamed
+        } else {
+            GameCloudEvent.ActionFailed
+        }
+    }
+
+    fun deleteEmulatorSave(save: EmulatorSave) = act {
+        if (repository.deleteEmulatorSave(save.id)) {
+            updateEmulatorSaves { list -> list.filterNot { it.id == save.id } }
+            GameCloudEvent.EmulatorSaveDeleted
+        } else {
+            GameCloudEvent.ActionFailed
+        }
+    }
+
+    private fun updateEmulatorSaves(transform: (List<EmulatorSave>) -> List<EmulatorSave>) = state.update { current ->
+        val saves = current.emulatorSaves
+        if (saves is CloudLoad.Ready) current.copy(emulatorSaves = CloudLoad.Ready(transform(saves.value))) else current
     }
 
     private fun updateBackups(transform: (List<CloudBackup>) -> List<CloudBackup>) = state.update { current ->

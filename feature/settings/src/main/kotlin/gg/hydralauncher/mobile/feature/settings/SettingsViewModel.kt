@@ -3,11 +3,14 @@ package gg.hydralauncher.mobile.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.data.repository.OnboardingRepository
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
+import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.data.repository.SettingsRepository
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
+import gg.hydralauncher.mobile.core.model.DisplayPreferences
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.UserSettings
 import gg.hydralauncher.mobile.core.model.UserSummary
@@ -27,6 +30,8 @@ sealed interface SettingsUiState {
         val me: UserSummary,
         val settings: UserSettings,
         val signedIn: Boolean,
+        val display: DisplayPreferences = DisplayPreferences(),
+        val screenshotsEnabled: Boolean = false,
     ) : SettingsUiState
 }
 
@@ -35,15 +40,19 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val sessionRepository: SessionRepository,
     private val onboardingRepository: OnboardingRepository,
+    private val displayPreferences: DisplayPreferencesRepository,
     profileRepository: ProfileRepository,
+    screenshotsRepository: ScreenshotsRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<SettingsUiState> = combine(
         profileRepository.me,
         settingsRepository.settings,
         sessionRepository.signedIn,
-    ) { me, settings, signedIn ->
-        SettingsUiState.Success(me = me.user, settings = settings, signedIn = signedIn)
+        displayPreferences.preferences,
+        screenshotsRepository.features,
+    ) { me, settings, signedIn, display, screenshots ->
+        SettingsUiState.Success(me = me.user, settings = settings, signedIn = signedIn, display = display, screenshotsEnabled = screenshots.enabled)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState.Loading)
 
     private val saveResults = MutableSharedFlow<Boolean>(extraBufferCapacity = 4)
@@ -60,6 +69,12 @@ class SettingsViewModel @Inject constructor(
     fun setScreenshotCommentsPolicy(policy: CommentsPolicy) = save { settingsRepository.setScreenshotCommentsPolicy(policy) }
 
     fun setAllowCloudGifts(allow: Boolean) = save { settingsRepository.setAllowCloudGifts(allow) }
+
+    fun setShowSensitiveScreenshots(show: Boolean) = displayPreferences.setShowSensitiveScreenshots(show)
+
+    fun setShowHiddenAchievementDescriptions(show: Boolean) = displayPreferences.setShowHiddenAchievementDescriptions(show)
+
+    fun setHideCommunityScreenshots(hide: Boolean) = displayPreferences.setHideCommunityScreenshots(hide)
 
     private fun save(change: suspend () -> Boolean) {
         viewModelScope.launch { saveResults.emit(change()) }

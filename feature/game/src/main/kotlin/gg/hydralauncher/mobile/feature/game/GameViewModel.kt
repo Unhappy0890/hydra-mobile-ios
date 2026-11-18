@@ -64,7 +64,12 @@ class GameViewModel @Inject constructor(
 
     val cloudActive: StateFlow<Boolean> = cloudRepository.cloudActive
 
-    val gameId = savedStateHandle.toRoute<GameRoute>().gameId
+    private val route = savedStateHandle.toRoute<GameRoute>()
+    val gameId = route.gameId
+    val fromSurprise = route.fromSurprise
+
+    private val prefetchedSuggestion = MutableStateFlow<String?>(null)
+    val nextSuggestion: StateFlow<String?> = prefetchedSuggestion.asStateFlow()
     private val composer = ReviewComposer()
     private val detailsRetry = MutableStateFlow(0)
 
@@ -84,6 +89,7 @@ class GameViewModel @Inject constructor(
     private val previewReloads = MutableStateFlow(0)
 
     init {
+        if (fromSurprise) viewModelScope.launch { prefetchedSuggestion.value = catalogueRepository.surpriseGameId() }
         viewModelScope.launch {
             combine(screenshotsRepository.features, previewReloads) { features, _ -> features }.collectLatest { features ->
                 _screenshots.value = if (features.enabled) loadScreenshotPreview(features.comments) else null

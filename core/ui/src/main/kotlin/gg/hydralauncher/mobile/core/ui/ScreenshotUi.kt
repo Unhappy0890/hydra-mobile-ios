@@ -57,7 +57,8 @@ fun rememberScreenshotReveal(screenshot: Screenshot): ScreenshotReveal {
     var spoilerShown by rememberSaveable(screenshot.id) { mutableStateOf(false) }
     var sensitiveShown by rememberSaveable(screenshot.id) { mutableStateOf(false) }
     var askingSensitive by rememberSaveable(screenshot.id) { mutableStateOf(false) }
-    val sensitiveHidden = screenshot.isSensitive && !screenshot.isMine && !sensitiveShown
+    val sensitiveHidden = screenshot.isSensitive && !screenshot.isMine && !sensitiveShown &&
+        !LocalDisplayPreferences.current.showSensitiveScreenshots
     val spoilerHidden = screenshot.isSpoiler && !spoilerShown
     if (askingSensitive) {
         SensitiveScreenshotDialog(

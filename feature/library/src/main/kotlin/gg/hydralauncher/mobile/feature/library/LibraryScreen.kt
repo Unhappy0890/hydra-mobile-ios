@@ -86,6 +86,7 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraTheme
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.LibraryGame
+import gg.hydralauncher.mobile.core.model.LibrarySort
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LibraryGameCard
@@ -103,6 +104,7 @@ private sealed interface LibrarySheet {
     data class GameCollection(val gameId: String) : LibrarySheet
     data object SortFilter : LibrarySheet
     data class CollectionOptions(val collectionId: String) : LibrarySheet
+    data class ReorderCollection(val collectionId: String) : LibrarySheet
 }
 
 /** Dialogs the Library tab can show; one at a time, over any sheet or Properties. */
@@ -115,6 +117,7 @@ private sealed interface LibraryDialog {
     data class ResetAchievements(val gameId: String) : LibraryDialog
     data class UpdatePlaytime(val gameId: String) : LibraryDialog
     data class ResetPlaytime(val gameId: String) : LibraryDialog
+    data class ResetCollectionOrder(val collectionId: String) : LibraryDialog
 }
 
 private data class PropertiesRequest(val gameId: String, val tab: PropertiesTab)
@@ -246,6 +249,9 @@ internal fun LibraryScreen(
             onReset = viewModel::resetSortAndFilters,
             onHiddenGames = onHiddenGamesClick,
             onDismiss = { sheet = null },
+            onReorder = {
+                (uiState.collectionFilter as? CollectionFilter.Custom)?.let { sheet = LibrarySheet.ReorderCollection(it.id) }
+            },
         )
         is LibrarySheet.CollectionOptions -> {
             val collection = collectionFor(current.collectionId)
@@ -257,6 +263,28 @@ internal fun LibraryScreen(
                     gameCount = uiState.allGames.count { collection.id in it.collectionIds },
                     onRename = { dialog = LibraryDialog.RenameCollection(collection.id) },
                     onDelete = { dialog = LibraryDialog.DeleteCollection(collection.id) },
+                    onDismiss = { sheet = null },
+                    hasCustomOrder = uiState.allGames.any { collection.id in it.collectionPositions },
+                    onReorder = { sheet = LibrarySheet.ReorderCollection(collection.id) },
+                    onResetOrder = { dialog = LibraryDialog.ResetCollectionOrder(collection.id) },
+                )
+            }
+        }
+        is LibrarySheet.ReorderCollection -> {
+            val collection = collectionFor(current.collectionId)
+            if (collection == null) {
+                LaunchedEffect(current) { sheet = null }
+            } else {
+                val members = uiState.allGames
+                    .filter { collection.id in it.collectionIds }
+                    .sortedWith(comparatorFor(LibrarySort.Custom, CollectionFilter.Custom(collection.id, collection.name)))
+                CollectionOrderSheet(
+                    collectionName = collection.name,
+                    games = members,
+                    onSave = { ids ->
+                        sheet = null
+                        viewModel.saveCollectionOrder(collection.id, ids)
+                    },
                     onDismiss = { sheet = null },
                 )
             }
@@ -300,6 +328,17 @@ internal fun LibraryScreen(
                 onDismiss = dismissDialog,
             )
         }
+        is LibraryDialog.ResetCollectionOrder -> ConfirmDialog(
+            title = stringResource(R.string.library_reset_custom_order_title),
+            message = stringResource(R.string.library_reset_custom_order_message),
+            confirmLabel = stringResource(R.string.library_reset_custom_order_confirm),
+            icon = HydraIcons.Sync,
+            onConfirm = {
+                dialog = null
+                viewModel.resetCollectionOrder(current.collectionId)
+            },
+            onDismiss = dismissDialog,
+        )
         is LibraryDialog.RemoveGame -> gameFor(current.gameId)?.let { game ->
             ConfirmDialog(
                 title = stringResource(R.string.library_are_you_sure),

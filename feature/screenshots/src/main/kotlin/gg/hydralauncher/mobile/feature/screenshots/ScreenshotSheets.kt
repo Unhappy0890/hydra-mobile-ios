@@ -45,6 +45,7 @@ import gg.hydralauncher.mobile.core.model.ScreenshotEdit
 import gg.hydralauncher.mobile.core.model.ScreenshotReportReason
 
 private const val DESCRIPTION_MAX = 200
+private const val GAME_TITLE_MAX = 100
 private const val REPORT_DESCRIPTION_MAX = 255
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,6 +57,7 @@ internal fun ScreenshotSettingsSheet(
     onSave: (ScreenshotEdit) -> Unit,
 ) {
     var description by rememberSaveable { mutableStateOf(screenshot.description.orEmpty()) }
+    var gameTitle by rememberSaveable { mutableStateOf(screenshot.game.title.orEmpty()) }
     var visibility by rememberSaveable { mutableStateOf(screenshot.visibility ?: ProfileVisibility.Public) }
     var spoiler by rememberSaveable { mutableStateOf(screenshot.isSpoiler) }
     var comments by rememberSaveable { mutableStateOf(screenshot.commentsEnabled) }
@@ -64,6 +66,7 @@ internal fun ScreenshotSettingsSheet(
         visibility = visibility.takeIf { it != (screenshot.visibility ?: ProfileVisibility.Public) },
         isSpoiler = spoiler.takeIf { it != screenshot.isSpoiler },
         commentsEnabled = comments.takeIf { commentsFeature && it != screenshot.commentsEnabled },
+        customGameTitle = gameTitle.trim().takeIf { screenshot.game.isCustom && it != screenshot.game.title.orEmpty() },
     )
     val changed = edit != ScreenshotEdit()
     HydraBottomSheet(onDismissRequest = onDismiss) {
@@ -76,6 +79,23 @@ internal fun ScreenshotSettingsSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(stringResource(R.string.screenshots_settings), style = MaterialTheme.typography.titleLarge)
+            if (screenshot.game.isCustom) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(R.string.screenshots_game_title), style = MaterialTheme.typography.labelLarge, color = HydraColors.Secondary)
+                    SheetTextField(
+                        value = gameTitle,
+                        onValueChange = { gameTitle = it.replace("\n", " ").take(GAME_TITLE_MAX) },
+                        placeholder = stringResource(R.string.screenshots_custom_game),
+                        singleLine = true,
+                    )
+                    Text(
+                        stringResource(R.string.screenshots_counter, gameTitle.length, GAME_TITLE_MAX),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = HydraColors.Placeholder,
+                        modifier = Modifier.align(Alignment.End),
+                    )
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(R.string.screenshots_description), style = MaterialTheme.typography.labelLarge, color = HydraColors.Secondary)
                 SheetTextField(

@@ -222,6 +222,10 @@ class SearchViewModel @Inject constructor(
         loadMoreRequests.tryEmit(Unit)
     }
 
+    fun forgetRecentSearch(value: String) {
+        viewModelScope.launch { searchHistoryRepository.remove(value) }
+    }
+
     fun clearRecentSearches() {
         viewModelScope.launch { searchHistoryRepository.clear() }
     }

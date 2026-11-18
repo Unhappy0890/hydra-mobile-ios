@@ -12,6 +12,13 @@
     <string name="settings_section_account">Account</string>
     <string name="settings_profile_visibility">Profile visibility</string>
     <string name="settings_section_app">App</string>
+    <string name="settings_section_content">Content</string>
+    <string name="settings_hidden_achievements">Show hidden achievements before unlocking them</string>
+    <string name="settings_hidden_achievements_subtitle">Shows their names and descriptions without tapping each one</string>
+    <string name="settings_sensitive_screenshots">Disable NSFW alert in screenshots</string>
+    <string name="settings_sensitive_screenshots_subtitle">Screenshots marked as sensitive are shown without a blur</string>
+    <string name="settings_hide_community_screenshots">Hide community screenshots on game pages</string>
+    <string name="settings_hide_community_screenshots_subtitle">Only your own screenshots show up on game pages</string>
     <string name="settings_about">About Hydra</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_sign_in">Sign in</string>

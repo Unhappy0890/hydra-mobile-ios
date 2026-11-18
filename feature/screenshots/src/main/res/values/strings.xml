@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="screenshots_share">Share</string>
+    <string name="screenshots_game_title">Game title</string>
+    <string name="screenshots_custom_game">Custom Game</string>
+    <string name="screenshots_title_not_allowed">This title isn\'t allowed</string>
+    <string name="screenshots_community_hidden">Community screenshots are hidden</string>
+    <string name="screenshots_community_hidden_message">You have disabled community screenshots in settings.</string>
+    <string name="screenshots_community_show_anyway">Proceed anyway</string>
+    <string name="screenshots_save_to_device">Save to device</string>
+    <string name="screenshots_saved_to_device">Saved to Pictures/Hydra</string>
+    <string name="screenshots_export_failed">Couldn\'t get the image. Try again.</string>
     <string name="screenshots_title">Screenshots</string>
     <string name="screenshots_back">Back</string>
     <string name="screenshots_close">Close</string>

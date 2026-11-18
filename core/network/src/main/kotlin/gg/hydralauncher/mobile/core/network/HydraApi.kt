@@ -25,9 +25,12 @@ import gg.hydralauncher.mobile.core.network.model.CloudGiftDto
 import gg.hydralauncher.mobile.core.network.model.CloudSavesUsageDto
 import gg.hydralauncher.mobile.core.network.model.CloudSnapshotDto
 import gg.hydralauncher.mobile.core.network.model.CollectionDto
+import gg.hydralauncher.mobile.core.network.model.CollectionOrderRequestDto
 import gg.hydralauncher.mobile.core.network.model.CreateCollectionRequestDto
 import gg.hydralauncher.mobile.core.network.model.CreateReviewAnswerRequestDto
 import gg.hydralauncher.mobile.core.network.model.CreateReviewRequestDto
+import gg.hydralauncher.mobile.core.network.model.EmulationSaveDto
+import gg.hydralauncher.mobile.core.network.model.EmulationSaveLabelDto
 import gg.hydralauncher.mobile.core.network.model.EpicShopDetailsDto
 import gg.hydralauncher.mobile.core.network.model.FriendRequestDto
 import gg.hydralauncher.mobile.core.network.model.FriendStreaksDto
@@ -72,6 +75,7 @@ import gg.hydralauncher.mobile.core.network.model.SetArtworkRequestDto
 import gg.hydralauncher.mobile.core.network.model.SetCollectionsRequestDto
 import gg.hydralauncher.mobile.core.network.model.ShopAssetsDto
 import gg.hydralauncher.mobile.core.network.model.ShopDetailsDto
+import gg.hydralauncher.mobile.core.network.model.SnapshotManifestDto
 import gg.hydralauncher.mobile.core.network.model.SouvenirVisibilityRequestDto
 import gg.hydralauncher.mobile.core.network.model.SubscriptionUsageDto
 import gg.hydralauncher.mobile.core.network.model.UnlockedAchievementDto
@@ -519,6 +523,18 @@ interface HydraApi {
     @DELETE("profile/games/artifacts/{id}")
     suspend fun deleteGameArtifact(@Path("id") id: String)
 
+    @GET("profile/cloud-saves/snapshot-restore-manifest")
+    suspend fun snapshotManifest(@Query("snapshotId") snapshotId: String): SnapshotManifestDto
+
+    @GET("profile/emulation-saves")
+    suspend fun emulationSaves(@Query("shop") shop: String, @Query("objectId") objectId: String): List<EmulationSaveDto>
+
+    @PUT("profile/emulation-saves/{id}")
+    suspend fun renameEmulationSave(@Path("id") id: String, @Body request: EmulationSaveLabelDto)
+
+    @DELETE("profile/emulation-saves/{id}")
+    suspend fun deleteEmulationSave(@Path("id") id: String)
+
     @GET("cloud-gifts/{id}")
     suspend fun cloudGift(@Path("id") id: String): CloudGiftDto
 
@@ -623,6 +639,9 @@ interface HydraApi {
     /** Games stay in the library; only their membership goes. */
     @DELETE("profile/games/collections/{id}")
     suspend fun deleteCollection(@Path("id") id: String)
+
+    @PUT("profile/games/collections/{id}/order")
+    suspend fun setCollectionOrder(@Path("id") id: String, @Body request: CollectionOrderRequestDto)
 
     @PUT("profile/games/{shop}/{objectId}/pin")
     suspend fun pinGame(@Path("shop") shop: String, @Path("objectId") objectId: String)

@@ -40,7 +40,7 @@ internal fun List<LibraryGame>.filterAndSort(filters: LibraryFilters): List<Libr
         .filter { inConsoles(it, filters.consoles) }
         .filter { inCollection(it, filters.collection) }
         .filter { query == null || fuzzyMatches(it.game.title, query) }
-        .sortedWith(comparatorFor(filters.sort))
+        .sortedWith(comparatorFor(filters.sort, filters.collection))
         .toList()
 }
 
@@ -92,13 +92,18 @@ private val titleCollator: Collator = Collator.getInstance().apply { strength = 
 private val byTitle: Comparator<LibraryGame> = compareBy(titleCollator) { it.game.title }
 
 /** The desktop's sorts; every one but the title sorts falls back to A–Z on ties. */
-internal fun comparatorFor(sort: LibrarySort): Comparator<LibraryGame> = when (sort) {
+internal fun comparatorFor(sort: LibrarySort, collection: CollectionFilter = CollectionFilter.All): Comparator<LibraryGame> = when (sort) {
     LibrarySort.TitleAsc -> byTitle
     LibrarySort.TitleDesc -> byTitle.reversed()
     LibrarySort.RecentlyPlayed -> compareBy<LibraryGame> { it.lastPlayedAt == null }
         .thenByDescending { it.lastPlayedAt ?: 0L }
         .then(byTitle)
     LibrarySort.MostPlayed -> compareByDescending<LibraryGame> { it.playtimeMinutes }.then(byTitle)
+    LibrarySort.Custom -> if (collection is CollectionFilter.Custom) {
+        compareBy<LibraryGame> { it.collectionPositions[collection.id] ?: Int.MAX_VALUE }.then(byTitle)
+    } else {
+        byTitle
+    }
     LibrarySort.Achievements -> compareBy<LibraryGame> { it.achievementsTotal == 0 }
         .thenByDescending { it.achievementProgress }
         .thenByDescending { it.achievementsUnlocked }

@@ -8,10 +8,15 @@ import gg.hydralauncher.mobile.core.model.CloudBackupsSummary
 import gg.hydralauncher.mobile.core.model.CloudGame
 import gg.hydralauncher.mobile.core.model.CloudGift
 import gg.hydralauncher.mobile.core.model.CloudSnapshot
+import gg.hydralauncher.mobile.core.model.CloudSnapshotFile
 import gg.hydralauncher.mobile.core.model.CloudSnapshotSummary
+import gg.hydralauncher.mobile.core.model.EmulatorSave
 import gg.hydralauncher.mobile.core.model.Game
+import gg.hydralauncher.mobile.core.model.LibraryGame
+import gg.hydralauncher.mobile.core.model.SnapshotVariant
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.network.HydraApi
+import gg.hydralauncher.mobile.core.network.model.EmulationSaveLabelDto
 import gg.hydralauncher.mobile.core.network.model.GameArtifactLabelDto
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -107,6 +112,51 @@ internal class NetworkCloudRepository @Inject constructor(
             .sortedWith(compareByDescending<CloudBackup> { it.isPinned }.thenByDescending { it.createdAt })
     }
 
+    override suspend fun snapshotFiles(snapshotId: String): List<CloudSnapshotFile> {
+        val manifest = api.snapshotManifest(snapshotId)
+        val variants = manifest.variants.associate { variant ->
+            variant.variantId.content to when (variant.kind) {
+                "steam-account" -> SnapshotVariant.SteamAccount(variant.steamId64.orEmpty().takeLast(LAST_DIGITS))
+                "opaque-folder" -> SnapshotVariant.Profile(variant.concreteFolderId.orEmpty().takeLast(LAST_DIGITS))
+                else -> SnapshotVariant.Default
+            }
+        }
+        return manifest.files.map { file ->
+            CloudSnapshotFile(
+                variant = variants[file.variantId.content] ?: SnapshotVariant.Default,
+                rawPath = file.rawPath,
+                relativePath = file.relativePath.replace('\\', '/'),
+                sizeBytes = file.sizeBytes,
+                modifiedAt = file.lastModifiedAt?.let(::parseInstant),
+            )
+        }
+    }
+
+    override suspend fun emulatorSaves(gameId: String): List<EmulatorSave> {
+        if (shopOf(gameId) != LibraryGame.CLASSICS_SHOP) return emptyList()
+        val objectId = objectIdOf(gameId)
+        return api.emulationSaves(LibraryGame.CLASSICS_SHOP, objectId)
+            .filter { it.objectId == objectId }
+            .map { save ->
+                EmulatorSave(
+                    id = save.id,
+                    name = save.label?.takeIf { it.isNotBlank() } ?: save.fileName.orEmpty(),
+                    fileName = save.fileName?.takeIf { it.isNotBlank() },
+                    sizeBytes = save.artifactLengthInBytes,
+                    hostname = save.hostname?.takeIf { it.isNotBlank() },
+                    modifiedAt = save.localLastModifiedAt?.let(::parseInstant),
+                    label = save.label?.takeIf { it.isNotBlank() },
+                )
+            }
+    }
+
+    override suspend fun renameEmulatorSave(saveId: String, label: String): Boolean {
+        val trimmed = label.trim().take(CloudRepository.BACKUP_LABEL_MAX).ifBlank { return false }
+        return attempt { api.renameEmulationSave(saveId, EmulationSaveLabelDto(trimmed)) } != null
+    }
+
+    override suspend fun deleteEmulatorSave(saveId: String): Boolean = attempt { api.deleteEmulationSave(saveId) } != null
+
     override suspend fun renameBackup(backupId: String, label: String): Boolean {
         val trimmed = label.trim().take(CloudRepository.BACKUP_LABEL_MAX).ifBlank { return false }
         return (attempt { api.renameGameArtifact(backupId, GameArtifactLabelDto(trimmed)) } != null).alsoChanged()
@@ -160,6 +210,7 @@ internal class NetworkCloudRepository @Inject constructor(
 
     private companion object {
         const val PENDING_ACCEPTANCE = "PENDING_ACCEPTANCE"
+        const val LAST_DIGITS = 4
         const val FROZEN_LIMIT = "game/frozen-artifact-limit-reached"
         const val FROZEN_UNDELETABLE = "game/frozen-artifact-cannot-be-deleted"
     }

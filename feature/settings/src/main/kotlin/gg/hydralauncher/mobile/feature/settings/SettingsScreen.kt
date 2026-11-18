@@ -105,6 +105,13 @@ internal fun SettingsScreen(
         },
         onBlockedUsersClick = onBlockedUsersClick,
         onCloudSavesClick = onCloudSavesClick,
+        onDisplayChange = { change ->
+            when (change) {
+                is DisplayChange.SensitiveScreenshots -> viewModel.setShowSensitiveScreenshots(change.enabled)
+                is DisplayChange.HiddenAchievements -> viewModel.setShowHiddenAchievementDescriptions(change.enabled)
+                is DisplayChange.CommunityScreenshots -> viewModel.setHideCommunityScreenshots(change.enabled)
+            }
+        },
         onSignIn = viewModel::signIn,
         onSignOut = viewModel::signOut,
     )
@@ -115,6 +122,14 @@ internal sealed interface PrivacyChange {
     data class Screenshots(val visibility: ProfileVisibility) : PrivacyChange
     data class Comments(val policy: CommentsPolicy) : PrivacyChange
     data class CloudGifts(val allow: Boolean) : PrivacyChange
+}
+
+internal sealed interface DisplayChange {
+    val enabled: Boolean
+
+    data class SensitiveScreenshots(override val enabled: Boolean) : DisplayChange
+    data class HiddenAchievements(override val enabled: Boolean) : DisplayChange
+    data class CommunityScreenshots(override val enabled: Boolean) : DisplayChange
 }
 
 private enum class PrivacyDialog { Profile, Souvenirs, Screenshots, Comments }
@@ -129,6 +144,7 @@ internal fun SettingsContent(
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
     onCloudSavesClick: () -> Unit = {},
+    onDisplayChange: (DisplayChange) -> Unit = {},
 ) {
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
@@ -233,6 +249,38 @@ internal fun SettingsContent(
                                     subtitle = stringResource(R.string.settings_guest_subtitle),
                                     onClick = onSignIn,
                                 )
+                            }
+                        }
+
+                        item { GroupTitle(stringResource(R.string.settings_section_content)) }
+                        item {
+                            val display = uiState.display
+                            HydraCard(Modifier.fillMaxWidth()) {
+                                SettingsSwitchRow(
+                                    icon = HydraIcons.Trophy,
+                                    title = stringResource(R.string.settings_hidden_achievements),
+                                    subtitle = stringResource(R.string.settings_hidden_achievements_subtitle),
+                                    checked = display.showHiddenAchievementDescriptions,
+                                    onCheckedChange = { onDisplayChange(DisplayChange.HiddenAchievements(it)) },
+                                )
+                                if (uiState.screenshotsEnabled) {
+                                    HydraDivider()
+                                    SettingsSwitchRow(
+                                        icon = HydraIcons.Eye,
+                                        title = stringResource(R.string.settings_sensitive_screenshots),
+                                        subtitle = stringResource(R.string.settings_sensitive_screenshots_subtitle),
+                                        checked = display.showSensitiveScreenshots,
+                                        onCheckedChange = { onDisplayChange(DisplayChange.SensitiveScreenshots(it)) },
+                                    )
+                                    HydraDivider()
+                                    SettingsSwitchRow(
+                                        icon = HydraIcons.Image,
+                                        title = stringResource(R.string.settings_hide_community_screenshots),
+                                        subtitle = stringResource(R.string.settings_hide_community_screenshots_subtitle),
+                                        checked = display.hideCommunityScreenshots,
+                                        onCheckedChange = { onDisplayChange(DisplayChange.CommunityScreenshots(it)) },
+                                    )
+                                }
                             }
                         }
 

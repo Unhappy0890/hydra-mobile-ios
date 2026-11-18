@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.ChatRepository
+import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.LeaderboardsRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.NotificationsRepository
 import gg.hydralauncher.mobile.core.data.repository.OnboardingRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
+import gg.hydralauncher.mobile.core.model.DisplayPreferences
 import gg.hydralauncher.mobile.core.model.FriendRequest
 import javax.inject.Inject
 import kotlinx.coroutines.FlowPreview
@@ -33,7 +35,10 @@ class HydraAppViewModel @Inject constructor(
     private val chatRepository: ChatRepository,
     private val notificationsRepository: NotificationsRepository,
     leaderboardsRepository: LeaderboardsRepository,
+    displayPreferencesRepository: DisplayPreferencesRepository,
 ) : ViewModel() {
+    val displayPreferences: StateFlow<DisplayPreferences> = displayPreferencesRepository.preferences
+
     val destinations: StateFlow<List<TopLevelDestination>> = leaderboardsRepository.features
         .map { features -> TopLevelDestination.entries.filter { it != TopLevelDestination.Ranking || features.enabled } }
         .stateIn(
