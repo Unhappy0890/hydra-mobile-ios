@@ -66,7 +66,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
@@ -80,8 +79,8 @@ private const val PAGE_COUNT = 3
 
 /**
  * First-entrance flow: an animated splash that hands off to three swipeable steps
- * (library, friends and progress, sign in). Finishing it, by signing in or by
- * continuing without an account, flips the onboarding flag and the app moves on to Home.
+ * (library, friends and progress, sign in). Signing in flips the onboarding flag and
+ * the app moves on to Home.
  */
 @Composable
 fun OnboardingRoute(viewModel: OnboardingViewModel = hiltViewModel()) {
@@ -94,7 +93,6 @@ fun OnboardingRoute(viewModel: OnboardingViewModel = hiltViewModel()) {
         isAuthCallback = viewModel::isAuthCallback,
         isSignInHost = viewModel::isSignInHost,
         onAuthCallback = viewModel::onAuthCallback,
-        onContinueWithoutAccount = viewModel::continueWithoutAccount,
     )
 }
 
@@ -107,7 +105,6 @@ internal fun OnboardingScreen(
     isAuthCallback: (String) -> Boolean,
     isSignInHost: (String) -> Boolean,
     onAuthCallback: (String) -> Unit,
-    onContinueWithoutAccount: () -> Unit,
 ) {
     val animations = rememberAnimationsEnabled()
     // The intro plays once per launch; not again after rotation, never with animations off.
@@ -147,7 +144,6 @@ internal fun OnboardingScreen(
                 onNext = { goTo(page + 1) },
                 signInHost = remember(signInUrl) { URI(signInUrl).host.orEmpty() },
                 onSignIn = onSignIn,
-                onContinueWithoutAccount = onContinueWithoutAccount,
             )
         }
 
@@ -213,7 +209,6 @@ private fun OnboardingPage(
     onNext: () -> Unit,
     signInHost: String,
     onSignIn: () -> Unit,
-    onContinueWithoutAccount: () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val scale = min(maxWidth / ArtWidth, maxHeight / 915.dp).coerceIn(0.7f, 1.2f)
@@ -273,14 +268,6 @@ private fun OnboardingPage(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         HydraButton("Sign in", onClick = onSignIn, height = 52.dp, modifier = Modifier.fillMaxWidth())
-                        HydraButton(
-                            "Use without an account",
-                            onClick = onContinueWithoutAccount,
-                            style = HydraButtonStyle.Outline,
-                            containerColor = HydraColors.SurfaceLow,
-                            height = 52.dp,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
                         SignInNote(failed = state.signInFailed, host = signInHost)
                     }
                 }

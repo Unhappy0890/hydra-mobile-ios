@@ -62,6 +62,7 @@ internal class SessionManager @Inject constructor(
             try {
                 val stored = runCatching { store.read() }.getOrNull()
                 synchronized(stateLock) { publish(stored) }
+                if (stored == null) onboardingRepository.reset()
             } finally {
                 loaded.countDown()
             }

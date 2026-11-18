@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
-import gg.hydralauncher.mobile.core.data.repository.OnboardingRepository
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
@@ -45,7 +44,6 @@ data class AccountUpdate(val page: AccountPage, val url: String)
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val sessionRepository: SessionRepository,
-    private val onboardingRepository: OnboardingRepository,
     private val displayPreferences: DisplayPreferencesRepository,
     profileRepository: ProfileRepository,
     screenshotsRepository: ScreenshotsRepository,
@@ -121,10 +119,5 @@ class SettingsViewModel @Inject constructor(
     /** Ends the session; the app then goes back to onboarding. */
     fun signOut() {
         viewModelScope.launch { sessionRepository.signOut() }
-    }
-
-    /** Signing in lives in onboarding, which a guest skipped. */
-    fun signIn() {
-        viewModelScope.launch { onboardingRepository.reset() }
     }
 }

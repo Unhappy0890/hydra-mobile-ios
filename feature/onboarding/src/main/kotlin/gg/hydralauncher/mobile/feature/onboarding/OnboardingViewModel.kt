@@ -96,10 +96,6 @@ class OnboardingViewModel @Inject constructor(
         }
     }
 
-    fun continueWithoutAccount() {
-        viewModelScope.launch { onboardingRepository.complete() }
-    }
-
     private companion object {
         const val COVER_COUNT = 21
         const val SPLASH_COVERS = 12
