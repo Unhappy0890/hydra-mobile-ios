@@ -11,6 +11,7 @@ import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
 import gg.hydralauncher.mobile.feature.game.AchievementsScreen
+import gg.hydralauncher.mobile.feature.game.CompareAchievementsScreen
 import gg.hydralauncher.mobile.feature.game.GameScreen
 import gg.hydralauncher.mobile.feature.game.ReviewThreadScreen
 import gg.hydralauncher.mobile.feature.game.ReviewsScreen
@@ -21,6 +22,9 @@ data class GameRoute(val gameId: String, val fromSurprise: Boolean = false)
 
 @Serializable
 data class AchievementsRoute(val gameId: String)
+
+@Serializable
+data class CompareAchievementsRoute(val gameId: String, val userId: String)
 
 @Serializable
 data class ReviewsRoute(val gameId: String, val recompilationSlug: String? = null, val recompilationName: String? = null)
@@ -51,6 +55,9 @@ fun NavController.navigateBackToGame(gameId: String) {
 fun NavController.navigateToAchievements(gameId: String) = navigate(AchievementsRoute(gameId))
 
 fun NavController.navigateToReviews(gameId: String) = navigate(ReviewsRoute(gameId))
+
+fun NavController.navigateToCompareAchievements(gameId: String, userId: String) =
+    navigate(CompareAchievementsRoute(gameId, userId))
 
 fun NavController.navigateToRecompilationReviews(objectId: String, slug: String, name: String) =
     navigate(ReviewsRoute("${LibraryGame.CLASSICS_SHOP}:$objectId", recompilationSlug = slug, recompilationName = name))
@@ -94,6 +101,11 @@ fun NavGraphBuilder.gameScreen(
     composable<AchievementsRoute> {
         ProvideNavTransition {
             AchievementsScreen(onBack = onBack)
+        }
+    }
+    composable<CompareAchievementsRoute> {
+        ProvideNavTransition {
+            CompareAchievementsScreen(onBack = onBack, onGameClick = onGameClick)
         }
     }
     composable<ReviewsRoute> {

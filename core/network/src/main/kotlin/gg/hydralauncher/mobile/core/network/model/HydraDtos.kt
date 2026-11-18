@@ -187,6 +187,46 @@ data class AchievementDto(
 )
 
 @Serializable
+data class ComparedAchievementsDto(
+    val achievementsPointsTotal: Int = 0,
+    val owner: ComparedOwnerDto = ComparedOwnerDto(),
+    val target: ComparedTargetDto = ComparedTargetDto(),
+    val achievements: List<ComparedAchievementDto> = emptyList(),
+)
+
+@Serializable
+data class ComparedOwnerDto(
+    val totalAchievementCount: Int = 0,
+    val unlockedAchievementCount: Int = 0,
+    val achievementsPointsEarnedSum: Int? = null,
+)
+
+@Serializable
+data class ComparedTargetDto(
+    val displayName: String = "",
+    val profileImageUrl: String? = null,
+    val totalAchievementCount: Int = 0,
+    val unlockedAchievementCount: Int = 0,
+    val achievementsPointsEarnedSum: Int? = null,
+)
+
+@Serializable
+data class ComparedAchievementDto(
+    val hidden: Boolean = false,
+    val icon: String? = null,
+    val displayName: String = "",
+    val description: String? = null,
+    val points: Int? = null,
+    val globalUnlockPercentage: Double? = null,
+    val set: AchievementSetDto? = null,
+    val ownerStat: ComparedStatDto? = null,
+    val targetStat: ComparedStatDto = ComparedStatDto(),
+)
+
+@Serializable
+data class ComparedStatDto(val unlocked: Boolean = false, val unlockTime: Long? = null, val hardcoreUnlockTime: Long? = null)
+
+@Serializable
 data class AchievementSetDto(val id: Long, val name: String? = null, val order: Int = 0)
 
 @Serializable

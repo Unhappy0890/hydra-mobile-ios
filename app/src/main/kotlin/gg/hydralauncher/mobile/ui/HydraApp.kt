@@ -68,6 +68,7 @@ import gg.hydralauncher.mobile.feature.friends.navigation.navigateToConversation
 import gg.hydralauncher.mobile.feature.game.navigation.gameScreen
 import gg.hydralauncher.mobile.feature.game.navigation.navigateBackToGame
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToAchievements
+import gg.hydralauncher.mobile.feature.game.navigation.navigateToCompareAchievements
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToGame
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToRecompilationReviews
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToReviewThread
@@ -305,6 +306,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onReviewClick = navController::navigateToReviewThread,
                             onMessageClick = navController::navigateToConversation,
                             onScreenshotClick = navController::navigateToScreenshot,
+                            onCompareClick = navController::navigateToCompareAchievements,
                         )
                         conversationScreen(
                             onBack = navController::popBackStack,

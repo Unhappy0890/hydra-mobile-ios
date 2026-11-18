@@ -92,6 +92,7 @@ import gg.hydralauncher.mobile.core.network.model.UserProfileDto
 import gg.hydralauncher.mobile.core.network.model.UserReviewsResponseDto
 import gg.hydralauncher.mobile.core.network.model.UserStatsDto
 import gg.hydralauncher.mobile.core.network.model.VoteCountsDto
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import okhttp3.ResponseBody
 import retrofit2.Response
@@ -290,6 +291,14 @@ interface HydraApi {
         @Query("objectId") objectId: String,
         @Query("language") language: String,
     ): CombinedAchievementsDto
+
+    @GET("users/{userId}/games/achievements/compare")
+    suspend fun comparedAchievements(
+        @Path("userId") userId: String,
+        @Query("shop") shop: String,
+        @Query("objectId") objectId: String,
+        @Query("language") language: String,
+    ): JsonElement
 
     /** Only your unlocked achievements; `[]` when the game isn't in your library. */
     @GET("users/{userId}/games/achievements")

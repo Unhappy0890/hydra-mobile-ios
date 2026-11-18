@@ -14,6 +14,7 @@ import gg.hydralauncher.mobile.core.model.CatalogueFilterOption
 import gg.hydralauncher.mobile.core.model.CatalogueFilters
 import gg.hydralauncher.mobile.core.model.CatalogueMode
 import gg.hydralauncher.mobile.core.model.CatalogueSearchPage
+import gg.hydralauncher.mobile.core.model.ComparisonResult
 import gg.hydralauncher.mobile.core.model.ControllerSupport
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.GameDetails
@@ -34,11 +35,13 @@ import gg.hydralauncher.mobile.core.model.ReviewSummary
 import gg.hydralauncher.mobile.core.model.SystemRequirements
 import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.network.HydraApi
+import gg.hydralauncher.mobile.core.network.HydraJson
 import gg.hydralauncher.mobile.core.network.Steam250Api
 import gg.hydralauncher.mobile.core.network.SteamStoreApi
 import gg.hydralauncher.mobile.core.network.model.AchievementDto
 import gg.hydralauncher.mobile.core.network.model.CatalogueFiltersDto
 import gg.hydralauncher.mobile.core.network.model.CatalogueSearchRequestDto
+import gg.hydralauncher.mobile.core.network.model.ComparedAchievementsDto
 import gg.hydralauncher.mobile.core.network.model.CreateReviewAnswerRequestDto
 import gg.hydralauncher.mobile.core.network.model.CreateReviewRequestDto
 import gg.hydralauncher.mobile.core.network.model.EpicShopDetailsDto
@@ -441,6 +444,26 @@ internal class NetworkCatalogueRepository @Inject constructor(
         return attempt { api.reviewCheck(shop, objectId, recompilationSlug) }?.hasReviewed
     }
 
+    override suspend fun compareAchievements(gameId: String, userId: String): ComparisonResult {
+        val (shop, objectId) = split(gameId)
+        val body = try {
+            api.comparedAchievements(userId, shop, objectId, language)
+        } catch (failure: HttpException) {
+            val error = runCatching { failure.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+            return when {
+                SUBSCRIPTION_REQUIRED in error -> ComparisonResult.NeedsCloud
+                PROFILE_NOT_VISIBLE in error -> ComparisonResult.ProfileHidden
+                else -> throw failure
+            }
+        }
+        val dto = (body as? JsonObject)?.let { HydraJson.decodeFromJsonElement(ComparedAchievementsDto.serializer(), it) }
+            ?: return ComparisonResult.GameHidden
+        val definitions = detailsCache[gameId]?.achievements
+            ?: attempt { api.achievements(shop, objectId, language).map { it.toModel() } }.orEmpty()
+        val me = account.current()
+        return ComparisonResult.Ready(dto.toModel(definitions, me?.displayName, me?.profileImageUrl))
+    }
+
     override suspend fun submitReview(gameId: String, score: Int, text: String, recompilationSlug: String?): Boolean {
         val (shop, objectId) = split(gameId)
         attempt { api.postReview(shop, objectId, CreateReviewRequestDto(reviewHtml(text), score, recompilationSlug)) } ?: return false
@@ -624,6 +647,8 @@ private const val MAX_PAGE_SIZE = 100
 private const val MAX_REVIEW_LOOKUP_PAGES = 5
 private const val SURPRISE_LISTS = 4
 private const val COMBINED_TIMEOUT_MS = 5_000L
+private const val SUBSCRIPTION_REQUIRED = "subscription/active-subscription-required"
+private const val PROFILE_NOT_VISIBLE = "profile/profile-not-visibile"
 private const val RECOMPILATION_FILTER = "has"
 private val COMBINED_SHOPS = setOf("steam", "epic")
 
