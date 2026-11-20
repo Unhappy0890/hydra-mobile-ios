@@ -94,9 +94,7 @@ class SettingsViewModel @Inject constructor(
 
     fun isAccountUpdatedCallback(url: String): Boolean = sessionRepository.isAccountUpdatedCallback(url)
 
-    fun setProfileVisibility(visibility: ProfileVisibility) {
-        viewModelScope.launch { settingsRepository.setProfileVisibility(visibility) }
-    }
+    fun setProfileVisibility(visibility: ProfileVisibility) = save { settingsRepository.setProfileVisibility(visibility) }
 
     fun setSouvenirsVisibility(visibility: ProfileVisibility) = save { settingsRepository.setSouvenirsVisibility(visibility) }
 

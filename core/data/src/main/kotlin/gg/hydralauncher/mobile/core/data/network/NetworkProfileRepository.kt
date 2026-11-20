@@ -23,6 +23,7 @@ import gg.hydralauncher.mobile.core.model.Relation
 import gg.hydralauncher.mobile.core.model.ReportReason
 import gg.hydralauncher.mobile.core.model.SouvenirPage
 import gg.hydralauncher.mobile.core.model.SouvenirSort
+import gg.hydralauncher.mobile.core.model.SouvenirsHidden
 import gg.hydralauncher.mobile.core.model.UserProfile
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.network.HydraApi
@@ -183,6 +184,7 @@ internal class NetworkProfileRepository @Inject constructor(
             badges = catalogue.await()?.let(user::toBadges).orEmpty(),
             friends = if (isPrivate) emptyList() else user.friends.map { it.toProfileFriend() },
             souvenirsTotal = souvenirs.await()?.total ?: 0,
+            souvenirsHidden = souvenirs.await()?.hidden,
         )
     }
 
@@ -242,6 +244,11 @@ internal class NetworkProfileRepository @Inject constructor(
             souvenirs = items.mapNotNull { it.toModel() },
             total = maxOf(total, next),
             nextSkip = next.takeIf { items.size >= take && it < total },
+            hidden = when (response?.hiddenReason) {
+                "FRIENDS_ONLY" -> SouvenirsHidden.FriendsOnly
+                "PRIVATE" -> SouvenirsHidden.Private
+                else -> null
+            },
         )
     }
 

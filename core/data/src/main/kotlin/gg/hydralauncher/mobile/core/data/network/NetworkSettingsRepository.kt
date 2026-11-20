@@ -50,9 +50,9 @@ internal class NetworkSettingsRepository @Inject constructor(
         account.refresh()
     }
 
-    override suspend fun setProfileVisibility(visibility: ProfileVisibility) {
-        val previous = account.me.value?.profileVisibility ?: return
-        save(UpdateProfileRequestDto(profileVisibility = visibility.apiValue)) { me, saved ->
+    override suspend fun setProfileVisibility(visibility: ProfileVisibility): Boolean {
+        val previous = account.me.value?.profileVisibility ?: return false
+        return save(UpdateProfileRequestDto(profileVisibility = visibility.apiValue)) { me, saved ->
             me.copy(profileVisibility = if (saved) visibility.apiValue else previous)
         }
     }

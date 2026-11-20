@@ -518,7 +518,7 @@ interface SearchHistoryRepository {
 interface SettingsRepository {
     val settings: Flow<UserSettings>
     suspend fun refreshAccount()
-    suspend fun setProfileVisibility(visibility: ProfileVisibility)
+    suspend fun setProfileVisibility(visibility: ProfileVisibility): Boolean
     suspend fun setSouvenirsVisibility(visibility: ProfileVisibility): Boolean
     suspend fun setScreenshotsVisibility(visibility: ProfileVisibility): Boolean
     suspend fun setScreenshotCommentsPolicy(policy: CommentsPolicy): Boolean

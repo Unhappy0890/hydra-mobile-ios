@@ -182,9 +182,9 @@ internal fun ResetAchievementsDialog(game: LibraryGame, onConfirm: () -> Unit, o
         onConfirm = onConfirm,
         onDismiss = onDismiss,
         icon = HydraIcons.Trophy,
-        confirmEnabled = !game.isClassic || resetOnRetroAchievements,
+        confirmEnabled = !game.usesRetroAchievements || resetOnRetroAchievements,
     ) {
-        if (game.isClassic) {
+        if (game.usesRetroAchievements) {
             Text(stringResource(R.string.library_reset_achievements_ra_note), style = MaterialTheme.typography.bodySmall, color = HydraColors.Body)
             HydraTextButton(
                 text = stringResource(R.string.library_reset_achievements_ra_link),

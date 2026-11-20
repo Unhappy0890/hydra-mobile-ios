@@ -201,7 +201,7 @@ internal fun progressOf(achievements: List<Achievement>): AchievementProgress {
         hidden = achievements.count { it.hidden },
         points = unlocked.sumOf { it.points ?: 0 },
         maxPoints = achievements.sumOf { it.points ?: 0 },
-        latest = unlocked.maxByOrNull { it.unlockedAt ?: 0L },
+        latest = unlocked.filter { it.unlockedAt != null }.maxByOrNull { it.unlockedAt ?: 0L },
     )
 }
 

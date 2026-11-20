@@ -1,0 +1,5 @@
+<resources>
+    <string name="designsystem_close">Close</string>
+    <string name="designsystem_collapse">Collapse</string>
+    <string name="designsystem_expand">Expand</string>
+</resources>

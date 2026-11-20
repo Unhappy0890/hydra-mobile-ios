@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -105,7 +106,7 @@ internal fun SignInSheet(
         ) {
             HydraIconButton(
                 icon = HydraIcons.Close,
-                contentDescription = "Close sign-in",
+                contentDescription = stringResource(R.string.onboarding_close_sign_in),
                 onClick = onClose,
                 style = HydraIconButtonStyle.Plain,
                 size = 48.dp,
@@ -113,15 +114,15 @@ internal fun SignInSheet(
                 tint = HydraColors.Muted,
             )
             Column(Modifier.weight(1f)) {
-                Text("Sign in to Hydra", fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = HydraColors.Muted)
+                Text(stringResource(R.string.onboarding_sign_in_title), fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = HydraColors.Muted)
                 if (returning) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         CircularProgressIndicator(Modifier.size(12.dp), color = HydraColors.CloudText, strokeWidth = 2.dp)
-                        Text("Returning to Hydra…", fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = HydraColors.CloudText)
+                        Text(stringResource(R.string.onboarding_returning), fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = HydraColors.CloudText)
                     }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(HydraIcons.Lock, contentDescription = "Secure connection", tint = HydraColors.Secondary, modifier = Modifier.size(12.dp))
+                        Icon(HydraIcons.Lock, contentDescription = stringResource(R.string.onboarding_secure_connection), tint = HydraColors.Secondary, modifier = Modifier.size(12.dp))
                         Text(host, fontSize = 12.sp, lineHeight = 16.sp, color = HydraColors.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }

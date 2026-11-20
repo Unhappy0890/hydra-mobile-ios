@@ -119,11 +119,16 @@ internal fun detailedGame(
         ?: classic?.releaseDate?.takeIf { it.isNotBlank() }
         // Epic sends a date-time; its day is enough.
         ?: epic?.releaseDate?.substringBefore('T')?.takeIf { it.isNotBlank() }
+    val coverUrl = assets?.coverImageUrl ?: fallbackCover(shop, objectId, assets?.libraryImageUrl, assets?.iconUrl)
     return Game(
         id = Game.id(shop, objectId),
         title = assets?.title ?: steam?.name ?: classic?.title ?: epic?.title ?: objectId,
-        coverUrl = assets?.coverImageUrl ?: fallbackCover(shop, objectId, assets?.libraryImageUrl, assets?.iconUrl),
-        heroUrl = assets?.libraryHeroImageUrl ?: if (shop == "steam") steamHero(objectId) else null,
+        coverUrl = coverUrl,
+        heroUrl = assets?.libraryHeroImageUrl ?: when (shop) {
+            "steam" -> steamHero(objectId)
+            LibraryGame.CLASSICS_SHOP -> coverUrl.takeIf { it.isNotBlank() }
+            else -> null
+        },
         logoUrl = assets?.logoImageUrl,
         iconUrl = assets?.iconUrl,
         genres = steam?.genres?.map { it.description }?.takeIf { it.isNotEmpty() }

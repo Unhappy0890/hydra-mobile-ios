@@ -86,9 +86,10 @@ data class Achievement(
     val hidden: Boolean = false,
     val set: AchievementSet? = null,
     val souvenirUrl: String? = null,
+    val unlockedWithoutDate: Boolean = false,
 ) {
     val isRare: Boolean get() = rarityPercent != null && rarityPercent < 10.0
-    val isUnlocked: Boolean get() = unlockedAt != null
+    val isUnlocked: Boolean get() = unlockedAt != null || unlockedWithoutDate
 }
 
 data class ReviewSummary(

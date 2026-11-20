@@ -83,6 +83,9 @@ data class LibraryGame(
     /** LaunchBox ROMs, the desktop's "Classics". */
     val isClassic: Boolean get() = game.shop == CLASSICS_SHOP
 
+    val usesRetroAchievements: Boolean
+        get() = isClassic && platform?.lowercase()?.let(TROPHY_PLATFORM::containsMatchIn) != true
+
     val hydraPlaytimeMinutes: Int get() = (playtimeMinutes - steamPlaytimeMinutes - epicPlaytimeMinutes).coerceAtLeast(0)
 
     /** Playtime a store reports, which Hydra's own edits never change. */
@@ -94,6 +97,7 @@ data class LibraryGame(
     companion object {
         const val CLASSICS_SHOP = "launchbox"
         const val EPIC_SHOP = "epic"
+        private val TROPHY_PLATFORM = Regex("""playstation\s*[34]|\bps[34]\b""")
     }
 }
 

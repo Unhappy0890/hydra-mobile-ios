@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import gg.hydralauncher.mobile.core.designsystem.R
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.designsystem.theme.OverlineStyle
@@ -150,11 +152,12 @@ fun ExpandableSectionHeader(
     leading: (@Composable () -> Unit)? = null,
     badge: (@Composable () -> Unit)? = null,
 ) {
+    val toggleLabel = stringResource(if (expanded) R.string.designsystem_collapse else R.string.designsystem_expand)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clickable(role = Role.Button, onClickLabel = if (expanded) "Collapse" else "Expand", onClick = onToggle)
+            .clickable(role = Role.Button, onClickLabel = toggleLabel, onClick = onToggle)
             .padding(start = 16.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -31,6 +31,7 @@ import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.model.ScreenshotsHidden
 import gg.hydralauncher.mobile.core.model.Souvenir
 import gg.hydralauncher.mobile.core.model.SouvenirSort
+import gg.hydralauncher.mobile.core.model.SouvenirsHidden
 import gg.hydralauncher.mobile.core.model.UserProfile
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.model.Vote
@@ -90,6 +91,7 @@ data class ProfileSouvenirsState(
     val total: Int = 0,
     val loading: Boolean = false,
     val nextSkip: Int? = null,
+    val hidden: SouvenirsHidden? = null,
 )
 
 data class ProfileScreenshotsState(
@@ -226,7 +228,7 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             uiState.filterIsInstance<ProfileUiState.Success>()
                 .map { it.profile }
-                .distinctUntilChangedBy { Triple(it.user.id, it.isPrivate, it.souvenirs) }
+                .distinctUntilChangedBy { Triple(it.user.id, it.isPrivate, it.souvenirs to it.souvenirsHidden) }
                 .collect { profile ->
                     catalogueRepository.rememberReviews(profile.reviews)
                     val changedUser = ownerId != profile.user.id
@@ -237,6 +239,7 @@ class ProfileViewModel @Inject constructor(
                         souvenirs = profile.souvenirs,
                         total = profile.souvenirsTotal,
                         nextSkip = profile.souvenirs.size.takeIf { it < profile.souvenirsTotal },
+                        hidden = profile.souvenirsHidden,
                     )
                     if (changedUser) {
                         _friends.value = ProfileFriendsState()
@@ -401,7 +404,7 @@ class ProfileViewModel @Inject constructor(
         souvenirJob = viewModelScope.launch {
             val page = load { profileRepository.souvenirPage(owner, sort, skip = 0) }
             _souvenirs.update {
-                if (page == null) it.copy(loading = false) else it.copy(souvenirs = page.souvenirs, total = page.total, loading = false, nextSkip = page.nextSkip)
+                if (page == null) it.copy(loading = false) else it.copy(souvenirs = page.souvenirs, total = page.total, loading = false, nextSkip = page.nextSkip, hidden = page.hidden)
             }
         }
     }

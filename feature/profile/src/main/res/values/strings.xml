@@ -58,6 +58,9 @@
     <string name="profile_no_souvenirs">You don\'t have any souvenirs yet</string>
     <string name="profile_no_souvenirs_message">Play games and unlock achievements. Your souvenirs will appear here.</string>
     <string name="profile_no_user_souvenirs">This user doesn\'t have any souvenirs yet</string>
+    <string name="profile_souvenirs_friends_only">Only friends can see these souvenirs</string>
+    <string name="profile_souvenirs_private">These souvenirs are private</string>
+    <string name="profile_souvenirs_hidden_message">The owner chose who can see their souvenirs.</string>
     <string name="profile_no_user_souvenirs_message">Their souvenirs will appear here after they unlock achievements.</string>
     <string name="profile_not_found">User not found</string>
     <string name="profile_not_found_message">This profile doesn\'t exist or is no longer available.</string>

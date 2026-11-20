@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -481,7 +482,7 @@ private fun AchievementChip(game: Game?, shape: Shape) {
                 Icon(HydraIcons.Trophy, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(20.dp))
             }
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Achievement unlocked", fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = HydraColors.Muted)
+                Text(stringResource(R.string.onboarding_achievement_unlocked), fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = HydraColors.Muted)
                 if (game != null) {
                     Text(
                         game.title,
