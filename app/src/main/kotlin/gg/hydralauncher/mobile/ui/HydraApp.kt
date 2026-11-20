@@ -95,6 +95,7 @@ import gg.hydralauncher.mobile.feature.recompilations.navigation.navigateToRecom
 import gg.hydralauncher.mobile.feature.recompilations.navigation.recompilationScreen
 import gg.hydralauncher.mobile.feature.screenshots.navigation.navigateToGameScreenshots
 import gg.hydralauncher.mobile.feature.screenshots.navigation.navigateToScreenshot
+import gg.hydralauncher.mobile.feature.screenshots.navigation.replaceScreenshot
 import gg.hydralauncher.mobile.feature.screenshots.navigation.screenshotsScreens
 import gg.hydralauncher.mobile.feature.search.navigation.navigateToSearch
 import gg.hydralauncher.mobile.feature.search.navigation.searchScreen
@@ -312,6 +313,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                         conversationScreen(
                             onBack = navController::popOnce,
                             onProfileClick = navController::navigateToProfile,
+                            onGameClick = navController::navigateToGame,
                         )
                         notificationsScreen(
                             onBack = navController::popOnce,
@@ -328,6 +330,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onProfileClick = navController::navigateToProfile,
                             onGameClick = navController::navigateToGame,
                             onScreenshotClick = navController::navigateToScreenshot,
+                            onBrowse = navController::replaceScreenshot,
                         )
                         hiddenGamesScreen(
                             onBack = navController::popOnce,

@@ -24,6 +24,7 @@ import gg.hydralauncher.mobile.core.model.GameRegion
 import gg.hydralauncher.mobile.core.model.GameStats
 import gg.hydralauncher.mobile.core.model.GameSummary
 import gg.hydralauncher.mobile.core.model.HowLongToBeatEntry
+import gg.hydralauncher.mobile.core.model.LibraryArtwork
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.ProtonDbRating
 import gg.hydralauncher.mobile.core.model.ReplyPage
@@ -162,6 +163,18 @@ internal class NetworkCatalogueRepository @Inject constructor(
 
     private val language: String get() = Locale.getDefault().language
 
+    private val cardStatsCache = ConcurrentHashMap<String, Pair<Long, GameStats>>()
+
+    override suspend fun cardStats(gameId: String): GameStats? {
+        val (shop, objectId) = gameId.substringBefore(':') to gameId.substringAfter(':')
+        if (shop == "custom") return null
+        val now = System.currentTimeMillis()
+        cardStatsCache[gameId]?.let { (at, stats) -> if (now - at < CARD_STATS_TTL_MS) return stats }
+        val stats = attempt { api.stats(shop, objectId).toModel() } ?: return null
+        cardStatsCache[gameId] = now to stats
+        return stats
+    }
+
     override fun featured(): Flow<Game?> = flow {
         val locale = language
         val featured = offline.fetch(Shelf.Browse, "featured-$locale", GAMES) { api.featured(locale) }
@@ -288,7 +301,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
         ) { remote, owned, friends, unlocked, (updated, removed) ->
             val entry = owned.firstOrNull { it.includes(gameId) }
             GameDetails(
-                game = remote.game,
+                game = entry?.let { withCustomArtwork(remote.game, it.customArtwork) } ?: remote.game,
                 inLibrary = entry != null,
                 isFavorite = entry?.isFavorite == true,
                 playtimeMinutes = entry?.playtimeMinutes ?: 0,
@@ -316,6 +329,19 @@ internal class NetworkCatalogueRepository @Inject constructor(
                 regions = remote.regions,
             )
         }
+
+    private fun withCustomArtwork(game: Game, custom: LibraryArtwork): Game {
+        if (game.shop != LibraryGame.CLASSICS_SHOP) {
+            return game.copy(heroUrl = custom.hero ?: game.heroUrl, logoUrl = custom.logo ?: game.logoUrl)
+        }
+        val heroIsCover = game.heroUrl == game.coverUrl
+        val cover = custom.cover ?: game.coverUrl
+        return game.copy(
+            coverUrl = cover,
+            heroUrl = custom.hero ?: game.heroUrl.takeUnless { heroIsCover } ?: cover.takeIf { it.isNotBlank() },
+            logoUrl = custom.logo ?: game.logoUrl,
+        )
+    }
 
     override suspend fun reviewPage(gameId: String, sort: ReviewSort, skip: Int, take: Int, recompilationSlug: String?): ReviewPage {
         val (shop, objectId) = split(gameId)
@@ -650,6 +676,7 @@ private const val COMBINED_TIMEOUT_MS = 5_000L
 private const val SUBSCRIPTION_REQUIRED = "subscription/active-subscription-required"
 private const val PROFILE_NOT_VISIBLE = "profile/profile-not-visibile"
 private const val RECOMPILATION_FILTER = "has"
+private const val CARD_STATS_TTL_MS = 30 * 60 * 1000L
 private val COMBINED_SHOPS = setOf("steam", "epic")
 
 private val GAMES = ListSerializer(ShopAssetsDto.serializer())

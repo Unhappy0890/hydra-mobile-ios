@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.feature.game
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -351,17 +352,25 @@ internal fun ReviewSheet(
                 Text(stringResource(R.string.game_leave_review), style = MaterialTheme.typography.titleLarge)
                 Text(gameTitle, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
             }
-            Row(Modifier.padding(start = 0.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 for (score in 1..5) {
                     val selected = score <= draft.score
                     IconButton(onClick = { onScoreChange(score) }, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = if (selected) HydraIcons.StarFilled else HydraIcons.Star,
-                            contentDescription = pluralStringResource(R.plurals.game_rate_stars, score, score),
+                            contentDescription = pluralStringResource(R.plurals.game_rate_stars, score, score) + ", " + stringResource(scoreLabel(score)),
                             tint = if (selected) HydraColors.Muted else HydraColors.Disabled,
                             modifier = Modifier.size(28.dp),
                         )
                     }
+                }
+                if (draft.score in 1..5) {
+                    Text(
+                        stringResource(scoreLabel(draft.score)),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = HydraColors.Body,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
                 }
             }
             OutlinedTextField(
@@ -399,4 +408,13 @@ internal fun ReviewSheet(
             )
         }
     }
+}
+
+@StringRes
+internal fun scoreLabel(score: Int): Int = when (score) {
+    1 -> R.string.game_rating_very_negative
+    2 -> R.string.game_rating_negative
+    3 -> R.string.game_rating_neutral
+    4 -> R.string.game_rating_positive
+    else -> R.string.game_rating_very_positive
 }

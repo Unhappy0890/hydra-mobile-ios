@@ -7,4 +7,7 @@ data class DisplayPreferences(
     val showHiddenAchievementDescriptions: Boolean = false,
     val hideCommunityScreenshots: Boolean = false,
     val reviewPromptDismissedAt: Long = 0L,
+    val libraryFavoritesFirst: Boolean = true,
+    val hideClassicsBookmark: Boolean = false,
+    val classicsUseHeroLayout: Boolean = false,
 )

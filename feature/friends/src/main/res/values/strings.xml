@@ -91,6 +91,7 @@
     <string name="chat_online">Online</string>
     <string name="chat_offline">Offline</string>
     <string name="chat_back">Back</string>
+    <string name="chat_open_game">Open %1$s</string>
     <string name="chat_view_profile_of">View %1$s\'s profile</string>
     <string name="chat_today">Today</string>
     <string name="chat_yesterday">Yesterday</string>

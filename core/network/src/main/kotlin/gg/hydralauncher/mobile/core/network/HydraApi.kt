@@ -62,6 +62,7 @@ import gg.hydralauncher.mobile.core.network.model.ReviewAnswerDto
 import gg.hydralauncher.mobile.core.network.model.ReviewAnswersResponseDto
 import gg.hydralauncher.mobile.core.network.model.ReviewCheckDto
 import gg.hydralauncher.mobile.core.network.model.ReviewsResponseDto
+import gg.hydralauncher.mobile.core.network.model.ScreenshotBulkDeleteDto
 import gg.hydralauncher.mobile.core.network.model.ScreenshotCommentDto
 import gg.hydralauncher.mobile.core.network.model.ScreenshotCommentRequestDto
 import gg.hydralauncher.mobile.core.network.model.ScreenshotCommentVoteDto
@@ -450,6 +451,9 @@ interface HydraApi {
 
     @DELETE("profile/screenshots/{id}")
     suspend fun deleteScreenshot(@Path("id") id: String)
+
+    @DELETE("profile/screenshots")
+    suspend fun deleteGameScreenshots(@Query("shop") shop: String, @Query("objectId") objectId: String): ScreenshotBulkDeleteDto
 
     @GET("users/{userId}/screenshots/{id}/comments")
     suspend fun screenshotComments(

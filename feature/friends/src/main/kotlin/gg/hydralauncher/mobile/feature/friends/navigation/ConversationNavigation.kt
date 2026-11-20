@@ -27,10 +27,11 @@ fun NavController.navigateToConversation(friend: UserSummary) =
 fun NavGraphBuilder.conversationScreen(
     onBack: () -> Unit,
     onProfileClick: (UserSummary) -> Unit,
+    onGameClick: (String) -> Unit,
 ) {
     composable<ConversationRoute> {
         ProvideNavTransition {
-            ConversationScreen(onBack = onBack, onProfileClick = onProfileClick)
+            ConversationScreen(onBack = onBack, onProfileClick = onProfileClick, onGameClick = onGameClick)
         }
     }
 }

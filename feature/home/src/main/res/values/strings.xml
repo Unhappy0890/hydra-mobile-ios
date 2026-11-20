@@ -28,4 +28,7 @@
     <string name="home_catalogue_error_title">Couldn\'t load the catalogue</string>
     <string name="home_catalogue_error_message">Check your connection and try again.</string>
     <string name="home_retry">Retry</string>
+    <string name="home_stat_downloads">Downloads</string>
+    <string name="home_stat_players">Active players</string>
+    <string name="home_stat_rating">Rating</string>
 </resources>

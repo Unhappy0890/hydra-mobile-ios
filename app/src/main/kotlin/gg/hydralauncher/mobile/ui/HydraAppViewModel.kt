@@ -36,7 +36,13 @@ class HydraAppViewModel @Inject constructor(
     private val notificationsRepository: NotificationsRepository,
     leaderboardsRepository: LeaderboardsRepository,
     displayPreferencesRepository: DisplayPreferencesRepository,
+    chatMessageSound: ChatMessageSound,
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch { chatRepository.incomingMessages.collect { chatMessageSound.play() } }
+    }
+
     val displayPreferences: StateFlow<DisplayPreferences> = displayPreferencesRepository.preferences
 
     val destinations: StateFlow<List<TopLevelDestination>> = leaderboardsRepository.features

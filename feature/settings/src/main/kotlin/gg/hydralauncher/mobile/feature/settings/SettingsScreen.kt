@@ -125,6 +125,8 @@ internal fun SettingsScreen(
                 is DisplayChange.SensitiveScreenshots -> viewModel.setShowSensitiveScreenshots(change.enabled)
                 is DisplayChange.HiddenAchievements -> viewModel.setShowHiddenAchievementDescriptions(change.enabled)
                 is DisplayChange.CommunityScreenshots -> viewModel.setHideCommunityScreenshots(change.enabled)
+                is DisplayChange.ClassicsBookmark -> viewModel.setHideClassicsBookmark(change.enabled)
+                is DisplayChange.ClassicsHeroLayout -> viewModel.setClassicsUseHeroLayout(change.enabled)
             }
         },
         onSignOut = viewModel::signOut,
@@ -146,6 +148,8 @@ internal sealed interface DisplayChange {
     data class SensitiveScreenshots(override val enabled: Boolean) : DisplayChange
     data class HiddenAchievements(override val enabled: Boolean) : DisplayChange
     data class CommunityScreenshots(override val enabled: Boolean) : DisplayChange
+    data class ClassicsBookmark(override val enabled: Boolean) : DisplayChange
+    data class ClassicsHeroLayout(override val enabled: Boolean) : DisplayChange
 }
 
 private enum class PrivacyDialog { Profile, Souvenirs, Screenshots, Comments }
@@ -309,6 +313,28 @@ internal fun SettingsContent(
                                         onCheckedChange = { onDisplayChange(DisplayChange.CommunityScreenshots(it)) },
                                     )
                                 }
+                            }
+                        }
+
+                        item { GroupTitle(stringResource(R.string.settings_section_classics)) }
+                        item {
+                            val display = uiState.display
+                            HydraCard(Modifier.fillMaxWidth()) {
+                                SettingsSwitchRow(
+                                    icon = HydraIcons.Palette,
+                                    title = stringResource(R.string.settings_hide_classics_bookmark),
+                                    subtitle = stringResource(R.string.settings_hide_classics_bookmark_subtitle),
+                                    checked = display.hideClassicsBookmark,
+                                    onCheckedChange = { onDisplayChange(DisplayChange.ClassicsBookmark(it)) },
+                                )
+                                HydraDivider()
+                                SettingsSwitchRow(
+                                    icon = HydraIcons.Image,
+                                    title = stringResource(R.string.settings_classics_hero_layout),
+                                    subtitle = stringResource(R.string.settings_classics_hero_layout_subtitle),
+                                    checked = display.classicsUseHeroLayout,
+                                    onCheckedChange = { onDisplayChange(DisplayChange.ClassicsHeroLayout(it)) },
+                                )
                             }
                         }
 

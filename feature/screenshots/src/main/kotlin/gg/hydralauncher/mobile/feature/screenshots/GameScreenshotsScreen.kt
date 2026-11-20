@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.feature.screenshots
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,9 +32,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,18 +52,26 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.model.Screenshot
+import gg.hydralauncher.mobile.core.model.ScreenshotBulkDeleteResult
+import gg.hydralauncher.mobile.core.model.ScreenshotRef
 import gg.hydralauncher.mobile.core.model.ScreenshotSort
+import gg.hydralauncher.mobile.core.model.ref
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ScreenshotCard
 import gg.hydralauncher.mobile.core.ui.SignInPrompt
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 internal fun GameScreenshotsScreen(
     onBack: () -> Unit,
-    onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
+    onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     viewModel: GameScreenshotsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -71,6 +83,29 @@ internal fun GameScreenshotsScreen(
     val signInToLike = stringResource(R.string.screenshots_sign_in_to_like)
     LaunchedEffect(viewModel) {
         viewModel.likeFailed.collect { snackbar.showSnackbar(resources.getString(R.string.screenshots_like_failed)) }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.mineDeleted.collect { result ->
+            val message = when (result) {
+                is ScreenshotBulkDeleteResult.Deleted -> resources.getQuantityString(R.plurals.screenshots_deleted_count, result.count, result.count)
+                ScreenshotBulkDeleteResult.RateLimited -> resources.getString(R.string.screenshots_delete_all_rate_limited)
+                ScreenshotBulkDeleteResult.Failed -> resources.getString(R.string.screenshots_delete_all_failed)
+            }
+            snackbar.showSnackbar(message)
+        }
+    }
+    var confirmDeleteAll by rememberSaveable { mutableStateOf(false) }
+    if (confirmDeleteAll) {
+        ConfirmDialog(
+            title = stringResource(R.string.screenshots_delete_all_title),
+            text = stringResource(R.string.screenshots_delete_all_text),
+            confirm = stringResource(R.string.screenshots_delete_all_confirm),
+            onConfirm = {
+                confirmDeleteAll = false
+                viewModel.deleteAllMine()
+            },
+            onDismiss = { confirmDeleteAll = false },
+        )
     }
     var showCommunityAnyway by rememberSaveable { mutableStateOf(false) }
     val communityHidden = state.tab == GameScreenshotsTab.Community &&
@@ -183,14 +218,34 @@ internal fun GameScreenshotsScreen(
                     )
                 }
             } else {
-                items(shown, key = { it.id }) { screenshot ->
-                    ScreenshotCard(
-                        screenshot = screenshot,
-                        onClick = { onScreenshotClick(screenshot.owner.id, screenshot.id) },
-                        showComments = features.comments,
-                        showAuthor = state.tab == GameScreenshotsTab.Community,
-                        onLike = { if (signedIn) viewModel.toggleLike(screenshot) else promptSignIn(signInToLike) },
-                    )
+                val days = if (state.tab == GameScreenshotsTab.Mine) shown.groupByCaptureDay() else listOf(null to shown)
+                val browse = days.flatMap { (_, group) -> group.map { it.ref } }
+                days.forEach { (day, group) ->
+                    if (day != null) {
+                        item(key = "day-$day") { CaptureDayHeader(day) }
+                    }
+                    items(group, key = { it.id }) { screenshot ->
+                        ScreenshotCard(
+                            screenshot = screenshot,
+                            onClick = { onScreenshotClick(screenshot.ref, browse) },
+                            showComments = features.comments,
+                            showAuthor = state.tab == GameScreenshotsTab.Community,
+                            onLike = { if (signedIn) viewModel.toggleLike(screenshot) else promptSignIn(signInToLike) },
+                        )
+                    }
+                }
+                if (state.tab == GameScreenshotsTab.Mine && features.enabled && feed.loaded && feed.screenshots.isNotEmpty() && !feed.loading) {
+                    item(key = "delete-all-mine") {
+                        HydraButton(
+                            text = stringResource(R.string.screenshots_delete_all),
+                            onClick = { confirmDeleteAll = true },
+                            enabled = !state.deletingMine,
+                            style = HydraButtonStyle.Danger,
+                            leadingIcon = HydraIcons.Trash,
+                            height = 40.dp,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
                 item {
                     Box(Modifier.fillMaxWidth().padding(vertical = 16.dp).navigationBarsPadding(), contentAlignment = Alignment.Center) {
@@ -229,4 +284,33 @@ internal fun GameScreenshotsScreen(
             }
         }
     }
+}
+
+private fun List<Screenshot>.groupByCaptureDay(): List<Pair<LocalDate, List<Screenshot>>> {
+    val zone = ZoneId.systemDefault()
+    return sortedByDescending { it.capturedAt }
+        .groupBy { Instant.ofEpochMilli(it.capturedAt).atZone(zone).toLocalDate() }
+        .toList()
+}
+
+@Composable
+private fun CaptureDayHeader(day: LocalDate) {
+    val today = LocalDate.now()
+    val label = when (day) {
+        today -> stringResource(R.string.screenshots_day_today)
+        today.minusDays(1) -> stringResource(R.string.screenshots_day_yesterday)
+        else -> {
+            val locale = LocalConfiguration.current.locales[0]
+            remember(day, locale) {
+                val skeleton = if (day.year == today.year) "EEEEMMMMd" else "EEEEMMMMdyyyy"
+                val formatted = day.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale))
+                formatted.replaceFirstChar { it.titlecase(locale) }
+            }
+        }
+    }
+    Text(
+        label,
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(top = 4.dp).semantics { heading() },
+    )
 }

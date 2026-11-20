@@ -163,4 +163,11 @@
     <string name="profile_screenshots_all_games">All games</string>
     <string name="profile_screenshots_custom_games">Custom games</string>
     <string name="profile_screenshots_game_count">%1$s (%2$d)</string>
+    <string name="profile_souvenir_limit_title">Souvenir limit reached</string>
+    <string name="profile_souvenir_limit_message">You have 1,000 souvenirs. Delete one to save new achievement moments.</string>
+    <string name="profile_souvenirs_visibility_private_title">Private</string>
+    <string name="profile_souvenirs_visibility_private_message">Only you can see your souvenirs.</string>
+    <string name="profile_souvenirs_visibility_friends_title">Friends only</string>
+    <string name="profile_souvenirs_visibility_friends_message">Only you and your friends can see your souvenirs.</string>
+    <string name="profile_souvenirs_notice_dismiss">Dismiss privacy notice</string>
 </resources>

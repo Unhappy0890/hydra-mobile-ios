@@ -1,5 +1,9 @@
 package gg.hydralauncher.mobile.core.model
 
+data class ScreenshotRef(val ownerId: String, val screenshotId: String)
+
+val Screenshot.ref: ScreenshotRef get() = ScreenshotRef(owner.id, id)
+
 data class Screenshot(
     val id: String,
     val owner: UserSummary,
@@ -76,6 +80,12 @@ sealed interface ScreenshotEditResult {
 }
 
 data class ScreenshotLike(val likes: Int?, val likedByMe: Boolean)
+
+sealed interface ScreenshotBulkDeleteResult {
+    data class Deleted(val count: Int) : ScreenshotBulkDeleteResult
+    data object RateLimited : ScreenshotBulkDeleteResult
+    data object Failed : ScreenshotBulkDeleteResult
+}
 
 sealed interface ScreenshotChange {
     data class Updated(val screenshot: Screenshot) : ScreenshotChange
