@@ -75,14 +75,8 @@ class GameScreenshotsViewModel @Inject constructor(
         if (_uiState.value.deletingMine) return
         _uiState.update { it.copy(deletingMine = true) }
         viewModelScope.launch {
-            val known = _uiState.value.let { state -> (state.mine.screenshots + state.community.screenshots.filter { it.isMine }).map { it.id }.toSet() }
-            val result = repository.deleteMyGameScreenshots(gameId, known)
-            if (result is ScreenshotBulkDeleteResult.Deleted) {
-                _uiState.update { state ->
-                    state.copy(community = state.community.copy(screenshots = state.community.screenshots.filterNot { it.isMine }))
-                }
-                loadMine(reset = true)
-            }
+            val result = repository.deleteMyGameScreenshots(gameId)
+            if (result is ScreenshotBulkDeleteResult.Deleted) loadMine(reset = true)
             _uiState.update { it.copy(deletingMine = false) }
             deleteResults.send(result)
         }

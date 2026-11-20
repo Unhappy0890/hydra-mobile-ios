@@ -475,7 +475,7 @@ interface ScreenshotsRepository {
 
     suspend fun delete(screenshotId: String): Boolean
 
-    suspend fun deleteMyGameScreenshots(gameId: String, knownIds: Collection<String>): ScreenshotBulkDeleteResult
+    suspend fun deleteMyGameScreenshots(gameId: String): ScreenshotBulkDeleteResult
 
     suspend fun comments(ownerId: String, screenshotId: String, sort: ScreenshotCommentSort, cursor: String?): ScreenshotCommentPage
 

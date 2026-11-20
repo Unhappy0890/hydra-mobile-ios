@@ -147,9 +147,9 @@ internal class NetworkScreenshotsRepository @Inject constructor(
         return true
     }
 
-    override suspend fun deleteMyGameScreenshots(gameId: String, knownIds: Collection<String>): ScreenshotBulkDeleteResult = try {
+    override suspend fun deleteMyGameScreenshots(gameId: String): ScreenshotBulkDeleteResult = try {
         val deleted = api.deleteGameScreenshots(gameId.substringBefore(':'), gameId.substringAfter(':')).deleted
-        knownIds.forEach { changeEvents.tryEmit(ScreenshotChange.Deleted(it)) }
+        myId()?.let { changeEvents.emit(ScreenshotChange.GameCleared(it, gameId, deleted)) }
         ScreenshotBulkDeleteResult.Deleted(deleted)
     } catch (cancellation: CancellationException) {
         throw cancellation

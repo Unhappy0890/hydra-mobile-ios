@@ -377,7 +377,10 @@ class ProfileViewModel @Inject constructor(
 
     private fun applyScreenshotChange(change: ScreenshotChange) = _screenshots.update { state ->
         val screenshots = state.screenshots.applying(change)
-        val removed = state.screenshots.size - screenshots.size
+        val removed = when {
+            change is ScreenshotChange.GameCleared && change.ownerId == screenshotOwner.value && state.game == null -> change.count
+            else -> state.screenshots.size - screenshots.size
+        }
         state.copy(screenshots = screenshots, total = state.total?.minus(removed)?.coerceAtLeast(0))
     }
 

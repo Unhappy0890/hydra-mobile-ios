@@ -90,11 +90,13 @@ sealed interface ScreenshotBulkDeleteResult {
 sealed interface ScreenshotChange {
     data class Updated(val screenshot: Screenshot) : ScreenshotChange
     data class Deleted(val screenshotId: String) : ScreenshotChange
+    data class GameCleared(val ownerId: String, val gameId: String, val count: Int) : ScreenshotChange
 }
 
 fun List<Screenshot>.applying(change: ScreenshotChange): List<Screenshot> = when (change) {
     is ScreenshotChange.Updated -> map { if (it.id == change.screenshot.id) change.screenshot else it }
     is ScreenshotChange.Deleted -> filterNot { it.id == change.screenshotId }
+    is ScreenshotChange.GameCleared -> filterNot { it.owner.id == change.ownerId && it.game.gameId == change.gameId }
 }
 
 enum class ScreenshotReportReason { Hate, NotGameScreenshot, PersonalInformation, SexualContent, Spam, Violence, Other }
