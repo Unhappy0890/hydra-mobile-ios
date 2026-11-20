@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.core.data.network
 
+import gg.hydralauncher.mobile.core.data.di.ApplicationScope
 import gg.hydralauncher.mobile.core.data.local.OfflineStore
 import gg.hydralauncher.mobile.core.data.local.OfflineStore.Shelf
 import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
@@ -66,6 +67,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -106,6 +109,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
     private val friends: FriendsRepository,
     private val account: AccountRepository,
     private val offline: OfflineStore,
+    @ApplicationScope private val scope: CoroutineScope,
 ) : CatalogueRepository {
 
     /** Remote part of a game page; small in-memory cache so back navigation is instant. */
@@ -163,16 +167,26 @@ internal class NetworkCatalogueRepository @Inject constructor(
 
     private val language: String get() = Locale.getDefault().language
 
-    private val cardStatsCache = ConcurrentHashMap<String, Pair<Long, GameStats>>()
+    private class CardStatsEntry(val at: Long, val stats: Deferred<Result<GameStats>>)
+
+    private val cardStatsCache = object : LinkedHashMap<String, CardStatsEntry>(CARD_STATS_CACHE_SIZE, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CardStatsEntry>) = size > CARD_STATS_CACHE_SIZE
+    }
 
     override suspend fun cardStats(gameId: String): GameStats? {
         val (shop, objectId) = gameId.substringBefore(':') to gameId.substringAfter(':')
         if (shop == "custom") return null
-        val now = System.currentTimeMillis()
-        cardStatsCache[gameId]?.let { (at, stats) -> if (now - at < CARD_STATS_TTL_MS) return stats }
-        val stats = attempt { api.stats(shop, objectId).toModel() } ?: return null
-        cardStatsCache[gameId] = now to stats
-        return stats
+        val entry = synchronized(cardStatsCache) {
+            val now = System.currentTimeMillis()
+            cardStatsCache[gameId]?.takeIf { now - it.at < CARD_STATS_TTL_MS }
+                ?: CardStatsEntry(now, scope.async { attemptResult { api.stats(shop, objectId).toModel() } })
+                    .also { cardStatsCache[gameId] = it }
+        }
+        val result = entry.stats.await()
+        if (result.exceptionOrNull().let { it != null && (it !is HttpException || it.code() >= 500) }) {
+            synchronized(cardStatsCache) { if (cardStatsCache[gameId] === entry) cardStatsCache.remove(gameId) }
+        }
+        return result.getOrNull()
     }
 
     override fun featured(): Flow<Game?> = flow {
@@ -677,6 +691,7 @@ private const val SUBSCRIPTION_REQUIRED = "subscription/active-subscription-requ
 private const val PROFILE_NOT_VISIBLE = "profile/profile-not-visibile"
 private const val RECOMPILATION_FILTER = "has"
 private const val CARD_STATS_TTL_MS = 30 * 60 * 1000L
+private const val CARD_STATS_CACHE_SIZE = 200
 private val COMBINED_SHOPS = setOf("steam", "epic")
 
 private val GAMES = ListSerializer(ShopAssetsDto.serializer())

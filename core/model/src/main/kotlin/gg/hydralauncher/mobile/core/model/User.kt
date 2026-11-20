@@ -171,7 +171,7 @@ data class UserSettings(
     val profileVisibility: ProfileVisibility,
     val appVersion: String,
     val cloud: CloudSubscription?,
-    val souvenirsVisibility: ProfileVisibility = ProfileVisibility.Private,
+    val souvenirsVisibility: ProfileVisibility? = null,
     val screenshotsVisibility: ProfileVisibility? = null,
     val screenshotCommentsPolicy: CommentsPolicy? = null,
     val allowCloudGifts: Boolean = true,

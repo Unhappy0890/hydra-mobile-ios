@@ -72,6 +72,7 @@ class ReviewThreadRepositoryTest {
         friends = FixedFriends(),
         account = AccountRepository(api, TestSession(signedIn = false), offline, TestNetwork(), CoroutineScope(Dispatchers.Unconfined)),
         offline = offline,
+        scope = CoroutineScope(Dispatchers.Unconfined),
     )
 
     @Test

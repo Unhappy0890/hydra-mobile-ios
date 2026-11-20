@@ -408,6 +408,9 @@ private fun MyAvatarButton(me: UserSummary, onClick: () -> Unit) {
 }
 
 /** Catalogue lists only carry genres (and sometimes a year): "Action · Adventure · 2025". */
+private fun catalogueSubtitle(game: Game): String =
+    (game.genres.take(2) + listOfNotNull(game.releaseYear?.toString())).joinToString(" · ")
+
 @Composable
 private fun CardStats(stats: GameStats?) {
     val format = remember { NumberFormat.getIntegerInstance() }
@@ -440,9 +443,6 @@ private fun CardStat(icon: ImageVector, value: String, label: String) {
         Text(value, style = MaterialTheme.typography.labelSmall, color = HydraColors.Secondary, maxLines = 1)
     }
 }
-
-private fun catalogueSubtitle(game: Game): String =
-    (game.genres.take(2) + listOfNotNull(game.releaseYear?.toString())).joinToString(" · ")
 
 private val RecentCardWidth = 112.dp
 private val FriendCardWidth = 220.dp

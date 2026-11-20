@@ -18,6 +18,7 @@ import gg.hydralauncher.mobile.core.data.util.LoadState
 import gg.hydralauncher.mobile.core.data.util.asLoadState
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendRequest
+import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.ProfileEditResult
 import gg.hydralauncher.mobile.core.model.ProfileLibraryPlatform
@@ -177,7 +178,7 @@ class ProfileViewModel @Inject constructor(
         cloudActive,
         acknowledgedNotice,
     ) { self, visibility, cloud, acknowledged ->
-        visibility.takeIf { self != null && cloud && it != ProfileVisibility.Public && acknowledged != it.name }
+        visibility?.takeIf { self != null && cloud && it != ProfileVisibility.Public && acknowledged != it.name }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun dismissSouvenirNotice() {
@@ -377,10 +378,16 @@ class ProfileViewModel @Inject constructor(
 
     private fun applyScreenshotChange(change: ScreenshotChange) = _screenshots.update { state ->
         val screenshots = state.screenshots.applying(change)
-        val removed = when {
-            change is ScreenshotChange.GameCleared && change.ownerId == screenshotOwner.value && state.game == null -> change.count
-            else -> state.screenshots.size - screenshots.size
+        if (change is ScreenshotChange.GameCleared && change.ownerId == screenshotOwner.value) {
+            val isCleared = { filter: ScreenshotGameFilter -> filter.objectId?.let { Game.id(filter.shop, it) } == change.gameId }
+            val total = when {
+                state.game == null -> state.total?.minus(change.count)?.coerceAtLeast(0)
+                isCleared(state.game) -> 0
+                else -> state.total
+            }
+            return@update state.copy(screenshots = screenshots, games = state.games.filterNot(isCleared), total = total)
         }
+        val removed = state.screenshots.size - screenshots.size
         state.copy(screenshots = screenshots, total = state.total?.minus(removed)?.coerceAtLeast(0))
     }
 

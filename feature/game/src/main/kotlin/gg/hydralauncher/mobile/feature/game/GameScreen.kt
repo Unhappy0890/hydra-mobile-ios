@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.feature.game
 
+import android.os.Build
 import android.text.format.DateUtils
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -137,6 +138,7 @@ import gg.hydralauncher.mobile.core.ui.formatRating
 import gg.hydralauncher.mobile.core.ui.rememberReviewActions
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import kotlin.math.sqrt
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -493,6 +495,12 @@ private fun GameDetailsList(
     val display = LocalDisplayPreferences.current
     val classic = details.game.shop == LibraryGame.CLASSICS_SHOP
     val classicsLayout = classic && !display.classicsUseHeroLayout
+    var bookmarkPlayed by rememberSaveable(details.game.id) { mutableStateOf(false) }
+    val bookmark: (@Composable () -> Unit)? = if (classic && !display.hideClassicsBookmark) {
+        { ClassicsBookmark(played = bookmarkPlayed, onPlayed = { bookmarkPlayed = true }, modifier = Modifier.fillMaxSize().statusBarsPadding()) }
+    } else {
+        null
+    }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -501,9 +509,9 @@ private fun GameDetailsList(
     ) {
         item(key = "hero") {
             if (classicsLayout) {
-                ClassicsHero(details.game, bar, showBookmark = !display.hideClassicsBookmark)
+                ClassicsHero(details.game, bar, bookmark)
             } else {
-                GameHero(details.game, bar, onLogoError = { logoFailed = true }, showBookmark = classic && !display.hideClassicsBookmark)
+                GameHero(details.game, bar, onLogoError = { logoFailed = true }, bookmark = bookmark)
             }
         }
         item(key = "title") {
@@ -699,7 +707,7 @@ internal fun GameTopBar(
  * fades out as it slides under the top bar.
  */
 @Composable
-private fun GameHero(game: Game, bar: HeroBarState, onLogoError: () -> Unit, showBookmark: Boolean) {
+private fun GameHero(game: Game, bar: HeroBarState, onLogoError: () -> Unit, bookmark: (@Composable () -> Unit)?) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -718,7 +726,7 @@ private fun GameHero(game: Game, bar: HeroBarState, onLogoError: () -> Unit, sho
                     .fillMaxSize()
                     .background(Brush.verticalGradient(0f to Color(0x8C151515), 0.3f to Color.Transparent)),
             )
-            if (showBookmark) ClassicsBookmark(Modifier.fillMaxSize().statusBarsPadding())
+            bookmark?.invoke()
         }
         // The bottom fade rides with the item, so the artwork always melts into the content.
         Box(
@@ -745,7 +753,7 @@ private fun GameHero(game: Game, bar: HeroBarState, onLogoError: () -> Unit, sho
 }
 
 @Composable
-private fun ClassicsHero(game: Game, bar: HeroBarState, showBookmark: Boolean) {
+private fun ClassicsHero(game: Game, bar: HeroBarState, bookmark: (@Composable () -> Unit)?) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -763,8 +771,9 @@ private fun ClassicsHero(game: Game, bar: HeroBarState, showBookmark: Boolean) {
                     }
                     .blur(24.dp),
             )
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)))
-            if (showBookmark) ClassicsBookmark(Modifier.fillMaxSize().statusBarsPadding())
+            val blurs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (blurs) 0.48f else 0.72f)))
+            bookmark?.invoke()
         }
         Box(
             Modifier
@@ -825,15 +834,19 @@ private fun ClassicsHero(game: Game, bar: HeroBarState, showBookmark: Boolean) {
 }
 
 @Composable
-private fun ClassicsBookmark(modifier: Modifier = Modifier) {
-    val reveal = remember { BookmarkColors.map { Animatable(0f) } }
+private fun ClassicsBookmark(played: Boolean, onPlayed: () -> Unit, modifier: Modifier = Modifier) {
+    val reveal = remember { BookmarkColors.map { Animatable(if (played) 1f else 0f) } }
     LaunchedEffect(Unit) {
-        reveal.forEachIndexed { index, band ->
-            launch {
-                delay(index * 120L)
-                band.animateTo(1f, tween(320, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)))
+        if (played) return@LaunchedEffect
+        coroutineScope {
+            reveal.forEachIndexed { index, band ->
+                launch {
+                    delay(index * 120L)
+                    band.animateTo(1f, tween(320, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)))
+                }
             }
         }
+        onPlayed()
     }
     Canvas(modifier.clipToBounds()) {
         val thickness = BookmarkBand.toPx()

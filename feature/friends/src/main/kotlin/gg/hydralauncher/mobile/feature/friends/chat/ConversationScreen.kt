@@ -2,6 +2,7 @@ package gg.hydralauncher.mobile.feature.friends.chat
 
 import android.content.ClipData
 import android.os.Build
+import android.view.inputmethod.InputContentInfo
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
@@ -89,6 +90,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.os.BundleCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -121,6 +123,7 @@ import kotlinx.coroutines.launch
 
 /** Picker target for the message being written, rather than a message's reaction. */
 private const val COMPOSER = -1
+private const val KEYBOARD_CONTENT_GRANT = "EXTRA_INPUT_CONTENT_INFO"
 
 @Composable
 internal fun ConversationScreen(
@@ -511,7 +514,7 @@ private fun ConversationTopBar(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 52.dp)
+                    .fillMaxHeight()
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(onClickLabel = stringResource(R.string.chat_view_profile_of, friend.displayName), onClick = onProfileClick)
                     .padding(horizontal = 4.dp),
@@ -700,7 +703,7 @@ private fun Composer(
     imagesEnabled: Boolean,
     preparingImages: Boolean,
     onAddImages: () -> Unit,
-    onPasteImages: (List<String>) -> Unit,
+    onPasteImages: (uris: List<String>, onRead: () -> Unit) -> Unit,
     onToggleSpoiler: (String) -> Unit,
     onRemoveImage: (String) -> Unit,
     onSend: () -> Unit,
@@ -818,7 +821,9 @@ private fun Composer(
                                 pasted += uri.toString()
                                 true
                             }
-                            latestOnPasteImages(pasted)
+                            val keyboardGrant = content.platformTransferableContent?.extras
+                                ?.let { BundleCompat.getParcelable(it, KEYBOARD_CONTENT_GRANT, InputContentInfo::class.java) }
+                            latestOnPasteImages(pasted) { keyboardGrant?.releasePermission() }
                             rest
                         }
                         .semantics { contentDescription = placeholder },

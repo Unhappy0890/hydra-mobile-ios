@@ -358,7 +358,11 @@ internal fun ReviewSheet(
                     IconButton(onClick = { onScoreChange(score) }, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = if (selected) HydraIcons.StarFilled else HydraIcons.Star,
-                            contentDescription = pluralStringResource(R.plurals.game_rate_stars, score, score) + ", " + stringResource(scoreLabel(score)),
+                            contentDescription = stringResource(
+                                R.string.game_rate_star_with_label,
+                                pluralStringResource(R.plurals.game_rate_stars, score, score),
+                                stringResource(scoreLabel(score)),
+                            ),
                             tint = if (selected) HydraColors.Muted else HydraColors.Disabled,
                             modifier = Modifier.size(28.dp),
                         )

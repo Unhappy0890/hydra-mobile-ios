@@ -245,7 +245,7 @@ internal fun SettingsContent(
                                     SettingsRow(
                                         icon = HydraIcons.Trophy,
                                         title = stringResource(R.string.settings_souvenirs_visibility),
-                                        subtitle = settings.souvenirsVisibility.label,
+                                        subtitle = settings.souvenirsVisibility?.label,
                                         onClick = { openDialog = PrivacyDialog.Souvenirs },
                                     )
                                     settings.screenshotsVisibility?.let { visibility ->
@@ -588,7 +588,7 @@ private val CommentsPolicy.labelRes: Int
 private fun <T> ChoiceDialog(
     title: String,
     options: List<Pair<T, String>>,
-    current: T,
+    current: T?,
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
