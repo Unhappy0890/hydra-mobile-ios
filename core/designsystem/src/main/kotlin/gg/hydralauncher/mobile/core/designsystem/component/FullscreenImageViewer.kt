@@ -23,10 +23,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
+import gg.hydralauncher.mobile.core.designsystem.R
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import kotlin.math.abs
 import kotlinx.coroutines.launch
@@ -44,7 +46,7 @@ fun FullscreenImageViewer(
     url: String,
     contentDescription: String?,
     onDismiss: () -> Unit,
-    closeLabel: String = "Close",
+    closeLabel: String = stringResource(R.string.designsystem_close),
 ) {
     Dialog(
         onDismissRequest = onDismiss,

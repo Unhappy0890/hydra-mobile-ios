@@ -130,6 +130,7 @@ import gg.hydralauncher.mobile.core.model.ScreenshotGameFilter
 import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.model.Souvenir
 import gg.hydralauncher.mobile.core.model.SouvenirSort
+import gg.hydralauncher.mobile.core.model.SouvenirsHidden
 import gg.hydralauncher.mobile.core.model.UserProfile
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameActivityLine
@@ -1794,6 +1795,18 @@ private fun LazyListScope.souvenirsTab(
     onSouvenirClick: (Souvenir) -> Unit,
     onLike: (Souvenir) -> Unit,
 ) {
+    if (state.hidden != null && !isSelf) {
+        item(key = "souvenirs-hidden") {
+            EmptyState(
+                icon = HydraIcons.Lock,
+                title = stringResource(
+                    if (state.hidden == SouvenirsHidden.FriendsOnly) R.string.profile_souvenirs_friends_only else R.string.profile_souvenirs_private,
+                ),
+                message = stringResource(R.string.profile_souvenirs_hidden_message),
+            )
+        }
+        return
+    }
     if (state.souvenirs.isEmpty() && !state.loading && state.sort == SouvenirSort.Recent) {
         item(key = "souvenirs-empty") {
             val (title, message) = when {

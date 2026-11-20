@@ -298,7 +298,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
                 stats = remote.stats,
                 howLongToBeat = remote.howLongToBeat,
                 achievements = remote.achievements.map { achievement ->
-                    unlocked[achievement.id]?.let { achievement.copy(unlockedAt = it.at, souvenirUrl = it.souvenirUrl) } ?: achievement
+                    unlocked[achievement.id]?.let { achievement.copy(unlockedAt = it.at, unlockedWithoutDate = it.at == null, souvenirUrl = it.souvenirUrl) } ?: achievement
                 },
                 achievementsTotal = remote.achievements.size,
                 reviewSummary = ReviewSummary(
@@ -612,7 +612,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
                 api.unlockedAchievements(me.id, shop, objectId, language)
             }
         }
-        val own = unlocked.orEmpty().associate { it.name to Unlock(it.unlockTime ?: 0L, it.imageUrl) }
+        val own = unlocked.orEmpty().associate { it.name to Unlock(it.unlockTime, it.imageUrl) }
         if (unlocked != null) emit(own)
         if (shop !in COMBINED_SHOPS || library.games.first().none { it.includes(gameId) }) return@flow
         val combined = withTimeoutOrNull(COMBINED_TIMEOUT_MS) { attempt { api.combinedAchievements(shop, objectId, language) } }
@@ -621,12 +621,12 @@ internal class NetworkCatalogueRepository @Inject constructor(
         combined.achievements.forEach { group ->
             val mine = group.variants.firstOrNull { it.shop == shop && it.objectId == objectId } ?: return@forEach
             val source = group.variants.filter { it.unlockTime != null }.minByOrNull { if (it.shop == "steam") 0 else 1 } ?: return@forEach
-            merged[mine.name] = Unlock(source.unlockTime ?: 0L, source.imageUrl ?: mine.imageUrl ?: own[mine.name]?.souvenirUrl)
+            merged[mine.name] = Unlock(source.unlockTime, source.imageUrl ?: mine.imageUrl ?: own[mine.name]?.souvenirUrl)
         }
         if (merged != own) emit(merged)
     }
 
-    private data class Unlock(val at: Long, val souvenirUrl: String?)
+    private data class Unlock(val at: Long?, val souvenirUrl: String?)
 
     private fun Flow<List<Game>>.withOwnership(): Flow<List<CatalogueEntry>> =
         combine(library.games.map { owned -> owned.flatMapTo(HashSet()) { it.memberIds } }) { games, owned ->

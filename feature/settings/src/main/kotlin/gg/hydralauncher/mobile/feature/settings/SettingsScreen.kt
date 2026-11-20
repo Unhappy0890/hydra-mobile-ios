@@ -34,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,7 +71,6 @@ import gg.hydralauncher.mobile.core.ui.avatarImageUrl
 import gg.hydralauncher.mobile.core.ui.sharedAvatar
 import java.text.DateFormat
 import java.util.Date
-import kotlinx.coroutines.launch
 
 private const val HYDRA_URL = "https://hydralauncher.gg"
 
@@ -111,9 +109,9 @@ internal fun SettingsScreen(
     SettingsContent(
         uiState = uiState,
         onMyProfileClick = onMyProfileClick,
-        onProfileVisibility = viewModel::setProfileVisibility,
         onPrivacyChange = { change ->
             when (change) {
+                is PrivacyChange.Profile -> viewModel.setProfileVisibility(change.visibility)
                 is PrivacyChange.Souvenirs -> viewModel.setSouvenirsVisibility(change.visibility)
                 is PrivacyChange.Screenshots -> viewModel.setScreenshotsVisibility(change.visibility)
                 is PrivacyChange.Comments -> viewModel.setScreenshotCommentsPolicy(change.policy)
@@ -135,6 +133,7 @@ internal fun SettingsScreen(
 }
 
 internal sealed interface PrivacyChange {
+    data class Profile(val visibility: ProfileVisibility) : PrivacyChange
     data class Souvenirs(val visibility: ProfileVisibility) : PrivacyChange
     data class Screenshots(val visibility: ProfileVisibility) : PrivacyChange
     data class Comments(val policy: CommentsPolicy) : PrivacyChange
@@ -155,7 +154,6 @@ private enum class PrivacyDialog { Profile, Souvenirs, Screenshots, Comments }
 internal fun SettingsContent(
     uiState: SettingsUiState,
     onMyProfileClick: (me: UserSummary) -> Unit,
-    onProfileVisibility: (ProfileVisibility) -> Unit,
     onPrivacyChange: (PrivacyChange) -> Unit,
     onBlockedUsersClick: () -> Unit,
     onSignOut: () -> Unit,
@@ -163,14 +161,10 @@ internal fun SettingsContent(
     onDisplayChange: (DisplayChange) -> Unit = {},
     onAccountPage: (AccountPage) -> Unit = {},
 ) {
-    val snackbar = LocalSnackbarHostState.current
-    val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     var openDialog by rememberSaveable { mutableStateOf<PrivacyDialog?>(null) }
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
 
-    val visibilitySaved = stringResource(R.string.settings_visibility_saved)
-    fun toast(message: String) = scope.launch { snackbar.showSnackbar(message) }
 
     Box(Modifier.fillMaxSize().background(HydraColors.Background)) {
         // Pinned behind the list: the list scrolls over it, it never moves.
@@ -366,9 +360,8 @@ internal fun SettingsContent(
                                 options = visibilityOptions,
                                 current = settings.profileVisibility,
                                 onSelect = {
-                                    onProfileVisibility(it)
+                                    onPrivacyChange(PrivacyChange.Profile(it))
                                     dismiss()
-                                    toast(visibilitySaved)
                                 },
                                 onDismiss = dismiss,
                             )

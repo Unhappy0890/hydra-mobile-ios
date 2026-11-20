@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -249,25 +250,25 @@ private fun OnboardingPage(
             when (page) {
                 0 -> {
                     StepText(
-                        title = "Your library, in your pocket",
-                        body = "Every game in your Hydra library, with playtime and what you played recently, synced from desktop.",
+                        title = stringResource(R.string.onboarding_library_title),
+                        body = stringResource(R.string.onboarding_library_body),
                     )
-                    HydraButton("Next", onClick = onNext, height = 52.dp, modifier = Modifier.fillMaxWidth())
+                    HydraButton(stringResource(R.string.onboarding_next), onClick = onNext, height = 52.dp, modifier = Modifier.fillMaxWidth())
                 }
                 1 -> {
                     StepText(
-                        title = "Play along with friends",
-                        body = "See what your friends are playing right now, and follow your achievements and playtime in every game.",
+                        title = stringResource(R.string.onboarding_friends_title),
+                        body = stringResource(R.string.onboarding_friends_body),
                     )
-                    HydraButton("Next", onClick = onNext, height = 52.dp, modifier = Modifier.fillMaxWidth())
+                    HydraButton(stringResource(R.string.onboarding_next), onClick = onNext, height = 52.dp, modifier = Modifier.fillMaxWidth())
                 }
                 else -> {
                     StepText(
-                        title = "Sign in to Hydra",
-                        body = "Your Hydra account syncs your library, achievements and friends. New here? You can create one on the same page.",
+                        title = stringResource(R.string.onboarding_sign_in_title),
+                        body = stringResource(R.string.onboarding_sign_in_body),
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        HydraButton("Sign in", onClick = onSignIn, height = 52.dp, modifier = Modifier.fillMaxWidth())
+                        HydraButton(stringResource(R.string.onboarding_sign_in), onClick = onSignIn, height = 52.dp, modifier = Modifier.fillMaxWidth())
                         SignInNote(failed = state.signInFailed, host = signInHost)
                     }
                 }
@@ -305,10 +306,10 @@ private fun SignInNote(failed: Boolean, host: String) {
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
         if (failed) {
-            Text("Couldn't finish signing in. Try again.", fontSize = 12.sp, lineHeight = 16.sp, color = HydraColors.ErrorText)
+            Text(stringResource(R.string.onboarding_sign_in_failed), fontSize = 12.sp, lineHeight = 16.sp, color = HydraColors.ErrorText)
         } else {
             Icon(HydraIcons.Lock, contentDescription = null, tint = HydraColors.Placeholder, modifier = Modifier.size(14.dp))
-            Text("Opens $host in a secure window", fontSize = 12.sp, lineHeight = 16.sp, color = HydraColors.Placeholder)
+            Text(stringResource(R.string.onboarding_sign_in_note, host), fontSize = 12.sp, lineHeight = 16.sp, color = HydraColors.Placeholder)
         }
     }
 }
@@ -338,7 +339,7 @@ private fun OnboardingHeader(
                 if (page > 0) {
                     HydraIconButton(
                         icon = HydraIcons.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.onboarding_back),
                         onClick = onBack,
                         style = HydraIconButtonStyle.Plain,
                         size = 48.dp,
@@ -348,7 +349,7 @@ private fun OnboardingHeader(
                 } else {
                     Icon(
                         HydraIcons.HydraLogo,
-                        contentDescription = "Hydra",
+                        contentDescription = stringResource(R.string.onboarding_hydra),
                         tint = HydraColors.Muted,
                         modifier = Modifier.padding(start = 10.dp).size(30.dp, 27.dp),
                     )
@@ -358,7 +359,7 @@ private fun OnboardingHeader(
                 repeat(PAGE_COUNT) { step -> StepDot(step, selected = step == page, onClick = { onStep(step) }) }
             }
             Box(Modifier.width(96.dp), contentAlignment = Alignment.CenterEnd) {
-                if (page < PAGE_COUNT - 1) HydraTextButton("Skip", onClick = onSkip)
+                if (page < PAGE_COUNT - 1) HydraTextButton(stringResource(R.string.onboarding_skip), onClick = onSkip)
             }
         }
     }
@@ -372,11 +373,12 @@ private fun StepDot(step: Int, selected: Boolean, onClick: () -> Unit) {
         tween(300),
         label = "dotColor",
     )
+    val stepDescription = stringResource(R.string.onboarding_step, step + 1, PAGE_COUNT)
     Box(
         Modifier
             .size(30.dp, 44.dp)
             .semantics {
-                contentDescription = "Step ${step + 1} of $PAGE_COUNT"
+                contentDescription = stepDescription
                 this.selected = selected
             }
             .clickable(role = Role.Tab, onClick = onClick),

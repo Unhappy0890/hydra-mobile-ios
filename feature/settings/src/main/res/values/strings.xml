@@ -29,7 +29,6 @@
     <string name="settings_sign_out_title">Are you sure?</string>
     <string name="settings_sign_out_text">Your library is linked with your current account. When signing out, your library will not be visible anymore, and no progress will be saved. Continue with sign out?</string>
     <string name="settings_cancel">Cancel</string>
-    <string name="settings_visibility_saved">Profile visibility updated</string>
     <string name="settings_souvenirs_visibility">Souvenirs visibility</string>
     <string name="settings_screenshots_visibility">Screenshots visibility</string>
     <string name="settings_screenshot_comments">Screenshot comments</string>

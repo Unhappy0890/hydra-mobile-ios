@@ -1,0 +1,20 @@
+<resources>
+    <string name="onboarding_library_title">Your library, in your pocket</string>
+    <string name="onboarding_library_body">Every game in your Hydra library, with playtime and what you played recently, synced from desktop.</string>
+    <string name="onboarding_friends_title">Play along with friends</string>
+    <string name="onboarding_friends_body">See what your friends are playing right now, and follow your achievements and playtime in every game.</string>
+    <string name="onboarding_sign_in_title">Sign in to Hydra</string>
+    <string name="onboarding_sign_in_body">Your Hydra account syncs your library, achievements and friends. New here? You can create one on the same page.</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_back">Back</string>
+    <string name="onboarding_hydra">Hydra</string>
+    <string name="onboarding_step">Step %1$d of %2$d</string>
+    <string name="onboarding_sign_in">Sign in</string>
+    <string name="onboarding_sign_in_failed">Couldn\'t finish signing in. Try again.</string>
+    <string name="onboarding_sign_in_note">Opens %1$s in a secure window</string>
+    <string name="onboarding_close_sign_in">Close sign-in</string>
+    <string name="onboarding_returning">Returning to Hydra…</string>
+    <string name="onboarding_secure_connection">Secure connection</string>
+    <string name="onboarding_achievement_unlocked">Achievement unlocked</string>
+</resources>
