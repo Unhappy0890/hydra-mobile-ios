@@ -5,13 +5,14 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
+import gg.hydralauncher.mobile.core.ui.navigateOnce
 import gg.hydralauncher.mobile.feature.notifications.NotificationsScreen
 import kotlinx.serialization.Serializable
 
 @Serializable
 data object NotificationsRoute
 
-fun NavController.navigateToNotifications() = navigate(NotificationsRoute)
+fun NavController.navigateToNotifications() = navigateOnce(NotificationsRoute)
 
 fun NavGraphBuilder.notificationsScreen(
     onBack: () -> Unit,

@@ -114,6 +114,7 @@ class FriendsViewModel @Inject constructor(
     val addFriendState: StateFlow<AddFriendUiState> = _addFriendState.asStateFlow()
 
     private var lookupJob: Job? = null
+    private val actionRunning = MutableStateFlow(false)
 
     fun onQueryChange(value: String) {
         query = value
@@ -121,15 +122,15 @@ class FriendsViewModel @Inject constructor(
 
     // Each action returns false, without trying, while offline.
 
-    fun acceptRequest(requestId: String): Boolean = act { friendsRepository.acceptRequest(requestId) }
+    fun acceptRequest(requestId: String): Boolean? = act { friendsRepository.acceptRequest(requestId) }
 
-    fun refuseRequest(requestId: String): Boolean = act { friendsRepository.refuseRequest(requestId) }
+    fun refuseRequest(requestId: String): Boolean? = act { friendsRepository.refuseRequest(requestId) }
 
-    fun cancelRequest(requestId: String): Boolean = act { friendsRepository.cancelRequest(requestId) }
+    fun cancelRequest(requestId: String): Boolean? = act { friendsRepository.cancelRequest(requestId) }
 
-    fun undoFriendship(userId: String): Boolean = act { friendsRepository.undoFriendship(userId) }
+    fun undoFriendship(userId: String): Boolean? = act { friendsRepository.undoFriendship(userId) }
 
-    fun blockUser(userId: String): Boolean = act { friendsRepository.blockUser(userId) }
+    fun blockUser(userId: String): Boolean? = act { friendsRepository.blockUser(userId) }
 
     fun onFriendCodeChange(raw: String) {
         // Friend codes are user ids, which are case-sensitive.
@@ -171,10 +172,15 @@ class FriendsViewModel @Inject constructor(
     fun sendFriendRequest() {
         val found = _addFriendState.value.lookup as? FriendLookup.Found ?: return
         if (found.relation != FoundRelation.None) return
+        if (!actionRunning.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
-            friendsRepository.sendRequest(found.user.id)
-            _addFriendState.update {
-                it.copy(requestSent = true, lookup = found.copy(relation = FoundRelation.Pending))
+            try {
+                friendsRepository.sendRequest(found.user.id)
+                _addFriendState.update {
+                    it.copy(requestSent = true, lookup = found.copy(relation = FoundRelation.Pending))
+                }
+            } finally {
+                actionRunning.value = false
             }
         }
     }
@@ -184,9 +190,16 @@ class FriendsViewModel @Inject constructor(
         _addFriendState.value = AddFriendUiState()
     }
 
-    private fun act(action: suspend () -> Unit): Boolean {
+    private fun act(action: suspend () -> Unit): Boolean? {
         if (!networkMonitor.isOnline.value) return false
-        viewModelScope.launch { action() }
+        if (!actionRunning.compareAndSet(expect = false, update = true)) return null
+        viewModelScope.launch {
+            try {
+                action()
+            } finally {
+                actionRunning.value = false
+            }
+        }
         return true
     }
 }

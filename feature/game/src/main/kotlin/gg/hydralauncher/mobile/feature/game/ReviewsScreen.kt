@@ -75,6 +75,12 @@ internal fun ReviewsScreen(
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
     val submittedMessage = stringResource(R.string.game_review_submitted)
+    val submitFailedMessage = stringResource(R.string.game_review_submit_failed)
+    LaunchedEffect(viewModel) {
+        viewModel.reviewResults.collect { posted ->
+            snackbar.showSnackbar(if (posted) submittedMessage else submitFailedMessage, duration = SnackbarDuration.Short)
+        }
+    }
     val account = LocalAccountAccess.current
     val promptSignIn = rememberSignInSnackbar()
     val signInToReview = stringResource(R.string.game_sign_in_to_review)
@@ -94,10 +100,7 @@ internal fun ReviewsScreen(
         onWriteReview = { if (account.signedIn) viewModel.openReview() else promptSignIn(signInToReview) },
         onReviewScoreChange = viewModel::setReviewScore,
         onReviewTextChange = viewModel::setReviewText,
-        onSubmitReview = {
-            viewModel.submitReview()
-            scope.launch { snackbar.showSnackbar(submittedMessage, duration = SnackbarDuration.Short) }
-        },
+        onSubmitReview = viewModel::submitReview,
         onDismissReview = viewModel::dismissReview,
     )
 }

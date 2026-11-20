@@ -20,10 +20,12 @@ import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.model.applying
 import gg.hydralauncher.mobile.feature.game.navigation.GameRoute
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,6 +36,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -77,6 +80,7 @@ class GameViewModel @Inject constructor(
     private var suggestionJob: Job? = null
 
     private val reviewed = MutableStateFlow<Boolean?>(null)
+    private val libraryBusy = AtomicBoolean(false)
     val hasReviewed: StateFlow<Boolean?> = reviewed.asStateFlow()
     val reviewPromptDismissedAt: StateFlow<Long> = displayPreferences.preferences
         .map { it.reviewPromptDismissedAt }
@@ -169,21 +173,48 @@ class GameViewModel @Inject constructor(
     }
 
     /** With [favorite], also favorites it once it's in, as the heart does for a game not yet added. */
-    fun addToLibrary(favorite: Boolean = false) {
-        val game = (uiState.value as? GameUiState.Success)?.details?.game ?: return
-        viewModelScope.launch {
+    fun addToLibrary(favorite: Boolean = false): Boolean {
+        val game = (uiState.value as? GameUiState.Success)?.details?.game ?: return false
+        return libraryAct {
             libraryRepository.addToLibrary(game)
             if (favorite) libraryRepository.toggleFavorite(gameId)
         }
     }
 
-    fun removeFromLibrary() {
-        viewModelScope.launch { libraryRepository.removeFromLibrary(gameId) }
+    fun removeFromLibrary(): Boolean = libraryAct { libraryRepository.removeFromLibrary(gameId) }
+
+    fun toggleFavorite(): Boolean = libraryAct { libraryRepository.toggleFavorite(gameId) }
+
+    fun undoAdd() {
+        libraryAct(queue = true) { libraryRepository.removeFromLibrary(gameId) }
     }
 
-    fun toggleFavorite() {
-        viewModelScope.launch { libraryRepository.toggleFavorite(gameId) }
+    fun undoRemove() {
+        val game = (uiState.value as? GameUiState.Success)?.details?.game ?: return
+        libraryAct(queue = true) { libraryRepository.addToLibrary(game) }
     }
+
+    private fun libraryAct(queue: Boolean = false, block: suspend () -> Unit): Boolean {
+        if (!libraryBusy.compareAndSet(false, true)) {
+            if (queue) queuedLibraryAction = block
+            return false
+        }
+        viewModelScope.launch {
+            try {
+                block()
+                while (true) {
+                    val next = queuedLibraryAction ?: break
+                    queuedLibraryAction = null
+                    next()
+                }
+            } finally {
+                libraryBusy.set(false)
+            }
+        }
+        return true
+    }
+
+    private var queuedLibraryAction: (suspend () -> Unit)? = null
 
     fun openReview(score: Int) = composer.open(score)
 
@@ -195,13 +226,17 @@ class GameViewModel @Inject constructor(
 
     fun submitReview() {
         viewModelScope.launch {
-            val posted = composer.submit { score, text -> catalogueRepository.submitReview(gameId, score, text) }
+            val posted = composer.submit { score, text -> catalogueRepository.submitReview(gameId, score, text) } ?: return@launch
             if (posted) {
                 reviewed.value = true
                 retry()
             }
+            reviewResultChannel.send(posted)
         }
     }
+
+    private val reviewResultChannel = Channel<Boolean>(Channel.BUFFERED)
+    val reviewResults: Flow<Boolean> = reviewResultChannel.receiveAsFlow()
 
     suspend fun voteReview(review: Review, vote: Vote): Boolean = catalogueRepository.voteReview(gameId, review.id, vote)
 

@@ -104,7 +104,19 @@ class SettingsViewModel @Inject constructor(
 
     fun setScreenshotCommentsPolicy(policy: CommentsPolicy) = save { settingsRepository.setScreenshotCommentsPolicy(policy) }
 
-    fun setAllowCloudGifts(allow: Boolean) = save { settingsRepository.setAllowCloudGifts(allow) }
+    fun setAllowCloudGifts(allow: Boolean) {
+        if (savingGifts) return
+        savingGifts = true
+        viewModelScope.launch {
+            try {
+                saveResults.emit(settingsRepository.setAllowCloudGifts(allow))
+            } finally {
+                savingGifts = false
+            }
+        }
+    }
+
+    private var savingGifts = false
 
     fun setShowSensitiveScreenshots(show: Boolean) = displayPreferences.setShowSensitiveScreenshots(show)
 

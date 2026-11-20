@@ -8,6 +8,7 @@ import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
+import gg.hydralauncher.mobile.core.ui.navigateOnce
 import gg.hydralauncher.mobile.feature.leaderboards.GameLeaderboardScreen
 import gg.hydralauncher.mobile.feature.leaderboards.LeaderboardsScreen
 import kotlinx.serialization.Serializable
@@ -25,7 +26,7 @@ fun NavController.navigateToGameLeaderboard(
     title: String,
     period: LeaderboardPeriod = LeaderboardPeriod.Week,
     scope: LeaderboardScope = LeaderboardScope.Global,
-) = navigate(GameLeaderboardRoute(gameId, title, period.apiValue, scope.apiValue))
+) = navigateOnce(GameLeaderboardRoute(gameId, title, period.apiValue, scope.apiValue))
 
 @Composable
 fun LeaderboardsTab(

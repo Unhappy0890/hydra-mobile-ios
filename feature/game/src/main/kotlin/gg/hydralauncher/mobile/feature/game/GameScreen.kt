@@ -186,6 +186,10 @@ internal fun GameScreen(
     val offlineMessage = stringResource(R.string.game_offline)
     val undoLabel = stringResource(R.string.game_undo)
     val submittedMessage = stringResource(R.string.game_review_submitted)
+    val submitFailedMessage = stringResource(R.string.game_review_submit_failed)
+    LaunchedEffect(viewModel) {
+        viewModel.reviewResults.collect { posted -> snackbar.showSnackbar(if (posted) submittedMessage else submitFailedMessage) }
+    }
     val account = LocalAccountAccess.current
     val promptSignIn = rememberSignInSnackbar()
     val signInToAdd = stringResource(R.string.game_sign_in_to_add)
@@ -260,17 +264,15 @@ internal fun GameScreen(
                     promptSignIn(signInToAdd)
                 } else if (viewModel.isOffline) {
                     showSnackbar(offlineMessage)
-                } else {
-                    viewModel.addToLibrary()
-                    showSnackbar(addedMessage) { viewModel.removeFromLibrary() }
+                } else if (viewModel.addToLibrary()) {
+                    showSnackbar(addedMessage) { viewModel.undoAdd() }
                 }
             },
             onRemoveFromLibrary = {
                 if (viewModel.isOffline) {
                     showSnackbar(offlineMessage)
-                } else {
-                    viewModel.removeFromLibrary()
-                    showSnackbar(removedMessage) { viewModel.addToLibrary() }
+                } else if (viewModel.removeFromLibrary()) {
+                    showSnackbar(removedMessage) { viewModel.undoRemove() }
                 }
             },
             onToggleFavorite = { if (viewModel.isOffline) showSnackbar(offlineMessage) else viewModel.toggleFavorite() },
@@ -280,9 +282,8 @@ internal fun GameScreen(
                     promptSignIn(signInToFavorite)
                 } else if (viewModel.isOffline) {
                     showSnackbar(offlineMessage)
-                } else {
-                    viewModel.addToLibrary(favorite = true)
-                    showSnackbar(addedMessage) { viewModel.removeFromLibrary() }
+                } else if (viewModel.addToLibrary(favorite = true)) {
+                    showSnackbar(addedMessage) { viewModel.undoAdd() }
                 }
             },
             onProfileClick = onProfileClick,
@@ -292,10 +293,7 @@ internal fun GameScreen(
             onRate = { score -> if (account.signedIn) viewModel.openReview(score) else promptSignIn(signInToReview) },
             onReviewScoreChange = viewModel::setReviewScore,
             onReviewTextChange = viewModel::setReviewText,
-            onSubmitReview = {
-                viewModel.submitReview()
-                showSnackbar(submittedMessage)
-            },
+            onSubmitReview = viewModel::submitReview,
             onDismissReview = viewModel::dismissReview,
             reviewGate = reviewGate,
             onDismissReviewPrompt = viewModel::dismissReviewPrompt,
