@@ -38,6 +38,7 @@ import gg.hydralauncher.mobile.core.model.FriendStreak
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.GameCollection
 import gg.hydralauncher.mobile.core.model.GameDetails
+import gg.hydralauncher.mobile.core.model.GameStats
 import gg.hydralauncher.mobile.core.model.LeaderboardBundle
 import gg.hydralauncher.mobile.core.model.LeaderboardEntry
 import gg.hydralauncher.mobile.core.model.LeaderboardFeatures
@@ -66,6 +67,7 @@ import gg.hydralauncher.mobile.core.model.ReviewPage
 import gg.hydralauncher.mobile.core.model.ReviewReply
 import gg.hydralauncher.mobile.core.model.ReviewSort
 import gg.hydralauncher.mobile.core.model.Screenshot
+import gg.hydralauncher.mobile.core.model.ScreenshotBulkDeleteResult
 import gg.hydralauncher.mobile.core.model.ScreenshotChange
 import gg.hydralauncher.mobile.core.model.ScreenshotCommentPage
 import gg.hydralauncher.mobile.core.model.ScreenshotCommentResult
@@ -117,6 +119,7 @@ interface CatalogueRepository {
     fun gameDetails(gameId: String): Flow<GameDetails>
 
     suspend fun surpriseGameId(): String?
+    suspend fun cardStats(gameId: String): GameStats?
 
     /** One page of reviews, [skip] reviews in. Throws like the flows above. */
     suspend fun reviewPage(
@@ -249,6 +252,8 @@ interface FriendsRepository {
 interface ChatRepository {
     /** Every conversation, newest first. */
     val conversations: Flow<List<ChatConversation>>
+
+    val incomingMessages: Flow<String>
 
     /** Where fetching [conversations] stands, for the list's loading and retry states. */
     val conversationPaging: StateFlow<ConversationPaging>
@@ -470,6 +475,8 @@ interface ScreenshotsRepository {
 
     suspend fun delete(screenshotId: String): Boolean
 
+    suspend fun deleteMyGameScreenshots(gameId: String): ScreenshotBulkDeleteResult
+
     suspend fun comments(ownerId: String, screenshotId: String, sort: ScreenshotCommentSort, cursor: String?): ScreenshotCommentPage
 
     suspend fun postComment(ownerId: String, screenshotId: String, bodyHtml: String): ScreenshotCommentResult
@@ -506,6 +513,11 @@ interface DisplayPreferencesRepository {
     fun setShowHiddenAchievementDescriptions(show: Boolean)
     fun setHideCommunityScreenshots(hide: Boolean)
     fun dismissReviewPrompt(at: Long)
+    fun setLibraryFavoritesFirst(enabled: Boolean)
+    fun setHideClassicsBookmark(hide: Boolean)
+    fun setClassicsUseHeroLayout(enabled: Boolean)
+    fun acknowledgedSouvenirNotice(userId: String): String?
+    fun acknowledgeSouvenirNotice(userId: String, visibility: String)
 }
 
 interface SearchHistoryRepository {

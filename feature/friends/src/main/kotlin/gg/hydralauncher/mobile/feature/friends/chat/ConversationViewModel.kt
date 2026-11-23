@@ -177,14 +177,18 @@ internal class ConversationViewModel @Inject constructor(
     }
 
     /** Adds picked images (content URIs) to the composer, scaled down and stripped of metadata. */
-    fun addImages(uris: List<String>) {
-        if (uris.isEmpty() || preparingImages) return
+    fun addImages(uris: List<String>, onRead: () -> Unit = {}) {
+        if (uris.isEmpty() || preparingImages) return onRead()
         preparingImages = true
         viewModelScope.launch {
-            val pick = chat.prepareImages(uris, draftImages.toList())
-            draftImages.addAll(pick.images)
-            preparingImages = false
-            pick.error?.let(::showImageError)
+            try {
+                val pick = chat.prepareImages(uris, draftImages.toList())
+                draftImages.addAll(pick.images)
+                pick.error?.let(::showImageError)
+            } finally {
+                preparingImages = false
+                onRead()
+            }
         }
     }
 

@@ -13,6 +13,7 @@ import gg.hydralauncher.mobile.core.model.CatalogueCategory
 import gg.hydralauncher.mobile.core.model.CatalogueEntry
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.Game
+import gg.hydralauncher.mobile.core.model.GameStats
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.UserSummary
@@ -114,6 +115,8 @@ class HomeViewModel @Inject constructor(
     }
 
     suspend fun surpriseGameId(): String? = catalogueRepository.surpriseGameId()
+
+    suspend fun cardStats(gameId: String): GameStats? = catalogueRepository.cardStats(gameId)
 
     private companion object {
         const val RECENT_LIMIT = 8

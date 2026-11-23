@@ -3,6 +3,7 @@ package gg.hydralauncher.mobile.feature.profile.navigation
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import gg.hydralauncher.mobile.core.model.ScreenshotRef
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
 import gg.hydralauncher.mobile.core.ui.navigateOnce
@@ -32,7 +33,7 @@ fun NavGraphBuilder.profileScreen(
     onProfileClick: (UserSummary) -> Unit,
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
     onMessageClick: (UserSummary) -> Unit,
-    onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
+    onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onCompareClick: (gameId: String, userId: String) -> Unit,
 ) {
     composable<ProfileRoute> {

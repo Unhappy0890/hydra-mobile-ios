@@ -459,6 +459,7 @@ data class SouvenirsResponseDto(
     val items: List<SouvenirDto> = emptyList(),
     val total: Int = 0,
     val hiddenReason: String? = null,
+    val hasReachedLimit: Boolean = false,
 )
 
 @Serializable

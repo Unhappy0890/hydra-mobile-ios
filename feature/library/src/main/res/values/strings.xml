@@ -216,4 +216,5 @@
     <string name="library_unhide">Unhide</string>
     <string name="library_unhidden">%1$s is back in your library</string>
     <string name="library_retry">Retry</string>
+    <string name="library_favorites_first">Favorites first</string>
 </resources>

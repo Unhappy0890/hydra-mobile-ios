@@ -2,15 +2,21 @@ package gg.hydralauncher.mobile.feature.friends.chat
 
 import android.content.ClipData
 import android.os.Build
+import android.view.inputmethod.InputContentInfo
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.content.MediaType
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.contentReceiver
+import androidx.compose.foundation.content.hasMediaType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,6 +44,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -74,15 +84,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.os.BundleCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -115,11 +123,13 @@ import kotlinx.coroutines.launch
 
 /** Picker target for the message being written, rather than a message's reaction. */
 private const val COMPOSER = -1
+private const val KEYBOARD_CONTENT_GRANT = "EXTRA_INPUT_CONTENT_INFO"
 
 @Composable
 internal fun ConversationScreen(
     onBack: () -> Unit,
     onProfileClick: (UserSummary) -> Unit,
+    onGameClick: (String) -> Unit,
     viewModel: ConversationViewModel = hiltViewModel(),
 ) {
     val thread by viewModel.thread.collectAsStateWithLifecycle()
@@ -249,6 +259,7 @@ internal fun ConversationScreen(
             typing = typing,
             onBack = onBack,
             onProfileClick = { onProfileClick(friend) },
+            onGameClick = onGameClick,
         )
         BoxWithConstraints(
             modifier = Modifier
@@ -359,6 +370,7 @@ internal fun ConversationScreen(
             imagesEnabled = imagesEnabled,
             preparingImages = viewModel.preparingImages,
             onAddImages = { imagePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+            onPasteImages = viewModel::addImages,
             onToggleSpoiler = viewModel::toggleSpoiler,
             onRemoveImage = viewModel::removeImage,
             onSend = viewModel::send,
@@ -479,6 +491,7 @@ private fun ConversationTopBar(
     typing: Boolean,
     onBack: () -> Unit,
     onProfileClick: () -> Unit,
+    onGameClick: (String) -> Unit,
 ) {
     Column(Modifier.background(HydraColors.Background).statusBarsPadding()) {
         Row(
@@ -501,7 +514,7 @@ private fun ConversationTopBar(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 52.dp)
+                    .fillMaxHeight()
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(onClickLabel = stringResource(R.string.chat_view_profile_of, friend.displayName), onClick = onProfileClick)
                     .padding(horizontal = 4.dp),
@@ -522,7 +535,13 @@ private fun ConversationTopBar(
                             TypingDots(HydraColors.SuccessText)
                             Text(stringResource(R.string.chat_typing_short), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = HydraColors.SuccessText)
                         }
-                        friendState?.presence == Presence.InGame && game != null -> GameActivityLine(game, iconSize = 16.dp)
+                        friendState?.presence == Presence.InGame && game != null -> GameActivityLine(
+                            currentGame = game,
+                            iconSize = 16.dp,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .clickable(onClickLabel = stringResource(R.string.chat_open_game, game.game.title)) { onGameClick(game.game.id) },
+                        )
                         friendState?.presence == Presence.Online || friendState?.presence == Presence.InGame -> Text(
                             stringResource(R.string.chat_online),
                             style = MaterialTheme.typography.bodySmall,
@@ -669,6 +688,7 @@ private fun LoadFailed(onRetry: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Composer(
     friendName: String,
@@ -683,6 +703,7 @@ private fun Composer(
     imagesEnabled: Boolean,
     preparingImages: Boolean,
     onAddImages: () -> Unit,
+    onPasteImages: (uris: List<String>, onRead: () -> Unit) -> Unit,
     onToggleSpoiler: (String) -> Unit,
     onRemoveImage: (String) -> Unit,
     onSend: () -> Unit,
@@ -703,6 +724,26 @@ private fun Composer(
             for (x in listOf(8f, -8f, 6f, -6f, 3f, 0f)) shake.animateTo(x, tween(40))
         }
     }
+    val field = rememberTextFieldState(draft)
+    val reported = remember { mutableListOf(draft) }
+    val latestOnDraftChange by rememberUpdatedState(onDraftChange)
+    LaunchedEffect(draft) {
+        if (draft != reported[0]) {
+            reported[0] = draft
+            field.setTextAndPlaceCursorAtEnd(draft)
+        }
+    }
+    LaunchedEffect(field) {
+        snapshotFlow { field.text.toString() }.collect { text ->
+            if (text != reported[0]) {
+                reported[0] = text
+                latestOnDraftChange(text)
+            }
+        }
+    }
+    val canPaste = imagesEnabled && canSend && !preparingImages && images.size < IMAGES_PER_MESSAGE
+    val latestCanPaste by rememberUpdatedState(canPaste)
+    val latestOnPasteImages by rememberUpdatedState(onPasteImages)
     val boxShape = RoundedCornerShape(8.dp)
     val border = when {
         overLimitFrom != null -> HydraColors.Error
@@ -759,25 +800,37 @@ private fun Composer(
                     tint = HydraColors.Secondary,
                 )
                 val placeholder = stringResource(R.string.chat_message_placeholder, friendName)
-                val overLimit = remember(overLimitFrom) { overLimitFrom?.let(::OverLimit) ?: VisualTransformation.None }
+                val overLimit = remember(overLimitFrom) { overLimitFrom?.let(::shadeOverLimit) }
                 BasicTextField(
-                    value = draft,
-                    onValueChange = onDraftChange,
+                    state = field,
                     enabled = canSend,
-                    maxLines = 5,
+                    lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
                     textStyle = TextStyle(color = HydraColors.Muted, fontSize = 15.sp, lineHeight = 21.sp),
                     cursorBrush = SolidColor(HydraColors.Muted),
-                    visualTransformation = overLimit,
+                    outputTransformation = overLimit,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 44.dp)
                         .focusRequester(focusRequester)
+                        .contentReceiver { content ->
+                            if (!latestCanPaste || !content.hasMediaType(MediaType.Image)) return@contentReceiver content
+                            val pasted = mutableListOf<String>()
+                            val rest = content.consume { item ->
+                                val uri = item.uri ?: return@consume false
+                                pasted += uri.toString()
+                                true
+                            }
+                            val keyboardGrant = content.platformTransferableContent?.extras
+                                ?.let { BundleCompat.getParcelable(it, KEYBOARD_CONTENT_GRANT, InputContentInfo::class.java) }
+                            latestOnPasteImages(pasted) { keyboardGrant?.releasePermission() }
+                            rest
+                        }
                         .semantics { contentDescription = placeholder },
-                    decorationBox = { field ->
+                    decorator = { innerField ->
                         Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 11.dp), contentAlignment = Alignment.CenterStart) {
                             if (draft.isEmpty()) Text(placeholder, color = HydraColors.Placeholder, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            field()
+                            innerField()
                         }
                     },
                 )
@@ -917,17 +970,6 @@ private fun SendButton(enabled: Boolean, sendable: Boolean, cooldownSeconds: Int
 }
 
 /** Shades what's past the 2,000-character limit, as desktop does. */
-private class OverLimit(private val from: Int) : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        if (from >= text.length) return TransformedText(text, OffsetMapping.Identity)
-        val shaded = buildAnnotatedString {
-            append(text)
-            addStyle(SpanStyle(background = HydraColors.Error.copy(alpha = 0.35f)), from, text.length)
-        }
-        return TransformedText(shaded, OffsetMapping.Identity)
-    }
-
-    override fun equals(other: Any?) = other is OverLimit && other.from == from
-
-    override fun hashCode() = from
+private fun shadeOverLimit(from: Int) = OutputTransformation {
+    if (from < length) addStyle(SpanStyle(background = HydraColors.Error.copy(alpha = 0.35f)), from, length)
 }

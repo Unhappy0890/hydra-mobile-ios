@@ -17,6 +17,12 @@
     <string name="game_friends_one">%1$s has this</string>
     <string name="game_friends_two">%1$s and 1 other friend have this</string>
 
+    <string name="game_rating_very_negative">Very negative</string>
+    <string name="game_rating_negative">Negative</string>
+    <string name="game_rating_neutral">Neutral</string>
+    <string name="game_rating_positive">Positive</string>
+    <string name="game_rating_very_positive">Very positive</string>
+    <string name="game_rate_star_with_label">%1$s, %2$s</string>
     <string name="game_media_counter">%1$d / %2$d</string>
     <string name="game_media_open">Open fullscreen</string>
     <string name="game_fullscreen">Fullscreen</string>

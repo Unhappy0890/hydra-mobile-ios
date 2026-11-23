@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -71,6 +73,7 @@ import gg.hydralauncher.mobile.core.model.CatalogueCategory
 import gg.hydralauncher.mobile.core.model.CatalogueEntry
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.Game
+import gg.hydralauncher.mobile.core.model.GameStats
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameActivityLine
@@ -82,6 +85,8 @@ import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.formatPlaytime
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
+import java.text.NumberFormat
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 internal val TopBarHeight = 64.dp
@@ -129,6 +134,7 @@ internal fun HomeScreen(
         onSeeFriendsClick = onSeeFriendsClick,
         onCategorySelect = viewModel::selectCategory,
         onRetry = viewModel::retry,
+        loadCardStats = viewModel::cardStats,
         onAddToLibrary = add@{ game ->
             if (!account.signedIn) return@add promptSignIn(resources.getString(R.string.home_sign_in_to_add))
             viewModel.addToLibrary(game)
@@ -155,6 +161,7 @@ internal fun HomeContent(
     onRetry: () -> Unit,
     onAddToLibrary: (Game) -> Unit,
     modifier: Modifier = Modifier,
+    loadCardStats: suspend (gameId: String) -> GameStats? = { null },
 ) {
     val listState = rememberLazyListState()
     ScrollToTopOnTabReselect(listState)
@@ -294,6 +301,7 @@ internal fun HomeContent(
                     items(catalogue.entries, key = { "catalogue-${it.game.id}" }) { entry ->
                         CatalogueRow(
                             entry = entry,
+                            loadStats = loadCardStats,
                             onClick = { onGameClick(entry.game.id) },
                             onAdd = { onAddToLibrary(entry.game) },
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
@@ -403,6 +411,39 @@ private fun MyAvatarButton(me: UserSummary, onClick: () -> Unit) {
 private fun catalogueSubtitle(game: Game): String =
     (game.genres.take(2) + listOfNotNull(game.releaseYear?.toString())).joinToString(" · ")
 
+@Composable
+private fun CardStats(stats: GameStats?) {
+    val format = remember { NumberFormat.getIntegerInstance() }
+    val unknown = "…"
+    Row(
+        modifier = Modifier.padding(top = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        CardStat(HydraIcons.Download, stats?.let { format.format(it.downloads) } ?: unknown, stringResource(R.string.home_stat_downloads))
+        Spacer(Modifier.width(6.dp))
+        CardStat(HydraIcons.Friends, stats?.let { format.format(it.activePlayers) } ?: unknown, stringResource(R.string.home_stat_players))
+        Spacer(Modifier.width(6.dp))
+        CardStat(
+            HydraIcons.StarFilled,
+            stats?.rating?.takeIf { it > 0 }?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: unknown,
+            stringResource(R.string.home_stat_rating),
+        )
+    }
+}
+
+@Composable
+private fun CardStat(icon: ImageVector, value: String, label: String) {
+    Row(
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "$label $value" },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(12.dp))
+        Text(value, style = MaterialTheme.typography.labelSmall, color = HydraColors.Secondary, maxLines = 1)
+    }
+}
+
 private val RecentCardWidth = 112.dp
 private val FriendCardWidth = 220.dp
 
@@ -480,11 +521,13 @@ private fun FriendPlayingCard(friend: Friend, width: Dp, onClick: () -> Unit) {
 @Composable
 private fun CatalogueRow(
     entry: CatalogueEntry,
+    loadStats: suspend (gameId: String) -> GameStats?,
     onClick: () -> Unit,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val game = entry.game
+    val stats by produceState<GameStats?>(null, game.id) { value = loadStats(game.id) }
     HydraCard(
         modifier = modifier.fillMaxWidth(),
         onClick = onClick,
@@ -504,6 +547,7 @@ private fun CatalogueRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                CardStats(stats)
             }
             if (entry.inLibrary) {
                 HydraIconButton(

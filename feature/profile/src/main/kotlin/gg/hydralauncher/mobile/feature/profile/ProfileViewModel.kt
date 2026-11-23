@@ -7,20 +7,24 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
 import gg.hydralauncher.mobile.core.data.repository.CloudRepository
+import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
+import gg.hydralauncher.mobile.core.data.repository.SettingsRepository
 import gg.hydralauncher.mobile.core.data.util.LoadState
 import gg.hydralauncher.mobile.core.data.util.asLoadState
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendRequest
+import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.ProfileEditResult
 import gg.hydralauncher.mobile.core.model.ProfileLibraryPlatform
 import gg.hydralauncher.mobile.core.model.ProfileLibrarySort
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
+import gg.hydralauncher.mobile.core.model.Relation
 import gg.hydralauncher.mobile.core.model.ReportReason
 import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.Screenshot
@@ -92,6 +96,8 @@ data class ProfileSouvenirsState(
     val loading: Boolean = false,
     val nextSkip: Int? = null,
     val hidden: SouvenirsHidden? = null,
+    val limitReached: Boolean = false,
+    val visibilityNotice: ProfileVisibility? = null,
 )
 
 data class ProfileScreenshotsState(
@@ -157,9 +163,30 @@ class ProfileViewModel @Inject constructor(
     private val networkMonitor: NetworkMonitor,
     private val screenshotsRepository: ScreenshotsRepository,
     cloudRepository: CloudRepository,
+    settingsRepository: SettingsRepository,
+    private val displayPreferences: DisplayPreferencesRepository,
 ) : ViewModel() {
 
     val cloudActive: StateFlow<Boolean> = cloudRepository.cloudActive
+
+    private val selfId = MutableStateFlow<String?>(null)
+    private val acknowledgedNotice = MutableStateFlow<String?>(null)
+
+    val souvenirNotice: StateFlow<ProfileVisibility?> = combine(
+        selfId,
+        settingsRepository.settings.map { it.souvenirsVisibility },
+        cloudActive,
+        acknowledgedNotice,
+    ) { self, visibility, cloud, acknowledged ->
+        visibility?.takeIf { self != null && cloud && it != ProfileVisibility.Public && acknowledged != it.name }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun dismissSouvenirNotice() {
+        val self = selfId.value ?: return
+        val visibility = souvenirNotice.value ?: return
+        displayPreferences.acknowledgeSouvenirNotice(self, visibility.name)
+        acknowledgedNotice.value = visibility.name
+    }
 
     private val friendActionRunning = MutableStateFlow(false)
 
@@ -233,6 +260,10 @@ class ProfileViewModel @Inject constructor(
                     catalogueRepository.rememberReviews(profile.reviews)
                     val changedUser = ownerId != profile.user.id
                     ownerId = profile.user.id
+                    if (profile.relation == Relation.Self && selfId.value != profile.user.id) {
+                        acknowledgedNotice.value = displayPreferences.acknowledgedSouvenirNotice(profile.user.id)
+                        selfId.value = profile.user.id
+                    }
                     screenshotOwner.value = profile.user.id.takeUnless { profile.isPrivate }
                     if (profile.isPrivate) return@collect
                     _souvenirs.value = ProfileSouvenirsState(
@@ -240,6 +271,7 @@ class ProfileViewModel @Inject constructor(
                         total = profile.souvenirsTotal,
                         nextSkip = profile.souvenirs.size.takeIf { it < profile.souvenirsTotal },
                         hidden = profile.souvenirsHidden,
+                        limitReached = profile.souvenirsLimitReached,
                     )
                     if (changedUser) {
                         _friends.value = ProfileFriendsState()
@@ -346,6 +378,15 @@ class ProfileViewModel @Inject constructor(
 
     private fun applyScreenshotChange(change: ScreenshotChange) = _screenshots.update { state ->
         val screenshots = state.screenshots.applying(change)
+        if (change is ScreenshotChange.GameCleared && change.ownerId == screenshotOwner.value) {
+            val isCleared = { filter: ScreenshotGameFilter -> filter.objectId?.let { Game.id(filter.shop, it) } == change.gameId }
+            val total = when {
+                state.game == null -> state.total?.minus(change.count)?.coerceAtLeast(0)
+                isCleared(state.game) -> 0
+                else -> state.total
+            }
+            return@update state.copy(screenshots = screenshots, games = state.games.filterNot(isCleared), total = total)
+        }
         val removed = state.screenshots.size - screenshots.size
         state.copy(screenshots = screenshots, total = state.total?.minus(removed)?.coerceAtLeast(0))
     }
@@ -404,7 +445,7 @@ class ProfileViewModel @Inject constructor(
         souvenirJob = viewModelScope.launch {
             val page = load { profileRepository.souvenirPage(owner, sort, skip = 0) }
             _souvenirs.update {
-                if (page == null) it.copy(loading = false) else it.copy(souvenirs = page.souvenirs, total = page.total, loading = false, nextSkip = page.nextSkip, hidden = page.hidden)
+                if (page == null) it.copy(loading = false) else it.copy(souvenirs = page.souvenirs, total = page.total, loading = false, nextSkip = page.nextSkip, hidden = page.hidden, limitReached = page.limitReached)
             }
         }
     }
@@ -477,6 +518,7 @@ class ProfileViewModel @Inject constructor(
             _souvenirs.update { state ->
                 state.copy(
                     souvenirs = state.souvenirs.filterNot { it.id == souvenir.id },
+                    limitReached = false,
                     total = (state.total - 1).coerceAtLeast(0),
                     nextSkip = state.nextSkip?.minus(1)?.coerceAtLeast(0),
                 )

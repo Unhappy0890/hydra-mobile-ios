@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -39,6 +40,7 @@ data class LibraryUiState(
     /** Consoles the classics in the library run on, A–Z. */
     val availableConsoles: List<String> = emptyList(),
     val sort: LibrarySort = LibrarySort.TitleAsc,
+    val favoritesFirst: Boolean = true,
     val collectionFilter: CollectionFilter = CollectionFilter.All,
     val viewMode: LibraryViewMode = LibraryViewMode.Compact,
     /** Filtered and sorted games shown in the grid. */
@@ -115,8 +117,13 @@ class LibraryViewModel @Inject constructor(
         games.filterNot { it.game.id in pending }
     }
 
-    private val account = combine(profileRepository.me.map { it.user }, searchHistory.recentSearches, syncing) { me, recent, isSyncing ->
-        Triple(me, recent, isSyncing)
+    private val account = combine(
+        profileRepository.me.map { it.user },
+        searchHistory.recentSearches,
+        syncing,
+        displayPreferences.preferences.map { it.libraryFavoritesFirst }.distinctUntilChanged(),
+    ) { me, recent, isSyncing, favoritesFirst ->
+        LibraryAccount(me, recent, isSyncing, favoritesFirst)
     }
 
     val uiState: StateFlow<LibraryUiState> = combine(
@@ -124,10 +131,10 @@ class LibraryViewModel @Inject constructor(
         libraryRepository.collections,
         savedFilters,
         account,
-    ) { games, collections, saved, (me, recent, isSyncing) ->
+    ) { games, collections, saved, (me, recent, isSyncing, favoritesFirst) ->
         val collection = resolveCollection(saved.collectionKey, collections)
         val sort = saved.sort.takeUnless { it == LibrarySort.Custom && collection !is CollectionFilter.Custom } ?: LibrarySort.TitleAsc
-        val filters = LibraryFilters(saved.query, saved.category, saved.consoles, collection, sort)
+        val filters = LibraryFilters(saved.query, saved.category, saved.consoles, collection, sort, favoritesFirst && sort != LibrarySort.Custom)
         LibraryUiState(
             isLoading = false,
             me = me,
@@ -136,6 +143,7 @@ class LibraryViewModel @Inject constructor(
             consoles = saved.consoles,
             availableConsoles = games.consoles(),
             sort = sort,
+            favoritesFirst = favoritesFirst,
             collectionFilter = collection,
             viewMode = saved.viewMode,
             games = games.filterAndSort(filters),
@@ -180,6 +188,10 @@ class LibraryViewModel @Inject constructor(
         if (sort != LibrarySort.Custom) displayPreferences.setLibrarySort(sort.name)
     }
 
+    fun onFavoritesFirstToggle() {
+        displayPreferences.setLibraryFavoritesFirst(!displayPreferences.preferences.value.libraryFavoritesFirst)
+    }
+
     fun onCollectionSelect(filter: CollectionFilter) {
         savedStateHandle[KEY_COLLECTION] = when (filter) {
             CollectionFilter.All -> COLLECTION_ALL
@@ -197,6 +209,7 @@ class LibraryViewModel @Inject constructor(
     fun resetSortAndFilters() {
         savedStateHandle[KEY_SORT] = LibrarySort.TitleAsc.name
         displayPreferences.setLibrarySort(LibrarySort.TitleAsc.name)
+        displayPreferences.setLibraryFavoritesFirst(true)
         savedStateHandle[KEY_COLLECTION] = COLLECTION_ALL
         savedStateHandle[KEY_CONSOLES] = ArrayList<String>()
     }
@@ -416,3 +429,10 @@ class LibraryViewModel @Inject constructor(
         const val COLLECTION_FAVORITES = "favorites"
     }
 }
+
+private data class LibraryAccount(
+    val me: UserSummary?,
+    val recent: List<String>,
+    val isSyncing: Boolean,
+    val favoritesFirst: Boolean,
+)

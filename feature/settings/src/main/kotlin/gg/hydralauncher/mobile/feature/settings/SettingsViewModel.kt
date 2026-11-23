@@ -122,6 +122,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setHideCommunityScreenshots(hide: Boolean) = displayPreferences.setHideCommunityScreenshots(hide)
 
+    fun setHideClassicsBookmark(hide: Boolean) = displayPreferences.setHideClassicsBookmark(hide)
+
+    fun setClassicsUseHeroLayout(enabled: Boolean) = displayPreferences.setClassicsUseHeroLayout(enabled)
+
     private fun save(change: suspend () -> Boolean) {
         viewModelScope.launch { saveResults.emit(change()) }
     }

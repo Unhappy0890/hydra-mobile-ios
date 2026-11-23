@@ -35,7 +35,7 @@ internal class NetworkSettingsRepository @Inject constructor(
             profileVisibility = visibilityOf(me?.profileVisibility),
             appVersion = appVersion,
             cloud = me?.cloudSubscription(),
-            souvenirsVisibility = me?.souvenirsVisibility?.let(::visibilityOf) ?: ProfileVisibility.Private,
+            souvenirsVisibility = me?.souvenirsVisibility?.let(::visibilityOf),
             screenshotsVisibility = me?.screenshotsVisibility?.takeIf { screenshots }?.let(::visibilityOf),
             screenshotCommentsPolicy = me?.screenshotCommentsPolicy
                 ?.takeIf { screenshots && FeatureFlags.SCREENSHOT_COMMENTS in enabled }

@@ -89,6 +89,7 @@ data class SouvenirPage(
     /** Where the next page starts; null at the end. */
     val nextSkip: Int?,
     val hidden: SouvenirsHidden? = null,
+    val limitReached: Boolean = false,
 )
 
 enum class SouvenirsHidden { FriendsOnly, Private }
@@ -125,6 +126,7 @@ data class UserProfile(
     /** All souvenirs, of which [souvenirs] is the first page. */
     val souvenirsTotal: Int = souvenirs.size,
     val souvenirsHidden: SouvenirsHidden? = null,
+    val souvenirsLimitReached: Boolean = false,
 )
 
 /** Profile library orders, as on desktop. Achievements needs the owner's Hydra Cloud. */
@@ -169,7 +171,7 @@ data class UserSettings(
     val profileVisibility: ProfileVisibility,
     val appVersion: String,
     val cloud: CloudSubscription?,
-    val souvenirsVisibility: ProfileVisibility = ProfileVisibility.Private,
+    val souvenirsVisibility: ProfileVisibility? = null,
     val screenshotsVisibility: ProfileVisibility? = null,
     val screenshotCommentsPolicy: CommentsPolicy? = null,
     val allowCloudGifts: Boolean = true,

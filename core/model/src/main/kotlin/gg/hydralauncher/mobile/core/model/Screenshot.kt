@@ -1,5 +1,9 @@
 package gg.hydralauncher.mobile.core.model
 
+data class ScreenshotRef(val ownerId: String, val screenshotId: String)
+
+val Screenshot.ref: ScreenshotRef get() = ScreenshotRef(owner.id, id)
+
 data class Screenshot(
     val id: String,
     val owner: UserSummary,
@@ -77,14 +81,22 @@ sealed interface ScreenshotEditResult {
 
 data class ScreenshotLike(val likes: Int?, val likedByMe: Boolean)
 
+sealed interface ScreenshotBulkDeleteResult {
+    data class Deleted(val count: Int) : ScreenshotBulkDeleteResult
+    data object RateLimited : ScreenshotBulkDeleteResult
+    data object Failed : ScreenshotBulkDeleteResult
+}
+
 sealed interface ScreenshotChange {
     data class Updated(val screenshot: Screenshot) : ScreenshotChange
     data class Deleted(val screenshotId: String) : ScreenshotChange
+    data class GameCleared(val ownerId: String, val gameId: String, val count: Int) : ScreenshotChange
 }
 
 fun List<Screenshot>.applying(change: ScreenshotChange): List<Screenshot> = when (change) {
     is ScreenshotChange.Updated -> map { if (it.id == change.screenshot.id) change.screenshot else it }
     is ScreenshotChange.Deleted -> filterNot { it.id == change.screenshotId }
+    is ScreenshotChange.GameCleared -> filterNot { it.owner.id == change.ownerId && it.game.gameId == change.gameId }
 }
 
 enum class ScreenshotReportReason { Hate, NotGameScreenshot, PersonalInformation, SexualContent, Spam, Violence, Other }
