@@ -1,8 +1,5 @@
 package gg.hydralauncher.mobile.feature.game
 
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +38,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -70,37 +65,16 @@ private val ThumbShape = RoundedCornerShape(4.dp)
  * thumbnail strip and a full-screen viewer.
  */
 @Composable
-private fun rememberActiveNetworkMetered(): Boolean {
-    val context = LocalContext.current
-    val connectivity = remember(context) { context.getSystemService(ConnectivityManager::class.java) }
-    var metered by remember(connectivity) { mutableStateOf(connectivity?.isActiveNetworkMetered != false) }
-    DisposableEffect(connectivity) {
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-                metered = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-            }
-
-            override fun onLost(network: Network) {
-                metered = true
-            }
-        }
-        val registered = connectivity != null && runCatching { connectivity.registerDefaultNetworkCallback(callback) }.isSuccess
-        onDispose { if (registered) connectivity?.unregisterNetworkCallback(callback) }
-    }
-    return metered
-}
-
-@Composable
 internal fun MediaCarousel(
     media: List<GameMedia>,
+    unmetered: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val pagerState = rememberPagerState { media.size }
     val scope = rememberCoroutineScope()
     var fullscreenPage by rememberSaveable { mutableStateOf<Int?>(null) }
     val mode = LocalDisplayPreferences.current.autoplayTrailers
-    val metered = rememberActiveNetworkMetered()
-    val autoplay = mode == TrailerAutoplay.Always || (mode == TrailerAutoplay.WifiOnly && !metered)
+    val autoplay = mode == TrailerAutoplay.Always || (mode == TrailerAutoplay.WifiOnly && unmetered)
     var failedTrailers by remember { mutableStateOf(setOf<Int>()) }
 
     Column(modifier.fillMaxWidth()) {

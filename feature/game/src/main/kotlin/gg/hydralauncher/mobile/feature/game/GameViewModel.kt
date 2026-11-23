@@ -166,6 +166,8 @@ class GameViewModel @Inject constructor(
     /** Library edits aren't tried offline: they'd only show and then roll back. */
     val isOffline: Boolean get() = !networkMonitor.isOnline.value
 
+    val unmetered: StateFlow<Boolean> = networkMonitor.unmetered
+
     fun retry() = detailsAttempts.retry()
 
     /** With [favorite], also favorites it once it's in, as the heart does for a game not yet added. */

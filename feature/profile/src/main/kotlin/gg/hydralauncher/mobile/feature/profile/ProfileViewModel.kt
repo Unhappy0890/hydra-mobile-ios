@@ -43,7 +43,6 @@ import gg.hydralauncher.mobile.core.model.applying
 import gg.hydralauncher.mobile.feature.profile.navigation.ProfileRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -54,7 +53,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -205,7 +203,6 @@ class ProfileViewModel @Inject constructor(
     private val attempts = LoadAttempts()
 
     /** Votes and replies made in a review's thread show on the profile's cards too. */
-    @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<ProfileUiState> = attempts.load { profileRepository.profile(userId) }
         .combine(combine(catalogueRepository.reviewUpdates, catalogueRepository.deletedReviews, ::Pair)) { state, (updates, removed) ->
             when (state) {

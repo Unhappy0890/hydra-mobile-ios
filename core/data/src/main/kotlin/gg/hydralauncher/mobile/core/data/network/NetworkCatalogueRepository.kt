@@ -77,11 +77,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -134,18 +138,6 @@ internal class NetworkCatalogueRepository @Inject constructor(
     private val detailsCache = ConcurrentHashMap<String, RemoteDetails>()
     private val unlockCache = ConcurrentHashMap<String, Map<String, Unlock>>()
 
-    @Volatile private var cachedFor: String? = null
-
-    private fun forgetOtherAccount() {
-        val viewer = account.me.value?.id
-        if (viewer == cachedFor) return
-        cachedFor = viewer
-        detailsCache.clear()
-        unlockCache.clear()
-        knownReviews.clear()
-        updatedReviews.value = emptyMap()
-    }
-
     private val surpriseLock = Mutex()
     private var surprisePool: List<String> = emptyList()
     private var surpriseIndex = 0
@@ -179,6 +171,18 @@ internal class NetworkCatalogueRepository @Inject constructor(
 
     private val removedReviews = MutableStateFlow<Set<String>>(emptySet())
     override val deletedReviews: StateFlow<Set<String>> = removedReviews.asStateFlow()
+
+    init {
+        scope.launch { account.signedIn.drop(1).collect { forgetAccount() } }
+        scope.launch { account.me.mapNotNull { it?.id }.distinctUntilChanged().drop(1).collect { forgetAccount() } }
+    }
+
+    private fun forgetAccount() {
+        detailsCache.clear()
+        unlockCache.clear()
+        knownReviews.clear()
+        updatedReviews.value = emptyMap()
+    }
 
     private val language: String get() = Locale.getDefault().language
 
@@ -543,7 +547,6 @@ internal class NetworkCatalogueRepository @Inject constructor(
     }
 
     private suspend fun remoteDetails(gameId: String): RemoteDetails {
-        forgetOtherAccount()
         detailsCache[gameId]?.takeIf { System.currentTimeMillis() - it.fetchedAt < DETAILS_TTL_MS }?.let { return it }
         val (shop, objectId) = split(gameId)
         val stale = AtomicBoolean(false)
@@ -675,7 +678,6 @@ internal class NetworkCatalogueRepository @Inject constructor(
 
     /** Your unlock times by achievement id; empty until loaded, when signed out, or if you don't own it. */
     private fun unlocks(gameId: String): Flow<Map<String, Unlock>> = flow {
-        forgetOtherAccount()
         emit(unlockCache[gameId].orEmpty())
         val me = account.current() ?: return@flow
         val (shop, objectId) = split(gameId)
