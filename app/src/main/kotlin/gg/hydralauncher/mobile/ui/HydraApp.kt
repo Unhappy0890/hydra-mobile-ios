@@ -61,6 +61,7 @@ import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
 import gg.hydralauncher.mobile.core.ui.navigateOnce
 import gg.hydralauncher.mobile.core.ui.popOnce
 import gg.hydralauncher.mobile.core.ui.popToOnce
+import gg.hydralauncher.mobile.feature.cloud.CloudGiftPrompt
 import gg.hydralauncher.mobile.feature.cloud.navigation.cloudScreens
 import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudGift
 import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudSaves
@@ -68,6 +69,7 @@ import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToGameCloud
 import gg.hydralauncher.mobile.feature.friends.navigation.FriendsTab
 import gg.hydralauncher.mobile.feature.friends.navigation.conversationScreen
 import gg.hydralauncher.mobile.feature.friends.navigation.navigateToConversation
+import gg.hydralauncher.mobile.feature.friends.navigation.navigateToOfficialChat
 import gg.hydralauncher.mobile.feature.game.navigation.gameScreen
 import gg.hydralauncher.mobile.feature.game.navigation.navigateBackToGame
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToAchievements
@@ -242,6 +244,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                             onMyProfileClick = navController::navigateToProfile,
                                             onGameClick = navController::navigateToGame,
                                             onMessageClick = navController::navigateToConversation,
+                                            onOfficialChatClick = navController::navigateToOfficialChat,
                                         )
                                         TopLevelDestination.Ranking -> LeaderboardsTab(
                                             onProfileClick = navController::navigateToProfile,
@@ -348,6 +351,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             .padding(bottom = bottomInset)
                             .onSizeChanged { bannerHeightPx = it.height },
                     )
+                    CloudGiftPrompt(onProfileClick = navController::navigateToProfile)
                 }
             }
         }

@@ -189,14 +189,19 @@ private fun LeaderboardBoardDto.toModel() = Leaderboard(
         .filter { it.rank > 0 && it.value >= 0 && it.user.id.isNotBlank() }
         .distinctBy { it.user.id }
         .sortedBy { it.rank }
-        .map { LeaderboardEntry(it.rank, it.value, it.user.toModel()) },
-    viewer = viewer?.let { LeaderboardViewer(it.rank?.takeIf { rank -> rank > 0 }, it.value, it.toNext?.toModel(), it.toTop?.toModel()) },
+        .map { LeaderboardEntry(it.rank, it.value, it.user.toModel(), rankChange(it.previousRank, it.rank)) },
+    viewer = viewer?.let {
+        val rank = it.rank?.takeIf { rank -> rank > 0 }
+        LeaderboardViewer(rank, it.value, it.toNext?.toModel(), it.toTop?.toModel(), rank?.let { current -> rankChange(it.previousRank, current) })
+    },
     total = total,
     weekStart = weekStart?.toInstant(),
     weekEnd = weekEnd?.toInstant(),
 )
 
 private fun LeaderboardRankTargetDto.toModel() = LeaderboardRankTarget(rank, value)
+
+private fun rankChange(previousRank: Int?, rank: Int): Int? = previousRank?.takeIf { it > 0 }?.minus(rank)
 
 private fun LeaderboardUserDto.toModel() = LeaderboardUser(
     id = id,

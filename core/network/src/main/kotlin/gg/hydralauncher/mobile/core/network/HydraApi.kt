@@ -49,6 +49,8 @@ import gg.hydralauncher.mobile.core.network.model.MarkNotificationReadDto
 import gg.hydralauncher.mobile.core.network.model.MeDto
 import gg.hydralauncher.mobile.core.network.model.NotificationCountDto
 import gg.hydralauncher.mobile.core.network.model.NotificationsPageDto
+import gg.hydralauncher.mobile.core.network.model.OfficialMarkReadRequestDto
+import gg.hydralauncher.mobile.core.network.model.OfficialMessagesDto
 import gg.hydralauncher.mobile.core.network.model.PlayActivityDto
 import gg.hydralauncher.mobile.core.network.model.ProfileImageUploadDto
 import gg.hydralauncher.mobile.core.network.model.ProtonDbDto
@@ -755,6 +757,16 @@ interface HydraApi {
 
     @GET("profile/chats/unread")
     suspend fun chatUnread(): ChatUnreadSummaryDto
+
+    @GET("profile/official-messages")
+    suspend fun officialMessages(
+        @Query("language") language: String,
+        @Query("beforeSeq") beforeSeq: Int? = null,
+        @Query("limit") limit: Int? = null,
+    ): OfficialMessagesDto
+
+    @POST("profile/official-messages/read")
+    suspend fun markOfficialMessagesRead(@Body request: OfficialMarkReadRequestDto)
 
     /** Every conversation, newest first; [take] is 1–50 and [cursor] the previous page's `nextCursor`. */
     @GET("profile/chats")

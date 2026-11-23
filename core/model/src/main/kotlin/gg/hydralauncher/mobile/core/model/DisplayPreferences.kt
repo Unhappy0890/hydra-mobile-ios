@@ -10,4 +10,8 @@ data class DisplayPreferences(
     val libraryFavoritesFirst: Boolean = true,
     val hideClassicsBookmark: Boolean = false,
     val classicsUseHeroLayout: Boolean = false,
+    val autoplayTrailers: TrailerAutoplay = TrailerAutoplay.WifiOnly,
+    val disableMatureContentAlert: Boolean = false,
 )
+
+enum class TrailerAutoplay { Off, WifiOnly, Always }

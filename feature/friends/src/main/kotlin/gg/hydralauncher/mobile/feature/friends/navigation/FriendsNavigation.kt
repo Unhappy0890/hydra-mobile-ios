@@ -11,11 +11,13 @@ fun FriendsTab(
     onMyProfileClick: (me: UserSummary) -> Unit,
     onGameClick: (gameId: String) -> Unit,
     onMessageClick: (UserSummary) -> Unit,
+    onOfficialChatClick: () -> Unit,
 ) {
     FriendsScreen(
         onProfileClick = onProfileClick,
         onMyProfileClick = onMyProfileClick,
         onGameClick = onGameClick,
         onMessageClick = onMessageClick,
+        onOfficialChatClick = onOfficialChatClick,
     )
 }

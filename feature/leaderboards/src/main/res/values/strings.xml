@@ -32,6 +32,7 @@
     </plurals>
     <string name="leaderboards_no_leader">No one yet</string>
     <string name="leaderboards_column_player">Player</string>
+    <string name="leaderboards_column_change">Change</string>
     <string name="leaderboards_column_hours">Hours</string>
     <string name="leaderboards_column_days">Days</string>
     <string name="leaderboards_column_metric">Metric</string>

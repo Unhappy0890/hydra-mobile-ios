@@ -819,7 +819,7 @@ private fun GiftPlaceholder() {
 }
 
 @Composable
-private fun GiftColumn(
+internal fun GiftColumn(
     gift: CloudGift,
     accepting: Boolean,
     onAccept: () -> Unit,

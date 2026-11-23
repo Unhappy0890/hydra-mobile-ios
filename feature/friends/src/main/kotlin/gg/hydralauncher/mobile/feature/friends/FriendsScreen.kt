@@ -99,6 +99,7 @@ import gg.hydralauncher.mobile.core.ui.formatRelativeTime
 import gg.hydralauncher.mobile.feature.friends.chat.ConversationItem
 import gg.hydralauncher.mobile.feature.friends.chat.MessagesList
 import gg.hydralauncher.mobile.feature.friends.chat.MessagesViewModel
+import gg.hydralauncher.mobile.feature.friends.chat.OfficialConversation
 import kotlinx.coroutines.launch
 
 @Composable
@@ -107,11 +108,13 @@ internal fun FriendsScreen(
     onMyProfileClick: (me: UserSummary) -> Unit,
     onGameClick: (gameId: String) -> Unit,
     onMessageClick: (UserSummary) -> Unit,
+    onOfficialChatClick: () -> Unit,
     viewModel: FriendsViewModel = hiltViewModel(),
     messagesViewModel: MessagesViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val conversations by messagesViewModel.conversations.collectAsStateWithLifecycle()
+    val officialConversation by messagesViewModel.official.collectAsStateWithLifecycle()
     val conversationPaging by messagesViewModel.paging.collectAsStateWithLifecycle()
     val unreadMessages by messagesViewModel.totalUnread.collectAsStateWithLifecycle()
     val addFriendState by viewModel.addFriendState.collectAsStateWithLifecycle()
@@ -141,9 +144,11 @@ internal fun FriendsScreen(
         onProfileClick = onProfileClick,
         onGameClick = onGameClick,
         conversations = conversations,
+        officialConversation = officialConversation,
         conversationPaging = conversationPaging,
         unreadMessages = unreadMessages,
         onMessageClick = onMessageClick,
+        onOfficialChatClick = onOfficialChatClick,
         onMoreConversations = messagesViewModel::loadMore,
         onAccept = { viewModel.acceptRequest(it)?.let { started -> notify(if (started) acceptedMessage else offlineMessage) } },
         onRefuse = { viewModel.refuseRequest(it)?.let { started -> notify(if (started) refusedMessage else offlineMessage) } },
@@ -190,6 +195,8 @@ internal fun FriendsContent(
     conversationPaging: ConversationPaging,
     unreadMessages: Int,
     onMessageClick: (UserSummary) -> Unit,
+    officialConversation: OfficialConversation? = null,
+    onOfficialChatClick: () -> Unit = {},
     onMoreConversations: () -> Unit,
     onAccept: (requestId: String) -> Unit,
     onRefuse: (requestId: String) -> Unit,
@@ -331,6 +338,8 @@ internal fun FriendsContent(
                 contentPadding = padding,
                 onConversationClick = onMessageClick,
                 onLoadMore = onMoreConversations,
+                official = officialConversation,
+                onOfficialClick = onOfficialChatClick,
                 query = messagesQuery,
                 showSearch = messagesSearchOpen,
                 focusSearch = focusMessagesSearch,

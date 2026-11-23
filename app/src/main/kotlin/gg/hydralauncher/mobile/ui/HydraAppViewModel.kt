@@ -9,6 +9,7 @@ import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.LeaderboardsRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.NotificationsRepository
+import gg.hydralauncher.mobile.core.data.repository.OfficialChatRepository
 import gg.hydralauncher.mobile.core.data.repository.OnboardingRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
@@ -33,6 +34,7 @@ class HydraAppViewModel @Inject constructor(
     private val onboardingRepository: OnboardingRepository,
     networkMonitor: NetworkMonitor,
     private val chatRepository: ChatRepository,
+    private val officialChatRepository: OfficialChatRepository,
     private val notificationsRepository: NotificationsRepository,
     leaderboardsRepository: LeaderboardsRepository,
     displayPreferencesRepository: DisplayPreferencesRepository,
@@ -60,13 +62,18 @@ class HydraAppViewModel @Inject constructor(
     val notificationsBadge: StateFlow<Int> = notificationsRepository.unreadCount
 
     /** Received requests and unread messages drive the Friends tab badge. */
-    val friendsBadge: StateFlow<Int> = combine(friendsRepository.requests, chatRepository.totalUnread) { requests, unread ->
-        requests.count { it.direction == FriendRequest.Direction.Received } + unread
+    val friendsBadge: StateFlow<Int> = combine(
+        friendsRepository.requests,
+        chatRepository.totalUnread,
+        officialChatRepository.unreadCount,
+    ) { requests, unread, official ->
+        requests.count { it.direction == FriendRequest.Direction.Received } + unread + official
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     /** Messages arrive live only while Hydra is on screen. */
     fun setForeground(foreground: Boolean) {
         chatRepository.setForeground(foreground)
+        officialChatRepository.setForeground(foreground)
         if (foreground) viewModelScope.launch { notificationsRepository.refreshCount() }
     }
 

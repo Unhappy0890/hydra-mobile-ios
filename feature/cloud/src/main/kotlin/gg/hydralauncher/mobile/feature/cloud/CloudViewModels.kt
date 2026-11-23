@@ -17,6 +17,7 @@ import gg.hydralauncher.mobile.core.model.LibraryGame.Companion.CLASSICS_SHOP
 import gg.hydralauncher.mobile.feature.cloud.navigation.CloudGiftRoute
 import gg.hydralauncher.mobile.feature.cloud.navigation.GameCloudRoute
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -258,10 +259,16 @@ data class CloudGiftUiState(
 
 enum class CloudGiftEvent { Accepted, AcceptFailed }
 
+@Singleton
+class OpenCloudGifts @Inject constructor() {
+    val ids = MutableStateFlow<Set<String>>(emptySet())
+}
+
 @HiltViewModel
 class CloudGiftViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: CloudRepository,
+    private val openGifts: OpenCloudGifts,
 ) : ViewModel() {
 
     private val giftId = savedStateHandle.toRoute<CloudGiftRoute>().giftId
@@ -273,7 +280,12 @@ class CloudGiftViewModel @Inject constructor(
     val events: Flow<CloudGiftEvent> = eventChannel.receiveAsFlow()
 
     init {
+        openGifts.ids.update { it + giftId }
         load()
+    }
+
+    override fun onCleared() {
+        openGifts.ids.update { it - giftId }
     }
 
     fun load() {

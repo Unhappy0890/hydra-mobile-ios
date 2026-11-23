@@ -62,6 +62,7 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.AccountPage
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
+import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.model.UserSettings
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
@@ -120,6 +121,7 @@ internal fun SettingsScreen(
         },
         onBlockedUsersClick = onBlockedUsersClick,
         onCloudSavesClick = onCloudSavesClick,
+        onAutoplayChange = viewModel::setAutoplayTrailers,
         onDisplayChange = { change ->
             when (change) {
                 is DisplayChange.SensitiveScreenshots -> viewModel.setShowSensitiveScreenshots(change.enabled)
@@ -127,6 +129,7 @@ internal fun SettingsScreen(
                 is DisplayChange.CommunityScreenshots -> viewModel.setHideCommunityScreenshots(change.enabled)
                 is DisplayChange.ClassicsBookmark -> viewModel.setHideClassicsBookmark(change.enabled)
                 is DisplayChange.ClassicsHeroLayout -> viewModel.setClassicsUseHeroLayout(change.enabled)
+                is DisplayChange.MatureContentAlert -> viewModel.setDisableMatureContentAlert(change.enabled)
             }
         },
         onSignOut = viewModel::signOut,
@@ -150,9 +153,19 @@ internal sealed interface DisplayChange {
     data class CommunityScreenshots(override val enabled: Boolean) : DisplayChange
     data class ClassicsBookmark(override val enabled: Boolean) : DisplayChange
     data class ClassicsHeroLayout(override val enabled: Boolean) : DisplayChange
+    data class MatureContentAlert(override val enabled: Boolean) : DisplayChange
 }
 
 private enum class PrivacyDialog { Profile, Souvenirs, Screenshots, Comments }
+
+private val TrailerAutoplay.label: String
+    @Composable get() = stringResource(
+        when (this) {
+            TrailerAutoplay.Off -> R.string.settings_autoplay_trailers_off
+            TrailerAutoplay.WifiOnly -> R.string.settings_autoplay_trailers_wifi
+            TrailerAutoplay.Always -> R.string.settings_autoplay_trailers_always
+        },
+    )
 
 @Composable
 internal fun SettingsContent(
@@ -164,9 +177,11 @@ internal fun SettingsContent(
     onCloudSavesClick: () -> Unit = {},
     onDisplayChange: (DisplayChange) -> Unit = {},
     onAccountPage: (AccountPage) -> Unit = {},
+    onAutoplayChange: (TrailerAutoplay) -> Unit = {},
 ) {
     val uriHandler = LocalUriHandler.current
     var openDialog by rememberSaveable { mutableStateOf<PrivacyDialog?>(null) }
+    var autoplayDialogOpen by rememberSaveable { mutableStateOf(false) }
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
 
 
@@ -294,6 +309,21 @@ internal fun SettingsContent(
                                     subtitle = stringResource(R.string.settings_hidden_achievements_subtitle),
                                     checked = display.showHiddenAchievementDescriptions,
                                     onCheckedChange = { onDisplayChange(DisplayChange.HiddenAchievements(it)) },
+                                )
+                                HydraDivider()
+                                SettingsRow(
+                                    icon = HydraIcons.Play,
+                                    title = stringResource(R.string.settings_autoplay_trailers),
+                                    subtitle = display.autoplayTrailers.label,
+                                    onClick = { autoplayDialogOpen = true },
+                                )
+                                HydraDivider()
+                                SettingsSwitchRow(
+                                    icon = HydraIcons.EyeOff,
+                                    title = stringResource(R.string.settings_disable_mature_alert),
+                                    subtitle = stringResource(R.string.settings_disable_mature_alert_subtitle),
+                                    checked = display.disableMatureContentAlert,
+                                    onCheckedChange = { onDisplayChange(DisplayChange.MatureContentAlert(it)) },
                                 )
                                 if (uiState.screenshotsEnabled) {
                                     HydraDivider()
@@ -427,6 +457,20 @@ internal fun SettingsContent(
                 }
             }
         }
+    }
+
+    if (autoplayDialogOpen) {
+        val close = { autoplayDialogOpen = false }
+        ChoiceDialog(
+            title = stringResource(R.string.settings_autoplay_trailers),
+            options = TrailerAutoplay.entries.map { it to it.label },
+            current = (uiState as? SettingsUiState.Success)?.display?.autoplayTrailers,
+            onSelect = {
+                onAutoplayChange(it)
+                close()
+            },
+            onDismiss = close,
+        )
     }
 
     if (showSignOutDialog) {

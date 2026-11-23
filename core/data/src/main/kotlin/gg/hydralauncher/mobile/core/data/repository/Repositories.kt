@@ -83,6 +83,7 @@ import gg.hydralauncher.mobile.core.model.ScreenshotReportResult
 import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.model.SouvenirPage
 import gg.hydralauncher.mobile.core.model.SouvenirSort
+import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.model.UserProfile
 import gg.hydralauncher.mobile.core.model.UserSettings
 import gg.hydralauncher.mobile.core.model.UserSummary
@@ -319,6 +320,19 @@ interface ChatRepository {
     fun trustLinkHost(host: String)
 }
 
+interface OfficialChatRepository {
+    val thread: StateFlow<ChatThread>
+    val unreadCount: StateFlow<Int>
+    suspend fun open()
+    suspend fun loadOlder()
+    fun markRead()
+    fun setForeground(foreground: Boolean)
+
+    companion object {
+        const val SENDER_ID = "HYDRAOFC"
+    }
+}
+
 /**
  * Profiles. [me] is the signed-in user (a guest placeholder when signed out); [profile] reads
  * Hydra users, with [SELF] for your own. Throws [NotFoundException] for unknown ids.
@@ -516,6 +530,8 @@ interface DisplayPreferencesRepository {
     fun setLibraryFavoritesFirst(enabled: Boolean)
     fun setHideClassicsBookmark(hide: Boolean)
     fun setClassicsUseHeroLayout(enabled: Boolean)
+    fun setAutoplayTrailers(mode: TrailerAutoplay)
+    fun setDisableMatureContentAlert(disabled: Boolean)
     fun acknowledgedSouvenirNotice(userId: String): String?
     fun acknowledgeSouvenirNotice(userId: String, visibility: String)
 }

@@ -487,6 +487,7 @@ data class SouvenirDto(
     val likeCount: Int = 0,
     val likedByMe: Boolean = false,
     val visibility: String? = null,
+    val gameContentDescriptorIds: List<Int>? = null,
 )
 
 @Serializable

@@ -78,6 +78,7 @@ data class Souvenir(
     /** Achievements unlocked in the same moment, besides the main one. */
     val otherAchievements: Int = 0,
     val visibility: ProfileVisibility? = null,
+    val isAdultOnly: Boolean = false,
 )
 
 /** Server-side souvenir orders, as on desktop. */

@@ -7,6 +7,7 @@ import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
 import gg.hydralauncher.mobile.core.ui.navigateOnce
 import gg.hydralauncher.mobile.feature.friends.chat.ConversationScreen
+import gg.hydralauncher.mobile.feature.friends.chat.OfficialChatScreen
 import kotlinx.serialization.Serializable
 
 /** A direct conversation, with the friend as the previous screen showed them. */
@@ -17,6 +18,11 @@ data class ConversationRoute(
     val avatarUrl: String? = null,
     val isCloudSubscriber: Boolean = false,
 )
+
+@Serializable
+data object OfficialChatRoute
+
+fun NavController.navigateToOfficialChat() = navigateOnce(OfficialChatRoute) { launchSingleTop = true }
 
 fun NavController.navigateToConversation(friend: UserSummary) =
     navigateOnce(ConversationRoute(friend.id, friend.displayName, friend.avatarUrl, friend.isCloudSubscriber)) {
@@ -32,6 +38,11 @@ fun NavGraphBuilder.conversationScreen(
     composable<ConversationRoute> {
         ProvideNavTransition {
             ConversationScreen(onBack = onBack, onProfileClick = onProfileClick, onGameClick = onGameClick)
+        }
+    }
+    composable<OfficialChatRoute> {
+        ProvideNavTransition {
+            OfficialChatScreen(onBack = onBack)
         }
     }
 }
