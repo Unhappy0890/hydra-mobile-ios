@@ -122,6 +122,7 @@ import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.ScreenshotRef
 import gg.hydralauncher.mobile.core.model.SystemRequirements
+import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
@@ -409,7 +410,7 @@ internal fun GameContent(
                 var matureRevealed by rememberSaveable(uiState.details.game.id) { mutableStateOf(false) }
                 val matureBlocked = uiState.details.game.isAdultOnly && !display.disableMatureContentAlert && !matureRevealed
                 Box(Modifier.fillMaxSize().matureCover(matureBlocked, radius = 20.dp, dim = 0.3f)) {
-                    CompositionLocalProvider(LocalDisplayPreferences provides if (matureBlocked) display.copy(autoplayTrailers = false) else display) {
+                    CompositionLocalProvider(LocalDisplayPreferences provides if (matureBlocked) display.copy(autoplayTrailers = TrailerAutoplay.Off) else display) {
                         GameDetailsList(
                             state = uiState,
                             accent = accent,

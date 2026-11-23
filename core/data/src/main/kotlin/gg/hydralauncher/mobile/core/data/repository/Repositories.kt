@@ -83,6 +83,7 @@ import gg.hydralauncher.mobile.core.model.ScreenshotReportResult
 import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.model.SouvenirPage
 import gg.hydralauncher.mobile.core.model.SouvenirSort
+import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.model.UserProfile
 import gg.hydralauncher.mobile.core.model.UserSettings
 import gg.hydralauncher.mobile.core.model.UserSummary
@@ -529,7 +530,7 @@ interface DisplayPreferencesRepository {
     fun setLibraryFavoritesFirst(enabled: Boolean)
     fun setHideClassicsBookmark(hide: Boolean)
     fun setClassicsUseHeroLayout(enabled: Boolean)
-    fun setAutoplayTrailers(enabled: Boolean)
+    fun setAutoplayTrailers(mode: TrailerAutoplay)
     fun setDisableMatureContentAlert(disabled: Boolean)
     fun acknowledgedSouvenirNotice(userId: String): String?
     fun acknowledgeSouvenirNotice(userId: String, visibility: String)

@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
+import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +41,7 @@ internal class PreferencesDisplayRepository @Inject constructor(
 
     override fun setClassicsUseHeroLayout(enabled: Boolean) = update { it.copy(classicsUseHeroLayout = enabled) }
 
-    override fun setAutoplayTrailers(enabled: Boolean) = update { it.copy(autoplayTrailers = enabled) }
+    override fun setAutoplayTrailers(mode: TrailerAutoplay) = update { it.copy(autoplayTrailers = mode) }
 
     override fun setDisableMatureContentAlert(disabled: Boolean) = update { it.copy(disableMatureContentAlert = disabled) }
 
@@ -60,7 +61,7 @@ internal class PreferencesDisplayRepository @Inject constructor(
         libraryFavoritesFirst = prefs.getBoolean(KEY_FAVORITES_FIRST, true),
         hideClassicsBookmark = prefs.getBoolean(KEY_HIDE_CLASSICS_BOOKMARK, false),
         classicsUseHeroLayout = prefs.getBoolean(KEY_CLASSICS_HERO_LAYOUT, false),
-        autoplayTrailers = prefs.getBoolean(KEY_AUTOPLAY_TRAILERS, true),
+        autoplayTrailers = TrailerAutoplay.entries.firstOrNull { it.name == prefs.getString(KEY_AUTOPLAY_TRAILERS, null) } ?: TrailerAutoplay.WifiOnly,
         disableMatureContentAlert = prefs.getBoolean(KEY_DISABLE_MATURE_ALERT, false),
     )
 
@@ -76,7 +77,7 @@ internal class PreferencesDisplayRepository @Inject constructor(
             .putBoolean(KEY_FAVORITES_FIRST, next.libraryFavoritesFirst)
             .putBoolean(KEY_HIDE_CLASSICS_BOOKMARK, next.hideClassicsBookmark)
             .putBoolean(KEY_CLASSICS_HERO_LAYOUT, next.classicsUseHeroLayout)
-            .putBoolean(KEY_AUTOPLAY_TRAILERS, next.autoplayTrailers)
+            .putString(KEY_AUTOPLAY_TRAILERS, next.autoplayTrailers.name)
             .putBoolean(KEY_DISABLE_MATURE_ALERT, next.disableMatureContentAlert)
             .apply()
     }
@@ -92,7 +93,7 @@ internal class PreferencesDisplayRepository @Inject constructor(
         const val KEY_FAVORITES_FIRST = "library_favorites_first"
         const val KEY_HIDE_CLASSICS_BOOKMARK = "hide_classics_bookmark"
         const val KEY_CLASSICS_HERO_LAYOUT = "classics_use_hero_layout"
-        const val KEY_AUTOPLAY_TRAILERS = "autoplay_trailers"
+        const val KEY_AUTOPLAY_TRAILERS = "autoplay_trailers_mode"
         const val KEY_DISABLE_MATURE_ALERT = "disable_mature_content_alert"
         const val KEY_SOUVENIR_NOTICE = "souvenir_visibility_acknowledged:"
     }

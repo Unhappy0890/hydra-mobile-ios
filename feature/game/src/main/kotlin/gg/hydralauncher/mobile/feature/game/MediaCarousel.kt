@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.feature.game
 
+import android.net.ConnectivityManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,6 +39,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -53,6 +55,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.OverlayPill
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.GameMedia
+import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import kotlinx.coroutines.launch
 
@@ -71,7 +74,10 @@ internal fun MediaCarousel(
     val pagerState = rememberPagerState { media.size }
     val scope = rememberCoroutineScope()
     var fullscreenPage by rememberSaveable { mutableStateOf<Int?>(null) }
-    val autoplay = LocalDisplayPreferences.current.autoplayTrailers
+    val mode = LocalDisplayPreferences.current.autoplayTrailers
+    val context = LocalContext.current
+    val metered = remember { context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered != false }
+    val autoplay = mode == TrailerAutoplay.Always || (mode == TrailerAutoplay.WifiOnly && !metered)
     var failedTrailers by remember { mutableStateOf(setOf<Int>()) }
 
     Column(modifier.fillMaxWidth()) {
@@ -197,7 +203,7 @@ internal fun MediaCarousel(
     }
 
     fullscreenPage?.let { start ->
-        FullscreenMedia(media = media, initialPage = start, autoplay = autoplay, onDismiss = { fullscreenPage = null })
+        FullscreenMedia(media = media, initialPage = start, autoplay = mode != TrailerAutoplay.Off, onDismiss = { fullscreenPage = null })
     }
 }
 

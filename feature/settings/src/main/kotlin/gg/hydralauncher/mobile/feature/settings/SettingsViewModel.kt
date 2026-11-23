@@ -12,6 +12,7 @@ import gg.hydralauncher.mobile.core.model.AccountPage
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
+import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.model.UserSettings
 import gg.hydralauncher.mobile.core.model.UserSummary
 import java.util.Locale
@@ -124,7 +125,7 @@ class SettingsViewModel @Inject constructor(
 
     fun setHideClassicsBookmark(hide: Boolean) = displayPreferences.setHideClassicsBookmark(hide)
 
-    fun setAutoplayTrailers(enabled: Boolean) = displayPreferences.setAutoplayTrailers(enabled)
+    fun setAutoplayTrailers(mode: TrailerAutoplay) = displayPreferences.setAutoplayTrailers(mode)
 
     fun setDisableMatureContentAlert(disabled: Boolean) = displayPreferences.setDisableMatureContentAlert(disabled)
 
