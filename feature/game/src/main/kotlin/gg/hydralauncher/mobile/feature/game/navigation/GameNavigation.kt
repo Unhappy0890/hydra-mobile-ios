@@ -33,7 +33,7 @@ data class CompareAchievementsRoute(val gameId: String, val userId: String)
 data class ReviewsRoute(val gameId: String, val recompilationSlug: String? = null, val recompilationName: String? = null)
 
 @Serializable
-data class ReviewThreadRoute(val gameId: String, val reviewId: String)
+data class ReviewThreadRoute(val gameId: String, val reviewId: String, val recompilationSlug: String? = null)
 
 fun NavController.navigateToGame(gameId: String) = navigateOnce(GameRoute(gameId))
 
@@ -65,8 +65,8 @@ fun NavController.navigateToCompareAchievements(gameId: String, userId: String) 
 fun NavController.navigateToRecompilationReviews(objectId: String, slug: String, name: String) =
     navigateOnce(ReviewsRoute("${LibraryGame.CLASSICS_SHOP}:$objectId", recompilationSlug = slug, recompilationName = name))
 
-fun NavController.navigateToReviewThread(gameId: String, reviewId: String) =
-    navigateOnce(ReviewThreadRoute(gameId, reviewId))
+fun NavController.navigateToReviewThread(gameId: String, reviewId: String, recompilationSlug: String? = null) =
+    navigateOnce(ReviewThreadRoute(gameId, reviewId, recompilationSlug))
 
 /** The game page plus its "See all" pages (achievements, reviews) and review threads. */
 fun NavGraphBuilder.gameScreen(
@@ -75,7 +75,7 @@ fun NavGraphBuilder.gameScreen(
     onGameClick: (gameId: String) -> Unit,
     onAchievementsClick: (gameId: String) -> Unit,
     onReviewsClick: (gameId: String) -> Unit,
-    onReviewClick: (gameId: String, reviewId: String) -> Unit,
+    onReviewClick: (gameId: String, reviewId: String, recompilationSlug: String?) -> Unit,
     onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onScreenshotsClick: (gameId: String, title: String, mine: Boolean) -> Unit,
     onRankingClick: (gameId: String, title: String, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
@@ -91,7 +91,7 @@ fun NavGraphBuilder.gameScreen(
                 onGameClick = onGameClick,
                 onAchievementsClick = onAchievementsClick,
                 onReviewsClick = onReviewsClick,
-                onReviewClick = onReviewClick,
+                onReviewClick = { gameId, reviewId -> onReviewClick(gameId, reviewId, null) },
                 onScreenshotClick = onScreenshotClick,
                 onScreenshotsClick = onScreenshotsClick,
                 onRankingClick = onRankingClick,
@@ -111,9 +111,14 @@ fun NavGraphBuilder.gameScreen(
             CompareAchievementsScreen(onBack = onBack, onGameClick = onGameClick)
         }
     }
-    composable<ReviewsRoute> {
+    composable<ReviewsRoute> { entry ->
+        val slug = entry.toRoute<ReviewsRoute>().recompilationSlug
         ProvideNavTransition {
-            ReviewsScreen(onBack = onBack, onProfileClick = onProfileClick, onReviewClick = onReviewClick)
+            ReviewsScreen(
+                onBack = onBack,
+                onProfileClick = onProfileClick,
+                onReviewClick = { gameId, reviewId -> onReviewClick(gameId, reviewId, slug) },
+            )
         }
     }
     composable<ReviewThreadRoute> {

@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 /** Games per catalogue category; the loading skeleton shows as many rows. */
 internal const val CATALOGUE_PAGE_SIZE = 12
@@ -100,7 +99,7 @@ class HomeViewModel @Inject constructor(
             category = selected,
             catalogue = catalogueState,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
 
     fun selectCategory(selected: CatalogueCategory) {
         category.value = selected
@@ -110,9 +109,7 @@ class HomeViewModel @Inject constructor(
         retry.update { it + 1 }
     }
 
-    fun addToLibrary(game: Game) {
-        viewModelScope.launch { libraryRepository.addToLibrary(game) }
-    }
+    suspend fun addToLibrary(game: Game): Boolean = libraryRepository.addToLibrary(game)
 
     suspend fun surpriseGameId(): String? = catalogueRepository.surpriseGameId()
 

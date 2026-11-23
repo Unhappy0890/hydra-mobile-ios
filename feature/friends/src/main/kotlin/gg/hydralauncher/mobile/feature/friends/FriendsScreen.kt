@@ -134,6 +134,22 @@ internal fun FriendsScreen(
     fun notify(message: String) {
         scope.launch { snackbar.showSnackbar(message) }
     }
+    val failedMessage = stringResource(R.string.friends_action_failed)
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            notify(
+                when (event) {
+                    FriendsEvent.Accepted -> acceptedMessage
+                    FriendsEvent.Refused -> refusedMessage
+                    FriendsEvent.Cancelled -> cancelledMessage
+                    FriendsEvent.Removed -> removedMessage
+                    FriendsEvent.Blocked -> blockedMessage
+                    FriendsEvent.Failed -> failedMessage
+                    FriendsEvent.Offline -> offlineMessage
+                },
+            )
+        }
+    }
 
     FriendsContent(
         uiState = uiState,
@@ -150,11 +166,11 @@ internal fun FriendsScreen(
         onMessageClick = onMessageClick,
         onOfficialChatClick = onOfficialChatClick,
         onMoreConversations = messagesViewModel::loadMore,
-        onAccept = { viewModel.acceptRequest(it)?.let { started -> notify(if (started) acceptedMessage else offlineMessage) } },
-        onRefuse = { viewModel.refuseRequest(it)?.let { started -> notify(if (started) refusedMessage else offlineMessage) } },
-        onCancelRequest = { viewModel.cancelRequest(it)?.let { started -> notify(if (started) cancelledMessage else offlineMessage) } },
-        onUndoFriendship = { viewModel.undoFriendship(it)?.let { started -> notify(if (started) removedMessage else offlineMessage) } },
-        onBlock = { viewModel.blockUser(it)?.let { started -> notify(if (started) blockedMessage else offlineMessage) } },
+        onAccept = viewModel::acceptRequest,
+        onRefuse = viewModel::refuseRequest,
+        onCancelRequest = viewModel::cancelRequest,
+        onUndoFriendship = viewModel::undoFriendship,
+        onBlock = viewModel::blockUser,
         onFriendCodeChange = viewModel::onFriendCodeChange,
         onLookUpFriendCode = viewModel::lookUpFriendCode,
         onSendFriendRequest = viewModel::sendFriendRequest,

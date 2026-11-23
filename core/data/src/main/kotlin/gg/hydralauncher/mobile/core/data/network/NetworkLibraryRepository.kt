@@ -91,8 +91,9 @@ internal class NetworkLibraryRepository @Inject constructor(
     override fun isInLibrary(gameId: String): Flow<Boolean> =
         gameState.map { games -> games.any { it.includes(gameId) } }.distinctUntilChanged()
 
-    override suspend fun addToLibrary(game: Game) {
-        if (!session.signedIn.value || gameState.value.any { it.includes(game.id) }) return
+    override suspend fun addToLibrary(game: Game): Boolean {
+        if (!session.signedIn.value) return false
+        if (gameState.value.any { it.includes(game.id) }) return true
         val entry = LibraryGame(
             game = game,
             playtimeMinutes = 0,
@@ -106,24 +107,30 @@ internal class NetworkLibraryRepository @Inject constructor(
             defaultArtwork = LibraryArtwork(cover = game.coverUrl, hero = game.heroUrl, logo = game.logoUrl, icon = game.iconUrl),
         )
         gameState.update { it + entry }
-        if (attempt { api.addGame(addGameBody(game.shop, game.objectId)) } == null) {
-            gameState.update { games -> games.filterNot { it.game.id == game.id } }
-        } else {
-            resyncSoon()
-        }
+        return scope.async {
+            val added = attempt { api.addGame(addGameBody(game.shop, game.objectId)) } != null
+            if (added) {
+                resyncSoon()
+            } else {
+                gameState.update { games -> games.filterNot { it.game.id == game.id } }
+            }
+            added
+        }.await()
     }
 
     override suspend fun removeFromLibrary(gameId: String): Boolean {
         val entry = find(gameId) ?: return false
         gameState.update { games -> games.filterNot { it.game.id == entry.game.id } }
-        val saved = forEachCopy(entry) { shop, objectId -> api.removeGame(shop, objectId) }
-        if (saved) {
-            resyncSoon()
-        } else {
-            gameState.update { it + entry }
-            if (entry.memberIds.size > 1) scope.launch { load() }
-        }
-        return saved
+        return scope.async {
+            val saved = forEachCopy(entry) { shop, objectId -> api.removeGame(shop, objectId) }
+            if (saved) {
+                resyncSoon()
+            } else {
+                gameState.update { it + entry }
+                if (entry.memberIds.size > 1) scope.launch { load() }
+            }
+            saved
+        }.await()
     }
 
     override suspend fun toggleFavorite(gameId: String): Boolean {

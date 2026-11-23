@@ -47,7 +47,7 @@ fun avatarColor(user: UserSummary): Color = when (user.id) {
     else -> AvatarPalette[(user.id.hashCode() and Int.MAX_VALUE) % AvatarPalette.size]
 }
 
-private const val GeneratedAvatarUrl = "https://api-staging.hydralauncher.gg/avatars"
+private const val GeneratedAvatarUrl = "${BuildConfig.HYDRA_API_URL}avatars"
 
 /** Profile picture, or a pixel bug avatar seeded by the user id when they haven't set one. */
 val UserSummary.avatarImageUrl: String

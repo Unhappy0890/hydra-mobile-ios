@@ -39,7 +39,7 @@ internal class EmptyLibrary : LibraryRepository {
     override val games: StateFlow<List<LibraryGame>> = MutableStateFlow(emptyList())
     override val collections: Flow<List<GameCollection>> = flowOf(emptyList())
     override fun isInLibrary(gameId: String): Flow<Boolean> = flowOf(false)
-    override suspend fun addToLibrary(game: Game) = Unit
+    override suspend fun addToLibrary(game: Game) = true
     override suspend fun removeFromLibrary(gameId: String) = false
     override suspend fun toggleFavorite(gameId: String) = false
     override suspend fun createCollection(name: String): CollectionResult = CollectionResult.Failed
@@ -71,11 +71,11 @@ internal class FixedFriends(
     override suspend fun refreshRequests() = Unit
     override suspend fun acceptRequest(requestId: String) = false
     override suspend fun refuseRequest(requestId: String) = false
-    override suspend fun cancelRequest(requestId: String) = Unit
+    override suspend fun cancelRequest(requestId: String) = true
     override suspend fun findByFriendCode(code: String): UserSummary? = null
-    override suspend fun sendRequest(userId: String) = Unit
-    override suspend fun undoFriendship(userId: String) = Unit
-    override suspend fun blockUser(userId: String) = Unit
+    override suspend fun sendRequest(userId: String) = true
+    override suspend fun undoFriendship(userId: String) = true
+    override suspend fun blockUser(userId: String) = true
 }
 
 /** A device that is online, or not, until the test says otherwise. */

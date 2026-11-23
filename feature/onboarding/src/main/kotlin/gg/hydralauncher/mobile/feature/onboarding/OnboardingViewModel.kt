@@ -90,6 +90,7 @@ class OnboardingViewModel @Inject constructor(
             if (sessionRepository.completeSignIn(url)) {
                 // The app leaves onboarding as soon as this flag flips.
                 onboardingRepository.complete()
+                _state.update { it.copy(signInOpen = false, returning = false) }
             } else {
                 _state.update { it.copy(returning = false, signInOpen = false, signInFailed = true) }
             }

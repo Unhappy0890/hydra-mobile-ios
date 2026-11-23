@@ -127,10 +127,12 @@ internal class NetworkFriendsRepository @Inject constructor(
         return refused
     }
 
-    override suspend fun cancelRequest(requestId: String) {
-        if (!session.signedIn.value) return
+    override suspend fun cancelRequest(requestId: String): Boolean {
+        if (!session.signedIn.value) return false
         requestState.update { list -> list.filterNot { it.id == requestId } }
-        if (attempt { api.deleteFriendship(requestId) } == null) loadRequests()
+        val cancelled = attempt { api.deleteFriendship(requestId) } != null
+        if (!cancelled) loadRequests()
+        return cancelled
     }
 
     override suspend fun findByFriendCode(code: String): UserSummary? {
@@ -141,23 +143,31 @@ internal class NetworkFriendsRepository @Inject constructor(
         }
     }
 
-    override suspend fun sendRequest(userId: String) {
-        if (!session.signedIn.value) return
-        attempt { api.sendFriendRequest(SendFriendRequestDto(friendCode = userId)) }
+    override suspend fun sendRequest(userId: String): Boolean {
+        if (!session.signedIn.value) return false
+        val sent = attempt { api.sendFriendRequest(SendFriendRequestDto(friendCode = userId)) } != null
         loadRequests()
+        return sent
     }
 
-    override suspend fun undoFriendship(userId: String) {
-        if (!session.signedIn.value) return
+    override suspend fun undoFriendship(userId: String): Boolean {
+        if (!session.signedIn.value) return false
         friendState.update { list -> list.filterNot { it.user.id == userId } }
-        if (attempt { api.deleteFriendship(userId) } == null) loadFriends()
+        val removed = attempt { api.deleteFriendship(userId) } != null
+        if (!removed) loadFriends()
+        return removed
     }
 
-    override suspend fun blockUser(userId: String) {
-        if (!session.signedIn.value) return
+    override suspend fun blockUser(userId: String): Boolean {
+        if (!session.signedIn.value) return false
         friendState.update { list -> list.filterNot { it.user.id == userId } }
         requestState.update { list -> list.filterNot { it.user.id == userId } }
-        attempt { api.blockUser(userId) }
+        val blocked = attempt { api.blockUser(userId) } != null
+        if (!blocked) {
+            loadFriends()
+            loadRequests()
+        }
+        return blocked
     }
 
     /** Shows the saved copy, if any, while the API answers. */

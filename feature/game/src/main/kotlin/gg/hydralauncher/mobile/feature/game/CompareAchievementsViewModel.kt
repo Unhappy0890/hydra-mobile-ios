@@ -131,7 +131,7 @@ class CompareAchievementsViewModel @Inject constructor(
                 is ComparisonResult.Ready -> readyState(game, result.comparison, choices, revealed, showHidden)
             }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CompareUiState.Loading)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, CompareUiState.Loading)
 
     fun retry() = retry.update { it + 1 }
 

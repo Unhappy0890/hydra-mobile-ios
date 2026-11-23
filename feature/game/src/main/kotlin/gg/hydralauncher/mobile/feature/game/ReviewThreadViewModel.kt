@@ -92,7 +92,7 @@ class ReviewThreadViewModel @Inject constructor(
 
     // Votes and reply counts change underneath; the repository keeps the latest copy.
     private val review: Flow<LoadState<Review>> = retry.flatMapLatest {
-        flow { emit(catalogueRepository.review(gameId, reviewId)) }.asLoadState()
+        flow { emit(catalogueRepository.review(gameId, reviewId, route.recompilationSlug)) }.asLoadState()
     }.combine(catalogueRepository.reviewUpdates) { state, updates ->
         if (state is LoadState.Success) LoadState.Success(updates[reviewId] ?: state.data) else state
     }
@@ -113,7 +113,7 @@ class ReviewThreadViewModel @Inject constructor(
                     canReply = playtime >= REPLY_MIN_PLAYTIME_MINUTES || review.data.isOwn,
                 )
             }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReviewThreadUiState.Loading)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, ReviewThreadUiState.Loading)
 
     init {
         loadNextPage()

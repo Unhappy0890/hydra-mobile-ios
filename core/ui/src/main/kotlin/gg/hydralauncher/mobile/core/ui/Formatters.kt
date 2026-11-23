@@ -20,10 +20,12 @@ fun formatRelativeTime(epochMillis: Long, now: Long = System.currentTimeMillis()
 
 /** 1_200_000 → "1.2M", 18_400 → "18.4K". */
 fun formatCompact(value: Long): String = when {
-    value >= 1_000_000 -> String.format(Locale.US, "%.1fM", value / 1_000_000.0).replace(".0M", "M")
-    value >= 1_000 -> String.format(Locale.US, "%.1fK", value / 1_000.0).replace(".0K", "K")
+    value >= 999_950 -> compact(value / 1_000_000.0, "M")
+    value >= 1_000 -> compact(value / 1_000.0, "K")
     else -> value.toString()
 }
+
+private fun compact(scaled: Double, unit: String): String = String.format(Locale.US, "%.1f", scaled).removeSuffix(".0") + unit
 
 fun formatRating(value: Double): String = String.format(Locale.US, "%.1f", value)
 

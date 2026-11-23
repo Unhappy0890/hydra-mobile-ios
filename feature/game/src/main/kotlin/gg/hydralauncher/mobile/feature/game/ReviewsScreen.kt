@@ -25,7 +25,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -170,7 +173,10 @@ internal fun ReviewsContent(
                     }
                 }
                 // A new sort starts from its first page; bring the tabs back into view if the list was deep.
+                var shownSort by rememberSaveable { mutableStateOf(feed.sort) }
                 LaunchedEffect(feed.sort) {
+                    if (feed.sort == shownSort) return@LaunchedEffect
+                    shownSort = feed.sort
                     if (listState.firstVisibleItemIndex > TABS_INDEX) listState.scrollToItem(TABS_INDEX - 1)
                 }
 

@@ -17,12 +17,15 @@ import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.UserSummary
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -62,6 +65,8 @@ data class AddFriendUiState(
     val lookup: FriendLookup = FriendLookup.Idle,
     val requestSent: Boolean = false,
 )
+
+enum class FriendsEvent { Accepted, Refused, Cancelled, Removed, Blocked, Failed, Offline }
 
 const val FRIEND_CODE_LENGTH = 8
 
@@ -116,21 +121,24 @@ class FriendsViewModel @Inject constructor(
     private var lookupJob: Job? = null
     private val actionRunning = MutableStateFlow(false)
 
+    private val eventChannel = Channel<FriendsEvent>(Channel.BUFFERED)
+    val events: Flow<FriendsEvent> = eventChannel.receiveAsFlow()
+
     fun onQueryChange(value: String) {
         query = value
     }
 
     // Each action returns false, without trying, while offline.
 
-    fun acceptRequest(requestId: String): Boolean? = act { friendsRepository.acceptRequest(requestId) }
+    fun acceptRequest(requestId: String) = act(FriendsEvent.Accepted) { friendsRepository.acceptRequest(requestId) }
 
-    fun refuseRequest(requestId: String): Boolean? = act { friendsRepository.refuseRequest(requestId) }
+    fun refuseRequest(requestId: String) = act(FriendsEvent.Refused) { friendsRepository.refuseRequest(requestId) }
 
-    fun cancelRequest(requestId: String): Boolean? = act { friendsRepository.cancelRequest(requestId) }
+    fun cancelRequest(requestId: String) = act(FriendsEvent.Cancelled) { friendsRepository.cancelRequest(requestId) }
 
-    fun undoFriendship(userId: String): Boolean? = act { friendsRepository.undoFriendship(userId) }
+    fun undoFriendship(userId: String) = act(FriendsEvent.Removed) { friendsRepository.undoFriendship(userId) }
 
-    fun blockUser(userId: String): Boolean? = act { friendsRepository.blockUser(userId) }
+    fun blockUser(userId: String) = act(FriendsEvent.Blocked) { friendsRepository.blockUser(userId) }
 
     fun onFriendCodeChange(raw: String) {
         // Friend codes are user ids, which are case-sensitive.
@@ -172,12 +180,19 @@ class FriendsViewModel @Inject constructor(
     fun sendFriendRequest() {
         val found = _addFriendState.value.lookup as? FriendLookup.Found ?: return
         if (found.relation != FoundRelation.None) return
+        if (!networkMonitor.isOnline.value) {
+            eventChannel.trySend(FriendsEvent.Offline)
+            return
+        }
         if (!actionRunning.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
             try {
-                friendsRepository.sendRequest(found.user.id)
-                _addFriendState.update {
-                    it.copy(requestSent = true, lookup = found.copy(relation = FoundRelation.Pending))
+                if (friendsRepository.sendRequest(found.user.id)) {
+                    _addFriendState.update {
+                        it.copy(requestSent = true, lookup = found.copy(relation = FoundRelation.Pending))
+                    }
+                } else {
+                    eventChannel.send(FriendsEvent.Failed)
                 }
             } finally {
                 actionRunning.value = false
@@ -190,17 +205,19 @@ class FriendsViewModel @Inject constructor(
         _addFriendState.value = AddFriendUiState()
     }
 
-    private fun act(action: suspend () -> Unit): Boolean? {
-        if (!networkMonitor.isOnline.value) return false
-        if (!actionRunning.compareAndSet(expect = false, update = true)) return null
+    private fun act(success: FriendsEvent, action: suspend () -> Boolean) {
+        if (!networkMonitor.isOnline.value) {
+            eventChannel.trySend(FriendsEvent.Offline)
+            return
+        }
+        if (!actionRunning.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
             try {
-                action()
+                eventChannel.send(if (action()) success else FriendsEvent.Failed)
             } finally {
                 actionRunning.value = false
             }
         }
-        return true
     }
 }
 

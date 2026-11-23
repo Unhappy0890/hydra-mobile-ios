@@ -145,7 +145,7 @@ interface CatalogueRepository {
     val reviewUpdates: StateFlow<Map<String, Review>>
 
     /** A review from a game page or review list already loaded; throws [NotFoundException] otherwise. */
-    suspend fun review(gameId: String, reviewId: String): Review
+    suspend fun review(gameId: String, reviewId: String, recompilationSlug: String? = null): Review
 
     /** Reviews loaded elsewhere, e.g. on a profile, so their threads open without another request. */
     fun rememberReviews(reviews: List<Review>)
@@ -190,7 +190,7 @@ interface LibraryRepository {
     val games: Flow<List<LibraryGame>>
     val collections: Flow<List<GameCollection>>
     fun isInLibrary(gameId: String): Flow<Boolean>
-    suspend fun addToLibrary(game: Game)
+    suspend fun addToLibrary(game: Game): Boolean
     suspend fun removeFromLibrary(gameId: String): Boolean
     suspend fun toggleFavorite(gameId: String): Boolean
     /** [CollectionResult.Failed] when signed out or the API refused for another reason. */
@@ -238,12 +238,12 @@ interface FriendsRepository {
     suspend fun refreshRequests()
     suspend fun acceptRequest(requestId: String): Boolean
     suspend fun refuseRequest(requestId: String): Boolean
-    suspend fun cancelRequest(requestId: String)
+    suspend fun cancelRequest(requestId: String): Boolean
     /** Looks a user up by friend code; null when the code matches nobody. */
     suspend fun findByFriendCode(code: String): UserSummary?
-    suspend fun sendRequest(userId: String)
-    suspend fun undoFriendship(userId: String)
-    suspend fun blockUser(userId: String)
+    suspend fun sendRequest(userId: String): Boolean
+    suspend fun undoFriendship(userId: String): Boolean
+    suspend fun blockUser(userId: String): Boolean
 }
 
 /**

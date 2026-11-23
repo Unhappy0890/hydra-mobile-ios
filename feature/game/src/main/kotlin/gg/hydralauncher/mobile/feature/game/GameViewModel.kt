@@ -11,8 +11,8 @@ import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
+import gg.hydralauncher.mobile.core.data.util.LoadAttempts
 import gg.hydralauncher.mobile.core.data.util.LoadState
-import gg.hydralauncher.mobile.core.data.util.asLoadState
 import gg.hydralauncher.mobile.core.model.GameDetails
 import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.Screenshot
@@ -34,7 +34,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -113,10 +112,9 @@ class GameViewModel @Inject constructor(
         return null
     }
     private val composer = ReviewComposer()
-    private val detailsRetry = MutableStateFlow(0)
+    private val detailsAttempts = LoadAttempts()
 
-    private val details: Flow<LoadState<GameDetails>> =
-        detailsRetry.flatMapLatest { catalogueRepository.gameDetails(gameId).asLoadState() }
+    private val details: Flow<LoadState<GameDetails>> = detailsAttempts.load { catalogueRepository.gameDetails(gameId) }
 
     val uiState: StateFlow<GameUiState> = combine(details, composer.draft) { details, draft ->
         when (details) {
@@ -124,7 +122,7 @@ class GameViewModel @Inject constructor(
             is LoadState.Error -> if (details.isNotFound) GameUiState.NotFound else GameUiState.Error
             is LoadState.Success -> GameUiState.Success(details = details.data, draft = draft)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GameUiState.Loading)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, GameUiState.Loading)
 
     private val _screenshots = MutableStateFlow<GameScreenshotPreview?>(null)
     val screenshots: StateFlow<GameScreenshotPreview?> = _screenshots.asStateFlow()
@@ -168,16 +166,13 @@ class GameViewModel @Inject constructor(
     /** Library edits aren't tried offline: they'd only show and then roll back. */
     val isOffline: Boolean get() = !networkMonitor.isOnline.value
 
-    fun retry() {
-        detailsRetry.update { it + 1 }
-    }
+    fun retry() = detailsAttempts.retry()
 
     /** With [favorite], also favorites it once it's in, as the heart does for a game not yet added. */
     fun addToLibrary(favorite: Boolean = false): Boolean {
         val game = (uiState.value as? GameUiState.Success)?.details?.game ?: return false
         return libraryAct {
-            libraryRepository.addToLibrary(game)
-            if (favorite) libraryRepository.toggleFavorite(gameId)
+            if (libraryRepository.addToLibrary(game) && favorite) libraryRepository.toggleFavorite(gameId)
         }
     }
 
@@ -229,7 +224,7 @@ class GameViewModel @Inject constructor(
             val posted = composer.submit { score, text -> catalogueRepository.submitReview(gameId, score, text) } ?: return@launch
             if (posted) {
                 reviewed.value = true
-                retry()
+                detailsAttempts.refreshQuietly()
             }
             reviewResultChannel.send(posted)
         }

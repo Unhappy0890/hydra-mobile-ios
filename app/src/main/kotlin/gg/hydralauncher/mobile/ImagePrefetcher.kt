@@ -54,6 +54,7 @@ class ImagePrefetcher @Inject constructor(
         val loader = SingletonImageLoader.get(context)
         val diskCache = loader.diskCache ?: return
         for (url in urls) {
+            if (!network.isUnmetered()) return
             if (url in cached) continue
             // Leave room for what you browse; past this, each download would push out an older one.
             if (diskCache.size > diskCache.maxSize * PREFETCH_SHARE) return

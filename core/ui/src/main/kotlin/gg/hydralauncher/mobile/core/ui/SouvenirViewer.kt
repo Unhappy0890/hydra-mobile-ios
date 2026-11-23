@@ -119,13 +119,15 @@ fun SouvenirViewer(
         val scope = rememberCoroutineScope()
 
         // A new page always opens at 1×; nearing the end asks for more.
-        LaunchedEffect(pagerState) {
-            snapshotFlow { pagerState.currentPage }.collect { page ->
-                zoom.reset()
-                if (page >= souvenirs.size - LOAD_MORE_THRESHOLD) onLoadMore()
-            }
-        }
         val currentSouvenirs by rememberUpdatedState(souvenirs)
+        val currentOnLoadMore by rememberUpdatedState(onLoadMore)
+        LaunchedEffect(pagerState) {
+            snapshotFlow { pagerState.currentPage }.collect { zoom.reset() }
+        }
+        LaunchedEffect(pagerState) {
+            snapshotFlow { pagerState.currentPage to currentSouvenirs.size }
+                .collect { (page, size) -> if (page >= size - LOAD_MORE_THRESHOLD) currentOnLoadMore() }
+        }
         val currentIsCovered by rememberUpdatedState(isCovered)
         LaunchedEffect(pagerState) {
             snapshotFlow { pagerState.settledPage to currentSouvenirs.getOrNull(pagerState.settledPage)?.let(currentIsCovered) }

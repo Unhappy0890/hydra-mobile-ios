@@ -137,9 +137,10 @@ internal fun HomeScreen(
         loadCardStats = viewModel::cardStats,
         onAddToLibrary = add@{ game ->
             if (!account.signedIn) return@add promptSignIn(resources.getString(R.string.home_sign_in_to_add))
-            viewModel.addToLibrary(game)
             scope.launch {
-                snackbar.showSnackbar(resources.getString(R.string.home_added_to_library, game.title))
+                val added = viewModel.addToLibrary(game)
+                val message = if (added) R.string.home_added_to_library else R.string.home_add_to_library_failed
+                snackbar.showSnackbar(resources.getString(message, game.title))
             }
         },
     )

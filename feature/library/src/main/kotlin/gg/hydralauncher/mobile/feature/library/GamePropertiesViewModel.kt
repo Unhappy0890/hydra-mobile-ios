@@ -65,6 +65,10 @@ class GamePropertiesViewModel @Inject constructor(
         libraryRepository.uploadArtwork(gameId, kind, bytes, mimeType)
     }
 
+    fun reportUploadFailed() {
+        messageChannel.trySend(LibraryMessage(R.string.library_artwork_failed))
+    }
+
     fun reset(gameId: String, kind: ArtworkKind) = save(R.string.library_artwork_reset) {
         libraryRepository.resetArtwork(gameId, kind)
     }

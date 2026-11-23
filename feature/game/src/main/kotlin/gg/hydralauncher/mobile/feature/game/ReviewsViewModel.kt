@@ -7,8 +7,8 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
 import gg.hydralauncher.mobile.core.data.repository.RecompilationsRepository
+import gg.hydralauncher.mobile.core.data.util.LoadAttempts
 import gg.hydralauncher.mobile.core.data.util.LoadState
-import gg.hydralauncher.mobile.core.data.util.asLoadState
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.ReviewSort
@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -72,11 +71,11 @@ class ReviewsViewModel @Inject constructor(
     private val portSummary = MutableStateFlow<ReviewSummary?>(null)
     private val reviewed = MutableStateFlow<Boolean?>(null)
     private val composer = ReviewComposer()
-    private val retry = MutableStateFlow(0)
+    private val detailsAttempts = LoadAttempts()
     private val feed = MutableStateFlow(ReviewFeed(ReviewSort.MostVoted))
     private var pageJob: Job? = null
 
-    private val details = retry.flatMapLatest { catalogueRepository.gameDetails(gameId).asLoadState() }
+    private val details = detailsAttempts.load { catalogueRepository.gameDetails(gameId) }
 
     val uiState: StateFlow<ReviewsUiState> = combine(
         details,
@@ -102,7 +101,7 @@ class ReviewsViewModel @Inject constructor(
                 )
             }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReviewsUiState.Loading)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, ReviewsUiState.Loading)
 
     suspend fun voteReview(review: Review, vote: Vote): Boolean = catalogueRepository.voteReview(gameId, review.id, vote)
 
@@ -139,7 +138,7 @@ class ReviewsViewModel @Inject constructor(
             reviewed.value = null
             return
         }
-        viewModelScope.launch { reviewed.value = catalogueRepository.hasReviewed(gameId, slug) ?: false }
+        viewModelScope.launch { catalogueRepository.hasReviewed(gameId, slug)?.let { reviewed.value = it } }
     }
 
     private fun loadPortSummary(slug: String) {
@@ -156,7 +155,7 @@ class ReviewsViewModel @Inject constructor(
     }
 
     fun retry() {
-        retry.update { it + 1 }
+        detailsAttempts.retry()
         if (feed.value.status == FeedStatus.Error) loadNextPage()
     }
 
@@ -224,7 +223,7 @@ class ReviewsViewModel @Inject constructor(
             if (!posted) return@launch
             reviewed.value = true
             slug?.let(::loadPortSummary)
-            retry.update { it + 1 }
+            detailsAttempts.refreshQuietly()
             // Start the feed over so the new review is in it.
             pageJob?.cancel()
             feed.value = ReviewFeed(feed.value.sort)
