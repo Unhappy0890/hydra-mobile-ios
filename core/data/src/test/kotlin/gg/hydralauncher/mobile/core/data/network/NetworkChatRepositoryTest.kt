@@ -21,6 +21,7 @@ import gg.hydralauncher.mobile.core.network.model.RealtimeEnvelopeDto
 import java.io.File
 import java.nio.file.Files
 import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -44,7 +45,7 @@ import org.junit.Test
 class NetworkChatRepositoryTest {
 
     private val server = MockWebServer()
-    private val requests = Collections.synchronizedList(mutableListOf<RecordedRequest>())
+    private val requests = CopyOnWriteArrayList<RecordedRequest>()
     /** `METHOD /path` → code and body; `NONCE` in a body becomes the request's `clientNonce`. */
     private val routes = Collections.synchronizedMap(mutableMapOf<String, Pair<Int, String>>())
 
