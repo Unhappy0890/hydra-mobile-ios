@@ -18,12 +18,20 @@ data class ScreenshotRoute(val ownerId: String, val screenshotId: String, val br
 data class GameScreenshotsRoute(val gameId: String, val title: String, val mine: Boolean = false)
 
 fun NavController.navigateToScreenshot(screenshot: ScreenshotRef, browse: List<ScreenshotRef> = emptyList()) =
-    navigateOnce(ScreenshotRoute(screenshot.ownerId, screenshot.screenshotId, browse.map { it.routeKey }))
+    navigateOnce(ScreenshotRoute(screenshot.ownerId, screenshot.screenshotId, browse.map { it.routeKey }.around(screenshot.routeKey)))
 
 fun NavController.replaceScreenshot(screenshot: ScreenshotRef, browse: List<String>) =
-    navigateOnce(ScreenshotRoute(screenshot.ownerId, screenshot.screenshotId, browse)) {
+    navigateOnce(ScreenshotRoute(screenshot.ownerId, screenshot.screenshotId, browse.around(screenshot.routeKey))) {
         popUpTo<ScreenshotRoute> { inclusive = true }
     }
+
+private fun List<String>.around(key: String): List<String> {
+    val index = indexOf(key)
+    if (index < 0) return emptyList()
+    return subList((index - BROWSE_WINDOW).coerceAtLeast(0), (index + BROWSE_WINDOW + 1).coerceAtMost(size)).toList()
+}
+
+private const val BROWSE_WINDOW = 50
 
 internal val ScreenshotRef.routeKey: String get() = "$ownerId/$screenshotId"
 
