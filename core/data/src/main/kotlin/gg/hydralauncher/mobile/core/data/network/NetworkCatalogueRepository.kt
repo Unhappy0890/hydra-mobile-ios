@@ -183,7 +183,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
                     .also { cardStatsCache[gameId] = it }
         }
         val result = entry.stats.await()
-        if (result.exceptionOrNull().let { it != null && (it !is HttpException || it.code() == 429 || it.code() >= 500) }) {
+        if (result.exceptionOrNull().let { it != null && (it !is HttpException || it.code() in TRANSIENT_HTTP_CODES || it.code() >= 500) }) {
             synchronized(cardStatsCache) { if (cardStatsCache[gameId] === entry) cardStatsCache.remove(gameId) }
         }
         return result.getOrNull()
@@ -692,6 +692,7 @@ private const val PROFILE_NOT_VISIBLE = "profile/profile-not-visibile"
 private const val RECOMPILATION_FILTER = "has"
 private const val CARD_STATS_TTL_MS = 30 * 60 * 1000L
 private const val CARD_STATS_CACHE_SIZE = 200
+private val TRANSIENT_HTTP_CODES = setOf(408, 429)
 private val COMBINED_SHOPS = setOf("steam", "epic")
 
 private val GAMES = ListSerializer(ShopAssetsDto.serializer())

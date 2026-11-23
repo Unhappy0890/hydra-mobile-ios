@@ -78,17 +78,16 @@ internal class NetworkOfficialChatRepository @Inject constructor(
         if (current.loadingOlder || !current.hasMoreBefore) return
         val oldest = current.messages.firstOrNull()?.seq ?: return
         state.update { it.copy(loadingOlder = true) }
-        val page = attempt { api.officialMessages(language, beforeSeq = oldest, limit = PAGE_SIZE) }
-        state.update {
-            if (page == null) {
-                it.copy(loadingOlder = false)
-            } else {
+        try {
+            val page = attempt { api.officialMessages(language, beforeSeq = oldest, limit = PAGE_SIZE) } ?: return
+            state.update {
                 it.copy(
                     messages = merge(it.messages, page.messages.map { dto -> dto.toMessage() }),
                     hasMoreBefore = page.hasMoreBefore,
-                    loadingOlder = false,
                 )
             }
+        } finally {
+            state.update { it.copy(loadingOlder = false) }
         }
     }
 
@@ -101,6 +100,7 @@ internal class NetworkOfficialChatRepository @Inject constructor(
             attempt { api.markOfficialMessagesRead(OfficialMarkReadRequestDto(seq)) } ?: return@launch
             markedSeq = seq
             unread.value = 0
+            state.update { it.copy(lastReadSeq = maxOf(it.lastReadSeq, seq)) }
         }
     }
 

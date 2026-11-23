@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -124,10 +125,11 @@ fun SouvenirViewer(
                 if (page >= souvenirs.size - LOAD_MORE_THRESHOLD) onLoadMore()
             }
         }
+        val currentSouvenirs by rememberUpdatedState(souvenirs)
+        val currentIsCovered by rememberUpdatedState(isCovered)
         LaunchedEffect(pagerState) {
-            snapshotFlow { pagerState.settledPage }.collect { page ->
-                if (souvenirs.getOrNull(page)?.let(isCovered) == false) lastUncoveredPage = page
-            }
+            snapshotFlow { pagerState.settledPage to currentSouvenirs.getOrNull(pagerState.settledPage)?.let(currentIsCovered) }
+                .collect { (page, covered) -> if (covered == false) lastUncoveredPage = page }
         }
 
         Box(
