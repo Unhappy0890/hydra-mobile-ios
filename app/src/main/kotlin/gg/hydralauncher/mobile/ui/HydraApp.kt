@@ -69,6 +69,7 @@ import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToGameCloud
 import gg.hydralauncher.mobile.feature.friends.navigation.FriendsTab
 import gg.hydralauncher.mobile.feature.friends.navigation.conversationScreen
 import gg.hydralauncher.mobile.feature.friends.navigation.navigateToConversation
+import gg.hydralauncher.mobile.feature.friends.navigation.navigateToOfficialChat
 import gg.hydralauncher.mobile.feature.game.navigation.gameScreen
 import gg.hydralauncher.mobile.feature.game.navigation.navigateBackToGame
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToAchievements
@@ -243,6 +244,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                             onMyProfileClick = navController::navigateToProfile,
                                             onGameClick = navController::navigateToGame,
                                             onMessageClick = navController::navigateToConversation,
+                                            onOfficialChatClick = navController::navigateToOfficialChat,
                                         )
                                         TopLevelDestination.Ranking -> LeaderboardsTab(
                                             onProfileClick = navController::navigateToProfile,

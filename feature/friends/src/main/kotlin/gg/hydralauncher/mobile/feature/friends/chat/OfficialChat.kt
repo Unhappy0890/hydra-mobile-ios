@@ -69,15 +69,12 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ChatImage
 import gg.hydralauncher.mobile.core.model.ChatMessage
 import gg.hydralauncher.mobile.core.model.ChatThread
-import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.feature.friends.R
 import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 internal data class OfficialConversation(val last: ChatMessage, val unreadCount: Int)
-
-internal val OfficialSender = UserSummary(OfficialChatRepository.SENDER_ID, "Hydra", null, isCloudSubscriber = false)
 
 @HiltViewModel
 internal class OfficialChatViewModel @Inject constructor(

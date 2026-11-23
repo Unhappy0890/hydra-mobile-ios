@@ -3,8 +3,6 @@ package gg.hydralauncher.mobile.feature.friends.navigation
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import androidx.navigation.toRoute
-import gg.hydralauncher.mobile.core.data.repository.OfficialChatRepository
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
 import gg.hydralauncher.mobile.core.ui.navigateOnce
@@ -21,6 +19,11 @@ data class ConversationRoute(
     val isCloudSubscriber: Boolean = false,
 )
 
+@Serializable
+data object OfficialChatRoute
+
+fun NavController.navigateToOfficialChat() = navigateOnce(OfficialChatRoute) { launchSingleTop = true }
+
 fun NavController.navigateToConversation(friend: UserSummary) =
     navigateOnce(ConversationRoute(friend.id, friend.displayName, friend.avatarUrl, friend.isCloudSubscriber)) {
         // Opening the same conversation again (from a profile it links to) goes back to it.
@@ -32,13 +35,14 @@ fun NavGraphBuilder.conversationScreen(
     onProfileClick: (UserSummary) -> Unit,
     onGameClick: (String) -> Unit,
 ) {
-    composable<ConversationRoute> { entry ->
+    composable<ConversationRoute> {
         ProvideNavTransition {
-            if (entry.toRoute<ConversationRoute>().friendId == OfficialChatRepository.SENDER_ID) {
-                OfficialChatScreen(onBack = onBack)
-            } else {
-                ConversationScreen(onBack = onBack, onProfileClick = onProfileClick, onGameClick = onGameClick)
-            }
+            ConversationScreen(onBack = onBack, onProfileClick = onProfileClick, onGameClick = onGameClick)
+        }
+    }
+    composable<OfficialChatRoute> {
+        ProvideNavTransition {
+            OfficialChatScreen(onBack = onBack)
         }
     }
 }

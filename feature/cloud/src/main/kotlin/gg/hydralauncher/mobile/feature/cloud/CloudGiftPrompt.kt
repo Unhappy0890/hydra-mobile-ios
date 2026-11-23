@@ -96,6 +96,7 @@ fun CloudGiftPrompt(onProfileClick: (UserSummary) -> Unit) {
 internal class CloudGiftPromptViewModel @Inject constructor(
     private val cloudRepository: CloudRepository,
     private val notificationsRepository: NotificationsRepository,
+    private val openGifts: OpenCloudGifts,
     sessionRepository: SessionRepository,
 ) : ViewModel() {
 
@@ -111,6 +112,7 @@ internal class CloudGiftPromptViewModel @Inject constructor(
     val events: Flow<CloudGiftEvent> = eventChannel.receiveAsFlow()
 
     private var checking: Job? = null
+    private var checkAgain = false
 
     init {
         viewModelScope.launch {
@@ -125,10 +127,21 @@ internal class CloudGiftPromptViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { notificationsRepository.changes.collect { check() } }
+        viewModelScope.launch {
+            openGifts.ids.collect { open ->
+                dismissed += open
+                if (pending.value?.id?.let { it in open } == true) pending.value = null
+            }
+        }
     }
 
     fun check() {
-        if (!signedIn.value || pending.value != null || checking?.isActive == true) return
+        if (!signedIn.value || pending.value != null) return
+        if (checking?.isActive == true) {
+            checkAgain = true
+            return
+        }
+        checkAgain = false
         checking = viewModelScope.launch {
             val giftIds = orNull { notificationsRepository.page(skip = 0) }
                 ?.notifications
@@ -139,9 +152,9 @@ internal class CloudGiftPromptViewModel @Inject constructor(
             pending.value = giftIds.firstNotNullOfOrNull { id ->
                 val gift = orNull { cloudRepository.gift(id) }
                 if (gift != null && !gift.pendingAcceptance) dismissed += id
-                gift?.takeIf { it.pendingAcceptance }
+                gift?.takeIf { it.pendingAcceptance && it.id !in dismissed }
             }
-        }
+        }.also { job -> job.invokeOnCompletion { if (checkAgain) viewModelScope.launch { check() } } }
     }
 
     fun dismiss() {

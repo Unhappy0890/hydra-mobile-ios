@@ -45,7 +45,7 @@ internal class NetworkOfficialChatRepository @Inject constructor(
     private val refreshLock = Mutex()
     private var nextRefreshAt = 0L
     private var markJob: Job? = null
-    private var markedSeq = 0
+    @Volatile private var markedSeq = 0
 
     private val language: String get() = Locale.getDefault().toLanguageTag()
 
@@ -114,16 +114,18 @@ internal class NetworkOfficialChatRepository @Inject constructor(
         nextRefreshAt = System.currentTimeMillis() + pollSeconds * 1_000L
         if (page == null) return@withLock false
         val latest = page.messages.map { it.toMessage() }
+        val latestSeq = latest.lastOrNull()?.seq ?: 0
+        val readOnServer = page.messages.firstOrNull { dto -> dto.isUnread }?.seq?.minus(1) ?: latestSeq
         state.update {
             val firstLoad = it.load != ChatThread.Load.Loaded
             it.copy(
                 messages = if (firstLoad) latest else merge(it.messages.filter { message -> (message.seq ?: 0) < (latest.firstOrNull()?.seq ?: 0) }, latest),
                 load = ChatThread.Load.Loaded,
                 hasMoreBefore = if (firstLoad) page.hasMoreBefore else it.hasMoreBefore || page.hasMoreBefore,
-                lastReadSeq = if (firstLoad) page.messages.firstOrNull { dto -> dto.isUnread }?.seq?.minus(1) ?: (latest.lastOrNull()?.seq ?: 0) else it.lastReadSeq,
+                lastReadSeq = if (firstLoad) readOnServer else maxOf(it.lastReadSeq, readOnServer),
             )
         }
-        unread.value = page.unreadCount
+        unread.value = if (latestSeq <= markedSeq) 0 else page.unreadCount
         true
     }
 

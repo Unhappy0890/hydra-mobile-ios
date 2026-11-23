@@ -120,6 +120,7 @@ internal fun MessagesList(
     onConversationClick: (UserSummary) -> Unit,
     onLoadMore: () -> Unit,
     official: OfficialConversation? = null,
+    onOfficialClick: () -> Unit = {},
     query: String = "",
     showSearch: Boolean = false,
     focusSearch: Boolean = false,
@@ -196,7 +197,7 @@ internal fun MessagesList(
         val stillSearching = needle.isNotEmpty() && paging.hasOlder && !paging.olderFailed
         if (shownOfficial != null) {
             item(key = OfficialChatRepository.SENDER_ID) {
-                OfficialConversationRow(shownOfficial, listTime(shownOfficial.last.createdAt), onClick = { onConversationClick(OfficialSender) })
+                OfficialConversationRow(shownOfficial, listTime(shownOfficial.last.createdAt), onClick = onOfficialClick)
             }
         }
         if (shown.isEmpty() && shownOfficial == null && stillSearching && !paging.loadingOlder) {
