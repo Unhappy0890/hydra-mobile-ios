@@ -167,7 +167,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
 
     private val language: String get() = Locale.getDefault().language
 
-    private class CardStatsEntry(val at: Long, val stats: Deferred<Result<GameStats>>)
+    private class CardStatsEntry(val expiresAt: Long, val stats: Deferred<Result<GameStats>>, val backedOff: Boolean = false)
 
     private val cardStatsCache = object : LinkedHashMap<String, CardStatsEntry>(CARD_STATS_CACHE_SIZE, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CardStatsEntry>) = size > CARD_STATS_CACHE_SIZE
@@ -178,16 +178,31 @@ internal class NetworkCatalogueRepository @Inject constructor(
         if (shop == "custom") return null
         val entry = synchronized(cardStatsCache) {
             val now = System.currentTimeMillis()
-            cardStatsCache[gameId]?.takeIf { now - it.at < CARD_STATS_TTL_MS }
-                ?: CardStatsEntry(now, scope.async { attemptResult { api.stats(shop, objectId).toModel() } })
+            cardStatsCache[gameId]?.takeIf { now < it.expiresAt }
+                ?: CardStatsEntry(now + CARD_STATS_TTL_MS, scope.async { attemptResult { api.stats(shop, objectId).toModel() } })
                     .also { cardStatsCache[gameId] = it }
         }
         val result = entry.stats.await()
-        if (result.exceptionOrNull().let { it != null && (it !is HttpException || it.code() == 429 || it.code() >= 500) }) {
-            synchronized(cardStatsCache) { if (cardStatsCache[gameId] === entry) cardStatsCache.remove(gameId) }
+        val failure = result.exceptionOrNull()
+        if (failure != null && !entry.backedOff) {
+            val throttled = (failure as? HttpException)?.takeIf { it.code() in TRANSIENT_HTTP_CODES }
+            synchronized(cardStatsCache) {
+                if (cardStatsCache[gameId] !== entry) return@synchronized
+                when {
+                    throttled != null -> cardStatsCache[gameId] =
+                        CardStatsEntry(System.currentTimeMillis() + throttled.retryAfterMillis(), entry.stats, backedOff = true)
+                    failure !is HttpException || failure.code() >= 500 -> cardStatsCache.remove(gameId)
+                }
+            }
         }
         return result.getOrNull()
     }
+
+    private fun HttpException.retryAfterMillis(): Long =
+        response()?.headers()?.get("Retry-After")?.trim()?.toLongOrNull()
+            ?.times(1_000L)
+            ?.coerceIn(1_000L, CARD_STATS_TTL_MS)
+            ?: CARD_STATS_BACKOFF_MS
 
     override fun featured(): Flow<Game?> = flow {
         val locale = language
@@ -692,6 +707,8 @@ private const val PROFILE_NOT_VISIBLE = "profile/profile-not-visibile"
 private const val RECOMPILATION_FILTER = "has"
 private const val CARD_STATS_TTL_MS = 30 * 60 * 1000L
 private const val CARD_STATS_CACHE_SIZE = 200
+private const val CARD_STATS_BACKOFF_MS = 60 * 1000L
+private val TRANSIENT_HTTP_CODES = setOf(408, 429)
 private val COMBINED_SHOPS = setOf("steam", "epic")
 
 private val GAMES = ListSerializer(ShopAssetsDto.serializer())
