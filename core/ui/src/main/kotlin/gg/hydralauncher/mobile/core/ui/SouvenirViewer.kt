@@ -40,8 +40,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -75,6 +77,7 @@ import gg.hydralauncher.mobile.core.model.Souvenir
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 private const val MAX_ZOOM = 5f
 private const val DOUBLE_TAP_ZOOM = 2.5f
@@ -108,12 +111,22 @@ fun SouvenirViewer(
         var chromeVisible by rememberSaveable { mutableStateOf(true) }
         val zoom = remember { ZoomState() }
         val toggleLabel = stringResource(if (chromeVisible) R.string.core_ui_souvenir_hide_details else R.string.core_ui_souvenir_show_details)
+        val warnMature = !LocalDisplayPreferences.current.disableMatureContentAlert
+        val revealed = remember { mutableStateListOf<String>() }
+        val isCovered = { souvenir: Souvenir -> warnMature && souvenir.isAdultOnly && souvenir.id !in revealed }
+        var lastUncoveredPage by remember { mutableStateOf<Int?>(null) }
+        val scope = rememberCoroutineScope()
 
         // A new page always opens at 1×; nearing the end asks for more.
         LaunchedEffect(pagerState) {
             snapshotFlow { pagerState.currentPage }.collect { page ->
                 zoom.reset()
                 if (page >= souvenirs.size - LOAD_MORE_THRESHOLD) onLoadMore()
+            }
+        }
+        LaunchedEffect(pagerState) {
+            snapshotFlow { pagerState.settledPage }.collect { page ->
+                if (souvenirs.getOrNull(page)?.let(isCovered) == false) lastUncoveredPage = page
             }
         }
 
@@ -129,7 +142,8 @@ fun SouvenirViewer(
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 val souvenir = souvenirs[page]
-                val current = page == pagerState.currentPage
+                val covered = isCovered(souvenir)
+                val current = page == pagerState.currentPage && !covered
                 NetworkImage(
                     url = souvenir.screenshotUrl,
                     contentDescription = stringResource(R.string.core_ui_souvenir_screenshot, souvenir.achievementName),
@@ -145,7 +159,8 @@ fun SouvenirViewer(
                                 translationX = zoom.offset.x
                                 translationY = zoom.offset.y
                             }
-                        },
+                        }
+                        .matureCover(covered, radius = 24.dp, dim = 0.45f),
                 )
             }
 
@@ -178,6 +193,21 @@ fun SouvenirViewer(
                 ) {
                     SouvenirCaption(souvenir, onGameClick = onGameClick?.let { open -> { open(souvenir.game.id) } })
                 }
+            }
+
+            souvenirs.getOrNull(pagerState.settledPage)?.takeIf(isCovered)?.let { pending ->
+                MatureContentDialog(
+                    title = stringResource(R.string.core_ui_mature_souvenir_title),
+                    message = stringResource(
+                        R.string.core_ui_mature_souvenir_message,
+                        pending.game.title.ifBlank { stringResource(R.string.core_ui_mature_unknown_game) },
+                    ),
+                    onContinue = { revealed += pending.id },
+                    onGoBack = {
+                        val back = lastUncoveredPage
+                        if (back == null) onDismiss() else scope.launch { pagerState.animateScrollToPage(back) }
+                    },
+                )
             }
         }
     }

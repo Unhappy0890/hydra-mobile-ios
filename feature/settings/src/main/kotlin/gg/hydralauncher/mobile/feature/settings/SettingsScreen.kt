@@ -127,6 +127,8 @@ internal fun SettingsScreen(
                 is DisplayChange.CommunityScreenshots -> viewModel.setHideCommunityScreenshots(change.enabled)
                 is DisplayChange.ClassicsBookmark -> viewModel.setHideClassicsBookmark(change.enabled)
                 is DisplayChange.ClassicsHeroLayout -> viewModel.setClassicsUseHeroLayout(change.enabled)
+                is DisplayChange.AutoplayTrailers -> viewModel.setAutoplayTrailers(change.enabled)
+                is DisplayChange.MatureContentAlert -> viewModel.setDisableMatureContentAlert(change.enabled)
             }
         },
         onSignOut = viewModel::signOut,
@@ -150,6 +152,8 @@ internal sealed interface DisplayChange {
     data class CommunityScreenshots(override val enabled: Boolean) : DisplayChange
     data class ClassicsBookmark(override val enabled: Boolean) : DisplayChange
     data class ClassicsHeroLayout(override val enabled: Boolean) : DisplayChange
+    data class AutoplayTrailers(override val enabled: Boolean) : DisplayChange
+    data class MatureContentAlert(override val enabled: Boolean) : DisplayChange
 }
 
 private enum class PrivacyDialog { Profile, Souvenirs, Screenshots, Comments }
@@ -294,6 +298,22 @@ internal fun SettingsContent(
                                     subtitle = stringResource(R.string.settings_hidden_achievements_subtitle),
                                     checked = display.showHiddenAchievementDescriptions,
                                     onCheckedChange = { onDisplayChange(DisplayChange.HiddenAchievements(it)) },
+                                )
+                                HydraDivider()
+                                SettingsSwitchRow(
+                                    icon = HydraIcons.Play,
+                                    title = stringResource(R.string.settings_autoplay_trailers),
+                                    subtitle = stringResource(R.string.settings_autoplay_trailers_subtitle),
+                                    checked = display.autoplayTrailers,
+                                    onCheckedChange = { onDisplayChange(DisplayChange.AutoplayTrailers(it)) },
+                                )
+                                HydraDivider()
+                                SettingsSwitchRow(
+                                    icon = HydraIcons.EyeOff,
+                                    title = stringResource(R.string.settings_disable_mature_alert),
+                                    subtitle = stringResource(R.string.settings_disable_mature_alert_subtitle),
+                                    checked = display.disableMatureContentAlert,
+                                    onCheckedChange = { onDisplayChange(DisplayChange.MatureContentAlert(it)) },
                                 )
                                 if (uiState.screenshotsEnabled) {
                                     HydraDivider()

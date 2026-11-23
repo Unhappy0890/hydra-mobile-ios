@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -52,6 +53,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.OverlayPill
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.GameMedia
+import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import kotlinx.coroutines.launch
 
 private val MediaShape = RoundedCornerShape(8.dp)
@@ -69,6 +71,8 @@ internal fun MediaCarousel(
     val pagerState = rememberPagerState { media.size }
     val scope = rememberCoroutineScope()
     var fullscreenPage by rememberSaveable { mutableStateOf<Int?>(null) }
+    val autoplay = LocalDisplayPreferences.current.autoplayTrailers
+    var failedTrailers by remember { mutableStateOf(setOf<Int>()) }
 
     Column(modifier.fillMaxWidth()) {
         HorizontalPager(
@@ -86,12 +90,30 @@ internal fun MediaCarousel(
                     .background(HydraColors.SurfaceLowest)
                     .clickable(role = Role.Button, onClickLabel = openLabel) { fullscreenPage = page },
             ) {
-                NetworkImage(
-                    url = item.imageUrl,
-                    contentDescription = item.title,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                if (item.type == GameMedia.Type.Video) {
+                val playsInline = autoplay && fullscreenPage == null && page == pagerState.settledPage && page !in failedTrailers
+                var frameShown by remember(page, playsInline) { mutableStateOf(false) }
+                if (item.type == GameMedia.Type.Video && playsInline) {
+                    TrailerPlayer(
+                        url = item.fullUrl,
+                        inline = true,
+                        onFirstFrame = { frameShown = true },
+                        onError = { failedTrailers = failedTrailers + page },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                if (!frameShown || item.type != GameMedia.Type.Video || !playsInline) {
+                    NetworkImage(
+                        url = item.imageUrl,
+                        contentDescription = item.title,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                if (item.type == GameMedia.Type.Video && playsInline) {
+                    OverlayPill(
+                        text = item.title,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
+                    )
+                } else if (item.type == GameMedia.Type.Video) {
                     Box(
                         Modifier
                             .fillMaxSize()
@@ -175,7 +197,7 @@ internal fun MediaCarousel(
     }
 
     fullscreenPage?.let { start ->
-        FullscreenMedia(media = media, initialPage = start, onDismiss = { fullscreenPage = null })
+        FullscreenMedia(media = media, initialPage = start, autoplay = autoplay, onDismiss = { fullscreenPage = null })
     }
 }
 
@@ -183,6 +205,7 @@ internal fun MediaCarousel(
 private fun FullscreenMedia(
     media: List<GameMedia>,
     initialPage: Int,
+    autoplay: Boolean,
     onDismiss: () -> Unit,
 ) {
     Dialog(
@@ -199,7 +222,7 @@ private fun FullscreenMedia(
                 val item = media[page]
                 // Only the settled page holds a player, so swiping away stops the trailer.
                 if (item.type == GameMedia.Type.Video && page == pagerState.settledPage) {
-                    TrailerPlayer(url = item.fullUrl, modifier = Modifier.fillMaxSize())
+                    TrailerPlayer(url = item.fullUrl, autoplay = autoplay, modifier = Modifier.fillMaxSize())
                 } else {
                     AsyncImage(
                         model = item.imageUrl,

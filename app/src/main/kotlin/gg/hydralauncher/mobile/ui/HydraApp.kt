@@ -61,6 +61,7 @@ import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
 import gg.hydralauncher.mobile.core.ui.navigateOnce
 import gg.hydralauncher.mobile.core.ui.popOnce
 import gg.hydralauncher.mobile.core.ui.popToOnce
+import gg.hydralauncher.mobile.feature.cloud.CloudGiftPrompt
 import gg.hydralauncher.mobile.feature.cloud.navigation.cloudScreens
 import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudGift
 import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudSaves
@@ -348,6 +349,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             .padding(bottom = bottomInset)
                             .onSizeChanged { bannerHeightPx = it.height },
                     )
+                    CloudGiftPrompt(onProfileClick = navController::navigateToProfile)
                 }
             }
         }

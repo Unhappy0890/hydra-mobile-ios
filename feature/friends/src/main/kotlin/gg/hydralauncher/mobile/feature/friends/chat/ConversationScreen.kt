@@ -571,7 +571,7 @@ internal fun TypingDots(color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun DayDivider(date: LocalDate) {
+internal fun DayDivider(date: LocalDate) {
     val today = LocalDate.now()
     val label = when (date) {
         today -> stringResource(R.string.chat_today)
@@ -584,7 +584,7 @@ private fun DayDivider(date: LocalDate) {
 }
 
 @Composable
-private fun NewMessagesDivider() {
+internal fun NewMessagesDivider() {
     Divider(stringResource(R.string.chat_new_messages), HydraColors.Muted, HydraColors.Muted.copy(alpha = 0.4f), letterSpaced = false)
 }
 
@@ -677,7 +677,7 @@ private fun NoMessages(friendName: String) {
 }
 
 @Composable
-private fun LoadFailed(onRetry: () -> Unit) {
+internal fun LoadFailed(onRetry: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,

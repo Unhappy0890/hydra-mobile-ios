@@ -40,6 +40,10 @@ internal class PreferencesDisplayRepository @Inject constructor(
 
     override fun setClassicsUseHeroLayout(enabled: Boolean) = update { it.copy(classicsUseHeroLayout = enabled) }
 
+    override fun setAutoplayTrailers(enabled: Boolean) = update { it.copy(autoplayTrailers = enabled) }
+
+    override fun setDisableMatureContentAlert(disabled: Boolean) = update { it.copy(disableMatureContentAlert = disabled) }
+
     override fun acknowledgedSouvenirNotice(userId: String): String? = prefs.getString(KEY_SOUVENIR_NOTICE + userId, null)
 
     override fun acknowledgeSouvenirNotice(userId: String, visibility: String) {
@@ -56,6 +60,8 @@ internal class PreferencesDisplayRepository @Inject constructor(
         libraryFavoritesFirst = prefs.getBoolean(KEY_FAVORITES_FIRST, true),
         hideClassicsBookmark = prefs.getBoolean(KEY_HIDE_CLASSICS_BOOKMARK, false),
         classicsUseHeroLayout = prefs.getBoolean(KEY_CLASSICS_HERO_LAYOUT, false),
+        autoplayTrailers = prefs.getBoolean(KEY_AUTOPLAY_TRAILERS, true),
+        disableMatureContentAlert = prefs.getBoolean(KEY_DISABLE_MATURE_ALERT, false),
     )
 
     private fun update(transform: (DisplayPreferences) -> DisplayPreferences) {
@@ -70,6 +76,8 @@ internal class PreferencesDisplayRepository @Inject constructor(
             .putBoolean(KEY_FAVORITES_FIRST, next.libraryFavoritesFirst)
             .putBoolean(KEY_HIDE_CLASSICS_BOOKMARK, next.hideClassicsBookmark)
             .putBoolean(KEY_CLASSICS_HERO_LAYOUT, next.classicsUseHeroLayout)
+            .putBoolean(KEY_AUTOPLAY_TRAILERS, next.autoplayTrailers)
+            .putBoolean(KEY_DISABLE_MATURE_ALERT, next.disableMatureContentAlert)
             .apply()
     }
 
@@ -84,6 +92,8 @@ internal class PreferencesDisplayRepository @Inject constructor(
         const val KEY_FAVORITES_FIRST = "library_favorites_first"
         const val KEY_HIDE_CLASSICS_BOOKMARK = "hide_classics_bookmark"
         const val KEY_CLASSICS_HERO_LAYOUT = "classics_use_hero_layout"
+        const val KEY_AUTOPLAY_TRAILERS = "autoplay_trailers"
+        const val KEY_DISABLE_MATURE_ALERT = "disable_mature_content_alert"
         const val KEY_SOUVENIR_NOTICE = "souvenir_visibility_acknowledged:"
     }
 }

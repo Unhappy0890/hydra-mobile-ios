@@ -52,6 +52,10 @@
     <string name="blocked_error_title">Couldn\'t load blocked users</string>
     <string name="blocked_error_message">Check your connection and try again.</string>
     <string name="settings_section_classics">Hydra Classics</string>
+    <string name="settings_autoplay_trailers">Autoplay trailers</string>
+    <string name="settings_autoplay_trailers_subtitle">Start playing trailers on the game page, muted</string>
+    <string name="settings_disable_mature_alert">Disable mature content alert</string>
+    <string name="settings_disable_mature_alert_subtitle">Skip the warning on adult game pages and souvenirs</string>
     <string name="settings_hide_classics_bookmark">Hide the Hydra Classics bookmark</string>
     <string name="settings_hide_classics_bookmark_subtitle">The striped ribbon in the corner of classics game pages</string>
     <string name="settings_classics_hero_layout">Show classics pages with Logo + Hero</string>

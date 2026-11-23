@@ -57,6 +57,8 @@ import gg.hydralauncher.mobile.core.model.LeaderboardUser
 import gg.hydralauncher.mobile.core.model.LeaderboardValueKind
 import gg.hydralauncher.mobile.core.ui.LeaderboardRow
 import gg.hydralauncher.mobile.core.ui.MedalInk
+import gg.hydralauncher.mobile.core.ui.RankChange
+import gg.hydralauncher.mobile.core.ui.RankChangeColumnWidth
 import gg.hydralauncher.mobile.core.ui.RankGapMarker
 import gg.hydralauncher.mobile.core.ui.RankMedal
 import gg.hydralauncher.mobile.core.ui.UserAvatar
@@ -318,6 +320,7 @@ internal fun PodiumCard(
     isViewer: Boolean,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
+    showRankChange: Boolean = false,
 ) {
     val medal = RankMedal.of(entry.rank) ?: return
     val banner = entry.user.bannerUrl
@@ -358,7 +361,10 @@ internal fun PodiumCard(
                     Text(entry.user.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (isViewer) YouChip()
                 }
-                Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    entry.rankChange?.takeIf { showRankChange && entry.rank > 1 }?.let { RankChange(it) }
+                }
             }
         }
     }
@@ -387,7 +393,7 @@ private fun VerticalLabel(text: String) {
 }
 
 @Composable
-internal fun TableHeader(valueColumn: String) {
+internal fun TableHeader(valueColumn: String, showRankChange: Boolean = false) {
     Row(
         modifier = Modifier.fillMaxWidth().height(24.dp).padding(end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -396,6 +402,16 @@ internal fun TableHeader(valueColumn: String) {
         val style = MaterialTheme.typography.labelSmall
         Text("#", style = style, color = HydraColors.Body, textAlign = TextAlign.Center, modifier = Modifier.width(40.dp))
         Text(stringResource(R.string.leaderboards_column_player).uppercase(), style = style, color = HydraColors.Body, modifier = Modifier.weight(1f))
+        if (showRankChange) {
+            Text(
+                stringResource(R.string.leaderboards_column_change).uppercase(),
+                style = style,
+                color = HydraColors.Body,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.width(RankChangeColumnWidth),
+            )
+        }
         Text(valueColumn.uppercase(), style = style, color = HydraColors.Body, textAlign = TextAlign.End)
     }
 }
@@ -469,6 +485,7 @@ internal fun LazyListScope.boardItems(
         else -> {
             val rows = board.rows(visible, me)
             val byWeekEnd = filters.period == LeaderboardPeriod.Week && metric.id != LeaderboardMetric.STREAK
+            val showRankChange = filters.period == LeaderboardPeriod.Week && board.hasRankChanges
             board.insight(me?.id?.takeIf { signedIn })?.let { insight ->
                 padded("insight") { InsightCard(insight, metric.kind, byWeekEnd) }
             }
@@ -482,12 +499,13 @@ internal fun LazyListScope.boardItems(
                             isViewer = entry.user.id == me?.id,
                             onClick = { callbacks.onProfileClick(entry.user) },
                             onLongClick = report?.let { { it(entry) } },
+                            showRankChange = showRankChange,
                         )
                     }
                 }
             }
             if (rows.rows.isNotEmpty() || rows.viewerRow != null) {
-                padded("table-header") { TableHeader(valueColumnTitle(metric)) }
+                padded("table-header") { TableHeader(valueColumnTitle(metric), showRankChange) }
             }
             items(rows.rows.size, key = { "row-" + rows.rows[it].user.id }) { index ->
                 val entry = rows.rows[index]
@@ -499,6 +517,7 @@ internal fun LazyListScope.boardItems(
                     onClick = { callbacks.onProfileClick(entry.user) },
                     onLongClick = report?.let { { it(entry) } },
                     modifier = Modifier.padding(horizontal = 16.dp),
+                    showRankChange = showRankChange,
                 )
             }
             rows.viewerRow?.let { viewerRow ->
@@ -509,6 +528,7 @@ internal fun LazyListScope.boardItems(
                         value = leaderboardValue(metric.kind, viewerRow.value),
                         isViewer = true,
                         onClick = { callbacks.onProfileClick(viewerRow.user) },
+                        showRankChange = showRankChange,
                     )
                 }
             }

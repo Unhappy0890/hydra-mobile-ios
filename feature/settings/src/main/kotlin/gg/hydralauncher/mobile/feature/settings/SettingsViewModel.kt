@@ -124,6 +124,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setHideClassicsBookmark(hide: Boolean) = displayPreferences.setHideClassicsBookmark(hide)
 
+    fun setAutoplayTrailers(enabled: Boolean) = displayPreferences.setAutoplayTrailers(enabled)
+
+    fun setDisableMatureContentAlert(disabled: Boolean) = displayPreferences.setDisableMatureContentAlert(disabled)
+
     fun setClassicsUseHeroLayout(enabled: Boolean) = displayPreferences.setClassicsUseHeroLayout(enabled)
 
     private fun save(change: suspend () -> Boolean) {

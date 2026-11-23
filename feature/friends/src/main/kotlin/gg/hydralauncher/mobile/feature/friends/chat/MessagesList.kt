@@ -49,6 +49,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.ChatRepository
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
+import gg.hydralauncher.mobile.core.data.repository.OfficialChatRepository
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
@@ -87,6 +88,7 @@ internal data class ConversationItem(
 internal class MessagesViewModel @Inject constructor(
     private val chat: ChatRepository,
     friends: FriendsRepository,
+    officialChat: OfficialChatRepository,
 ) : ViewModel() {
     /** Null until the first list is ready, so the empty state doesn't flash. */
     val conversations: StateFlow<List<ConversationItem>?> =
@@ -95,7 +97,13 @@ internal class MessagesViewModel @Inject constructor(
             conversations.map { ConversationItem(it, presence[it.friend.id], it.friend.id in typing) }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val totalUnread: StateFlow<Int> = chat.totalUnread
+    val official: StateFlow<OfficialConversation?> =
+        combine(officialChat.thread, officialChat.unreadCount) { thread, unread ->
+            thread.messages.lastOrNull()?.let { OfficialConversation(it, unread) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val totalUnread: StateFlow<Int> = combine(chat.totalUnread, officialChat.unreadCount) { friends, official -> friends + official }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), chat.totalUnread.value + officialChat.unreadCount.value)
 
     val paging: StateFlow<ConversationPaging> = chat.conversationPaging
 
@@ -111,6 +119,7 @@ internal fun MessagesList(
     contentPadding: PaddingValues,
     onConversationClick: (UserSummary) -> Unit,
     onLoadMore: () -> Unit,
+    official: OfficialConversation? = null,
     query: String = "",
     showSearch: Boolean = false,
     focusSearch: Boolean = false,
@@ -120,6 +129,8 @@ internal fun MessagesList(
     if (conversations == null) return
     val needle = query.trim()
     val shown = if (needle.isEmpty()) conversations else conversations.filter { it.conversation.friend.displayName.contains(needle, ignoreCase = true) }
+    val officialName = stringResource(R.string.chat_official_name)
+    val shownOfficial = official?.takeIf { needle.isEmpty() || officialName.contains(needle, ignoreCase = true) }
     val rowCount by rememberUpdatedState(conversations.size)
     val shownCount by rememberUpdatedState(shown.size)
     // A failed page waits for Retry instead of refiring on every scroll.
@@ -130,7 +141,7 @@ internal fun MessagesList(
             if (autoLoad && rowCount > 0 && last >= shownCount - 5) rowCount else -1
         }.collect { nearEnd -> if (nearEnd >= 0) onLoadMore() }
     }
-    if (conversations.isEmpty()) {
+    if (conversations.isEmpty() && official == null) {
         when {
             paging.firstPageLoaded -> Box(Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.TopCenter) {
                 EmptyState(
@@ -183,9 +194,14 @@ internal fun MessagesList(
             }
         }
         val stillSearching = needle.isNotEmpty() && paging.hasOlder && !paging.olderFailed
-        if (shown.isEmpty() && stillSearching && !paging.loadingOlder) {
+        if (shownOfficial != null) {
+            item(key = OfficialChatRepository.SENDER_ID) {
+                OfficialConversationRow(shownOfficial, listTime(shownOfficial.last.createdAt), onClick = { onConversationClick(OfficialSender) })
+            }
+        }
+        if (shown.isEmpty() && shownOfficial == null && stillSearching && !paging.loadingOlder) {
             item(key = "older") { OlderLoading() }
-        } else if (shown.isEmpty() && !stillSearching) {
+        } else if (shown.isEmpty() && shownOfficial == null && !stillSearching) {
             item(key = "no-matches") {
                 EmptyState(
                     icon = HydraIcons.Search,

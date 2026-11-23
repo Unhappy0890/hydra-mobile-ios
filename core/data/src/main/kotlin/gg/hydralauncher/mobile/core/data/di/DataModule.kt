@@ -23,6 +23,7 @@ import gg.hydralauncher.mobile.core.data.network.NetworkFriendsRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkLeaderboardsRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkLibraryRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkNotificationsRepository
+import gg.hydralauncher.mobile.core.data.network.NetworkOfficialChatRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkProfileRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkRecompilationsRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkScreenshotsRepository
@@ -37,6 +38,7 @@ import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.repository.LibrarySearchHistoryRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.NotificationsRepository
+import gg.hydralauncher.mobile.core.data.repository.OfficialChatRepository
 import gg.hydralauncher.mobile.core.data.repository.OnboardingRepository
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.data.repository.RecompilationsRepository
@@ -58,6 +60,7 @@ internal abstract class DataModule {
     @Binds abstract fun library(impl: NetworkLibraryRepository): LibraryRepository
     @Binds abstract fun friends(impl: NetworkFriendsRepository): FriendsRepository
     @Binds abstract fun chat(impl: NetworkChatRepository): ChatRepository
+    @Binds abstract fun officialChat(impl: NetworkOfficialChatRepository): OfficialChatRepository
     @Binds abstract fun chatImages(impl: AndroidChatImagePreparer): ChatImagePreparer
     @Binds abstract fun profile(impl: NetworkProfileRepository): ProfileRepository
     @Binds abstract fun searchHistory(impl: PreferencesSearchHistoryRepository): SearchHistoryRepository

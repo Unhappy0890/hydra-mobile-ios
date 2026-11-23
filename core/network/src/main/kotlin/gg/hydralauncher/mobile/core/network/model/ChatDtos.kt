@@ -254,3 +254,24 @@ data class ChatMessageRejectedEventDto(
     val clientNonce: String,
     val reason: String,
 )
+
+@Serializable
+data class OfficialMarkReadRequestDto(val upToSeq: Int)
+
+@Serializable
+data class OfficialMessagesDto(
+    val messages: List<OfficialMessageDto> = emptyList(),
+    val unreadCount: Int = 0,
+    val hasMoreBefore: Boolean = false,
+    val nextPollSeconds: Int = 0,
+)
+
+@Serializable
+data class OfficialMessageDto(
+    val id: String,
+    val seq: Int,
+    val body: String = "",
+    val attachments: List<ChatAttachmentDto> = emptyList(),
+    val createdAt: String,
+    val isUnread: Boolean = false,
+)

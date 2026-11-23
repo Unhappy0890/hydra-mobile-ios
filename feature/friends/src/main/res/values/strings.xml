@@ -94,6 +94,11 @@
     <string name="chat_open_game">Open %1$s</string>
     <string name="chat_view_profile_of">View %1$s\'s profile</string>
     <string name="chat_today">Today</string>
+    <string name="chat_official_name">Hydra</string>
+    <string name="chat_official_account">Official Hydra account</string>
+    <string name="chat_official_subtitle">Announcements from the Hydra team</string>
+    <string name="chat_official_read_only">Only Hydra can send messages here.</string>
+    <string name="chat_official_empty_description">News and updates from Hydra will show up here.</string>
     <string name="chat_yesterday">Yesterday</string>
     <string name="chat_new_messages">New messages</string>
     <string name="chat_no_messages">No messages yet</string>

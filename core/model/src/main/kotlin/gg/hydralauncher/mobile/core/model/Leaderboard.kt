@@ -41,6 +41,7 @@ data class LeaderboardEntry(
     val rank: Int,
     val value: Double,
     val user: LeaderboardUser,
+    val rankChange: Int? = null,
 )
 
 data class LeaderboardRankTarget(val rank: Int, val value: Double)
@@ -50,6 +51,7 @@ data class LeaderboardViewer(
     val value: Double,
     val toNext: LeaderboardRankTarget?,
     val toTop: LeaderboardRankTarget?,
+    val rankChange: Int? = null,
 )
 
 data class Leaderboard(

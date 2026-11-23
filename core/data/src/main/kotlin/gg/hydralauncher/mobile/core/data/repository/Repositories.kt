@@ -249,6 +249,19 @@ interface FriendsRepository {
  * Direct messages with friends (`/profile/chats`), kept live by the realtime socket while Hydra is
  * in the foreground. Empty, and actions do nothing, when signed out.
  */
+interface OfficialChatRepository {
+    val thread: StateFlow<ChatThread>
+    val unreadCount: StateFlow<Int>
+    suspend fun open()
+    suspend fun loadOlder()
+    fun markRead()
+    fun setForeground(foreground: Boolean)
+
+    companion object {
+        const val SENDER_ID = "HYDRAOFC"
+    }
+}
+
 interface ChatRepository {
     /** Every conversation, newest first. */
     val conversations: Flow<List<ChatConversation>>
@@ -516,6 +529,8 @@ interface DisplayPreferencesRepository {
     fun setLibraryFavoritesFirst(enabled: Boolean)
     fun setHideClassicsBookmark(hide: Boolean)
     fun setClassicsUseHeroLayout(enabled: Boolean)
+    fun setAutoplayTrailers(enabled: Boolean)
+    fun setDisableMatureContentAlert(disabled: Boolean)
     fun acknowledgedSouvenirNotice(userId: String): String?
     fun acknowledgeSouvenirNotice(userId: String, visibility: String)
 }

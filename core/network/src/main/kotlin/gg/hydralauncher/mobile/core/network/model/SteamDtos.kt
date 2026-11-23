@@ -32,7 +32,11 @@ data class SteamAppDetailsDto(
     val categories: List<SteamCategoryDto> = emptyList(),
     @SerialName("supported_languages") val supportedLanguages: String? = null,
     @SerialName("pc_requirements") val pcRequirements: JsonElement? = null,
+    @SerialName("content_descriptors") val contentDescriptors: SteamContentDescriptorsDto? = null,
 )
+
+@Serializable
+data class SteamContentDescriptorsDto(val ids: List<Int> = emptyList())
 
 @Serializable
 data class SteamCategoryDto(val id: Int)

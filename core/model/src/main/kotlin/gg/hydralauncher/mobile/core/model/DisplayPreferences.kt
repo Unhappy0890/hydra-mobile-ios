@@ -10,4 +10,6 @@ data class DisplayPreferences(
     val libraryFavoritesFirst: Boolean = true,
     val hideClassicsBookmark: Boolean = false,
     val classicsUseHeroLayout: Boolean = false,
+    val autoplayTrailers: Boolean = true,
+    val disableMatureContentAlert: Boolean = false,
 )

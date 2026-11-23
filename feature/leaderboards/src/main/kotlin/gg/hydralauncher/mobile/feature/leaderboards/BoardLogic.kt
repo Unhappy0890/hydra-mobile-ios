@@ -35,7 +35,7 @@ internal fun Leaderboard.rows(visible: Int, viewer: LeaderboardUser?): BoardRows
     val viewerShown = viewer != null && shown.any { it.user.id == viewer.id }
     val viewerRow = viewer?.takeUnless { viewerShown }?.let { me ->
         entries.firstOrNull { it.user.id == me.id }
-            ?: this.viewer?.let { standing -> standing.rank?.let { rank -> LeaderboardEntry(rank, standing.value, me) } }
+            ?: this.viewer?.let { standing -> standing.rank?.let { rank -> LeaderboardEntry(rank, standing.value, me, standing.rankChange) } }
     }
     return BoardRows(
         podium = shown.take(PODIUM_SIZE),
@@ -45,6 +45,9 @@ internal fun Leaderboard.rows(visible: Int, viewer: LeaderboardUser?): BoardRows
         hasMore = entries.size > visible,
     )
 }
+
+internal val Leaderboard.hasRankChanges: Boolean
+    get() = viewer?.rankChange != null || entries.any { it.rankChange != null }
 
 internal fun Leaderboard.othersThan(viewerId: String?): List<LeaderboardEntry> = entries.filter { it.user.id != viewerId }
 

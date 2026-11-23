@@ -3,10 +3,13 @@ package gg.hydralauncher.mobile.feature.friends.navigation
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
+import gg.hydralauncher.mobile.core.data.repository.OfficialChatRepository
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
 import gg.hydralauncher.mobile.core.ui.navigateOnce
 import gg.hydralauncher.mobile.feature.friends.chat.ConversationScreen
+import gg.hydralauncher.mobile.feature.friends.chat.OfficialChatScreen
 import kotlinx.serialization.Serializable
 
 /** A direct conversation, with the friend as the previous screen showed them. */
@@ -29,9 +32,13 @@ fun NavGraphBuilder.conversationScreen(
     onProfileClick: (UserSummary) -> Unit,
     onGameClick: (String) -> Unit,
 ) {
-    composable<ConversationRoute> {
+    composable<ConversationRoute> { entry ->
         ProvideNavTransition {
-            ConversationScreen(onBack = onBack, onProfileClick = onProfileClick, onGameClick = onGameClick)
+            if (entry.toRoute<ConversationRoute>().friendId == OfficialChatRepository.SENDER_ID) {
+                OfficialChatScreen(onBack = onBack)
+            } else {
+                ConversationScreen(onBack = onBack, onProfileClick = onProfileClick, onGameClick = onGameClick)
+            }
         }
     }
 }

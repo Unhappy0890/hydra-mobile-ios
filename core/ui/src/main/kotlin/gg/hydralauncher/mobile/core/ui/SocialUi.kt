@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -284,7 +285,20 @@ fun SouvenirCard(
                 .border(borderWidth, borderColor, shape)
                 .clickable(role = Role.Button, onClickLabel = stringResource(R.string.core_ui_souvenir_view), onClick = onClick),
         ) {
-            NetworkImage(souvenir.screenshotUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
+            val covered = souvenir.isAdultOnly && !LocalDisplayPreferences.current.disableMatureContentAlert
+            NetworkImage(
+                souvenir.screenshotUrl,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        if (covered) {
+                            scaleX = MATURE_THUMBNAIL_SCALE
+                            scaleY = MATURE_THUMBNAIL_SCALE
+                        }
+                    }
+                    .matureCover(covered, radius = 18.dp, dim = 0.45f),
+            )
             SouvenirTierPill(souvenir, Modifier.align(Alignment.TopStart).padding(6.dp))
             if (onLikeClick != null) {
                 SouvenirLikeButton(souvenir, onLikeClick, Modifier.align(Alignment.TopEnd).padding(4.dp))
@@ -313,6 +327,8 @@ fun SouvenirCard(
         }
     }
 }
+
+private const val MATURE_THUMBNAIL_SCALE = 1.12f
 
 /** "Platinum" on the cyan gradient or "Rare" in amber; nothing for ordinary souvenirs. */
 @Composable

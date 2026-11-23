@@ -29,6 +29,7 @@ data class LeaderboardEntryDto(
     val rank: Int,
     val value: Double,
     val user: LeaderboardUserDto,
+    val previousRank: Int? = null,
 )
 
 @Serializable
@@ -45,6 +46,7 @@ data class LeaderboardViewerDto(
     val value: Double = 0.0,
     val toNext: LeaderboardRankTargetDto? = null,
     val toTop: LeaderboardRankTargetDto? = null,
+    val previousRank: Int? = null,
 )
 
 @Serializable
