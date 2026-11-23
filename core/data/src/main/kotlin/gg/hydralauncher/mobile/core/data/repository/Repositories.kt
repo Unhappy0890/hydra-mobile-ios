@@ -603,6 +603,7 @@ interface NetworkMonitor {
 
     /** True on Wi-Fi and other networks that don't bill by the byte. */
     fun isUnmetered(): Boolean
+    val unmetered: StateFlow<Boolean>
 }
 
 class NotFoundException(message: String) : Exception(message)

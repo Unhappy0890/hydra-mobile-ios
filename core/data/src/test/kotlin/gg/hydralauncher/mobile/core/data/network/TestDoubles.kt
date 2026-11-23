@@ -82,6 +82,7 @@ internal class FixedFriends(
 internal class TestNetwork(online: Boolean = true) : NetworkMonitor {
     override val isOnline = MutableStateFlow(online)
     override fun isUnmetered() = true
+    override val unmetered = MutableStateFlow(true)
 }
 
 /** An empty offline store of its own, in a temporary directory. */

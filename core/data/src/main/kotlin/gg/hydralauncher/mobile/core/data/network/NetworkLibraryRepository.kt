@@ -24,6 +24,7 @@ import gg.hydralauncher.mobile.core.network.model.LibraryGameDto
 import gg.hydralauncher.mobile.core.network.model.SetArtworkRequestDto
 import gg.hydralauncher.mobile.core.network.model.SetCollectionsRequestDto
 import gg.hydralauncher.mobile.core.network.model.UpdatePlaytimeRequestDto
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -75,9 +76,12 @@ internal class NetworkLibraryRepository @Inject constructor(
 
     internal var resyncDelayMillis = RESYNC_DELAY_MILLIS
 
+    private val accountGeneration = AtomicInteger()
+
     init {
         scope.launch {
             session.signedIn.collectLatest { signedIn ->
+                accountGeneration.incrementAndGet()
                 gameState.value = emptyList()
                 collectionState.value = emptyList()
                 if (!signedIn) return@collectLatest
@@ -106,9 +110,11 @@ internal class NetworkLibraryRepository @Inject constructor(
             platform = game.platform,
             defaultArtwork = LibraryArtwork(cover = game.coverUrl, hero = game.heroUrl, logo = game.logoUrl, icon = game.iconUrl),
         )
+        val generation = accountGeneration.get()
         gameState.update { it + entry }
         return scope.async {
             val added = attempt { api.addGame(addGameBody(game.shop, game.objectId)) } != null
+            if (generation != accountGeneration.get()) return@async added
             if (added) {
                 resyncSoon()
             } else {
@@ -120,9 +126,11 @@ internal class NetworkLibraryRepository @Inject constructor(
 
     override suspend fun removeFromLibrary(gameId: String): Boolean {
         val entry = find(gameId) ?: return false
+        val generation = accountGeneration.get()
         gameState.update { games -> games.filterNot { it.game.id == entry.game.id } }
         return scope.async {
             val saved = forEachCopy(entry) { shop, objectId -> api.removeGame(shop, objectId) }
+            if (generation != accountGeneration.get()) return@async saved
             if (saved) {
                 resyncSoon()
             } else {

@@ -25,14 +25,19 @@ internal class ConnectivityNetworkMonitor @Inject constructor(
     private val state = MutableStateFlow(manager?.activeNetwork?.let(manager::getNetworkCapabilities).isOnline())
     override val isOnline: StateFlow<Boolean> = state.asStateFlow()
 
+    private val unmeteredState = MutableStateFlow(isUnmetered())
+    override val unmetered: StateFlow<Boolean> = unmeteredState.asStateFlow()
+
     init {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                 state.value = capabilities.isOnline()
+                unmeteredState.value = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
             }
 
             override fun onLost(network: Network) {
                 state.value = false
+                unmeteredState.value = false
             }
         }
         // Without the callback the app still works; it just can't tell when it's offline.

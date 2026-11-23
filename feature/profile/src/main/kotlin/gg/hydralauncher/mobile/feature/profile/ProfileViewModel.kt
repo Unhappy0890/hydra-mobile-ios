@@ -249,6 +249,7 @@ class ProfileViewModel @Inject constructor(
     private var ownerId: String? = null
     private var libraryJob: Job? = null
     private var souvenirJob: Job? = null
+    private var sortFallback: ProfileSouvenirsState? = null
     private var friendsJob: Job? = null
 
     init {
@@ -443,12 +444,14 @@ class ProfileViewModel @Inject constructor(
         if (sort == _souvenirs.value.sort) return
         val owner = ownerId ?: return
         souvenirJob?.cancel()
-        val before = _souvenirs.value
+        val fallback = sortFallback ?: _souvenirs.value.copy(loading = false)
+        sortFallback = fallback
         _souvenirs.update { it.copy(sort = sort, souvenirs = emptyList(), loading = true, nextSkip = null) }
         souvenirJob = viewModelScope.launch {
             val page = load { profileRepository.souvenirPage(owner, sort, skip = 0) }
+            sortFallback = null
             if (page == null) {
-                _souvenirs.update { before.copy(visibilityNotice = it.visibilityNotice) }
+                _souvenirs.update { fallback.copy(visibilityNotice = it.visibilityNotice) }
                 eventChannel.send(ProfileEvent.SouvenirsLoadFailed)
                 return@launch
             }

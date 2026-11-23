@@ -40,8 +40,8 @@ class ImagePrefetcher @Inject constructor(
     @OptIn(FlowPreview::class)
     fun start(scope: CoroutineScope) {
         scope.launch {
-            combine(library.games, profile.me, network.isOnline) { games, me, online ->
-                if (online) urls(games, me) else emptyList()
+            combine(library.games, profile.me, network.isOnline, network.unmetered) { games, me, online, unmetered ->
+                if (online && unmetered) urls(games, me) else emptyList()
             }
                 // The library arrives in a burst of updates on launch; wait for it to settle.
                 .debounce(SETTLE_MILLIS)
