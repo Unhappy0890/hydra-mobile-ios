@@ -60,6 +60,7 @@ import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.HydraNotification
 import gg.hydralauncher.mobile.core.model.NotificationKind
+import gg.hydralauncher.mobile.core.model.ScreenshotRef
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.UserAvatar
@@ -72,7 +73,7 @@ internal fun NotificationsScreen(
     onMyProfileClick: () -> Unit,
     onGameClick: (gameId: String) -> Unit,
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
-    onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
+    onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onCloudGiftClick: (giftId: String) -> Unit,
     onSouvenirClick: (ownerId: String, souvenirId: String) -> Unit = { _, _ -> onMyProfileClick() },
     viewModel: NotificationsViewModel = hiltViewModel(),
@@ -110,9 +111,9 @@ internal fun NotificationsScreen(
                 if (owner != null && souvenir != null) onSouvenirClick(owner, souvenir) else onMyProfileClick()
             }
             is NotificationKind.RetroAchievementsSyncFailed -> kind.gameId?.let(onGameClick)
-            is NotificationKind.ScreenshotLiked -> kind.target?.let { onScreenshotClick(it.ownerId, it.screenshotId) }
-            is NotificationKind.ScreenshotCommented -> kind.target?.let { onScreenshotClick(it.ownerId, it.screenshotId) }
-            is NotificationKind.ScreenshotCommentUpvoted -> kind.target?.let { onScreenshotClick(it.ownerId, it.screenshotId) }
+            is NotificationKind.ScreenshotLiked -> kind.target?.let { onScreenshotClick(ScreenshotRef(it.ownerId, it.screenshotId), emptyList()) }
+            is NotificationKind.ScreenshotCommented -> kind.target?.let { onScreenshotClick(ScreenshotRef(it.ownerId, it.screenshotId), emptyList()) }
+            is NotificationKind.ScreenshotCommentUpvoted -> kind.target?.let { onScreenshotClick(ScreenshotRef(it.ownerId, it.screenshotId), emptyList()) }
             is NotificationKind.CloudGiftReceived -> kind.giftId?.let(onCloudGiftClick)
             else -> Unit
         }

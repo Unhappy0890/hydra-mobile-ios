@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -127,12 +128,14 @@ import gg.hydralauncher.mobile.core.model.ReportReason
 import gg.hydralauncher.mobile.core.model.Screenshot
 import gg.hydralauncher.mobile.core.model.ScreenshotFeatures
 import gg.hydralauncher.mobile.core.model.ScreenshotGameFilter
+import gg.hydralauncher.mobile.core.model.ScreenshotRef
 import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.model.Souvenir
 import gg.hydralauncher.mobile.core.model.SouvenirSort
 import gg.hydralauncher.mobile.core.model.SouvenirsHidden
 import gg.hydralauncher.mobile.core.model.UserProfile
 import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.core.model.ref
 import gg.hydralauncher.mobile.core.ui.GameActivityLine
 import gg.hydralauncher.mobile.core.ui.LibraryGameCard
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
@@ -216,6 +219,7 @@ internal class ProfileActions(
     val onRetryScreenshots: () -> Unit,
     val onScreenshotLike: (Screenshot) -> Unit,
     val onScreenshotClick: (Screenshot) -> Unit,
+    val onDismissSouvenirNotice: () -> Unit = {},
 )
 
 @Composable
@@ -226,7 +230,7 @@ internal fun ProfileScreen(
     onProfileClick: (UserSummary) -> Unit,
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
     onMessageClick: (UserSummary) -> Unit,
-    onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
+    onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onCompareClick: (gameId: String, userId: String) -> Unit = { gameId, _ -> onGameClick(gameId) },
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
@@ -235,7 +239,9 @@ internal fun ProfileScreen(
     val latestCloudActive by rememberUpdatedState(cloudActive)
     val latestProfile by rememberUpdatedState((uiState as? ProfileUiState.Success)?.profile)
     val library by viewModel.library.collectAsStateWithLifecycle()
-    val souvenirs by viewModel.souvenirs.collectAsStateWithLifecycle()
+    val souvenirState by viewModel.souvenirs.collectAsStateWithLifecycle()
+    val souvenirNotice by viewModel.souvenirNotice.collectAsStateWithLifecycle()
+    val souvenirs = souvenirState.copy(visibilityNotice = souvenirNotice)
     val screenshots by viewModel.screenshots.collectAsStateWithLifecycle()
     val screenshotFeatures by viewModel.screenshotFeatures.collectAsStateWithLifecycle()
     val friends by viewModel.friends.collectAsStateWithLifecycle()
@@ -325,7 +331,8 @@ internal fun ProfileScreen(
             onLoadMoreScreenshots = viewModel::loadMoreScreenshots,
             onRetryScreenshots = viewModel::retryScreenshots,
             onScreenshotLike = viewModel::toggleScreenshotLike,
-            onScreenshotClick = { onScreenshotClick(it.owner.id, it.id) },
+            onScreenshotClick = { onScreenshotClick(it.ref, screenshots.screenshots.map { shot -> shot.ref }) },
+            onDismissSouvenirNotice = viewModel::dismissSouvenirNotice,
         )
     }
 
@@ -877,6 +884,7 @@ private fun ProfileBody(
                 ProfileTab.Reviews -> reviewsTab(profile, actions)
                 ProfileTab.Souvenirs -> souvenirsTab(
                     state = souvenirs,
+                    onDismissNotice = actions.onDismissSouvenirNotice,
                     ordered = orderedSouvenirs,
                     isSelf = isSelf,
                     isRemote = profile.relation == Relation.Unknown,
@@ -1784,6 +1792,38 @@ private fun LazyListScope.reviewsTab(profile: UserProfile, actions: ProfileActio
     }
 }
 
+@Composable
+private fun SouvenirNotice(icon: ImageVector, title: String, message: String, onDismiss: (() -> Unit)? = null) {
+    Row(
+        modifier = Modifier
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(HydraColors.SurfaceLow)
+            .border(1.dp, HydraColors.Border, RoundedCornerShape(8.dp))
+            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = if (onDismiss == null) 12.dp else 0.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.padding(top = 1.dp).size(18.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(message, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+        }
+        if (onDismiss != null) {
+            HydraIconButton(
+                icon = HydraIcons.Close,
+                contentDescription = stringResource(R.string.profile_souvenirs_notice_dismiss),
+                onClick = onDismiss,
+                style = HydraIconButtonStyle.Plain,
+                size = 40.dp,
+                iconSize = 16.dp,
+                tint = HydraColors.Secondary,
+                modifier = Modifier.offset(y = (-10).dp),
+            )
+        }
+    }
+}
+
 private fun LazyListScope.souvenirsTab(
     state: ProfileSouvenirsState,
     ordered: List<Souvenir>,
@@ -1794,7 +1834,28 @@ private fun LazyListScope.souvenirsTab(
     onToggleGroup: () -> Unit,
     onSouvenirClick: (Souvenir) -> Unit,
     onLike: (Souvenir) -> Unit,
+    onDismissNotice: () -> Unit,
 ) {
+    if (isSelf && state.limitReached) {
+        item(key = "souvenirs-limit") {
+            SouvenirNotice(
+                icon = HydraIcons.AlertTriangle,
+                title = stringResource(R.string.profile_souvenir_limit_title),
+                message = stringResource(R.string.profile_souvenir_limit_message),
+            )
+        }
+    }
+    val notice = state.visibilityNotice
+    if (isSelf && notice != null) {
+        item(key = "souvenirs-visibility-notice") {
+            SouvenirNotice(
+                icon = if (notice == ProfileVisibility.FriendsOnly) HydraIcons.Friends else HydraIcons.Lock,
+                title = stringResource(if (notice == ProfileVisibility.FriendsOnly) R.string.profile_souvenirs_visibility_friends_title else R.string.profile_souvenirs_visibility_private_title),
+                message = stringResource(if (notice == ProfileVisibility.FriendsOnly) R.string.profile_souvenirs_visibility_friends_message else R.string.profile_souvenirs_visibility_private_message),
+                onDismiss = onDismissNotice,
+            )
+        }
+    }
     if (state.hidden != null && !isSelf) {
         item(key = "souvenirs-hidden") {
             EmptyState(

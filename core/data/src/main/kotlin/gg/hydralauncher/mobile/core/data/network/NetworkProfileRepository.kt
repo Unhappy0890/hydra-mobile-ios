@@ -185,6 +185,7 @@ internal class NetworkProfileRepository @Inject constructor(
             friends = if (isPrivate) emptyList() else user.friends.map { it.toProfileFriend() },
             souvenirsTotal = souvenirs.await()?.total ?: 0,
             souvenirsHidden = souvenirs.await()?.hidden,
+            souvenirsLimitReached = souvenirs.await()?.limitReached == true,
         )
     }
 
@@ -249,6 +250,7 @@ internal class NetworkProfileRepository @Inject constructor(
                 "PRIVATE" -> SouvenirsHidden.Private
                 else -> null
             },
+            limitReached = response?.hasReachedLimit == true,
         )
     }
 

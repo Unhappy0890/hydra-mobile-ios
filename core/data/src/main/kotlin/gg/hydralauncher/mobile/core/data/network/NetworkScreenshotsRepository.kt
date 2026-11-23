@@ -4,6 +4,7 @@ import gg.hydralauncher.mobile.core.data.di.ApplicationScope
 import gg.hydralauncher.mobile.core.data.repository.NotFoundException
 import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
 import gg.hydralauncher.mobile.core.model.Screenshot
+import gg.hydralauncher.mobile.core.model.ScreenshotBulkDeleteResult
 import gg.hydralauncher.mobile.core.model.ScreenshotChange
 import gg.hydralauncher.mobile.core.model.ScreenshotComment
 import gg.hydralauncher.mobile.core.model.ScreenshotCommentPage
@@ -144,6 +145,19 @@ internal class NetworkScreenshotsRepository @Inject constructor(
         attempt { api.deleteScreenshot(screenshotId) } ?: return false
         changeEvents.tryEmit(ScreenshotChange.Deleted(screenshotId))
         return true
+    }
+
+    override suspend fun deleteMyGameScreenshots(gameId: String): ScreenshotBulkDeleteResult = try {
+        val deleted = api.deleteGameScreenshots(gameId.substringBefore(':'), gameId.substringAfter(':')).deleted
+        myId()?.let { changeEvents.emit(ScreenshotChange.GameCleared(it, gameId, deleted)) }
+        ScreenshotBulkDeleteResult.Deleted(deleted)
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (error: HttpException) {
+        val rateLimited = error.code() == 429 || error.response()?.errorBody()?.string()?.contains(GAME_DELETION_RATE_LIMITED) == true
+        if (rateLimited) ScreenshotBulkDeleteResult.RateLimited else ScreenshotBulkDeleteResult.Failed
+    } catch (_: Exception) {
+        ScreenshotBulkDeleteResult.Failed
     }
 
     override suspend fun comments(
@@ -320,3 +334,4 @@ private fun ScreenshotCommentDto.toModel() = ScreenshotComment(
 
 private const val CHANGE_BUFFER = 64
 private const val HIDDEN = "hidden"
+private const val GAME_DELETION_RATE_LIMITED = "screenshots/game-deletion-rate-limited"

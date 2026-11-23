@@ -13,6 +13,8 @@
     <string name="screenshots_title">Screenshots</string>
     <string name="screenshots_back">Back</string>
     <string name="screenshots_close">Close</string>
+    <string name="screenshots_previous">Previous</string>
+    <string name="screenshots_next">Next</string>
     <string name="screenshots_more">More options</string>
     <string name="screenshots_retry">Try again</string>
     <string name="screenshots_cancel">Cancel</string>
@@ -109,4 +111,16 @@
     <string name="screenshots_community_empty">No community screenshots yet</string>
     <string name="screenshots_community_empty_message">No one has shared screenshots of this game yet.</string>
     <string name="screenshots_all_spoilers">Every screenshot loaded so far is marked as a spoiler</string>
+    <string name="screenshots_delete_all">Delete all published screenshots</string>
+    <string name="screenshots_delete_all_title">Delete published screenshots?</string>
+    <string name="screenshots_delete_all_text">Your published screenshots of this game, with their likes and comments, will be deleted. This can\'t be undone.</string>
+    <string name="screenshots_delete_all_failed">Your published screenshots weren\'t removed, so nothing was deleted. Try again.</string>
+    <string name="screenshots_delete_all_rate_limited">You\'ve deleted screenshots too often, so nothing was deleted. Try again in a few minutes.</string>
+    <plurals name="screenshots_deleted_count">
+        <item quantity="one">Deleted %1$d screenshot</item>
+        <item quantity="other">Deleted %1$d screenshots</item>
+    </plurals>
+    <string name="screenshots_day_today">Today</string>
+    <string name="screenshots_day_yesterday">Yesterday</string>
+    <string name="screenshots_delete_all_confirm">Delete</string>
 </resources>

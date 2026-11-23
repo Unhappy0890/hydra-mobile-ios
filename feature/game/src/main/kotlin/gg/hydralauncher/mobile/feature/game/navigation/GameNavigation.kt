@@ -8,6 +8,7 @@ import androidx.navigation.toRoute
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.LibraryGame
+import gg.hydralauncher.mobile.core.model.ScreenshotRef
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
 import gg.hydralauncher.mobile.core.ui.navigateOnce
@@ -75,7 +76,7 @@ fun NavGraphBuilder.gameScreen(
     onAchievementsClick: (gameId: String) -> Unit,
     onReviewsClick: (gameId: String) -> Unit,
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
-    onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
+    onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onScreenshotsClick: (gameId: String, title: String, mine: Boolean) -> Unit,
     onRankingClick: (gameId: String, title: String, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
     onCloudSavesClick: (gameId: String, title: String) -> Unit,

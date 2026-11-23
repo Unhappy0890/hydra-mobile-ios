@@ -132,6 +132,9 @@ internal class NetworkChatRepository @Inject constructor(
 
     private val realtime = RealtimeConnection(client, mintToken = { api.realtimeToken() })
 
+    private val incoming = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    override val incomingMessages: Flow<String> = incoming.asSharedFlow()
+
     private val notificationSignalFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     internal val notificationSignals: SharedFlow<Unit> = notificationSignalFlow.asSharedFlow()
     private val friendList = friends.friends.stateIn(scope, SharingStarted.Eagerly, emptyList())
@@ -619,7 +622,12 @@ internal class NetworkChatRepository @Inject constructor(
             !isNew -> Unit
             else -> {
                 stopTyping(friendId)
-                if (visible == friendId && foreground.value) markRead(friendId) else addUnread(friendId, message.createdAt)
+                if (visible == friendId && foreground.value) {
+                    markRead(friendId)
+                } else {
+                    addUnread(friendId, message.createdAt)
+                    incoming.tryEmit(friendId)
+                }
             }
         }
     }

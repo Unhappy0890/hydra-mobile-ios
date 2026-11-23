@@ -3,6 +3,7 @@ package gg.hydralauncher.mobile.feature.screenshots
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,12 +37,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -71,6 +75,7 @@ import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.Screenshot
 import gg.hydralauncher.mobile.core.model.ScreenshotComment
 import gg.hydralauncher.mobile.core.model.ScreenshotCommentSort
+import gg.hydralauncher.mobile.core.model.ScreenshotRef
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
@@ -101,6 +106,7 @@ internal fun ScreenshotScreen(
     onBack: () -> Unit,
     onProfileClick: (UserSummary) -> Unit,
     onGameClick: (gameId: String) -> Unit,
+    onBrowse: (screenshot: ScreenshotRef, browse: List<String>) -> Unit,
     viewModel: ScreenshotViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -193,6 +199,8 @@ internal fun ScreenshotScreen(
                 onProfileClick = onProfileClick,
                 onGameClick = onGameClick,
                 onDialog = { dialog = it },
+                onPrevious = viewModel.neighbor(-1)?.let { previous -> { onBrowse(previous, viewModel.browseKeys) } },
+                onNext = viewModel.neighbor(1)?.let { next -> { onBrowse(next, viewModel.browseKeys) } },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -319,6 +327,8 @@ private fun ScreenshotBody(
     onProfileClick: (UserSummary) -> Unit,
     onGameClick: (gameId: String) -> Unit,
     onDialog: (ScreenshotDialog) -> Unit,
+    onPrevious: (() -> Unit)?,
+    onNext: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val reveal = rememberScreenshotReveal(screenshot)
@@ -331,13 +341,14 @@ private fun ScreenshotBody(
     Column(modifier) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
             item(key = "media") {
-                ScreenshotMedia(
-                    screenshot = screenshot,
-                    reveal = reveal,
-                    onClick = { if (screenshot.imageUrl != null) fullscreen = true },
-                    large = true,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+                BrowsableMedia(onPrevious = onPrevious, onNext = onNext) {
+                    ScreenshotMedia(
+                        screenshot = screenshot,
+                        reveal = reveal,
+                        onClick = { if (screenshot.imageUrl != null) fullscreen = true },
+                        large = true,
+                    )
+                }
             }
             item(key = "details") {
                 ScreenshotDetails(
@@ -385,6 +396,57 @@ private fun ScreenshotBody(
             onDismiss = { fullscreen = false },
             closeLabel = stringResource(R.string.screenshots_close),
         )
+    }
+}
+
+@Composable
+private fun BrowsableMedia(
+    onPrevious: (() -> Unit)?,
+    onNext: (() -> Unit)?,
+    media: @Composable () -> Unit,
+) {
+    val latestPrevious by rememberUpdatedState(onPrevious)
+    val latestNext by rememberUpdatedState(onNext)
+    val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
+    Box(
+        Modifier
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .pointerInput(Unit) {
+                var dragged = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onDragEnd = {
+                        when {
+                            dragged > swipeThreshold -> latestPrevious?.invoke()
+                            dragged < -swipeThreshold -> latestNext?.invoke()
+                        }
+                    },
+                ) { _, amount -> dragged += amount }
+            },
+    ) {
+        media()
+        onPrevious?.let {
+            HydraIconButton(
+                icon = HydraIcons.ChevronLeft,
+                contentDescription = stringResource(R.string.screenshots_previous),
+                onClick = it,
+                style = HydraIconButtonStyle.Scrim,
+                size = 36.dp,
+                iconSize = 20.dp,
+                modifier = Modifier.align(Alignment.CenterStart).padding(8.dp),
+            )
+        }
+        onNext?.let {
+            HydraIconButton(
+                icon = HydraIcons.ChevronRight,
+                contentDescription = stringResource(R.string.screenshots_next),
+                onClick = it,
+                style = HydraIconButtonStyle.Scrim,
+                size = 36.dp,
+                iconSize = 20.dp,
+                modifier = Modifier.align(Alignment.CenterEnd).padding(8.dp),
+            )
+        }
     }
 }
 

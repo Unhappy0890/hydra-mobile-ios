@@ -241,6 +241,7 @@ internal fun LibraryScreen(
         LibrarySheet.SortFilter -> SortFilterSheet(
             uiState = uiState,
             onSortSelect = viewModel::onSortSelect,
+            onFavoritesFirstToggle = viewModel::onFavoritesFirstToggle,
             onViewModeSelect = viewModel::onViewModeSelect,
             onCollectionSelect = viewModel::onCollectionSelect,
             onCollectionOptions = { sheet = LibrarySheet.CollectionOptions(it.id) },

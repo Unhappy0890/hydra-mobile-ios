@@ -96,6 +96,7 @@ class NetworkRepositoriesTest {
         friends = FixedFriends(),
         account = account,
         offline = offline,
+        scope = CoroutineScope(Dispatchers.Unconfined),
     )
 
     @Test
@@ -269,6 +270,7 @@ class NetworkRepositoriesTest {
             friends = FixedFriends(),
             account = account,
             offline = offline,
+            scope = CoroutineScope(Dispatchers.Unconfined),
         )
     }
 

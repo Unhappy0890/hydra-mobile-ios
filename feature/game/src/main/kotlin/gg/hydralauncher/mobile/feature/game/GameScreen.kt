@@ -1,10 +1,13 @@
 package gg.hydralauncher.mobile.feature.game
 
+import android.os.Build
 import android.text.format.DateUtils
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,8 +55,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -73,6 +80,7 @@ import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -110,6 +118,8 @@ import gg.hydralauncher.mobile.core.model.GameRegion
 import gg.hydralauncher.mobile.core.model.HowLongToBeatEntry
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
+import gg.hydralauncher.mobile.core.model.LibraryGame
+import gg.hydralauncher.mobile.core.model.ScreenshotRef
 import gg.hydralauncher.mobile.core.model.SystemRequirements
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameCover
@@ -120,15 +130,23 @@ import gg.hydralauncher.mobile.core.ui.ReviewActions
 import gg.hydralauncher.mobile.core.ui.ReviewCard
 import gg.hydralauncher.mobile.core.ui.ReviewHeader
 import gg.hydralauncher.mobile.core.ui.RowPageButtons
+import gg.hydralauncher.mobile.core.ui.classicsBadgeLabel
 import gg.hydralauncher.mobile.core.ui.formatCompact
 import gg.hydralauncher.mobile.core.ui.formatPercent
 import gg.hydralauncher.mobile.core.ui.formatPlaytime
 import gg.hydralauncher.mobile.core.ui.formatRating
 import gg.hydralauncher.mobile.core.ui.rememberReviewActions
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
+import kotlin.math.sqrt
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val HeroHeight = 280.dp
+private val BookmarkBand = 10.dp
+private val BookmarkInset = 36.dp
+private val BookmarkShadow = Color(0x8C000000)
+private val BookmarkColors = listOf(Color(0xFFF8C802), Color(0xFFFC5812), Color(0xFFFB0026), Color(0xFFC80078), Color(0xFF7300A4))
 
 /** Scroll at which the hero is under the top bar: the artwork has faded out and the bar turns solid. */
 private val HeroCollapse = HeroHeight - 96.dp
@@ -163,7 +181,7 @@ internal fun GameScreen(
     onAchievementsClick: (gameId: String) -> Unit,
     onReviewsClick: (gameId: String) -> Unit,
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
-    onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
+    onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onScreenshotsClick: (gameId: String, title: String, mine: Boolean) -> Unit,
     onRankingClick: (gameId: String, title: String, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
     onCloudSavesClick: (gameId: String, title: String) -> Unit,
@@ -318,7 +336,7 @@ internal fun GameContent(
     accent: AccentColors,
     reviewActions: ReviewActions,
     screenshots: GameScreenshotPreview?,
-    onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
+    onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onScreenshotsClick: (title: String, mine: Boolean) -> Unit,
     rankingSection: (@Composable (title: String) -> Unit)?,
     cloudSection: (@Composable (title: String) -> Unit)?,
@@ -452,7 +470,7 @@ private fun GameDetailsList(
     accent: AccentColors,
     reviewActions: ReviewActions,
     screenshots: GameScreenshotPreview?,
-    onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
+    onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onScreenshotsClick: (title: String, mine: Boolean) -> Unit,
     rankingSection: (@Composable (title: String) -> Unit)?,
     cloudSection: (@Composable (title: String) -> Unit)?,
@@ -474,6 +492,15 @@ private fun GameDetailsList(
     val details = state.details
     // The logo nearly always spells out the title, so the text title only stands in for a missing logo.
     var logoFailed by remember(details.game.logoUrl) { mutableStateOf(false) }
+    val display = LocalDisplayPreferences.current
+    val classic = details.game.shop == LibraryGame.CLASSICS_SHOP
+    val classicsLayout = classic && !display.classicsUseHeroLayout
+    var bookmarkPlayed by rememberSaveable(details.game.id) { mutableStateOf(false) }
+    val bookmark: (@Composable () -> Unit)? = if (classic && !display.hideClassicsBookmark) {
+        { ClassicsBookmark(played = bookmarkPlayed, onPlayed = { bookmarkPlayed = true }, modifier = Modifier.fillMaxSize().statusBarsPadding()) }
+    } else {
+        null
+    }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -481,12 +508,16 @@ private fun GameDetailsList(
         contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
     ) {
         item(key = "hero") {
-            GameHero(details.game, bar, onLogoError = { logoFailed = true })
+            if (classicsLayout) {
+                ClassicsHero(details.game, bar, bookmark)
+            } else {
+                GameHero(details.game, bar, onLogoError = { logoFailed = true }, bookmark = bookmark)
+            }
         }
         item(key = "title") {
             GameTitle(
                 game = details.game,
-                showTitle = details.game.logoUrl == null || logoFailed,
+                showTitle = !classicsLayout && (details.game.logoUrl == null || logoFailed),
                 inLibrary = details.inLibrary,
                 accent = accent,
                 onAddToLibrary = onAddToLibrary,
@@ -676,7 +707,7 @@ internal fun GameTopBar(
  * fades out as it slides under the top bar.
  */
 @Composable
-private fun GameHero(game: Game, bar: HeroBarState, onLogoError: () -> Unit) {
+private fun GameHero(game: Game, bar: HeroBarState, onLogoError: () -> Unit, bookmark: (@Composable () -> Unit)?) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -695,6 +726,7 @@ private fun GameHero(game: Game, bar: HeroBarState, onLogoError: () -> Unit) {
                     .fillMaxSize()
                     .background(Brush.verticalGradient(0f to Color(0x8C151515), 0.3f to Color.Transparent)),
             )
+            bookmark?.invoke()
         }
         // The bottom fade rides with the item, so the artwork always melts into the content.
         Box(
@@ -716,6 +748,122 @@ private fun GameHero(game: Game, bar: HeroBarState, onLogoError: () -> Unit) {
                     .graphicsLayer { alpha = 1f - bar.slidUnder(HeroLogoTop, HeroLogoHeight) }
                     .semantics { heading() },
             )
+        }
+    }
+}
+
+@Composable
+private fun ClassicsHero(game: Game, bar: HeroBarState, bookmark: (@Composable () -> Unit)?) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(HeroHeight),
+    ) {
+        Box(Modifier.fillMaxSize().heroScrollFade(bar::scrolled, HeroCollapse)) {
+            NetworkImage(
+                url = game.coverUrl.takeIf { it.isNotBlank() },
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = 1.1f
+                        scaleY = 1.1f
+                    }
+                    .blur(24.dp),
+            )
+            val blurs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (blurs) 0.48f else 0.72f)))
+            bookmark?.invoke()
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to HydraColors.Background)),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(start = 16.dp, end = 64.dp, top = 48.dp, bottom = 12.dp)
+                .graphicsLayer { alpha = 1f - bar.slidUnder(HeroLogoTop, HeroLogoHeight) },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            val coverShape = RoundedCornerShape(4.dp)
+            Box(
+                Modifier
+                    .size(width = 110.dp, height = 132.dp)
+                    .shadow(6.dp, coverShape)
+                    .clip(coverShape)
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), coverShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                NetworkImage(
+                    url = game.coverUrl.takeIf { it.isNotBlank() },
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    game.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = HydraColors.Muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
+                )
+                val platform = classicsBadgeLabel(game.platform) ?: game.platform
+                if (!platform.isNullOrBlank()) {
+                    Box(
+                        Modifier
+                            .height(24.dp)
+                            .background(Color.Black.copy(alpha = 0.24f), RoundedCornerShape(4.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(platform, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClassicsBookmark(played: Boolean, onPlayed: () -> Unit, modifier: Modifier = Modifier) {
+    val reveal = remember { BookmarkColors.map { Animatable(if (played) 1f else 0f) } }
+    LaunchedEffect(Unit) {
+        if (played) return@LaunchedEffect
+        coroutineScope {
+            reveal.forEachIndexed { index, band ->
+                launch {
+                    delay(index * 120L)
+                    band.animateTo(1f, tween(320, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)))
+                }
+            }
+        }
+        onPlayed()
+    }
+    Canvas(modifier.clipToBounds()) {
+        val thickness = BookmarkBand.toPx()
+        val first = BookmarkInset.toPx()
+        val step = thickness * sqrt(2f)
+        BookmarkColors.forEachIndexed { index, color ->
+            val reach = first + step * index
+            val start = Offset(size.width - reach - thickness, -thickness)
+            val end = Offset(size.width + thickness, reach + thickness)
+            drawLine(BookmarkShadow, start, end, strokeWidth = thickness)
+            val progress = reveal[index].value
+            if (progress > 0f) {
+                val fromStart = index % 2 == 1
+                val from = if (fromStart) start else end
+                val to = if (fromStart) end else start
+                drawLine(color, from, from + (to - from) * progress, strokeWidth = thickness)
+            }
         }
     }
 }

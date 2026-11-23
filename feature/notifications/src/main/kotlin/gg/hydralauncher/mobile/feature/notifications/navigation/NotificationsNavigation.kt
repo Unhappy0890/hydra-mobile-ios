@@ -3,6 +3,7 @@ package gg.hydralauncher.mobile.feature.notifications.navigation
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import gg.hydralauncher.mobile.core.model.ScreenshotRef
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
 import gg.hydralauncher.mobile.core.ui.navigateOnce
@@ -20,7 +21,7 @@ fun NavGraphBuilder.notificationsScreen(
     onMyProfileClick: () -> Unit,
     onGameClick: (gameId: String) -> Unit,
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
-    onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
+    onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onCloudGiftClick: (giftId: String) -> Unit,
     onSouvenirClick: (ownerId: String, souvenirId: String) -> Unit,
 ) {

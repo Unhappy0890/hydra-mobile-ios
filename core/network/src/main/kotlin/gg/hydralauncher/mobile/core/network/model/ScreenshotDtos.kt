@@ -117,3 +117,8 @@ data class ScreenshotCommentVoteDto(
     val downvotes: Int = 0,
     val myVote: String? = null,
 )
+
+@Serializable
+data class ScreenshotBulkDeleteDto(
+    val deleted: Int = 0,
+)

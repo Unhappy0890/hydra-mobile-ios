@@ -21,6 +21,8 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Screenshot
+import gg.hydralauncher.mobile.core.model.ScreenshotRef
+import gg.hydralauncher.mobile.core.model.ref
 import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import gg.hydralauncher.mobile.core.ui.ScreenshotMedia
 import gg.hydralauncher.mobile.core.ui.ScreenshotStats
@@ -29,7 +31,7 @@ import gg.hydralauncher.mobile.core.ui.rememberScreenshotReveal
 @Composable
 internal fun GameScreenshotsSection(
     preview: GameScreenshotPreview,
-    onScreenshotClick: (ownerId: String, screenshotId: String) -> Unit,
+    onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onSeeAll: () -> Unit,
 ) {
     val communityHidden = !preview.mine && LocalDisplayPreferences.current.hideCommunityScreenshots
@@ -57,7 +59,7 @@ internal fun GameScreenshotsSection(
                             ScreenshotThumbnail(
                                 screenshot = screenshot,
                                 showComments = preview.showComments,
-                                onClick = { onScreenshotClick(screenshot.owner.id, screenshot.id) },
+                                onClick = { onScreenshotClick(screenshot.ref, screenshots.map { it.ref }) },
                                 modifier = Modifier.weight(1f),
                             )
                         }

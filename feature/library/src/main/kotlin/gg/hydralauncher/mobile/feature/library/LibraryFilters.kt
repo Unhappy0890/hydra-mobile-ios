@@ -31,6 +31,7 @@ internal data class LibraryFilters(
     val consoles: Set<String> = emptySet(),
     val collection: CollectionFilter = CollectionFilter.All,
     val sort: LibrarySort = LibrarySort.TitleAsc,
+    val favoritesFirst: Boolean = false,
 )
 
 internal fun List<LibraryGame>.filterAndSort(filters: LibraryFilters): List<LibraryGame> {
@@ -42,6 +43,7 @@ internal fun List<LibraryGame>.filterAndSort(filters: LibraryFilters): List<Libr
         .filter { query == null || fuzzyMatches(it.game.title, query) }
         .sortedWith(comparatorFor(filters.sort, filters.collection))
         .toList()
+        .let { sorted -> if (filters.favoritesFirst) sorted.partition { it.isFavorite }.let { (favorites, rest) -> favorites + rest } else sorted }
 }
 
 internal fun LibraryCategory.includes(game: LibraryGame): Boolean = when (this) {

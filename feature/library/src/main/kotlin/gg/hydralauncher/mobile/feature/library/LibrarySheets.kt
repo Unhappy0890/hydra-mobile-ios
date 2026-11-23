@@ -357,6 +357,7 @@ private fun MembershipRow(icon: ImageVector, iconTint: Color, label: String, che
 internal fun SortFilterSheet(
     uiState: LibraryUiState,
     onSortSelect: (LibrarySort) -> Unit,
+    onFavoritesFirstToggle: () -> Unit,
     onViewModeSelect: (LibraryViewMode) -> Unit,
     onCollectionSelect: (CollectionFilter) -> Unit,
     onCollectionOptions: (GameCollection) -> Unit,
@@ -368,7 +369,7 @@ internal fun SortFilterSheet(
     onReorder: () -> Unit = {},
 ) {
     LibrarySheetHost(onDismiss = onDismiss) { dismiss ->
-        val canReset = uiState.sort != LibrarySort.TitleAsc || uiState.sheetFiltersActive
+        val canReset = uiState.sort != LibrarySort.TitleAsc || !uiState.favoritesFirst || uiState.sheetFiltersActive
         SheetTitle(
             stringResource(R.string.library_sort_and_filter),
             trailing = if (canReset) {
@@ -386,6 +387,15 @@ internal fun SortFilterSheet(
         ) {
             SheetSection(stringResource(R.string.library_sort_by)) {
                 val customCollection = uiState.collectionFilter is CollectionFilter.Custom
+                if (uiState.sort != LibrarySort.Custom) {
+                    SheetChip(
+                        label = stringResource(R.string.library_favorites_first),
+                        selected = uiState.favoritesFirst,
+                        onClick = onFavoritesFirstToggle,
+                        icon = if (uiState.favoritesFirst) HydraIcons.HeartFilled else HydraIcons.Heart,
+                        role = Role.Checkbox,
+                    )
+                }
                 LibrarySort.entries.filter { it != LibrarySort.Custom || customCollection }.forEach { sort ->
                     SheetChip(
                         label = stringResource(sort.labelRes()),

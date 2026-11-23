@@ -7,6 +7,7 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
 import gg.hydralauncher.mobile.core.model.Screenshot
+import gg.hydralauncher.mobile.core.model.ScreenshotBulkDeleteResult
 import gg.hydralauncher.mobile.core.model.ScreenshotChange
 import gg.hydralauncher.mobile.core.model.ScreenshotFeatures
 import gg.hydralauncher.mobile.core.model.ScreenshotPage
@@ -42,6 +43,7 @@ data class GameScreenshotsUiState(
     val hideSpoilers: Boolean = true,
     val community: ScreenshotFeed = ScreenshotFeed(),
     val mine: ScreenshotFeed = ScreenshotFeed(),
+    val deletingMine: Boolean = false,
 )
 
 @HiltViewModel
@@ -65,6 +67,20 @@ class GameScreenshotsViewModel @Inject constructor(
 
     private val likeFailures = Channel<Unit>(Channel.BUFFERED)
     val likeFailed: Flow<Unit> = likeFailures.receiveAsFlow()
+
+    private val deleteResults = Channel<ScreenshotBulkDeleteResult>(Channel.BUFFERED)
+    val mineDeleted: Flow<ScreenshotBulkDeleteResult> = deleteResults.receiveAsFlow()
+
+    fun deleteAllMine() {
+        if (_uiState.value.deletingMine) return
+        _uiState.update { it.copy(deletingMine = true) }
+        viewModelScope.launch {
+            val result = repository.deleteMyGameScreenshots(gameId)
+            if (result is ScreenshotBulkDeleteResult.Deleted) loadMine(reset = true)
+            _uiState.update { it.copy(deletingMine = false) }
+            deleteResults.send(result)
+        }
+    }
 
     private var communityJob: Job? = null
     private var mineJob: Job? = null

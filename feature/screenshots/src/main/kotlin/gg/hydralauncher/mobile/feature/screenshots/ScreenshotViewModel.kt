@@ -14,10 +14,12 @@ import gg.hydralauncher.mobile.core.model.ScreenshotCommentSort
 import gg.hydralauncher.mobile.core.model.ScreenshotEdit
 import gg.hydralauncher.mobile.core.model.ScreenshotEditResult
 import gg.hydralauncher.mobile.core.model.ScreenshotFeatures
+import gg.hydralauncher.mobile.core.model.ScreenshotRef
 import gg.hydralauncher.mobile.core.model.ScreenshotReportReason
 import gg.hydralauncher.mobile.core.model.ScreenshotReportResult
 import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.feature.screenshots.navigation.ScreenshotRoute
+import gg.hydralauncher.mobile.feature.screenshots.navigation.screenshotRefFromRouteKey
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
@@ -103,6 +105,12 @@ class ScreenshotViewModel @Inject constructor(
     private val route = savedStateHandle.toRoute<ScreenshotRoute>()
     private val ownerId = route.ownerId
     private val screenshotId = route.screenshotId
+
+    val browseKeys: List<String> = route.browse
+    val position: Int = route.browse.map(::screenshotRefFromRouteKey).indexOfFirst { it.ownerId == ownerId && it.screenshotId == screenshotId }
+
+    fun neighbor(offset: Int): ScreenshotRef? =
+        browseKeys.getOrNull(position + offset)?.takeIf { position >= 0 }?.let(::screenshotRefFromRouteKey)
 
     private val load = MutableStateFlow<ScreenshotLoad>(ScreenshotLoad.Loading)
     private val feed = MutableStateFlow(CommentFeed())
