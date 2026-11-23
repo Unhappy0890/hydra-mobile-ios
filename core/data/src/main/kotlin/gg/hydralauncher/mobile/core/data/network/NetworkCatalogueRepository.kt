@@ -183,7 +183,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
                     .also { cardStatsCache[gameId] = it }
         }
         val result = entry.stats.await()
-        if (result.exceptionOrNull().let { it != null && (it !is HttpException || it.code() >= 500) }) {
+        if (result.exceptionOrNull().let { it != null && (it !is HttpException || it.code() == 429 || it.code() >= 500) }) {
             synchronized(cardStatsCache) { if (cardStatsCache[gameId] === entry) cardStatsCache.remove(gameId) }
         }
         return result.getOrNull()
