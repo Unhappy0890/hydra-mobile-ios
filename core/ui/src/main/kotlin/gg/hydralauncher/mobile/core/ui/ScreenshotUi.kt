@@ -27,9 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
@@ -120,16 +118,11 @@ fun ScreenshotMedia(
                 contentDescription = screenshot.description,
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (cover != null) Modifier.blur(18.dp).dimmed() else Modifier),
+                    .matureCover(cover != null, radius = 18.dp, dim = 0.55f),
             )
         }
         if (cover != null) ScreenshotCoverLabel(cover, Modifier.align(Alignment.Center))
     }
-}
-
-private fun Modifier.dimmed(): Modifier = drawWithContent {
-    drawContent()
-    drawRect(Color(0x8C000000))
 }
 
 @Composable

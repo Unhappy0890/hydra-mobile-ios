@@ -85,6 +85,8 @@
     <string name="profile_like_failed">Could not update the souvenir like</string>
     <string name="profile_reported">Profile reported</string>
     <string name="profile_souvenir_reported">Souvenir reported</string>
+    <string name="profile_souvenirs_load_failed">Couldn\'t load souvenirs. Try again.</string>
+    <string name="profile_friend_action_failed">That didn\'t go through. Try again.</string>
     <string name="profile_report_failed">Couldn\'t send the report. Try again.</string>
     <string name="profile_game_pinned">Game added to pinned</string>
     <string name="profile_game_unpinned">Game removed from pinned</string>

@@ -40,6 +40,8 @@ internal class AccountRepository @Inject constructor(
     /** Null when signed out, or signed in but never loaded on this device. */
     val me: StateFlow<MeDto?> = state.asStateFlow()
 
+    val signedIn: StateFlow<Boolean> get() = session.signedIn
+
     init {
         scope.launch {
             session.signedIn.collectLatest { signedIn ->

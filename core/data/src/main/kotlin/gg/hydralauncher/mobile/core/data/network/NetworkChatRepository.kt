@@ -161,6 +161,7 @@ internal class NetworkChatRepository @Inject constructor(
 
     @Volatile private var visible: String? = null
     private val markJobs = ConcurrentHashMap<String, Job>()
+    private val missedWhileLoading = ConcurrentHashMap.newKeySet<String>()
     private val markedSeq = ConcurrentHashMap<String, Int>()
     private val typingJobs = ConcurrentHashMap<String, Job>()
     private val lastTypingPing = ConcurrentHashMap<String, Long>()
@@ -252,6 +253,7 @@ internal class NetworkChatRepository @Inject constructor(
         settleHeld(friend.id, page)
         setUnread(friend.id, page.unreadCount)
         rememberLast(friend.id, friend)
+        if (missedWhileLoading.remove(friend.id)) catchUp(friend.id)
     }
 
     override suspend fun loadOlder(friendId: String) {
@@ -261,17 +263,16 @@ internal class NetworkChatRepository @Inject constructor(
         val oldest = thread.messages.firstOrNull { it.seq != null }?.seq ?: return
         val me = myId() ?: return
         holder.update { it.copy(loadingOlder = true) }
-        val page = attempt { api.chatMessages(friendId, before = oldest, take = PAGE_SIZE) }
-        holder.update {
-            if (page == null) {
-                it.copy(loadingOlder = false)
-            } else {
+        try {
+            val page = attempt { api.chatMessages(friendId, before = oldest, take = PAGE_SIZE) } ?: return
+            holder.update {
                 it.copy(
                     messages = it.messages.mergedWith(page.messages.map { dto -> dto.toMessage(me) }),
                     hasMoreBefore = page.hasMore,
-                    loadingOlder = false,
                 )
             }
+        } finally {
+            holder.update { it.copy(loadingOlder = false) }
         }
     }
 
@@ -295,9 +296,8 @@ internal class NetworkChatRepository @Inject constructor(
         )
         holder.update { it.copy(messages = it.messages + message) }
         rememberLast(friend.id, friend)
-        if (images.isEmpty()) return deliver(friend.id, message, me)
-        outgoing[message.id] = Outgoing(friend.id, body, replyToSeq, images.map { it.spoiler }, images)
-        return deliverImages(message.id, me)
+        if (images.isNotEmpty()) outgoing[message.id] = Outgoing(friend.id, body, replyToSeq, images.map { it.spoiler }, images)
+        return outlivingCaller { if (images.isEmpty()) deliver(friend.id, message, me) else deliverImages(message.id, me) }
     }
 
     override suspend fun retry(friendId: String, messageId: String): ChatSendResult {
@@ -307,14 +307,16 @@ internal class NetworkChatRepository @Inject constructor(
             ?: return ChatSendResult.Failed
         sendWindow.tryAcquire()?.let { return ChatSendResult.RateLimited(it, kept = true) }
         holder.update { it.copy(messages = it.messages.withStatus(messageId, ChatMessage.Status.Pending)) }
-        if (!message.hasImages) return deliver(friendId, message, me)
+        if (!message.hasImages) return outlivingCaller { deliver(friendId, message, me) }
         // One the API kept from before a restart has its images up already.
         outgoing.getOrPut(messageId) {
             Outgoing(friendId, message.text, message.replyToSeq, message.images.map { it.spoiler }, files = emptyList())
                 .also { held -> message.images.forEachIndexed { index, image -> held.ids[index] = image.id } }
         }
-        return deliverImages(messageId, me)
+        return outlivingCaller { deliverImages(messageId, me) }
     }
+
+    private suspend fun <T> outlivingCaller(block: suspend () -> T): T = scope.async { block() }.await()
 
     /**
      * Uploads whatever images of the message aren't up yet, then posts it. Every upload settles
@@ -519,21 +521,24 @@ internal class NetworkChatRepository @Inject constructor(
         val holder = threads[friendId] ?: return ChatReactResult.Failed
         val before = holder.value.messages.firstOrNull { it.seq == seq }?.reactions ?: return ChatReactResult.Failed
         holder.update { it.copy(messages = it.messages.withReaction(seq, fromMe = true, emoji = emoji, pending = true)) }
-        val result = attemptResult {
-            if (emoji == null) api.removeChatReaction(friendId, seq) else api.setChatReaction(friendId, seq, ChatReactionRequestDto(emoji))
-        }
-        result.getOrNull()?.let { saved ->
-            holder.update { it.copy(messages = it.messages.withReactions(seq, saved.reactions.toReactions(me))) }
-            return ChatReactResult.Saved
-        }
-        holder.update { it.copy(messages = it.messages.withReactions(seq, before)) }
-        return when (result.exceptionOrNull()?.chatErrorCode()) {
-            RATE_LIMITED -> ChatReactResult.RateLimited
-            NOT_FRIENDS -> {
-                holder.update { it.copy(canSend = false) }
-                ChatReactResult.Failed
+        return outlivingCaller {
+            val result = attemptResult {
+                if (emoji == null) api.removeChatReaction(friendId, seq) else api.setChatReaction(friendId, seq, ChatReactionRequestDto(emoji))
             }
-            else -> ChatReactResult.Failed
+            val saved = result.getOrNull()
+            if (saved != null) {
+                holder.update { it.copy(messages = it.messages.withReactions(seq, saved.reactions.toReactions(me))) }
+                return@outlivingCaller ChatReactResult.Saved
+            }
+            holder.update { it.copy(messages = it.messages.withReactions(seq, before)) }
+            when (result.exceptionOrNull()?.chatErrorCode()) {
+                RATE_LIMITED -> ChatReactResult.RateLimited
+                NOT_FRIENDS -> {
+                    holder.update { it.copy(canSend = false) }
+                    ChatReactResult.Failed
+                }
+                else -> ChatReactResult.Failed
+            }
         }
     }
 
@@ -545,6 +550,7 @@ internal class NetworkChatRepository @Inject constructor(
             if (seq == 0 || (markedSeq[friendId] ?: -1) >= seq && unread.value[friendId] == null) return@launch
             val result = attempt { api.markChatRead(friendId, MarkChatReadRequestDto(seq)) } ?: return@launch
             markedSeq[friendId] = seq
+            threads[friendId]?.update { it.copy(lastReadSeq = maxOf(it.lastReadSeq, seq)) }
             setUnread(friendId, result.unreadCount)
         }
     }
@@ -607,6 +613,7 @@ internal class NetworkChatRepository @Inject constructor(
         val message = event.toMessage(me)
         val holder = threads[friendId]
         var isNew = true
+        if (holder?.value?.load == ChatThread.Load.Loading) missedWhileLoading += friendId
         if (holder != null && holder.value.load == ChatThread.Load.Loaded) {
             val thread = holder.value
             isNew = thread.messages.none { it.id == message.id && it.seq != null }
@@ -703,6 +710,7 @@ internal class NetworkChatRepository @Inject constructor(
                 messages = kept.mergedWith(fresh),
                 hasMoreBefore = if (gap) page.hasMore else thread.hasMoreBefore,
                 canSend = page.canSend,
+                lastReadSeq = maxOf(thread.lastReadSeq, page.lastReadSeq),
             )
         }
         settleHeld(friendId, page)
@@ -841,6 +849,7 @@ internal class NetworkChatRepository @Inject constructor(
         unread.value = emptyMap()
         typingState.value = emptySet()
         markedSeq.clear()
+        missedWhileLoading.clear()
         lastTypingPing.clear()
         markJobs.values.forEach { it.cancel() }
         markJobs.clear()

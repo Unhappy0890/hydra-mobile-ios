@@ -14,8 +14,8 @@ import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
 import gg.hydralauncher.mobile.core.data.repository.SettingsRepository
+import gg.hydralauncher.mobile.core.data.util.LoadAttempts
 import gg.hydralauncher.mobile.core.data.util.LoadState
-import gg.hydralauncher.mobile.core.data.util.asLoadState
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendRequest
 import gg.hydralauncher.mobile.core.model.Game
@@ -43,7 +43,6 @@ import gg.hydralauncher.mobile.core.model.applying
 import gg.hydralauncher.mobile.feature.profile.navigation.ProfileRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -56,7 +55,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -132,6 +130,8 @@ enum class ProfileEvent {
     UserBlocked,
     /** The action wasn't tried: there's no connection. */
     Offline,
+    FriendActionFailed,
+    SouvenirsLoadFailed,
     LikeFailed,
     ProfileReported,
     SouvenirReported,
@@ -200,12 +200,10 @@ class ProfileViewModel @Inject constructor(
     }
 
     /** Bumped by [retry] to re-collect the profile after a failure. */
-    private val attempts = MutableStateFlow(0)
+    private val attempts = LoadAttempts()
 
     /** Votes and replies made in a review's thread show on the profile's cards too. */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val uiState: StateFlow<ProfileUiState> = attempts
-        .flatMapLatest { profileRepository.profile(userId).asLoadState() }
+    val uiState: StateFlow<ProfileUiState> = attempts.load { profileRepository.profile(userId) }
         .combine(combine(catalogueRepository.reviewUpdates, catalogueRepository.deletedReviews, ::Pair)) { state, (updates, removed) ->
             when (state) {
                 LoadState.Loading -> ProfileUiState.Loading
@@ -248,6 +246,7 @@ class ProfileViewModel @Inject constructor(
     private var ownerId: String? = null
     private var libraryJob: Job? = null
     private var souvenirJob: Job? = null
+    private var sortFallback: ProfileSouvenirsState? = null
     private var friendsJob: Job? = null
 
     init {
@@ -281,7 +280,9 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
-    fun retry() = attempts.update { it + 1 }
+    fun retry() = attempts.retry()
+
+    private fun refreshQuietly() = attempts.refreshQuietly()
 
     init {
         viewModelScope.launch {
@@ -380,12 +381,11 @@ class ProfileViewModel @Inject constructor(
         val screenshots = state.screenshots.applying(change)
         if (change is ScreenshotChange.GameCleared && change.ownerId == screenshotOwner.value) {
             val isCleared = { filter: ScreenshotGameFilter -> filter.objectId?.let { Game.id(filter.shop, it) } == change.gameId }
-            val total = when {
-                state.game == null -> state.total?.minus(change.count)?.coerceAtLeast(0)
-                isCleared(state.game) -> 0
-                else -> state.total
-            }
-            return@update state.copy(screenshots = screenshots, games = state.games.filterNot(isCleared), total = total)
+            return@update state.copy(
+                screenshots = screenshots,
+                games = state.games.filterNot(isCleared),
+                total = state.total?.minus(change.count)?.coerceAtLeast(0),
+            )
         }
         val removed = state.screenshots.size - screenshots.size
         state.copy(screenshots = screenshots, total = state.total?.minus(removed)?.coerceAtLeast(0))
@@ -441,11 +441,19 @@ class ProfileViewModel @Inject constructor(
         if (sort == _souvenirs.value.sort) return
         val owner = ownerId ?: return
         souvenirJob?.cancel()
+        val fallback = sortFallback ?: _souvenirs.value.copy(loading = false)
+        sortFallback = fallback
         _souvenirs.update { it.copy(sort = sort, souvenirs = emptyList(), loading = true, nextSkip = null) }
         souvenirJob = viewModelScope.launch {
             val page = load { profileRepository.souvenirPage(owner, sort, skip = 0) }
+            sortFallback = null
+            if (page == null) {
+                _souvenirs.update { fallback.copy(visibilityNotice = it.visibilityNotice) }
+                eventChannel.send(ProfileEvent.SouvenirsLoadFailed)
+                return@launch
+            }
             _souvenirs.update {
-                if (page == null) it.copy(loading = false) else it.copy(souvenirs = page.souvenirs, total = page.total, loading = false, nextSkip = page.nextSkip, hidden = page.hidden, limitReached = page.limitReached)
+                it.copy(souvenirs = page.souvenirs, total = page.total, loading = false, nextSkip = page.nextSkip, hidden = page.hidden, limitReached = page.limitReached)
             }
         }
     }
@@ -571,7 +579,7 @@ class ProfileViewModel @Inject constructor(
                     ProfileEditResult.Unreadable -> ProfileEvent.ImageUnreadable
                 },
             )
-            if (result == ProfileEditResult.Saved) retry()
+            if (result == ProfileEditResult.Saved) refreshQuietly()
         }
     }
 
@@ -642,15 +650,16 @@ class ProfileViewModel @Inject constructor(
 
     fun sendRequest() = friendAct(ProfileEvent.RequestSent) {
         friendsRepository.sendRequest(userId)
-        true
     }
 
     fun cancelRequest() = friendAct(ProfileEvent.RequestCancelled) {
-        requestFor(FriendRequest.Direction.Sent)?.let { friendsRepository.cancelRequest(it.id) } != null
+        requestFor(FriendRequest.Direction.Sent)?.let { friendsRepository.cancelRequest(it.id) } == true
     }
 
     fun acceptRequest() = friendAct(ProfileEvent.RequestAccepted) {
-        requestFor(FriendRequest.Direction.Received)?.let { friendsRepository.acceptRequest(it.id) } == true
+        val accepted = requestFor(FriendRequest.Direction.Received)?.let { friendsRepository.acceptRequest(it.id) } == true
+        if (accepted && (uiState.value as? ProfileUiState.Success)?.profile?.isPrivate == true) refreshQuietly()
+        accepted
     }
 
     fun refuseRequest() = friendAct(ProfileEvent.RequestRefused) {
@@ -659,12 +668,10 @@ class ProfileViewModel @Inject constructor(
 
     fun undoFriendship() = friendAct(ProfileEvent.FriendshipRemoved) {
         friendsRepository.undoFriendship(userId)
-        true
     }
 
     fun blockUser() = friendAct(ProfileEvent.UserBlocked) {
         friendsRepository.blockUser(userId)
-        true
     }
 
     private fun friendAct(event: ProfileEvent, block: suspend () -> Boolean) {
@@ -675,7 +682,7 @@ class ProfileViewModel @Inject constructor(
                     eventChannel.send(ProfileEvent.Offline)
                     return@launch
                 }
-                if (block()) eventChannel.send(event)
+                eventChannel.send(if (block()) event else ProfileEvent.FriendActionFailed)
             } finally {
                 friendActionRunning.value = false
             }

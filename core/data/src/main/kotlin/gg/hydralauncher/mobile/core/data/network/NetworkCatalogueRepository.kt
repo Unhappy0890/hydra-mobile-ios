@@ -77,10 +77,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -127,9 +132,11 @@ internal class NetworkCatalogueRepository @Inject constructor(
         val protonDb: ProtonDbRating?,
         val requirements: SystemRequirements? = null,
         val regions: List<GameRegion> = emptyList(),
+        val fetchedAt: Long = System.currentTimeMillis(),
     )
 
     private val detailsCache = ConcurrentHashMap<String, RemoteDetails>()
+    private val unlockCache = ConcurrentHashMap<String, Map<String, Unlock>>()
 
     private val surpriseLock = Mutex()
     private var surprisePool: List<String> = emptyList()
@@ -164,6 +171,18 @@ internal class NetworkCatalogueRepository @Inject constructor(
 
     private val removedReviews = MutableStateFlow<Set<String>>(emptySet())
     override val deletedReviews: StateFlow<Set<String>> = removedReviews.asStateFlow()
+
+    init {
+        scope.launch { account.signedIn.drop(1).collect { forgetAccount() } }
+        scope.launch { account.me.mapNotNull { it?.id }.distinctUntilChanged().drop(1).collect { forgetAccount() } }
+    }
+
+    private fun forgetAccount() {
+        detailsCache.clear()
+        unlockCache.clear()
+        knownReviews.clear()
+        updatedReviews.value = emptyMap()
+    }
 
     private val language: String get() = Locale.getDefault().language
 
@@ -387,7 +406,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
         )
     }
 
-    override suspend fun review(gameId: String, reviewId: String): Review {
+    override suspend fun review(gameId: String, reviewId: String, recompilationSlug: String?): Review {
         latest(reviewId)?.let { return it }
         // Not loaded this session, e.g. the app was restored on the thread: look among the most voted.
         val (shop, objectId) = split(gameId)
@@ -395,7 +414,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
         val me = account.current()?.id
         var skip = 0
         repeat(MAX_REVIEW_LOOKUP_PAGES) {
-            val page = api.reviews(shop, objectId, ReviewSort.Newest.apiValue, take = MAX_PAGE_SIZE, skip = skip)
+            val page = api.reviews(shop, objectId, ReviewSort.Newest.apiValue, take = MAX_PAGE_SIZE, skip = skip, recompilationSlug = recompilationSlug)
             page.reviews.firstOrNull { it.id == reviewId }?.let { found ->
                 return found.toModel(summary, me).also { remember(listOf(it)) }
             }
@@ -528,7 +547,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
     }
 
     private suspend fun remoteDetails(gameId: String): RemoteDetails {
-        detailsCache[gameId]?.let { return it }
+        detailsCache[gameId]?.takeIf { System.currentTimeMillis() - it.fetchedAt < DETAILS_TTL_MS }?.let { return it }
         val (shop, objectId) = split(gameId)
         val stale = AtomicBoolean(false)
 
@@ -659,7 +678,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
 
     /** Your unlock times by achievement id; empty until loaded, when signed out, or if you don't own it. */
     private fun unlocks(gameId: String): Flow<Map<String, Unlock>> = flow {
-        emit(emptyMap())
+        emit(unlockCache[gameId].orEmpty())
         val me = account.current() ?: return@flow
         val (shop, objectId) = split(gameId)
         val unlocked = attempt {
@@ -679,7 +698,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
             merged[mine.name] = Unlock(source.unlockTime, source.imageUrl ?: mine.imageUrl ?: own[mine.name]?.souvenirUrl)
         }
         if (merged != own) emit(merged)
-    }
+    }.onEach { unlockCache[gameId] = it }
 
     private data class Unlock(val at: Long?, val souvenirUrl: String?)
 
@@ -706,6 +725,7 @@ private const val SUBSCRIPTION_REQUIRED = "subscription/active-subscription-requ
 private const val PROFILE_NOT_VISIBLE = "profile/profile-not-visibile"
 private const val RECOMPILATION_FILTER = "has"
 private const val CARD_STATS_TTL_MS = 30 * 60 * 1000L
+private const val DETAILS_TTL_MS = 15 * 60 * 1000L
 private const val CARD_STATS_CACHE_SIZE = 200
 private const val CARD_STATS_BACKOFF_MS = 60 * 1000L
 private val TRANSIENT_HTTP_CODES = setOf(408, 429)

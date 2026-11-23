@@ -22,6 +22,7 @@
     <string name="home_add_to_library">Add %1$s to library</string>
     <string name="home_in_library">%1$s is in your library</string>
     <string name="home_added_to_library">Added %1$s to your library</string>
+    <string name="home_add_to_library_failed">Couldn\'t add %1$s to your library. Try again.</string>
     <string name="home_sign_in_to_add">Sign in to add games to your library</string>
     <string name="home_catalogue_empty_title">Nothing here yet</string>
     <string name="home_catalogue_empty_message">Check back soon for more games.</string>

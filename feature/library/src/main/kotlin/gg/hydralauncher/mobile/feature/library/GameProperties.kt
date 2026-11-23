@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -69,6 +70,7 @@ import gg.hydralauncher.mobile.core.model.ArtworkKind
 import gg.hydralauncher.mobile.core.model.ArtworkOption
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -99,7 +101,7 @@ internal fun GamePropertiesPage(
         viewModel.messages.collect { snackbar.showSnackbar(resources.getString(it.text)) }
     }
 
-    Column(modifier.fillMaxSize().background(HydraColors.Background).statusBarsPadding()) {
+    Column(modifier.fillMaxSize().background(HydraColors.Background).pointerInput(Unit) {}.statusBarsPadding()) {
         Row(
             modifier = Modifier.fillMaxWidth().height(64.dp).padding(start = 4.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -161,8 +163,16 @@ private fun CustomizationTab(game: LibraryGame, viewModel: GamePropertiesViewMod
         scope.launch {
             val resolver = context.contentResolver
             val mimeType = resolver.getType(uri) ?: return@launch
-            val bytes = withContext(Dispatchers.IO) { resolver.openInputStream(uri)?.use { it.readBytes() } } ?: return@launch
-            viewModel.upload(gameId, target, bytes, mimeType)
+            val bytes = withContext(Dispatchers.IO) {
+                try {
+                    resolver.openInputStream(uri)?.use { it.readBytes() }
+                } catch (_: IOException) {
+                    null
+                } catch (_: SecurityException) {
+                    null
+                }
+            }
+            if (bytes == null) viewModel.reportUploadFailed() else viewModel.upload(gameId, target, bytes, mimeType)
         }
     }
 

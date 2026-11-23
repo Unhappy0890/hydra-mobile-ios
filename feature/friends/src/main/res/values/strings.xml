@@ -36,6 +36,7 @@
     <string name="friends_block">Block</string>
     <string name="friends_user_blocked">User blocked successfully</string>
     <string name="friends_action_offline">You\'re offline. Try again once you\'re connected.</string>
+    <string name="friends_action_failed">That didn\'t go through. Try again.</string>
 
     <string name="friends_no_results">No friends found</string>
     <string name="friends_no_results_text">Try a different name.</string>

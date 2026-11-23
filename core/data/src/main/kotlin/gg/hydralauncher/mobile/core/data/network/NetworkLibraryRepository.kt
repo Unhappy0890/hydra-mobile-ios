@@ -24,6 +24,7 @@ import gg.hydralauncher.mobile.core.network.model.LibraryGameDto
 import gg.hydralauncher.mobile.core.network.model.SetArtworkRequestDto
 import gg.hydralauncher.mobile.core.network.model.SetCollectionsRequestDto
 import gg.hydralauncher.mobile.core.network.model.UpdatePlaytimeRequestDto
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -75,9 +76,12 @@ internal class NetworkLibraryRepository @Inject constructor(
 
     internal var resyncDelayMillis = RESYNC_DELAY_MILLIS
 
+    private val accountGeneration = AtomicInteger()
+
     init {
         scope.launch {
             session.signedIn.collectLatest { signedIn ->
+                accountGeneration.incrementAndGet()
                 gameState.value = emptyList()
                 collectionState.value = emptyList()
                 if (!signedIn) return@collectLatest
@@ -91,8 +95,9 @@ internal class NetworkLibraryRepository @Inject constructor(
     override fun isInLibrary(gameId: String): Flow<Boolean> =
         gameState.map { games -> games.any { it.includes(gameId) } }.distinctUntilChanged()
 
-    override suspend fun addToLibrary(game: Game) {
-        if (!session.signedIn.value || gameState.value.any { it.includes(game.id) }) return
+    override suspend fun addToLibrary(game: Game): Boolean {
+        if (!session.signedIn.value) return false
+        if (gameState.value.any { it.includes(game.id) }) return true
         val entry = LibraryGame(
             game = game,
             playtimeMinutes = 0,
@@ -105,25 +110,35 @@ internal class NetworkLibraryRepository @Inject constructor(
             platform = game.platform,
             defaultArtwork = LibraryArtwork(cover = game.coverUrl, hero = game.heroUrl, logo = game.logoUrl, icon = game.iconUrl),
         )
+        val generation = accountGeneration.get()
         gameState.update { it + entry }
-        if (attempt { api.addGame(addGameBody(game.shop, game.objectId)) } == null) {
-            gameState.update { games -> games.filterNot { it.game.id == game.id } }
-        } else {
-            resyncSoon()
-        }
+        return scope.async {
+            val added = attempt { api.addGame(addGameBody(game.shop, game.objectId)) } != null
+            if (generation != accountGeneration.get()) return@async added
+            if (added) {
+                resyncSoon()
+            } else {
+                gameState.update { games -> games.filterNot { it.game.id == game.id } }
+            }
+            added
+        }.await()
     }
 
     override suspend fun removeFromLibrary(gameId: String): Boolean {
         val entry = find(gameId) ?: return false
+        val generation = accountGeneration.get()
         gameState.update { games -> games.filterNot { it.game.id == entry.game.id } }
-        val saved = forEachCopy(entry) { shop, objectId -> api.removeGame(shop, objectId) }
-        if (saved) {
-            resyncSoon()
-        } else {
-            gameState.update { it + entry }
-            if (entry.memberIds.size > 1) scope.launch { load() }
-        }
-        return saved
+        return scope.async {
+            val saved = forEachCopy(entry) { shop, objectId -> api.removeGame(shop, objectId) }
+            if (generation != accountGeneration.get()) return@async saved
+            if (saved) {
+                resyncSoon()
+            } else {
+                gameState.update { it + entry }
+                if (entry.memberIds.size > 1) scope.launch { load() }
+            }
+            saved
+        }.await()
     }
 
     override suspend fun toggleFavorite(gameId: String): Boolean {

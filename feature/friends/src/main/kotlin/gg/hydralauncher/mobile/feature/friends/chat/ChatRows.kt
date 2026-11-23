@@ -9,8 +9,8 @@ import java.time.ZoneId
 internal sealed interface ChatRow {
     val key: String
 
-    data class Day(val date: LocalDate) : ChatRow {
-        override val key = "day-$date"
+    data class Day(val date: LocalDate, val firstMessageId: String) : ChatRow {
+        override val key = "day-$date-$firstMessageId"
     }
 
     data object NewMessages : ChatRow {
@@ -49,7 +49,7 @@ internal fun chatRows(
             (message.seq != null && message.seq == newMessagesFromSeq)
     }
     messages.forEachIndexed { index, message ->
-        if (index == 0 || days[index - 1] != days[index]) rows += ChatRow.Day(days[index])
+        if (index == 0 || days[index - 1] != days[index]) rows += ChatRow.Day(days[index], message.id)
         if (message.seq != null && message.seq == newMessagesFromSeq) rows += ChatRow.NewMessages
         rows += ChatRow.Message(
             message = message,

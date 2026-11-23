@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import gg.hydralauncher.mobile.core.designsystem.component.HydraBottomSheet
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.SheetActionItem
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
@@ -304,6 +305,12 @@ internal fun FriendsSheet(
                 item(key = "loading") {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = HydraColors.Muted, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    }
+                }
+            } else if (state.failed) {
+                item(key = "failed") {
+                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        HydraButton(text = stringResource(R.string.profile_retry), onClick = onLoadMore, style = HydraButtonStyle.Outline)
                     }
                 }
             } else if (state.friends.isEmpty()) {

@@ -261,6 +261,8 @@ internal fun ProfileScreen(
                 ProfileEvent.FriendshipRemoved -> R.string.profile_friendship_removed
                 ProfileEvent.UserBlocked -> R.string.profile_user_blocked
                 ProfileEvent.Offline -> R.string.profile_offline
+                ProfileEvent.FriendActionFailed -> R.string.profile_friend_action_failed
+                ProfileEvent.SouvenirsLoadFailed -> R.string.profile_souvenirs_load_failed
                 ProfileEvent.LikeFailed -> R.string.profile_like_failed
                 ProfileEvent.ProfileReported -> R.string.profile_reported
                 ProfileEvent.SouvenirReported -> R.string.profile_souvenir_reported

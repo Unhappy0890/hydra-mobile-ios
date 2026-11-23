@@ -123,9 +123,10 @@ internal fun SearchScreen(
         },
         onAddToLibrary = add@{ entry ->
             if (!account.signedIn) return@add promptSignIn(resources.getString(R.string.search_sign_in_to_add))
-            viewModel.addToLibrary(entry.game)
             scope.launch {
-                snackbar.showSnackbar(resources.getString(R.string.search_added_to_library, entry.game.title))
+                val added = viewModel.addToLibrary(entry.game)
+                val message = if (added) R.string.search_added_to_library else R.string.search_add_to_library_failed
+                snackbar.showSnackbar(resources.getString(message, entry.game.title))
             }
         },
     )

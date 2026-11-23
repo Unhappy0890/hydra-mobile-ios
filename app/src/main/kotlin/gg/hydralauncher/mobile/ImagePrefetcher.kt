@@ -40,8 +40,8 @@ class ImagePrefetcher @Inject constructor(
     @OptIn(FlowPreview::class)
     fun start(scope: CoroutineScope) {
         scope.launch {
-            combine(library.games, profile.me, network.isOnline) { games, me, online ->
-                if (online) urls(games, me) else emptyList()
+            combine(library.games, profile.me, network.isOnline, network.unmetered) { games, me, online, unmetered ->
+                if (online && unmetered) urls(games, me) else emptyList()
             }
                 // The library arrives in a burst of updates on launch; wait for it to settle.
                 .debounce(SETTLE_MILLIS)
@@ -54,6 +54,7 @@ class ImagePrefetcher @Inject constructor(
         val loader = SingletonImageLoader.get(context)
         val diskCache = loader.diskCache ?: return
         for (url in urls) {
+            if (!network.isUnmetered()) return
             if (url in cached) continue
             // Leave room for what you browse; past this, each download would push out an older one.
             if (diskCache.size > diskCache.maxSize * PREFETCH_SHARE) return

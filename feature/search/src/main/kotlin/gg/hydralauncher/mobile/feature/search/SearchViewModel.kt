@@ -163,7 +163,7 @@ class SearchViewModel @Inject constructor(
             resultsQuery = answer.key.query,
             recompilationsEnabled = recomps,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, SearchUiState())
 
     /** The filter whose picker is open; its choices load when it opens. */
     private val openFilter = MutableStateFlow<CatalogueFilter?>(null)
@@ -241,9 +241,9 @@ class SearchViewModel @Inject constructor(
         viewModelScope.launch { searchHistoryRepository.clear() }
     }
 
-    fun addToLibrary(game: Game) {
+    suspend fun addToLibrary(game: Game): Boolean {
         rememberQuery(query.value)
-        viewModelScope.launch { libraryRepository.addToLibrary(game) }
+        return libraryRepository.addToLibrary(game)
     }
 
     private fun rememberQuery(value: String) {

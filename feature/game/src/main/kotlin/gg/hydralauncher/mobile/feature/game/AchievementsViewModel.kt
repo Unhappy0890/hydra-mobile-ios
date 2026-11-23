@@ -152,7 +152,7 @@ class AchievementsViewModel @Inject constructor(
                     )
                 }
             }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AchievementsUiState.Loading)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, AchievementsUiState.Loading)
 
     fun retry() {
         retry.update { it + 1 }

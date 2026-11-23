@@ -200,6 +200,7 @@ internal fun GameScreen(
     val cloudActive by viewModel.cloudActive.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val screenshots by viewModel.screenshots.collectAsStateWithLifecycle()
+    val unmetered by viewModel.unmetered.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
 
@@ -248,6 +249,7 @@ internal fun GameScreen(
             accent = accent,
             reviewActions = reviewActions,
             screenshots = screenshots,
+            unmetered = unmetered,
             onScreenshotClick = onScreenshotClick,
             onScreenshotsClick = { title, mine -> onScreenshotsClick(viewModel.gameId, title, mine) },
             recompilationsSection = if (recompilations.isNotEmpty()) {
@@ -340,6 +342,7 @@ internal fun GameContent(
     accent: AccentColors,
     reviewActions: ReviewActions,
     screenshots: GameScreenshotPreview?,
+    unmetered: Boolean,
     onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onScreenshotsClick: (title: String, mine: Boolean) -> Unit,
     rankingSection: (@Composable (title: String) -> Unit)?,
@@ -416,6 +419,7 @@ internal fun GameContent(
                             accent = accent,
                             reviewActions = reviewActions,
                             screenshots = screenshots,
+                            unmetered = unmetered,
                             onScreenshotClick = onScreenshotClick,
                             onScreenshotsClick = onScreenshotsClick,
                             rankingSection = rankingSection,
@@ -484,6 +488,7 @@ private fun GameDetailsList(
     accent: AccentColors,
     reviewActions: ReviewActions,
     screenshots: GameScreenshotPreview?,
+    unmetered: Boolean,
     onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onScreenshotsClick: (title: String, mine: Boolean) -> Unit,
     rankingSection: (@Composable (title: String) -> Unit)?,
@@ -542,7 +547,7 @@ private fun GameDetailsList(
             )
         }
         if (details.media.isNotEmpty()) {
-            item(key = "media") { MediaCarousel(details.media, Modifier.padding(top = 24.dp)) }
+            item(key = "media") { MediaCarousel(details.media, unmetered, Modifier.padding(top = 24.dp)) }
         }
         if (reviewGate.showPrompt && details.reviews.none { it.isOwn }) {
             item(key = "review-prompt") {

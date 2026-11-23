@@ -134,14 +134,16 @@ class LibraryViewModel @Inject constructor(
     ) { games, collections, saved, (me, recent, isSyncing, favoritesFirst) ->
         val collection = resolveCollection(saved.collectionKey, collections)
         val sort = saved.sort.takeUnless { it == LibrarySort.Custom && collection !is CollectionFilter.Custom } ?: LibrarySort.TitleAsc
-        val filters = LibraryFilters(saved.query, saved.category, saved.consoles, collection, sort, favoritesFirst && sort != LibrarySort.Custom)
+        val availableConsoles = games.consoles()
+        val consoles = saved.consoles.intersect(availableConsoles.toSet())
+        val filters = LibraryFilters(saved.query, saved.category, consoles, collection, sort, favoritesFirst && sort != LibrarySort.Custom)
         LibraryUiState(
             isLoading = false,
             me = me,
             query = saved.query,
             category = saved.category,
-            consoles = saved.consoles,
-            availableConsoles = games.consoles(),
+            consoles = consoles,
+            availableConsoles = availableConsoles,
             sort = sort,
             favoritesFirst = favoritesFirst,
             collectionFilter = collection,
@@ -321,7 +323,7 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun saveCollectionOrder(collectionId: String, gameIds: List<String>) {
-        onSortSelect(LibrarySort.Custom)
+        if ((uiState.value.collectionFilter as? CollectionFilter.Custom)?.id == collectionId) onSortSelect(LibrarySort.Custom)
         launchEdit(ok = R.string.library_custom_order_saved, failed = R.string.library_custom_order_save_failed) {
             libraryRepository.setCollectionOrder(collectionId, gameIds)
         }

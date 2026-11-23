@@ -81,7 +81,7 @@ class ChatTextTest {
             zone = ZoneOffset.UTC,
         )
 
-        assertEquals(listOf("day-1970-01-01", "a", "new-messages", "b"), rows.map { it.key })
+        assertEquals(listOf("day-1970-01-01-a", "a", "new-messages", "b"), rows.map { it.key })
         assertEquals(true, (rows.last() as ChatRow.Message).first)
     }
 }

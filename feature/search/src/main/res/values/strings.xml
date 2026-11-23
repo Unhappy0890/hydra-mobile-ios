@@ -48,6 +48,7 @@
     <string name="search_add_to_library">Add %1$s to library</string>
     <string name="search_in_library">%1$s is in your library</string>
     <string name="search_added_to_library">Added %1$s to your library</string>
+    <string name="search_add_to_library_failed">Couldn\'t add %1$s to your library. Try again.</string>
     <string name="search_sign_in_to_add">Sign in to add games to your library</string>
     <string name="search_error_title">Search is unavailable</string>
     <string name="search_error_message">Check your connection and try again.</string>
