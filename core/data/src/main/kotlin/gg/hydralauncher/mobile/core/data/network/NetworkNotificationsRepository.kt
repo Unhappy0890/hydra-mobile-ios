@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
@@ -104,6 +106,13 @@ internal class NetworkNotificationsRepository @Inject constructor(
         val saved = attempt { api.deleteAllNotifications() } != null
         if (saved) unread.value = 0
         return saved
+    }
+
+    override suspend fun fromPush(id: String, type: String, variablesJson: String?, pictureUrl: String?, url: String?): HydraNotification {
+        val variables = variablesJson
+            ?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() as? JsonObject }
+            ?: JsonObject(emptyMap())
+        return NotificationDto(id = id, type = type, variables = variables, pictureUrl = pictureUrl, url = url).toModel(badges())
     }
 
     private suspend fun badges(): Map<String, String> {

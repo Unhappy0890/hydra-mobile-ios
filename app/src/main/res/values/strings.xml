@@ -6,5 +6,12 @@
     <string name="nav_ranking">Ranking</string>
     <string name="nav_settings">Settings</string>
     <string name="nav_friends_badge">%1$d new</string>
+    <string name="push_channel_chat">Messages</string>
+    <string name="push_channel_activity">Activity</string>
+    <string name="push_channel_activity_description">Friend requests, likes, replies and other notifications</string>
+    <string name="push_channel_hydra">Hydra announcements</string>
+    <string name="push_chat_message">Sent you a message</string>
+    <string name="push_chat_image">Sent you an image</string>
+    <string name="push_official_sender">Hydra</string>
     <string name="offline_banner">You\'re offline · showing saved data</string>
 </resources>

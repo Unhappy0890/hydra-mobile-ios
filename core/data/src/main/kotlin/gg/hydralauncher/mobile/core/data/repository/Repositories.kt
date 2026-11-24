@@ -39,6 +39,7 @@ import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.GameCollection
 import gg.hydralauncher.mobile.core.model.GameDetails
 import gg.hydralauncher.mobile.core.model.GameStats
+import gg.hydralauncher.mobile.core.model.HydraNotification
 import gg.hydralauncher.mobile.core.model.LeaderboardBundle
 import gg.hydralauncher.mobile.core.model.LeaderboardEntry
 import gg.hydralauncher.mobile.core.model.LeaderboardFeatures
@@ -513,10 +514,17 @@ interface NotificationsRepository {
     suspend fun markAllRead(): Boolean
     suspend fun delete(id: String, wasUnread: Boolean): Boolean
     suspend fun clearAll(): Boolean
+    suspend fun fromPush(id: String, type: String, variablesJson: String?, pictureUrl: String?, url: String?): HydraNotification
 
     companion object {
         const val NOTIFICATION_PAGE_SIZE = 20
     }
+}
+
+interface PushRepository {
+    val availability: StateFlow<Boolean?>
+    suspend fun register(installationId: String): Boolean
+    suspend fun signedInAfterRestore(): Boolean
 }
 
 interface DisplayPreferencesRepository {

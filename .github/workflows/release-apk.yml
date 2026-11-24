@@ -67,6 +67,42 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
           echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
 
+      - name: Firebase config
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          IS_FORK_PR: ${{ github.event_name == 'pull_request' }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            if [ "$IS_FORK_PR" = "true" ]; then
+              echo "::warning::Fork PRs can't read GOOGLE_SERVICES_JSON_BASE64; this APK uses a placeholder Firebase config and won't receive push notifications."
+              cat > app/google-services.json <<'JSON'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "hydra-fork-placeholder",
+              "storage_bucket": "hydra-fork-placeholder.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                  "android_client_info": { "package_name": "gg.hydralauncher.mobile" }
+                },
+                "oauth_client": [],
+                "api_key": [{ "current_key": "fork-placeholder" }],
+                "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          JSON
+              exit 0
+            fi
+            echo "::error::GOOGLE_SERVICES_JSON_BASE64 secret is missing."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
+
       # Tests run against the release variant in the same Gradle invocation as the APK, so every
       # module compiles once instead of once for debug and again for release. AGP 9 only creates
       # unit test tasks for debug unless told otherwise; local builds keep that default.

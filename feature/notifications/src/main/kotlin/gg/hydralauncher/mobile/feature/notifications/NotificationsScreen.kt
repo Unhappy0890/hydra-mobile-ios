@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -98,25 +97,16 @@ internal fun NotificationsScreen(
 
     fun openTarget(notification: HydraNotification) {
         viewModel.open(notification)
-        when (val kind = notification.kind) {
-            is NotificationKind.FriendRequestReceived -> onProfileClick(kind.user)
-            is NotificationKind.FriendRequestAccepted -> onProfileClick(kind.user)
-            is NotificationKind.ReviewUpvoted -> onReviewClick(kind.gameId, kind.reviewId)
-            is NotificationKind.ReviewReplied -> onReviewClick(kind.gameId, kind.reviewId)
-            is NotificationKind.ReplyUpvoted -> onReviewClick(kind.gameId, kind.reviewId)
-            is NotificationKind.BadgeReceived -> onMyProfileClick()
-            is NotificationKind.SouvenirLiked -> {
-                val owner = kind.ownerId
-                val souvenir = kind.souvenirId
-                if (owner != null && souvenir != null) onSouvenirClick(owner, souvenir) else onMyProfileClick()
-            }
-            is NotificationKind.RetroAchievementsSyncFailed -> kind.gameId?.let(onGameClick)
-            is NotificationKind.ScreenshotLiked -> kind.target?.let { onScreenshotClick(ScreenshotRef(it.ownerId, it.screenshotId), emptyList()) }
-            is NotificationKind.ScreenshotCommented -> kind.target?.let { onScreenshotClick(ScreenshotRef(it.ownerId, it.screenshotId), emptyList()) }
-            is NotificationKind.ScreenshotCommentUpvoted -> kind.target?.let { onScreenshotClick(ScreenshotRef(it.ownerId, it.screenshotId), emptyList()) }
-            is NotificationKind.CloudGiftReceived -> kind.giftId?.let(onCloudGiftClick)
-            else -> Unit
-        }
+        openNotificationTarget(
+            notification.kind,
+            onProfileClick,
+            onMyProfileClick,
+            onGameClick,
+            onReviewClick,
+            onScreenshotClick,
+            onCloudGiftClick,
+            onSouvenirClick,
+        )
     }
 
     Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
@@ -283,7 +273,7 @@ private fun NotificationRow(
         NotificationPicture(notification)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                notificationText(kind),
+                LocalResources.current.notificationText(kind),
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (notification.isRead) FontWeight.Normal else FontWeight.SemiBold),
                 color = if (notification.isRead) HydraColors.Body else HydraColors.Muted,
                 maxLines = 3,
@@ -386,30 +376,6 @@ private val NotificationKind.icon: ImageVector
         NotificationKind.RetroAchievementsCredentialsRestored -> HydraIcons.CheckCircle
         is NotificationKind.Other -> HydraIcons.Bell
     }
-
-@Composable
-private fun notificationText(kind: NotificationKind): String = when (kind) {
-    is NotificationKind.FriendRequestReceived -> stringResource(R.string.notifications_friend_request_received, kind.user.displayName)
-    is NotificationKind.FriendRequestAccepted -> stringResource(R.string.notifications_friend_request_accepted, kind.user.displayName)
-    is NotificationKind.BadgeReceived -> stringResource(R.string.notifications_badge_received, kind.badgeTitle)
-    is NotificationKind.ReviewUpvoted -> pluralStringResource(R.plurals.notifications_review_upvoted, kind.count, kind.count, kind.gameTitle)
-    is NotificationKind.ReviewReplied -> stringResource(R.string.notifications_review_replied, kind.authorName, kind.gameTitle)
-    is NotificationKind.ReplyUpvoted -> pluralStringResource(R.plurals.notifications_reply_upvoted, kind.count, kind.count, kind.gameTitle)
-    is NotificationKind.SouvenirLiked -> pluralStringResource(
-        R.plurals.notifications_souvenir_liked,
-        kind.count,
-        kind.count,
-        kind.achievementName ?: kind.gameTitle,
-    )
-    is NotificationKind.ScreenshotLiked -> pluralStringResource(R.plurals.notifications_screenshot_liked, kind.count, kind.count)
-    is NotificationKind.ScreenshotCommented -> stringResource(R.string.notifications_screenshot_commented, kind.commenterName)
-    is NotificationKind.ScreenshotCommentUpvoted -> pluralStringResource(R.plurals.notifications_screenshot_comment_upvoted, kind.count, kind.count)
-    is NotificationKind.CloudGiftReceived -> pluralStringResource(R.plurals.notifications_cloud_gift, kind.months, kind.buyerName, kind.months)
-    is NotificationKind.RetroAchievementsSyncFailed -> stringResource(R.string.notifications_ra_sync_failed, kind.gameTitle)
-    NotificationKind.RetroAchievementsCredentialsInvalid -> stringResource(R.string.notifications_ra_credentials_invalid)
-    NotificationKind.RetroAchievementsCredentialsRestored -> stringResource(R.string.notifications_ra_credentials_restored)
-    is NotificationKind.Other -> stringResource(R.string.notifications_other)
-}
 
 @Composable
 private fun RequestStatusText(@StringRes text: Int) {

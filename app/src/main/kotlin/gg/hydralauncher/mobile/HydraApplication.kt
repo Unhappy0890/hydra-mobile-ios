@@ -7,6 +7,9 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import dagger.hilt.android.HiltAndroidApp
+import gg.hydralauncher.mobile.push.AppForeground
+import gg.hydralauncher.mobile.push.PushNotifier
+import gg.hydralauncher.mobile.push.PushRegistrar
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,12 +19,18 @@ import kotlinx.coroutines.SupervisorJob
 class HydraApplication : Application(), SingletonImageLoader.Factory {
 
     @Inject lateinit var imagePrefetcher: ImagePrefetcher
+    @Inject lateinit var appForeground: AppForeground
+    @Inject lateinit var pushNotifier: PushNotifier
+    @Inject lateinit var pushRegistrar: PushRegistrar
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
         imagePrefetcher.start(scope)
+        registerActivityLifecycleCallbacks(appForeground)
+        pushNotifier.createChannels()
+        pushRegistrar.start()
     }
 
     /**
