@@ -98,8 +98,9 @@ class PushNotifier @Inject constructor(
 
     private fun official(data: Map<String, String>): NotificationCompat.Builder? {
         val preview = data[PushMessage.PREVIEW]?.takeIf { it.isNotBlank() } ?: context.getString(R.string.push_official_message)
+        val title = data[PushMessage.TITLE]?.takeIf { it.isNotBlank() } ?: context.getString(R.string.push_official_sender)
         return NotificationCompat.Builder(context, CHANNEL_HYDRA)
-            .setContentTitle(context.getString(R.string.push_official_sender))
+            .setContentTitle(title)
             .setContentText(preview)
             .setStyle(NotificationCompat.BigTextStyle().bigText(preview))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)

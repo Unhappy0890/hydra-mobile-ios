@@ -18,5 +18,6 @@ object PushMessage {
     const val HAS_ATTACHMENTS = "hasAttachments"
 
     const val MESSAGE_ID = "messageId"
+    const val TITLE = "title"
     const val PREVIEW = "preview"
 }
