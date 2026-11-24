@@ -12,8 +12,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Singleton
 internal class NetworkPushRepository @Inject constructor(
@@ -45,7 +47,8 @@ internal class NetworkPushRepository @Inject constructor(
     override suspend fun signedInUserId(): String? {
         session.restored.first { it }
         if (!session.signedIn.value) return null
-        return account.current()?.id
+        account.me.value?.let { return it.id }
+        return withTimeoutOrNull(SAVED_ACCOUNT_WAIT_MILLIS) { account.me.filterNotNull().first() }?.id ?: account.current()?.id
     }
 
     override fun isCurrentUser(userId: String): Boolean = session.signedIn.value && account.me.value?.id == userId
@@ -53,5 +56,6 @@ internal class NetworkPushRepository @Inject constructor(
     private companion object {
         const val PLATFORM = "android"
         const val LANGUAGE_TAG_SEPARATOR = '-'
+        const val SAVED_ACCOUNT_WAIT_MILLIS = 1_500L
     }
 }
