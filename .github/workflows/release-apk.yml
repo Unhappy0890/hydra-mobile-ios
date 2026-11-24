@@ -111,6 +111,6 @@ jobs:
           packageName: gg.hydralauncher.mobile
           releaseFiles: app/build/outputs/bundle/release/app-release.aab
           releaseName: ${{ env.VERSION_NAME_SUFFIX }}
-          track: internal
+          tracks: internal
           status: completed
           mappingFile: app/build/outputs/mapping/release/mapping.txt
