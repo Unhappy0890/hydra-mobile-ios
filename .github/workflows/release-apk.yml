@@ -1,6 +1,7 @@
 name: Release APK
 
-# Every branch gets a signed release APK so QA can install it. No store publishing yet.
+# Every branch gets a signed release APK so QA can install it. Main also ships an AAB to the
+# Google Play internal testing track.
 on:
   push:
     branches: ["**"]
@@ -86,3 +87,30 @@ jobs:
           path: ${{ runner.temp }}/dist/${{ env.APK_NAME }}-mapping.txt
           retention-days: 7
           if-no-files-found: error
+
+      # Play needs a versionCode that only goes up. GITHUB_RUN_NUMBER does, but re-running a
+      # run whose upload already went through reuses its number, and Play will reject it.
+      - name: Bundle release
+        if: github.ref == 'refs/heads/main'
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::error::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON secret is missing (managed by Pulumi in hydra-api/infra)."
+            exit 1
+          fi
+          ./gradlew :app:bundleRelease
+
+      - name: Upload to Play internal testing
+        if: github.ref == 'refs/heads/main'
+        uses: r0adkll/upload-google-play@v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: gg.hydralauncher.mobile
+          releaseFiles: app/build/outputs/bundle/release/app-release.aab
+          releaseName: ${{ env.VERSION_NAME_SUFFIX }}
+          track: internal
+          status: completed
+          mappingFile: app/build/outputs/mapping/release/mapping.txt
