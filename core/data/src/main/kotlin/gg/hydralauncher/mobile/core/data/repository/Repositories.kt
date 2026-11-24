@@ -524,8 +524,8 @@ interface NotificationsRepository {
 interface PushRepository {
     val availability: StateFlow<Boolean?>
     suspend fun register(installationId: String): Boolean
-    suspend fun signedInAfterRestore(): Boolean
-    fun isSignedIn(): Boolean
+    suspend fun signedInUserId(): String?
+    fun isCurrentUser(userId: String): Boolean
 }
 
 interface DisplayPreferencesRepository {

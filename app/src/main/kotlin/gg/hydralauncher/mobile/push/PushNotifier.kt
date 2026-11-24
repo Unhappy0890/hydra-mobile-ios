@@ -42,7 +42,7 @@ class PushNotifier @Inject constructor(
         )
     }
 
-    suspend fun show(data: Map<String, String>) {
+    suspend fun show(data: Map<String, String>, recipientId: String) {
         val kind = data[PushMessage.KIND]
         val tag = when (kind) {
             PushMessage.KIND_CHAT_MESSAGE -> data[PushMessage.SENDER_ID]?.let { "chat:$it" }
@@ -66,7 +66,7 @@ class PushNotifier @Inject constructor(
             return
         }
         synchronized(postLock) {
-            if (push.isSignedIn()) manager.notify(tag, NOTIFICATION_ID, notification)
+            if (push.isCurrentUser(recipientId)) manager.notify(tag, NOTIFICATION_ID, notification)
         }
     }
 

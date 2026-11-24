@@ -21,9 +21,10 @@ class HydraMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         if (foreground.isForeground) return
+        val recipientId = message.data[PushMessage.RECIPIENT_ID] ?: return
         runBlocking {
             withTimeoutOrNull(RENDER_TIMEOUT_MILLIS) {
-                if (push.signedInAfterRestore()) notifier.show(message.data)
+                if (push.signedInUserId() == recipientId) notifier.show(message.data, recipientId)
             }
         }
     }

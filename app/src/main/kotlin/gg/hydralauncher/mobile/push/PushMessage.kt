@@ -2,6 +2,7 @@ package gg.hydralauncher.mobile.push
 
 object PushMessage {
     const val KIND = "kind"
+    const val RECIPIENT_ID = "recipientId"
     const val KIND_NOTIFICATION = "notification"
     const val KIND_CHAT_MESSAGE = "chat_message"
     const val KIND_OFFICIAL_MESSAGE = "official_message"

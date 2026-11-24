@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.stateIn
 internal class NetworkPushRepository @Inject constructor(
     private val api: HydraApi,
     private val session: SessionRepository,
+    private val account: AccountRepository,
     featureFlags: FeatureFlags,
     @ApplicationScope scope: CoroutineScope,
 ) : PushRepository {
@@ -38,17 +39,19 @@ internal class NetworkPushRepository @Inject constructor(
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
     override suspend fun register(installationId: String): Boolean = attempt {
-        api.registerPushToken(RegisterPushTokenRequestDto(installationId, PLATFORM, Locale.getDefault().toLanguageTag()))
+        api.registerPushToken(RegisterPushTokenRequestDto(installationId, PLATFORM, Locale.getDefault().toLanguageTag().substringBefore(LANGUAGE_TAG_SEPARATOR)))
     } != null
 
-    override suspend fun signedInAfterRestore(): Boolean {
+    override suspend fun signedInUserId(): String? {
         session.restored.first { it }
-        return session.signedIn.value
+        if (!session.signedIn.value) return null
+        return account.current()?.id
     }
 
-    override fun isSignedIn(): Boolean = session.signedIn.value
+    override fun isCurrentUser(userId: String): Boolean = session.signedIn.value && account.me.value?.id == userId
 
     private companion object {
         const val PLATFORM = "android"
+        const val LANGUAGE_TAG_SEPARATOR = '-'
     }
 }

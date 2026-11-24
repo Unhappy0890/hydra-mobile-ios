@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openPush(intent: Intent?) {
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         PushIntents.data(intent)?.let(appViewModel::openPush)
     }
 }
