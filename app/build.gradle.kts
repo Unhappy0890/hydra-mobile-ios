@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+val baseVersionName = "0.1.0"
+
 android {
     namespace = "gg.hydralauncher.mobile"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -14,9 +16,8 @@ android {
         applicationId = "gg.hydralauncher.mobile"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        // CI passes its run number and "<branch>-<sha>" so QA builds can be told apart.
-        versionCode = providers.environmentVariable("VERSION_CODE").orNull?.toInt() ?: 1
-        versionName = "0.1.0" + (providers.environmentVariable("VERSION_NAME_SUFFIX").orNull?.let { "-$it" } ?: "")
+        versionCode = 1
+        versionName = baseVersionName
     }
 
     signingConfigs {
@@ -49,6 +50,21 @@ android {
 
     buildFeatures {
         compose = true
+    }
+}
+
+// CI passes its run number and "<branch>-<sha>" so QA builds can be told apart. They're wired in
+// lazily: read during configuration, a new run number would throw away the configuration cache.
+androidComponents {
+    onVariants { variant ->
+        // A local copy, so the lambda below captures a String and not the whole build script.
+        val baseName = baseVersionName
+        val versionCode = providers.environmentVariable("VERSION_CODE").map { it.toInt() }
+        val versionName = providers.environmentVariable("VERSION_NAME_SUFFIX").map { "$baseName-$it" }
+        variant.outputs.forEach { output ->
+            output.versionCode.set(versionCode.orElse(1))
+            output.versionName.set(versionName.orElse(baseName))
+        }
     }
 }
 

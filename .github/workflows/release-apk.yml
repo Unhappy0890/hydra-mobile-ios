@@ -8,10 +8,6 @@ on:
   pull_request:
   workflow_dispatch:
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
@@ -21,6 +17,13 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # A newer push replaces the build in flight. The Play upload has its own group, so this never
+    # cancels an upload halfway.
+    concurrency:
+      group: build-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    outputs:
+      version-name-suffix: ${{ steps.version.outputs.suffix }}
     steps:
       - uses: actions/checkout@v7
 
@@ -29,12 +32,15 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      # By default only main saves the cache, so every push to a branch rebuilt everything that
+      # differs from main. The key lets the configuration cache be saved too.
       - uses: gradle/actions/setup-gradle@v6
-
-      - name: Unit tests
-        run: ./gradlew testDebugUnitTest
+        with:
+          cache-read-only: false
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Version
+        id: version
         run: |
           branch="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
           slug="$(printf '%s' "$branch" | tr -c 'A-Za-z0-9._-' '-')"
@@ -42,6 +48,7 @@ jobs:
           echo "VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
           echo "VERSION_NAME_SUFFIX=$suffix" >> "$GITHUB_ENV"
           echo "APK_NAME=hydra-mobile-$suffix" >> "$GITHUB_ENV"
+          echo "suffix=$suffix" >> "$GITHUB_OUTPUT"
 
       - name: Release keystore
         env:
@@ -60,15 +67,38 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
           echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
 
-      - name: Assemble release
+      # Tests run against the release variant in the same Gradle invocation as the APK, so every
+      # module compiles once instead of once for debug and again for release. AGP 9 only creates
+      # unit test tasks for debug unless told otherwise; local builds keep that default.
+      - name: Test and build
         env:
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          IS_MAIN: ${{ github.ref == 'refs/heads/main' }}
         run: |
-          ./gradlew :app:assembleRelease
+          tasks=(-Pandroid.onlyEnableUnitTestForTheTestedBuildType=false testReleaseUnitTest :app:assembleRelease)
+          if [ "$IS_MAIN" = "true" ]; then
+            tasks+=(:app:bundleRelease)
+          fi
+          ./gradlew "${tasks[@]}"
+
           mkdir -p "$RUNNER_TEMP/dist"
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/dist/$APK_NAME.apk"
           cp app/build/outputs/mapping/release/mapping.txt "$RUNNER_TEMP/dist/$APK_NAME-mapping.txt"
+          if [ "$IS_MAIN" = "true" ]; then
+            mkdir -p "$RUNNER_TEMP/play"
+            cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/play/app-release.aab"
+            cp app/build/outputs/mapping/release/mapping.txt "$RUNNER_TEMP/play/mapping.txt"
+          fi
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: "**/build/reports/tests/"
+          retention-days: 7
+          if-no-files-found: ignore
 
       # Uploaded unzipped, so QA can download and install straight from the phone.
       - name: Upload APK
@@ -88,29 +118,67 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-      # Play needs a versionCode that only goes up. GITHUB_RUN_NUMBER does, but re-running a
-      # run whose upload already went through reuses its number, and Play will reject it.
-      - name: Bundle release
+      - name: Upload Play bundle
         if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: play-bundle
+          path: ${{ runner.temp }}/play/
+          retention-days: 7
+          if-no-files-found: error
+
+      # Read back from the built APK's metadata, so the summary shows what Gradle actually produced.
+      - name: Summary
+        run: |
+          meta=app/build/outputs/apk/release/output-metadata.json
+          code="$(jq -r '.elements[0].versionCode' "$meta")"
+          name="$(jq -r '.elements[0].versionName' "$meta")"
+          echo "Built versionCode $code, versionName $name"
+          {
+            echo "### $APK_NAME"
+            echo
+            echo "versionCode \`$code\`, versionName \`$name\`. The APK is in this run's artifacts."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Play needs a versionCode that only goes up. GITHUB_RUN_NUMBER does, but re-running a run whose
+  # upload already went through reuses its number, and Play will reject it.
+  play:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Uploads queue instead of cancelling each other, so a newer push never kills one halfway.
+    concurrency:
+      group: play-internal
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: play-bundle
+          path: bundle
+
+      - name: Check service account
         env:
-          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
             echo "::error::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON secret is missing (managed by Pulumi in hydra-api/infra)."
             exit 1
           fi
-          ./gradlew :app:bundleRelease
 
       - name: Upload to Play internal testing
-        if: github.ref == 'refs/heads/main'
         uses: r0adkll/upload-google-play@v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: gg.hydralauncher.mobile
-          releaseFiles: app/build/outputs/bundle/release/app-release.aab
-          releaseName: ${{ env.VERSION_NAME_SUFFIX }}
+          releaseFiles: bundle/app-release.aab
+          releaseName: ${{ needs.build.outputs.version-name-suffix }}
           tracks: internal
           status: completed
-          mappingFile: app/build/outputs/mapping/release/mapping.txt
+          mappingFile: bundle/mapping.txt
+
+      - name: Summary
+        env:
+          RELEASE_NAME: ${{ needs.build.outputs.version-name-suffix }}
+        run: |
+          echo "Released \`$RELEASE_NAME\` (versionCode \`$GITHUB_RUN_NUMBER\`) to the Play internal testing track." >> "$GITHUB_STEP_SUMMARY"
