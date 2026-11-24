@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import gg.hydralauncher.mobile.R
 import gg.hydralauncher.mobile.core.data.repository.NotificationsRepository
+import gg.hydralauncher.mobile.core.data.repository.PushRepository
 import gg.hydralauncher.mobile.feature.notifications.notificationText
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -19,8 +20,10 @@ import javax.inject.Singleton
 class PushNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
     private val notifications: NotificationsRepository,
+    private val push: PushRepository,
 ) {
     private val manager = NotificationManagerCompat.from(context)
+    private val postLock = Any()
 
     fun createChannels() {
         manager.createNotificationChannelsCompat(
@@ -62,7 +65,13 @@ class PushNotifier @Inject constructor(
         ) {
             return
         }
-        manager.notify(tag, NOTIFICATION_ID, notification)
+        synchronized(postLock) {
+            if (push.isSignedIn()) manager.notify(tag, NOTIFICATION_ID, notification)
+        }
+    }
+
+    fun clearAll() {
+        synchronized(postLock) { manager.cancelAll() }
     }
 
     private fun chat(data: Map<String, String>): NotificationCompat.Builder? {

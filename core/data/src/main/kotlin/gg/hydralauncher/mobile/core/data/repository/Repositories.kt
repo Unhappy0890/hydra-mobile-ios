@@ -525,6 +525,7 @@ interface PushRepository {
     val availability: StateFlow<Boolean?>
     suspend fun register(installationId: String): Boolean
     suspend fun signedInAfterRestore(): Boolean
+    fun isSignedIn(): Boolean
 }
 
 interface DisplayPreferencesRepository {

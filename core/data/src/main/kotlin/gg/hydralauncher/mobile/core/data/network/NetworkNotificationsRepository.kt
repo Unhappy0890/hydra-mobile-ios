@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -112,7 +113,8 @@ internal class NetworkNotificationsRepository @Inject constructor(
         val variables = variablesJson
             ?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() as? JsonObject }
             ?: JsonObject(emptyMap())
-        return NotificationDto(id = id, type = type, variables = variables, pictureUrl = pictureUrl, url = url).toModel(badges())
+        val titles = if (type == BADGE_RECEIVED) withTimeoutOrNull(PUSH_BADGE_TITLES_TIMEOUT_MILLIS) { badges() }.orEmpty() else emptyMap()
+        return NotificationDto(id = id, type = type, variables = variables, pictureUrl = pictureUrl, url = url).toModel(titles)
     }
 
     private suspend fun badges(): Map<String, String> {
@@ -147,7 +149,7 @@ internal class NetworkNotificationsRepository @Inject constructor(
         val kind: NotificationKind = when (type) {
             "FRIEND_REQUEST_RECEIVED" -> user("senderId", "senderDisplayName")?.let { NotificationKind.FriendRequestReceived(it) }
             "FRIEND_REQUEST_ACCEPTED" -> user("accepterId", "accepterDisplayName")?.let { NotificationKind.FriendRequestAccepted(it) }
-            "BADGE_RECEIVED" -> text("badgeName")?.let { NotificationKind.BadgeReceived(badgeTitles[it] ?: it) }
+            BADGE_RECEIVED -> text("badgeName")?.let { NotificationKind.BadgeReceived(badgeTitles[it] ?: it) }
             "REVIEW_UPVOTE" -> reviewTarget(::gameId, ::text) { game, title, review ->
                 NotificationKind.ReviewUpvoted(game, title, review, number("upvoteCount"))
             }
@@ -195,3 +197,5 @@ internal class NetworkNotificationsRepository @Inject constructor(
 }
 
 private const val UNREAD = "unread"
+private const val BADGE_RECEIVED = "BADGE_RECEIVED"
+private const val PUSH_BADGE_TITLES_TIMEOUT_MILLIS = 3_000L

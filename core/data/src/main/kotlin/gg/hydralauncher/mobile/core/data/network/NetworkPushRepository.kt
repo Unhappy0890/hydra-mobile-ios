@@ -46,6 +46,8 @@ internal class NetworkPushRepository @Inject constructor(
         return session.signedIn.value
     }
 
+    override fun isSignedIn(): Boolean = session.signedIn.value
+
     private companion object {
         const val PLATFORM = "android"
     }
