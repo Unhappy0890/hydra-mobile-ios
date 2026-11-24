@@ -13,5 +13,6 @@
     <string name="push_chat_message">Sent you a message</string>
     <string name="push_chat_image">Sent you an image</string>
     <string name="push_official_sender">Hydra</string>
+    <string name="push_official_message">You have a new message from Hydra</string>
     <string name="offline_banner">You\'re offline · showing saved data</string>
 </resources>
