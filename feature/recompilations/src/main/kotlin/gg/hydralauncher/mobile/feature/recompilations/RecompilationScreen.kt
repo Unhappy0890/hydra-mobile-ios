@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -412,33 +414,39 @@ private fun CollapsibleMarkdown(markdown: String, previewDp: Int, expandLabel: S
 private fun HydraMarkdown(markdown: String) {
     val type = MaterialTheme.typography
     val body = type.bodyMedium.copy(color = HydraColors.Body)
-    Markdown(
-        content = markdown,
-        colors = markdownColor(
-            text = HydraColors.Body,
-            codeBackground = HydraColors.SurfaceLow,
-            inlineCodeBackground = HydraColors.SurfaceLow,
-            dividerColor = HydraColors.Border,
-            tableBackground = HydraColors.SurfaceLow,
-        ),
-        typography = markdownTypography(
-            h1 = type.titleLarge.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
-            h2 = type.titleMedium.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
-            h3 = type.titleSmall.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
-            h4 = type.bodyLarge.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
-            h5 = type.bodyMedium.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
-            h6 = type.bodySmall.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
-            text = body,
-            paragraph = body,
-            bullet = body,
-            list = body,
-            ordered = body,
-            quote = body.copy(color = HydraColors.Secondary),
-            code = type.bodySmall.copy(color = HydraColors.Muted),
-            inlineCode = type.bodySmall.copy(color = HydraColors.Muted),
-            textLink = TextLinkStyles(style = SpanStyle(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold)),
-        ),
-    )
+    CompositionLocalProvider(LocalUriHandler provides InertUriHandler) {
+        Markdown(
+            content = markdown,
+            colors = markdownColor(
+                text = HydraColors.Body,
+                codeBackground = HydraColors.SurfaceLow,
+                inlineCodeBackground = HydraColors.SurfaceLow,
+                dividerColor = HydraColors.Border,
+                tableBackground = HydraColors.SurfaceLow,
+            ),
+            typography = markdownTypography(
+                h1 = type.titleLarge.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
+                h2 = type.titleMedium.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
+                h3 = type.titleSmall.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
+                h4 = type.bodyLarge.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
+                h5 = type.bodyMedium.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
+                h6 = type.bodySmall.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
+                text = body,
+                paragraph = body,
+                bullet = body,
+                list = body,
+                ordered = body,
+                quote = body.copy(color = HydraColors.Secondary),
+                code = type.bodySmall.copy(color = HydraColors.Muted),
+                inlineCode = type.bodySmall.copy(color = HydraColors.Muted),
+                textLink = TextLinkStyles(style = SpanStyle(color = HydraColors.Body)),
+            ),
+        )
+    }
+}
+
+private object InertUriHandler : UriHandler {
+    override fun openUri(uri: String) = Unit
 }
 
 @Composable
