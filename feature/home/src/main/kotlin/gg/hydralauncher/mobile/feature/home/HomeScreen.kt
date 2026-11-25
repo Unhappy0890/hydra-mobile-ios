@@ -57,13 +57,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.CountBadge
+import gg.hydralauncher.mobile.core.designsystem.component.CountBadgeMax
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
+import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
-import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.MinCoverWidth
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
@@ -398,7 +399,7 @@ private fun HomeTopBar(
                     )
                     if (notificationsBadge > 0) {
                         CountBadge(
-                            count = notificationsBadge.coerceAtMost(99),
+                            count = notificationsBadge.coerceAtMost(CountBadgeMax),
                             modifier = Modifier.padding(top = 6.dp, end = 6.dp),
                         )
                     }

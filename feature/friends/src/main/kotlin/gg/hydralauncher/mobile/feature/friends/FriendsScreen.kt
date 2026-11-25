@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.CountBadge
+import gg.hydralauncher.mobile.core.designsystem.component.CountBadgeMax
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.ExpandableSectionHeader
 import gg.hydralauncher.mobile.core.designsystem.component.HydraBottomSheet
@@ -812,7 +813,7 @@ private fun FriendRow(
                     tint = actionTint,
                 )
                 if (unread > 0) {
-                    CountBadge(count = unread.coerceAtMost(99), modifier = Modifier.padding(top = 4.dp, end = 2.dp))
+                    CountBadge(count = unread.coerceAtMost(CountBadgeMax), modifier = Modifier.padding(top = 4.dp, end = 2.dp))
                 }
             }
             HydraIconButton(

@@ -54,6 +54,7 @@ import gg.hydralauncher.mobile.core.data.repository.ChatRepository
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.OfficialChatRepository
 import gg.hydralauncher.mobile.core.designsystem.component.CountBadge
+import gg.hydralauncher.mobile.core.designsystem.component.CountBadgeMax
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.ExpandableSectionHeader
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
@@ -416,7 +417,7 @@ private fun ConversationRow(item: ConversationItem, onClick: () -> Unit) {
                 color = if (unread > 0) HydraColors.Muted else HydraColors.Placeholder,
             )
             Box(Modifier.heightIn(min = 20.dp), contentAlignment = Alignment.Center) {
-                if (unread > 0) CountBadge(count = unread.coerceAtMost(99))
+                if (unread > 0) CountBadge(count = unread.coerceAtMost(CountBadgeMax))
             }
         }
     }

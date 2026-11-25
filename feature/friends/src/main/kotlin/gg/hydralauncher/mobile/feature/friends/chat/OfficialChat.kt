@@ -61,6 +61,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.OfficialChatRepository
 import gg.hydralauncher.mobile.core.designsystem.component.CountBadge
+import gg.hydralauncher.mobile.core.designsystem.component.CountBadgeMax
 import gg.hydralauncher.mobile.core.designsystem.component.FullscreenImageViewer
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
@@ -363,7 +364,7 @@ internal fun OfficialConversationRow(official: OfficialConversation, time: Strin
                 color = if (unread > 0) HydraColors.Muted else HydraColors.Placeholder,
             )
             Box(Modifier.heightIn(min = 20.dp), contentAlignment = Alignment.Center) {
-                if (unread > 0) CountBadge(count = unread.coerceAtMost(99))
+                if (unread > 0) CountBadge(count = unread.coerceAtMost(CountBadgeMax))
             }
         }
     }

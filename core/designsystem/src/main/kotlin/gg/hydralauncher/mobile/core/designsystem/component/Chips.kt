@@ -135,6 +135,8 @@ fun StatusBadge(
     }
 }
 
+const val CountBadgeMax = 99
+
 /** Numeric count badge (friend requests, tab counts). */
 @Composable
 fun CountBadge(
