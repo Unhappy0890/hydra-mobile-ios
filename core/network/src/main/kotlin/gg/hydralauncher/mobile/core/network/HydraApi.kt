@@ -59,6 +59,7 @@ import gg.hydralauncher.mobile.core.network.model.RecompilationDetailsDto
 import gg.hydralauncher.mobile.core.network.model.RecompilationReadmeDto
 import gg.hydralauncher.mobile.core.network.model.RecompilationReleasesDto
 import gg.hydralauncher.mobile.core.network.model.RecompilationSummaryDto
+import gg.hydralauncher.mobile.core.network.model.RegisterPushTokenRequestDto
 import gg.hydralauncher.mobile.core.network.model.ReportRequestDto
 import gg.hydralauncher.mobile.core.network.model.ReviewAnswerDto
 import gg.hydralauncher.mobile.core.network.model.ReviewAnswersResponseDto
@@ -119,6 +120,9 @@ interface HydraApi {
     /** Feature flags switched on for everyone, such as `CHAT_IMAGES`. */
     @GET("features")
     suspend fun features(): List<String>
+
+    @PUT("profile/push-token")
+    suspend fun registerPushToken(@Body request: RegisterPushTokenRequestDto)
 
     @GET("catalogue/featured")
     suspend fun featured(@Query("language") language: String): List<ShopAssetsDto>

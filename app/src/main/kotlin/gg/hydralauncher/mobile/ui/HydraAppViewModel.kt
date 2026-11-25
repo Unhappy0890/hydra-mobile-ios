@@ -11,25 +11,33 @@ import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.NotificationsRepository
 import gg.hydralauncher.mobile.core.data.repository.OfficialChatRepository
 import gg.hydralauncher.mobile.core.data.repository.OnboardingRepository
+import gg.hydralauncher.mobile.core.data.repository.PushRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
 import gg.hydralauncher.mobile.core.model.FriendRequest
+import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.push.PushMessage
+import gg.hydralauncher.mobile.push.PushPreferences
 import javax.inject.Inject
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the app shows at the top level. The system splash stays up while [Loading]. */
 enum class LaunchState { Loading, Onboarding, Main }
 
 @HiltViewModel
 class HydraAppViewModel @Inject constructor(
-    friendsRepository: FriendsRepository,
+    private val friendsRepository: FriendsRepository,
     sessionRepository: SessionRepository,
     private val onboardingRepository: OnboardingRepository,
     networkMonitor: NetworkMonitor,
@@ -39,6 +47,8 @@ class HydraAppViewModel @Inject constructor(
     leaderboardsRepository: LeaderboardsRepository,
     displayPreferencesRepository: DisplayPreferencesRepository,
     chatMessageSound: ChatMessageSound,
+    pushRepository: PushRepository,
+    private val pushPreferences: PushPreferences,
 ) : ViewModel() {
 
     init {
@@ -96,6 +106,52 @@ class HydraAppViewModel @Inject constructor(
     /** Guests get sign-in prompts in place of account-only screens and actions. */
     val signedIn: StateFlow<Boolean> = sessionRepository.signedIn
 
+    val pushAvailable: StateFlow<Boolean> = pushRepository.availability
+        .map { it == true }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, pushRepository.availability.value == true)
+
+    private val pushTargetState = MutableStateFlow<PushTarget?>(null)
+    val pushTarget: StateFlow<PushTarget?> = pushTargetState.asStateFlow()
+
+    fun openPush(data: Map<String, String>) {
+        viewModelScope.launch {
+            pushTargetState.value = when (data[PushMessage.KIND]) {
+                PushMessage.KIND_CHAT_MESSAGE -> {
+                    val senderId = data[PushMessage.SENDER_ID] ?: return@launch
+                    val friend = withTimeoutOrNull(FRIEND_LOOKUP_MILLIS) { friendsRepository.friends.first() }
+                        ?.firstOrNull { it.user.id == senderId }?.user
+                        ?: UserSummary(senderId, data[PushMessage.SENDER_DISPLAY_NAME].orEmpty(), null, isCloudSubscriber = false)
+                    PushTarget.Conversation(friend)
+                }
+                PushMessage.KIND_OFFICIAL_MESSAGE -> PushTarget.OfficialChat
+                PushMessage.KIND_NOTIFICATION -> {
+                    val id = data[PushMessage.NOTIFICATION_ID] ?: return@launch
+                    val type = data[PushMessage.TYPE] ?: return@launch
+                    val notification = notificationsRepository.fromPush(
+                        id,
+                        type,
+                        data[PushMessage.VARIABLES],
+                        data[PushMessage.PICTURE_URL],
+                        data[PushMessage.URL],
+                    )
+                    launch { notificationsRepository.markRead(id) }
+                    PushTarget.Notification(notification.kind)
+                }
+                else -> return@launch
+            }
+        }
+    }
+
+    fun consumePushTarget() {
+        pushTargetState.value = null
+    }
+
+    fun claimNotificationPermissionPrompt(): Boolean {
+        if (pushPreferences.permissionAsked) return false
+        pushPreferences.permissionAsked = true
+        return true
+    }
+
     /** Signing in lives in onboarding, which a guest skipped. */
     fun signIn() {
         viewModelScope.launch { onboardingRepository.reset() }
@@ -103,5 +159,6 @@ class HydraAppViewModel @Inject constructor(
 
     private companion object {
         const val OFFLINE_GRACE_MILLIS = 1_500L
+        const val FRIEND_LOOKUP_MILLIS = 500L
     }
 }

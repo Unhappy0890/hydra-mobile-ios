@@ -162,6 +162,11 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
         onStopOrDispose { viewModel.setForeground(false) }
     }
 
+    val openMyProfile = { navController.navigateOnce(ProfileRoute(ProfileRepository.SELF)) }
+    val openSouvenir = { ownerId: String, souvenirId: String -> navController.navigateOnce(ProfileRoute(ownerId, souvenirId = souvenirId)) }
+    PushNavigationEffect(viewModel, navController, openMyProfile, openSouvenir)
+    NotificationPermissionEffect(viewModel)
+
     Scaffold(
         containerColor = HydraColors.Background,
         contentWindowInsets = WindowInsets(0.dp),
@@ -324,12 +329,12 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                         notificationsScreen(
                             onBack = navController::popOnce,
                             onProfileClick = navController::navigateToProfile,
-                            onMyProfileClick = { navController.navigateOnce(ProfileRoute(ProfileRepository.SELF)) },
+                            onMyProfileClick = openMyProfile,
                             onGameClick = navController::navigateToGame,
                             onReviewClick = navController::navigateToReviewThread,
                             onScreenshotClick = navController::navigateToScreenshot,
                             onCloudGiftClick = navController::navigateToCloudGift,
-                            onSouvenirClick = { ownerId, souvenirId -> navController.navigateOnce(ProfileRoute(ownerId, souvenirId = souvenirId)) },
+                            onSouvenirClick = openSouvenir,
                         )
                         screenshotsScreens(
                             onBack = navController::popOnce,

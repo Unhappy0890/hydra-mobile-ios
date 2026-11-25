@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -9,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dagger.hilt.android.AndroidEntryPoint
+import gg.hydralauncher.mobile.push.PushIntents
 import gg.hydralauncher.mobile.ui.HydraApp
 import gg.hydralauncher.mobile.ui.HydraAppViewModel
 import gg.hydralauncher.mobile.ui.LaunchState
@@ -27,8 +29,20 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) openPush(intent)
         setContent {
             HydraApp(appViewModel)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openPush(intent)
+    }
+
+    private fun openPush(intent: Intent?) {
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        PushIntents.data(intent)?.let(appViewModel::openPush)
     }
 }
