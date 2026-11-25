@@ -133,7 +133,7 @@ fun HydraTextButton(
     }
 }
 
-enum class HydraIconButtonStyle { Outline, Plain, Scrim, Success }
+enum class HydraIconButtonStyle { Outline, Plain, Scrim, Glass, Success }
 
 /**
  * Square icon button (Hydra) or round scrim button over imagery. [scrimAlpha] fades the Scrim
@@ -153,7 +153,7 @@ fun HydraIconButton(
     enabled: Boolean = true,
     scrimAlpha: () -> Float = { 1f },
 ) {
-    val shape = if (style == HydraIconButtonStyle.Scrim || style == HydraIconButtonStyle.Plain) {
+    val shape = if (style == HydraIconButtonStyle.Scrim || style == HydraIconButtonStyle.Glass || style == HydraIconButtonStyle.Plain) {
         RoundedCornerShape(50)
     } else {
         ButtonShape
@@ -162,9 +162,10 @@ fun HydraIconButton(
         HydraIconButtonStyle.Outline -> Triple(HydraColors.SurfaceLow, HydraColors.Muted, HydraColors.Border)
         HydraIconButtonStyle.Plain -> Triple(Color.Transparent, HydraColors.Body, Color.Transparent)
         HydraIconButtonStyle.Scrim -> Triple(Color(0x990D0D0D), HydraColors.Muted, Color.Transparent)
+        HydraIconButtonStyle.Glass -> Triple(Color(0x33000000), HydraColors.Muted, Color.Transparent)
         HydraIconButtonStyle.Success -> Triple(HydraColors.BrandTeal.copy(alpha = 0.14f), HydraColors.BrandTeal, HydraColors.BrandTeal.copy(alpha = 0.35f))
     }
-    val scrim = style == HydraIconButtonStyle.Scrim
+    val scrim = style == HydraIconButtonStyle.Scrim || style == HydraIconButtonStyle.Glass
     Surface(
         onClick = onClick,
         modifier = modifier.size(size),

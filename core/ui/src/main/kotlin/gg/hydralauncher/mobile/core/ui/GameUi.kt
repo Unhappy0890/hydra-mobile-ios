@@ -208,7 +208,7 @@ private fun LibraryBadges(entry: LibraryGame) {
 }
 
 @Composable
-private fun PlaytimeBadge(entry: LibraryGame, short: Boolean, modifier: Modifier = Modifier) {
+fun PlaytimeBadge(entry: LibraryGame, short: Boolean, modifier: Modifier = Modifier) {
     OverlayBadge(modifier) {
         if (entry.hasManuallyUpdatedPlaytime) {
             val manual = stringResource(R.string.core_ui_library_manual_playtime)

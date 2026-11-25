@@ -1,6 +1,8 @@
 package gg.hydralauncher.mobile.feature.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -59,10 +63,10 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
-import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
-import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
+import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.MinCoverWidth
+import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.SectionHeader
 import gg.hydralauncher.mobile.core.designsystem.component.WideLayoutMinWidth
 import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
@@ -80,10 +84,10 @@ import gg.hydralauncher.mobile.core.ui.GameActivityLine
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.PlaytimeBadge
 import gg.hydralauncher.mobile.core.ui.RowPageButtons
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.UserAvatar
-import gg.hydralauncher.mobile.core.ui.formatPlaytime
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import java.text.NumberFormat
 import java.util.Locale
@@ -204,10 +208,14 @@ internal fun HomeContent(
                 item(key = "recent-header") {
                     SectionHeader(
                         title = stringResource(R.string.home_recently_played),
-                        modifier = Modifier.padding(top = if (hasHero) 28.dp else 8.dp),
+                        modifier = Modifier.padding(top = 8.dp),
                         action = {
                             SectionActions(pagerState = recentRowState.takeIf { wide }) {
-                                HydraTextButton(stringResource(R.string.home_see_library), onSeeLibraryClick)
+                                HydraTextButton(
+                                    text = stringResource(R.string.home_see_library),
+                                    onClick = onSeeLibraryClick,
+                                    trailingIcon = HydraIcons.ChevronRight,
+                                )
                             }
                         },
                     )
@@ -253,26 +261,36 @@ internal fun HomeContent(
                     title = stringResource(R.string.home_catalogue),
                     modifier = Modifier.padding(top = 16.dp),
                     action = {
-                        HydraTextButton(
+                        HydraButton(
                             text = stringResource(R.string.home_surprise_me),
                             onClick = onSurpriseClick,
+                            style = HydraButtonStyle.Outline,
                             leadingIcon = HydraIcons.Shuffle,
+                            height = 36.dp,
+                            modifier = Modifier.padding(end = 12.dp),
                         )
                     },
                 )
             }
             item(key = "catalogue-tabs") {
-                HydraTabRow(
-                    tabs = CatalogueCategory.entries.map { HydraTab(stringResource(it.labelRes())) },
-                    selectedIndex = uiState.category.ordinal,
-                    onSelect = { onCategorySelect(CatalogueCategory.entries[it]) },
-                    scrollable = true,
-                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(CatalogueCategory.entries, key = { it.name }) { category ->
+                        HydraChip(
+                            label = stringResource(category.labelRes()),
+                            onClick = { onCategorySelect(category) },
+                            selected = category == uiState.category,
+                            leadingIcon = HydraIcons.Flame.takeIf { category == CatalogueCategory.HotNow },
+                        )
+                    }
+                }
             }
             when (val catalogue = uiState.catalogue) {
                 // A full page of same-height rows keeps the list length, so switching tabs doesn't scroll.
                 CatalogueUiState.Loading -> items(CATALOGUE_PAGE_SIZE, key = { "catalogue-placeholder-$it" }) {
-                    CatalogueRowPlaceholder(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+                    CatalogueRowPlaceholder(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
                 }
                 CatalogueUiState.Error -> item(key = "catalogue-error") {
                     EmptyState(
@@ -305,7 +323,7 @@ internal fun HomeContent(
                             loadStats = loadCardStats,
                             onClick = { onGameClick(entry.game.id) },
                             onAdd = { onAddToLibrary(entry.game) },
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                         )
                     }
                 }
@@ -342,9 +360,8 @@ private fun HomeTopBar(
                 .statusBarsPadding()
                 .fillMaxWidth()
                 .height(TopBarHeight)
-                .padding(start = 20.dp, end = 8.dp),
+                .padding(start = 20.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(
                 imageVector = HydraIcons.HydraLogo,
@@ -357,9 +374,9 @@ private fun HomeTopBar(
                 icon = HydraIcons.Search,
                 contentDescription = stringResource(R.string.home_search),
                 onClick = onSearchClick,
-                style = HydraIconButtonStyle.Scrim,
-                size = 48.dp,
-                iconSize = 22.dp,
+                style = HydraIconButtonStyle.Glass,
+                size = 40.dp,
+                iconSize = 20.dp,
                 tint = HydraColors.Muted,
                 scrimAlpha = { 1f - fill() },
             )
@@ -373,16 +390,16 @@ private fun HomeTopBar(
                             stringResource(R.string.home_notifications)
                         },
                         onClick = onNotificationsClick,
-                        style = HydraIconButtonStyle.Scrim,
-                        size = 48.dp,
-                        iconSize = 22.dp,
+                        style = HydraIconButtonStyle.Glass,
+                        size = 40.dp,
+                        iconSize = 20.dp,
                         tint = HydraColors.Muted,
                         scrimAlpha = { 1f - fill() },
                     )
                     if (notificationsBadge > 0) {
                         CountBadge(
                             count = notificationsBadge.coerceAtMost(99),
-                            modifier = Modifier.padding(top = 4.dp, end = 2.dp),
+                            modifier = Modifier.padding(top = 6.dp, end = 6.dp),
                         )
                     }
                 }
@@ -404,7 +421,7 @@ private fun MyAvatarButton(me: UserSummary, onClick: () -> Unit) {
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        UserAvatar(user = me, size = 32.dp, shared = true)
+        UserAvatar(user = me, size = 40.dp, cornerRadius = 8.dp, shared = true)
     }
 }
 
@@ -417,31 +434,30 @@ private fun CardStats(stats: GameStats?) {
     val format = remember { NumberFormat.getIntegerInstance() }
     val unknown = "…"
     Row(
-        modifier = Modifier.padding(top = 2.dp),
+        modifier = Modifier.padding(top = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         CardStat(HydraIcons.Download, stats?.let { format.format(it.downloads) } ?: unknown, stringResource(R.string.home_stat_downloads))
-        Spacer(Modifier.width(6.dp))
         CardStat(HydraIcons.Friends, stats?.let { format.format(it.activePlayers) } ?: unknown, stringResource(R.string.home_stat_players))
-        Spacer(Modifier.width(6.dp))
         CardStat(
             HydraIcons.StarFilled,
             stats?.rating?.takeIf { it > 0 }?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: unknown,
             stringResource(R.string.home_stat_rating),
+            iconTint = HydraColors.Warning,
         )
     }
 }
 
 @Composable
-private fun CardStat(icon: ImageVector, value: String, label: String) {
+private fun CardStat(icon: ImageVector, value: String, label: String, iconTint: Color = HydraColors.Body) {
     Row(
         modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "$label $value" },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(12.dp))
-        Text(value, style = MaterialTheme.typography.labelSmall, color = HydraColors.Secondary, maxLines = 1)
+        Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(12.dp))
+        Text(value, style = MaterialTheme.typography.labelMedium, color = HydraColors.Body, maxLines = 1)
     }
 }
 
@@ -469,21 +485,17 @@ private fun RecentGameCard(entry: LibraryGame, width: Dp, onClick: () -> Unit) {
             .clickable(role = Role.Button, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        GameCover(url = entry.game.coverUrl, width = width, cornerRadius = 8.dp)
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = entry.game.title,
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = stringResource(R.string.home_played, formatPlaytime(entry.playtimeMinutes)),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-                color = HydraColors.Secondary,
-            )
+        Box {
+            GameCover(url = entry.game.coverUrl, width = width, cornerRadius = 8.dp)
+            PlaytimeBadge(entry, short = true, modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
         }
+        Text(
+            text = entry.game.title,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -529,59 +541,98 @@ private fun CatalogueRow(
 ) {
     val game = entry.game
     val stats by produceState<GameStats?>(null, game.id) { value = loadStats(game.id) }
-    HydraCard(
-        modifier = modifier.fillMaxWidth(),
-        onClick = onClick,
-        contentPadding = PaddingValues(8.dp),
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(CatalogueCardHeight)
+            .clip(shape)
+            .border(1.dp, HydraColors.Border, shape)
+            .clickable(role = Role.Button, onClick = onClick),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GameCover(url = game.coverUrl, width = 48.dp, cornerRadius = 6.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(game.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val subtitle = catalogueSubtitle(game)
-                if (subtitle.isNotEmpty()) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-                        color = HydraColors.Secondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                CardStats(stats)
-            }
-            if (entry.inLibrary) {
-                HydraIconButton(
-                    icon = HydraIcons.Check,
-                    contentDescription = stringResource(R.string.home_in_library, game.title),
-                    onClick = onClick,
-                    style = HydraIconButtonStyle.Success,
-                    size = 40.dp,
+        NetworkImage(url = game.heroUrl ?: game.coverUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
+        Box(Modifier.matchParentSize().background(CatalogueScrim))
+        CatalogueLibraryButton(
+            inLibrary = entry.inLibrary,
+            title = game.title,
+            onClick = if (entry.inLibrary) onClick else onAdd,
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                game.title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = HydraColors.Muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val subtitle = catalogueSubtitle(game)
+            if (subtitle.isNotEmpty()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+                    color = HydraColors.Body,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-            } else {
-                HydraIconButton(
-                    icon = HydraIcons.Plus,
-                    contentDescription = stringResource(R.string.home_add_to_library, game.title),
-                    onClick = onAdd,
-                    style = HydraIconButtonStyle.Outline,
-                    size = 40.dp,
-                )
             }
+            CardStats(stats)
         }
     }
 }
 
-/** Skeleton of a [CatalogueRow], the same height, shown while a category loads. */
+@Composable
+private fun CatalogueLibraryButton(inLibrary: Boolean, title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.size(40.dp),
+        shape = CircleShape,
+        color = if (inLibrary) CatalogueButtonInLibrary else CatalogueButtonFill,
+        contentColor = if (inLibrary) HydraColors.BrandTeal else HydraColors.Muted,
+        border = BorderStroke(1.dp, if (inLibrary) HydraColors.BrandTeal.copy(alpha = 0.35f) else HydraColors.BorderStrong),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = if (inLibrary) HydraIcons.Check else HydraIcons.Plus,
+                contentDescription = stringResource(if (inLibrary) R.string.home_in_library else R.string.home_add_to_library, title),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+private val CatalogueCardHeight = 150.dp
+private val CatalogueButtonFill = Color(0x990D0D0D)
+private val CatalogueButtonInLibrary = Color(0xCC0F2E28)
+private val CatalogueScrim = Brush.verticalGradient(
+    0.18f to Color.Transparent,
+    0.58f to Color(0x99000000),
+    1f to Color(0xD1000000),
+)
+
 @Composable
 private fun CatalogueRowPlaceholder(modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(8.dp)
     val block = HydraColors.SurfaceHighest
-    HydraCard(modifier = modifier.fillMaxWidth(), contentPadding = PaddingValues(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.width(48.dp).aspectRatio(2f / 3f).background(block, RoundedCornerShape(6.dp)))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.fillMaxWidth(0.6f).height(14.dp).background(block, RoundedCornerShape(4.dp)))
-                Box(Modifier.fillMaxWidth(0.35f).height(10.dp).background(block, RoundedCornerShape(4.dp)))
-            }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(CatalogueCardHeight)
+            .background(HydraColors.SurfaceLow, shape)
+            .border(1.dp, HydraColors.Border, shape),
+    ) {
+        Column(
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.width(160.dp).height(16.dp).background(block, RoundedCornerShape(4.dp)))
+            Box(Modifier.width(110.dp).height(10.dp).background(block, RoundedCornerShape(4.dp)))
         }
     }
 }
