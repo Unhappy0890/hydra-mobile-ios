@@ -98,6 +98,7 @@ object HydraIcons {
     val Clock by lazy { stroke(circle(12f, 12f, 9f), "M12 7v5l3 2") }
     val Trophy by lazy { stroke("M8 21h8", "M12 17v4", "M7 4h10v5a5 5 0 0 1-10 0z", "M17 5h3v2a3 3 0 0 1-3 3", "M7 5H4v2a3 3 0 0 0 3 3") }
     val Cloud by lazy { stroke("M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z") }
+    val CloudOff by lazy { stroke("m2 2 20 20", "M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193", "M21.532 16.5A4.5 4.5 0 0 0 17.5 8h-1.79A7.008 7.008 0 0 0 10 5.07") }
     val Flame by lazy { stroke("M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z") }
     val TrendingUp by lazy { stroke("M22 7l-8.5 8.5-5-5L2 17", "M16 7h6v6") }
     val MoreVertical by lazy { fill(circle(12f, 5f, 1.8f), circle(12f, 12f, 1.8f), circle(12f, 19f, 1.8f)) }

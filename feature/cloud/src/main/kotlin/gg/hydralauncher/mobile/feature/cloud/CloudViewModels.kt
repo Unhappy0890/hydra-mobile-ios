@@ -6,12 +6,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.CloudRepository
+import gg.hydralauncher.mobile.core.data.repository.SettingsRepository
 import gg.hydralauncher.mobile.core.model.CloudBackup
 import gg.hydralauncher.mobile.core.model.CloudBackupResult
 import gg.hydralauncher.mobile.core.model.CloudGame
 import gg.hydralauncher.mobile.core.model.CloudGift
 import gg.hydralauncher.mobile.core.model.CloudSnapshot
 import gg.hydralauncher.mobile.core.model.CloudSnapshotFile
+import gg.hydralauncher.mobile.core.model.CloudSubscription
 import gg.hydralauncher.mobile.core.model.EmulatorSave
 import gg.hydralauncher.mobile.core.model.LibraryGame.Companion.CLASSICS_SHOP
 import gg.hydralauncher.mobile.feature.cloud.navigation.CloudGiftRoute
@@ -26,6 +28,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -47,17 +51,24 @@ internal suspend fun <T> cloudLoad(block: suspend () -> T): CloudLoad<T> = try {
 data class CloudSavesUiState(
     val active: Boolean,
     val games: CloudLoad<List<CloudGame>> = CloudLoad.Loading,
+    val subscription: CloudSubscription? = null,
 )
 
 @HiltViewModel
 class CloudSavesViewModel @Inject constructor(
     private val repository: CloudRepository,
+    settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     private val state = MutableStateFlow(CloudSavesUiState(active = repository.cloudActive.value))
     val uiState: StateFlow<CloudSavesUiState> = state.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            settingsRepository.settings.map { it.cloud }.distinctUntilChanged().collect { cloud ->
+                state.update { it.copy(subscription = cloud) }
+            }
+        }
         viewModelScope.launch {
             repository.cloudActive.collect { active ->
                 state.update { it.copy(active = active) }
@@ -90,6 +101,8 @@ data class GameCloudUiState(
     val emulatorSaves: CloudLoad<List<EmulatorSave>> = CloudLoad.Ready(emptyList()),
     val files: CloudLoad<List<CloudSnapshotFile>>? = null,
     val busy: Boolean = false,
+    val games: CloudLoad<List<CloudGame>> = CloudLoad.Loading,
+    val subscription: CloudSubscription? = null,
 )
 
 enum class GameCloudEvent {
@@ -110,6 +123,7 @@ enum class GameCloudEvent {
 class GameCloudViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: CloudRepository,
+    settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<GameCloudRoute>()
@@ -132,6 +146,11 @@ class GameCloudViewModel @Inject constructor(
                 if (active) refresh()
             }
         }
+        viewModelScope.launch {
+            settingsRepository.settings.map { it.cloud }.distinctUntilChanged().collect { cloud ->
+                state.update { it.copy(subscription = cloud) }
+            }
+        }
     }
 
     private var refreshJob: Job? = null
@@ -149,7 +168,10 @@ class GameCloudViewModel @Inject constructor(
             val snapshot = async { cloudLoad { repository.snapshot(route.gameId, route.recompilationSlug) } }
             val backups = async { if (showsBackups) cloudLoad { repository.backups(route.gameId) } else CloudLoad.Ready(emptyList()) }
             val emulatorSaves = async { if (showsEmulatorSaves) cloudLoad { repository.emulatorSaves(route.gameId) } else CloudLoad.Ready(emptyList()) }
-            state.update { it.copy(snapshot = snapshot.await(), backups = backups.await(), emulatorSaves = emulatorSaves.await()) }
+            val games = async { cloudLoad { repository.cloudGames() } }
+            state.update {
+                it.copy(snapshot = snapshot.await(), backups = backups.await(), emulatorSaves = emulatorSaves.await(), games = games.await())
+            }
         }
     }
 
