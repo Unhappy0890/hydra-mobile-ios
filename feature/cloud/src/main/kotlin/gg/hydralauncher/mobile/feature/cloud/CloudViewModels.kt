@@ -151,6 +151,9 @@ class GameCloudViewModel @Inject constructor(
                 state.update { it.copy(subscription = cloud) }
             }
         }
+        viewModelScope.launch {
+            repository.changes.collect { if (state.value.active) loadGames() }
+        }
     }
 
     private var refreshJob: Job? = null
@@ -168,10 +171,18 @@ class GameCloudViewModel @Inject constructor(
             val snapshot = async { cloudLoad { repository.snapshot(route.gameId, route.recompilationSlug) } }
             val backups = async { if (showsBackups) cloudLoad { repository.backups(route.gameId) } else CloudLoad.Ready(emptyList()) }
             val emulatorSaves = async { if (showsEmulatorSaves) cloudLoad { repository.emulatorSaves(route.gameId) } else CloudLoad.Ready(emptyList()) }
-            val games = async { cloudLoad { repository.cloudGames() } }
-            state.update {
-                it.copy(snapshot = snapshot.await(), backups = backups.await(), emulatorSaves = emulatorSaves.await(), games = games.await())
-            }
+            state.update { it.copy(snapshot = snapshot.await(), backups = backups.await(), emulatorSaves = emulatorSaves.await()) }
+        }
+        loadGames()
+    }
+
+    private var gamesJob: Job? = null
+
+    private fun loadGames() {
+        gamesJob?.cancel()
+        gamesJob = viewModelScope.launch {
+            val games = cloudLoad { repository.cloudGames() }
+            if (games is CloudLoad.Ready || state.value.games !is CloudLoad.Ready) state.update { it.copy(games = games) }
         }
     }
 

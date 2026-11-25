@@ -166,7 +166,7 @@ internal fun MessagesList(
             if (autoLoad && rowCount > 0 && last >= shownCount - 5) rowCount else -1
         }.collect { nearEnd -> if (nearEnd >= 0) onLoadMore() }
     }
-    if (conversations.isEmpty() && official == null) {
+    if (conversations.isEmpty() && official == null && !(paging.firstPageLoaded && startable.isNotEmpty())) {
         when {
             paging.firstPageLoaded -> Box(Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.TopCenter) {
                 EmptyState(
@@ -226,7 +226,7 @@ internal fun MessagesList(
         }
         if (shown.isEmpty() && shownOfficial == null && stillSearching && !paging.loadingOlder) {
             item(key = "older") { OlderLoading() }
-        } else if (shown.isEmpty() && shownOfficial == null && !stillSearching) {
+        } else if (shown.isEmpty() && shownOfficial == null && !stillSearching && needle.isNotEmpty()) {
             item(key = "no-matches") {
                 EmptyState(
                     icon = HydraIcons.Search,
