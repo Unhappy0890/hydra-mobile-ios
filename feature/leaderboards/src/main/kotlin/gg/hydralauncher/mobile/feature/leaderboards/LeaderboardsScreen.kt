@@ -6,17 +6,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -89,7 +90,7 @@ internal fun LeaderboardsScreen(
                             .clickable(role = Role.Button) { onMyProfileClick(me.toSummary()) }
                             .semantics { contentDescription = description },
                         contentAlignment = Alignment.Center,
-                    ) { UserAvatar(user = me.toSummary(), size = 30.dp, shared = true) }
+                    ) { UserAvatar(user = me.toSummary(), size = 40.dp, cornerRadius = 8.dp, shared = true) }
                 }
             },
         )
@@ -223,7 +224,7 @@ private fun RankingsTab(
                     item(key = "title") {
                         Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp)) {
                             val players = if (state.filters.scope == LeaderboardScope.Global) board.total else board.entries.size
-                            MetricBoardTitle(metric, players)
+                            MetricBoardTitle(metric, players.takeIf { board.entries.isNotEmpty() })
                         }
                     }
                     boardItems(board, metric, state.filters, state.me, state.signedIn, state.visible, callbacks)
@@ -250,19 +251,25 @@ private fun MetricPicker(
     selected: String?,
     onSelect: (String) -> Unit,
 ) {
-    LazyRow(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Column(
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(metrics, key = { it.id }) { metric ->
-            val leader = boards[metric.id]?.entries?.firstOrNull()
-            MetricCard(
-                metric = metric,
-                leaderValue = leader?.let { leaderboardValue(metric.kind, it.value) },
-                leader = leader,
-                selected = metric.id == selected,
-                onClick = { onSelect(metric.id) },
-            )
+        metrics.chunked(2).forEach { pair ->
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { metric ->
+                    val leader = boards[metric.id]?.entries?.firstOrNull()
+                    MetricCard(
+                        metric = metric,
+                        leaderValue = leader?.let { leaderboardValue(metric.kind, it.value) },
+                        leader = leader,
+                        selected = metric.id == selected,
+                        onClick = { onSelect(metric.id) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
     }
 }
@@ -274,11 +281,11 @@ private fun MetricCard(
     leader: LeaderboardEntry?,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = Modifier
-            .width(224.dp)
-            .heightIn(min = 64.dp)
+        modifier = modifier
+            .heightIn(min = 60.dp)
             .clip(SideShape)
             .background(if (selected) Color.Transparent else Color(0x08FFFFFF))
             .then(
@@ -298,7 +305,7 @@ private fun MetricCard(
             imageAlpha = 0.5f,
         )
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
