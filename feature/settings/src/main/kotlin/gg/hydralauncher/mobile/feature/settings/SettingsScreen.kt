@@ -564,14 +564,13 @@ private fun CloudCard(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(8.dp)
-    val subscribed = settings.cloud?.active == true
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(HydraColors.SurfaceLow)
             .border(1.dp, HydraColors.Border, shape)
-            .then(if (subscribed) Modifier.clickable(onClick = onClick) else Modifier)
+            .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 64.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -590,9 +589,7 @@ private fun CloudCard(
             }
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
         }
-        if (subscribed) {
-            Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(18.dp))
-        }
+        Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(18.dp))
     }
 }
 

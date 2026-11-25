@@ -1,8 +1,16 @@
 package gg.hydralauncher.mobile.feature.screenshots.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import gg.hydralauncher.mobile.core.model.ScreenshotRef
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
@@ -33,6 +41,21 @@ private fun List<String>.around(key: String): List<String> {
 
 private const val BROWSE_WINDOW = 50
 
+private const val BROWSE_SLIDE_MILLIS = 400
+private val BrowseEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.browseStep(): Int? {
+    if (!initialState.destination.hasRoute<ScreenshotRoute>() || !targetState.destination.hasRoute<ScreenshotRoute>()) return null
+    val from = initialState.toRoute<ScreenshotRoute>()
+    val to = targetState.toRoute<ScreenshotRoute>()
+    val fromIndex = from.browse.indexOf(from.routeKey)
+    val toIndex = from.browse.indexOf(to.routeKey)
+    if (fromIndex < 0 || toIndex < 0 || fromIndex == toIndex) return null
+    return if (toIndex > fromIndex) 1 else -1
+}
+
+private val ScreenshotRoute.routeKey: String get() = "$ownerId/$screenshotId"
+
 internal val ScreenshotRef.routeKey: String get() = "$ownerId/$screenshotId"
 
 internal fun screenshotRefFromRouteKey(key: String): ScreenshotRef =
@@ -48,7 +71,14 @@ fun NavGraphBuilder.screenshotsScreens(
     onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onBrowse: (screenshot: ScreenshotRef, browse: List<String>) -> Unit,
 ) {
-    composable<ScreenshotRoute> {
+    composable<ScreenshotRoute>(
+        enterTransition = {
+            browseStep()?.let { step -> slideInHorizontally(tween(BROWSE_SLIDE_MILLIS, easing = BrowseEasing)) { width -> width * step } }
+        },
+        exitTransition = {
+            browseStep()?.let { step -> slideOutHorizontally(tween(BROWSE_SLIDE_MILLIS, easing = BrowseEasing)) { width -> -width * step } }
+        },
+    ) {
         ProvideNavTransition {
             ScreenshotScreen(
                 onBack = onBack,

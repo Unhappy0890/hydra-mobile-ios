@@ -53,6 +53,7 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ProfileEditResult
 import gg.hydralauncher.mobile.core.model.ProfileImageLimits
 import gg.hydralauncher.mobile.core.model.ProfileTextLimits
+import gg.hydralauncher.mobile.core.ui.rememberLaunchGuard
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import kotlin.coroutines.cancellation.CancellationException
@@ -63,6 +64,8 @@ import kotlinx.coroutines.withContext
 private val DisplayNameLength = 3..50
 private const val CROP_SOURCE_BYTES = 40 * 1024 * 1024
 private const val GIF_MIME = "image/gif"
+private val SheetSpinnerSize = 20.dp
+private val SheetSpinnerStroke = 2.dp
 
 private class PendingCrop(val target: ProfileImageTarget, val bitmap: Bitmap)
 
@@ -108,7 +111,9 @@ internal fun EditProfileSheet(
     var pendingCrop by remember { mutableStateOf<PendingCrop?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val launches = rememberLaunchGuard()
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+        launches.release()
         if (uri == null) return@rememberLauncherForActivityResult
         val picked = target
         scope.launch {
@@ -157,7 +162,7 @@ internal fun EditProfileSheet(
                 style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
                 modifier = Modifier.weight(1f),
             )
-            if (saving) CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+            if (saving) SheetSpinner()
         }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
@@ -211,20 +216,35 @@ internal fun EditProfileSheet(
             label = stringResource(R.string.profile_change_avatar),
             onClick = {
                 if (saving) return@SheetActionItem
-                target = ProfileImageTarget.Avatar
-                picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+                launches.launch(ProfileImageTarget.Avatar) {
+                    target = ProfileImageTarget.Avatar
+                    picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+                }
             },
-            trailing = avatarUrl?.let { url -> { CurrentImage(url, Modifier.size(36.dp)) } },
+            trailing = when {
+                launches.pending == ProfileImageTarget.Avatar -> {
+                    { SheetSpinner() }
+                }
+                avatarUrl != null -> {
+                    { CurrentImage(avatarUrl, Modifier.size(36.dp)) }
+                }
+                else -> null
+            },
         )
         SheetActionItem(
             icon = HydraIcons.Image,
             label = stringResource(R.string.profile_change_banner),
             onClick = {
                 if (saving) return@SheetActionItem
-                target = ProfileImageTarget.Banner
-                picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+                launches.launch(ProfileImageTarget.Banner) {
+                    target = ProfileImageTarget.Banner
+                    picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+                }
             },
             trailing = when {
+                launches.pending == ProfileImageTarget.Banner -> {
+                    { SheetSpinner() }
+                }
                 !isCloudSubscriber -> {
                     { Text(stringResource(R.string.profile_banner_cloud_only), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary) }
                 }
@@ -290,6 +310,11 @@ private fun PrivacyHint(onClick: () -> Unit) {
         }
     }
     Text(text, color = HydraColors.Secondary)
+}
+
+@Composable
+private fun SheetSpinner() {
+    CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = SheetSpinnerStroke, modifier = Modifier.size(SheetSpinnerSize))
 }
 
 @Composable

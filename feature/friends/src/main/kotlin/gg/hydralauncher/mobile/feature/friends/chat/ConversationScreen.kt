@@ -112,6 +112,7 @@ import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameActivityLine
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.UserAvatar
+import gg.hydralauncher.mobile.core.ui.rememberLaunchGuard
 import gg.hydralauncher.mobile.feature.friends.ConfirmationDialog
 import gg.hydralauncher.mobile.feature.friends.ConfirmationType
 import gg.hydralauncher.mobile.feature.friends.FriendActionsSheet
@@ -152,7 +153,9 @@ internal fun ConversationScreen(
         viewModel.reportSent.collect { snackbar.showSnackbar(reportSentMessage) }
     }
 
+    val imagePickerLaunches = rememberLaunchGuard()
     val imagePicker = rememberLauncherForActivityResult(PickMultipleVisualMedia(IMAGES_PER_MESSAGE)) { uris ->
+        imagePickerLaunches.release()
         viewModel.addImages(uris.map { it.toString() })
     }
 
@@ -382,7 +385,7 @@ internal fun ConversationScreen(
             images = images,
             imagesEnabled = imagesEnabled,
             preparingImages = viewModel.preparingImages,
-            onAddImages = { imagePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+            onAddImages = { imagePickerLaunches.launch { imagePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) } },
             onPasteImages = viewModel::addImages,
             onToggleSpoiler = viewModel::toggleSpoiler,
             onRemoveImage = viewModel::removeImage,

@@ -128,9 +128,12 @@ internal fun ScreenshotScreen(
     val screenshot = (state.load as? ScreenshotLoad.Ready)?.screenshot
     val context = LocalContext.current
     val chooserTitle = stringResource(R.string.screenshots_share)
+    var exporting by remember { mutableStateOf(false) }
     fun export(save: Boolean) {
         val shot = screenshot ?: return
         val url = shot.imageUrl ?: return
+        if (exporting) return
+        exporting = true
         appScope.launch {
             val message = try {
                 if (save) {
@@ -144,6 +147,8 @@ internal fun ScreenshotScreen(
                 throw cancellation
             } catch (_: Exception) {
                 R.string.screenshots_export_failed
+            } finally {
+                exporting = false
             }
             message?.let { snackbar.showSnackbar(resources.getString(it)) }
         }
