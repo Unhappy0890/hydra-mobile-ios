@@ -1,14 +1,7 @@
 package gg.hydralauncher.mobile.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -64,23 +57,15 @@ internal fun HydraTabsShell(
             )
         },
     ) { padding ->
-        AnimatedContent(
-            targetState = currentTab,
-            transitionSpec = {
-                // Material fade through: the old tab fades out fast, the new one fades and grows in.
-                (fadeIn(tween(210, delayMillis = 90, easing = LinearOutSlowInEasing)) +
-                    scaleIn(tween(210, delayMillis = 90, easing = LinearOutSlowInEasing), initialScale = 0.92f))
-                    .togetherWith(fadeOut(tween(90, easing = FastOutLinearInEasing)))
-            },
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .consumeWindowInsets(padding),
-            label = "tab",
-        ) { tab ->
-            stateHolder.SaveableStateProvider(tab) {
-                CompositionLocalProvider(LocalTabReselects provides reselects.getValue(tab)) {
-                    tabContent(tab)
+        ) {
+            stateHolder.SaveableStateProvider(currentTab) {
+                CompositionLocalProvider(LocalTabReselects provides reselects.getValue(currentTab)) {
+                    tabContent(currentTab)
                 }
             }
         }
