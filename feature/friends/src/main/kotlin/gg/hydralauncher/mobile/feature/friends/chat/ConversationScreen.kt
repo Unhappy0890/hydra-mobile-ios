@@ -417,6 +417,7 @@ internal fun ConversationScreen(
             onOpenGame = onGameClick,
             onUndoFriendship = { confirming = ConfirmationType.UndoFriendship },
             onBlock = { confirming = ConfirmationType.Block },
+            showSendMessage = false,
         )
     }
     confirming?.let { type ->

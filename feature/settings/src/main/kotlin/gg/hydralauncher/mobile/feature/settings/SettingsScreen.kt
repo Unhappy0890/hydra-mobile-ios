@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.Avatar
-import gg.hydralauncher.mobile.core.designsystem.component.CloudLogoTile
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSwitch

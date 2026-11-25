@@ -68,11 +68,6 @@ private fun inSources(game: LibraryGame, sources: Set<LibrarySource>): Boolean =
         (LibrarySource.Steam in sources && game.hasSteamImport) ||
         (LibrarySource.Epic in sources && game.hasEpicImport)
 
-internal fun List<LibraryGame>.sources(): List<LibrarySource> = buildList {
-    if (this@sources.any { it.hasSteamImport }) add(LibrarySource.Steam)
-    if (this@sources.any { it.hasEpicImport }) add(LibrarySource.Epic)
-}
-
 /** Only classics have a console, so in "All" the picked consoles narrow classics and PC games stay. */
 private fun inConsoles(game: LibraryGame, consoles: Set<String>): Boolean =
     consoles.isEmpty() || !game.isClassic || game.platform in consoles

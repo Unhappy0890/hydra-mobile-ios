@@ -220,9 +220,9 @@
     <string name="game_protondb_link">View on ProtonDB</string>
     <string name="game_protondb_tier">Tier</string>
     <string name="game_protondb_score">Score</string>
-    <plurals name="game_protondb_reports">
-        <item quantity="one">Based on %1$d report</item>
-        <item quantity="other">Based on %1$d reports</item>
+    <plurals name="game_protondb_reports_short">
+        <item quantity="one">%1$d report</item>
+        <item quantity="other">%1$d reports</item>
     </plurals>
     <string name="game_protondb_borked">Borked</string>
     <string name="game_protondb_bronze">Bronze</string>

@@ -479,7 +479,7 @@ internal fun SortFilterSheet(
                         icon = HydraIcons.Layers,
                         role = Role.Checkbox,
                     )
-                    uiState.availableSources.forEach { source ->
+                    LibrarySource.entries.forEach { source ->
                         SheetChip(
                             label = stringResource(source.labelRes()),
                             selected = source in sources,

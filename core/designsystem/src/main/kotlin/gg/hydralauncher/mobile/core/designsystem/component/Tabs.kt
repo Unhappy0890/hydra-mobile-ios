@@ -1,6 +1,5 @@
 package gg.hydralauncher.mobile.core.designsystem.component
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +23,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -111,6 +113,12 @@ private fun FittedTabRow(tabs: List<HydraTab>, selectedIndex: Int, onSelect: (In
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
+                        .drawBehind {
+                            if (selected) {
+                                val thickness = 2.dp.toPx()
+                                drawRect(HydraColors.Muted, topLeft = Offset(0f, size.height - thickness), size = Size(size.width, thickness))
+                            }
+                        }
                         .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
                         .then(if (tab.contentDescription != null) Modifier.semantics { contentDescription = tab.contentDescription } else Modifier)
                         .padding(horizontal = 8.dp),
@@ -127,15 +135,6 @@ private fun FittedTabRow(tabs: List<HydraTab>, selectedIndex: Int, onSelect: (In
                         if (tab.count != null) {
                             CountBadge(count = tab.count, container = Color(0x1FF0F1F7), content = color)
                         }
-                    }
-                    if (selected) {
-                        Box(
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .height(2.dp)
-                                .background(HydraColors.Muted),
-                        )
                     }
                 }
             }

@@ -125,7 +125,7 @@ internal fun ProtonDbSection(rating: ProtonDbRating, steamAppId: String) {
                         )
                         rating.reports?.takeIf { it > 0 }?.let { reports ->
                             Text(
-                                pluralStringResource(R.plurals.game_protondb_reports, reports, reports),
+                                pluralStringResource(R.plurals.game_protondb_reports_short, reports, reports),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
                                 color = HydraColors.Secondary,
                                 maxLines = 1,

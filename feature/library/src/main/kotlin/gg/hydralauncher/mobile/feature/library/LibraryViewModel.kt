@@ -38,7 +38,6 @@ data class LibraryUiState(
     val category: LibraryCategory = LibraryCategory.All,
     val consoles: Set<String> = emptySet(),
     val sources: Set<LibrarySource> = emptySet(),
-    val availableSources: List<LibrarySource> = emptyList(),
     /** Consoles the classics in the library run on, A–Z. */
     val availableConsoles: List<String> = emptyList(),
     val sort: LibrarySort = LibrarySort.TitleAsc,
@@ -57,12 +56,11 @@ data class LibraryUiState(
         get() = query.isNotBlank() || category != LibraryCategory.All || consoles.isNotEmpty() || sources.isNotEmpty() ||
             collectionFilter != CollectionFilter.All
 
-    /** Like the desktop, the consoles filter hides for PC. */
     val showConsoles: Boolean
         get() = availableConsoles.isNotEmpty() && category.showsConsoles
 
     val showSources: Boolean
-        get() = availableSources.isNotEmpty() && category.showsSources
+        get() = category.showsSources
 
     /** A collection or console narrows the grid; the Sort & filter button shows a dot. */
     val sheetFiltersActive: Boolean
@@ -144,8 +142,7 @@ class LibraryViewModel @Inject constructor(
         val sort = saved.sort.takeUnless { it == LibrarySort.Custom && collection !is CollectionFilter.Custom } ?: LibrarySort.TitleAsc
         val availableConsoles = games.consoles()
         val consoles = saved.consoles.intersect(availableConsoles.toSet())
-        val availableSources = games.sources()
-        val sources = saved.sources.intersect(availableSources.toSet())
+        val sources = saved.sources
         val filters = LibraryFilters(
             query = saved.query,
             category = saved.category,
@@ -162,7 +159,6 @@ class LibraryViewModel @Inject constructor(
             category = saved.category,
             consoles = consoles,
             sources = sources,
-            availableSources = availableSources,
             availableConsoles = availableConsoles,
             sort = sort,
             favoritesFirst = favoritesFirst,
@@ -195,7 +191,6 @@ class LibraryViewModel @Inject constructor(
 
     fun onCategorySelect(category: LibraryCategory) {
         savedStateHandle[KEY_CATEGORY] = category.name
-        // PC has no classics and Classics has no imports, so the filters that cannot apply go, like on desktop.
         if (!category.showsConsoles) savedStateHandle[KEY_CONSOLES] = ArrayList<String>()
         if (!category.showsSources) savedStateHandle[KEY_SOURCES] = ArrayList<String>()
     }
