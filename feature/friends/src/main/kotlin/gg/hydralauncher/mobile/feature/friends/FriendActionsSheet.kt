@@ -46,6 +46,7 @@ internal fun FriendActionsSheet(
     onOpenGame: (gameId: String) -> Unit,
     onUndoFriendship: () -> Unit,
     onBlock: () -> Unit,
+    showSendMessage: Boolean = true,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -86,11 +87,13 @@ internal fun FriendActionsSheet(
         HydraDivider(Modifier.padding(horizontal = 16.dp), color = HydraColors.Border)
         Spacer(Modifier.height(8.dp))
 
-        SheetActionItem(
-            icon = HydraIcons.Message,
-            label = stringResource(R.string.friends_send_message),
-            onClick = { dismissThen(onSendMessage) },
-        )
+        if (showSendMessage) {
+            SheetActionItem(
+                icon = HydraIcons.Message,
+                label = stringResource(R.string.friends_send_message),
+                onClick = { dismissThen(onSendMessage) },
+            )
+        }
         SheetActionItem(
             icon = HydraIcons.User,
             label = stringResource(R.string.friends_view_profile),

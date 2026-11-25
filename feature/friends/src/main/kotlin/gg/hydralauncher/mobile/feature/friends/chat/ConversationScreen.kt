@@ -94,9 +94,9 @@ import androidx.core.os.BundleCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import gg.hydralauncher.mobile.core.designsystem.component.FullscreenImageViewer
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
-import gg.hydralauncher.mobile.core.designsystem.component.FullscreenImageViewer
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
@@ -112,6 +112,9 @@ import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameActivityLine
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.UserAvatar
+import gg.hydralauncher.mobile.feature.friends.ConfirmationDialog
+import gg.hydralauncher.mobile.feature.friends.ConfirmationType
+import gg.hydralauncher.mobile.feature.friends.FriendActionsSheet
 import gg.hydralauncher.mobile.feature.friends.R
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -163,6 +166,14 @@ internal fun ConversationScreen(
     }
 
     var actionsFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var friendOptions by rememberSaveable { mutableStateOf(false) }
+    var confirming by rememberSaveable { mutableStateOf<ConfirmationType?>(null) }
+    val friendActionFailed = stringResource(R.string.friends_action_failed)
+    LaunchedEffect(viewModel) {
+        viewModel.friendActionResults.collect { done ->
+            if (done) onBack() else snackbar.showSnackbar(friendActionFailed)
+        }
+    }
     var pickerFor by rememberSaveable { mutableStateOf<Int?>(null) }
     var leavingUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var flashSeq by remember { mutableStateOf<Int?>(null) }
@@ -260,6 +271,7 @@ internal fun ConversationScreen(
             onBack = onBack,
             onProfileClick = { onProfileClick(friend) },
             onGameClick = onGameClick,
+            onOptionsClick = { friendOptions = true },
         )
         BoxWithConstraints(
             modifier = Modifier
@@ -356,6 +368,7 @@ internal fun ConversationScreen(
             offline -> stringResource(R.string.chat_offline_hint, friend.displayName) to false
             else -> null
         }
+        val offlineHint = offline && thread.canSend && !coolingDown && imageError == null && viewModel.reactionHint == null && tooLongBy <= 0 && !typing
         val replyTo = viewModel.replyToSeq?.let { seq -> thread.messages.firstOrNull { it.seq == seq } }
         Composer(
             friendName = friend.displayName,
@@ -380,6 +393,7 @@ internal fun ConversationScreen(
             cooldownProgress = if (coolingDown) ((viewModel.cooldownUntil - now) / COOLDOWN_SPAN).coerceIn(0f, 1f) else 0f,
             overLimitFrom = if (tooLongBy > 0) draft.length - draft.trimStart().length + MESSAGE_MAX_LENGTH else null,
             hint = hint,
+            offlineHint = offlineHint,
             typingHint = typing && thread.canSend && !coolingDown && imageError == null && viewModel.reactionHint == null && tooLongBy <= 0,
             counter = if (length >= MESSAGE_COUNTER_FROM) {
                 val format = NumberFormat.getIntegerInstance()
@@ -390,6 +404,34 @@ internal fun ConversationScreen(
             counterError = tooLongBy > 0,
             shakes = viewModel.composerShakes,
             focusRequester = composerFocus,
+        )
+    }
+
+    val optionsFriend = friendState
+    if (friendOptions && optionsFriend != null) {
+        FriendActionsSheet(
+            friend = optionsFriend,
+            onDismiss = { friendOptions = false },
+            onViewProfile = { onProfileClick(friend) },
+            onSendMessage = {},
+            onOpenGame = onGameClick,
+            onUndoFriendship = { confirming = ConfirmationType.UndoFriendship },
+            onBlock = { confirming = ConfirmationType.Block },
+            showSendMessage = false,
+        )
+    }
+    confirming?.let { type ->
+        ConfirmationDialog(
+            type = type,
+            user = friend,
+            onDismiss = { confirming = null },
+            onConfirm = {
+                confirming = null
+                when (type) {
+                    ConfirmationType.UndoFriendship -> viewModel.undoFriendship()
+                    ConfirmationType.Block -> viewModel.blockFriend()
+                }
+            },
         )
     }
 
@@ -492,13 +534,14 @@ private fun ConversationTopBar(
     onBack: () -> Unit,
     onProfileClick: () -> Unit,
     onGameClick: (String) -> Unit,
+    onOptionsClick: () -> Unit,
 ) {
     Column(Modifier.background(HydraColors.Background).statusBarsPadding()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .padding(start = 4.dp, end = 12.dp),
+                .padding(start = 4.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -555,6 +598,17 @@ private fun ConversationTopBar(
                         )
                     }
                 }
+            }
+            if (friendState != null) {
+                HydraIconButton(
+                    icon = HydraIcons.MoreVertical,
+                    contentDescription = stringResource(R.string.chat_friend_options, friend.displayName),
+                    onClick = onOptionsClick,
+                    style = HydraIconButtonStyle.Plain,
+                    size = 48.dp,
+                    iconSize = 22.dp,
+                    tint = HydraColors.Muted,
+                )
             }
         }
         HydraDivider()
@@ -712,6 +766,7 @@ private fun Composer(
     cooldownProgress: Float,
     overLimitFrom: Int?,
     hint: Pair<String, Boolean>?,
+    offlineHint: Boolean,
     typingHint: Boolean,
     counter: String?,
     counterError: Boolean,
@@ -762,7 +817,7 @@ private fun Composer(
                 .offset { IntOffset(shake.value.dp.roundToPx(), 0) }
                 .fillMaxWidth()
                 .clip(boxShape)
-                .background(HydraColors.SurfaceLowest)
+                .background(HydraColors.SurfaceLow)
                 .border(1.dp, border, boxShape),
         ) {
             if (replyTo != null) ReplyStrip(replyTo, friendName, onShowReply, onCancelReply)
@@ -773,14 +828,14 @@ private fun Composer(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (imagesEnabled) {
-                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         HydraIconButton(
                             icon = HydraIcons.Image,
                             contentDescription = stringResource(R.string.chat_add_images),
                             onClick = onAddImages,
                             enabled = canSend && !preparingImages && images.size < IMAGES_PER_MESSAGE,
                             style = HydraIconButtonStyle.Plain,
-                            size = 44.dp,
+                            size = 48.dp,
                             iconSize = 22.dp,
                             tint = HydraColors.Secondary,
                         )
@@ -795,7 +850,7 @@ private fun Composer(
                     onClick = onEmoji,
                     enabled = canSend,
                     style = HydraIconButtonStyle.Plain,
-                    size = 44.dp,
+                    size = 48.dp,
                     iconSize = 22.dp,
                     tint = HydraColors.Secondary,
                 )
@@ -811,7 +866,7 @@ private fun Composer(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 44.dp)
+                        .heightIn(min = 48.dp)
                         .focusRequester(focusRequester)
                         .contentReceiver { content ->
                             if (!latestCanPaste || !content.hasMediaType(MediaType.Image)) return@contentReceiver content
@@ -828,7 +883,7 @@ private fun Composer(
                         }
                         .semantics { contentDescription = placeholder },
                     decorator = { innerField ->
-                        Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 11.dp), contentAlignment = Alignment.CenterStart) {
+                        Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 13.dp), contentAlignment = Alignment.CenterStart) {
                             if (draft.isEmpty()) Text(placeholder, color = HydraColors.Placeholder, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             innerField()
                         }
@@ -852,6 +907,7 @@ private fun Composer(
             ) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (typingHint) TypingDots(HydraColors.Secondary)
+                    if (offlineHint) Icon(HydraIcons.Zzz, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(14.dp))
                     if (hint != null) {
                         Text(hint.first, fontSize = 12.sp, lineHeight = 16.sp, color = if (hint.second) HydraColors.ErrorText else HydraColors.Secondary)
                     }
@@ -936,7 +992,7 @@ private fun SendButton(enabled: Boolean, sendable: Boolean, cooldownSeconds: Int
     val label = stringResource(R.string.chat_send)
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .size(48.dp)
             .clip(RoundedCornerShape(8.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = label },
@@ -955,13 +1011,13 @@ private fun SendButton(enabled: Boolean, sendable: Boolean, cooldownSeconds: Int
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .background(if (sendable) HydraColors.Muted else Color(0x0FFFFFFF), RoundedCornerShape(6.dp)),
+                    .background(if (sendable) HydraColors.Muted else HydraColors.Border, RoundedCornerShape(6.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     HydraIcons.Send,
                     contentDescription = null,
-                    tint = if (sendable) HydraColors.Background else HydraColors.Disabled,
+                    tint = if (sendable) HydraColors.Background else HydraColors.Secondary,
                     modifier = Modifier.size(18.dp),
                 )
             }

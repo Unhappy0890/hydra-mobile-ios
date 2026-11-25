@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -57,6 +60,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.data.repository.CloudRepository
@@ -66,6 +70,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraBottomSheet
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
+import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
@@ -78,6 +83,7 @@ import gg.hydralauncher.mobile.core.model.CloudGame
 import gg.hydralauncher.mobile.core.model.CloudGift
 import gg.hydralauncher.mobile.core.model.CloudSnapshot
 import gg.hydralauncher.mobile.core.model.CloudSnapshotFile
+import gg.hydralauncher.mobile.core.model.CloudSubscription
 import gg.hydralauncher.mobile.core.model.EmulatorSave
 import gg.hydralauncher.mobile.core.model.SnapshotVariant
 import gg.hydralauncher.mobile.core.model.UserSummary
@@ -144,13 +150,31 @@ private fun MetaLine(icon: ImageVector, text: String) {
 
 @Composable
 private fun PcNote(modifier: Modifier = Modifier) {
-    Text(
-        stringResource(R.string.cloud_pc_note),
-        style = MaterialTheme.typography.bodySmall,
-        color = HydraColors.Secondary,
-        textAlign = TextAlign.Center,
-        modifier = modifier.fillMaxWidth(),
-    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(CardShape)
+            .background(HintFill)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(HydraIcons.Monitor, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(18.dp))
+        Text(stringResource(R.string.cloud_pc_note), style = MaterialTheme.typography.bodySmall, color = HydraColors.Body)
+    }
+}
+
+private val HintFill = Color(0x0AFFFFFF)
+
+@Composable
+private fun subscriptionLine(subscription: CloudSubscription?): String? {
+    subscription ?: return null
+    val date = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(subscription.expiresAt))
+    return when {
+        subscription.renewing -> stringResource(R.string.cloud_renews_on, date)
+        subscription.active -> stringResource(R.string.cloud_active_until, date)
+        else -> stringResource(R.string.cloud_expired_on, date)
+    }
 }
 
 @Composable
@@ -192,7 +216,8 @@ internal fun CloudSavesScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    item(key = "summary") { CloudSummary(games.value) }
+                    item(key = "summary") { CloudSummary(games.value, state.subscription) }
+                    item(key = "pc-note") { PcNote() }
                     item(key = "title") { SectionTitle(stringResource(R.string.cloud_your_games), games.value.size.toString(), Modifier.padding(top = 12.dp)) }
                     if (games.value.isEmpty()) {
                         item(key = "empty") {
@@ -206,7 +231,6 @@ internal fun CloudSavesScreen(
                     items(games.value, key = { it.gameId + (it.recompilationSlug ?: "") }) { game ->
                         CloudGameCard(game, onClick = { onGameClick(game.gameId, game.title, game.recompilationSlug) })
                     }
-                    item(key = "note") { PcNote(Modifier.padding(top = 16.dp)) }
                 }
             }
         }
@@ -214,27 +238,50 @@ internal fun CloudSavesScreen(
 }
 
 @Composable
-private fun CloudSummary(games: List<CloudGame>) {
+private fun CloudSummary(games: List<CloudGame>, subscription: CloudSubscription?) {
     val total = games.sumOf { (it.snapshot?.sizeBytes ?: 0L) + (it.backups?.sizeBytes ?: 0L) }
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(CardShape)
             .background(HydraColors.SurfaceLow)
-            .border(1.dp, Brush.linearGradient(listOf(HydraColors.CloudStart.copy(alpha = 0.7f), HydraColors.CloudEnd.copy(alpha = 0.7f))), CardShape)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .border(1.dp, HydraColors.Border, CardShape),
     ) {
-        CloudLogoTile(subscribed = true)
-        Column {
-            Text(stringResource(R.string.cloud_hydra_cloud), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            Text(
-                pluralStringResource(R.plurals.cloud_summary, games.size, games.size, bytes(total)),
-                style = MaterialTheme.typography.bodySmall,
-                color = HydraColors.Secondary,
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Icon(HydraIcons.HydraLogo, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(width = 22.dp, height = 20.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(stringResource(R.string.cloud_hydra_cloud), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                subscriptionLine(subscription)?.let { line ->
+                    Text(line, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+                }
+            }
+        }
+        HydraDivider(Modifier.padding(horizontal = 14.dp), color = HydraColors.Border)
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 12.dp, bottom = 14.dp)) {
+            SummaryStat(
+                value = games.size.toString(),
+                label = pluralStringResource(R.plurals.cloud_games_with_saves, games.size),
+                modifier = Modifier.weight(1f).padding(start = 14.dp),
+            )
+            VerticalDivider(color = HydraColors.Border)
+            SummaryStat(
+                value = bytes(total),
+                label = stringResource(R.string.cloud_in_the_cloud),
+                modifier = Modifier.weight(1f).padding(start = 16.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun SummaryStat(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp), fontWeight = FontWeight.SemiBold)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
     }
 }
 
@@ -279,13 +326,14 @@ private fun CloudGameCard(game: CloudGame, onClick: () -> Unit) {
 
 @Composable
 private fun GameIcon(url: String?) {
-    val modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp))
-    if (url == null) {
-        Box(modifier.background(HydraColors.SurfaceHighest), contentAlignment = Alignment.Center) {
-            Icon(HydraIcons.Gamepad, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(22.dp))
+    Box(
+        Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(HydraColors.SurfaceHighest),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(HydraIcons.Gamepad, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(22.dp))
+        if (url != null) {
+            NetworkImage(url = url, contentDescription = null, modifier = Modifier.matchParentSize(), placeholderColor = Color.Transparent)
         }
-    } else {
-        NetworkImage(url = url, contentDescription = null, modifier = modifier, placeholderColor = HydraColors.SurfaceHighest)
     }
 }
 
@@ -334,20 +382,30 @@ internal fun GameCloudScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(key = "snapshot-title") { SectionTitle(stringResource(R.string.cloud_saves_section)) }
+            (state.games as? CloudLoad.Ready)?.let { games ->
+                item(key = "summary") { CloudSummary(games.value, state.subscription) }
+            }
+            item(key = "snapshot-title") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SectionTitle(stringResource(R.string.cloud_saves_section), modifier = Modifier.weight(1f))
+                    (state.snapshot as? CloudLoad.Ready)?.let { snapshot ->
+                        SnapshotStatusPill(synced = snapshot.value != null)
+                    }
+                }
+            }
             item(key = "snapshot") {
                 when (val snapshot = state.snapshot) {
                     CloudLoad.Loading -> Box(Modifier.fillMaxWidth().height(120.dp).clip(CardShape).background(HydraColors.SurfaceLow))
                     CloudLoad.Failed -> LoadFailed(viewModel::refresh)
                     is CloudLoad.Ready -> SnapshotCard(
                         snapshot = snapshot.value,
+                        gameTitle = state.title,
                         busy = state.busy,
                         onDelete = { confirmDeleteSnapshot = true },
                         onViewFiles = { snapshot.value?.let { viewModel.showFiles(it.id) } },
                     )
                 }
             }
-            item(key = "note") { PcNote(Modifier.padding(vertical = 8.dp)) }
             val backups = state.backups
             if (state.showsBackups && !(backups is CloudLoad.Ready && backups.value.isEmpty())) {
                 item(key = "backups-title") {
@@ -510,18 +568,71 @@ internal fun GameCloudScreen(
 }
 
 @Composable
-private fun SnapshotCard(snapshot: CloudSnapshot?, busy: Boolean, onDelete: () -> Unit, onViewFiles: () -> Unit) {
-    HydraCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
-        if (snapshot == null) {
-            Text(stringResource(R.string.cloud_no_snapshot_title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            Text(
-                stringResource(R.string.cloud_no_snapshot_message),
-                style = MaterialTheme.typography.bodySmall,
-                color = HydraColors.Secondary,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            return@HydraCard
+private fun SnapshotStatusPill(synced: Boolean) {
+    val shape = RoundedCornerShape(50)
+    Text(
+        stringResource(if (synced) R.string.cloud_status_synced else R.string.cloud_status_not_created),
+        style = MaterialTheme.typography.labelSmall,
+        color = if (synced) HydraColors.SuccessText else HydraColors.Body,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(shape)
+            .background(if (synced) HydraColors.SuccessText.copy(alpha = 0.12f) else HydraColors.Divider)
+            .border(1.dp, if (synced) HydraColors.SuccessText.copy(alpha = 0.35f) else HydraColors.BorderStrong, shape)
+            .padding(horizontal = 10.dp, vertical = 3.dp),
+    )
+}
+
+@Composable
+private fun CardPcNote() {
+    HydraDivider(color = HydraColors.Divider)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(HydraIcons.Monitor, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(18.dp))
+        Text(stringResource(R.string.cloud_pc_note), style = MaterialTheme.typography.bodySmall, color = HydraColors.Body)
+    }
+}
+
+@Composable
+private fun SnapshotCard(snapshot: CloudSnapshot?, gameTitle: String, busy: Boolean, onDelete: () -> Unit, onViewFiles: () -> Unit) {
+    if (snapshot == null) {
+        HydraCard(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(
+                    Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(HydraColors.Border),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(HydraIcons.CloudOff, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(20.dp))
+                }
+                Column(Modifier.weight(1f).padding(top = 1.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        stringResource(R.string.cloud_no_snapshot_named, gameTitle),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(stringResource(R.string.cloud_no_snapshot_message), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+                }
+            }
+            CardPcNote()
         }
+        return
+    }
+    HydraCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            SnapshotDetails(snapshot, busy, onDelete, onViewFiles)
+        }
+        CardPcNote()
+    }
+}
+
+@Composable
+private fun SnapshotDetails(snapshot: CloudSnapshot, busy: Boolean, onDelete: () -> Unit, onViewFiles: () -> Unit) {
+    Column {
         Text(stringResource(R.string.cloud_active_snapshot), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             MetaLine(HydraIcons.Clock, dateTime(snapshot.updatedAt))

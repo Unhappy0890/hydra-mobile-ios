@@ -163,13 +163,13 @@ internal fun ReviewPromptCard(onLater: () -> Unit, onYes: () -> Unit, modifier: 
 }
 
 @Composable
-private fun SummaryCard(summary: ReviewSummary) {
+internal fun SummaryCard(summary: ReviewSummary, framed: Boolean = true) {
     val averageText = summary.average?.let(::formatRating) ?: stringResource(R.string.game_no_value)
     val countText = pluralStringResource(R.plurals.game_reviews_count, summary.count, summary.count)
     val ratingDescription = summary.average
         ?.let { stringResource(R.string.game_rating_description, formatRating(it)) + ", " + countText }
         ?: countText
-    HydraCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+    SummaryFrame(framed) {
         if (summary.distribution.isEmpty()) {
             // Stats the API cached before it sent the breakdown: keep the card compact.
             Row(
@@ -187,7 +187,7 @@ private fun SummaryCard(summary: ReviewSummary) {
                     )
                 }
             }
-            return@HydraCard
+            return@SummaryFrame
         }
         val total = summary.distribution.values.sum().coerceAtLeast(1)
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -211,6 +211,15 @@ private fun SummaryCard(summary: ReviewSummary) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SummaryFrame(framed: Boolean, content: @Composable () -> Unit) {
+    if (framed) {
+        HydraCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) { content() }
+    } else {
+        Box(Modifier.fillMaxWidth()) { content() }
     }
 }
 
@@ -296,10 +305,10 @@ internal fun StarRow(rating: Double, size: Dp) {
 }
 
 @Composable
-private fun RatePrompt(onRate: (Int) -> Unit) {
+internal fun RatePrompt(onRate: (Int) -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(8.dp)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .border(1.dp, HydraColors.Border, shape)

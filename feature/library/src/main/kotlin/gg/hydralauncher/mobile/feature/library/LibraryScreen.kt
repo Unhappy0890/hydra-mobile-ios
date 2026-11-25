@@ -53,6 +53,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
@@ -120,7 +126,7 @@ private sealed interface LibraryDialog {
     data class ResetCollectionOrder(val collectionId: String) : LibraryDialog
 }
 
-private data class PropertiesRequest(val gameId: String, val tab: PropertiesTab)
+private data class PropertiesRequest(val gameId: String)
 
 @Composable
 internal fun LibraryScreen(
@@ -191,7 +197,6 @@ internal fun LibraryScreen(
             } else {
                 GamePropertiesPage(
                     game = game,
-                    initialTab = request.tab,
                     onBack = { properties = null },
                     onRemove = { dialog = LibraryDialog.RemoveGame(game.game.id) },
                     onResetAchievements = { dialog = LibraryDialog.ResetAchievements(game.game.id) },
@@ -217,8 +222,8 @@ internal fun LibraryScreen(
                     onTogglePin = { viewModel.togglePin(game.game.id) },
                     onToggleHiddenFromOthers = { viewModel.toggleHiddenFromOthers(game.game.id) },
                     onMoveToHidden = { viewModel.moveToHiddenGames(game.game.id) },
-                    onCustomize = { properties = PropertiesRequest(game.game.id, PropertiesTab.Customization) },
-                    onProperties = { properties = PropertiesRequest(game.game.id, PropertiesTab.Customization) },
+                    onCustomize = { properties = PropertiesRequest(game.game.id) },
+                    onProperties = { properties = PropertiesRequest(game.game.id) },
                     onRemove = { dialog = LibraryDialog.RemoveGame(game.game.id) },
                 )
             }
@@ -247,6 +252,7 @@ internal fun LibraryScreen(
             onCollectionOptions = { sheet = LibrarySheet.CollectionOptions(it.id) },
             onCreateCollection = { dialog = LibraryDialog.CreateCollection(addGameId = null) },
             onConsolesChange = viewModel::onConsolesChange,
+            onSourcesChange = viewModel::onSourcesChange,
             onReset = viewModel::resetSortAndFilters,
             onHiddenGames = onHiddenGamesClick,
             onDismiss = { sheet = null },
@@ -419,7 +425,11 @@ internal fun LibraryContent(
         HydraTopAppBar(
             title = stringResource(R.string.library_title),
             subtitle = if (ready) {
-                pluralStringResource(R.plurals.library_game_count, uiState.games.size, uiState.games.size)
+                stringResource(
+                    R.string.library_count_and_sort,
+                    pluralStringResource(R.plurals.library_game_count, uiState.games.size, uiState.games.size),
+                    stringResource(uiState.sort.labelRes()),
+                )
             } else {
                 null
             },
@@ -622,12 +632,12 @@ private fun ProfileAction(me: UserSummary, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(48.dp)
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        UserAvatar(user = me, size = 32.dp, shared = true)
+        UserAvatar(user = me, size = 40.dp, cornerRadius = 8.dp, shared = true)
     }
 }
 
@@ -785,11 +795,15 @@ private fun CategoryTabs(selected: LibraryCategory, onSelect: (LibraryCategory) 
                 unselectedContentColor = HydraColors.Secondary,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = if (scrollable) 16.dp else 4.dp),
+                    modifier = Modifier.padding(horizontal = if (scrollable) 16.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(category.icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                    if (category == LibraryCategory.Classics) {
+                        ClassicsIcon(Modifier.size(16.dp))
+                    } else {
+                        Icon(category.icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
                     Text(
                         stringResource(category.labelRes()),
                         style = MaterialTheme.typography.bodySmall,
@@ -827,16 +841,34 @@ private val LibraryCategory.icon: ImageVector
     get() = when (this) {
         LibraryCategory.All -> HydraIcons.Layers
         LibraryCategory.Pc -> HydraIcons.Monitor
-        LibraryCategory.SteamLibrary -> HydraIcons.SteamLibrary
-        LibraryCategory.EpicLibrary -> HydraIcons.EpicLibrary
         LibraryCategory.Classics -> HydraIcons.Gamepad
     }
+
+@Composable
+private fun ClassicsIcon(modifier: Modifier = Modifier) {
+    Icon(
+        HydraIcons.Gamepad,
+        contentDescription = null,
+        modifier = modifier
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .drawWithContent {
+                drawContent()
+                drawRect(ClassicsIconGradient, blendMode = BlendMode.SrcAtop)
+            },
+    )
+}
+
+private val ClassicsIconGradient = Brush.linearGradient(
+    0f to Color(0xFFF8C802),
+    0.25f to Color(0xFFFC5812),
+    0.5f to Color(0xFFFB0026),
+    0.75f to Color(0xFFC80078),
+    1f to Color(0xFF7300A4),
+)
 
 private fun LibraryCategory.labelRes(): Int = when (this) {
     LibraryCategory.All -> R.string.library_category_all
     LibraryCategory.Pc -> R.string.library_category_pc
-    LibraryCategory.SteamLibrary -> R.string.library_category_steam
-    LibraryCategory.EpicLibrary -> R.string.library_category_epic
     LibraryCategory.Classics -> R.string.library_category_classics
 }
 

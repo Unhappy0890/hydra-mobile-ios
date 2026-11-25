@@ -11,16 +11,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -48,6 +52,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -59,32 +64,26 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
-import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
-import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
+import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.Overline
+import gg.hydralauncher.mobile.core.designsystem.component.StatusBadge
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ArtworkKind
 import gg.hydralauncher.mobile.core.model.ArtworkOption
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.libraryPlaytime
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * The desktop's game Properties, with the tabs that work away from the PC: Customization and
- * Danger Zone. General, Locations, cloud saves, compatibility and downloads stay on desktop.
- */
-enum class PropertiesTab { Customization, DangerZone }
-
 @Composable
 internal fun GamePropertiesPage(
     game: LibraryGame,
-    initialTab: PropertiesTab,
     onBack: () -> Unit,
     onRemove: () -> Unit,
     onResetAchievements: () -> Unit,
@@ -93,7 +92,6 @@ internal fun GamePropertiesPage(
     modifier: Modifier = Modifier,
     viewModel: GamePropertiesViewModel = hiltViewModel(key = "properties:${game.game.id}"),
 ) {
-    var tab by rememberSaveable { mutableStateOf(initialTab) }
     val snackbar = LocalSnackbarHostState.current
     val resources = LocalResources.current
     BackHandler(onBack = onBack)
@@ -120,14 +118,7 @@ internal fun GamePropertiesPage(
                 Text(game.game.title, style = MaterialTheme.typography.labelMedium, color = HydraColors.Secondary, maxLines = 1)
             }
         }
-        HydraTabRow(
-            tabs = listOf(
-                HydraTab(stringResource(R.string.library_tab_customization)),
-                HydraTab(stringResource(R.string.library_tab_danger_zone)),
-            ),
-            selectedIndex = tab.ordinal,
-            onSelect = { tab = PropertiesTab.entries[it] },
-        )
+        HydraDivider(color = HydraColors.Border)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(
                 modifier = Modifier
@@ -137,18 +128,29 @@ internal fun GamePropertiesPage(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                when (tab) {
-                    PropertiesTab.Customization -> CustomizationTab(game, viewModel)
-                    PropertiesTab.DangerZone -> DangerZoneTab(onRemove, onResetAchievements, onUpdatePlaytime, onResetPlaytime)
-                }
+                PropertiesSectionTitle(stringResource(R.string.library_artwork))
+                ArtworkSection(game, viewModel)
+                Spacer(Modifier.height(4.dp))
+                DangerZoneSection(game, onRemove, onResetAchievements, onUpdatePlaytime, onResetPlaytime)
             }
         }
     }
 }
 
 @Composable
-private fun CustomizationTab(game: LibraryGame, viewModel: GamePropertiesViewModel) {
+private fun PropertiesSectionTitle(title: String, description: String? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        if (description != null) {
+            Text(description, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+        }
+    }
+}
+
+@Composable
+private fun ArtworkSection(game: LibraryGame, viewModel: GamePropertiesViewModel) {
     var kind by rememberSaveable { mutableStateOf(ArtworkKind.Cover) }
+    var showAll by rememberSaveable(kind) { mutableStateOf(false) }
     val options by viewModel.options.collectAsStateWithLifecycle()
     val canSave by viewModel.canSaveArtwork.collectAsStateWithLifecycle()
     val busy by viewModel.isBusy.collectAsStateWithLifecycle()
@@ -184,38 +186,38 @@ private fun CustomizationTab(game: LibraryGame, viewModel: GamePropertiesViewMod
 
     val custom = game.customArtwork[kind]
     val current = custom ?: game.defaultArtwork[kind]
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(HydraColors.SurfaceLow, RoundedCornerShape(8.dp))
-            .border(1.dp, HydraColors.Border, RoundedCornerShape(8.dp))
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
+    val shape = RoundedCornerShape(8.dp)
+    val card = Modifier
+        .fillMaxWidth()
+        .background(HydraColors.SurfaceLow, shape)
+        .border(1.dp, HydraColors.Border, shape)
+        .padding(14.dp)
+    val preview: @Composable (Modifier) -> Unit = { slot ->
+        Box(slot, contentAlignment = Alignment.Center) {
             ArtworkPreview(kind, current)
             if (busy) CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
         }
-        Text(stringResource(kind.resolutionRes()), style = MaterialTheme.typography.labelMedium, color = HydraColors.Secondary)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HydraButton(
-                text = stringResource(R.string.library_artwork_browse),
-                onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
-                style = HydraButtonStyle.Outline,
-                leadingIcon = HydraIcons.Image,
-                enabled = canSave && !busy,
-                height = 44.dp,
-                modifier = Modifier.weight(1f),
-            )
-            HydraButton(
-                text = stringResource(R.string.library_artwork_use_default),
-                onClick = { viewModel.reset(gameId, kind) },
-                style = HydraButtonStyle.Outline,
-                enabled = canSave && !busy && custom != null,
-                height = 44.dp,
-                modifier = Modifier.weight(1f),
-            )
+    }
+    val details: @Composable (Modifier, Boolean) -> Unit = { slot, pushButtonsDown ->
+        ArtworkDetails(
+            kind = kind,
+            custom = custom != null,
+            canBrowse = canSave && !busy,
+            onBrowse = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+            onUseDefault = { viewModel.reset(gameId, kind) },
+            pushButtonsDown = pushButtonsDown,
+            modifier = slot,
+        )
+    }
+    if (kind == ArtworkKind.Hero) {
+        Column(card, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            preview(Modifier.fillMaxWidth())
+            details(Modifier.fillMaxWidth(), false)
+        }
+    } else {
+        Row(card.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            preview(Modifier.width(PreviewWidth).height(PreviewHeight))
+            details(Modifier.weight(1f).fillMaxHeight(), true)
         }
     }
     if (!canSave) {
@@ -232,21 +234,38 @@ private fun CustomizationTab(game: LibraryGame, viewModel: GamePropertiesViewMod
         }
     }
 
+    val state = options[kind]
+    val loaded = (state as? ArtworkOptionsState.Loaded)?.options.orEmpty()
+    val columns = kind.gridColumns
     Row(verticalAlignment = Alignment.CenterVertically) {
         Overline(stringResource(R.string.library_steamgriddb), Modifier.weight(1f))
-        HydraTextButton(
-            text = stringResource(R.string.library_steamgriddb_refresh),
+        HydraIconButton(
+            icon = HydraIcons.Sync,
+            contentDescription = stringResource(R.string.library_steamgriddb_refresh),
             onClick = { viewModel.load(gameId, kind, refresh = true) },
-            leadingIcon = HydraIcons.Sync,
+            style = HydraIconButtonStyle.Plain,
+            size = 40.dp,
+            iconSize = 18.dp,
         )
+        if (loaded.size > columns) {
+            HydraTextButton(
+                text = stringResource(if (showAll) R.string.library_steamgriddb_show_less else R.string.library_steamgriddb_see_all),
+                onClick = { showAll = !showAll },
+                trailingIcon = if (showAll) HydraIcons.ChevronUp else HydraIcons.ChevronRight,
+            )
+        }
     }
-    when (val state = options[kind]) {
+    when (state) {
         is ArtworkOptionsState.Loaded -> if (state.options.isEmpty()) {
             Text(stringResource(R.string.library_steamgriddb_no_results), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
         } else {
-            ArtworkGrid(kind, state.options, selectedUrl = custom, enabled = canSave && !busy) { option ->
-                viewModel.select(gameId, kind, option)
-            }
+            ArtworkGrid(
+                kind = kind,
+                options = state.options,
+                visible = if (showAll) state.options.size else columns,
+                selectedUrl = custom,
+                enabled = canSave && !busy,
+            ) { option -> viewModel.select(gameId, kind, option) }
         }
         ArtworkOptionsState.Failed -> Text(
             stringResource(R.string.library_steamgriddb_failed),
@@ -260,13 +279,64 @@ private fun CustomizationTab(game: LibraryGame, viewModel: GamePropertiesViewMod
 }
 
 @Composable
+private fun ArtworkDetails(
+    kind: ArtworkKind,
+    custom: Boolean,
+    canBrowse: Boolean,
+    onBrowse: () -> Unit,
+    onUseDefault: () -> Unit,
+    pushButtonsDown: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(kind.labelRes()), style = MaterialTheme.typography.titleSmall)
+            if (custom) {
+                StatusBadge(stringResource(R.string.library_artwork_custom), tone = HydraColors.BrandTeal)
+            } else {
+                StatusBadge(stringResource(R.string.library_artwork_default), tone = HydraColors.Secondary)
+            }
+        }
+        Text(
+            stringResource(kind.resolutionRes()),
+            style = MaterialTheme.typography.labelSmall,
+            color = HydraColors.Secondary,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Spacer(if (pushButtonsDown) Modifier.weight(1f).heightIn(min = 12.dp) else Modifier.height(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HydraButton(
+                text = stringResource(R.string.library_artwork_browse),
+                onClick = onBrowse,
+                style = HydraButtonStyle.Outline,
+                leadingIcon = HydraIcons.Image,
+                enabled = canBrowse,
+                height = 44.dp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            HydraButton(
+                text = stringResource(R.string.library_artwork_use_default),
+                onClick = onUseDefault,
+                style = HydraButtonStyle.Outline,
+                enabled = canBrowse && custom,
+                height = 44.dp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+private val PreviewWidth = 98.dp
+private val PreviewHeight = 147.dp
+
+@Composable
 private fun ArtworkPreview(kind: ArtworkKind, url: String?) {
-    val shape = RoundedCornerShape(if (kind == ArtworkKind.Icon) 16.dp else 6.dp)
+    val shape = RoundedCornerShape(if (kind == ArtworkKind.Icon) 16.dp else 4.dp)
     val sized = when (kind) {
-        ArtworkKind.Cover -> Modifier.height(180.dp).aspectRatio(2f / 3f)
+        ArtworkKind.Cover -> Modifier.fillMaxSize()
         ArtworkKind.Hero -> Modifier.fillMaxWidth().aspectRatio(1920f / 620f)
-        ArtworkKind.Logo -> Modifier.height(135.dp).aspectRatio(16f / 9f)
-        ArtworkKind.Icon -> Modifier.size(96.dp)
+        ArtworkKind.Logo -> Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+        ArtworkKind.Icon -> Modifier.size(72.dp)
     }
     NetworkImage(
         url = url,
@@ -277,19 +347,23 @@ private fun ArtworkPreview(kind: ArtworkKind, url: String?) {
     )
 }
 
-@Composable
-private fun ArtworkGrid(
-    kind: ArtworkKind,
-    options: List<ArtworkOption>,
-    selectedUrl: String?,
-    enabled: Boolean,
-    onSelect: (ArtworkOption) -> Unit,
-) {
-    val columns = when (kind) {
+private val ArtworkKind.gridColumns: Int
+    get() = when (this) {
         ArtworkKind.Cover -> 3
         ArtworkKind.Hero, ArtworkKind.Logo -> 2
         ArtworkKind.Icon -> 4
     }
+
+@Composable
+private fun ArtworkGrid(
+    kind: ArtworkKind,
+    options: List<ArtworkOption>,
+    visible: Int,
+    selectedUrl: String?,
+    enabled: Boolean,
+    onSelect: (ArtworkOption) -> Unit,
+) {
+    val columns = kind.gridColumns
     val ratio = when (kind) {
         ArtworkKind.Cover -> 2f / 3f
         ArtworkKind.Hero -> 1920f / 620f
@@ -297,7 +371,7 @@ private fun ArtworkGrid(
         ArtworkKind.Icon -> 1f
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        options.chunked(columns).forEach { row ->
+        options.take(visible).chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEachIndexed { index, option ->
                     val selected = option.url == selectedUrl
@@ -339,39 +413,76 @@ private fun ArtworkGrid(
 }
 
 @Composable
-private fun DangerZoneTab(
+private fun DangerZoneSection(
+    game: LibraryGame,
     onRemove: () -> Unit,
     onResetAchievements: () -> Unit,
     onUpdatePlaytime: () -> Unit,
     onResetPlaytime: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(R.string.library_tab_danger_zone), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.library_danger_zone_description), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
-    }
-    // The desktop's order, minus "Remove files", which lives on the PC.
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        DangerButton(R.string.library_action_remove, HydraIcons.Trash, onRemove)
-        DangerButton(R.string.library_reset_achievements, HydraIcons.Trophy, onResetAchievements)
-        DangerButton(R.string.library_update_game_playtime, HydraIcons.Clock, onUpdatePlaytime, destructive = false)
-        DangerButton(R.string.library_reset_playtime, HydraIcons.History, onResetPlaytime)
+    PropertiesSectionTitle(
+        title = stringResource(R.string.library_tab_danger_zone),
+        description = stringResource(R.string.library_danger_zone_description),
+    )
+    Column {
+        DangerRow(
+            label = stringResource(R.string.library_danger_playtime),
+            description = stringResource(R.string.library_danger_playtime_description, libraryPlaytime(game.playtimeMinutes, short = false)),
+            action = stringResource(R.string.library_danger_change),
+            onClick = onUpdatePlaytime,
+            tone = HydraColors.Warning,
+            first = true,
+        )
+        DangerRow(
+            label = stringResource(R.string.library_reset_playtime),
+            description = stringResource(R.string.library_danger_reset_playtime_description),
+            action = stringResource(R.string.library_danger_reset),
+            onClick = onResetPlaytime,
+        )
+        DangerRow(
+            label = stringResource(R.string.library_danger_achievements),
+            description = stringResource(R.string.library_danger_achievements_description),
+            action = stringResource(R.string.library_danger_reset),
+            onClick = onResetAchievements,
+        )
+        DangerRow(
+            label = stringResource(R.string.library_danger_library),
+            description = stringResource(R.string.library_danger_library_description),
+            action = stringResource(R.string.library_danger_remove),
+            onClick = onRemove,
+        )
     }
 }
 
 @Composable
-private fun DangerButton(
-    @StringRes label: Int,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun DangerRow(
+    label: String,
+    description: String,
+    action: String,
     onClick: () -> Unit,
-    destructive: Boolean = true,
+    tone: Color = HydraColors.ErrorText,
+    first: Boolean = false,
 ) {
-    HydraButton(
-        text = stringResource(label),
-        onClick = onClick,
-        style = if (destructive) HydraButtonStyle.Danger else HydraButtonStyle.Outline,
-        leadingIcon = icon,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    if (!first) HydraDivider(color = HydraColors.Divider)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.titleSmall)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+        }
+        HydraButton(
+            text = action,
+            onClick = onClick,
+            style = HydraButtonStyle.Outline,
+            height = 36.dp,
+            containerColor = if (tone == HydraColors.Warning) tone.copy(alpha = 0.1f) else null,
+            borderColor = if (tone == HydraColors.Warning) tone.copy(alpha = 0.3f) else null,
+            contentColor = tone,
+        )
+    }
 }
 
 @StringRes

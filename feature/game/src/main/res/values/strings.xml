@@ -47,6 +47,7 @@
     <string name="game_achievement_rarity">%1$s of players</string>
     <string name="game_achievement_rare">Rare</string>
     <string name="game_achievement_locked">Locked</string>
+    <string name="game_achievement_unlocked">Unlocked</string>
     <string name="game_see_all_achievements">See all achievements</string>
 
     <string name="game_reviews">Reviews</string>
@@ -163,8 +164,6 @@
     <string name="achievements_hidden_message">Contains spoilers · tap to reveal</string>
     <string name="achievements_unlocked_on">Unlocked %1$s</string>
 
-    <string name="reviews_average_caption">Average score from Hydra players</string>
-    <string name="reviews_write">Write a review</string>
     <string name="reviews_sort_score">Score</string>
     <string name="reviews_sort_flip">%1$s. Tap again for %2$s</string>
     <string name="reviews_page_failed">Couldn\'t load more reviews</string>
@@ -175,6 +174,7 @@
     <string name="thread_not_found_message">It may have been deleted.</string>
     <string name="thread_replies">Replies</string>
     <string name="thread_no_replies">No replies yet</string>
+    <string name="thread_no_replies_message">Be the first to answer %1$s.</string>
     <string name="thread_load_more">Load more replies</string>
     <string name="thread_replies_failed">Couldn\'t load replies</string>
     <string name="thread_reply">Reply</string>
@@ -218,9 +218,9 @@
     <string name="game_protondb_link">View on ProtonDB</string>
     <string name="game_protondb_tier">Tier</string>
     <string name="game_protondb_score">Score</string>
-    <plurals name="game_protondb_reports">
-        <item quantity="one">Based on %1$d report</item>
-        <item quantity="other">Based on %1$d reports</item>
+    <plurals name="game_protondb_reports_short">
+        <item quantity="one">%1$d report</item>
+        <item quantity="other">%1$d reports</item>
     </plurals>
     <string name="game_protondb_borked">Borked</string>
     <string name="game_protondb_bronze">Bronze</string>
@@ -274,7 +274,7 @@
     <string name="game_not_played_yet">You haven\'t played this yet</string>
     <string name="game_played_for">Played for %1$s</string>
     <string name="game_last_played">last played %1$s</string>
-    <string name="game_playtime_manual">(set manually)</string>
+    <string name="game_playtime_manual">Set manually</string>
     <string name="game_ranking_title">Ranking</string>
     <string name="game_cloud_title">Cloud saves</string>
     <string name="game_pc_versions">PC versions</string>

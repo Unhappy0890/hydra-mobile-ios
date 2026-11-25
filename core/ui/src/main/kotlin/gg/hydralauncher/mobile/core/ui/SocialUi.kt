@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
+import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
@@ -107,32 +108,90 @@ fun ReviewCard(
         onClickLabel = stringResource(R.string.core_ui_review_open),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-                modifier = Modifier.weight(1f).clickable(role = Role.Button, onClick = onHeaderClick),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                when (header) {
-                    ReviewHeader.Author -> UserAvatar(review.author, size = 40.dp, shared = true)
-                    ReviewHeader.Game -> GameCover(review.game.coverUrl, width = 32.dp, cornerRadius = 4.dp)
-                }
-                Column(Modifier.weight(1f)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onHeaderClick),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when (header) {
+                ReviewHeader.Author -> UserAvatar(review.author, size = 40.dp, shared = true)
+                ReviewHeader.Game -> GameCover(review.game.coverUrl, width = 32.dp, cornerRadius = 4.dp)
+            }
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = if (header == ReviewHeader.Author) review.author.displayName else review.game.title,
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Icon(HydraIcons.StarFilled, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(12.dp))
-                            Text("${review.score}/5", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
-                        }
-                        if (review.playtimeMinutes > 0) MetaItem(HydraIcons.Clock, formatPlaytime(review.playtimeMinutes))
-                        Text(formatRelativeTime(review.createdAt), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal), color = HydraColors.Secondary)
+                    Text(
+                        formatReviewDate(review.createdAt),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+                        color = HydraColors.Secondary,
+                        maxLines = 1,
+                    )
+                }
+                Row(
+                    modifier = Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ReviewScoreTag(review.score)
+                    if (review.playtimeMinutes > 0) {
+                        MetaItem(HydraIcons.Clock, stringResource(R.string.core_ui_review_played_for, formatPlaytime(review.playtimeMinutes)))
                     }
                 }
+            }
+        }
+        review.recompilationName?.let { name ->
+            Box(Modifier.padding(top = 8.dp)) { MetaItem(HydraIcons.Monitor, stringResource(R.string.core_ui_review_played_with, name)) }
+        }
+        TranslatableBody(
+            key = review.id,
+            content = review.content,
+            originalContent = review.originalContent,
+            originalLanguage = review.originalLanguage,
+            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = MaterialTheme.typography.bodyLarge.lineHeight),
+            collapsedMaxLines = 3,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        HydraDivider(Modifier.padding(top = 12.dp), color = HydraColors.Divider)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (onVote != null) 8.dp else 16.dp),
+        ) {
+            ReviewCount(
+                HydraIcons.ThumbsUp,
+                review.upvotes.toString(),
+                pluralStringResource(R.plurals.core_ui_upvotes, review.upvotes, review.upvotes),
+                highlighted = review.myVote == Vote.Up,
+                onClick = onVote?.let { vote -> { vote(Vote.Up) } },
+            )
+            ReviewCount(
+                HydraIcons.ThumbsDown,
+                review.downvotes.toString(),
+                pluralStringResource(R.plurals.core_ui_downvotes, review.downvotes, review.downvotes),
+                highlighted = review.myVote == Vote.Down,
+                onClick = onVote?.let { vote -> { vote(Vote.Down) } },
+            )
+            Spacer(Modifier.weight(1f))
+            if (review.isBlocked) {
+                HydraTextButton(stringResource(R.string.core_ui_hide), { blockedShown = false })
+            }
+            if (header == ReviewHeader.Author && onClick != null) {
+                HydraTextButton(
+                    text = if (review.replyCount > 0) {
+                        pluralStringResource(R.plurals.core_ui_replies, review.replyCount, review.replyCount)
+                    } else {
+                        stringResource(R.string.core_ui_review_reply)
+                    },
+                    onClick = onClick,
+                    color = HydraColors.Muted,
+                    leadingIcon = HydraIcons.Message,
+                )
             }
             if (onDelete != null) {
                 var menuOpen by remember { mutableStateOf(false) }
@@ -142,7 +201,7 @@ fun ReviewCard(
                         stringResource(R.string.core_ui_review_options),
                         { menuOpen = true },
                         style = HydraIconButtonStyle.Plain,
-                        size = 36.dp,
+                        size = 40.dp,
                         iconSize = 18.dp,
                     )
                     DropdownMenu(
@@ -163,49 +222,27 @@ fun ReviewCard(
                 }
             }
         }
-        review.recompilationName?.let { name ->
-            Box(Modifier.padding(top = 8.dp)) { MetaItem(HydraIcons.Monitor, stringResource(R.string.core_ui_review_played_with, name)) }
-        }
-        TranslatableBody(
-            key = review.id,
-            content = review.content,
-            originalContent = review.originalContent,
-            originalLanguage = review.originalLanguage,
-            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = MaterialTheme.typography.bodyLarge.lineHeight),
-            collapsedMaxLines = 3,
-            modifier = Modifier.padding(top = 10.dp),
-        )
-        // Counts only; voting and replying happen in the review's thread.
-        Row(
-            modifier = Modifier.padding(top = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (onVote != null) 8.dp else 16.dp),
-        ) {
-            ReviewCount(
-                HydraIcons.ThumbsUp,
-                review.upvotes.toString(),
-                pluralStringResource(R.plurals.core_ui_upvotes, review.upvotes, review.upvotes),
-                highlighted = review.myVote == Vote.Up,
-                onClick = onVote?.let { vote -> { vote(Vote.Up) } },
-            )
-            ReviewCount(
-                HydraIcons.ThumbsDown,
-                review.downvotes.toString(),
-                pluralStringResource(R.plurals.core_ui_downvotes, review.downvotes, review.downvotes),
-                highlighted = review.myVote == Vote.Down,
-                onClick = onVote?.let { vote -> { vote(Vote.Down) } },
-            )
-            if (header == ReviewHeader.Author && review.replyCount > 0) {
-                val replies = pluralStringResource(R.plurals.core_ui_replies, review.replyCount, review.replyCount)
-                ReviewCount(HydraIcons.Message, replies, replies)
-            }
-            if (review.isBlocked) {
-                Spacer(Modifier.weight(1f))
-                HydraTextButton(stringResource(R.string.core_ui_hide), { blockedShown = false })
-            }
-        }
     }
 }
+
+@Composable
+fun ReviewScoreTag(score: Int, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(4.dp)
+    Row(
+        modifier = modifier
+            .height(20.dp)
+            .border(1.dp, HydraColors.BorderStrong, shape)
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Icon(HydraIcons.StarFilled, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(11.dp))
+        Text("$score/5", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = HydraColors.Muted)
+    }
+}
+
+fun formatReviewDate(epochMillis: Long): String =
+    java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(epochMillis))
 
 @Composable
 fun BlockedNotice(text: String, onShow: () -> Unit, modifier: Modifier = Modifier) {

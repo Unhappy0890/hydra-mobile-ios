@@ -111,7 +111,7 @@ internal fun GameLeaderboardScreen(
                         item(key = "title") {
                             Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp)) {
                                 val players = if (state.filters.scope == LeaderboardScope.Global) board.total else board.entries.size
-                                MetricBoardTitle(metric, players)
+                                MetricBoardTitle(metric, players.takeIf { board.entries.isNotEmpty() }, gameTitle = state.title)
                             }
                         }
                         boardItems(

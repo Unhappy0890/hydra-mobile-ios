@@ -23,14 +23,18 @@ import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.feature.friends.navigation.ConversationRoute
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -41,7 +45,7 @@ internal enum class ReactionHint { Failed, RateLimited }
 internal class ConversationViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val chat: ChatRepository,
-    friends: FriendsRepository,
+    private val friends: FriendsRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<ConversationRoute>()
@@ -49,6 +53,26 @@ internal class ConversationViewModel @Inject constructor(
     val friend = UserSummary(route.friendId, route.displayName, route.avatarUrl, route.isCloudSubscriber)
 
     val thread: StateFlow<ChatThread> = chat.thread(friend.id)
+
+    private val friendActionChannel = Channel<Boolean>(Channel.BUFFERED)
+    val friendActionResults: Flow<Boolean> = friendActionChannel.receiveAsFlow()
+
+    fun undoFriendship() = friendAction { friends.undoFriendship(friend.id) }
+
+    fun blockFriend() = friendAction { friends.blockUser(friend.id) }
+
+    private fun friendAction(block: suspend () -> Boolean) {
+        viewModelScope.launch {
+            val done = try {
+                block()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                false
+            }
+            friendActionChannel.send(done)
+        }
+    }
 
     /** The friend as the friends list has them now: presence, game. Null once you're not friends. */
     val friendState: StateFlow<Friend?> = friends.friends

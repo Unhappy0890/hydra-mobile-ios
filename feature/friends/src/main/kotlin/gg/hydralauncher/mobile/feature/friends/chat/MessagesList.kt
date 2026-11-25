@@ -25,8 +25,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,19 +53,29 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.ChatRepository
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.OfficialChatRepository
+import gg.hydralauncher.mobile.core.designsystem.component.CountBadge
+import gg.hydralauncher.mobile.core.designsystem.component.CountBadgeMax
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
+import gg.hydralauncher.mobile.core.designsystem.component.ExpandableSectionHeader
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
+import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ChatConversation
 import gg.hydralauncher.mobile.core.model.ConversationPaging
+import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.UserAvatar
+import gg.hydralauncher.mobile.feature.friends.FriendName
+import gg.hydralauncher.mobile.feature.friends.FriendStatus
 import gg.hydralauncher.mobile.feature.friends.R
+import gg.hydralauncher.mobile.feature.friends.SectionCount
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -122,13 +135,25 @@ internal fun MessagesList(
     official: OfficialConversation? = null,
     onOfficialClick: () -> Unit = {},
     query: String = "",
+    friends: List<Friend> = emptyList(),
+    onStartConversation: (UserSummary) -> Unit = {},
     showSearch: Boolean = false,
     focusSearch: Boolean = false,
     onSearchFocused: () -> Unit = {},
     onQueryChange: (String) -> Unit = {},
 ) {
     if (conversations == null) return
+    var chatsExpanded by rememberSaveable { mutableStateOf(true) }
+    var startExpanded by rememberSaveable { mutableStateOf(true) }
     val needle = query.trim()
+    val startable = remember(friends, conversations, needle) {
+        if (needle.isNotEmpty()) {
+            emptyList()
+        } else {
+            val chatting = conversations.mapTo(HashSet()) { it.conversation.friend.id }
+            friends.filterNot { it.user.id in chatting }.take((START_SUGGESTIONS - conversations.size).coerceAtLeast(0))
+        }
+    }
     val shown = if (needle.isEmpty()) conversations else conversations.filter { it.conversation.friend.displayName.contains(needle, ignoreCase = true) }
     val officialName = stringResource(R.string.chat_official_name)
     val shownOfficial = official?.takeIf { needle.isEmpty() || officialName.contains(needle, ignoreCase = true) }
@@ -142,7 +167,7 @@ internal fun MessagesList(
             if (autoLoad && rowCount > 0 && last >= shownCount - 5) rowCount else -1
         }.collect { nearEnd -> if (nearEnd >= 0) onLoadMore() }
     }
-    if (conversations.isEmpty() && official == null) {
+    if (conversations.isEmpty() && official == null && !(paging.firstPageLoaded && (startable.isNotEmpty() || showSearch))) {
         when {
             paging.firstPageLoaded -> Box(Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.TopCenter) {
                 EmptyState(
@@ -202,7 +227,7 @@ internal fun MessagesList(
         }
         if (shown.isEmpty() && shownOfficial == null && stillSearching && !paging.loadingOlder) {
             item(key = "older") { OlderLoading() }
-        } else if (shown.isEmpty() && shownOfficial == null && !stillSearching) {
+        } else if (shown.isEmpty() && shownOfficial == null && !stillSearching && needle.isNotEmpty()) {
             item(key = "no-matches") {
                 EmptyState(
                     icon = HydraIcons.Search,
@@ -211,13 +236,40 @@ internal fun MessagesList(
                 )
             }
         }
-        items(shown, key = { it.conversation.friend.id }) { item ->
-            ConversationRow(item, onClick = { onConversationClick(item.conversation.friend) })
+        if (shown.isNotEmpty()) {
+            item(key = "chats-header") {
+                ExpandableSectionHeader(
+                    title = stringResource(R.string.messages_section_chats),
+                    expanded = chatsExpanded,
+                    onToggle = { chatsExpanded = !chatsExpanded },
+                    badge = { SectionCount(shown.size) },
+                )
+            }
+        }
+        if (chatsExpanded) {
+            items(shown, key = { it.conversation.friend.id }) { item ->
+                ConversationRow(item, onClick = { onConversationClick(item.conversation.friend) })
+            }
         }
         if (paging.loadingOlder) {
             item(key = "older") { OlderLoading() }
         } else if (paging.olderFailed) {
             item(key = "older") { OlderFailed(onRetry = onLoadMore) }
+        }
+        if (startable.isNotEmpty()) {
+            item(key = "start-header") {
+                HydraDivider()
+                ExpandableSectionHeader(
+                    title = stringResource(R.string.messages_section_start),
+                    expanded = startExpanded,
+                    onToggle = { startExpanded = !startExpanded },
+                )
+            }
+            if (startExpanded) {
+                items(startable, key = { "start-${it.user.id}" }) { friend ->
+                    StartConversationRow(friend, onClick = { onStartConversation(friend.user) })
+                }
+            }
         }
         item(key = "bottom") { Box(Modifier.height(16.dp)) }
     }
@@ -332,7 +384,7 @@ private fun ConversationRow(item: ConversationItem, onClick: () -> Unit) {
                 name,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (unread > 0) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (offline && unread == 0) HydraColors.Secondary else HydraColors.Muted,
+                color = HydraColors.Muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -365,22 +417,43 @@ private fun ConversationRow(item: ConversationItem, onClick: () -> Unit) {
                 color = if (unread > 0) HydraColors.Muted else HydraColors.Placeholder,
             )
             Box(Modifier.heightIn(min = 20.dp), contentAlignment = Alignment.Center) {
-                if (unread > 0) {
-                    Text(
-                        if (unread > 99) "99+" else unread.toString(),
-                        fontSize = 11.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = HydraColors.Background,
-                        modifier = Modifier
-                            .background(HydraColors.Muted, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 6.dp),
-                    )
-                }
+                if (unread > 0) CountBadge(count = unread.coerceAtMost(CountBadgeMax))
             }
         }
     }
 }
+
+@Composable
+private fun StartConversationRow(friend: Friend, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .heightIn(min = 72.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 8.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        UserAvatar(user = friend.user, size = 40.dp, presence = friend.presence)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            FriendName(friend.user.displayName)
+            FriendStatus(friend)
+        }
+        HydraIconButton(
+            icon = HydraIcons.Message,
+            contentDescription = stringResource(R.string.friends_message_cd, friend.user.displayName),
+            onClick = onClick,
+            style = HydraIconButtonStyle.Plain,
+            size = 48.dp,
+            iconSize = 20.dp,
+            tint = HydraColors.Secondary,
+        )
+    }
+}
+
+private const val START_SUGGESTIONS = 8
 
 /** Today: the time. Yesterday, this week's day names, then dates. */
 @Composable

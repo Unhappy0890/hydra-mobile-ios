@@ -9,7 +9,6 @@
     <string name="settings_cloud_pitch">Cloud saves, profile art and more</string>
     <string name="settings_section_account">Account</string>
     <string name="settings_section_privacy">Privacy</string>
-    <string name="settings_username">Username</string>
     <string name="settings_update_email">Update email</string>
     <string name="settings_update_password">Update password</string>
     <string name="settings_no_email">You have not set an email yet</string>
@@ -62,4 +61,5 @@
     <string name="settings_hide_classics_bookmark_subtitle">The striped ribbon in the corner of classics game pages</string>
     <string name="settings_classics_hero_layout">Show classics pages with Logo + Hero</string>
     <string name="settings_classics_hero_layout_subtitle">Use the regular game page artwork instead of the cover layout</string>
+    <string name="settings_username_handle">@%1$s</string>
 </resources>

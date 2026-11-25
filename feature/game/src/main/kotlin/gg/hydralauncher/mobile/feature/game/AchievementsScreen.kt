@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,6 +61,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,6 +78,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
+import gg.hydralauncher.mobile.core.designsystem.component.StatusBadge
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.StatItem
 import gg.hydralauncher.mobile.core.designsystem.component.StatsCard
@@ -579,6 +584,7 @@ private fun sortLabel(sort: AchievementSort): String = stringResource(
  * One row of a section card. [covered] hides a spoiler achievement behind a blurred icon until
  * tapped; [owned] greys out and badges the ones still locked.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AchievementItem(
     achievement: Achievement,
@@ -608,12 +614,33 @@ private fun AchievementItem(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AchievementIcon(achievement, covered = covered, locked = locked)
+            AchievementIcon(achievement, covered = covered, locked = locked, unlocked = owned && achievement.isUnlocked)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
-                    if (covered) stringResource(R.string.achievements_hidden_title) else achievement.name,
-                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
-                )
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (covered) stringResource(R.string.achievements_hidden_title) else achievement.name,
+                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                        modifier = Modifier.weight(1f),
+                    )
+                    achievement.points?.let { points ->
+                        Text(
+                            buildAnnotatedString {
+                                withStyle(
+                                    SpanStyle(
+                                        fontWeight = if (achievement.isUnlocked) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = if (achievement.isUnlocked) HydraColors.Muted else HydraColors.Body,
+                                    ),
+                                ) { append(numbers.format(points)) }
+                                append(" ")
+                                withStyle(SpanStyle(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = HydraColors.Secondary)) {
+                                    append(stringResource(R.string.achievements_points_unit))
+                                }
+                            },
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                            maxLines = 1,
+                        )
+                    }
+                }
                 val description = if (covered) stringResource(R.string.achievements_hidden_message) else achievement.description
                 if (!description.isNullOrBlank()) {
                     Text(
@@ -624,28 +651,40 @@ private fun AchievementItem(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                achievement.unlockedAt?.let { unlockedAt ->
-                    Text(
-                        stringResource(R.string.achievements_unlocked_on, formatDate(unlockedAt)),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Normal,
-                        color = HydraColors.Secondary,
+                val unlockedAt = achievement.unlockedAt
+                val percent = achievement.rarityPercent?.takeIf { !covered }
+                if (unlockedAt != null || percent != null) {
+                    FlowRow(
                         modifier = Modifier.padding(top = 3.dp),
-                    )
-                }
-                achievement.rarityPercent?.takeIf { !covered }?.let { percent ->
-                    Row(
-                        modifier = Modifier.padding(top = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(HydraIcons.Players, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(12.dp))
-                        Text(
-                            stringResource(R.string.game_achievement_rarity, formatPercent(percent)),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Normal,
-                            color = HydraColors.Secondary,
-                        )
+                        if (unlockedAt != null) {
+                            Text(
+                                stringResource(R.string.achievements_unlocked_on, formatDate(unlockedAt)),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Normal,
+                                color = HydraColors.Secondary,
+                            )
+                        }
+                        if (unlockedAt != null && percent != null) {
+                            Text("·", style = MaterialTheme.typography.labelMedium, color = HydraColors.Secondary)
+                        }
+                        if (percent != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(HydraIcons.Players, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(12.dp))
+                                Text(
+                                    stringResource(R.string.game_achievement_rarity, formatPercent(percent)),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Normal,
+                                    color = HydraColors.Secondary,
+                                )
+                            }
+                            if (achievement.isRare) {
+                                StatusBadge(text = stringResource(R.string.game_achievement_rare), tone = HydraColors.Warning)
+                            }
+                        }
                     }
                 }
             }
@@ -660,28 +699,12 @@ private fun AchievementItem(
                         .clickable(role = Role.Button, onClickLabel = stringResource(R.string.achievements_view_souvenir)) { onSouvenir(url) },
                 )
             }
-            achievement.points?.let { points ->
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        numbers.format(points),
-                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
-                        fontWeight = if (achievement.isUnlocked) FontWeight.Bold else FontWeight.SemiBold,
-                        color = if (achievement.isUnlocked) HydraColors.Muted else HydraColors.Body,
-                    )
-                    Text(
-                        stringResource(R.string.achievements_points_unit),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Normal,
-                        color = HydraColors.Secondary,
-                    )
-                }
-            }
         }
     }
 }
 
 @Composable
-private fun AchievementIcon(achievement: Achievement, covered: Boolean, locked: Boolean) {
+private fun AchievementIcon(achievement: Achievement, covered: Boolean, locked: Boolean, unlocked: Boolean = false) {
     val greyscale = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
     Box(Modifier.size(IconSize)) {
         Box(
@@ -726,7 +749,7 @@ private fun AchievementIcon(achievement: Achievement, covered: Boolean, locked: 
                 )
             }
         }
-        if (locked && !covered) {
+        if ((locked || unlocked) && !covered) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -737,9 +760,9 @@ private fun AchievementIcon(achievement: Achievement, covered: Boolean, locked: 
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    HydraIcons.Lock,
-                    contentDescription = stringResource(R.string.game_achievement_locked),
-                    tint = HydraColors.Secondary,
+                    if (locked) HydraIcons.Lock else HydraIcons.Check,
+                    contentDescription = stringResource(if (locked) R.string.game_achievement_locked else R.string.game_achievement_unlocked),
+                    tint = if (locked) HydraColors.Secondary else HydraColors.Muted,
                     modifier = Modifier.size(11.dp),
                 )
             }

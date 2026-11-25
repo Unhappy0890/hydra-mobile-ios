@@ -121,4 +121,6 @@
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
     </plurals>
+    <string name="core_ui_review_reply">Reply</string>
+    <string name="core_ui_review_played_for">Played for %1$s</string>
 </resources>

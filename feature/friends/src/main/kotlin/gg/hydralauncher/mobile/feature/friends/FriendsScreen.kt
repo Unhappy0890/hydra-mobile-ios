@@ -16,15 +16,16 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
@@ -69,8 +70,10 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.CountBadge
+import gg.hydralauncher.mobile.core.designsystem.component.CountBadgeMax
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.ExpandableSectionHeader
+import gg.hydralauncher.mobile.core.designsystem.component.HydraBottomSheet
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
@@ -237,6 +240,7 @@ internal fun FriendsContent(
     var selectedFriendId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmationType by rememberSaveable { mutableStateOf<ConfirmationType?>(null) }
     var confirmationUserId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickingFriend by rememberSaveable { mutableStateOf(false) }
 
     val signedIn = LocalAccountAccess.current.signedIn
     val success = (uiState as? FriendsUiState.Success)?.takeIf { signedIn }
@@ -316,6 +320,15 @@ internal fun FriendsContent(
                                 size = 48.dp,
                                 iconSize = 22.dp,
                             )
+                            HydraIconButton(
+                                icon = HydraIcons.Pencil,
+                                contentDescription = stringResource(R.string.messages_new_conversation),
+                                onClick = { pickingFriend = true },
+                                style = HydraIconButtonStyle.Plain,
+                                size = 48.dp,
+                                iconSize = 22.dp,
+                                enabled = allFriends.isNotEmpty(),
+                            )
                         }
                         if (success != null) {
                             MyAvatarButton(user = success.me, onClick = { onMyProfileClick(success.me) })
@@ -357,6 +370,8 @@ internal fun FriendsContent(
                 official = officialConversation,
                 onOfficialClick = onOfficialChatClick,
                 query = messagesQuery,
+                friends = allFriends,
+                onStartConversation = onMessageClick,
                 showSearch = messagesSearchOpen,
                 focusSearch = focusMessagesSearch,
                 onSearchFocused = { focusMessagesSearch = false },
@@ -379,9 +394,21 @@ internal fun FriendsContent(
                 onRefuse = onRefuse,
                 onCancelRequest = onCancelRequest,
                 onMoreClick = { selectedFriendId = it },
+                onMessageClick = onMessageClick,
                 onAddFriendClick = { showAddFriend = true },
             )
         }
+    }
+
+    if (pickingFriend) {
+        FriendPickerSheet(
+            friends = allFriends,
+            onPick = { friend ->
+                pickingFriend = false
+                onMessageClick(friend.user)
+            },
+            onDismiss = { pickingFriend = false },
+        )
     }
 
     val selectedFriend = allFriends.firstOrNull { it.user.id == selectedFriendId }
@@ -462,6 +489,7 @@ private fun FriendsList(
     onRefuse: (requestId: String) -> Unit,
     onCancelRequest: (requestId: String) -> Unit,
     onMoreClick: (userId: String) -> Unit,
+    onMessageClick: (UserSummary) -> Unit,
     onAddFriendClick: () -> Unit,
 ) {
     var requestsExpanded by rememberSaveable { mutableStateOf(true) }
@@ -569,6 +597,7 @@ private fun FriendsList(
                         friend = friend,
                         onClick = { onProfileClick(friend.user) },
                         onMoreClick = { onMoreClick(friend.user.id) },
+                        onMessageClick = { onMessageClick(friend.user) },
                         unread = state.unread[friend.user.id] ?: 0,
                     )
                 }
@@ -592,6 +621,7 @@ private fun FriendsList(
                         friend = friend,
                         onClick = { onProfileClick(friend.user) },
                         onMoreClick = { onMoreClick(friend.user.id) },
+                        onMessageClick = { onMessageClick(friend.user) },
                         unread = state.unread[friend.user.id] ?: 0,
                     )
                 }
@@ -604,7 +634,7 @@ private fun FriendsList(
 }
 
 @Composable
-private fun SectionCount(count: Int) {
+internal fun SectionCount(count: Int) {
     Text(
         text = count.toString(),
         style = MaterialTheme.typography.titleSmall,
@@ -619,12 +649,12 @@ private fun MyAvatarButton(user: UserSummary, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(48.dp)
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        UserAvatar(user = user, size = 30.dp, shared = true)
+        UserAvatar(user = user, size = 40.dp, cornerRadius = 8.dp, shared = true)
     }
 }
 
@@ -731,6 +761,7 @@ private fun FriendRow(
     friend: Friend,
     onClick: () -> Unit,
     onMoreClick: () -> Unit,
+    onMessageClick: () -> Unit,
     unread: Int = 0,
 ) {
     val offline = friend.presence == Presence.Offline
@@ -762,18 +793,28 @@ private fun FriendRow(
                 FriendName(friend.user.displayName, muted = offline, onBanner = onBanner)
                 FriendStatus(friend, onBanner = onBanner)
             }
-            if (unread > 0) {
-                Text(
-                    if (unread > 99) "99+" else unread.toString(),
-                    fontSize = 11.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = HydraColors.Background,
-                    modifier = Modifier
-                        .semantics { contentDescription = unreadLabel }
-                        .background(HydraColors.Muted, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 6.dp),
+            val actionTint = when {
+                onBanner -> Color.White.copy(alpha = if (offline) 0.72f else 0.88f)
+                offline -> HydraColors.Placeholder
+                else -> HydraColors.Secondary
+            }
+            Box(contentAlignment = Alignment.TopEnd) {
+                HydraIconButton(
+                    icon = HydraIcons.Message,
+                    contentDescription = if (unread > 0) {
+                        stringResource(R.string.friends_message_cd, friend.user.displayName) + ", " + unreadLabel
+                    } else {
+                        stringResource(R.string.friends_message_cd, friend.user.displayName)
+                    },
+                    onClick = onMessageClick,
+                    style = HydraIconButtonStyle.Plain,
+                    size = 48.dp,
+                    iconSize = 20.dp,
+                    tint = actionTint,
                 )
+                if (unread > 0) {
+                    CountBadge(count = unread.coerceAtMost(CountBadgeMax), modifier = Modifier.padding(top = 4.dp, end = 2.dp))
+                }
             }
             HydraIconButton(
                 icon = HydraIcons.MoreVertical,
@@ -782,11 +823,7 @@ private fun FriendRow(
                 style = HydraIconButtonStyle.Plain,
                 size = 48.dp,
                 iconSize = 20.dp,
-                tint = when {
-                    onBanner -> Color.White.copy(alpha = if (offline) 0.72f else 0.88f)
-                    offline -> HydraColors.Placeholder
-                    else -> HydraColors.Secondary
-                },
+                tint = actionTint,
             )
         }
     }
@@ -830,7 +867,7 @@ private fun bannerTextShadow(): Shadow = with(LocalDensity.current) {
 }
 
 @Composable
-private fun FriendName(name: String, muted: Boolean = false, onBanner: Boolean = false) {
+internal fun FriendName(name: String, muted: Boolean = false, onBanner: Boolean = false) {
     val style = MaterialTheme.typography.bodyLarge
     Text(
         text = name,
@@ -839,7 +876,7 @@ private fun FriendName(name: String, muted: Boolean = false, onBanner: Boolean =
         color = when {
             onBanner && muted -> HydraColors.Body
             onBanner -> Color.White
-            muted -> HydraColors.Secondary
+            muted -> HydraColors.Body
             else -> HydraColors.Muted
         },
         maxLines = 1,
@@ -869,6 +906,38 @@ internal fun FriendStatus(friend: Friend, onBanner: Boolean = false) {
             fontWeight = FontWeight.Medium,
             color = HydraColors.SuccessText,
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FriendPickerSheet(friends: List<Friend>, onPick: (Friend) -> Unit, onDismiss: () -> Unit) {
+    HydraBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            stringResource(R.string.messages_new_conversation),
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+        )
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+            items(friends, key = { it.user.id }) { friend ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 64.dp)
+                        .clickable(role = Role.Button) { onPick(friend) }
+                        .padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    UserAvatar(user = friend.user, size = 40.dp, presence = friend.presence)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        FriendName(friend.user.displayName)
+                        FriendStatus(friend)
+                    }
+                    Icon(HydraIcons.Message, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
     }
 }
 

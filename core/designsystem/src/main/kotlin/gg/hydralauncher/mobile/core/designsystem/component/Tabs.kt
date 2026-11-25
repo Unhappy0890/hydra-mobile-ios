@@ -1,8 +1,20 @@
 package gg.hydralauncher.mobile.core.designsystem.component
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -15,9 +27,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -50,7 +66,12 @@ fun HydraTabRow(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     scrollable: Boolean = false,
+    fitContent: Boolean = false,
 ) {
+    if (fitContent) {
+        FittedTabRow(tabs, selectedIndex, onSelect, modifier)
+        return
+    }
     val indicator: @Composable TabIndicatorScope.() -> Unit = {
         TabRowDefaults.SecondaryIndicator(
             modifier = Modifier.tabIndicatorOffset(selectedIndex, matchContentSize = false),
@@ -80,6 +101,57 @@ fun HydraTabRow(
             divider = divider,
             tabs = content,
         )
+    }
+}
+
+@Composable
+private fun FittedTabRow(tabs: List<HydraTab>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+    val available = maxWidth
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .widthIn(min = available)
+                .height(48.dp)
+                .padding(horizontal = 6.dp)
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                val selected = index == selectedIndex
+                val color = if (selected) HydraColors.Muted else HydraColors.Secondary
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .drawBehind {
+                            if (selected) {
+                                val thickness = 2.dp.toPx()
+                                drawRect(HydraColors.Muted, topLeft = Offset(0f, size.height - thickness), size = Size(size.width, thickness))
+                            }
+                        }
+                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
+                        .then(if (tab.contentDescription != null) Modifier.semantics { contentDescription = tab.contentDescription } else Modifier)
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            tab.label,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = color,
+                            maxLines = 1,
+                        )
+                        if (tab.count != null) {
+                            CountBadge(count = tab.count, container = Color(0x1FF0F1F7), content = color)
+                        }
+                    }
+                }
+            }
+        }
+        HydraDivider(color = HydraColors.Border)
+    }
     }
 }
 

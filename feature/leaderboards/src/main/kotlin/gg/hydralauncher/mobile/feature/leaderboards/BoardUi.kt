@@ -108,6 +108,13 @@ internal fun metricTitle(metric: LeaderboardMetric): String = when (metric.id) {
 }
 
 @Composable
+private fun metricDescription(id: String, gameTitle: String?): String? = when {
+    gameTitle != null && id == LeaderboardMetric.PLAYTIME -> stringResource(R.string.leaderboards_metric_playtime_game_description, gameTitle)
+    gameTitle != null && id == LeaderboardMetric.ACHIEVEMENTS -> stringResource(R.string.leaderboards_metric_achievements_game_description, gameTitle)
+    else -> metricDescription(id)
+}
+
+@Composable
 private fun metricDescription(id: String): String? = when (id) {
     LeaderboardMetric.PLAYTIME -> stringResource(R.string.leaderboards_metric_playtime_description)
     LeaderboardMetric.GAMES -> stringResource(R.string.leaderboards_metric_games_description)
@@ -126,17 +133,20 @@ internal fun periodLabel(period: LeaderboardPeriod): String = stringResource(
 
 @Composable
 internal fun BoardPeriodHeader(period: LeaderboardPeriod, range: WeekRange, onWeekEnd: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (period == LeaderboardPeriod.AllTime) {
+    if (period == LeaderboardPeriod.AllTime) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.leaderboards_all_time), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(stringResource(R.string.leaderboards_all_time_subtitle), style = MaterialTheme.typography.labelSmall, color = HydraColors.Body)
-        } else {
+        }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             val dayMonth = remember { DateTimeFormatter.ofPattern("d MMM").withZone(ZoneOffset.UTC) }
             val lastDay = range.end.minusMillis(1)
             Text(
                 "${dayMonth.format(range.start)} – ${dayMonth.format(lastDay)}",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
             )
             var now by remember { mutableStateOf(Instant.now()) }
             val rollover = remember { WeekRollover() }
@@ -147,12 +157,24 @@ internal fun BoardPeriodHeader(period: LeaderboardPeriod, range: WeekRange, onWe
                     delay(COUNTDOWN_TICK_MILLIS)
                 }
             }
-            Text(
-                stringResource(R.string.leaderboards_resets_in, countdown(Duration.between(now, range.end))),
-                style = MaterialTheme.typography.labelSmall,
-                color = HydraColors.Body,
-            )
+            ResetPill(stringResource(R.string.leaderboards_resets_in, countdown(Duration.between(now, range.end))))
         }
+    }
+}
+
+@Composable
+private fun ResetPill(text: String) {
+    val shape = RoundedCornerShape(13.dp)
+    Row(
+        modifier = Modifier
+            .height(26.dp)
+            .border(1.dp, HydraColors.BorderStrong, shape)
+            .padding(start = 8.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(HydraIcons.Clock, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(13.dp))
+        Text(text, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal), color = HydraColors.Body, maxLines = 1)
     }
 }
 
@@ -207,7 +229,6 @@ internal fun BoardFilterRow(
                     }
                 },
                 onSelect = onScope,
-                title = stringResource(R.string.leaderboards_scope_title),
                 modifier = Modifier.weight(1f),
             )
         }
@@ -216,7 +237,6 @@ internal fun BoardFilterRow(
             selected = filters.period,
             label = { periodLabel(it) },
             onSelect = onPeriod,
-            title = stringResource(R.string.leaderboards_period_title),
             modifier = Modifier.weight(1f),
         )
     }
@@ -256,11 +276,11 @@ internal fun MetricTile(icon: ImageVector) {
 }
 
 @Composable
-internal fun MetricBoardTitle(metric: LeaderboardMetric, players: Int?) {
+internal fun MetricBoardTitle(metric: LeaderboardMetric, players: Int?, gameTitle: String? = null) {
     BoardTitle(
         icon = { MetricTile(metricIcon(metric.id)) },
         title = metricTitle(metric),
-        description = metricDescription(metric.id),
+        description = metricDescription(metric.id, gameTitle),
         players = players,
     )
 }
@@ -560,7 +580,7 @@ internal fun BoardEmpty(title: String, message: String, action: String? = null, 
         message = message,
         action = action?.let {
             {
-                HydraButton(text = it, onClick = onAction, style = HydraButtonStyle.Outline, height = 40.dp)
+                HydraButton(text = it, onClick = onAction, height = 40.dp)
             }
         },
     )

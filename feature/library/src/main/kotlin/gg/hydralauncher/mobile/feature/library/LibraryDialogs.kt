@@ -290,7 +290,7 @@ private fun PlaytimeBreakdown(game: LibraryGame, hydraMinutes: Int) {
             BreakdownRow(HydraIcons.SteamLibrary, stringResource(R.string.library_playtime_steam), game.steamPlaytimeMinutes)
         }
         if (game.epicPlaytimeMinutes > 0) {
-            BreakdownRow(HydraIcons.EpicLibrary, stringResource(R.string.library_playtime_epic), game.epicPlaytimeMinutes)
+            BreakdownRow(HydraIcons.EpicLogo, stringResource(R.string.library_playtime_epic), game.epicPlaytimeMinutes)
         }
         HydraDivider(color = HydraColors.BorderStrong)
         BreakdownRow(

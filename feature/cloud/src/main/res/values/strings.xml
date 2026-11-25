@@ -26,6 +26,17 @@
     <string name="cloud_active_snapshot">Active snapshot</string>
     <string name="cloud_no_snapshot_title">Not created</string>
     <string name="cloud_no_snapshot_message">No saves have been uploaded to the cloud for this game.</string>
+    <string name="cloud_no_snapshot_named">No cloud copy of %1$s yet</string>
+    <string name="cloud_status_not_created">Not created</string>
+    <string name="cloud_status_synced">Synchronized</string>
+    <string name="cloud_renews_on">Renews on %1$s</string>
+    <string name="cloud_active_until">Active until %1$s</string>
+    <string name="cloud_expired_on">Expired on %1$s</string>
+    <string name="cloud_in_the_cloud">in the cloud</string>
+    <plurals name="cloud_games_with_saves">
+        <item quantity="one">game with saves</item>
+        <item quantity="other">games with saves</item>
+    </plurals>
     <string name="cloud_delete_snapshot">Delete cloud copy</string>
     <string name="cloud_delete_snapshot_title">Delete the cloud copy?</string>
     <string name="cloud_delete_snapshot_message">This removes this game\'s saves from Hydra Cloud. Saves on your PC aren\'t touched.</string>

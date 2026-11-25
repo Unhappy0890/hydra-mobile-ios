@@ -63,12 +63,16 @@ fun HydraTopAppBar(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     leading: (@Composable () -> Unit)? = null,
+    overline: String? = null,
 ) {
     TopAppBar(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 leading?.invoke()
                 Column {
+                    if (overline != null) {
+                        Text(overline.uppercase(), style = OverlineStyle, color = HydraColors.Secondary, maxLines = 1)
+                    }
                     Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (subtitle != null) {
                         Text(

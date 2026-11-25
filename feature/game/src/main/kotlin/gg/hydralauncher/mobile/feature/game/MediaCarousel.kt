@@ -80,7 +80,7 @@ internal fun MediaCarousel(
     Column(modifier.fillMaxWidth()) {
         HorizontalPager(
             state = pagerState,
-            contentPadding = PaddingValues(horizontal = 16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 40.dp),
             pageSpacing = 8.dp,
         ) { page ->
             val item = media[page]
@@ -153,19 +153,18 @@ internal fun MediaCarousel(
                     contentDescription = stringResource(R.string.game_fullscreen),
                     onClick = { fullscreenPage = page },
                     style = HydraIconButtonStyle.Scrim,
-                    size = 32.dp,
-                    iconSize = 16.dp,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                    size = 40.dp,
+                    iconSize = 18.dp,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
                 )
             }
         }
 
         if (media.size > 1) {
-            val fixedWidth = media.size > 6
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (fixedWidth) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                    .horizontalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -173,10 +172,10 @@ internal fun MediaCarousel(
                     val active = pagerState.currentPage == index
                     Box(
                         modifier = Modifier
-                            .then(if (fixedWidth) Modifier.width(64.dp) else Modifier.weight(1f))
-                            .height(40.dp)
+                            .width(72.dp)
+                            .height(48.dp)
                             .clip(ThumbShape)
-                            .border(1.dp, if (active) HydraColors.Muted else HydraColors.Border, ThumbShape)
+                            .border(if (active) 2.dp else 1.dp, if (active) HydraColors.Muted else HydraColors.Border, ThumbShape)
                             .semantics { selected = active }
                             .clickable(role = Role.Tab, onClickLabel = item.title) {
                                 scope.launch { pagerState.animateScrollToPage(index) }

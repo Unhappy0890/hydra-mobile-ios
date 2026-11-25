@@ -6,11 +6,9 @@
     <string name="leaderboards_tab_rankings">Rankings</string>
     <string name="leaderboards_tab_games">By game</string>
     <string name="leaderboards_tab_stats">Your stats</string>
-    <string name="leaderboards_scope_title">Ranking</string>
     <string name="leaderboards_scope_global">Global</string>
     <string name="leaderboards_scope_friends">Friends</string>
-    <string name="leaderboards_period_title">Period</string>
-    <string name="leaderboards_period_week">Week</string>
+    <string name="leaderboards_period_week">This week</string>
     <string name="leaderboards_period_all">All time</string>
     <string name="leaderboards_resets_in">Resets in %1$s</string>
     <string name="leaderboards_countdown_days">%1$dd %2$dh</string>
@@ -23,6 +21,8 @@
     <string name="leaderboards_metric_achievements">Achievements</string>
     <string name="leaderboards_metric_streak">Play streak</string>
     <string name="leaderboards_metric_playtime_description">Hours played in games opened through Hydra.</string>
+    <string name="leaderboards_metric_playtime_game_description">Hours played in %1$s through Hydra.</string>
+    <string name="leaderboards_metric_achievements_game_description">Achievements unlocked in %1$s.</string>
     <string name="leaderboards_metric_games_description">Games played through Hydra.</string>
     <string name="leaderboards_metric_achievements_description">Achievements unlocked in your library.</string>
     <string name="leaderboards_metric_streak_description">Days in a row with at least 15 minutes of play.</string>

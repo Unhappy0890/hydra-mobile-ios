@@ -66,8 +66,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
@@ -232,6 +237,7 @@ internal fun ProfileScreen(
     onMessageClick: (UserSummary) -> Unit,
     onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onCompareClick: (gameId: String, userId: String) -> Unit = { gameId, _ -> onGameClick(gameId) },
+    onSettingsClick: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -351,6 +357,12 @@ internal fun ProfileScreen(
             onPickFailed = viewModel::reportPickFailure,
             onRemoveBanner = viewModel::removeBanner,
             onDismiss = { editingProfile = false },
+            avatarUrl = ownProfile.user.avatarImageUrl,
+            bannerUrl = ownProfile.backgroundUrl,
+            onPrivacyClick = {
+                editingProfile = false
+                onSettingsClick()
+            },
         )
     }
 
@@ -473,7 +485,6 @@ internal fun ProfileContent(
                 onSelectTab = selectTab,
                 actions = actions,
                 onOpenMenu = { showMenu = true },
-                onShare = { share(uiState.profile) },
                 onShowFriends = actions.onLoadFriends,
                 friends = friends,
                 initialSouvenirId = initialSouvenirId,
@@ -522,12 +533,22 @@ internal fun ProfileContent(
                             translationY = (1f - shown) * TitleRise.toPx()
                         },
                 )
-                if (profile != null && collapsed) {
-                    val isSelf = profile.relation == Relation.Self
+                if (profile != null && profile.relation == Relation.Self) {
                     HydraIconButton(
-                        icon = if (isSelf) HydraIcons.Share else HydraIcons.MoreVertical,
-                        contentDescription = stringResource(if (isSelf) R.string.profile_share else R.string.profile_more),
-                        onClick = { if (isSelf) share(profile) else showMenu = true },
+                        icon = HydraIcons.Share,
+                        contentDescription = stringResource(R.string.profile_share),
+                        onClick = { share(profile) },
+                        style = HydraIconButtonStyle.Scrim,
+                        size = 40.dp,
+                        iconSize = 20.dp,
+                        tint = HydraColors.Muted,
+                        scrimAlpha = buttonScrim,
+                    )
+                } else if (profile != null && collapsed) {
+                    HydraIconButton(
+                        icon = HydraIcons.MoreVertical,
+                        contentDescription = stringResource(R.string.profile_more),
+                        onClick = { showMenu = true },
                         style = HydraIconButtonStyle.Plain,
                         size = 40.dp,
                         tint = HydraColors.Muted,
@@ -638,7 +659,6 @@ private fun ProfileBody(
     onSelectTab: (ProfileTab) -> Unit,
     actions: ProfileActions,
     onOpenMenu: () -> Unit,
-    onShare: () -> Unit,
     onShowFriends: () -> Unit,
     initialSouvenirId: String? = null,
 ) {
@@ -827,11 +847,10 @@ private fun ProfileBody(
                     scrolled = { listState.firstItemScroll() },
                     onAvatarClick = { viewingAvatar = true },
                     onOpenMenu = onOpenMenu,
-                    onShare = onShare,
                     actions = actions,
                 )
             }
-            item(key = "identity") { ProfileIdentity(profile, onBadgesClick = { showBadges = true }, onEditProfile = actions.onEditProfile) }
+            item(key = "identity") { ProfileIdentity(profile, onBadgesClick = { showBadges = true }) }
             if (profile.isPrivate) {
                 item(key = "locked") { LockedProfile() }
                 return@LazyColumn
@@ -936,7 +955,6 @@ private fun ProfileLoading(user: UserSummary) {
             scrolled = { 0 },
             onAvatarClick = {},
             onOpenMenu = {},
-            onShare = {},
             actions = null,
         )
         ProfileIdentity(placeholder, onBadgesClick = {})
@@ -952,7 +970,6 @@ private fun ProfileHero(
     scrolled: () -> Int,
     onAvatarClick: () -> Unit,
     onOpenMenu: () -> Unit,
-    onShare: () -> Unit,
     /** Null while loading: the action row stays empty. */
     actions: ProfileActions?,
 ) {
@@ -1023,7 +1040,6 @@ private fun ProfileHero(
                     relation = profile.relation,
                     actions = actions,
                     onOpenMenu = onOpenMenu,
-                    onShare = onShare,
                     modifier = Modifier.padding(bottom = 2.dp),
                 )
             }
@@ -1086,16 +1102,15 @@ private fun HeroActions(
     relation: Relation,
     actions: ProfileActions,
     onOpenMenu: () -> Unit,
-    onShare: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         when (relation) {
             Relation.Self -> HydraButton(
-                text = stringResource(R.string.profile_share),
-                onClick = onShare,
+                text = stringResource(R.string.profile_edit),
+                onClick = actions.onEditProfile,
                 style = HydraButtonStyle.Outline,
-                leadingIcon = HydraIcons.Share,
+                leadingIcon = HydraIcons.Pencil,
                 height = 40.dp,
                 containerColor = HydraColors.SurfaceLow,
             )
@@ -1174,7 +1189,7 @@ private fun FriendsStatus() {
 private val FriendsTeal = Color(0xFF3FD3B5)
 
 @Composable
-private fun ProfileIdentity(profile: UserProfile, onBadgesClick: () -> Unit, onEditProfile: (() -> Unit)? = null) {
+private fun ProfileIdentity(profile: UserProfile, onBadgesClick: () -> Unit) {
     val isSelf = profile.relation == Relation.Self
     Column(
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
@@ -1187,19 +1202,8 @@ private fun ProfileIdentity(profile: UserProfile, onBadgesClick: () -> Unit, onE
             overflow = TextOverflow.Ellipsis,
         )
         val friendCode = profile.friendCode
-        if (isSelf && (friendCode != null || onEditProfile != null)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (friendCode != null) FriendCodeChip(friendCode)
-                if (onEditProfile != null) {
-                    HydraButton(
-                        text = stringResource(R.string.profile_edit),
-                        onClick = onEditProfile,
-                        style = HydraButtonStyle.Outline,
-                        leadingIcon = HydraIcons.Pencil,
-                        height = 32.dp,
-                    )
-                }
-            }
+        if (isSelf && friendCode != null) {
+            FriendCodeLine(friendCode)
         } else if (!isSelf) {
             profile.currentGame?.let { GameActivityLine(it) }
         }
@@ -1403,7 +1407,17 @@ private fun RecentGameTile(recent: RecentGame, onClick: () -> Unit) {
                 color = HydraColors.Secondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
+            if (recent.achievementsTotal > 0 && !recent.isPlayingNow) {
+                Icon(HydraIcons.Trophy, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(12.dp).padding(start = 2.dp))
+                Text(
+                    "${recent.achievementsUnlocked}/${recent.achievementsTotal}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = HydraColors.Secondary,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -1423,7 +1437,7 @@ private fun AddFriendTile(onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .border(1.dp, HydraColors.Border, RoundedCornerShape(4.dp)),
+                .dashedBorder(HydraColors.BorderStrong, RoundedCornerShape(4.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(HydraIcons.UserPlus, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(20.dp))
@@ -1475,27 +1489,33 @@ private fun LockedProfile() {
 }
 
 @Composable
-private fun FriendCodeChip(code: String) {
+private fun FriendCodeLine(code: String) {
     val copy = rememberCopyFriendCode()
     val label = stringResource(R.string.profile_friend_code)
     val description = stringResource(R.string.profile_copy_friend_code, code)
-    Surface(
-        onClick = { copy(code) },
-        modifier = Modifier.semantics { contentDescription = description },
-        shape = RoundedCornerShape(6.dp),
-        color = HydraColors.SurfaceLow,
-        border = BorderStroke(1.dp, HydraColors.Border),
+    Row(
+        modifier = Modifier
+            .offset(y = (-4).dp)
+            .clip(RoundedCornerShape(4.dp))
+            .clickable(role = Role.Button) { copy(code) }
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .heightIn(min = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(
-            modifier = Modifier.height(32.dp).padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal), color = HydraColors.Secondary)
-            Text(code, fontFamily = NotoSansMono, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 1.sp, color = HydraColors.Muted)
-            Icon(HydraIcons.Copy, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(14.dp))
-        }
+        Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal), color = HydraColors.Secondary)
+        Text(code, fontFamily = NotoSansMono, fontWeight = FontWeight.Medium, fontSize = 12.sp, letterSpacing = 0.5.sp, color = HydraColors.Body)
+        Icon(HydraIcons.Copy, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(13.dp))
     }
+}
+
+private fun Modifier.dashedBorder(color: Color, shape: Shape): Modifier = drawWithContent {
+    drawContent()
+    drawOutline(
+        outline = shape.createOutline(size, layoutDirection, this),
+        color = color,
+        style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
+    )
 }
 
 /** Copies a friend code (a user's id, as on desktop) and says so. */
@@ -1547,8 +1567,8 @@ private fun ProfileTabs(
     val tabs = visible.map { tab ->
         when (tab) {
             ProfileTab.Library -> HydraTab(stringResource(R.string.profile_tab_library))
-            ProfileTab.Reviews -> HydraTab(stringResource(R.string.profile_tab_reviews), count = reviewCount)
-            ProfileTab.Souvenirs -> HydraTab(stringResource(R.string.profile_tab_souvenirs), count = souvenirCount)
+            ProfileTab.Reviews -> HydraTab(stringResource(R.string.profile_tab_reviews), count = reviewCount.takeIf { it > 0 })
+            ProfileTab.Souvenirs -> HydraTab(stringResource(R.string.profile_tab_souvenirs), count = souvenirCount.takeIf { it > 0 })
             ProfileTab.Screenshots -> HydraTab(stringResource(R.string.profile_tab_screenshots), count = screenshotCount?.takeIf { it > 0 })
         }
     }
@@ -1557,7 +1577,7 @@ private fun ProfileTabs(
         selectedIndex = visible.indexOf(selected).coerceAtLeast(0),
         onSelect = { onSelect(visible[it]) },
         modifier = modifier.background(HydraColors.Background),
-        scrollable = showScreenshots,
+        fitContent = true,
     )
 }
 

@@ -4,7 +4,9 @@ import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,16 +29,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gg.hydralauncher.mobile.core.designsystem.component.HydraBottomSheet
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
+import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.SheetActionItem
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -88,6 +98,9 @@ internal fun EditProfileSheet(
     onPickFailed: (ProfileEditResult) -> Unit,
     onRemoveBanner: () -> Unit,
     onDismiss: () -> Unit,
+    avatarUrl: String? = null,
+    bannerUrl: String? = null,
+    onPrivacyClick: () -> Unit = {},
 ) {
     var name by rememberSaveable { mutableStateOf(displayName) }
     var about by rememberSaveable { mutableStateOf(bio.trim()) }
@@ -155,14 +168,16 @@ internal fun EditProfileSheet(
                 label = { Text(stringResource(R.string.profile_display_name)) },
                 isError = name.isNotEmpty() && !nameValid,
                 supportingText = {
-                    Text(
+                    FieldSupport(counter = "${name.length}/${DisplayNameLength.last}") {
                         if (name.isNotEmpty() && !nameValid) {
-                            stringResource(R.string.profile_display_name_length, DisplayNameLength.first, DisplayNameLength.last)
+                            Text(
+                                stringResource(R.string.profile_display_name_length, DisplayNameLength.first, DisplayNameLength.last),
+                                color = HydraColors.ErrorText,
+                            )
                         } else {
-                            "${name.length}/${DisplayNameLength.last}"
-                        },
-                        color = HydraColors.Secondary,
-                    )
+                            PrivacyHint(onClick = onPrivacyClick)
+                        }
+                    }
                 },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
                 textStyle = MaterialTheme.typography.bodyLarge,
@@ -177,7 +192,7 @@ internal fun EditProfileSheet(
                 maxLines = 6,
                 label = { Text(stringResource(R.string.profile_bio)) },
                 placeholder = { Text(stringResource(R.string.profile_bio_placeholder), color = HydraColors.Secondary) },
-                supportingText = { Text("${about.length}/${ProfileTextLimits.BIO_LENGTH}", color = HydraColors.Secondary) },
+                supportingText = { FieldSupport(counter = "${about.length}/${ProfileTextLimits.BIO_LENGTH}") {} },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 textStyle = MaterialTheme.typography.bodyLarge,
                 shape = RoundedCornerShape(8.dp),
@@ -199,6 +214,7 @@ internal fun EditProfileSheet(
                 target = ProfileImageTarget.Avatar
                 picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
             },
+            trailing = avatarUrl?.let { url -> { CurrentImage(url, Modifier.size(36.dp)) } },
         )
         SheetActionItem(
             icon = HydraIcons.Image,
@@ -208,10 +224,14 @@ internal fun EditProfileSheet(
                 target = ProfileImageTarget.Banner
                 picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
             },
-            trailing = if (isCloudSubscriber) {
-                null
-            } else {
-                { Text(stringResource(R.string.profile_banner_cloud_only), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary) }
+            trailing = when {
+                !isCloudSubscriber -> {
+                    { Text(stringResource(R.string.profile_banner_cloud_only), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary) }
+                }
+                bannerUrl != null -> {
+                    { CurrentImage(bannerUrl, Modifier.size(width = 64.dp, height = 36.dp)) }
+                }
+                else -> null
             },
         )
         if (hasBanner) {
@@ -249,4 +269,35 @@ internal fun EditProfileSheet(
             onDismiss = { pendingCrop = null },
         )
     }
+}
+
+@Composable
+private fun FieldSupport(counter: String, start: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.weight(1f)) { start() }
+        Text(counter, color = HydraColors.Secondary)
+    }
+}
+
+@Composable
+private fun PrivacyHint(onClick: () -> Unit) {
+    val link = stringResource(R.string.profile_privacy_hint_link)
+    val text = buildAnnotatedString {
+        append(stringResource(R.string.profile_privacy_hint))
+        append(" ")
+        withLink(LinkAnnotation.Clickable("settings", TextLinkStyles(SpanStyle(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold))) { onClick() }) {
+            append(link)
+        }
+    }
+    Text(text, color = HydraColors.Secondary)
+}
+
+@Composable
+private fun CurrentImage(url: String, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(4.dp)
+    NetworkImage(
+        url = url,
+        contentDescription = null,
+        modifier = modifier.clip(shape).border(1.dp, HydraColors.Border, shape),
+    )
 }

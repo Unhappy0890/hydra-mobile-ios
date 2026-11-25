@@ -60,6 +60,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.OfficialChatRepository
+import gg.hydralauncher.mobile.core.designsystem.component.CountBadge
+import gg.hydralauncher.mobile.core.designsystem.component.CountBadgeMax
 import gg.hydralauncher.mobile.core.designsystem.component.FullscreenImageViewer
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
@@ -362,18 +364,7 @@ internal fun OfficialConversationRow(official: OfficialConversation, time: Strin
                 color = if (unread > 0) HydraColors.Muted else HydraColors.Placeholder,
             )
             Box(Modifier.heightIn(min = 20.dp), contentAlignment = Alignment.Center) {
-                if (unread > 0) {
-                    Text(
-                        if (unread > 99) "99+" else unread.toString(),
-                        fontSize = 11.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = HydraColors.Background,
-                        modifier = Modifier
-                            .background(HydraColors.Muted, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 6.dp),
-                    )
-                }
+                if (unread > 0) CountBadge(count = unread.coerceAtMost(CountBadgeMax))
             }
         }
     }
