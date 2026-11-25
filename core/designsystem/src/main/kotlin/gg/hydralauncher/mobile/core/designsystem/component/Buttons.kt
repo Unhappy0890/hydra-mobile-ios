@@ -78,8 +78,8 @@ fun HydraButton(
             colors = ButtonDefaults.buttonColors(
                 containerColor = containerColor ?: HydraColors.Muted,
                 contentColor = contentColor ?: HydraColors.Background,
-                disabledContainerColor = HydraColors.Muted.copy(alpha = 0.5f),
-                disabledContentColor = HydraColors.Background.copy(alpha = 0.7f),
+                disabledContainerColor = HydraColors.SurfaceHighest,
+                disabledContentColor = HydraColors.Disabled,
             ),
             content = content,
         )
