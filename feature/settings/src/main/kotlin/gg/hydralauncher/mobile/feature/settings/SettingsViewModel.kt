@@ -36,6 +36,7 @@ sealed interface SettingsUiState {
         val signedIn: Boolean,
         val display: DisplayPreferences = DisplayPreferences(),
         val screenshotsEnabled: Boolean = false,
+        val bannerUrl: String? = null,
     ) : SettingsUiState
 }
 
@@ -57,7 +58,14 @@ class SettingsViewModel @Inject constructor(
         displayPreferences.preferences,
         screenshotsRepository.features,
     ) { me, settings, signedIn, display, screenshots ->
-        SettingsUiState.Success(me = me.user, settings = settings, signedIn = signedIn, display = display, screenshotsEnabled = screenshots.enabled)
+        SettingsUiState.Success(
+            me = me.user,
+            settings = settings,
+            signedIn = signedIn,
+            display = display,
+            screenshotsEnabled = screenshots.enabled,
+            bannerUrl = me.backgroundUrl,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState.Loading)
 
     private val saveResults = MutableSharedFlow<Boolean>(extraBufferCapacity = 4)

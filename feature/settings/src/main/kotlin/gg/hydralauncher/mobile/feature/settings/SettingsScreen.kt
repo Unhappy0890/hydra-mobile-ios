@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,6 +57,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSwitch
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
+import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.Overline
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -208,7 +210,9 @@ internal fun SettingsContent(
                                 AccountCard(
                                     me = uiState.me,
                                     title = uiState.me.displayName,
-                                    subtitle = stringResource(R.string.settings_view_profile),
+                                    subtitle = settings.username?.let { stringResource(R.string.settings_username_handle, it) }
+                                        ?: stringResource(R.string.settings_view_profile),
+                                    bannerUrl = uiState.bannerUrl,
                                     onClick = { onMyProfileClick(uiState.me) },
                                 )
                             }
@@ -223,25 +227,15 @@ internal fun SettingsContent(
                             item { GroupTitle(stringResource(R.string.settings_section_account)) }
                             item {
                                 HydraCard(Modifier.fillMaxWidth()) {
-                                    settings.username?.let { username ->
-                                        SettingsRow(
-                                            icon = HydraIcons.User,
-                                            title = stringResource(R.string.settings_username),
-                                            subtitle = username,
-                                            showChevron = false,
-                                            onClick = null,
-                                        )
-                                        HydraDivider()
-                                    }
                                     SettingsRow(
-                                        icon = HydraIcons.Message,
+                                        icon = HydraIcons.Mail,
                                         title = stringResource(R.string.settings_update_email),
                                         subtitle = settings.email ?: stringResource(R.string.settings_no_email),
                                         onClick = { onAccountPage(AccountPage.Email) },
                                     )
                                     HydraDivider()
                                     SettingsRow(
-                                        icon = HydraIcons.Lock,
+                                        icon = HydraIcons.Key,
                                         title = stringResource(R.string.settings_update_password),
                                         onClick = { onAccountPage(AccountPage.Password) },
                                     )
@@ -251,16 +245,16 @@ internal fun SettingsContent(
                             item {
                                 HydraCard(Modifier.fillMaxWidth()) {
                                     SettingsRow(
-                                        icon = HydraIcons.Lock,
+                                        icon = HydraIcons.Globe,
                                         title = stringResource(R.string.settings_profile_visibility),
-                                        subtitle = settings.profileVisibility.label,
+                                        trailingText = settings.profileVisibility.label,
                                         onClick = { openDialog = PrivacyDialog.Profile },
                                     )
                                     HydraDivider()
                                     SettingsRow(
                                         icon = HydraIcons.Trophy,
                                         title = stringResource(R.string.settings_souvenirs_visibility),
-                                        subtitle = settings.souvenirsVisibility?.label,
+                                        trailingText = settings.souvenirsVisibility?.label,
                                         onClick = { openDialog = PrivacyDialog.Souvenirs },
                                     )
                                     settings.screenshotsVisibility?.let { visibility ->
@@ -268,7 +262,7 @@ internal fun SettingsContent(
                                         SettingsRow(
                                             icon = HydraIcons.Image,
                                             title = stringResource(R.string.settings_screenshots_visibility),
-                                            subtitle = visibility.label,
+                                            trailingText = visibility.label,
                                             onClick = { openDialog = PrivacyDialog.Screenshots },
                                         )
                                     }
@@ -277,13 +271,13 @@ internal fun SettingsContent(
                                         SettingsRow(
                                             icon = HydraIcons.Message,
                                             title = stringResource(R.string.settings_screenshot_comments),
-                                            subtitle = stringResource(policy.labelRes),
+                                            trailingText = stringResource(policy.labelRes),
                                             onClick = { openDialog = PrivacyDialog.Comments },
                                         )
                                     }
                                     HydraDivider()
                                     SettingsSwitchRow(
-                                        icon = HydraIcons.HydraLogo,
+                                        icon = HydraIcons.Gift,
                                         title = stringResource(R.string.settings_allow_cloud_gifts),
                                         subtitle = stringResource(R.string.settings_allow_cloud_gifts_subtitle),
                                         checked = settings.allowCloudGifts,
@@ -497,23 +491,39 @@ internal fun SettingsContent(
 }
 
 @Composable
-private fun AccountCard(me: UserSummary, title: String, subtitle: String, onClick: () -> Unit) {
-    HydraCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Avatar(me.displayName, avatarColor(me), Modifier.sharedAvatar(me.id), size = 48.dp, imageUrl = me.avatarImageUrl)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+private fun AccountCard(me: UserSummary, title: String, subtitle: String, bannerUrl: String?, onClick: () -> Unit) {
+    HydraCard(Modifier.fillMaxWidth(), onClick = onClick) {
+        Box(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            if (bannerUrl != null) {
+                NetworkImage(url = bannerUrl, contentDescription = null, modifier = Modifier.matchParentSize())
+                Box(Modifier.matchParentSize().background(AccountBannerScrim))
             }
-            Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Avatar(me.displayName, avatarColor(me), Modifier.sharedAvatar(me.id), size = 48.dp, imageUrl = me.avatarImageUrl)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = if (bannerUrl != null) HydraColors.Body else HydraColors.Secondary)
+                }
+                Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(20.dp))
+            }
         }
     }
 }
+
+private val AccountBannerScrim = Brush.horizontalGradient(
+    0f to HydraColors.SurfaceLow,
+    0.45f to HydraColors.SurfaceLow.copy(alpha = 0.85f),
+    1f to HydraColors.SurfaceLow.copy(alpha = 0.35f),
+)
 
 @Composable
 private fun CloudCard(
@@ -523,27 +533,19 @@ private fun CloudCard(
 ) {
     val shape = RoundedCornerShape(8.dp)
     val subscribed = settings.cloud?.active == true
-    val cardBorder = if (subscribed) {
-        Modifier.border(
-            1.dp,
-            Brush.linearGradient(listOf(HydraColors.CloudStart.copy(alpha = 0.7f), HydraColors.CloudEnd.copy(alpha = 0.7f))),
-            shape,
-        )
-    } else {
-        Modifier.border(1.dp, HydraColors.Border, shape)
-    }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(HydraColors.SurfaceLow)
-            .then(cardBorder)
+            .border(1.dp, HydraColors.Border, shape)
             .then(if (subscribed) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        CloudLogoTile(subscribed)
+        Icon(HydraIcons.HydraLogo, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(width = 22.dp, height = 20.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.settings_hydra_cloud), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
             val cloud = settings.cloud

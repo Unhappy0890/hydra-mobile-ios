@@ -62,4 +62,5 @@
     <string name="settings_hide_classics_bookmark_subtitle">The striped ribbon in the corner of classics game pages</string>
     <string name="settings_classics_hero_layout">Show classics pages with Logo + Hero</string>
     <string name="settings_classics_hero_layout_subtitle">Use the regular game page artwork instead of the cover layout</string>
+    <string name="settings_username_handle">@%1$s</string>
 </resources>

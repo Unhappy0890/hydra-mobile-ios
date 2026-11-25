@@ -98,6 +98,16 @@ object HydraIcons {
     val Clock by lazy { stroke(circle(12f, 12f, 9f), "M12 7v5l3 2") }
     val Trophy by lazy { stroke("M8 21h8", "M12 17v4", "M7 4h10v5a5 5 0 0 1-10 0z", "M17 5h3v2a3 3 0 0 1-3 3", "M7 5H4v2a3 3 0 0 0 3 3") }
     val Cloud by lazy { stroke("M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z") }
+    val Mail by lazy { stroke(rect(2f, 4f, 20f, 16f, 2f), "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7") }
+    val Key by lazy { stroke("m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4", "m21 2-9.6 9.6", circle(7.5f, 15.5f, 5.5f)) }
+    val Gift by lazy {
+        stroke(
+            rect(3f, 8f, 18f, 4f, 1f),
+            "M12 8v13",
+            "M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7",
+            "M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5",
+        )
+    }
     val Zzz by lazy { stroke("M1.875 17.25h3.75l-3.75 4.5h3.75", "M8.625 10.5h4.5l-4.5 5.25h4.5", "M15.75 2.25h6l-6 6.75h6") }
     val CloudOff by lazy { stroke("m2 2 20 20", "M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193", "M21.532 16.5A4.5 4.5 0 0 0 17.5 8h-1.79A7.008 7.008 0 0 0 10 5.07") }
     val Flame by lazy { stroke("M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z") }
