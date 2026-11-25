@@ -1,7 +1,9 @@
 package gg.hydralauncher.mobile.core.designsystem.component
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -9,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -102,9 +106,16 @@ fun HydraTabRow(
 
 @Composable
 private fun FittedTabRow(tabs: List<HydraTab>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
-    Column(modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+    val available = maxWidth
+    Column(Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 6.dp).selectableGroup(),
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .widthIn(min = available)
+                .height(48.dp)
+                .padding(horizontal = 6.dp)
+                .selectableGroup(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             tabs.forEachIndexed { index, tab ->
@@ -140,6 +151,7 @@ private fun FittedTabRow(tabs: List<HydraTab>, selectedIndex: Int, onSelect: (In
             }
         }
         HydraDivider(color = HydraColors.Border)
+    }
     }
 }
 

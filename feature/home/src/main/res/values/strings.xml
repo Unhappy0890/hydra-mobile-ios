@@ -5,7 +5,6 @@
     <string name="home_view_game">View game</string>
     <string name="home_recently_played">Recently played</string>
     <string name="home_see_library">See library</string>
-    <string name="home_played">%1$s played</string>
     <string name="home_friends_playing">Friends playing now</string>
     <string name="home_see_all">See all</string>
     <string name="home_catalogue">Catalogue</string>

@@ -241,7 +241,7 @@ internal fun MessagesList(
                     title = stringResource(R.string.messages_section_chats),
                     expanded = chatsExpanded,
                     onToggle = { chatsExpanded = !chatsExpanded },
-                    badge = { SectionCount(conversations.size) },
+                    badge = { SectionCount(shown.size) },
                 )
             }
         }

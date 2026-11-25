@@ -187,54 +187,37 @@ private fun ArtworkSection(game: LibraryGame, viewModel: GamePropertiesViewModel
     val custom = game.customArtwork[kind]
     val current = custom ?: game.defaultArtwork[kind]
     val shape = RoundedCornerShape(8.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .background(HydraColors.SurfaceLow, shape)
-            .border(1.dp, HydraColors.Border, shape)
-            .padding(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Box(Modifier.width(PreviewWidth).height(PreviewHeight), contentAlignment = Alignment.Center) {
+    val card = Modifier
+        .fillMaxWidth()
+        .background(HydraColors.SurfaceLow, shape)
+        .border(1.dp, HydraColors.Border, shape)
+        .padding(14.dp)
+    val preview: @Composable (Modifier) -> Unit = { slot ->
+        Box(slot, contentAlignment = Alignment.Center) {
             ArtworkPreview(kind, current)
             if (busy) CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
         }
-        Column(Modifier.weight(1f).fillMaxHeight()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(kind.labelRes()), style = MaterialTheme.typography.titleSmall)
-                if (custom != null) {
-                    StatusBadge(stringResource(R.string.library_artwork_custom), tone = HydraColors.BrandTeal)
-                } else {
-                    StatusBadge(stringResource(R.string.library_artwork_default), tone = HydraColors.Secondary)
-                }
-            }
-            Text(
-                stringResource(kind.resolutionRes()),
-                style = MaterialTheme.typography.labelSmall,
-                color = HydraColors.Secondary,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            Spacer(Modifier.weight(1f).heightIn(min = 12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                HydraButton(
-                    text = stringResource(R.string.library_artwork_browse),
-                    onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
-                    style = HydraButtonStyle.Outline,
-                    leadingIcon = HydraIcons.Image,
-                    enabled = canSave && !busy,
-                    height = 44.dp,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                HydraButton(
-                    text = stringResource(R.string.library_artwork_use_default),
-                    onClick = { viewModel.reset(gameId, kind) },
-                    style = HydraButtonStyle.Outline,
-                    enabled = canSave && !busy && custom != null,
-                    height = 44.dp,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+    }
+    val details: @Composable (Modifier, Boolean) -> Unit = { slot, pushButtonsDown ->
+        ArtworkDetails(
+            kind = kind,
+            custom = custom != null,
+            canBrowse = canSave && !busy,
+            onBrowse = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+            onUseDefault = { viewModel.reset(gameId, kind) },
+            pushButtonsDown = pushButtonsDown,
+            modifier = slot,
+        )
+    }
+    if (kind == ArtworkKind.Hero) {
+        Column(card, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            preview(Modifier.fillMaxWidth())
+            details(Modifier.fillMaxWidth(), false)
+        }
+    } else {
+        Row(card.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            preview(Modifier.width(PreviewWidth).height(PreviewHeight))
+            details(Modifier.weight(1f).fillMaxHeight(), true)
         }
     }
     if (!canSave) {
@@ -291,6 +274,54 @@ private fun ArtworkSection(game: LibraryGame, viewModel: GamePropertiesViewModel
         )
         ArtworkOptionsState.Loading, null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = HydraColors.Body, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun ArtworkDetails(
+    kind: ArtworkKind,
+    custom: Boolean,
+    canBrowse: Boolean,
+    onBrowse: () -> Unit,
+    onUseDefault: () -> Unit,
+    pushButtonsDown: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(kind.labelRes()), style = MaterialTheme.typography.titleSmall)
+            if (custom) {
+                StatusBadge(stringResource(R.string.library_artwork_custom), tone = HydraColors.BrandTeal)
+            } else {
+                StatusBadge(stringResource(R.string.library_artwork_default), tone = HydraColors.Secondary)
+            }
+        }
+        Text(
+            stringResource(kind.resolutionRes()),
+            style = MaterialTheme.typography.labelSmall,
+            color = HydraColors.Secondary,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Spacer(if (pushButtonsDown) Modifier.weight(1f).heightIn(min = 12.dp) else Modifier.height(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HydraButton(
+                text = stringResource(R.string.library_artwork_browse),
+                onClick = onBrowse,
+                style = HydraButtonStyle.Outline,
+                leadingIcon = HydraIcons.Image,
+                enabled = canBrowse,
+                height = 44.dp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            HydraButton(
+                text = stringResource(R.string.library_artwork_use_default),
+                onClick = onUseDefault,
+                style = HydraButtonStyle.Outline,
+                enabled = canBrowse && custom,
+                height = 44.dp,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

@@ -147,8 +147,6 @@
 
     <!-- Properties -->
     <string name="library_back">Back</string>
-    <string name="library_properties_sections">Properties sections</string>
-    <string name="library_tab_customization">Customization</string>
     <string name="library_tab_danger_zone">Danger zone</string>
     <string name="library_danger_zone_description">Actions that delete or change this game\'s data.</string>
     <string name="library_artwork">Artwork</string>

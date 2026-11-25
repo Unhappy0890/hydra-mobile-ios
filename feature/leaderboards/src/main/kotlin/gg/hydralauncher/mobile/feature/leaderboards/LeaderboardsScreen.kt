@@ -6,11 +6,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,6 +61,7 @@ import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.leaderboardValue
 
 private val SideShape = RoundedCornerShape(4.dp)
+private val MetricCardMinHeight = 64.dp
 
 @Composable
 internal fun LeaderboardsScreen(
@@ -256,7 +255,7 @@ private fun MetricPicker(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         metrics.chunked(2).forEach { pair ->
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { metric ->
                     val leader = boards[metric.id]?.entries?.firstOrNull()
                     MetricCard(
@@ -265,7 +264,7 @@ private fun MetricPicker(
                         leader = leader,
                         selected = metric.id == selected,
                         onClick = { onSelect(metric.id) },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        modifier = Modifier.weight(1f).heightIn(min = MetricCardMinHeight),
                     )
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -285,7 +284,6 @@ private fun MetricCard(
 ) {
     Box(
         modifier = modifier
-            .heightIn(min = 60.dp)
             .clip(SideShape)
             .background(if (selected) Color.Transparent else Color(0x08FFFFFF))
             .then(

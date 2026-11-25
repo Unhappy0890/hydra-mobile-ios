@@ -164,8 +164,6 @@
     <string name="achievements_hidden_message">Contains spoilers · tap to reveal</string>
     <string name="achievements_unlocked_on">Unlocked %1$s</string>
 
-    <string name="reviews_average_caption">Average score from Hydra players</string>
-    <string name="reviews_write">Write a review</string>
     <string name="reviews_sort_score">Score</string>
     <string name="reviews_sort_flip">%1$s. Tap again for %2$s</string>
     <string name="reviews_page_failed">Couldn\'t load more reviews</string>

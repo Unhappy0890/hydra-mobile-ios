@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,7 +57,7 @@ fun GameCover(
     cornerRadius: Dp = 6.dp,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .then(if (width != null) Modifier.width(width) else Modifier)
             .aspectRatio(2f / 3f)
@@ -69,7 +70,7 @@ fun GameCover(
             HydraIcons.Gamepad,
             contentDescription = null,
             tint = HydraColors.Disabled,
-            modifier = Modifier.size((maxWidth * 0.4f).coerceIn(12.dp, 40.dp)),
+            modifier = Modifier.fillMaxWidth(0.4f).widthIn(max = 40.dp).aspectRatio(1f),
         )
         if (url.isNotBlank()) {
             NetworkImage(url = url, contentDescription = null, placeholderColor = Color.Transparent, modifier = Modifier.matchParentSize())

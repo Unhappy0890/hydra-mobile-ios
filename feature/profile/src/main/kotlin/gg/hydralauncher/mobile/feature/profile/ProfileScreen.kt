@@ -485,7 +485,6 @@ internal fun ProfileContent(
                 onSelectTab = selectTab,
                 actions = actions,
                 onOpenMenu = { showMenu = true },
-                onShare = { share(uiState.profile) },
                 onShowFriends = actions.onLoadFriends,
                 friends = friends,
                 initialSouvenirId = initialSouvenirId,
@@ -660,7 +659,6 @@ private fun ProfileBody(
     onSelectTab: (ProfileTab) -> Unit,
     actions: ProfileActions,
     onOpenMenu: () -> Unit,
-    onShare: () -> Unit,
     onShowFriends: () -> Unit,
     initialSouvenirId: String? = null,
 ) {
@@ -849,11 +847,10 @@ private fun ProfileBody(
                     scrolled = { listState.firstItemScroll() },
                     onAvatarClick = { viewingAvatar = true },
                     onOpenMenu = onOpenMenu,
-                    onShare = onShare,
                     actions = actions,
                 )
             }
-            item(key = "identity") { ProfileIdentity(profile, onBadgesClick = { showBadges = true }, onEditProfile = actions.onEditProfile) }
+            item(key = "identity") { ProfileIdentity(profile, onBadgesClick = { showBadges = true }) }
             if (profile.isPrivate) {
                 item(key = "locked") { LockedProfile() }
                 return@LazyColumn
@@ -958,7 +955,6 @@ private fun ProfileLoading(user: UserSummary) {
             scrolled = { 0 },
             onAvatarClick = {},
             onOpenMenu = {},
-            onShare = {},
             actions = null,
         )
         ProfileIdentity(placeholder, onBadgesClick = {})
@@ -974,7 +970,6 @@ private fun ProfileHero(
     scrolled: () -> Int,
     onAvatarClick: () -> Unit,
     onOpenMenu: () -> Unit,
-    onShare: () -> Unit,
     /** Null while loading: the action row stays empty. */
     actions: ProfileActions?,
 ) {
@@ -1045,7 +1040,6 @@ private fun ProfileHero(
                     relation = profile.relation,
                     actions = actions,
                     onOpenMenu = onOpenMenu,
-                    onShare = onShare,
                     modifier = Modifier.padding(bottom = 2.dp),
                 )
             }
@@ -1108,7 +1102,6 @@ private fun HeroActions(
     relation: Relation,
     actions: ProfileActions,
     onOpenMenu: () -> Unit,
-    onShare: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1196,7 +1189,7 @@ private fun FriendsStatus() {
 private val FriendsTeal = Color(0xFF3FD3B5)
 
 @Composable
-private fun ProfileIdentity(profile: UserProfile, onBadgesClick: () -> Unit, onEditProfile: (() -> Unit)? = null) {
+private fun ProfileIdentity(profile: UserProfile, onBadgesClick: () -> Unit) {
     val isSelf = profile.relation == Relation.Self
     Column(
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),

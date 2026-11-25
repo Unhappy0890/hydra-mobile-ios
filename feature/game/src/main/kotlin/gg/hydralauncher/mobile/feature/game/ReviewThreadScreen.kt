@@ -591,8 +591,6 @@ private fun ReplyBar(
     onCancel: () -> Unit,
     onSubmit: () -> Unit,
 ) {
-    val focusManager = LocalFocusManager.current
-    var focused by remember { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxWidth()
@@ -642,10 +640,24 @@ private fun ReplyBar(
                         onValueChange = onTextChange,
                         modifier = Modifier
                             .weight(1f)
-                            .focusRequester(focusRequester)
-                            .onFocusChanged { focused = it.isFocused },
+                            .focusRequester(focusRequester),
                         placeholder = { Text(stringResource(R.string.thread_reply_placeholder), color = HydraColors.Placeholder) },
                         textStyle = MaterialTheme.typography.bodyMedium,
+                        trailingIcon = if (draft.text.isNotEmpty() && !draft.isSubmitting) {
+                            {
+                                HydraIconButton(
+                                    icon = HydraIcons.Close,
+                                    contentDescription = stringResource(R.string.thread_cancel),
+                                    onClick = onCancel,
+                                    style = HydraIconButtonStyle.Plain,
+                                    size = 40.dp,
+                                    iconSize = 18.dp,
+                                    tint = HydraColors.Secondary,
+                                )
+                            }
+                        } else {
+                            null
+                        },
                         minLines = 1,
                         maxLines = 5,
                         enabled = !draft.isSubmitting,
