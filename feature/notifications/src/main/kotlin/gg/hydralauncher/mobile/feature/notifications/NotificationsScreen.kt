@@ -11,11 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -134,6 +136,17 @@ internal fun NotificationsScreen(
                 )
             },
             actions = {
+                if (uiState.hasUnread || uiState.unreadCount > 0) {
+                    HydraIconButton(
+                        icon = HydraIcons.CheckCircle,
+                        contentDescription = stringResource(R.string.notifications_mark_all_read),
+                        onClick = viewModel::markAllRead,
+                        style = HydraIconButtonStyle.Plain,
+                        size = 48.dp,
+                        iconSize = 22.dp,
+                        tint = HydraColors.Muted,
+                    )
+                }
                 if (uiState.notifications.isNotEmpty()) {
                     var menuOpen by remember { mutableStateOf(false) }
                     Box {
@@ -147,16 +160,6 @@ internal fun NotificationsScreen(
                             tint = HydraColors.Muted,
                         )
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = HydraColors.SurfaceHigh) {
-                            if (uiState.hasUnread) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.notifications_mark_all_read), color = HydraColors.Muted) },
-                                    leadingIcon = { Icon(HydraIcons.CheckCircle, contentDescription = null, tint = HydraColors.Body) },
-                                    onClick = {
-                                        menuOpen = false
-                                        viewModel.markAllRead()
-                                    },
-                                )
-                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.notifications_clear_all), color = HydraColors.ErrorText) },
                                 leadingIcon = { Icon(HydraIcons.Trash, contentDescription = null, tint = HydraColors.ErrorText) },
@@ -173,7 +176,7 @@ internal fun NotificationsScreen(
         HydraTabRow(
             tabs = listOf(
                 HydraTab(stringResource(R.string.notifications_tab_all)),
-                HydraTab(stringResource(R.string.notifications_tab_unread)),
+                HydraTab(stringResource(R.string.notifications_tab_unread), count = uiState.unreadCount.takeIf { it > 0 }),
             ),
             selectedIndex = if (uiState.unreadOnly) 1 else 0,
             onSelect = { viewModel.setUnreadOnly(it == 1) },
@@ -272,11 +275,13 @@ private fun NotificationRow(
     onDelete: () -> Unit,
 ) {
     val kind = notification.kind
+    val unread = !notification.isRead
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .background(if (notification.isRead) HydraColors.Background else HydraColors.SurfaceLow)
+            .background(if (unread) HydraColors.SurfaceLow else HydraColors.Background)
+            .drawBehind { if (unread) drawRect(HydraColors.BrandTeal, size = Size(UnreadEdge.toPx(), size.height)) }
             .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -312,40 +317,20 @@ private fun NotificationRow(
                 FriendRequestStatus.Answered -> RequestStatusText(R.string.notifications_request_answered)
             }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            var menuOpen by remember { mutableStateOf(false) }
-            Box {
-                HydraIconButton(
-                    icon = HydraIcons.MoreVertical,
-                    contentDescription = stringResource(R.string.notifications_more),
-                    onClick = { menuOpen = true },
-                    style = HydraIconButtonStyle.Plain,
-                    size = 36.dp,
-                    iconSize = 18.dp,
-                    tint = HydraColors.Secondary,
-                )
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = HydraColors.SurfaceHigh) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.notifications_dismiss), color = HydraColors.Muted) },
-                        leadingIcon = { Icon(HydraIcons.Close, contentDescription = null, tint = HydraColors.Body) },
-                        onClick = {
-                            menuOpen = false
-                            onDelete()
-                        },
-                    )
-                }
-            }
-            if (!notification.isRead) {
-                Box(
-                    Modifier
-                        .padding(top = 4.dp)
-                        .size(8.dp)
-                        .background(HydraColors.Error, CircleShape),
-                )
-            }
-        }
+        HydraIconButton(
+            icon = HydraIcons.Close,
+            contentDescription = stringResource(R.string.notifications_dismiss),
+            onClick = onDelete,
+            modifier = Modifier.offset(y = (-6).dp),
+            style = HydraIconButtonStyle.Plain,
+            size = 48.dp,
+            iconSize = 18.dp,
+            tint = HydraColors.Secondary,
+        )
     }
 }
+
+private val UnreadEdge = 3.dp
 
 @Composable
 private fun NotificationPicture(notification: HydraNotification) {

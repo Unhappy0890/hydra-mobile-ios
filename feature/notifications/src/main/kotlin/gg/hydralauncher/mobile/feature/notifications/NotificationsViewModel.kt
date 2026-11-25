@@ -32,6 +32,7 @@ data class NotificationsUiState(
     val pendingRequests: Set<String> = emptySet(),
     val friendIds: Set<String> = emptySet(),
     val unreadOnly: Boolean = false,
+    val unreadCount: Int = 0,
 ) {
     val hasUnread: Boolean get() = notifications.any { !it.isRead }
 
@@ -57,8 +58,14 @@ class NotificationsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val state = MutableStateFlow(NotificationsUiState())
-    val uiState: StateFlow<NotificationsUiState> = combine(state, friendsRepository.requests, friendsRepository.friends) { current, requests, friends ->
+    val uiState: StateFlow<NotificationsUiState> = combine(
+        state,
+        friendsRepository.requests,
+        friendsRepository.friends,
+        notificationsRepository.unreadCount,
+    ) { current, requests, friends, unreadCount ->
         current.copy(
+            unreadCount = unreadCount,
             pendingRequests = requests.filter { it.direction == FriendRequest.Direction.Received }.mapTo(mutableSetOf()) { it.user.id },
             friendIds = friends.mapTo(mutableSetOf()) { it.user.id },
         )
