@@ -64,6 +64,8 @@ import kotlinx.coroutines.withContext
 private val DisplayNameLength = 3..50
 private const val CROP_SOURCE_BYTES = 40 * 1024 * 1024
 private const val GIF_MIME = "image/gif"
+private val SheetSpinnerSize = 20.dp
+private val SheetSpinnerStroke = 2.dp
 
 private class PendingCrop(val target: ProfileImageTarget, val bitmap: Bitmap)
 
@@ -160,7 +162,7 @@ internal fun EditProfileSheet(
                 style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
                 modifier = Modifier.weight(1f),
             )
-            if (saving) CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+            if (saving) SheetSpinner()
         }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
@@ -221,7 +223,7 @@ internal fun EditProfileSheet(
             },
             trailing = when {
                 launches.pending == ProfileImageTarget.Avatar -> {
-                    { PickerOpening() }
+                    { SheetSpinner() }
                 }
                 avatarUrl != null -> {
                     { CurrentImage(avatarUrl, Modifier.size(36.dp)) }
@@ -241,7 +243,7 @@ internal fun EditProfileSheet(
             },
             trailing = when {
                 launches.pending == ProfileImageTarget.Banner -> {
-                    { PickerOpening() }
+                    { SheetSpinner() }
                 }
                 !isCloudSubscriber -> {
                     { Text(stringResource(R.string.profile_banner_cloud_only), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary) }
@@ -311,8 +313,8 @@ private fun PrivacyHint(onClick: () -> Unit) {
 }
 
 @Composable
-private fun PickerOpening() {
-    CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+private fun SheetSpinner() {
+    CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = SheetSpinnerStroke, modifier = Modifier.size(SheetSpinnerSize))
 }
 
 @Composable
