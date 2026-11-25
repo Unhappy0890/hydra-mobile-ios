@@ -104,7 +104,9 @@ class LeaderboardsViewModel @Inject constructor(
                         signedIn = signedIn,
                         me = it.me.takeIf { signedIn },
                         tab = if (signedIn) it.tab else LeaderboardTab.Rankings,
-                        filters = if (signedIn) it.filters else it.filters.copy(scope = LeaderboardScope.Global),
+                        filters = it.filters.copy(
+                            scope = if (signedIn) displayPreferences.preferences.value.leaderboardScope else LeaderboardScope.Global,
+                        ),
                         games = if (signedIn) it.games else Load.Loading,
                         activity = if (signedIn) it.activity else Load.Loading,
                         streaks = if (signedIn) it.streaks else Load.Loading,
