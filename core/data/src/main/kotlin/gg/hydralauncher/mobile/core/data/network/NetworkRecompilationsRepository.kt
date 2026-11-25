@@ -52,7 +52,6 @@ internal class NetworkRecompilationsRepository @Inject constructor(
             repositoryUrl = dto.repository?.url?.takeIf { it.startsWith(GITHUB) },
             versionName = dto.versionName,
             releasedAt = dto.releasedAt?.let(::parseInstant)?.takeIf { it > 0 },
-            downloadCount = dto.downloadCount,
             stars = dto.stars,
             license = dto.license?.takeIf { it.isNotBlank() },
             systems = dto.systems,
@@ -77,7 +76,6 @@ internal class NetworkRecompilationsRepository @Inject constructor(
                 title = release.name?.takeIf { it.isNotBlank() } ?: release.version ?: release.tag,
                 notesMarkdown = release.notesMarkdown?.takeIf { it.isNotBlank() },
                 publishedAt = release.publishedAt?.let(::parseInstant)?.takeIf { it > 0 },
-                url = release.url?.takeIf { it.startsWith(GITHUB) },
                 isLatest = release.isLatest,
                 assetCount = release.assets.size,
             )

@@ -38,7 +38,6 @@ data class RecompilationDetailsDto(
     val versionName: String? = null,
     val releasedAt: String? = null,
     val releaseUrl: String? = null,
-    val downloadCount: Long = 0,
     val stars: Long = 0,
     val license: String? = null,
     val systems: List<String> = emptyList(),

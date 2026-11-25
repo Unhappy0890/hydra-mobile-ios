@@ -30,7 +30,6 @@ data class RecompilationDetails(
     val repositoryUrl: String?,
     val versionName: String?,
     val releasedAt: Long?,
-    val downloadCount: Long,
     val stars: Long,
     val license: String?,
     val systems: List<String>,
@@ -52,7 +51,6 @@ data class RecompilationRelease(
     val title: String,
     val notesMarkdown: String?,
     val publishedAt: Long?,
-    val url: String?,
     val isLatest: Boolean,
     val assetCount: Int,
 )
