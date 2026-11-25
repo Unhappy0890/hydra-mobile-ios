@@ -298,9 +298,7 @@ private fun FullscreenMedia(
 }
 
 private suspend fun PagerState.showPage(index: Int) {
-    val distance = index - currentPage
-    if (abs(distance) > 1) scrollToPage(if (distance > 0) index - 1 else index + 1)
-    animateScrollToPage(index)
+    if (abs(index - currentPage) > 1) scrollToPage(index) else animateScrollToPage(index)
 }
 
 /** Videos carry a stream URL in fullUrl; images always come from the thumbnail or full-size still. */
