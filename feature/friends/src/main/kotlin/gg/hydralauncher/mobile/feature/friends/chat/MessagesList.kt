@@ -166,7 +166,7 @@ internal fun MessagesList(
             if (autoLoad && rowCount > 0 && last >= shownCount - 5) rowCount else -1
         }.collect { nearEnd -> if (nearEnd >= 0) onLoadMore() }
     }
-    if (conversations.isEmpty() && official == null && !(paging.firstPageLoaded && startable.isNotEmpty())) {
+    if (conversations.isEmpty() && official == null && !(paging.firstPageLoaded && (startable.isNotEmpty() || showSearch))) {
         when {
             paging.firstPageLoaded -> Box(Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.TopCenter) {
                 EmptyState(
