@@ -20,9 +20,12 @@ class LaunchGuard internal constructor() {
 
     val busy: Boolean get() = pending != null
 
+    private var leftApp = false
+
     fun launch(key: Any = Unit, start: () -> Unit) {
         if (pending != null) return
         pending = key
+        leftApp = false
         try {
             start()
         } catch (failure: Exception) {
@@ -33,6 +36,19 @@ class LaunchGuard internal constructor() {
 
     fun release() {
         pending = null
+        leftApp = false
+    }
+
+    internal fun onPause() {
+        if (pending != null) leftApp = true
+    }
+
+    internal fun onResume() {
+        if (leftApp) release()
+    }
+
+    internal fun releaseIfNeverLeft() {
+        if (!leftApp) release()
     }
 }
 
@@ -42,16 +58,20 @@ fun rememberLaunchGuard(): LaunchGuard {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) guard.release()
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> guard.onPause()
+                Lifecycle.Event.ON_RESUME -> guard.onResume()
+                else -> Unit
+            }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
     val pending = guard.pending
-    LaunchedEffect(pending, lifecycle) {
+    LaunchedEffect(pending) {
         if (pending == null) return@LaunchedEffect
         delay(UNANSWERED_LAUNCH_MS)
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) guard.release()
+        guard.releaseIfNeverLeft()
     }
     return guard
 }
