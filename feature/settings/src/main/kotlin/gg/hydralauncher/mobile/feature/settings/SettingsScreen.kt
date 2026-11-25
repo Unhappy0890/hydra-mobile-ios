@@ -66,6 +66,7 @@ import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.model.UserSettings
 import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.core.ui.LegalLinks
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.avatarColor
@@ -73,8 +74,6 @@ import gg.hydralauncher.mobile.core.ui.avatarImageUrl
 import gg.hydralauncher.mobile.core.ui.sharedAvatar
 import java.text.DateFormat
 import java.util.Date
-
-private const val HYDRA_URL = "https://hydralauncher.gg"
 
 @Composable
 internal fun SettingsScreen(
@@ -382,7 +381,28 @@ internal fun SettingsContent(
                                     title = stringResource(R.string.settings_about),
                                     subtitle = stringResource(R.string.settings_version, settings.appVersion),
                                     showChevron = false,
-                                    onClick = { uriHandler.openUri(HYDRA_URL) },
+                                    onClick = null,
+                                )
+                                HydraDivider()
+                                SettingsRow(
+                                    icon = HydraIcons.Lock,
+                                    title = stringResource(R.string.settings_privacy_policy),
+                                    trailingIcon = HydraIcons.ExternalLink,
+                                    onClick = { runCatching { uriHandler.openUri(LegalLinks.privacyPolicy()) } },
+                                )
+                                HydraDivider()
+                                SettingsRow(
+                                    icon = HydraIcons.Clipboard,
+                                    title = stringResource(R.string.settings_terms_of_use),
+                                    trailingIcon = HydraIcons.ExternalLink,
+                                    onClick = { runCatching { uriHandler.openUri(LegalLinks.termsOfUse()) } },
+                                )
+                                HydraDivider()
+                                Text(
+                                    stringResource(R.string.settings_trademark_notice),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = HydraColors.Secondary,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                                 )
                             }
                         }
@@ -589,6 +609,7 @@ private fun SettingsRow(
     subtitle: String? = null,
     trailingText: String? = null,
     showChevron: Boolean = true,
+    trailingIcon: ImageVector = HydraIcons.ChevronRight,
 ) {
     Row(
         modifier = Modifier
@@ -605,7 +626,7 @@ private fun SettingsRow(
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
         }
         if (trailingText != null) Text(trailingText, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
-        if (showChevron) Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(18.dp))
+        if (showChevron) Icon(trailingIcon, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(18.dp))
     }
 }
 

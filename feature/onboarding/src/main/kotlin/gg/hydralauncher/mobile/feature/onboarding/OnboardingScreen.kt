@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -73,6 +74,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.rememberAnimationsEnabled
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.ui.LegalLinks
 import kotlin.math.min
 import kotlinx.coroutines.launch
 
@@ -270,6 +272,7 @@ private fun OnboardingPage(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         HydraButton(stringResource(R.string.onboarding_sign_in), onClick = onSignIn, height = 52.dp, modifier = Modifier.fillMaxWidth())
                         SignInNote(failed = state.signInFailed, host = signInHost)
+                        LegalLinksRow()
                     }
                 }
             }
@@ -294,6 +297,23 @@ private fun StepText(title: String, body: String) {
             body,
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Normal),
             color = HydraColors.Body,
+        )
+    }
+}
+
+@Composable
+private fun LegalLinksRow() {
+    val uriHandler = LocalUriHandler.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        HydraTextButton(
+            stringResource(R.string.onboarding_terms_of_use),
+            onClick = { runCatching { uriHandler.openUri(LegalLinks.termsOfUse()) } },
+            color = HydraColors.Secondary,
+        )
+        HydraTextButton(
+            stringResource(R.string.onboarding_privacy_policy),
+            onClick = { runCatching { uriHandler.openUri(LegalLinks.privacyPolicy()) } },
+            color = HydraColors.Secondary,
         )
     }
 }
