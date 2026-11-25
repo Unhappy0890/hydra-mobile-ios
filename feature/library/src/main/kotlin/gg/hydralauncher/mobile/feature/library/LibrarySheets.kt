@@ -579,7 +579,7 @@ private fun LibrarySource.labelRes(): Int = when (this) {
 private val LibrarySource.icon: ImageVector
     get() = when (this) {
         LibrarySource.Steam -> HydraIcons.SteamLibrary
-        LibrarySource.Epic -> HydraIcons.EpicLibrary
+        LibrarySource.Epic -> HydraIcons.EpicLogo
     }
 
 /** Right-click on a desktop collection: Rename collection, Delete collection. */
