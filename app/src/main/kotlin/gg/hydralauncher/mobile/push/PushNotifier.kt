@@ -75,36 +75,48 @@ class PushNotifier @Inject constructor(
     }
 
     private fun chat(data: Map<String, String>): NotificationCompat.Builder? {
-        val sender = data[PushMessage.SENDER_DISPLAY_NAME]?.takeIf { it.isNotBlank() } ?: return null
-        val text = if (data[PushMessage.HAS_ATTACHMENTS] == true.toString()) R.string.push_chat_image else R.string.push_chat_message
+        val title = data.text(PushMessage.TITLE) ?: data.text(PushMessage.SENDER_DISPLAY_NAME) ?: return null
+        val body = data.text(PushMessage.BODY) ?: context.getString(
+            if (data[PushMessage.HAS_ATTACHMENTS] == true.toString()) R.string.push_chat_image else R.string.push_chat_message,
+        )
         return NotificationCompat.Builder(context, CHANNEL_CHAT)
-            .setContentTitle(sender)
-            .setContentText(context.getString(text))
+            .setContentTitle(title)
+            .setContentText(body)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
     }
 
     private suspend fun notification(data: Map<String, String>): NotificationCompat.Builder? {
-        val id = data[PushMessage.NOTIFICATION_ID] ?: return null
-        val type = data[PushMessage.TYPE] ?: return null
-        val notification = notifications.fromPush(id, type, data[PushMessage.VARIABLES], data[PushMessage.PICTURE_URL], data[PushMessage.URL])
-        val text = context.resources.notificationText(notification.kind)
+        val serverBody = data.text(PushMessage.BODY)
+        val body = serverBody ?: localNotificationText(data) ?: return null
         return NotificationCompat.Builder(context, CHANNEL_ACTIVITY)
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .apply { if (serverBody != null) data.text(PushMessage.TITLE)?.let(::setContentTitle) }
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setCategory(NotificationCompat.CATEGORY_SOCIAL)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
     }
 
+    private suspend fun localNotificationText(data: Map<String, String>): String? {
+        val id = data[PushMessage.NOTIFICATION_ID] ?: return null
+        val type = data[PushMessage.TYPE] ?: return null
+        val notification = notifications.fromPush(id, type, data[PushMessage.VARIABLES], data[PushMessage.PICTURE_URL], data[PushMessage.URL])
+        return context.resources.notificationText(notification.kind)
+    }
+
     private fun official(data: Map<String, String>): NotificationCompat.Builder? {
-        val preview = data[PushMessage.PREVIEW]?.takeIf { it.isNotBlank() } ?: context.getString(R.string.push_official_message)
-        val title = data[PushMessage.TITLE]?.takeIf { it.isNotBlank() } ?: context.getString(R.string.push_official_sender)
+        val body = data.text(PushMessage.BODY)
+            ?: data.text(PushMessage.PREVIEW)
+            ?: context.getString(R.string.push_official_message)
+        val title = data.text(PushMessage.TITLE) ?: context.getString(R.string.push_official_sender)
         return NotificationCompat.Builder(context, CHANNEL_HYDRA)
             .setContentTitle(title)
-            .setContentText(preview)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(preview))
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
     }
+
+    private fun Map<String, String>.text(key: String) = this[key]?.takeIf { it.isNotBlank() }
 
     private companion object {
         const val CHANNEL_CHAT = "chat"

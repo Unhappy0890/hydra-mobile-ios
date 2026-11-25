@@ -19,5 +19,6 @@ object PushMessage {
 
     const val MESSAGE_ID = "messageId"
     const val TITLE = "title"
+    const val BODY = "body"
     const val PREVIEW = "preview"
 }
