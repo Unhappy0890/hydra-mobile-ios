@@ -71,8 +71,7 @@ data class SearchUiState(
 ) {
     val hasQuery: Boolean get() = query.isNotBlank()
 
-    /** Filters browse the catalogue without a query, as on desktop. */
-    val showsResults: Boolean get() = hasQuery || !filters.isEmpty
+    val browsing: Boolean get() = !hasQuery && filters.isEmpty
 }
 
 /** What one search covers. */
@@ -128,7 +127,6 @@ class SearchViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { (key, _) ->
             when {
-                key.query.isEmpty() && key.filters.isEmpty -> flowOf(KeyedResults(key, SearchResults.Idle))
                 key.query.isNotEmpty() && key.query.length < MIN_QUERY_LENGTH -> flowOf(KeyedResults(key, SearchResults.TooShort))
                 else -> combine(pages(key), ownedIds) { pages, owned -> KeyedResults(key, pages.toResults(owned)) }
             }
@@ -153,7 +151,6 @@ class SearchViewModel @Inject constructor(
                 else -> emptyList()
             },
             results = when {
-                q.isEmpty() && currentFilters.isEmpty -> SearchResults.Idle
                 q.isNotEmpty() && q.length < MIN_QUERY_LENGTH -> SearchResults.TooShort
                 // Debounce pending for a new query, mode or filter: show loading rather than stale results.
                 answer.key.query.lowercase() != q || answer.key.mode != currentMode || answer.key.filters != currentFilters ->

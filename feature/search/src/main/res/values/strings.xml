@@ -57,4 +57,12 @@
         <item quantity="one">Type at least %d character to search</item>
         <item quantity="other">Type at least %d characters to search</item>
     </plurals>
+    <string name="search_browse_by_genre">Browse by genre</string>
+    <string name="search_popular">Popular in the catalogue</string>
+    <string name="search_genre_action">Action</string>
+    <string name="search_genre_adventure">Adventure</string>
+    <string name="search_genre_rpg">RPG</string>
+    <string name="search_genre_indie">Indie</string>
+    <string name="search_genre_strategy">Strategy</string>
+    <string name="search_genre_simulation">Simulation</string>
 </resources>

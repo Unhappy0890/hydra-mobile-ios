@@ -56,15 +56,25 @@ fun GameCover(
     cornerRadius: Dp = 6.dp,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
-    NetworkImage(
-        url = url,
-        contentDescription = null,
+    BoxWithConstraints(
         modifier = modifier
             .then(if (width != null) Modifier.width(width) else Modifier)
             .aspectRatio(2f / 3f)
             .clip(shape)
+            .background(HydraColors.SurfaceLow)
             .border(1.dp, HydraColors.Border, shape),
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            HydraIcons.Gamepad,
+            contentDescription = null,
+            tint = HydraColors.Disabled,
+            modifier = Modifier.size((maxWidth * 0.4f).coerceIn(12.dp, 40.dp)),
+        )
+        if (url.isNotBlank()) {
+            NetworkImage(url = url, contentDescription = null, placeholderColor = Color.Transparent, modifier = Modifier.matchParentSize())
+        }
+    }
 }
 
 /**

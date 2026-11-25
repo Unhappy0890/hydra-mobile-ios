@@ -69,6 +69,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTag
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraSegmented
 import gg.hydralauncher.mobile.core.designsystem.component.Overline
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -78,6 +79,7 @@ import gg.hydralauncher.mobile.core.model.CatalogueFilters
 import gg.hydralauncher.mobile.core.model.CatalogueMode
 import gg.hydralauncher.mobile.core.model.CatalogueSort
 import gg.hydralauncher.mobile.core.ui.GameCover
+import gg.hydralauncher.mobile.core.ui.classicsBadgeLabel
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
@@ -117,6 +119,7 @@ internal fun SearchScreen(
         onClearRecents = viewModel::clearRecentSearches,
         onRetry = viewModel::retry,
         onLoadMore = viewModel::loadMore,
+        onGenrePick = { viewModel.toggleFilter(CatalogueFilter.Genres, it) },
         onResultClick = { entry ->
             viewModel.onResultOpened()
             onGameClick(entry.game.id)
@@ -179,6 +182,7 @@ internal fun SearchContent(
     onResultClick: (CatalogueEntry) -> Unit,
     onAddToLibrary: (CatalogueEntry) -> Unit,
     modifier: Modifier = Modifier,
+    onGenrePick: (String) -> Unit = {},
 ) {
     Column(
         modifier
@@ -213,17 +217,19 @@ internal fun SearchContent(
                     )
                 }
             }
-            if (!uiState.showsResults) {
-                filterChips()
-                if (uiState.recentSearches.isEmpty()) {
-                    item(key = "empty") {
-                        EmptyState(
-                            icon = HydraIcons.Search,
-                            title = stringResource(R.string.search_empty_title),
-                            message = stringResource(R.string.search_empty_message),
-                        )
+            if (uiState.hasQuery) {
+                items(uiState.recentSearches, key = { "recent-$it" }) { recent ->
+                    RecentSearchRow(text = recent, onPick = { onRecentPick(recent) }, onForget = { onForgetRecent(recent) })
+                }
+                if (uiState.recentSearches.isNotEmpty()) {
+                    item(key = "recent-divider") {
+                        HydraDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = HydraColors.Border)
                     }
-                } else {
+                }
+                filterChips()
+            } else {
+                filterChips()
+                if (uiState.recentSearches.isNotEmpty()) {
                     item(key = "recent-header") {
                         Row(
                             modifier = Modifier
@@ -240,89 +246,78 @@ internal fun SearchContent(
                         RecentSearchRow(text = recent, onPick = { onRecentPick(recent) }, onForget = { onForgetRecent(recent) })
                     }
                 }
-            } else {
-                items(uiState.recentSearches, key = { "recent-$it" }) { recent ->
-                    RecentSearchRow(text = recent, onPick = { onRecentPick(recent) }, onForget = { onForgetRecent(recent) })
+                if (uiState.browsing && uiState.mode == CatalogueMode.Modern) {
+                    item(key = "genres") { GenreShortcuts(onPick = onGenrePick) }
                 }
-                if (uiState.recentSearches.isNotEmpty()) {
-                    item(key = "recent-divider") {
-                        HydraDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = HydraColors.Border)
+            }
+            when (val results = uiState.results) {
+                SearchResults.Idle -> Unit
+                SearchResults.TooShort -> item(key = "too-short") {
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.search_min_characters,
+                            SearchViewModel.MIN_QUERY_LENGTH,
+                            SearchViewModel.MIN_QUERY_LENGTH,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HydraColors.Secondary,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                    )
+                }
+                SearchResults.Loading -> item(key = "loading") {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
                     }
                 }
-                filterChips()
-                when (val results = uiState.results) {
-                    SearchResults.Idle -> Unit
-                    SearchResults.TooShort -> item(key = "too-short") {
-                        Text(
-                            text = pluralStringResource(
-                                R.plurals.search_min_characters,
-                                SearchViewModel.MIN_QUERY_LENGTH,
-                                SearchViewModel.MIN_QUERY_LENGTH,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = HydraColors.Secondary,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                        )
-                    }
-                    SearchResults.Loading -> item(key = "loading") {
-                        Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
-                        }
-                    }
-                    SearchResults.Error -> item(key = "error") {
+                SearchResults.Error -> item(key = "error") {
+                    EmptyState(
+                        icon = HydraIcons.Info,
+                        title = stringResource(R.string.search_error_title),
+                        message = stringResource(R.string.search_error_message),
+                        action = {
+                            HydraButton(
+                                text = stringResource(R.string.search_retry),
+                                onClick = onRetry,
+                                style = HydraButtonStyle.Outline,
+                                leadingIcon = HydraIcons.Sync,
+                                height = 40.dp,
+                            )
+                        },
+                    )
+                }
+                is SearchResults.Success -> if (results.entries.isEmpty()) {
+                    item(key = "no-results") {
                         EmptyState(
-                            icon = HydraIcons.Info,
-                            title = stringResource(R.string.search_error_title),
-                            message = stringResource(R.string.search_error_message),
-                            action = {
-                                HydraButton(
-                                    text = stringResource(R.string.search_retry),
-                                    onClick = onRetry,
-                                    style = HydraButtonStyle.Outline,
-                                    leadingIcon = HydraIcons.Sync,
-                                    height = 40.dp,
-                                )
-                            },
+                            icon = HydraIcons.Search,
+                            title = stringResource(R.string.search_no_results_title),
+                            message = stringResource(R.string.search_no_results_message),
                         )
                     }
-                    is SearchResults.Success -> if (results.entries.isEmpty()) {
-                        item(key = "no-results") {
-                            EmptyState(
-                                icon = HydraIcons.Search,
-                                title = stringResource(R.string.search_no_results_title),
-                                message = stringResource(R.string.search_no_results_message),
+                } else {
+                    item(key = "count") {
+                        ResultsHeader(
+                            browsing = uiState.browsing,
+                            total = results.total,
+                            sort = uiState.filters.sort,
+                            onSortClick = { onSheetClick(SearchSheet.Sort) },
+                        )
+                    }
+                    items(results.entries, key = { "result-${it.game.id}" }) { entry ->
+                        SearchResultRow(
+                            entry = entry,
+                            query = uiState.resultsQuery,
+                            onClick = { onResultClick(entry) },
+                            onAdd = { onAddToLibrary(entry) },
+                            showRecompBadge = uiState.recompilationsEnabled,
+                        )
+                    }
+                    if (results.hasMore) {
+                        item(key = "load-more") {
+                            LoadMoreFooter(
+                                failed = results.loadMoreFailed,
+                                loaded = results.entries.size,
+                                onLoadMore = onLoadMore,
                             )
-                        }
-                    } else {
-                        item(key = "count") {
-                            Text(
-                                text = pluralStringResource(
-                                    R.plurals.search_results_count,
-                                    results.total,
-                                    NumberFormat.getIntegerInstance().format(results.total),
-                                ),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-                                color = HydraColors.Secondary,
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-                            )
-                        }
-                        items(results.entries, key = { "result-${it.game.id}" }) { entry ->
-                            SearchResultRow(
-                                entry = entry,
-                                query = uiState.resultsQuery,
-                                onClick = { onResultClick(entry) },
-                                onAdd = { onAddToLibrary(entry) },
-                                showRecompBadge = uiState.recompilationsEnabled,
-                            )
-                        }
-                        if (results.hasMore) {
-                            item(key = "load-more") {
-                                LoadMoreFooter(
-                                    failed = results.loadMoreFailed,
-                                    loaded = results.entries.size,
-                                    onLoadMore = onLoadMore,
-                                )
-                            }
                         }
                     }
                 }
@@ -466,20 +461,15 @@ private fun FilterChips(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        items(CatalogueMode.entries, key = { it.name }) { option ->
-            HydraChip(
-                label = stringResource(option.labelRes),
-                onClick = { onModeChange(option) },
-                selected = option == mode,
-                leadingIcon = option.icon,
-            )
-        }
-        item(key = "mode-divider") {
-            Box(
-                Modifier
-                    .width(1.dp)
-                    .height(20.dp)
-                    .background(HydraColors.Border),
+        item(key = "mode") {
+            HydraSegmented(
+                options = CatalogueMode.entries,
+                selected = mode,
+                label = { stringResource(it.labelRes) },
+                onSelect = onModeChange,
+                icon = { it.icon },
+                equalWidths = false,
+                segmentHeight = 30.dp,
             )
         }
         if (showRecompilations) {
@@ -512,15 +502,6 @@ private fun FilterChips(
                 trailingIcon = HydraIcons.ChevronDown,
             )
         }
-        item(key = "sort") {
-            val sorted = filters.sort != CatalogueSort.Popularity
-            HydraChip(
-                label = if (sorted) stringResource(filters.sort.labelRes) else stringResource(R.string.search_sort),
-                onClick = { onSheetClick(SearchSheet.Sort) },
-                selected = sorted,
-                trailingIcon = HydraIcons.ChevronDown,
-            )
-        }
         if (!filters.isEmpty) {
             item(key = "clear-filters") {
                 HydraChip(
@@ -530,6 +511,55 @@ private fun FilterChips(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun GenreShortcuts(onPick: (String) -> Unit) {
+    Column(Modifier.padding(top = 16.dp)) {
+        Overline(stringResource(R.string.search_browse_by_genre), Modifier.padding(horizontal = 16.dp))
+        LazyRow(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(GenreShortcutValues, key = { it.first }) { (value, label) ->
+                HydraChip(label = stringResource(label), onClick = { onPick(value) })
+            }
+        }
+    }
+}
+
+private val GenreShortcutValues = listOf(
+    "Action" to R.string.search_genre_action,
+    "Adventure" to R.string.search_genre_adventure,
+    "RPG" to R.string.search_genre_rpg,
+    "Indie" to R.string.search_genre_indie,
+    "Strategy" to R.string.search_genre_strategy,
+    "Simulation" to R.string.search_genre_simulation,
+)
+
+@Composable
+private fun ResultsHeader(browsing: Boolean, total: Int, sort: CatalogueSort, onSortClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (browsing) {
+            Overline(stringResource(R.string.search_popular), Modifier.weight(1f))
+        } else {
+            Text(
+                text = pluralStringResource(R.plurals.search_results_count, total, NumberFormat.getIntegerInstance().format(total)),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+                color = HydraColors.Secondary,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        HydraTextButton(
+            text = stringResource(sort.labelRes),
+            onClick = onSortClick,
+            color = HydraColors.Muted,
+            leadingIcon = HydraIcons.Sort,
+        )
     }
 }
 
@@ -605,9 +635,8 @@ private fun SearchResultRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            // Search edges carry year and genres; developers only sometimes.
-            val byline = game.byline
-            val subtitle = byline.ifEmpty { game.genres.take(2).joinToString(" · ") }
+            val kind = game.platform?.let { classicsBadgeLabel(it) ?: it } ?: game.genres.firstOrNull()
+            val subtitle = listOfNotNull(game.releaseYear?.toString(), kind).joinToString(" · ")
             if (subtitle.isNotEmpty()) {
                 Text(
                     text = subtitle,
@@ -617,12 +646,7 @@ private fun SearchResultRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            // Classics show their console instead: one game often came out on several.
-            val tag = game.platform ?: game.genres.firstOrNull()?.takeIf { byline.isNotEmpty() }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                tag?.let { HydraTag(it) }
-                if (game.hasRecompilation && showRecompBadge) HydraTag(stringResource(R.string.search_recomp_badge))
-            }
+            if (game.hasRecompilation && showRecompBadge) HydraTag(stringResource(R.string.search_recomp_badge))
         }
         if (entry.inLibrary) {
             HydraIconButton(
