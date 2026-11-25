@@ -11,6 +11,8 @@
     <string name="settings_section_privacy">Privacy</string>
     <string name="settings_update_email">Update email</string>
     <string name="settings_update_password">Update password</string>
+    <string name="settings_delete_account">Delete account</string>
+    <string name="settings_delete_account_subtitle">Permanently erase your account</string>
     <string name="settings_no_email">You have not set an email yet</string>
     <string name="settings_account_updated">Account data updated successfully</string>
     <string name="settings_profile_visibility">Profile visibility</string>

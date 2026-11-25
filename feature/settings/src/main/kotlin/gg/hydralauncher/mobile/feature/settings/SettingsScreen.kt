@@ -101,10 +101,16 @@ internal fun SettingsScreen(
     accountUpdate?.let { update ->
         AccountUpdateSheet(
             url = update.url,
-            title = stringResource(if (update.page == AccountPage.Email) R.string.settings_update_email else R.string.settings_update_password),
+            title = stringResource(
+                when (update.page) {
+                    AccountPage.Email -> R.string.settings_update_email
+                    AccountPage.Password -> R.string.settings_update_password
+                    AccountPage.Delete -> R.string.settings_delete_account
+                },
+            ),
             isAuthHost = viewModel::isAuthHost,
             isDone = viewModel::isAccountUpdatedCallback,
-            onDone = viewModel::onAccountUpdated,
+            onDone = viewModel::onAccountPageDone,
             onClose = viewModel::closeAccountPage,
         )
     }
@@ -237,6 +243,13 @@ internal fun SettingsContent(
                                         icon = HydraIcons.Key,
                                         title = stringResource(R.string.settings_update_password),
                                         onClick = { onAccountPage(AccountPage.Password) },
+                                    )
+                                    HydraDivider()
+                                    SettingsRow(
+                                        icon = HydraIcons.Trash,
+                                        title = stringResource(R.string.settings_delete_account),
+                                        subtitle = stringResource(R.string.settings_delete_account_subtitle),
+                                        onClick = { onAccountPage(AccountPage.Delete) },
                                     )
                                 }
                             }

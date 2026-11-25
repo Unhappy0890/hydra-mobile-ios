@@ -13,4 +13,5 @@ data class AuthSession(
 enum class AccountPage(val path: String) {
     Email("/update-email"),
     Password("/update-password"),
+    Delete("/delete-account"),
 }

@@ -91,11 +91,12 @@ class SettingsViewModel @Inject constructor(
         accountUpdateState.value = null
     }
 
-    fun onAccountUpdated() {
+    fun onAccountPageDone() {
+        val page = accountUpdateState.value?.page ?: return
         accountUpdateState.value = null
         viewModelScope.launch {
             settingsRepository.refreshAccount()
-            accountUpdatedEvents.emit(Unit)
+            if (page != AccountPage.Delete) accountUpdatedEvents.emit(Unit)
         }
     }
 
