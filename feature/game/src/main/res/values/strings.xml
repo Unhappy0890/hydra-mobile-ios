@@ -47,6 +47,7 @@
     <string name="game_achievement_rarity">%1$s of players</string>
     <string name="game_achievement_rare">Rare</string>
     <string name="game_achievement_locked">Locked</string>
+    <string name="game_achievement_unlocked">Unlocked</string>
     <string name="game_see_all_achievements">See all achievements</string>
 
     <string name="game_reviews">Reviews</string>
@@ -274,7 +275,7 @@
     <string name="game_not_played_yet">You haven\'t played this yet</string>
     <string name="game_played_for">Played for %1$s</string>
     <string name="game_last_played">last played %1$s</string>
-    <string name="game_playtime_manual">(set manually)</string>
+    <string name="game_playtime_manual">Set manually</string>
     <string name="game_ranking_title">Ranking</string>
     <string name="game_cloud_title">Cloud saves</string>
     <string name="game_pc_versions">PC versions</string>

@@ -60,12 +60,15 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
@@ -165,7 +168,9 @@ private val TitleTop = HeroHeight + 12.dp
 /** Height of [GameTopBar] below the status bar. */
 internal val GameTopBarHeight = 64.dp
 private val TitleRise = 8.dp
-private val LibraryToggleHeight = 36.dp
+private val LibraryToggleHeight = 44.dp
+private val ManualPillFill = Color(0xFF1F1F1F)
+private val ManualPillBorder = Color(0xFF333333)
 private const val LibraryToggleMillis = 250
 private const val LibraryCheckMillis = 320
 private val LibraryEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -683,43 +688,56 @@ internal fun GameTopBar(
     action: @Composable (scrimAlpha: () -> Float) -> Unit = {},
 ) {
     val buttonScrim = { 1f - fill() }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .drawBehind { drawRect(HydraColors.Background, alpha = fill()) }
-            .statusBarsPadding()
-            .height(GameTopBarHeight)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        HydraIconButton(
-            icon = HydraIcons.ArrowBack,
-            contentDescription = stringResource(R.string.game_back),
-            onClick = onBack,
-            style = HydraIconButtonStyle.Scrim,
-            size = 40.dp,
-            iconSize = 22.dp,
-            tint = HydraColors.Muted,
-            scrimAlpha = buttonScrim,
-        )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+    Column(Modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .weight(1f)
-                // Rises into place as the page's own title slides under the bar.
-                .graphicsLayer {
-                    val shown = titleShown()
-                    alpha = shown
-                    translationY = (1f - shown) * TitleRise.toPx()
-                },
+                .fillMaxWidth()
+                .drawBehind { drawRect(HydraColors.Background, alpha = fill()) }
+                .statusBarsPadding()
+                .height(GameTopBarHeight)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            HydraIconButton(
+                icon = HydraIcons.ArrowBack,
+                contentDescription = stringResource(R.string.game_back),
+                onClick = onBack,
+                style = HydraIconButtonStyle.Scrim,
+                size = 40.dp,
+                iconSize = 22.dp,
+                tint = HydraColors.Muted,
+                scrimAlpha = buttonScrim,
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    // Rises into place as the page's own title slides under the bar.
+                    .graphicsLayer {
+                        val shown = titleShown()
+                        alpha = shown
+                        translationY = (1f - shown) * TitleRise.toPx()
+                    },
+            )
+            action(buttonScrim)
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(TopBarFade)
+                .drawBehind { drawRect(TopBarFadeBrush, alpha = fill()) },
         )
-        action(buttonScrim)
     }
 }
+
+private val TopBarFade = 12.dp
+private const val DescriptionCollapsedLines = 5
+private val DescriptionFade = 24.dp
+private val TopBarFadeBrush = Brush.verticalGradient(listOf(HydraColors.Background, Color.Transparent))
 
 /**
  * Artwork pinned under the page, fading out as it scrolls; the logo scrolls with the content and
@@ -914,28 +932,28 @@ private fun GameTitle(
                 modifier = Modifier.semantics { heading() },
             )
         }
+        if (game.byline.isNotEmpty()) {
+            Text(
+                game.byline,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+                color = HydraColors.Secondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Row(
+            modifier = Modifier.padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             LibraryToggle(inLibrary, accent, onClick = if (inLibrary) onRemoveFromLibrary else onAddToLibrary)
-            Text(
-                game.byline,
-                style = MaterialTheme.typography.bodySmall,
-                color = HydraColors.Secondary,
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                // Cut from the start, so the year stays in view.
-                overflow = TextOverflow.StartEllipsis,
-                modifier = Modifier.weight(1f),
-            )
+            if (inLibrary) PlaytimeLine(playtimeMinutes, lastPlayedAt, manualPlaytime, Modifier.weight(1f))
         }
-        if (inLibrary) PlaytimeLine(playtimeMinutes, lastPlayedAt, manualPlaytime)
     }
 }
 
 @Composable
-private fun PlaytimeLine(playtimeMinutes: Int, lastPlayedAt: Long?, manualPlaytime: Boolean) {
+private fun PlaytimeLine(playtimeMinutes: Int, lastPlayedAt: Long?, manualPlaytime: Boolean, modifier: Modifier = Modifier) {
     val text = if (playtimeMinutes <= 0) {
         stringResource(R.string.game_not_played_yet)
     } else {
@@ -945,12 +963,36 @@ private fun PlaytimeLine(playtimeMinutes: Int, lastPlayedAt: Long?, manualPlayti
         }
         listOfNotNull(played, last).joinToString(" · ")
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(HydraIcons.Clock, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(14.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
-        if (manualPlaytime && playtimeMinutes > 0) {
-            Text(stringResource(R.string.game_playtime_manual), style = MaterialTheme.typography.labelSmall, color = HydraColors.Placeholder)
-        }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(HydraIcons.Clock, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(14.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = HydraColors.Body,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (manualPlaytime && playtimeMinutes > 0) ManualPlaytimePill()
+    }
+}
+
+@Composable
+private fun ManualPlaytimePill() {
+    Box(
+        Modifier
+            .height(22.dp)
+            .background(ManualPillFill, RoundedCornerShape(11.dp))
+            .border(1.dp, ManualPillBorder, RoundedCornerShape(11.dp))
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            stringResource(R.string.game_playtime_manual),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+            color = HydraColors.Secondary,
+            maxLines = 1,
+        )
     }
 }
 
@@ -1072,20 +1114,35 @@ private fun AboutSection(description: String?, genres: List<String>) {
             }
         }
         if (description != null) {
+            val fades = overflowing && !expanded
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = MaterialTheme.typography.bodyLarge.lineHeight),
                 color = HydraColors.Body,
-                maxLines = if (expanded) Int.MAX_VALUE else 4,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = if (expanded) Int.MAX_VALUE else DescriptionCollapsedLines,
+                overflow = TextOverflow.Clip,
                 onTextLayout = { if (!expanded) overflowing = it.hasVisualOverflow },
-                modifier = Modifier.padding(top = 10.dp),
+                modifier = Modifier
+                    .padding(top = 10.dp)
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        if (fades) {
+                            val fade = DescriptionFade.toPx()
+                            drawRect(
+                                Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - fade, endY = size.height),
+                                topLeft = Offset(0f, size.height - fade),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        }
+                    },
             )
             if (overflowing || expanded) {
                 HydraTextButton(
                     text = stringResource(if (expanded) R.string.game_show_less else R.string.game_read_more),
                     onClick = { expanded = !expanded },
                     color = HydraColors.Muted,
+                    trailingIcon = if (expanded) HydraIcons.ChevronUp else HydraIcons.ChevronDown,
                     modifier = Modifier.offset(x = (-12).dp),
                 )
             }
@@ -1097,7 +1154,7 @@ private fun AboutSection(description: String?, genres: List<String>) {
 private fun HowLongToBeatSection(entries: List<HowLongToBeatEntry>) {
     val uriHandler = LocalUriHandler.current
     val longest = entries.mapNotNull { it.hours }.maxOrNull()?.takeIf { it > 0 }
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp)) {
         Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.game_hltb_title),
@@ -1207,7 +1264,7 @@ private fun AchievementsSection(
             .filterNot { it.hidden && !it.isUnlocked && !showHidden }
             .let { visible -> if (inLibrary) visible.sortedByDescending { it.unlockedAt ?: Long.MIN_VALUE } else visible }
             .take(PREVIEW_ACHIEVEMENTS)
-            .forEach { AchievementRow(it, locked = inLibrary && !it.isUnlocked) }
+            .forEach { AchievementRow(it, locked = inLibrary && !it.isUnlocked, unlocked = inLibrary && it.isUnlocked) }
         HydraButton(
             text = stringResource(R.string.game_see_all_achievements),
             onClick = onSeeAll,
@@ -1220,7 +1277,7 @@ private fun AchievementsSection(
 }
 
 @Composable
-private fun AchievementRow(achievement: Achievement, locked: Boolean) {
+private fun AchievementRow(achievement: Achievement, locked: Boolean, unlocked: Boolean = false) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1241,7 +1298,7 @@ private fun AchievementRow(achievement: Achievement, locked: Boolean) {
                     .background(HydraColors.SurfaceLow)
                     .alpha(if (locked) 0.6f else 1f),
             )
-            if (locked) {
+            if (locked || unlocked) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
@@ -1251,9 +1308,9 @@ private fun AchievementRow(achievement: Achievement, locked: Boolean) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        HydraIcons.Lock,
-                        contentDescription = stringResource(R.string.game_achievement_locked),
-                        tint = HydraColors.Secondary,
+                        if (locked) HydraIcons.Lock else HydraIcons.Check,
+                        contentDescription = stringResource(if (locked) R.string.game_achievement_locked else R.string.game_achievement_unlocked),
+                        tint = if (locked) HydraColors.Secondary else HydraColors.Muted,
                         modifier = Modifier.size(11.dp),
                     )
                 }

@@ -5,8 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,7 +86,7 @@ internal fun ControllerSupportSection(support: ControllerSupport) {
 @Composable
 internal fun ProtonDbSection(rating: ProtonDbRating, steamAppId: String) {
     val uriHandler = LocalUriHandler.current
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
         Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             SectionTitle(stringResource(R.string.game_protondb), Modifier.weight(1f))
             Row(
@@ -100,31 +102,37 @@ internal fun ProtonDbSection(rating: ProtonDbRating, steamAppId: String) {
             }
         }
         HydraCard(Modifier.fillMaxWidth()) {
-            CompatibilityRow(stringResource(R.string.game_protondb_tier)) {
-                val tier = rating.tier
-                if (tier == null) {
-                    Text(stringResource(R.string.game_no_value), style = MaterialTheme.typography.bodySmall)
-                } else {
-                    TierBadge(tier)
+            Row(Modifier.height(IntrinsicSize.Min)) {
+                CompatibilityCell(stringResource(R.string.game_protondb_tier)) {
+                    val tier = rating.tier
+                    if (tier == null) {
+                        Text(stringResource(R.string.game_no_value), style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        TierBadge(tier)
+                    }
                 }
-            }
-            HydraDivider()
-            CompatibilityRow(stringResource(R.string.game_steam_deck)) {
-                Text(stringResource(rating.deck.labelRes), style = MaterialTheme.typography.bodySmall)
-            }
-            HydraDivider()
-            CompatibilityRow(stringResource(R.string.game_protondb_score)) {
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        rating.scorePercent?.let { "$it%" } ?: stringResource(R.string.game_no_value),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    rating.reports?.takeIf { it > 0 }?.let { reports ->
+                VerticalDivider(color = HydraColors.Divider)
+                CompatibilityCell(stringResource(R.string.game_steam_deck)) {
+                    Text(stringResource(rating.deck.labelRes), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                VerticalDivider(color = HydraColors.Divider)
+                CompatibilityCell(stringResource(R.string.game_protondb_score)) {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(
-                            pluralStringResource(R.plurals.game_protondb_reports, reports, reports),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
-                            color = HydraColors.Secondary,
+                            rating.scorePercent?.let { "$it%" } ?: stringResource(R.string.game_no_value),
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
                         )
+                        rating.reports?.takeIf { it > 0 }?.let { reports ->
+                            Text(
+                                pluralStringResource(R.plurals.game_protondb_reports, reports, reports),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
+                                color = HydraColors.Secondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(bottom = 1.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -193,13 +201,12 @@ internal fun LanguagesSection(languages: List<GameLanguage>) {
 }
 
 @Composable
-private fun CompatibilityRow(label: String, value: @Composable () -> Unit) {
-    Row(
-        Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun RowScope.CompatibilityCell(label: String, value: @Composable () -> Unit) {
+    Column(
+        Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
-        Spacer(Modifier.weight(1f))
+        Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal), color = HydraColors.Secondary, maxLines = 1)
         value()
     }
 }
