@@ -242,7 +242,7 @@ private fun StoreCopies(game: LibraryGame) {
         Text(stringResource(R.string.library_in_your_stores).uppercase(), style = OverlineStyle, color = HydraColors.Secondary)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StoreTile(HydraIcons.SteamLibrary, stringResource(R.string.library_playtime_steam), game.steamPlaytimeMinutes, Modifier.weight(1f))
-            StoreTile(HydraIcons.EpicLibrary, stringResource(R.string.library_playtime_epic), game.epicPlaytimeMinutes, Modifier.weight(1f))
+            StoreTile(HydraIcons.EpicLogo, stringResource(R.string.library_playtime_epic), game.epicPlaytimeMinutes, Modifier.weight(1f))
         }
     }
 }
