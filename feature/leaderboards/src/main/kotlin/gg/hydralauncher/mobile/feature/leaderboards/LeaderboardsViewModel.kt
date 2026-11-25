@@ -3,6 +3,7 @@ package gg.hydralauncher.mobile.feature.leaderboards
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.data.repository.LeaderboardsRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.model.FriendStreak
@@ -64,9 +65,21 @@ data class LeaderboardsUiState(
 class LeaderboardsViewModel @Inject constructor(
     private val repository: LeaderboardsRepository,
     session: SessionRepository,
+    private val displayPreferences: DisplayPreferencesRepository,
 ) : ViewModel() {
 
-    private val state = MutableStateFlow(LeaderboardsUiState(features = repository.features.value, signedIn = session.signedIn.value))
+    private val state = MutableStateFlow(
+        LeaderboardsUiState(
+            features = repository.features.value,
+            signedIn = session.signedIn.value,
+            filters = displayPreferences.preferences.value.let { saved ->
+                BoardFilters(
+                    period = saved.leaderboardPeriod,
+                    scope = saved.leaderboardScope.takeIf { session.signedIn.value } ?: LeaderboardScope.Global,
+                )
+            },
+        ),
+    )
     val uiState: StateFlow<LeaderboardsUiState> = state.asStateFlow()
 
     private val reportResults = Channel<LeaderboardReportResult>(Channel.BUFFERED)
@@ -132,11 +145,20 @@ class LeaderboardsViewModel @Inject constructor(
 
     fun selectMetric(metricId: String) = state.update { it.copy(metricId = metricId, visible = BOARD_PAGE) }
 
-    fun setPeriod(period: LeaderboardPeriod) = state.update { it.copy(filters = it.filters.copy(period = period)) }
+    fun setPeriod(period: LeaderboardPeriod) {
+        state.update { it.copy(filters = it.filters.copy(period = period)) }
+        saveFilters()
+    }
 
     fun setScope(scope: LeaderboardScope) {
         if (scope == LeaderboardScope.Friends && !state.value.signedIn) return
         state.update { it.copy(filters = it.filters.copy(scope = scope)) }
+        saveFilters()
+    }
+
+    private fun saveFilters() {
+        val filters = state.value.filters
+        displayPreferences.setLeaderboardFilters(filters.period, filters.scope)
     }
 
     fun showMore() = state.update { it.copy(visible = it.visible + BOARD_STEP) }

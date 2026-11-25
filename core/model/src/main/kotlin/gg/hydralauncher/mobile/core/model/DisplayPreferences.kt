@@ -12,6 +12,8 @@ data class DisplayPreferences(
     val classicsUseHeroLayout: Boolean = false,
     val autoplayTrailers: TrailerAutoplay = TrailerAutoplay.WifiOnly,
     val disableMatureContentAlert: Boolean = false,
+    val leaderboardPeriod: LeaderboardPeriod = LeaderboardPeriod.Week,
+    val leaderboardScope: LeaderboardScope = LeaderboardScope.Global,
 )
 
 enum class TrailerAutoplay { Off, WifiOnly, Always }

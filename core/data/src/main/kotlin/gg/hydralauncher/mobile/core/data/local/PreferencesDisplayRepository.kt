@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
+import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
+import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,6 +47,9 @@ internal class PreferencesDisplayRepository @Inject constructor(
 
     override fun setDisableMatureContentAlert(disabled: Boolean) = update { it.copy(disableMatureContentAlert = disabled) }
 
+    override fun setLeaderboardFilters(period: LeaderboardPeriod, scope: LeaderboardScope) =
+        update { it.copy(leaderboardPeriod = period, leaderboardScope = scope) }
+
     override fun acknowledgedSouvenirNotice(userId: String): String? = prefs.getString(KEY_SOUVENIR_NOTICE + userId, null)
 
     override fun acknowledgeSouvenirNotice(userId: String, visibility: String) {
@@ -63,6 +68,8 @@ internal class PreferencesDisplayRepository @Inject constructor(
         classicsUseHeroLayout = prefs.getBoolean(KEY_CLASSICS_HERO_LAYOUT, false),
         autoplayTrailers = TrailerAutoplay.entries.firstOrNull { it.name == prefs.getString(KEY_AUTOPLAY_TRAILERS, null) } ?: TrailerAutoplay.WifiOnly,
         disableMatureContentAlert = prefs.getBoolean(KEY_DISABLE_MATURE_ALERT, false),
+        leaderboardPeriod = LeaderboardPeriod.entries.firstOrNull { it.name == prefs.getString(KEY_LEADERBOARD_PERIOD, null) } ?: LeaderboardPeriod.Week,
+        leaderboardScope = LeaderboardScope.entries.firstOrNull { it.name == prefs.getString(KEY_LEADERBOARD_SCOPE, null) } ?: LeaderboardScope.Global,
     )
 
     private fun update(transform: (DisplayPreferences) -> DisplayPreferences) {
@@ -79,6 +86,8 @@ internal class PreferencesDisplayRepository @Inject constructor(
             .putBoolean(KEY_CLASSICS_HERO_LAYOUT, next.classicsUseHeroLayout)
             .putString(KEY_AUTOPLAY_TRAILERS, next.autoplayTrailers.name)
             .putBoolean(KEY_DISABLE_MATURE_ALERT, next.disableMatureContentAlert)
+            .putString(KEY_LEADERBOARD_PERIOD, next.leaderboardPeriod.name)
+            .putString(KEY_LEADERBOARD_SCOPE, next.leaderboardScope.name)
             .apply()
     }
 
@@ -95,6 +104,8 @@ internal class PreferencesDisplayRepository @Inject constructor(
         const val KEY_CLASSICS_HERO_LAYOUT = "classics_use_hero_layout"
         const val KEY_AUTOPLAY_TRAILERS = "autoplay_trailers_mode"
         const val KEY_DISABLE_MATURE_ALERT = "disable_mature_content_alert"
+        const val KEY_LEADERBOARD_PERIOD = "leaderboard_period"
+        const val KEY_LEADERBOARD_SCOPE = "leaderboard_scope"
         const val KEY_SOUVENIR_NOTICE = "souvenir_visibility_acknowledged:"
     }
 }

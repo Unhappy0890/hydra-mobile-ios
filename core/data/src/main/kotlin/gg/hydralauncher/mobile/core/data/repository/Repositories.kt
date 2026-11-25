@@ -541,6 +541,7 @@ interface DisplayPreferencesRepository {
     fun setClassicsUseHeroLayout(enabled: Boolean)
     fun setAutoplayTrailers(mode: TrailerAutoplay)
     fun setDisableMatureContentAlert(disabled: Boolean)
+    fun setLeaderboardFilters(period: LeaderboardPeriod, scope: LeaderboardScope)
     fun acknowledgedSouvenirNotice(userId: String): String?
     fun acknowledgeSouvenirNotice(userId: String, visibility: String)
 }
