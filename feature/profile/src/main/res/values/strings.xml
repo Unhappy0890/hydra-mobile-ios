@@ -107,6 +107,7 @@
     <string name="profile_badges_view_all">Badges, %1$d. View all</string>
     <string name="profile_badges_back">All badges</string>
     <string name="profile_badge_unlocked_on">Unlocked on %1$s</string>
+    <string name="profile_badge_unlocked_month">Unlocked %1$s</string>
     <string name="profile_report">Report profile</string>
     <string name="profile_report_title">Report this profile</string>
     <string name="profile_report_souvenir_title">Report souvenir</string>
@@ -172,4 +173,6 @@
     <string name="profile_souvenirs_visibility_friends_title">Friends only</string>
     <string name="profile_souvenirs_visibility_friends_message">Only you and your friends can see your souvenirs.</string>
     <string name="profile_souvenirs_notice_dismiss">Dismiss privacy notice</string>
+    <string name="profile_privacy_hint">Who can see your profile is set in</string>
+    <string name="profile_privacy_hint_link">Settings</string>
 </resources>

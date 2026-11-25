@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.size.Size
@@ -212,7 +213,7 @@ private fun BadgeList(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.profile_badges), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.profile_badges), style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp))
             CountBadge(count = badges.size, container = HydraColors.Indicator, content = HydraColors.Body)
         }
         HydraDivider(Modifier.padding(horizontal = 16.dp), color = HydraColors.Border)
@@ -263,7 +264,7 @@ private fun BadgeRow(badge: Badge, date: String?, art: BadgeArtScope, onClick: (
                 )
                 if (date != null) {
                     Text(
-                        date,
+                        stringResource(R.string.profile_badge_unlocked_month, date),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
                         color = HydraColors.Secondary,
                     )
@@ -273,6 +274,7 @@ private fun BadgeRow(badge: Badge, date: String?, art: BadgeArtScope, onClick: (
                 Text(badge.description, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
             }
         }
+        Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(16.dp))
     }
 }
 

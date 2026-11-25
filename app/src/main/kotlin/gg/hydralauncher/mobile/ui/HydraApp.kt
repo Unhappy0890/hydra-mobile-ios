@@ -312,6 +312,9 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onMessageClick = navController::navigateToConversation,
                             onScreenshotClick = navController::navigateToScreenshot,
                             onCompareClick = navController::navigateToCompareAchievements,
+                            onSettingsClick = {
+                                if (navController.popToOnce<TabsRoute>(inclusive = false)) currentTab = TopLevelDestination.Settings
+                            },
                         )
                         conversationScreen(
                             onBack = navController::popOnce,

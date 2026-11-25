@@ -1,8 +1,17 @@
 package gg.hydralauncher.mobile.core.designsystem.component
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -50,7 +60,12 @@ fun HydraTabRow(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     scrollable: Boolean = false,
+    fitContent: Boolean = false,
 ) {
+    if (fitContent) {
+        FittedTabRow(tabs, selectedIndex, onSelect, modifier)
+        return
+    }
     val indicator: @Composable TabIndicatorScope.() -> Unit = {
         TabRowDefaults.SecondaryIndicator(
             modifier = Modifier.tabIndicatorOffset(selectedIndex, matchContentSize = false),
@@ -80,6 +95,52 @@ fun HydraTabRow(
             divider = divider,
             tabs = content,
         )
+    }
+}
+
+@Composable
+private fun FittedTabRow(tabs: List<HydraTab>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 6.dp).selectableGroup(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                val selected = index == selectedIndex
+                val color = if (selected) HydraColors.Muted else HydraColors.Secondary
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
+                        .then(if (tab.contentDescription != null) Modifier.semantics { contentDescription = tab.contentDescription } else Modifier)
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            tab.label,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = color,
+                            maxLines = 1,
+                        )
+                        if (tab.count != null) {
+                            CountBadge(count = tab.count, container = Color(0x1FF0F1F7), content = color)
+                        }
+                    }
+                    if (selected) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(2.dp)
+                                .background(HydraColors.Muted),
+                        )
+                    }
+                }
+            }
+        }
+        HydraDivider(color = HydraColors.Border)
     }
 }
 
