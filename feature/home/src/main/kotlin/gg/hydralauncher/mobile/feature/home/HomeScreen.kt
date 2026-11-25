@@ -439,7 +439,6 @@ private fun CardStats(stats: GameStats?) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        CardStat(HydraIcons.Download, stats?.let { format.format(it.downloads) } ?: unknown, stringResource(R.string.home_stat_downloads))
         CardStat(HydraIcons.Friends, stats?.let { format.format(it.activePlayers) } ?: unknown, stringResource(R.string.home_stat_players))
         CardStat(
             HydraIcons.StarFilled,

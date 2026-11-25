@@ -45,7 +45,6 @@
     <string name="cloud_backups_section">Legacy backups</string>
     <string name="cloud_backups_description">Backups made before the new cloud save system. They\'ll only be kept for a few months.</string>
     <string name="cloud_backup_from">Backup from %1$s</string>
-    <string name="cloud_no_download_option">No download option info</string>
     <string name="cloud_backup_options">Backup options</string>
     <string name="cloud_pinned">Pinned</string>
     <string name="cloud_pin">Pin so automatic backups don\'t overwrite it</string>

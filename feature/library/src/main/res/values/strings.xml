@@ -104,7 +104,7 @@
 
     <!-- Empty states -->
     <string name="library_empty_library_title">Your library is empty</string>
-    <string name="library_empty_library_message">Add games from the catalogue or download them to get started</string>
+    <string name="library_empty_library_message">Add games from the catalogue to get started</string>
     <string name="library_no_favorites_title">No favorite games</string>
     <string name="library_no_favorites_message">Mark games as favorites to keep them handy here.</string>
     <string name="library_empty_collection_title">This collection is empty</string>

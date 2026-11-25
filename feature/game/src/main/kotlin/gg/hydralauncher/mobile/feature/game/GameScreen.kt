@@ -567,7 +567,6 @@ private fun GameDetailsList(
             item(key = "stats") {
                 StatsCard(
                     items = listOf(
-                        StatItem(stringResource(R.string.game_stat_downloads), formatCompact(stats.downloads), HydraIcons.Download),
                         StatItem(stringResource(R.string.game_stat_players), formatCompact(stats.activePlayers), HydraIcons.Players),
                         StatItem(
                             stringResource(R.string.game_stat_rating),
