@@ -59,9 +59,13 @@ class LibraryFiltersTest {
             listOf("Alan Wake 2", "Balatro", "Celeste", "Fortnite", "Hades", "Outer Wilds"),
             titles(LibraryFilters(category = LibraryCategory.Pc), games),
         )
-        assertEquals(listOf("Hades"), titles(LibraryFilters(category = LibraryCategory.SteamLibrary), games))
+        assertEquals(listOf("Hades"), titles(LibraryFilters(category = LibraryCategory.Pc, sources = setOf(LibrarySource.Steam)), games))
         // Like the desktop's Epic source: imported from the linked Epic library, not just any Epic game.
-        assertEquals(listOf("Alan Wake 2"), titles(LibraryFilters(category = LibraryCategory.EpicLibrary), games))
+        assertEquals(listOf("Alan Wake 2"), titles(LibraryFilters(category = LibraryCategory.Pc, sources = setOf(LibrarySource.Epic)), games))
+        assertEquals(
+            listOf("Hades", "Patapon", "Shadow of the Colossus"),
+            titles(LibraryFilters(sources = setOf(LibrarySource.Steam)), games),
+        )
         assertEquals(listOf("Patapon", "Shadow of the Colossus"), titles(LibraryFilters(category = LibraryCategory.Classics), games))
     }
 

@@ -37,6 +37,8 @@ data class LibraryUiState(
     val query: String = "",
     val category: LibraryCategory = LibraryCategory.All,
     val consoles: Set<String> = emptySet(),
+    val sources: Set<LibrarySource> = emptySet(),
+    val availableSources: List<LibrarySource> = emptyList(),
     /** Consoles the classics in the library run on, A–Z. */
     val availableConsoles: List<String> = emptyList(),
     val sort: LibrarySort = LibrarySort.TitleAsc,
@@ -52,16 +54,19 @@ data class LibraryUiState(
     val isSyncing: Boolean = false,
 ) {
     val hasActiveFilters: Boolean
-        get() = query.isNotBlank() || category != LibraryCategory.All || consoles.isNotEmpty() ||
+        get() = query.isNotBlank() || category != LibraryCategory.All || consoles.isNotEmpty() || sources.isNotEmpty() ||
             collectionFilter != CollectionFilter.All
 
-    /** Like the desktop, the consoles filter hides for PC and the Steam and Epic libraries. */
+    /** Like the desktop, the consoles filter hides for PC. */
     val showConsoles: Boolean
-        get() = availableConsoles.isNotEmpty() && (category == LibraryCategory.All || category == LibraryCategory.Classics)
+        get() = availableConsoles.isNotEmpty() && category.showsConsoles
+
+    val showSources: Boolean
+        get() = availableSources.isNotEmpty() && category.showsSources
 
     /** A collection or console narrows the grid; the Sort & filter button shows a dot. */
     val sheetFiltersActive: Boolean
-        get() = collectionFilter != CollectionFilter.All || consoles.isNotEmpty()
+        get() = collectionFilter != CollectionFilter.All || consoles.isNotEmpty() || sources.isNotEmpty()
 }
 
 /** A snackbar line; [arg] fills a `%1$s` in [text]. */
@@ -71,6 +76,7 @@ private data class SavedFilters(
     val query: String,
     val category: LibraryCategory,
     val consoles: Set<String>,
+    val sources: Set<LibrarySource>,
     val sort: LibrarySort,
     val collectionKey: String,
     val viewMode: LibraryViewMode,
@@ -101,12 +107,14 @@ class LibraryViewModel @Inject constructor(
         combine(
             savedStateHandle.getStateFlow(KEY_COLLECTION, COLLECTION_ALL),
             savedStateHandle.getStateFlow(KEY_VIEW, displayPreferences.preferences.value.libraryView ?: LibraryViewMode.Compact.name),
-        ) { collection, view -> collection to view },
-    ) { query, category, consoles, sort, (collection, view) ->
+            savedStateHandle.getStateFlow(KEY_SOURCES, ArrayList<String>()),
+        ) { collection, view, sources -> Triple(collection, view, sources) },
+    ) { query, category, consoles, sort, (collection, view, sources) ->
         SavedFilters(
             query = query,
             category = LibraryCategory.entries.firstOrNull { it.name == category } ?: LibraryCategory.All,
             consoles = consoles.toSet(),
+            sources = LibrarySource.entries.filterTo(mutableSetOf()) { it.name in sources },
             sort = LibrarySort.entries.firstOrNull { it.name == sort } ?: LibrarySort.TitleAsc,
             collectionKey = collection,
             viewMode = LibraryViewMode.entries.firstOrNull { it.name == view } ?: LibraryViewMode.Compact,
@@ -136,13 +144,25 @@ class LibraryViewModel @Inject constructor(
         val sort = saved.sort.takeUnless { it == LibrarySort.Custom && collection !is CollectionFilter.Custom } ?: LibrarySort.TitleAsc
         val availableConsoles = games.consoles()
         val consoles = saved.consoles.intersect(availableConsoles.toSet())
-        val filters = LibraryFilters(saved.query, saved.category, consoles, collection, sort, favoritesFirst && sort != LibrarySort.Custom)
+        val availableSources = games.sources()
+        val sources = saved.sources.intersect(availableSources.toSet())
+        val filters = LibraryFilters(
+            query = saved.query,
+            category = saved.category,
+            consoles = consoles,
+            sources = sources,
+            collection = collection,
+            sort = sort,
+            favoritesFirst = favoritesFirst && sort != LibrarySort.Custom,
+        )
         LibraryUiState(
             isLoading = false,
             me = me,
             query = saved.query,
             category = saved.category,
             consoles = consoles,
+            sources = sources,
+            availableSources = availableSources,
             availableConsoles = availableConsoles,
             sort = sort,
             favoritesFirst = favoritesFirst,
@@ -175,10 +195,13 @@ class LibraryViewModel @Inject constructor(
 
     fun onCategorySelect(category: LibraryCategory) {
         savedStateHandle[KEY_CATEGORY] = category.name
-        // PC and the Steam and Epic libraries have no classics, so the consoles filter goes, like on desktop.
-        if (category == LibraryCategory.Pc || category == LibraryCategory.SteamLibrary || category == LibraryCategory.EpicLibrary) {
-            savedStateHandle[KEY_CONSOLES] = ArrayList<String>()
-        }
+        // PC has no classics and Classics has no imports, so the filters that cannot apply go, like on desktop.
+        if (!category.showsConsoles) savedStateHandle[KEY_CONSOLES] = ArrayList<String>()
+        if (!category.showsSources) savedStateHandle[KEY_SOURCES] = ArrayList<String>()
+    }
+
+    fun onSourcesChange(sources: Set<LibrarySource>) {
+        savedStateHandle[KEY_SOURCES] = ArrayList(sources.map { it.name })
     }
 
     fun onConsolesChange(consoles: Set<String>) {
@@ -214,12 +237,14 @@ class LibraryViewModel @Inject constructor(
         displayPreferences.setLibraryFavoritesFirst(true)
         savedStateHandle[KEY_COLLECTION] = COLLECTION_ALL
         savedStateHandle[KEY_CONSOLES] = ArrayList<String>()
+        savedStateHandle[KEY_SOURCES] = ArrayList<String>()
     }
 
     fun clearFilters() {
         savedStateHandle[KEY_QUERY] = ""
         savedStateHandle[KEY_CATEGORY] = LibraryCategory.All.name
         savedStateHandle[KEY_CONSOLES] = ArrayList<String>()
+        savedStateHandle[KEY_SOURCES] = ArrayList<String>()
         savedStateHandle[KEY_COLLECTION] = COLLECTION_ALL
     }
 
@@ -424,6 +449,7 @@ class LibraryViewModel @Inject constructor(
         const val KEY_QUERY = "library_query"
         const val KEY_CATEGORY = "library_category"
         const val KEY_CONSOLES = "library_consoles"
+        const val KEY_SOURCES = "library_sources"
         const val KEY_SORT = "library_sort"
         const val KEY_COLLECTION = "library_collection"
         const val KEY_VIEW = "library_view"

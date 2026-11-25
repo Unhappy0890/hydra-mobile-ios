@@ -12,8 +12,17 @@ import java.text.Normalizer
  * unit tested: category, collection, consoles and search all narrow the list together.
  */
 
-/** The desktop's category switch, with its Steam and Epic library filters as tabs of their own. */
-enum class LibraryCategory { All, Pc, SteamLibrary, EpicLibrary, Classics }
+enum class LibraryCategory {
+    All,
+    Pc,
+    Classics,
+    ;
+
+    val showsSources: Boolean get() = this != Classics
+    val showsConsoles: Boolean get() = this != Pc
+}
+
+enum class LibrarySource { Steam, Epic }
 
 /** Compact is the desktop's default; compact and grid share a card and differ in columns. */
 enum class LibraryViewMode { Compact, Grid, Large }
@@ -29,6 +38,7 @@ internal data class LibraryFilters(
     val query: String = "",
     val category: LibraryCategory = LibraryCategory.All,
     val consoles: Set<String> = emptySet(),
+    val sources: Set<LibrarySource> = emptySet(),
     val collection: CollectionFilter = CollectionFilter.All,
     val sort: LibrarySort = LibrarySort.TitleAsc,
     val favoritesFirst: Boolean = false,
@@ -39,6 +49,7 @@ internal fun List<LibraryGame>.filterAndSort(filters: LibraryFilters): List<Libr
     return asSequence()
         .filter { filters.category.includes(it) }
         .filter { inConsoles(it, filters.consoles) }
+        .filter { inSources(it, if (filters.category.showsSources) filters.sources else emptySet()) }
         .filter { inCollection(it, filters.collection) }
         .filter { query == null || fuzzyMatches(it.game.title, query) }
         .sortedWith(comparatorFor(filters.sort, filters.collection))
@@ -49,9 +60,17 @@ internal fun List<LibraryGame>.filterAndSort(filters: LibraryFilters): List<Libr
 internal fun LibraryCategory.includes(game: LibraryGame): Boolean = when (this) {
     LibraryCategory.All -> true
     LibraryCategory.Pc -> !game.isClassic
-    LibraryCategory.SteamLibrary -> game.hasSteamImport
-    LibraryCategory.EpicLibrary -> game.hasEpicImport
     LibraryCategory.Classics -> game.isClassic
+}
+
+private fun inSources(game: LibraryGame, sources: Set<LibrarySource>): Boolean =
+    sources.isEmpty() || game.isClassic ||
+        (LibrarySource.Steam in sources && game.hasSteamImport) ||
+        (LibrarySource.Epic in sources && game.hasEpicImport)
+
+internal fun List<LibraryGame>.sources(): List<LibrarySource> = buildList {
+    if (this@sources.any { it.hasSteamImport }) add(LibrarySource.Steam)
+    if (this@sources.any { it.hasEpicImport }) add(LibrarySource.Epic)
 }
 
 /** Only classics have a console, so in "All" the picked consoles narrow classics and PC games stay. */

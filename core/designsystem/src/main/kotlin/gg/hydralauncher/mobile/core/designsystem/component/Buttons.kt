@@ -52,6 +52,7 @@ fun HydraButton(
     height: Dp = 48.dp,
     containerColor: Color? = null,
     contentColor: Color? = null,
+    borderColor: Color? = null,
 ) {
     val content: @Composable RowScope.() -> Unit = {
         if (leadingIcon != null) {
@@ -88,7 +89,7 @@ fun HydraButton(
             enabled = enabled,
             shape = ButtonShape,
             contentPadding = padding,
-            border = BorderStroke(1.dp, HydraColors.Border),
+            border = BorderStroke(1.dp, borderColor ?: HydraColors.Border),
             colors = ButtonDefaults.outlinedButtonColors(
                 containerColor = containerColor ?: Color.Transparent,
                 contentColor = contentColor ?: HydraColors.Muted,

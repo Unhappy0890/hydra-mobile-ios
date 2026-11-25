@@ -268,7 +268,7 @@ private fun PlatformBadge(label: String) {
         modifier = Modifier
             .height(20.dp)
             .background(HydraColors.SurfaceLowest, shape)
-            .border(1.dp, PlatformOutline, shape)
+            .border(1.dp, ClassicsRainbow, shape)
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -392,8 +392,13 @@ fun classicsBadgeLabel(platform: String?): String? {
 private val BadgeText: TextStyle
     @Composable get() = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 14.sp)
 
-private val PlatformOutline = Brush.linearGradient(
-    listOf(HydraColors.ErrorText, HydraColors.Warning, HydraColors.BrandTeal, HydraColors.BrandBlue),
+val ClassicsRainbow = Brush.sweepGradient(
+    0f to Color(0xFFFB0026),
+    0.18f to Color(0xFFC80078),
+    0.4f to Color(0xFF7300A4),
+    0.61f to Color(0xFFF8C802),
+    0.8f to Color(0xFFFC5812),
+    1f to Color(0xFFFB0026),
 )
 
 @Composable

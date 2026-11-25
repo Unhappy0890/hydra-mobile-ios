@@ -24,6 +24,8 @@
     <!-- Consoles -->
     <string name="library_consoles">Consoles</string>
     <string name="library_all_consoles">All Consoles</string>
+    <string name="library_sources">Libraries</string>
+    <string name="library_all_sources">All Libraries</string>
 
     <!-- Sort and view -->
     <string name="library_sort_and_filter">Sort &amp; filter</string>
@@ -69,6 +71,7 @@
     <string name="library_favorites">Favorites</string>
     <string name="library_all_games">All games</string>
     <string name="library_new_collection">New collection</string>
+    <string name="library_new_collection_short">New</string>
     <string name="library_collection_options">Options for %1$s</string>
     <plurals name="library_collection_games">
         <item quantity="one">%d game</item>
@@ -146,8 +149,24 @@
     <string name="library_back">Back</string>
     <string name="library_properties_sections">Properties sections</string>
     <string name="library_tab_customization">Customization</string>
-    <string name="library_tab_danger_zone">Danger Zone</string>
-    <string name="library_danger_zone_description">Irreversible actions for this game</string>
+    <string name="library_tab_danger_zone">Danger zone</string>
+    <string name="library_danger_zone_description">Actions that delete or change this game\'s data.</string>
+    <string name="library_artwork">Artwork</string>
+    <string name="library_artwork_custom">Custom</string>
+    <string name="library_artwork_default">Default</string>
+    <string name="library_steamgriddb_see_all">See all</string>
+    <string name="library_steamgriddb_show_less">Show less</string>
+    <string name="library_danger_playtime">Playtime</string>
+    <string name="library_danger_playtime_description">You played for %1$s. Adjust it if it\'s wrong.</string>
+    <string name="library_danger_reset_playtime_description">Sets Hydra\'s recorded playtime back to zero.</string>
+    <string name="library_danger_achievements">Achievements</string>
+    <string name="library_danger_achievements_description">Removes the achievements unlocked in this game.</string>
+    <string name="library_danger_library">Library</string>
+    <string name="library_danger_library_description">Removes the game from your library.</string>
+    <string name="library_danger_change">Change</string>
+    <string name="library_danger_reset">Reset</string>
+    <string name="library_danger_remove">Remove</string>
+    <string name="library_count_and_sort">%1$s · %2$s</string>
 
     <string name="library_artwork_cover">Cover</string>
     <string name="library_artwork_hero">Library Hero</string>
