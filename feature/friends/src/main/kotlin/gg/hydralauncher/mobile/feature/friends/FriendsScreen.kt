@@ -99,6 +99,7 @@ import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.SignInPrompt
 import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
+import gg.hydralauncher.mobile.core.ui.rememberLaunchGuard
 import gg.hydralauncher.mobile.feature.friends.chat.ConversationItem
 import gg.hydralauncher.mobile.feature.friends.chat.MessagesList
 import gg.hydralauncher.mobile.feature.friends.chat.MessagesViewModel
@@ -124,6 +125,7 @@ internal fun FriendsScreen(
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val shareLaunches = rememberLaunchGuard()
     val clipboard = LocalClipboard.current
 
     val acceptedMessage = stringResource(R.string.friends_request_accepted)
@@ -192,11 +194,13 @@ internal fun FriendsScreen(
             }
         },
         onShareFriendCode = { code ->
-            val send = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, shareTemplate.format(code))
+            shareLaunches.launch {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, shareTemplate.format(code))
+                }
+                context.startActivity(Intent.createChooser(send, null))
             }
-            context.startActivity(Intent.createChooser(send, null))
         },
     )
 }

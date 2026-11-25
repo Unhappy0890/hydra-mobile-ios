@@ -76,6 +76,7 @@ import gg.hydralauncher.mobile.core.model.ArtworkOption
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.libraryPlaytime
+import gg.hydralauncher.mobile.core.ui.rememberLaunchGuard
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -159,7 +160,9 @@ private fun ArtworkSection(game: LibraryGame, viewModel: GamePropertiesViewModel
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val launches = rememberLaunchGuard()
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+        launches.release()
         if (uri == null) return@rememberLauncherForActivityResult
         val target = kind
         scope.launch {
@@ -202,8 +205,8 @@ private fun ArtworkSection(game: LibraryGame, viewModel: GamePropertiesViewModel
         ArtworkDetails(
             kind = kind,
             custom = custom != null,
-            canBrowse = canSave && !busy,
-            onBrowse = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+            canBrowse = canSave && !busy && !launches.busy,
+            onBrowse = { launches.launch { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) } },
             onUseDefault = { viewModel.reset(gameId, kind) },
             pushButtonsDown = pushButtonsDown,
             modifier = slot,

@@ -157,6 +157,7 @@ import gg.hydralauncher.mobile.core.ui.avatarImageUrl
 import gg.hydralauncher.mobile.core.ui.formatCompact
 import gg.hydralauncher.mobile.core.ui.formatPlaytime
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
+import gg.hydralauncher.mobile.core.ui.rememberLaunchGuard
 import gg.hydralauncher.mobile.core.ui.rememberReviewActions
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import gg.hydralauncher.mobile.core.ui.sharedAvatar
@@ -1539,6 +1540,7 @@ private fun rememberCopyFriendCode(): (String) -> Unit {
 private fun rememberShareProfile(): (UserProfile) -> Unit {
     val context = LocalContext.current
     val resources = LocalResources.current
+    val launches = rememberLaunchGuard()
     return { profile ->
         val text = if (profile.relation == Relation.Self) {
             resources.getString(R.string.profile_share_text, profile.user.id)
@@ -1549,7 +1551,7 @@ private fun rememberShareProfile(): (UserProfile) -> Unit {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        context.startActivity(Intent.createChooser(send, null))
+        launches.launch { context.startActivity(Intent.createChooser(send, null)) }
     }
 }
 
