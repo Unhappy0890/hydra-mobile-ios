@@ -100,7 +100,14 @@ internal fun ReviewsScreen(
         onSortChange = viewModel::setSort,
         onProfileClick = onProfileClick,
         onReviewClick = { reviewId -> onReviewClick(viewModel.gameId, reviewId) },
-        onWriteReview = { if (account.signedIn) viewModel.openReview() else promptSignIn(signInToReview) },
+        onWriteReview = { score ->
+            if (account.signedIn) {
+                viewModel.openReview()
+                viewModel.setReviewScore(score)
+            } else {
+                promptSignIn(signInToReview)
+            }
+        },
         onReviewScoreChange = viewModel::setReviewScore,
         onReviewTextChange = viewModel::setReviewText,
         onSubmitReview = viewModel::submitReview,
@@ -119,7 +126,7 @@ internal fun ReviewsContent(
     onSortChange: (ReviewSort) -> Unit,
     onProfileClick: (UserSummary) -> Unit,
     onReviewClick: (reviewId: String) -> Unit,
-    onWriteReview: () -> Unit,
+    onWriteReview: (score: Int) -> Unit,
     onReviewScoreChange: (Int) -> Unit,
     onReviewTextChange: (String) -> Unit,
     onSubmitReview: () -> Unit,
@@ -192,8 +199,17 @@ internal fun ReviewsContent(
                     val reviewKnown = !signedIn || uiState.hasReviewed != null
                     val canWrite = reviewKnown && uiState.hasReviewed != true && feed.reviews.none { it.isOwn }
                     val locked = canWrite && signedIn && !hasReviewPlaytime(uiState.playtimeMinutes)
-                    item(key = "summary") {
-                        RatingSummary(uiState.summary, onWriteReview.takeIf { canWrite && !locked })
+                    if (uiState.summary.count > 0) {
+                        item(key = "summary") {
+                            Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                                SummaryCard(uiState.summary, framed = false)
+                            }
+                        }
+                    }
+                    if (canWrite && !locked) {
+                        item(key = "rate") {
+                            RatePrompt(onRate = onWriteReview, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
+                        }
                     }
                     if (locked) {
                         item(key = "locked") { ReviewLockedNotice(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) }
@@ -254,61 +270,6 @@ internal fun ReviewsContent(
                         onDismiss = onDismissReview,
                     )
                 }
-            }
-        }
-    }
-}
-
-/** Ring filled to the average score out of five, with the count and the write action beside it. */
-@Composable
-private fun RatingSummary(summary: ReviewSummary, onWriteReview: (() -> Unit)?) {
-    val average = summary.average?.takeIf { summary.count > 0 }
-    val ratingDescription = average?.let { stringResource(R.string.game_rating_description, formatRating(it)) }
-    Row(
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ProgressRing(
-            progress = ((average ?: 0.0) / 5.0).toFloat(),
-            modifier = if (ratingDescription != null) {
-                Modifier.semantics(mergeDescendants = true) { contentDescription = ratingDescription }
-            } else {
-                Modifier
-            },
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    average?.let(::formatRating) ?: stringResource(R.string.game_no_value),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                StarRow(rating = average ?: 0.0, size = 9.dp)
-            }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                if (summary.count > 0) {
-                    pluralStringResource(R.plurals.game_reviews_count, summary.count, summary.count)
-                } else {
-                    stringResource(R.string.game_no_reviews)
-                },
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
-            )
-            Text(
-                stringResource(if (summary.count > 0) R.string.reviews_average_caption else R.string.game_no_reviews_message),
-                style = MaterialTheme.typography.bodySmall,
-                color = HydraColors.Secondary,
-            )
-            if (onWriteReview != null) {
-                HydraButton(
-                    text = stringResource(R.string.reviews_write),
-                    onClick = onWriteReview,
-                    style = HydraButtonStyle.Outline,
-                    leadingIcon = HydraIcons.Pencil,
-                    height = 40.dp,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
             }
         }
     }

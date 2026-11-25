@@ -176,6 +176,7 @@
     <string name="thread_not_found_message">It may have been deleted.</string>
     <string name="thread_replies">Replies</string>
     <string name="thread_no_replies">No replies yet</string>
+    <string name="thread_no_replies_message">Be the first to answer %1$s.</string>
     <string name="thread_load_more">Load more replies</string>
     <string name="thread_replies_failed">Couldn\'t load replies</string>
     <string name="thread_reply">Reply</string>

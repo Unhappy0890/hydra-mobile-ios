@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -30,6 +31,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -78,10 +80,12 @@ import gg.hydralauncher.mobile.core.ui.BlockedNotice
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalAppCoroutineScope
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.ReviewScoreTag
 import gg.hydralauncher.mobile.core.ui.TranslatableBody
 import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.formatPlaytime
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
+import gg.hydralauncher.mobile.core.ui.formatReviewDate
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import kotlinx.coroutines.launch
 
@@ -165,8 +169,10 @@ internal fun ReviewThreadContent(
             .fillMaxSize()
             .background(HydraColors.Background),
     ) {
+        val gameTitle = (uiState as? ReviewThreadUiState.Success)?.review?.game?.title?.takeIf { it.isNotBlank() }
         HydraTopAppBar(
-            title = stringResource(R.string.thread_title),
+            title = gameTitle ?: stringResource(R.string.thread_title),
+            overline = gameTitle?.let { stringResource(R.string.thread_title) },
             navigationIcon = {
                 HydraIconButton(
                     icon = HydraIcons.ArrowBack,
@@ -241,11 +247,10 @@ internal fun ReviewThreadContent(
                                     .fillMaxWidth()
                                     .padding(top = 12.dp),
                             )
-                            feed.replies.isEmpty() -> Text(
-                                stringResource(R.string.thread_no_replies),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = HydraColors.Secondary,
-                                modifier = Modifier.padding(vertical = 12.dp),
+                            feed.replies.isEmpty() -> EmptyState(
+                                icon = HydraIcons.Message,
+                                title = stringResource(R.string.thread_no_replies),
+                                message = stringResource(R.string.thread_no_replies_message, uiState.review.author.displayName),
                             )
                         }
                     }
@@ -295,41 +300,35 @@ private fun ThreadReview(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             UserAvatar(review.author, size = 48.dp, shared = true)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    review.author.displayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Icon(HydraIcons.StarFilled, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(12.dp))
-                        Text("${review.score}/5", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
-                    }
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        review.author.displayName,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        formatReviewDate(review.createdAt),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+                        color = HydraColors.Secondary,
+                        maxLines = 1,
+                    )
+                }
+                Row(
+                    modifier = Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ReviewScoreTag(review.score)
                     if (review.playtimeMinutes > 0) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Icon(HydraIcons.Clock, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(12.dp))
                             Text(formatPlaytime(review.playtimeMinutes), style = MaterialTheme.typography.labelMedium, color = HydraColors.Secondary)
                         }
                     }
-                    Text(
-                        formatRelativeTime(review.createdAt),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-                        color = HydraColors.Secondary,
-                    )
                 }
-            }
-            if (onDelete != null) {
-                HydraIconButton(
-                    icon = HydraIcons.Trash,
-                    contentDescription = stringResource(R.string.thread_delete_review),
-                    onClick = { confirmDelete = true },
-                    style = HydraIconButtonStyle.Plain,
-                    size = 40.dp,
-                    iconSize = 18.dp,
-                    tint = HydraColors.Secondary,
-                )
             }
         }
         TranslatableBody(
@@ -340,19 +339,32 @@ private fun ThreadReview(
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Normal, lineHeight = 24.sp),
             modifier = Modifier.padding(top = 16.dp),
         )
+        HydraDivider(Modifier.padding(top = 12.dp), color = HydraColors.Divider)
         Row(
-            modifier = Modifier.padding(top = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             VotePill(Vote.Up, review.upvotes, selected = review.myVote == Vote.Up, onClick = { onVote(Vote.Up) })
             VotePill(Vote.Down, review.downvotes, selected = review.myVote == Vote.Down, onClick = { onVote(Vote.Down) })
+            Spacer(Modifier.weight(1f))
             if (onReply != null) {
                 HydraTextButton(
                     text = stringResource(R.string.thread_reply),
                     onClick = onReply,
                     color = HydraColors.Muted,
                     leadingIcon = HydraIcons.Reply,
+                )
+            }
+            if (onDelete != null) {
+                HydraIconButton(
+                    icon = HydraIcons.Trash,
+                    contentDescription = stringResource(R.string.thread_delete_review),
+                    onClick = { confirmDelete = true },
+                    style = HydraIconButtonStyle.Plain,
+                    size = 40.dp,
+                    iconSize = 18.dp,
+                    tint = HydraColors.Secondary,
                 )
             }
         }
@@ -624,18 +636,17 @@ private fun ReplyBar(
                     )
                 }
 
-                else -> {
-                    val expanded = focused || draft.text.isNotEmpty()
+                else -> Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = draft.text,
                         onValueChange = onTextChange,
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .weight(1f)
                             .focusRequester(focusRequester)
                             .onFocusChanged { focused = it.isFocused },
                         placeholder = { Text(stringResource(R.string.thread_reply_placeholder), color = HydraColors.Placeholder) },
                         textStyle = MaterialTheme.typography.bodyMedium,
-                        minLines = if (expanded) 2 else 1,
+                        minLines = 1,
                         maxLines = 5,
                         enabled = !draft.isSubmitting,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -653,30 +664,25 @@ private fun ReplyBar(
                             disabledTextColor = HydraColors.Secondary,
                         ),
                     )
-                    if (expanded) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            HydraTextButton(
-                                text = stringResource(R.string.thread_cancel),
-                                onClick = {
-                                    onCancel()
-                                    focusManager.clearFocus()
-                                },
-                                color = HydraColors.Muted,
-                            )
-                            HydraButton(
-                                text = stringResource(R.string.thread_post_reply),
-                                onClick = onSubmit,
-                                enabled = draft.canSubmit,
-                                height = 40.dp,
-                            )
-                        }
-                    }
+                    SendReplyButton(enabled = draft.canSubmit, onClick = onSubmit, modifier = Modifier.padding(bottom = 4.dp))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SendReplyButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.size(48.dp),
+        shape = RoundedCornerShape(8.dp),
+        color = if (enabled) HydraColors.Muted else HydraColors.SurfaceHighest,
+        contentColor = if (enabled) HydraColors.Background else HydraColors.Placeholder,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(HydraIcons.Send, contentDescription = stringResource(R.string.thread_post_reply), modifier = Modifier.size(20.dp))
         }
     }
 }
