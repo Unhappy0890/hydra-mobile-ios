@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -26,18 +27,23 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -55,10 +61,16 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.GameMedia
 import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 private val MediaShape = RoundedCornerShape(8.dp)
 private val ThumbShape = RoundedCornerShape(4.dp)
+private val ThumbWidth = 72.dp
+private val ThumbSpacing = 6.dp
+private val ThumbStripPadding = 16.dp
 
 /**
  * Trailer-first media pager (desktop gallery-slider order) with a synced
@@ -161,24 +173,39 @@ internal fun MediaCarousel(
         }
 
         if (media.size > 1) {
+            val stripState = rememberScrollState()
+            var stripWidth by remember { mutableIntStateOf(0) }
+            val density = LocalDensity.current
+            LaunchedEffect(pagerState, stripWidth, density) {
+                if (stripWidth == 0) return@LaunchedEffect
+                var animate = false
+                snapshotFlow { pagerState.currentPage }.collectLatest { page ->
+                    val center = with(density) { (ThumbStripPadding + (ThumbWidth + ThumbSpacing) * page + ThumbWidth / 2).toPx() }
+                    val target = (center - stripWidth / 2f).roundToInt().coerceIn(0, stripState.maxValue)
+                    val animated = animate
+                    animate = true
+                    if (animated) stripState.animateScrollTo(target) else stripState.scrollTo(target)
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .onSizeChanged { stripWidth = it.width }
+                    .horizontalScroll(stripState)
+                    .padding(start = ThumbStripPadding, end = ThumbStripPadding, top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(ThumbSpacing),
             ) {
                 media.forEachIndexed { index, item ->
                     val active = pagerState.currentPage == index
                     Box(
                         modifier = Modifier
-                            .width(72.dp)
+                            .width(ThumbWidth)
                             .height(48.dp)
                             .clip(ThumbShape)
                             .border(if (active) 2.dp else 1.dp, if (active) HydraColors.Muted else HydraColors.Border, ThumbShape)
                             .semantics { selected = active }
                             .clickable(role = Role.Tab, onClickLabel = item.title) {
-                                scope.launch { pagerState.animateScrollToPage(index) }
+                                scope.launch { pagerState.showPage(index) }
                             },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -257,6 +284,12 @@ private fun FullscreenMedia(
             }
         }
     }
+}
+
+private suspend fun PagerState.showPage(index: Int) {
+    val distance = index - currentPage
+    if (abs(distance) > 1) scrollToPage(if (distance > 0) index - 1 else index + 1)
+    animateScrollToPage(index)
 }
 
 /** Videos carry a stream URL in fullUrl; images always come from the thumbnail or full-size still. */
