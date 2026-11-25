@@ -66,6 +66,7 @@ import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.model.UserSettings
 import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.core.ui.LegalLinks
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.avatarColor
@@ -73,8 +74,6 @@ import gg.hydralauncher.mobile.core.ui.avatarImageUrl
 import gg.hydralauncher.mobile.core.ui.sharedAvatar
 import java.text.DateFormat
 import java.util.Date
-
-private const val HYDRA_URL = "https://hydralauncher.gg"
 
 @Composable
 internal fun SettingsScreen(
@@ -101,10 +100,16 @@ internal fun SettingsScreen(
     accountUpdate?.let { update ->
         AccountUpdateSheet(
             url = update.url,
-            title = stringResource(if (update.page == AccountPage.Email) R.string.settings_update_email else R.string.settings_update_password),
+            title = stringResource(
+                when (update.page) {
+                    AccountPage.Email -> R.string.settings_update_email
+                    AccountPage.Password -> R.string.settings_update_password
+                    AccountPage.Delete -> R.string.settings_delete_account
+                },
+            ),
             isAuthHost = viewModel::isAuthHost,
             isDone = viewModel::isAccountUpdatedCallback,
-            onDone = viewModel::onAccountUpdated,
+            onDone = viewModel::onAccountPageDone,
             onClose = viewModel::closeAccountPage,
         )
     }
@@ -238,6 +243,13 @@ internal fun SettingsContent(
                                         title = stringResource(R.string.settings_update_password),
                                         onClick = { onAccountPage(AccountPage.Password) },
                                     )
+                                    HydraDivider()
+                                    SettingsRow(
+                                        icon = HydraIcons.Trash,
+                                        title = stringResource(R.string.settings_delete_account),
+                                        subtitle = stringResource(R.string.settings_delete_account_subtitle),
+                                        onClick = { onAccountPage(AccountPage.Delete) },
+                                    )
                                 }
                             }
                             item { GroupTitle(stringResource(R.string.settings_section_privacy)) }
@@ -369,7 +381,28 @@ internal fun SettingsContent(
                                     title = stringResource(R.string.settings_about),
                                     subtitle = stringResource(R.string.settings_version, settings.appVersion),
                                     showChevron = false,
-                                    onClick = { uriHandler.openUri(HYDRA_URL) },
+                                    onClick = null,
+                                )
+                                HydraDivider()
+                                SettingsRow(
+                                    icon = HydraIcons.Lock,
+                                    title = stringResource(R.string.settings_privacy_policy),
+                                    trailingIcon = HydraIcons.ExternalLink,
+                                    onClick = { runCatching { uriHandler.openUri(LegalLinks.privacyPolicy()) } },
+                                )
+                                HydraDivider()
+                                SettingsRow(
+                                    icon = HydraIcons.Clipboard,
+                                    title = stringResource(R.string.settings_terms_of_use),
+                                    trailingIcon = HydraIcons.ExternalLink,
+                                    onClick = { runCatching { uriHandler.openUri(LegalLinks.termsOfUse()) } },
+                                )
+                                HydraDivider()
+                                Text(
+                                    stringResource(R.string.settings_trademark_notice),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = HydraColors.Secondary,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                                 )
                             }
                         }
@@ -550,7 +583,7 @@ private fun CloudCard(
             val cloud = settings.cloud
             val date = cloud?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it.expiresAt)) }
             val subtitle = when {
-                cloud == null -> stringResource(R.string.settings_cloud_pitch)
+                cloud == null -> stringResource(R.string.settings_cloud_not_subscribed)
                 cloud.renewing -> stringResource(R.string.settings_cloud_renews_on, date.orEmpty())
                 cloud.active -> stringResource(R.string.settings_cloud_active_until, date.orEmpty())
                 else -> stringResource(R.string.settings_cloud_expired_on, date.orEmpty())
@@ -576,6 +609,7 @@ private fun SettingsRow(
     subtitle: String? = null,
     trailingText: String? = null,
     showChevron: Boolean = true,
+    trailingIcon: ImageVector = HydraIcons.ChevronRight,
 ) {
     Row(
         modifier = Modifier
@@ -592,7 +626,7 @@ private fun SettingsRow(
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
         }
         if (trailingText != null) Text(trailingText, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
-        if (showChevron) Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(18.dp))
+        if (showChevron) Icon(trailingIcon, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(18.dp))
     }
 }
 

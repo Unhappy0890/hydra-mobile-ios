@@ -28,14 +28,12 @@ data class CatalogueSearchRequestDto(
     val title: String,
     val sortBy: String = "popularity",
     val sortOrder: String = "desc",
-    val downloadSourceFingerprints: List<String> = emptyList(),
     val tags: List<Int> = emptyList(),
     val publishers: List<String> = emptyList(),
     val genres: List<String> = emptyList(),
     val developers: List<String> = emptyList(),
     val protondbSupportBadges: List<String> = emptyList(),
     val deckCompatibility: List<String> = emptyList(),
-    val downloadSourceIds: List<String> = emptyList(),
     /** `["launchbox"]` searches classics, like the desktop catalogue's Classics mode; null searches PC games. */
     val shops: List<String>? = null,
     /** Classics only: platform keys from [CatalogueFiltersDto.platforms], e.g. `n64`. */
@@ -158,7 +156,6 @@ data class SearchSuggestionDto(
 
 @Serializable
 data class GameStatsDto(
-    val downloadCount: Long = 0,
     val playerCount: Long = 0,
     val averageScore: Double? = null,
     val reviewCount: Int = 0,

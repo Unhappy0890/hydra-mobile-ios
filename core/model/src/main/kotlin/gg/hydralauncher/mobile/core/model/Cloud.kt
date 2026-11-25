@@ -34,7 +34,6 @@ data class CloudBackup(
     val label: String?,
     val sizeBytes: Long,
     val hostname: String?,
-    val downloadOptionTitle: String?,
     val createdAt: Long,
     val isPinned: Boolean,
 )

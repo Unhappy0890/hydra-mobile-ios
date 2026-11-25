@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -77,7 +79,6 @@ import gg.hydralauncher.mobile.core.ui.formatPlaytime
 import gg.hydralauncher.mobile.core.ui.formatRating
 import gg.hydralauncher.mobile.core.ui.testedLevelLabel
 import java.text.DateFormat
-import java.text.NumberFormat
 import java.util.Date
 
 private val CardShape = RoundedCornerShape(8.dp)
@@ -413,33 +414,39 @@ private fun CollapsibleMarkdown(markdown: String, previewDp: Int, expandLabel: S
 private fun HydraMarkdown(markdown: String) {
     val type = MaterialTheme.typography
     val body = type.bodyMedium.copy(color = HydraColors.Body)
-    Markdown(
-        content = markdown,
-        colors = markdownColor(
-            text = HydraColors.Body,
-            codeBackground = HydraColors.SurfaceLow,
-            inlineCodeBackground = HydraColors.SurfaceLow,
-            dividerColor = HydraColors.Border,
-            tableBackground = HydraColors.SurfaceLow,
-        ),
-        typography = markdownTypography(
-            h1 = type.titleLarge.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
-            h2 = type.titleMedium.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
-            h3 = type.titleSmall.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
-            h4 = type.bodyLarge.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
-            h5 = type.bodyMedium.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
-            h6 = type.bodySmall.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
-            text = body,
-            paragraph = body,
-            bullet = body,
-            list = body,
-            ordered = body,
-            quote = body.copy(color = HydraColors.Secondary),
-            code = type.bodySmall.copy(color = HydraColors.Muted),
-            inlineCode = type.bodySmall.copy(color = HydraColors.Muted),
-            textLink = TextLinkStyles(style = SpanStyle(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold)),
-        ),
-    )
+    CompositionLocalProvider(LocalUriHandler provides InertUriHandler) {
+        Markdown(
+            content = markdown,
+            colors = markdownColor(
+                text = HydraColors.Body,
+                codeBackground = HydraColors.SurfaceLow,
+                inlineCodeBackground = HydraColors.SurfaceLow,
+                dividerColor = HydraColors.Border,
+                tableBackground = HydraColors.SurfaceLow,
+            ),
+            typography = markdownTypography(
+                h1 = type.titleLarge.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
+                h2 = type.titleMedium.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
+                h3 = type.titleSmall.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
+                h4 = type.bodyLarge.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
+                h5 = type.bodyMedium.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
+                h6 = type.bodySmall.copy(color = HydraColors.Muted, fontWeight = FontWeight.SemiBold),
+                text = body,
+                paragraph = body,
+                bullet = body,
+                list = body,
+                ordered = body,
+                quote = body.copy(color = HydraColors.Secondary),
+                code = type.bodySmall.copy(color = HydraColors.Muted),
+                inlineCode = type.bodySmall.copy(color = HydraColors.Muted),
+                textLink = TextLinkStyles(style = SpanStyle(color = HydraColors.Body)),
+            ),
+        )
+    }
+}
+
+private object InertUriHandler : UriHandler {
+    override fun openUri(uri: String) = Unit
 }
 
 @Composable
@@ -456,7 +463,6 @@ private fun AboutCard(details: RecompilationDetails, onGameClick: (String) -> Un
                     val released = details.releasedAt?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)) }
                     AboutRow(HydraIcons.Sync, stringResource(R.string.recomp_about_version), listOfNotNull(version, released).joinToString(" · "))
                 }
-                AboutRow(HydraIcons.Download, stringResource(R.string.recomp_about_downloads), NumberFormat.getIntegerInstance().format(details.downloadCount))
                 if (details.systems.isNotEmpty()) {
                     AboutRow(HydraIcons.Monitor, stringResource(R.string.recomp_about_systems), details.systems.map { systemName(it) }.joinToString(", "))
                 }
@@ -467,6 +473,9 @@ private fun AboutCard(details: RecompilationDetails, onGameClick: (String) -> Un
                     AboutRow(HydraIcons.ExternalLink, stringResource(R.string.recomp_github_repository), details.repositoryName) { uriHandler.openUri(url) }
                 }
             }
+        }
+        if (details.romRequirement != null) {
+            Text(stringResource(R.string.recomp_own_copy_note), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
         }
     }
 }
@@ -505,7 +514,6 @@ private fun systemName(system: String): String = when (system) {
 
 @Composable
 private fun ReleaseCard(release: RecompilationRelease, modifier: Modifier = Modifier) {
-    val uriHandler = LocalUriHandler.current
     HydraCard(modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(release.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f, fill = false))
@@ -533,15 +541,6 @@ private fun ReleaseCard(release: RecompilationRelease, modifier: Modifier = Modi
             } else {
                 CollapsibleMarkdown(notes, NOTES_PREVIEW_DP, stringResource(R.string.recomp_show_more), stringResource(R.string.recomp_show_less), HydraColors.SurfaceLow)
             }
-        }
-        release.url?.let { url ->
-            HydraButton(
-                text = stringResource(R.string.recomp_view_on_github),
-                onClick = { uriHandler.openUri(url) },
-                style = HydraButtonStyle.Outline,
-                height = 40.dp,
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            )
         }
     }
 }

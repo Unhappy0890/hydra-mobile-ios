@@ -104,7 +104,7 @@
 
     <!-- Empty states -->
     <string name="library_empty_library_title">Your library is empty</string>
-    <string name="library_empty_library_message">Add games from the catalogue or download them to get started</string>
+    <string name="library_empty_library_message">Add games from the catalogue to get started</string>
     <string name="library_no_favorites_title">No favorite games</string>
     <string name="library_no_favorites_message">Mark games as favorites to keep them handy here.</string>
     <string name="library_empty_collection_title">This collection is empty</string>
@@ -184,7 +184,7 @@
     <string name="library_artwork_updated">Artwork updated</string>
     <string name="library_artwork_reset">Artwork reset to default</string>
     <string name="library_artwork_failed">Failed to update assets</string>
-    <string name="library_artwork_cloud_only">Custom artwork syncs to your account with Hydra Cloud. Subscribe to Hydra Cloud to change it here.</string>
+    <string name="library_artwork_cloud_only">Custom artwork needs an active Hydra Cloud subscription.</string>
 
     <string name="library_reset_achievements">Reset achievements</string>
     <string name="library_reset_achievements_souvenirs">Resetting all achievements for %1$s will also permanently delete all associated souvenirs.</string>

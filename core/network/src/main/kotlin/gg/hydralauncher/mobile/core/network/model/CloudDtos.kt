@@ -52,10 +52,8 @@ data class GameArtifactDto(
     val id: String,
     val artifactLengthInBytes: Long = 0,
     val hostname: String? = null,
-    val downloadCount: Int = 0,
     val createdAt: String? = null,
     val updatedAt: String? = null,
-    val downloadOptionTitle: String? = null,
     val label: String? = null,
     val isFrozen: Boolean = false,
 )

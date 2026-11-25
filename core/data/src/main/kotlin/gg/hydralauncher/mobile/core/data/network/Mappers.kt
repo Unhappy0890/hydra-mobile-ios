@@ -245,7 +245,6 @@ internal fun SteamAppDetailsDto.toMedia(): List<GameMedia> {
 }
 
 internal fun GameStatsDto.toModel() = GameStats(
-    downloads = downloadCount,
     activePlayers = playerCount,
     rating = averageScore?.takeIf { reviewCount > 0 },
     reviewCount = reviewCount,

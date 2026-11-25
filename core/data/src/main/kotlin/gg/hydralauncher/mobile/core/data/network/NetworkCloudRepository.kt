@@ -104,7 +104,6 @@ internal class NetworkCloudRepository @Inject constructor(
                     label = artifact.label?.takeIf { it.isNotBlank() },
                     sizeBytes = artifact.artifactLengthInBytes,
                     hostname = artifact.hostname?.takeIf { it.isNotBlank() },
-                    downloadOptionTitle = artifact.downloadOptionTitle?.takeIf { it.isNotBlank() },
                     createdAt = artifact.createdAt?.let(::parseInstant) ?: 0L,
                     isPinned = artifact.isFrozen,
                 )

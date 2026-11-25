@@ -766,7 +766,6 @@ private fun BackupCard(backup: CloudBackup, enabled: Boolean, onOptions: () -> U
                     Text(bytes(backup.sizeBytes), style = MaterialTheme.typography.labelSmall, color = HydraColors.Secondary)
                 }
                 backup.hostname?.let { MetaLine(HydraIcons.Monitor, it) }
-                MetaLine(HydraIcons.Info, backup.downloadOptionTitle ?: stringResource(R.string.cloud_no_download_option))
                 MetaLine(HydraIcons.Clock, dateTime(backup.createdAt))
             }
             HydraIconButton(

@@ -38,10 +38,10 @@
     <string name="recomp_about">About the project</string>
     <string name="recomp_about_game">Game</string>
     <string name="recomp_about_version">Version</string>
-    <string name="recomp_about_downloads">Downloads</string>
     <string name="recomp_about_systems">Systems</string>
     <string name="recomp_about_license">License</string>
-    <string name="recomp_about_rom">Needs</string>
+    <string name="recomp_own_copy_note">You need your own legally obtained copy of the original game. Hydra doesn\'t provide game files.</string>
+    <string name="recomp_about_rom">Requires</string>
     <string name="recomp_github_repository">GitHub repository</string>
     <string name="recomp_system_windows">Windows</string>
     <string name="recomp_system_linux">Linux</string>
@@ -50,5 +50,4 @@
     <string name="recomp_no_releases_title">No releases yet</string>
     <string name="recomp_no_releases_message">This project hasn\'t published a release.</string>
     <string name="recomp_no_release_notes">No release notes.</string>
-    <string name="recomp_view_on_github">View on GitHub</string>
 </resources>

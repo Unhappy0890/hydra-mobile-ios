@@ -14,6 +14,8 @@
     <string name="onboarding_sign_in_failed">Couldn\'t finish signing in. Try again.</string>
     <string name="onboarding_sign_in_note">Opens %1$s in a secure window</string>
     <string name="onboarding_close_sign_in">Close sign-in</string>
+    <string name="onboarding_terms_of_use">Terms of use</string>
+    <string name="onboarding_privacy_policy">Privacy policy</string>
     <string name="onboarding_returning">Returning to Hydra…</string>
     <string name="onboarding_secure_connection">Secure connection</string>
     <string name="onboarding_achievement_unlocked">Achievement unlocked</string>

@@ -55,7 +55,6 @@ data class GameMedia(
 }
 
 data class GameStats(
-    val downloads: Long,
     val activePlayers: Long,
     /** Hydra's average review score (1–5), null until someone reviews. */
     val rating: Double?,
