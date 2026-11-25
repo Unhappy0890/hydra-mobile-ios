@@ -583,7 +583,7 @@ private fun CloudCard(
             val cloud = settings.cloud
             val date = cloud?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it.expiresAt)) }
             val subtitle = when {
-                cloud == null -> stringResource(R.string.settings_cloud_pitch)
+                cloud == null -> stringResource(R.string.settings_cloud_not_subscribed)
                 cloud.renewing -> stringResource(R.string.settings_cloud_renews_on, date.orEmpty())
                 cloud.active -> stringResource(R.string.settings_cloud_active_until, date.orEmpty())
                 else -> stringResource(R.string.settings_cloud_expired_on, date.orEmpty())

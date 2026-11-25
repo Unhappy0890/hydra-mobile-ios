@@ -184,7 +184,7 @@
     <string name="library_artwork_updated">Artwork updated</string>
     <string name="library_artwork_reset">Artwork reset to default</string>
     <string name="library_artwork_failed">Failed to update assets</string>
-    <string name="library_artwork_cloud_only">Custom artwork syncs to your account with Hydra Cloud. Subscribe to Hydra Cloud to change it here.</string>
+    <string name="library_artwork_cloud_only">Custom artwork needs an active Hydra Cloud subscription.</string>
 
     <string name="library_reset_achievements">Reset achievements</string>
     <string name="library_reset_achievements_souvenirs">Resetting all achievements for %1$s will also permanently delete all associated souvenirs.</string>
