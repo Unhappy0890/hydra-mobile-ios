@@ -159,8 +159,9 @@ class LeaderboardsViewModel @Inject constructor(
     }
 
     private fun saveFilters() {
-        val filters = state.value.filters
-        displayPreferences.setLeaderboardFilters(filters.period, filters.scope)
+        val current = state.value
+        val scope = if (current.signedIn) current.filters.scope else displayPreferences.preferences.value.leaderboardScope
+        displayPreferences.setLeaderboardFilters(current.filters.period, scope)
     }
 
     fun showMore() = state.update { it.copy(visible = it.visible + BOARD_STEP) }
