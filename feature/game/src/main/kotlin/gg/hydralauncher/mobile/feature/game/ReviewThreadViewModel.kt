@@ -11,6 +11,8 @@ import gg.hydralauncher.mobile.core.data.util.LoadState
 import gg.hydralauncher.mobile.core.data.util.asLoadState
 import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.ReviewReply
+import gg.hydralauncher.mobile.core.model.ReviewReportReason
+import gg.hydralauncher.mobile.core.model.ReviewReportResult
 import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.feature.game.navigation.ReviewThreadRoute
 import javax.inject.Inject
@@ -233,6 +235,12 @@ class ReviewThreadViewModel @Inject constructor(
             eventChannel.send(ReviewThreadEvent.ReplyDeleted)
         }
     }
+
+    suspend fun reportReview(reason: ReviewReportReason, description: String): ReviewReportResult =
+        catalogueRepository.reportReview(gameId, reviewId, reason, description)
+
+    suspend fun reportReply(replyId: String, reason: ReviewReportReason, description: String): ReviewReportResult =
+        catalogueRepository.reportReply(gameId, reviewId, replyId, reason, description)
 
     private fun replaceReply(reply: ReviewReply) {
         feed.update { current -> current.copy(replies = current.replies.map { if (it.id == reply.id) reply else it }) }

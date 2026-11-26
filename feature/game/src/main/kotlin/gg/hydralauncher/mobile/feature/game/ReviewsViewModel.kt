@@ -11,6 +11,8 @@ import gg.hydralauncher.mobile.core.data.util.LoadAttempts
 import gg.hydralauncher.mobile.core.data.util.LoadState
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.Review
+import gg.hydralauncher.mobile.core.model.ReviewReportReason
+import gg.hydralauncher.mobile.core.model.ReviewReportResult
 import gg.hydralauncher.mobile.core.model.ReviewSort
 import gg.hydralauncher.mobile.core.model.ReviewSummary
 import gg.hydralauncher.mobile.core.model.Vote
@@ -106,6 +108,9 @@ class ReviewsViewModel @Inject constructor(
     suspend fun voteReview(review: Review, vote: Vote): Boolean = catalogueRepository.voteReview(gameId, review.id, vote)
 
     suspend fun deleteReview(review: Review): Boolean = catalogueRepository.deleteReview(gameId, review.id)
+
+    suspend fun reportReview(review: Review, reason: ReviewReportReason, description: String): ReviewReportResult =
+        catalogueRepository.reportReview(gameId, review.id, reason, description)
 
     init {
         viewModelScope.launch {

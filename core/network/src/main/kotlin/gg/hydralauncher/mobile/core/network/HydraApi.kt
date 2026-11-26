@@ -357,6 +357,23 @@ interface HydraApi {
         @Path("answerId") answerId: String,
     )
 
+    @POST("games/{shop}/{objectId}/reviews/{reviewId}/report")
+    suspend fun reportReview(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Path("reviewId") reviewId: String,
+        @Body request: ReportRequestDto,
+    )
+
+    @POST("games/{shop}/{objectId}/reviews/{reviewId}/answers/{answerId}/report")
+    suspend fun reportReviewAnswer(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Path("reviewId") reviewId: String,
+        @Path("answerId") answerId: String,
+        @Body request: ReportRequestDto,
+    )
+
     /** Like [voteReview], for a reply. */
     @PUT("games/{shop}/{objectId}/reviews/{reviewId}/answers/{answerId}/{vote}")
     suspend fun voteReviewAnswer(

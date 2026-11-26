@@ -74,6 +74,7 @@ fun ReviewCard(
     onClick: (() -> Unit)? = null,
     onVote: ((Vote) -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    onReport: (() -> Unit)? = null,
 ) {
     var blockedShown by rememberSaveable(review.id) { mutableStateOf(false) }
     if (review.isBlocked && !blockedShown) {
@@ -193,7 +194,7 @@ fun ReviewCard(
                     leadingIcon = HydraIcons.Message,
                 )
             }
-            if (onDelete != null) {
+            if (onDelete != null || onReport != null) {
                 var menuOpen by remember { mutableStateOf(false) }
                 Box {
                     HydraIconButton(
@@ -210,14 +211,26 @@ fun ReviewCard(
                         shape = RoundedCornerShape(8.dp),
                         containerColor = HydraColors.SurfaceHigh,
                     ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.core_ui_review_delete), style = MaterialTheme.typography.bodyMedium, color = HydraColors.ErrorText) },
-                            leadingIcon = { Icon(HydraIcons.Trash, contentDescription = null, tint = HydraColors.ErrorText, modifier = Modifier.size(18.dp)) },
-                            onClick = {
-                                menuOpen = false
-                                confirmDelete = true
-                            },
-                        )
+                        if (onReport != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.core_ui_report_review), style = MaterialTheme.typography.bodyMedium, color = HydraColors.Muted) },
+                                leadingIcon = { Icon(HydraIcons.Flag, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(18.dp)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onReport()
+                                },
+                            )
+                        }
+                        if (onDelete != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.core_ui_review_delete), style = MaterialTheme.typography.bodyMedium, color = HydraColors.ErrorText) },
+                                leadingIcon = { Icon(HydraIcons.Trash, contentDescription = null, tint = HydraColors.ErrorText, modifier = Modifier.size(18.dp)) },
+                                onClick = {
+                                    menuOpen = false
+                                    confirmDelete = true
+                                },
+                            )
+                        }
                     }
                 }
             }

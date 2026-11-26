@@ -66,6 +66,8 @@ import gg.hydralauncher.mobile.core.model.ReportReason
 import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.ReviewPage
 import gg.hydralauncher.mobile.core.model.ReviewReply
+import gg.hydralauncher.mobile.core.model.ReviewReportReason
+import gg.hydralauncher.mobile.core.model.ReviewReportResult
 import gg.hydralauncher.mobile.core.model.ReviewSort
 import gg.hydralauncher.mobile.core.model.Screenshot
 import gg.hydralauncher.mobile.core.model.ScreenshotBulkDeleteResult
@@ -175,6 +177,16 @@ interface CatalogueRepository {
     val deletedReviews: StateFlow<Set<String>>
 
     suspend fun deleteReview(gameId: String, reviewId: String): Boolean
+
+    suspend fun reportReview(gameId: String, reviewId: String, reason: ReviewReportReason, description: String): ReviewReportResult
+
+    suspend fun reportReply(
+        gameId: String,
+        reviewId: String,
+        replyId: String,
+        reason: ReviewReportReason,
+        description: String,
+    ): ReviewReportResult
 
     companion object {
         const val REVIEW_PAGE_SIZE = 20

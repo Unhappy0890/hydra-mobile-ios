@@ -146,6 +146,7 @@ import gg.hydralauncher.mobile.core.ui.LibraryGameCard
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ReviewActions
+import gg.hydralauncher.mobile.core.ui.ReviewActionsHost
 import gg.hydralauncher.mobile.core.ui.ReviewCard
 import gg.hydralauncher.mobile.core.ui.ReviewHeader
 import gg.hydralauncher.mobile.core.ui.SignInPrompt
@@ -297,8 +298,10 @@ internal fun ProfileScreen(
     val reviewActions = rememberReviewActions(
         onVote = viewModel::voteReview,
         onDelete = viewModel::deleteReview,
+        onReport = viewModel::reportReview,
         canDelete = { isOwnProfile || it.isOwn },
     )
+    ReviewActionsHost(reviewActions)
     val actions = remember(viewModel, reviewActions) {
         ProfileActions(
             onBack = onBack,
@@ -1811,6 +1814,7 @@ private fun LazyListScope.reviewsTab(profile: UserProfile, actions: ProfileActio
             onClick = { actions.onReviewClick(review.game.id, review.id) },
             onVote = actions.reviewActions.voteOn(review),
             onDelete = actions.reviewActions.deleteOf(review),
+            onReport = actions.reviewActions.reportOf(review),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
     }

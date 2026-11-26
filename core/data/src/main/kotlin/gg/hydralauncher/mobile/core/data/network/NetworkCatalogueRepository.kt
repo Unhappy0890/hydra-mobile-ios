@@ -32,6 +32,8 @@ import gg.hydralauncher.mobile.core.model.ReplyPage
 import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.ReviewPage
 import gg.hydralauncher.mobile.core.model.ReviewReply
+import gg.hydralauncher.mobile.core.model.ReviewReportReason
+import gg.hydralauncher.mobile.core.model.ReviewReportResult
 import gg.hydralauncher.mobile.core.model.ReviewSort
 import gg.hydralauncher.mobile.core.model.ReviewSummary
 import gg.hydralauncher.mobile.core.model.SystemRequirements
@@ -51,6 +53,7 @@ import gg.hydralauncher.mobile.core.network.model.GameStatsDto
 import gg.hydralauncher.mobile.core.network.model.HowLongToBeatDto
 import gg.hydralauncher.mobile.core.network.model.ProtonDbDto
 import gg.hydralauncher.mobile.core.network.model.ReleaseYearRangeDto
+import gg.hydralauncher.mobile.core.network.model.ReportRequestDto
 import gg.hydralauncher.mobile.core.network.model.ReviewsResponseDto
 import gg.hydralauncher.mobile.core.network.model.ShopAssetsDto
 import gg.hydralauncher.mobile.core.network.model.ShopDetailsBatchItemDto
@@ -492,6 +495,40 @@ internal class NetworkCatalogueRepository @Inject constructor(
         return true
     }
 
+    override suspend fun reportReview(
+        gameId: String,
+        reviewId: String,
+        reason: ReviewReportReason,
+        description: String,
+    ): ReviewReportResult {
+        val (shop, objectId) = split(gameId)
+        return sendReport { api.reportReview(shop, objectId, reviewId, reportRequest(reason, description)) }
+    }
+
+    override suspend fun reportReply(
+        gameId: String,
+        reviewId: String,
+        replyId: String,
+        reason: ReviewReportReason,
+        description: String,
+    ): ReviewReportResult {
+        val (shop, objectId) = split(gameId)
+        return sendReport { api.reportReviewAnswer(shop, objectId, reviewId, replyId, reportRequest(reason, description)) }
+    }
+
+    private fun reportRequest(reason: ReviewReportReason, description: String) =
+        ReportRequestDto(reason.apiValue, description.trim().ifBlank { null })
+
+    private suspend inline fun sendReport(send: () -> Unit): ReviewReportResult {
+        val failure = attemptResult { send() }.exceptionOrNull() ?: return ReviewReportResult.Sent
+        return when ((failure as? HttpException)?.code()) {
+            HTTP_CONFLICT -> ReviewReportResult.AlreadyReported
+            HTTP_TOO_MANY_REQUESTS -> ReviewReportResult.RateLimited
+            HTTP_NOT_FOUND -> ReviewReportResult.Gone
+            else -> ReviewReportResult.Failed
+        }
+    }
+
     private fun latest(reviewId: String): Review? = updatedReviews.value[reviewId] ?: knownReviews[reviewId]
 
     private fun publish(review: Review) {
@@ -728,7 +765,10 @@ private const val CARD_STATS_TTL_MS = 30 * 60 * 1000L
 private const val DETAILS_TTL_MS = 15 * 60 * 1000L
 private const val CARD_STATS_CACHE_SIZE = 200
 private const val CARD_STATS_BACKOFF_MS = 60 * 1000L
-private val TRANSIENT_HTTP_CODES = setOf(408, 429)
+private const val HTTP_NOT_FOUND = 404
+private const val HTTP_CONFLICT = 409
+private const val HTTP_TOO_MANY_REQUESTS = 429
+private val TRANSIENT_HTTP_CODES = setOf(408, HTTP_TOO_MANY_REQUESTS)
 private val COMBINED_SHOPS = setOf("steam", "epic")
 
 private val GAMES = ListSerializer(ShopAssetsDto.serializer())
@@ -739,6 +779,16 @@ private val CatalogueCategory.apiPath: String
         CatalogueCategory.HotNow -> "hot"
         CatalogueCategory.TopOfTheWeek -> "weekly"
         CatalogueCategory.GamesToBeat -> "achievements"
+    }
+
+private val ReviewReportReason.apiValue: String
+    get() = when (this) {
+        ReviewReportReason.Hate -> "hate"
+        ReviewReportReason.SexualContent -> "sexual_content"
+        ReviewReportReason.Violence -> "violence"
+        ReviewReportReason.Spam -> "spam"
+        ReviewReportReason.PersonalInformation -> "personal_information"
+        ReviewReportReason.Other -> "other"
     }
 
 private val STEAM_METADATA_LANGUAGES = setOf("en", "es", "pt", "ru", "fr")

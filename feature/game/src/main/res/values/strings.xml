@@ -178,6 +178,8 @@
     <string name="thread_replies_failed">Couldn\'t load replies</string>
     <string name="thread_reply">Reply</string>
     <string name="thread_reply_options">Reply options</string>
+    <string name="thread_report_review">Report review</string>
+    <string name="thread_report_reply">Report reply</string>
     <string name="thread_you">You</string>
     <string name="thread_voted">Voted</string>
     <string name="thread_not_voted">Not voted</string>

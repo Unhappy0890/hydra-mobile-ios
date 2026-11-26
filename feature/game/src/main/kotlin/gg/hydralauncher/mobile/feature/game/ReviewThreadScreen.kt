@@ -80,12 +80,14 @@ import gg.hydralauncher.mobile.core.ui.BlockedNotice
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalAppCoroutineScope
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.ReviewReportSheet
 import gg.hydralauncher.mobile.core.ui.ReviewScoreTag
 import gg.hydralauncher.mobile.core.ui.TranslatableBody
 import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.formatPlaytime
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
 import gg.hydralauncher.mobile.core.ui.formatReviewDate
+import gg.hydralauncher.mobile.core.ui.messageRes
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import kotlinx.coroutines.launch
 
@@ -103,6 +105,26 @@ internal fun ReviewThreadScreen(
     val promptSignIn = rememberSignInSnackbar()
     val signInToVote = stringResource(R.string.thread_sign_in_to_vote)
     val replyFocus = remember { FocusRequester() }
+    var reportTarget by remember { mutableStateOf<ReportTarget?>(null) }
+
+    reportTarget?.let { target ->
+        ReviewReportSheet(
+            forReply = target is ReportTarget.Reply,
+            onDismiss = { reportTarget = null },
+            onSubmit = { reason, description ->
+                if (reportTarget != null) {
+                    reportTarget = null
+                    appScope.launch {
+                        val result = when (target) {
+                            ReportTarget.Review -> viewModel.reportReview(reason, description)
+                            is ReportTarget.Reply -> viewModel.reportReply(target.id, reason, description)
+                        }
+                        snackbar.showSnackbar(resources.getString(result.messageRes), duration = SnackbarDuration.Short)
+                    }
+                }
+            },
+        )
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -141,7 +163,14 @@ internal fun ReviewThreadScreen(
         onSubmitReply = viewModel::submitReply,
         onDeleteReply = { reply -> viewModel.deleteReply(reply.id) },
         onDeleteReview = viewModel::deleteReview,
+        onReportReply = { reply -> reportTarget = ReportTarget.Reply(reply.id) },
+        onReportReview = { reportTarget = ReportTarget.Review },
     )
+}
+
+private sealed interface ReportTarget {
+    data object Review : ReportTarget
+    data class Reply(val id: String) : ReportTarget
 }
 
 @Composable
@@ -162,6 +191,8 @@ internal fun ReviewThreadContent(
     onSubmitReply: () -> Unit,
     onDeleteReply: (ReviewReply) -> Unit,
     onDeleteReview: () -> Unit,
+    onReportReply: (ReviewReply) -> Unit,
+    onReportReview: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -217,6 +248,7 @@ internal fun ReviewThreadContent(
                             onVote = onVoteReview,
                             onReply = if (signedIn && uiState.canReply) onReply else null,
                             onDelete = if (uiState.review.isOwn) onDeleteReview else null,
+                            onReport = if (signedIn && !uiState.review.isOwn) onReportReview else null,
                         )
                     }
                     item(key = "replies-header") {
@@ -232,6 +264,7 @@ internal fun ReviewThreadContent(
                             onProfileClick = { onProfileClick(reply.author) },
                             onVote = { vote -> onVoteReply(reply, vote) },
                             onDelete = if (reply.isOwn) ({ onDeleteReply(reply) }) else null,
+                            onReport = if (signedIn && !reply.isOwn) ({ onReportReply(reply) }) else null,
                         )
                     }
                     item(key = "replies-footer") {
@@ -277,6 +310,7 @@ private fun ThreadReview(
     onVote: (Vote) -> Unit,
     onReply: (() -> Unit)?,
     onDelete: (() -> Unit)?,
+    onReport: (() -> Unit)?,
 ) {
     var blockedShown by rememberSaveable(review.id) { mutableStateOf(false) }
     if (review.isBlocked && !blockedShown) {
@@ -367,6 +401,17 @@ private fun ThreadReview(
                     tint = HydraColors.Secondary,
                 )
             }
+            if (onReport != null) {
+                HydraIconButton(
+                    icon = HydraIcons.Flag,
+                    contentDescription = stringResource(R.string.thread_report_review),
+                    onClick = onReport,
+                    style = HydraIconButtonStyle.Plain,
+                    size = 40.dp,
+                    iconSize = 18.dp,
+                    tint = HydraColors.Secondary,
+                )
+            }
         }
     }
 }
@@ -392,6 +437,7 @@ private fun ReplyItem(
     onProfileClick: () -> Unit,
     onVote: (Vote) -> Unit,
     onDelete: (() -> Unit)?,
+    onReport: (() -> Unit)?,
 ) {
     var blockedShown by rememberSaveable(reply.id) { mutableStateOf(false) }
     if (reply.isBlocked && !blockedShown) {
@@ -420,7 +466,7 @@ private fun ReplyItem(
             modifier = Modifier.clickable(role = Role.Button, onClickLabel = reply.author.displayName, onClick = onProfileClick),
         )
         Column(Modifier.weight(1f)) {
-            ReplyHeader(reply, onProfileClick, onDelete = onDelete?.let { { confirmDelete = true } })
+            ReplyHeader(reply, onProfileClick, onDelete = onDelete?.let { { confirmDelete = true } }, onReport = onReport)
             TranslatableBody(
                 key = reply.id,
                 content = reply.content,
@@ -451,7 +497,7 @@ private fun ReplyItem(
 }
 
 @Composable
-private fun ReplyHeader(reply: ReviewReply, onProfileClick: () -> Unit, onDelete: (() -> Unit)?) {
+private fun ReplyHeader(reply: ReviewReply, onProfileClick: () -> Unit, onDelete: (() -> Unit)?, onReport: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
             modifier = Modifier.weight(1f),
@@ -475,7 +521,7 @@ private fun ReplyHeader(reply: ReviewReply, onProfileClick: () -> Unit, onDelete
                 maxLines = 1,
             )
         }
-        if (onDelete != null) {
+        if (onDelete != null || onReport != null) {
             var menuOpen by remember { mutableStateOf(false) }
             Box {
                 HydraIconButton(
@@ -493,14 +539,26 @@ private fun ReplyHeader(reply: ReviewReply, onProfileClick: () -> Unit, onDelete
                     shape = RoundedCornerShape(8.dp),
                     containerColor = HydraColors.SurfaceHigh,
                 ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.thread_delete_reply), style = MaterialTheme.typography.bodyMedium, color = HydraColors.ErrorText) },
-                        leadingIcon = { Icon(HydraIcons.Trash, contentDescription = null, tint = HydraColors.ErrorText, modifier = Modifier.size(18.dp)) },
-                        onClick = {
-                            menuOpen = false
-                            onDelete()
-                        },
-                    )
+                    if (onReport != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.thread_report_reply), style = MaterialTheme.typography.bodyMedium, color = HydraColors.Muted) },
+                            leadingIcon = { Icon(HydraIcons.Flag, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(18.dp)) },
+                            onClick = {
+                                menuOpen = false
+                                onReport()
+                            },
+                        )
+                    }
+                    if (onDelete != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.thread_delete_reply), style = MaterialTheme.typography.bodyMedium, color = HydraColors.ErrorText) },
+                            leadingIcon = { Icon(HydraIcons.Trash, contentDescription = null, tint = HydraColors.ErrorText, modifier = Modifier.size(18.dp)) },
+                            onClick = {
+                                menuOpen = false
+                                onDelete()
+                            },
+                        )
+                    }
                 }
             }
         }
