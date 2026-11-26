@@ -238,7 +238,7 @@ internal fun GameScreen(
         }
     }
 
-    val reviewActions = rememberReviewActions(onVote = viewModel::voteReview, onDelete = viewModel::deleteReview)
+    val reviewActions = rememberReviewActions(onVote = viewModel::voteReview, onDelete = viewModel::deleteReview, onReport = viewModel::reportReview)
     val hasReviewed by viewModel.hasReviewed.collectAsStateWithLifecycle()
     LifecycleResumeEffect(account.signedIn) {
         viewModel.loadReviewed(account.signedIn)
@@ -647,6 +647,7 @@ private fun GameDetailsList(
                     onClick = { onReviewClick(review.id) },
                     onVote = reviewActions.voteOn(review),
                     onDelete = reviewActions.deleteOf(review),
+                    onReport = reviewActions.reportOf(review),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }

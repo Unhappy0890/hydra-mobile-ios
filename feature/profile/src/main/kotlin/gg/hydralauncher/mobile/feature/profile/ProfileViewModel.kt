@@ -27,6 +27,8 @@ import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.Relation
 import gg.hydralauncher.mobile.core.model.ReportReason
 import gg.hydralauncher.mobile.core.model.Review
+import gg.hydralauncher.mobile.core.model.ReviewReportReason
+import gg.hydralauncher.mobile.core.model.ReviewReportResult
 import gg.hydralauncher.mobile.core.model.Screenshot
 import gg.hydralauncher.mobile.core.model.ScreenshotChange
 import gg.hydralauncher.mobile.core.model.ScreenshotFeatures
@@ -554,6 +556,9 @@ class ProfileViewModel @Inject constructor(
     suspend fun voteReview(review: Review, vote: Vote): Boolean = catalogueRepository.voteReview(review.game.id, review.id, vote)
 
     suspend fun deleteReview(review: Review): Boolean = catalogueRepository.deleteReview(review.game.id, review.id)
+
+    suspend fun reportReview(review: Review, reason: ReviewReportReason, description: String): ReviewReportResult =
+        catalogueRepository.reportReview(review.game.id, review.id, reason, description)
 
     fun reportPickFailure(result: ProfileEditResult) {
         eventChannel.trySend(if (result == ProfileEditResult.TooLarge) ProfileEvent.ImageTooLarge else ProfileEvent.ImageUnreadable)

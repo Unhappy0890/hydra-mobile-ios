@@ -118,4 +118,21 @@
     </plurals>
     <string name="core_ui_review_reply">Reply</string>
     <string name="core_ui_review_played_for">Played for %1$s</string>
+    <string name="core_ui_report_review">Report review</string>
+    <string name="core_ui_report_reply">Report reply</string>
+    <string name="core_ui_report_review_reason">Why are you reporting this review?</string>
+    <string name="core_ui_report_reply_reason">Why are you reporting this reply?</string>
+    <string name="core_ui_report_reason_hate">Hate speech</string>
+    <string name="core_ui_report_reason_sexual">Sexual content</string>
+    <string name="core_ui_report_reason_violence">Violence</string>
+    <string name="core_ui_report_reason_spam">Spam</string>
+    <string name="core_ui_report_reason_personal">Personal information</string>
+    <string name="core_ui_report_reason_other">Other</string>
+    <string name="core_ui_report_details">Details (optional)</string>
+    <string name="core_ui_report_counter">%1$d/%2$d</string>
+    <string name="core_ui_report_send">Report</string>
+    <string name="core_ui_report_sent">Report sent. Thanks, moderators will review it.</string>
+    <string name="core_ui_report_already">You already reported this</string>
+    <string name="core_ui_report_rate_limited">You\'ve sent too many reports. Try again later.</string>
+    <string name="core_ui_report_failed">Couldn\'t send the report. Try again.</string>
 </resources>

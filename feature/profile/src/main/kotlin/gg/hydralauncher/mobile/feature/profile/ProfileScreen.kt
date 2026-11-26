@@ -297,6 +297,7 @@ internal fun ProfileScreen(
     val reviewActions = rememberReviewActions(
         onVote = viewModel::voteReview,
         onDelete = viewModel::deleteReview,
+        onReport = viewModel::reportReview,
         canDelete = { isOwnProfile || it.isOwn },
     )
     val actions = remember(viewModel, reviewActions) {
@@ -1811,6 +1812,7 @@ private fun LazyListScope.reviewsTab(profile: UserProfile, actions: ProfileActio
             onClick = { actions.onReviewClick(review.game.id, review.id) },
             onVote = actions.reviewActions.voteOn(review),
             onDelete = actions.reviewActions.deleteOf(review),
+            onReport = actions.reviewActions.reportOf(review),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
     }

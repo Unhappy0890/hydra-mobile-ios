@@ -88,7 +88,7 @@ internal fun ReviewsScreen(
     val promptSignIn = rememberSignInSnackbar()
     val signInToReview = stringResource(R.string.game_sign_in_to_review)
 
-    val reviewActions = rememberReviewActions(onVote = viewModel::voteReview, onDelete = viewModel::deleteReview)
+    val reviewActions = rememberReviewActions(onVote = viewModel::voteReview, onDelete = viewModel::deleteReview, onReport = viewModel::reportReview)
     LaunchedEffect(account.signedIn) { viewModel.loadReviewed(account.signedIn) }
     ReviewsContent(
         uiState = uiState,
@@ -248,6 +248,7 @@ internal fun ReviewsContent(
                                     onClick = { onReviewClick(review.id) },
                                     onVote = reviewActions.voteOn(review),
                                     onDelete = reviewActions.deleteOf(review),
+                                    onReport = reviewActions.reportOf(review),
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                                 )
                             }

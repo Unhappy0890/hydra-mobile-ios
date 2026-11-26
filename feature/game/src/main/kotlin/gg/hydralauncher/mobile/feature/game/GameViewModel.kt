@@ -15,6 +15,8 @@ import gg.hydralauncher.mobile.core.data.util.LoadAttempts
 import gg.hydralauncher.mobile.core.data.util.LoadState
 import gg.hydralauncher.mobile.core.model.GameDetails
 import gg.hydralauncher.mobile.core.model.Review
+import gg.hydralauncher.mobile.core.model.ReviewReportReason
+import gg.hydralauncher.mobile.core.model.ReviewReportResult
 import gg.hydralauncher.mobile.core.model.Screenshot
 import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.model.Vote
@@ -238,6 +240,9 @@ class GameViewModel @Inject constructor(
     suspend fun voteReview(review: Review, vote: Vote): Boolean = catalogueRepository.voteReview(gameId, review.id, vote)
 
     suspend fun deleteReview(review: Review): Boolean = catalogueRepository.deleteReview(gameId, review.id)
+
+    suspend fun reportReview(review: Review, reason: ReviewReportReason, description: String): ReviewReportResult =
+        catalogueRepository.reportReview(gameId, review.id, reason, description)
 
     private companion object {
         const val SUGGESTION_ATTEMPTS = 3

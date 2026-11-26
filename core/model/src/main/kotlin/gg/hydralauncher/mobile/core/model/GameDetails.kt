@@ -193,6 +193,10 @@ data class VoteTally(val upvotes: Int, val downvotes: Int, val myVote: Vote?) {
         (if (next == kind) 1 else 0) - (if (myVote == kind) 1 else 0)
 }
 
+enum class ReviewReportReason { Hate, SexualContent, Violence, Spam, PersonalInformation, Other }
+
+enum class ReviewReportResult { Sent, AlreadyReported, RateLimited, Failed }
+
 /** Lightweight game reference used inside other entities. */
 data class GameSummary(
     val id: String,

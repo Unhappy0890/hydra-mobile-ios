@@ -11,6 +11,8 @@ import gg.hydralauncher.mobile.core.data.util.LoadState
 import gg.hydralauncher.mobile.core.data.util.asLoadState
 import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.ReviewReply
+import gg.hydralauncher.mobile.core.model.ReviewReportReason
+import gg.hydralauncher.mobile.core.model.ReviewReportResult
 import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.feature.game.navigation.ReviewThreadRoute
 import javax.inject.Inject
@@ -66,6 +68,7 @@ sealed interface ReviewThreadEvent {
     data object DeleteFailed : ReviewThreadEvent
     data object ReviewDeleted : ReviewThreadEvent
     data object ReviewDeleteFailed : ReviewThreadEvent
+    data class Reported(val result: ReviewReportResult) : ReviewThreadEvent
 }
 
 /** One review with its replies: votes, replying and deleting your own replies. */
@@ -231,6 +234,20 @@ class ReviewThreadViewModel @Inject constructor(
                 )
             }
             eventChannel.send(ReviewThreadEvent.ReplyDeleted)
+        }
+    }
+
+    fun reportReview(reason: ReviewReportReason, description: String) {
+        viewModelScope.launch {
+            eventChannel.send(ReviewThreadEvent.Reported(catalogueRepository.reportReview(gameId, reviewId, reason, description)))
+        }
+    }
+
+    fun reportReply(replyId: String, reason: ReviewReportReason, description: String) {
+        viewModelScope.launch {
+            eventChannel.send(
+                ReviewThreadEvent.Reported(catalogueRepository.reportReply(gameId, reviewId, replyId, reason, description)),
+            )
         }
     }
 
