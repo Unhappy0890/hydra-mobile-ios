@@ -10,12 +10,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -156,7 +159,11 @@ internal fun ScreenshotScreen(
 
     Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
         HydraTopAppBar(
-            title = screenshot?.let { screenshotGameTitle(it) } ?: stringResource(R.string.screenshots_title),
+            title = when {
+                screenshot != null -> screenshotGameTitle(screenshot)
+                state.load == ScreenshotLoad.Loading -> ""
+                else -> stringResource(R.string.screenshots_title)
+            },
             navigationIcon = {
                 HydraIconButton(
                     icon = HydraIcons.ArrowBack,
@@ -174,10 +181,10 @@ internal fun ScreenshotScreen(
                 }
             },
         )
+        val onPrevious = viewModel.neighbor(-1)?.let { previous -> { onBrowse(previous, viewModel.browseKeys) } }
+        val onNext = viewModel.neighbor(1)?.let { next -> { onBrowse(next, viewModel.browseKeys) } }
         when (val load = state.load) {
-            ScreenshotLoad.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = HydraColors.Muted)
-            }
+            ScreenshotLoad.Loading -> ScreenshotSkeleton(onPrevious = onPrevious, onNext = onNext)
             ScreenshotLoad.Unavailable -> EmptyState(
                 icon = HydraIcons.Lock,
                 title = stringResource(R.string.screenshots_unavailable),
@@ -204,8 +211,8 @@ internal fun ScreenshotScreen(
                 onProfileClick = onProfileClick,
                 onGameClick = onGameClick,
                 onDialog = { dialog = it },
-                onPrevious = viewModel.neighbor(-1)?.let { previous -> { onBrowse(previous, viewModel.browseKeys) } },
-                onNext = viewModel.neighbor(1)?.let { next -> { onBrowse(next, viewModel.browseKeys) } },
+                onPrevious = onPrevious,
+                onNext = onNext,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -401,6 +408,25 @@ private fun ScreenshotBody(
             onDismiss = { fullscreen = false },
             closeLabel = stringResource(R.string.screenshots_close),
         )
+    }
+}
+
+@Composable
+private fun ScreenshotSkeleton(onPrevious: (() -> Unit)?, onNext: (() -> Unit)?) {
+    val block = HydraColors.SurfaceLow
+    Column(Modifier.fillMaxSize()) {
+        BrowsableMedia(onPrevious = onPrevious, onNext = onNext) {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(block, RoundedCornerShape(8.dp)))
+        }
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(Modifier.width(200.dp).height(22.dp).background(block, RoundedCornerShape(4.dp)))
+            Box(Modifier.width(240.dp).height(20.dp).background(block, RoundedCornerShape(4.dp)))
+            Box(Modifier.width(180.dp).height(16.dp).background(block, RoundedCornerShape(4.dp)))
+            Box(Modifier.width(64.dp).height(36.dp).background(block, RoundedCornerShape(8.dp)))
+        }
     }
 }
 
