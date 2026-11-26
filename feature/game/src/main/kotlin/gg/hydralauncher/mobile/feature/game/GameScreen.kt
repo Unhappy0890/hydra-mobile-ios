@@ -133,6 +133,7 @@ import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.MatureGameDialog
 import gg.hydralauncher.mobile.core.ui.ReviewActions
+import gg.hydralauncher.mobile.core.ui.ReviewActionsHost
 import gg.hydralauncher.mobile.core.ui.ReviewCard
 import gg.hydralauncher.mobile.core.ui.ReviewHeader
 import gg.hydralauncher.mobile.core.ui.RowPageButtons
@@ -239,6 +240,7 @@ internal fun GameScreen(
     }
 
     val reviewActions = rememberReviewActions(onVote = viewModel::voteReview, onDelete = viewModel::deleteReview, onReport = viewModel::reportReview)
+    ReviewActionsHost(reviewActions)
     val hasReviewed by viewModel.hasReviewed.collectAsStateWithLifecycle()
     LifecycleResumeEffect(account.signedIn) {
         viewModel.loadReviewed(account.signedIn)

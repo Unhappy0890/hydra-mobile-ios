@@ -23,16 +23,36 @@ class ReviewActions internal constructor(
     private val canDelete: (Review) -> Boolean,
     private val vote: (Review, Vote) -> Unit,
     private val delete: (Review) -> Unit,
-    private val report: (Review) -> Unit,
+    private val report: (Review, ReviewReportReason, String) -> Unit,
     private val promptSignIn: () -> Unit,
 ) {
+    internal var reporting by mutableStateOf<Review?>(null)
+        private set
+
     fun voteOn(review: Review): (Vote) -> Unit = { choice ->
         if (signedIn()) vote(review, choice) else promptSignIn()
     }
 
     fun deleteOf(review: Review): (() -> Unit)? = if (canDelete(review)) ({ delete(review) }) else null
 
-    fun reportOf(review: Review): (() -> Unit)? = if (signedIn() && !review.isOwn && !canDelete(review)) ({ report(review) }) else null
+    fun reportOf(review: Review): (() -> Unit)? = if (signedIn() && !review.isOwn && !canDelete(review)) ({ reporting = review }) else null
+
+    internal fun dismissReport() {
+        reporting = null
+    }
+
+    internal fun submitReport(reason: ReviewReportReason, description: String) {
+        val review = reporting ?: return
+        reporting = null
+        report(review, reason, description)
+    }
+}
+
+@Composable
+fun ReviewActionsHost(actions: ReviewActions) {
+    if (actions.reporting != null) {
+        ReviewReportSheet(forReply = false, onDismiss = actions::dismissReport, onSubmit = actions::submitReport)
+    }
 }
 
 @Composable
@@ -49,8 +69,7 @@ fun rememberReviewActions(
     val voteRequest = rememberUpdatedState(onVote)
     val deleteRequest = rememberUpdatedState(onDelete)
     val reportRequest = rememberUpdatedState(onReport)
-    val resources = LocalResources.current
-    var reporting by remember { mutableStateOf<Review?>(null) }
+    val resources = rememberUpdatedState(LocalResources.current)
     val deletable = rememberUpdatedState(canDelete)
     val signInToVote = stringResource(R.string.core_ui_review_sign_in_to_vote)
     val voteFailed = stringResource(R.string.core_ui_review_vote_failed)
@@ -58,19 +77,6 @@ fun rememberReviewActions(
     val deleteFailed = stringResource(R.string.core_ui_review_delete_failed)
 
     fun CoroutineScope.toast(message: String) = launch { snackbar.showSnackbar(message, duration = SnackbarDuration.Short) }
-
-    reporting?.let { review ->
-        ReviewReportSheet(
-            forReply = false,
-            onDismiss = { reporting = null },
-            onSubmit = { reason, description ->
-                if (reporting != null) {
-                    reporting = null
-                    appScope.launch { toast(resources.getString(reportRequest.value(review, reason, description).messageRes)) }
-                }
-            },
-        )
-    }
 
     return remember(appScope, snackbar) {
         val voting = mutableSetOf<String>()
@@ -91,7 +97,9 @@ fun rememberReviewActions(
             delete = { review ->
                 appScope.launch { toast(if (deleteRequest.value(review)) deleted else deleteFailed) }
             },
-            report = { review -> reporting = review },
+            report = { review, reason, description ->
+                appScope.launch { toast(resources.value.getString(reportRequest.value(review, reason, description).messageRes)) }
+            },
             promptSignIn = { promptSignIn(signInToVote) },
         )
     }

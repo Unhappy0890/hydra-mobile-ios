@@ -146,6 +146,7 @@ import gg.hydralauncher.mobile.core.ui.LibraryGameCard
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ReviewActions
+import gg.hydralauncher.mobile.core.ui.ReviewActionsHost
 import gg.hydralauncher.mobile.core.ui.ReviewCard
 import gg.hydralauncher.mobile.core.ui.ReviewHeader
 import gg.hydralauncher.mobile.core.ui.SignInPrompt
@@ -300,6 +301,7 @@ internal fun ProfileScreen(
         onReport = viewModel::reportReview,
         canDelete = { isOwnProfile || it.isOwn },
     )
+    ReviewActionsHost(reviewActions)
     val actions = remember(viewModel, reviewActions) {
         ProfileActions(
             onBack = onBack,

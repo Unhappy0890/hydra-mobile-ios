@@ -56,6 +56,7 @@ import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ReviewActions
+import gg.hydralauncher.mobile.core.ui.ReviewActionsHost
 import gg.hydralauncher.mobile.core.ui.ReviewCard
 import gg.hydralauncher.mobile.core.ui.ReviewHeader
 import gg.hydralauncher.mobile.core.ui.formatRating
@@ -89,6 +90,7 @@ internal fun ReviewsScreen(
     val signInToReview = stringResource(R.string.game_sign_in_to_review)
 
     val reviewActions = rememberReviewActions(onVote = viewModel::voteReview, onDelete = viewModel::deleteReview, onReport = viewModel::reportReview)
+    ReviewActionsHost(reviewActions)
     LaunchedEffect(account.signedIn) { viewModel.loadReviewed(account.signedIn) }
     ReviewsContent(
         uiState = uiState,
