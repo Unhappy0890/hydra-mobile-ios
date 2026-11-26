@@ -112,7 +112,9 @@ class ScreenshotViewModel @Inject constructor(
     fun neighbor(offset: Int): ScreenshotRef? =
         browseKeys.getOrNull(position + offset)?.takeIf { position >= 0 }?.let(::screenshotRefFromRouteKey)
 
-    private val load = MutableStateFlow<ScreenshotLoad>(ScreenshotLoad.Loading)
+    private val load = MutableStateFlow(
+        repository.cached(ownerId, screenshotId)?.let { ScreenshotLoad.Ready(it) } ?: ScreenshotLoad.Loading,
+    )
     private val feed = MutableStateFlow(CommentFeed())
     private val draft = MutableStateFlow(CommentDraft())
     private val eventChannel = Channel<ScreenshotEvent>(Channel.BUFFERED)
@@ -124,12 +126,16 @@ class ScreenshotViewModel @Inject constructor(
 
     val uiState: StateFlow<ScreenshotUiState> = combine(load, feed, draft, repository.features) { load, feed, draft, features ->
         ScreenshotUiState(load, feed, draft, features)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ScreenshotUiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        ScreenshotUiState(load = load.value, features = repository.features.value),
+    )
 
     private val current: Screenshot? get() = (load.value as? ScreenshotLoad.Ready)?.screenshot
 
     init {
-        refresh()
+        refresh(quietly = current != null)
         viewModelScope.launch {
             repository.features.map { it.comments }.distinctUntilChanged().collect { enabled ->
                 if (!enabled) {
@@ -142,10 +148,13 @@ class ScreenshotViewModel @Inject constructor(
         }
     }
 
-    fun refresh() {
-        load.value = ScreenshotLoad.Loading
+    fun refresh() = refresh(quietly = false)
+
+    private fun refresh(quietly: Boolean) {
+        if (!quietly) load.value = ScreenshotLoad.Loading
+        val started = load.value
         viewModelScope.launch {
-            load.value = try {
+            val result = try {
                 ScreenshotLoad.Ready(repository.screenshot(ownerId, screenshotId))
             } catch (cancellation: CancellationException) {
                 throw cancellation
@@ -154,9 +163,16 @@ class ScreenshotViewModel @Inject constructor(
             } catch (_: Exception) {
                 ScreenshotLoad.Error
             }
+            if (quietly && load.value !== started) {
+                current?.let(repository::publish)
+                return@launch
+            }
+            if (quietly && result == ScreenshotLoad.Error) return@launch
+            load.value = result
             current?.let { shot ->
                 repository.publish(shot)
-                if (repository.features.value.comments) loadComments(reset = true)
+                val commentsPending = !quietly || (!feed.value.loaded && !feed.value.loading)
+                if (repository.features.value.comments && commentsPending) loadComments(reset = true)
             }
         }
     }

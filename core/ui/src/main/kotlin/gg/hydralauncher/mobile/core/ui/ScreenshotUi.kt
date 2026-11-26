@@ -23,6 +23,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -113,13 +114,24 @@ fun ScreenshotMedia(
                 modifier = Modifier.align(Alignment.Center).size(28.dp),
             )
         } else {
-            NetworkImage(
-                url = url,
-                contentDescription = screenshot.description,
-                modifier = Modifier
+            var fullLoaded by remember(url) { mutableStateOf(false) }
+            val preview = screenshot.thumbnailUrl?.takeIf { large && it != url && !fullLoaded }
+            Box(
+                Modifier
                     .fillMaxSize()
                     .matureCover(cover != null, radius = 18.dp, dim = 0.55f),
-            )
+            ) {
+                if (preview != null) {
+                    NetworkImage(url = preview, contentDescription = null, modifier = Modifier.fillMaxSize())
+                }
+                NetworkImage(
+                    url = url,
+                    contentDescription = screenshot.description,
+                    placeholderColor = if (preview != null) Color.Transparent else HydraColors.SurfaceLow,
+                    onLoaded = { fullLoaded = true },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
         if (cover != null) ScreenshotCoverLabel(cover, Modifier.align(Alignment.Center))
     }

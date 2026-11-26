@@ -282,6 +282,7 @@ fun NetworkImage(
     alignment: Alignment = Alignment.Center,
     placeholderColor: Color = HydraColors.SurfaceLow,
     colorFilter: ColorFilter? = null,
+    onLoaded: (() -> Unit)? = null,
 ) {
     Box(modifier.background(placeholderColor)) {
         AsyncImage(
@@ -290,6 +291,7 @@ fun NetworkImage(
             contentScale = contentScale,
             alignment = alignment,
             colorFilter = colorFilter,
+            onSuccess = onLoaded?.let { loaded -> { loaded() } },
             modifier = Modifier.matchParentSize(),
         )
     }

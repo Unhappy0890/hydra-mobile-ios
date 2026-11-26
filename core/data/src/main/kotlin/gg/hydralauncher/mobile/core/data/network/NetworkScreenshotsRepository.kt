@@ -62,23 +62,44 @@ internal class NetworkScreenshotsRepository @Inject constructor(
     private val changeEvents = MutableSharedFlow<ScreenshotChange>(extraBufferCapacity = CHANGE_BUFFER)
     override val changes: SharedFlow<ScreenshotChange> = changeEvents.asSharedFlow()
 
+    private val cache = object : LinkedHashMap<String, CachedScreenshot>(CACHE_SIZE, CACHE_LOAD_FACTOR, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedScreenshot>) = size > CACHE_SIZE
+    }
+
     override fun publish(screenshot: Screenshot) {
+        keep(listOf(screenshot), account.me.value?.id)
         changeEvents.tryEmit(ScreenshotChange.Updated(screenshot))
     }
+
+    override fun cached(ownerId: String, screenshotId: String): Screenshot? {
+        val entry = synchronized(cache) { cache[cacheKey(ownerId, screenshotId)] } ?: return null
+        return entry.screenshot.takeIf { entry.viewerId == account.me.value?.id }
+    }
+
+    private fun keep(screenshots: List<Screenshot>, viewerId: String?) {
+        synchronized(cache) {
+            screenshots.forEach { cache[cacheKey(it.owner.id, it.id)] = CachedScreenshot(viewerId, it) }
+        }
+    }
+
+    private fun ScreenshotPage.kept(viewerId: String?): ScreenshotPage = also { keep(screenshots, viewerId) }
 
     override suspend fun userScreenshots(
         userId: String,
         sort: ScreenshotSort,
         game: ScreenshotGameFilter?,
         cursor: String?,
-    ): ScreenshotPage = notFoundOn404 {
-        api.userScreenshots(
-            userId = userId,
-            sort = sort.apiValue,
-            cursor = cursor,
-            shop = game?.shop,
-            objectId = game?.objectId,
-        ).toModel(myId())
+    ): ScreenshotPage {
+        val viewerId = myId()
+        return notFoundOn404 {
+            api.userScreenshots(
+                userId = userId,
+                sort = sort.apiValue,
+                cursor = cursor,
+                shop = game?.shop,
+                objectId = game?.objectId,
+            ).toModel(viewerId)
+        }.kept(viewerId)
     }
 
     override suspend fun userScreenshotGames(userId: String): List<ScreenshotGameFilter> =
@@ -86,13 +107,16 @@ internal class NetworkScreenshotsRepository @Inject constructor(
             ScreenshotGameFilter(it.shop, it.objectId, it.title, it.iconUrl, it.count)
         }
 
-    override suspend fun screenshot(ownerId: String, screenshotId: String): Screenshot =
-        notFoundOn404 { api.screenshot(ownerId, screenshotId) }.toModel(myId())
+    override suspend fun screenshot(ownerId: String, screenshotId: String): Screenshot {
+        val viewerId = myId()
+        return notFoundOn404 { api.screenshot(ownerId, screenshotId) }.toModel(viewerId).also { keep(listOf(it), viewerId) }
+    }
 
     override suspend fun gameScreenshots(gameId: String, sort: ScreenshotSort, cursor: String?): ScreenshotPage {
         val shop = gameId.substringBefore(':')
         val objectId = gameId.substringAfter(':')
-        return api.gameScreenshots(shop, objectId, sort.apiValue, cursor).toModel(myId())
+        val viewerId = myId()
+        return api.gameScreenshots(shop, objectId, sort.apiValue, cursor).toModel(viewerId).kept(viewerId)
     }
 
     override suspend fun myGameScreenshots(gameId: String, cursor: String?): ScreenshotPage? {
@@ -143,12 +167,14 @@ internal class NetworkScreenshotsRepository @Inject constructor(
 
     override suspend fun delete(screenshotId: String): Boolean {
         attempt { api.deleteScreenshot(screenshotId) } ?: return false
+        synchronized(cache) { cache.values.removeAll { it.screenshot.id == screenshotId } }
         changeEvents.tryEmit(ScreenshotChange.Deleted(screenshotId))
         return true
     }
 
     override suspend fun deleteMyGameScreenshots(gameId: String): ScreenshotBulkDeleteResult = try {
         val deleted = api.deleteGameScreenshots(gameId.substringBefore(':'), gameId.substringAfter(':')).deleted
+        synchronized(cache) { cache.values.removeAll { it.screenshot.game.gameId == gameId } }
         myId()?.let { changeEvents.emit(ScreenshotChange.GameCleared(it, gameId, deleted)) }
         ScreenshotBulkDeleteResult.Deleted(deleted)
     } catch (cancellation: CancellationException) {
@@ -333,5 +359,11 @@ private fun ScreenshotCommentDto.toModel() = ScreenshotComment(
 )
 
 private const val CHANGE_BUFFER = 64
+private const val CACHE_SIZE = 300
+private const val CACHE_LOAD_FACTOR = 0.75f
+
+private fun cacheKey(ownerId: String, screenshotId: String) = "$ownerId/$screenshotId"
+
+private class CachedScreenshot(val viewerId: String?, val screenshot: Screenshot)
 private const val HIDDEN = "hidden"
 private const val GAME_DELETION_RATE_LIMITED = "screenshots/game-deletion-rate-limited"
