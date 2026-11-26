@@ -711,9 +711,21 @@ private fun CommentRow(
                 color = HydraColors.Muted,
                 modifier = Modifier.padding(top = 10.dp),
             )
+            val upvoted = comment.votes.myVote == Vote.Up
+            val downvoted = comment.votes.myVote == Vote.Down
             Row(modifier = Modifier.padding(top = 12.dp - pillTouchInset), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton(HydraIcons.ThumbsUp, comment.votes.upvotes.toString(), comment.votes.myVote == Vote.Up, onClick = { onVote(Vote.Up) })
-                PillButton(HydraIcons.ThumbsDown, comment.votes.downvotes.toString(), comment.votes.myVote == Vote.Down, onClick = { onVote(Vote.Down) })
+                PillButton(
+                    icon = if (upvoted) HydraIcons.ThumbsUpFilled else HydraIcons.ThumbsUp,
+                    text = comment.votes.upvotes.toString(),
+                    selected = upvoted,
+                    onClick = { onVote(Vote.Up) },
+                )
+                PillButton(
+                    icon = if (downvoted) HydraIcons.ThumbsDownFilled else HydraIcons.ThumbsDown,
+                    text = comment.votes.downvotes.toString(),
+                    selected = downvoted,
+                    onClick = { onVote(Vote.Down) },
+                )
             }
         }
     }
