@@ -1,6 +1,7 @@
 package gg.hydralauncher.mobile.core.data.network
 
 import gg.hydralauncher.mobile.core.data.di.ApplicationScope
+import gg.hydralauncher.mobile.core.data.repository.ContentWithheldException
 import gg.hydralauncher.mobile.core.data.repository.NotFoundException
 import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
 import gg.hydralauncher.mobile.core.model.Screenshot
@@ -91,14 +92,16 @@ internal class NetworkScreenshotsRepository @Inject constructor(
         cursor: String?,
     ): ScreenshotPage {
         val viewerId = myId()
-        return notFoundOn404 {
-            api.userScreenshots(
-                userId = userId,
-                sort = sort.apiValue,
-                cursor = cursor,
-                shop = game?.shop,
-                objectId = game?.objectId,
-            ).toModel(viewerId)
+        return visibleScreenshotPage(cursor, viewerId) { from ->
+            notFoundOn404 {
+                api.userScreenshots(
+                    userId = userId,
+                    sort = sort.apiValue,
+                    cursor = from,
+                    shop = game?.shop,
+                    objectId = game?.objectId,
+                )
+            }
         }.kept(viewerId)
     }
 
@@ -109,14 +112,17 @@ internal class NetworkScreenshotsRepository @Inject constructor(
 
     override suspend fun screenshot(ownerId: String, screenshotId: String): Screenshot {
         val viewerId = myId()
-        return notFoundOn404 { api.screenshot(ownerId, screenshotId) }.toModel(viewerId).also { keep(listOf(it), viewerId) }
+        val screenshot = notFoundOn404 { api.screenshot(ownerId, screenshotId) }.toModel(viewerId)
+        if (screenshot.isWithheld) throw ContentWithheldException("Screenshot $screenshotId is sensitive")
+        return screenshot.also { keep(listOf(it), viewerId) }
     }
 
     override suspend fun gameScreenshots(gameId: String, sort: ScreenshotSort, cursor: String?): ScreenshotPage {
         val shop = gameId.substringBefore(':')
         val objectId = gameId.substringAfter(':')
         val viewerId = myId()
-        return api.gameScreenshots(shop, objectId, sort.apiValue, cursor).toModel(viewerId).kept(viewerId)
+        return visibleScreenshotPage(cursor, viewerId) { from -> api.gameScreenshots(shop, objectId, sort.apiValue, from) }
+            .kept(viewerId)
     }
 
     override suspend fun myGameScreenshots(gameId: String, cursor: String?): ScreenshotPage? {
@@ -300,8 +306,24 @@ private fun voteOf(value: String?): Vote? = when (value) {
     else -> null
 }
 
+internal suspend fun visibleScreenshotPage(
+    cursor: String?,
+    viewerId: String?,
+    fetch: suspend (String?) -> ScreenshotPageDto,
+): ScreenshotPage {
+    val first = fetch(cursor)
+    var page = first.toModel(viewerId)
+    var fetched = 1
+    while (page.screenshots.size < first.items.size && page.nextCursor != null && fetched < MAX_PAGES_PER_LOAD) {
+        val next = fetch(page.nextCursor).toModel(viewerId)
+        page = next.copy(screenshots = (page.screenshots + next.screenshots).distinctBy { it.id })
+        fetched++
+    }
+    return page
+}
+
 private fun ScreenshotPageDto.toModel(myId: String?) = ScreenshotPage(
-    screenshots = items.map { it.toModel(myId) },
+    screenshots = items.map { it.toModel(myId) }.filterNot { it.isWithheld },
     total = total,
     hidden = when (hiddenReason) {
         "FRIENDS_ONLY" -> ScreenshotsHidden.FriendsOnly
@@ -360,6 +382,7 @@ private fun ScreenshotCommentDto.toModel() = ScreenshotComment(
 
 private const val CHANGE_BUFFER = 64
 private const val CACHE_SIZE = 300
+private const val MAX_PAGES_PER_LOAD = 5
 private const val CACHE_LOAD_FACTOR = 0.75f
 
 private fun cacheKey(ownerId: String, screenshotId: String) = "$ownerId/$screenshotId"

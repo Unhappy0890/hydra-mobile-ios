@@ -130,7 +130,6 @@ internal fun SettingsScreen(
         onAutoplayChange = viewModel::setAutoplayTrailers,
         onDisplayChange = { change ->
             when (change) {
-                is DisplayChange.SensitiveScreenshots -> viewModel.setShowSensitiveScreenshots(change.enabled)
                 is DisplayChange.HiddenAchievements -> viewModel.setShowHiddenAchievementDescriptions(change.enabled)
                 is DisplayChange.CommunityScreenshots -> viewModel.setHideCommunityScreenshots(change.enabled)
                 is DisplayChange.ClassicsBookmark -> viewModel.setHideClassicsBookmark(change.enabled)
@@ -154,7 +153,6 @@ internal sealed interface PrivacyChange {
 internal sealed interface DisplayChange {
     val enabled: Boolean
 
-    data class SensitiveScreenshots(override val enabled: Boolean) : DisplayChange
     data class HiddenAchievements(override val enabled: Boolean) : DisplayChange
     data class CommunityScreenshots(override val enabled: Boolean) : DisplayChange
     data class ClassicsBookmark(override val enabled: Boolean) : DisplayChange
@@ -331,14 +329,6 @@ internal fun SettingsContent(
                                     onCheckedChange = { onDisplayChange(DisplayChange.MatureContentAlert(it)) },
                                 )
                                 if (uiState.screenshotsEnabled) {
-                                    HydraDivider()
-                                    SettingsSwitchRow(
-                                        icon = HydraIcons.Eye,
-                                        title = stringResource(R.string.settings_sensitive_screenshots),
-                                        subtitle = stringResource(R.string.settings_sensitive_screenshots_subtitle),
-                                        checked = display.showSensitiveScreenshots,
-                                        onCheckedChange = { onDisplayChange(DisplayChange.SensitiveScreenshots(it)) },
-                                    )
                                     HydraDivider()
                                     SettingsSwitchRow(
                                         icon = HydraIcons.Image,

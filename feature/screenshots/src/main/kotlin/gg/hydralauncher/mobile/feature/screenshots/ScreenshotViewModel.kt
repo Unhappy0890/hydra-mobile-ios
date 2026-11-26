@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import gg.hydralauncher.mobile.core.data.repository.ContentWithheldException
 import gg.hydralauncher.mobile.core.data.repository.NotFoundException
 import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
 import gg.hydralauncher.mobile.core.model.Screenshot
@@ -40,6 +41,7 @@ import kotlinx.coroutines.launch
 sealed interface ScreenshotLoad {
     data object Loading : ScreenshotLoad
     data object Unavailable : ScreenshotLoad
+    data object Withheld : ScreenshotLoad
     data object Error : ScreenshotLoad
     data class Ready(val screenshot: Screenshot) : ScreenshotLoad
 }
@@ -158,6 +160,8 @@ class ScreenshotViewModel @Inject constructor(
                 ScreenshotLoad.Ready(repository.screenshot(ownerId, screenshotId))
             } catch (cancellation: CancellationException) {
                 throw cancellation
+            } catch (_: ContentWithheldException) {
+                ScreenshotLoad.Withheld
             } catch (_: NotFoundException) {
                 ScreenshotLoad.Unavailable
             } catch (_: Exception) {

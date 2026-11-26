@@ -22,6 +22,8 @@
     <string name="screenshots_sign_in">Sign in</string>
     <string name="screenshots_unavailable">This screenshot is no longer available</string>
     <string name="screenshots_unavailable_message">It may have been deleted, or its owner made it private.</string>
+    <string name="screenshots_withheld">This screenshot isn\'t available on mobile</string>
+    <string name="screenshots_withheld_message">It\'s marked as sensitive. You can see it in Hydra on your PC.</string>
     <string name="screenshots_load_failed">Could not load the screenshot</string>
     <string name="screenshots_load_failed_message">Check your connection and try again.</string>
     <string name="screenshots_list_failed">Could not load screenshots</string>

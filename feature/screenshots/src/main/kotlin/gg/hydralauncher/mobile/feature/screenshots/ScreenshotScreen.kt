@@ -83,7 +83,6 @@ import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalAppCoroutineScope
-import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ScreenshotMedia
 import gg.hydralauncher.mobile.core.ui.UserAvatar
@@ -190,6 +189,11 @@ internal fun ScreenshotScreen(
                 title = stringResource(R.string.screenshots_unavailable),
                 message = stringResource(R.string.screenshots_unavailable_message),
             )
+            ScreenshotLoad.Withheld -> EmptyState(
+                icon = HydraIcons.EyeOff,
+                title = stringResource(R.string.screenshots_withheld),
+                message = stringResource(R.string.screenshots_withheld_message),
+            )
             ScreenshotLoad.Error -> EmptyState(
                 icon = HydraIcons.WifiOff,
                 title = stringResource(R.string.screenshots_load_failed),
@@ -274,8 +278,7 @@ internal fun ScreenshotScreen(
 private fun ScreenshotMenu(screenshot: Screenshot, onSelect: (ScreenshotDialog) -> Unit, onShare: () -> Unit, onSave: () -> Unit) {
     val signedIn = LocalAccountAccess.current.signedIn
     val owner = screenshot.isMine
-    val sensitiveCovered = screenshot.isSensitive && !owner && !LocalDisplayPreferences.current.showSensitiveScreenshots
-    val exportable = screenshot.imageUrl != null && (owner || screenshot.isApproved) && !sensitiveCovered
+    val exportable = screenshot.imageUrl != null && (owner || screenshot.isApproved)
     val reportable = !owner && signedIn && screenshot.isApproved
     if (!owner && !exportable && !reportable) return
     var open by remember { mutableStateOf(false) }

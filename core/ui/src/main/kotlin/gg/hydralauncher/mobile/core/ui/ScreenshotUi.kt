@@ -15,11 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,37 +52,10 @@ private val GlassBorder = Color(0x26FFFFFF)
 @Composable
 fun rememberScreenshotReveal(screenshot: Screenshot): ScreenshotReveal {
     var spoilerShown by rememberSaveable(screenshot.id) { mutableStateOf(false) }
-    var sensitiveShown by rememberSaveable(screenshot.id) { mutableStateOf(false) }
-    var askingSensitive by rememberSaveable(screenshot.id) { mutableStateOf(false) }
-    val sensitiveHidden = screenshot.isSensitive && !screenshot.isMine && !sensitiveShown &&
-        !LocalDisplayPreferences.current.showSensitiveScreenshots
-    val spoilerHidden = screenshot.isSpoiler && !spoilerShown
-    if (askingSensitive) {
-        SensitiveScreenshotDialog(
-            isSpoiler = screenshot.isSpoiler,
-            onShow = {
-                askingSensitive = false
-                sensitiveShown = true
-                spoilerShown = true
-            },
-            onDismiss = { askingSensitive = false },
-        )
-    }
-    return ScreenshotReveal(
-        hidden = when {
-            sensitiveHidden -> ScreenshotCover.Sensitive
-            spoilerHidden -> ScreenshotCover.Spoiler
-            else -> null
-        },
-        reveal = {
-            if (sensitiveHidden) askingSensitive = true else spoilerShown = true
-        },
-    )
+    return ScreenshotReveal(hidden = screenshot.isSpoiler && !spoilerShown, reveal = { spoilerShown = true })
 }
 
-enum class ScreenshotCover { Spoiler, Sensitive }
-
-class ScreenshotReveal(val hidden: ScreenshotCover?, val reveal: () -> Unit)
+class ScreenshotReveal(val hidden: Boolean, val reveal: () -> Unit)
 
 @Composable
 fun ScreenshotMedia(
@@ -94,7 +65,7 @@ fun ScreenshotMedia(
     modifier: Modifier = Modifier,
     large: Boolean = false,
 ) {
-    val cover = reveal.hidden
+    val covered = reveal.hidden
     val openLabel = stringResource(R.string.core_ui_screenshot_open)
     Box(
         modifier
@@ -103,7 +74,7 @@ fun ScreenshotMedia(
             .clip(MediaShape)
             .background(Color(0x0AFFFFFF))
             .border(1.dp, HydraColors.Border, MediaShape)
-            .clickable(role = Role.Button, onClickLabel = openLabel) { if (cover != null) reveal.reveal() else onClick() },
+            .clickable(role = Role.Button, onClickLabel = openLabel) { if (covered) reveal.reveal() else onClick() },
     ) {
         val url = if (large) screenshot.imageUrl ?: screenshot.thumbnailUrl else screenshot.thumbnailUrl
         if (url == null) {
@@ -119,7 +90,7 @@ fun ScreenshotMedia(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .matureCover(cover != null, radius = 18.dp, dim = 0.55f),
+                    .matureCover(covered, radius = 18.dp, dim = 0.55f),
             ) {
                 if (preview != null) {
                     NetworkImage(url = preview, contentDescription = null, modifier = Modifier.fillMaxSize())
@@ -133,25 +104,25 @@ fun ScreenshotMedia(
                 )
             }
         }
-        if (cover != null) ScreenshotCoverLabel(cover, Modifier.align(Alignment.Center))
+        if (covered) SpoilerLabel(Modifier.align(Alignment.Center))
     }
 }
 
 @Composable
-private fun ScreenshotCoverLabel(cover: ScreenshotCover, modifier: Modifier = Modifier) {
+private fun SpoilerLabel(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
-            if (cover == ScreenshotCover.Spoiler) HydraIcons.EyeOff else HydraIcons.AlertTriangle,
+            HydraIcons.EyeOff,
             contentDescription = null,
             tint = HydraColors.Muted,
             modifier = Modifier.size(18.dp),
         )
         Text(
-            stringResource(if (cover == ScreenshotCover.Spoiler) R.string.core_ui_screenshot_spoiler else R.string.core_ui_screenshot_sensitive),
+            stringResource(R.string.core_ui_screenshot_spoiler),
             style = MaterialTheme.typography.labelMedium,
             color = HydraColors.Muted,
         )
@@ -327,27 +298,3 @@ fun ScreenshotCard(
 @Composable
 fun screenshotGameTitle(screenshot: Screenshot): String =
     screenshot.game.title ?: stringResource(if (screenshot.game.isCustom) R.string.core_ui_screenshot_custom_game else R.string.core_ui_screenshot_unknown_game)
-
-@Composable
-fun SensitiveScreenshotDialog(isSpoiler: Boolean, onShow: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = HydraColors.SurfaceHigh,
-        titleContentColor = HydraColors.Muted,
-        textContentColor = HydraColors.Body,
-        title = { Text(stringResource(R.string.core_ui_screenshot_sensitive_title)) },
-        text = {
-            Text(
-                stringResource(
-                    if (isSpoiler) R.string.core_ui_screenshot_sensitive_spoiler_text else R.string.core_ui_screenshot_sensitive_text,
-                ),
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onShow) { Text(stringResource(R.string.core_ui_screenshot_show), color = HydraColors.Muted) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.core_ui_cancel), color = HydraColors.Secondary) }
-        },
-    )
-}
