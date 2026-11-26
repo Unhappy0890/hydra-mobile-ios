@@ -67,14 +67,14 @@ internal fun GameScreenshotsSection(
                     }
                 }
             }
+            HydraButton(
+                text = stringResource(R.string.game_screenshots_view_all),
+                onClick = onSeeAll,
+                style = HydraButtonStyle.Outline,
+                height = 44.dp,
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            )
         }
-        HydraButton(
-            text = stringResource(R.string.game_screenshots_view_all),
-            onClick = onSeeAll,
-            style = HydraButtonStyle.Outline,
-            height = 44.dp,
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-        )
     }
 }
 
