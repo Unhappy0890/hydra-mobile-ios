@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -70,7 +71,7 @@ fun ReviewReportSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = HydraColors.Secondary,
             )
-            Column {
+            Column(Modifier.selectableGroup()) {
                 ReviewReportReason.entries.forEach { option ->
                     ReasonRow(label = stringResource(option.label), selected = option == reason, onClick = { reason = option })
                 }
@@ -96,12 +97,12 @@ fun ReviewReportSheet(
     }
 }
 
-@get:StringRes
-val ReviewReportResult.message: Int
-    get() = when (this) {
+val ReviewReportResult.messageRes: Int
+    @StringRes get() = when (this) {
         ReviewReportResult.Sent -> R.string.core_ui_report_sent
         ReviewReportResult.AlreadyReported -> R.string.core_ui_report_already
         ReviewReportResult.RateLimited -> R.string.core_ui_report_rate_limited
+        ReviewReportResult.Gone -> R.string.core_ui_report_gone
         ReviewReportResult.Failed -> R.string.core_ui_report_failed
     }
 

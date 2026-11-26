@@ -64,8 +64,10 @@ fun rememberReviewActions(
             forReply = false,
             onDismiss = { reporting = null },
             onSubmit = { reason, description ->
-                reporting = null
-                appScope.launch { toast(resources.getString(reportRequest.value(review, reason, description).message)) }
+                if (reporting != null) {
+                    reporting = null
+                    appScope.launch { toast(resources.getString(reportRequest.value(review, reason, description).messageRes)) }
+                }
             },
         )
     }

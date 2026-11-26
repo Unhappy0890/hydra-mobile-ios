@@ -68,7 +68,6 @@ sealed interface ReviewThreadEvent {
     data object DeleteFailed : ReviewThreadEvent
     data object ReviewDeleted : ReviewThreadEvent
     data object ReviewDeleteFailed : ReviewThreadEvent
-    data class Reported(val result: ReviewReportResult) : ReviewThreadEvent
 }
 
 /** One review with its replies: votes, replying and deleting your own replies. */
@@ -237,19 +236,11 @@ class ReviewThreadViewModel @Inject constructor(
         }
     }
 
-    fun reportReview(reason: ReviewReportReason, description: String) {
-        viewModelScope.launch {
-            eventChannel.send(ReviewThreadEvent.Reported(catalogueRepository.reportReview(gameId, reviewId, reason, description)))
-        }
-    }
+    suspend fun reportReview(reason: ReviewReportReason, description: String): ReviewReportResult =
+        catalogueRepository.reportReview(gameId, reviewId, reason, description)
 
-    fun reportReply(replyId: String, reason: ReviewReportReason, description: String) {
-        viewModelScope.launch {
-            eventChannel.send(
-                ReviewThreadEvent.Reported(catalogueRepository.reportReply(gameId, reviewId, replyId, reason, description)),
-            )
-        }
-    }
+    suspend fun reportReply(replyId: String, reason: ReviewReportReason, description: String): ReviewReportResult =
+        catalogueRepository.reportReply(gameId, reviewId, replyId, reason, description)
 
     private fun replaceReply(reply: ReviewReply) {
         feed.update { current -> current.copy(replies = current.replies.map { if (it.id == reply.id) reply else it }) }

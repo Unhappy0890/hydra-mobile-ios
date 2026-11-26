@@ -524,6 +524,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
         return when ((failure as? HttpException)?.code()) {
             HTTP_CONFLICT -> ReviewReportResult.AlreadyReported
             HTTP_TOO_MANY_REQUESTS -> ReviewReportResult.RateLimited
+            HTTP_NOT_FOUND -> ReviewReportResult.Gone
             else -> ReviewReportResult.Failed
         }
     }
@@ -764,6 +765,7 @@ private const val CARD_STATS_TTL_MS = 30 * 60 * 1000L
 private const val DETAILS_TTL_MS = 15 * 60 * 1000L
 private const val CARD_STATS_CACHE_SIZE = 200
 private const val CARD_STATS_BACKOFF_MS = 60 * 1000L
+private const val HTTP_NOT_FOUND = 404
 private const val HTTP_CONFLICT = 409
 private const val HTTP_TOO_MANY_REQUESTS = 429
 private val TRANSIENT_HTTP_CODES = setOf(408, HTTP_TOO_MANY_REQUESTS)

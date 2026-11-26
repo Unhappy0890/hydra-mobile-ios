@@ -134,5 +134,6 @@
     <string name="core_ui_report_sent">Report sent. Thanks, moderators will review it.</string>
     <string name="core_ui_report_already">You already reported this</string>
     <string name="core_ui_report_rate_limited">You\'ve sent too many reports. Try again later.</string>
+    <string name="core_ui_report_gone">This is no longer available</string>
     <string name="core_ui_report_failed">Couldn\'t send the report. Try again.</string>
 </resources>

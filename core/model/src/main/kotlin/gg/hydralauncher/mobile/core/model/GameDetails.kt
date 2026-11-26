@@ -195,7 +195,7 @@ data class VoteTally(val upvotes: Int, val downvotes: Int, val myVote: Vote?) {
 
 enum class ReviewReportReason { Hate, SexualContent, Violence, Spam, PersonalInformation, Other }
 
-enum class ReviewReportResult { Sent, AlreadyReported, RateLimited, Failed }
+enum class ReviewReportResult { Sent, AlreadyReported, RateLimited, Gone, Failed }
 
 /** Lightweight game reference used inside other entities. */
 data class GameSummary(

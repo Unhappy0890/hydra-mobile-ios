@@ -87,7 +87,7 @@ import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.formatPlaytime
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
 import gg.hydralauncher.mobile.core.ui.formatReviewDate
-import gg.hydralauncher.mobile.core.ui.message
+import gg.hydralauncher.mobile.core.ui.messageRes
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import kotlinx.coroutines.launch
 
@@ -112,10 +112,15 @@ internal fun ReviewThreadScreen(
             forReply = target is ReportTarget.Reply,
             onDismiss = { reportTarget = null },
             onSubmit = { reason, description ->
-                reportTarget = null
-                when (target) {
-                    ReportTarget.Review -> viewModel.reportReview(reason, description)
-                    is ReportTarget.Reply -> viewModel.reportReply(target.id, reason, description)
+                if (reportTarget != null) {
+                    reportTarget = null
+                    appScope.launch {
+                        val result = when (target) {
+                            ReportTarget.Review -> viewModel.reportReview(reason, description)
+                            is ReportTarget.Reply -> viewModel.reportReply(target.id, reason, description)
+                        }
+                        snackbar.showSnackbar(resources.getString(result.messageRes), duration = SnackbarDuration.Short)
+                    }
                 }
             },
         )
@@ -131,7 +136,6 @@ internal fun ReviewThreadScreen(
                 ReviewThreadEvent.DeleteFailed -> R.string.thread_delete_failed
                 ReviewThreadEvent.ReviewDeleted -> R.string.thread_review_deleted
                 ReviewThreadEvent.ReviewDeleteFailed -> R.string.thread_review_delete_failed
-                is ReviewThreadEvent.Reported -> event.result.message
             }
             if (event == ReviewThreadEvent.ReviewDeleted) {
                 onBack()
