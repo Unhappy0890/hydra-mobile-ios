@@ -148,6 +148,7 @@ class ScreenshotViewModel @Inject constructor(
 
     private fun refresh(quietly: Boolean) {
         if (!quietly) load.value = ScreenshotLoad.Loading
+        val started = load.value
         viewModelScope.launch {
             val result = try {
                 ScreenshotLoad.Ready(repository.screenshot(ownerId, screenshotId))
@@ -158,7 +159,7 @@ class ScreenshotViewModel @Inject constructor(
             } catch (_: Exception) {
                 ScreenshotLoad.Error
             }
-            if (quietly && result == ScreenshotLoad.Error && current != null) return@launch
+            if (quietly && (load.value !== started || result == ScreenshotLoad.Error)) return@launch
             load.value = result
             current?.let { shot ->
                 repository.publish(shot)
