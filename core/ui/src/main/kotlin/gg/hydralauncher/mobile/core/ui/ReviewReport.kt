@@ -43,6 +43,10 @@ import gg.hydralauncher.mobile.core.model.ReviewReportReason
 import gg.hydralauncher.mobile.core.model.ReviewReportResult
 
 private const val REPORT_DESCRIPTION_MAX = 255
+private const val DETAILS_MIN_LINES = 3
+private const val DETAILS_MAX_LINES = 6
+private val ReasonRowMinHeight = 48.dp
+private val DetailsFieldCorner = 8.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,7 +115,7 @@ private fun ReasonRow(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = ReasonRowMinHeight)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -126,7 +130,7 @@ private fun ReasonRow(label: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun DetailsField(value: String, onValueChange: (String) -> Unit, placeholder: String) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(DetailsFieldCorner)
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -134,8 +138,8 @@ private fun DetailsField(value: String, onValueChange: (String) -> Unit, placeho
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = HydraColors.Muted),
         cursorBrush = SolidColor(HydraColors.Muted),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        minLines = 3,
-        maxLines = 6,
+        minLines = DETAILS_MIN_LINES,
+        maxLines = DETAILS_MAX_LINES,
         decorationBox = { inner ->
             Box(
                 modifier = Modifier
