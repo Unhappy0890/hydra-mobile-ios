@@ -85,7 +85,8 @@ fun ScreenshotMedia(
                 modifier = Modifier.align(Alignment.Center).size(28.dp),
             )
         } else {
-            var fullLoaded by remember(url) { mutableStateOf(false) }
+            val imageKey = url.withoutSignature()
+            var fullLoaded by remember(imageKey) { mutableStateOf(false) }
             val preview = screenshot.thumbnailUrl?.takeIf { large && it != url && !fullLoaded }
             Box(
                 Modifier
@@ -93,13 +94,19 @@ fun ScreenshotMedia(
                     .matureCover(covered, radius = 18.dp, dim = 0.55f),
             ) {
                 if (preview != null) {
-                    NetworkImage(url = preview, contentDescription = null, modifier = Modifier.fillMaxSize())
+                    NetworkImage(
+                        url = preview,
+                        contentDescription = null,
+                        cacheKey = preview.withoutSignature(),
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
                 NetworkImage(
                     url = url,
                     contentDescription = screenshot.description,
                     placeholderColor = if (preview != null) Color.Transparent else HydraColors.SurfaceLow,
                     onLoaded = { fullLoaded = true },
+                    cacheKey = imageKey,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -107,6 +114,8 @@ fun ScreenshotMedia(
         if (covered) SpoilerLabel(Modifier.align(Alignment.Center))
     }
 }
+
+private fun String.withoutSignature(): String = substringBefore('?')
 
 @Composable
 private fun SpoilerLabel(modifier: Modifier = Modifier) {

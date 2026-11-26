@@ -30,6 +30,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import gg.hydralauncher.mobile.core.designsystem.R
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -283,10 +286,19 @@ fun NetworkImage(
     placeholderColor: Color = HydraColors.SurfaceLow,
     colorFilter: ColorFilter? = null,
     onLoaded: (() -> Unit)? = null,
+    cacheKey: String? = null,
 ) {
+    val context = LocalPlatformContext.current
+    val model = remember(url, cacheKey) {
+        if (url == null || cacheKey == null) {
+            url
+        } else {
+            ImageRequest.Builder(context).data(url).memoryCacheKey(cacheKey).diskCacheKey(cacheKey).build()
+        }
+    }
     Box(modifier.background(placeholderColor)) {
         AsyncImage(
-            model = url,
+            model = model,
             contentDescription = contentDescription,
             contentScale = contentScale,
             alignment = alignment,
