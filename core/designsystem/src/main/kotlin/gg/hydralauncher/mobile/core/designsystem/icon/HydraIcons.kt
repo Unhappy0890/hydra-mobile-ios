@@ -154,8 +154,10 @@ object HydraIcons {
     val Reply by lazy { stroke("m9 17-5-5 5-5", "M20 18v-2a4 4 0 0 0-4-4H4") }
     val Star by lazy { stroke("m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z") }
     val StarFilled by lazy { fill("m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z") }
-    val ThumbsUp by lazy { stroke("M7 10v12", "M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z") }
-    val ThumbsDown by lazy { stroke("M17 14V2", "M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z") }
+    val ThumbsUp by lazy { stroke(*THUMBS_UP_PATHS) }
+    val ThumbsUpFilled by lazy { filledStroke(*THUMBS_UP_PATHS) }
+    val ThumbsDown by lazy { stroke(*THUMBS_DOWN_PATHS) }
+    val ThumbsDownFilled by lazy { filledStroke(*THUMBS_DOWN_PATHS) }
     val Message by lazy { stroke("M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z") }
     val Maximize by lazy { stroke("M8 3H5a2 2 0 0 0-2 2v3", "M21 8V5a2 2 0 0 0-2-2h-3", "M3 16v3a2 2 0 0 0 2 2h3", "M16 21h3a2 2 0 0 0 2-2v-3") }
     val Play by lazy { fill("M8 5v14l11-7z") }
@@ -189,6 +191,22 @@ object HydraIcons {
             }
             .build()
 
+    private fun filledStroke(vararg paths: String): ImageVector =
+        ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+            .apply {
+                paths.forEach { d ->
+                    addPath(
+                        pathData = PathParser().parsePathString(d).toNodes(),
+                        fill = SolidColor(Color.White),
+                        stroke = SolidColor(Color.White),
+                        strokeLineWidth = 2f,
+                        strokeLineCap = StrokeCap.Round,
+                        strokeLineJoin = StrokeJoin.Round,
+                    )
+                }
+            }
+            .build()
+
     private fun fill(vararg paths: String): ImageVector =
         ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
             .apply {
@@ -197,6 +215,16 @@ object HydraIcons {
                 }
             }
             .build()
+
+    private val THUMBS_UP_PATHS = arrayOf(
+        "M7 10v12",
+        "M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z",
+    )
+
+    private val THUMBS_DOWN_PATHS = arrayOf(
+        "M17 14V2",
+        "M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z",
+    )
 
     private fun circle(cx: Float, cy: Float, r: Float): String =
         "M${cx - r},$cy a$r,$r 0 1,0 ${2 * r},0 a$r,$r 0 1,0 ${-2 * r},0"

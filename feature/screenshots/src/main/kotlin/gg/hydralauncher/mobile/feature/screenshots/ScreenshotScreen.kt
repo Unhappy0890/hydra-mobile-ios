@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -29,6 +29,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.takeOrElse
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
@@ -90,6 +92,7 @@ import gg.hydralauncher.mobile.core.ui.formatRelativeTime
 import gg.hydralauncher.mobile.core.ui.rememberScreenshotReveal
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import gg.hydralauncher.mobile.core.ui.screenshotGameTitle
+import gg.hydralauncher.mobile.core.ui.screenshotImageCacheKey
 import java.text.DateFormat
 import java.util.Date
 import kotlin.coroutines.cancellation.CancellationException
@@ -377,7 +380,7 @@ private fun ScreenshotBody(
                 item(key = "comments-header") {
                     CommentsHeader(feed, onSort = viewModel::setCommentSort)
                 }
-                items(feed.comments, key = { it.id }) { comment ->
+                itemsIndexed(feed.comments, key = { _, comment -> comment.id }) { index, comment ->
                     CommentRow(
                         comment = comment,
                         isScreenshotOwner = comment.author.id == screenshot.owner.id,
@@ -387,6 +390,7 @@ private fun ScreenshotBody(
                         onEdit = { viewModel.startEditing(comment) },
                         onDelete = { onDialog(ScreenshotDialog.DeleteComment(comment)) },
                         onReport = { onDialog(ScreenshotDialog.ReportComment(comment)) },
+                        modifier = if (index > 0) Modifier.padding(top = 8.dp) else Modifier,
                     )
                 }
                 item(key = "comments-footer") {
@@ -410,6 +414,7 @@ private fun ScreenshotBody(
             contentDescription = screenshot.description,
             onDismiss = { fullscreen = false },
             closeLabel = stringResource(R.string.screenshots_close),
+            cacheKey = screenshotImageCacheKey(screenshot.imageUrl!!),
         )
     }
 }
@@ -569,6 +574,10 @@ private fun VisibilityTag(visibility: ProfileVisibility?) {
     }
 }
 
+private val PillHeight = 36.dp
+private val CommentRowVerticalPadding = 14.dp
+private val CommentVotesGap = 12.dp
+
 @Composable
 private fun PillButton(
     icon: ImageVector,
@@ -580,7 +589,7 @@ private fun PillButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.heightIn(min = 36.dp),
+        modifier = Modifier.heightIn(min = PillHeight),
         shape = RoundedCornerShape(8.dp),
         contentPadding = PaddingValues(horizontal = 12.dp),
         border = BorderStroke(1.dp, if (selected) HydraColors.Muted else HydraColors.Border),
@@ -600,7 +609,7 @@ private fun CommentsHeader(feed: CommentFeed, onSort: (ScreenshotCommentSort) ->
     Column {
         HydraDivider(Modifier.padding(top = 8.dp), color = HydraColors.Border)
         Row(
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -649,14 +658,19 @@ private fun CommentRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onReport: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val body = remember(comment.bodyHtml) { AnnotatedString.fromHtml(comment.bodyHtml) }
+    val body = remember(comment.bodyHtml) {
+        val html = AnnotatedString.fromHtml(comment.bodyHtml)
+        html.subSequence(0, html.trimEnd().length)
+    }
+    val pillTouchInset = ((LocalMinimumInteractiveComponentSize.current.takeOrElse { 0.dp } - PillHeight) / 2).coerceAtLeast(0.dp)
     Row(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = CommentRowVerticalPadding, bottom = (CommentRowVerticalPadding - pillTouchInset).coerceAtLeast(0.dp)),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.clickable(role = Role.Button, onClick = onProfileClick)) { UserAvatar(comment.author, size = 32.dp) }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -688,12 +702,34 @@ private fun CommentRow(
                 CommentMenu(comment, signedIn, onEdit, onDelete, onReport)
             }
             if (comment.isHidden) {
-                Text(stringResource(R.string.screenshots_comment_hidden), style = MaterialTheme.typography.labelMedium, color = HydraColors.Warning)
+                Text(
+                    stringResource(R.string.screenshots_comment_hidden),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = HydraColors.Warning,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
             }
-            Text(body, style = MaterialTheme.typography.bodyMedium, color = HydraColors.Muted)
-            Row(modifier = Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton(HydraIcons.ThumbsUp, comment.votes.upvotes.toString(), comment.votes.myVote == Vote.Up, onClick = { onVote(Vote.Up) })
-                PillButton(HydraIcons.ThumbsDown, comment.votes.downvotes.toString(), comment.votes.myVote == Vote.Down, onClick = { onVote(Vote.Down) })
+            Text(
+                body,
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = MaterialTheme.typography.bodyLarge.lineHeight),
+                color = HydraColors.Muted,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+            val upvoted = comment.votes.myVote == Vote.Up
+            val downvoted = comment.votes.myVote == Vote.Down
+            Row(modifier = Modifier.padding(top = (CommentVotesGap - pillTouchInset).coerceAtLeast(0.dp)), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton(
+                    icon = if (upvoted) HydraIcons.ThumbsUpFilled else HydraIcons.ThumbsUp,
+                    text = comment.votes.upvotes.toString(),
+                    selected = upvoted,
+                    onClick = { onVote(Vote.Up) },
+                )
+                PillButton(
+                    icon = if (downvoted) HydraIcons.ThumbsDownFilled else HydraIcons.ThumbsDown,
+                    text = comment.votes.downvotes.toString(),
+                    selected = downvoted,
+                    onClick = { onVote(Vote.Down) },
+                )
             }
         }
     }

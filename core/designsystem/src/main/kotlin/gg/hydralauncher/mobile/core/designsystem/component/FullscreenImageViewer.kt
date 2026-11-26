@@ -47,7 +47,9 @@ fun FullscreenImageViewer(
     contentDescription: String?,
     onDismiss: () -> Unit,
     closeLabel: String = stringResource(R.string.designsystem_close),
+    cacheKey: String? = null,
 ) {
+    val model = rememberImageModel(url, cacheKey)
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -64,7 +66,7 @@ fun FullscreenImageViewer(
                 .background(Color.Black.copy(alpha = backdropAlpha)),
         ) {
             AsyncImage(
-                model = url,
+                model = model,
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
