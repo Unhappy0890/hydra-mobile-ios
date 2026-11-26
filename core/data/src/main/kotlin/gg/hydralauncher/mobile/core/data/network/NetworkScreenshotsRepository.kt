@@ -92,7 +92,7 @@ internal class NetworkScreenshotsRepository @Inject constructor(
         cursor: String?,
     ): ScreenshotPage {
         val viewerId = myId()
-        return firstVisiblePage(cursor) { from ->
+        return visibleScreenshotPage(cursor, viewerId) { from ->
             notFoundOn404 {
                 api.userScreenshots(
                     userId = userId,
@@ -100,7 +100,7 @@ internal class NetworkScreenshotsRepository @Inject constructor(
                     cursor = from,
                     shop = game?.shop,
                     objectId = game?.objectId,
-                ).toModel(viewerId)
+                )
             }
         }.kept(viewerId)
     }
@@ -121,7 +121,7 @@ internal class NetworkScreenshotsRepository @Inject constructor(
         val shop = gameId.substringBefore(':')
         val objectId = gameId.substringAfter(':')
         val viewerId = myId()
-        return firstVisiblePage(cursor) { from -> api.gameScreenshots(shop, objectId, sort.apiValue, from).toModel(viewerId) }
+        return visibleScreenshotPage(cursor, viewerId) { from -> api.gameScreenshots(shop, objectId, sort.apiValue, from) }
             .kept(viewerId)
     }
 
@@ -232,16 +232,6 @@ internal class NetworkScreenshotsRepository @Inject constructor(
         api.reportScreenshotComment(ownerId, screenshotId, commentId, ReportRequestDto(reason.apiValue, description.trim().ifBlank { null }))
     }
 
-    private suspend fun firstVisiblePage(cursor: String?, fetch: suspend (String?) -> ScreenshotPage): ScreenshotPage {
-        var page = fetch(cursor)
-        var skipped = 0
-        while (page.screenshots.isEmpty() && page.nextCursor != null && skipped < MAX_WITHHELD_PAGES) {
-            page = fetch(page.nextCursor)
-            skipped++
-        }
-        return page
-    }
-
     private suspend inline fun <T> notFoundOn404(block: () -> T): T = try {
         block()
     } catch (error: HttpException) {
@@ -316,6 +306,22 @@ private fun voteOf(value: String?): Vote? = when (value) {
     else -> null
 }
 
+internal suspend fun visibleScreenshotPage(
+    cursor: String?,
+    viewerId: String?,
+    fetch: suspend (String?) -> ScreenshotPageDto,
+): ScreenshotPage {
+    val first = fetch(cursor)
+    var page = first.toModel(viewerId)
+    var fetched = 1
+    while (page.screenshots.size < first.items.size && page.nextCursor != null && fetched < MAX_PAGES_PER_LOAD) {
+        val next = fetch(page.nextCursor).toModel(viewerId)
+        page = next.copy(screenshots = page.screenshots + next.screenshots)
+        fetched++
+    }
+    return page
+}
+
 private fun ScreenshotPageDto.toModel(myId: String?) = ScreenshotPage(
     screenshots = items.map { it.toModel(myId) }.filterNot { it.isWithheld },
     total = total,
@@ -376,7 +382,7 @@ private fun ScreenshotCommentDto.toModel() = ScreenshotComment(
 
 private const val CHANGE_BUFFER = 64
 private const val CACHE_SIZE = 300
-private const val MAX_WITHHELD_PAGES = 5
+private const val MAX_PAGES_PER_LOAD = 5
 private const val CACHE_LOAD_FACTOR = 0.75f
 
 private fun cacheKey(ownerId: String, screenshotId: String) = "$ownerId/$screenshotId"
