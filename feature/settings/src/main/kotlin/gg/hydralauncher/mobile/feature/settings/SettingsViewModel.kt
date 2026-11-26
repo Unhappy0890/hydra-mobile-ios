@@ -126,8 +126,6 @@ class SettingsViewModel @Inject constructor(
 
     private var savingGifts = false
 
-    fun setShowSensitiveScreenshots(show: Boolean) = displayPreferences.setShowSensitiveScreenshots(show)
-
     fun setShowHiddenAchievementDescriptions(show: Boolean) = displayPreferences.setShowHiddenAchievementDescriptions(show)
 
     fun setHideCommunityScreenshots(hide: Boolean) = displayPreferences.setHideCommunityScreenshots(hide)

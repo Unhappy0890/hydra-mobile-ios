@@ -28,6 +28,7 @@ data class Screenshot(
     val isMine: Boolean = false,
 ) {
     val isApproved: Boolean get() = moderation == ScreenshotModeration.Approved
+    val isWithheld: Boolean get() = isSensitive && !isMine
 }
 
 data class ScreenshotGame(

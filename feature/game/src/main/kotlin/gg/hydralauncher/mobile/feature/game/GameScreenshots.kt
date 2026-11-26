@@ -88,7 +88,7 @@ private fun ScreenshotThumbnail(
     val reveal = rememberScreenshotReveal(screenshot)
     Box(modifier) {
         ScreenshotMedia(screenshot, reveal, onClick)
-        if (reveal.hidden == null) {
+        if (!reveal.hidden) {
             ScreenshotStats(
                 screenshot = screenshot,
                 showComments = showComments,

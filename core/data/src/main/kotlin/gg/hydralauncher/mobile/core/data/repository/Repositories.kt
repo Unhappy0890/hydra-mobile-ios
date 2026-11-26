@@ -534,7 +534,6 @@ interface DisplayPreferencesRepository {
     val preferences: StateFlow<DisplayPreferences>
     fun setLibrarySort(sort: String)
     fun setLibraryView(view: String)
-    fun setShowSensitiveScreenshots(show: Boolean)
     fun setShowHiddenAchievementDescriptions(show: Boolean)
     fun setHideCommunityScreenshots(hide: Boolean)
     fun dismissReviewPrompt(at: Long)
@@ -619,3 +618,5 @@ interface NetworkMonitor {
 }
 
 class NotFoundException(message: String) : Exception(message)
+
+class ContentWithheldException(message: String) : Exception(message)
