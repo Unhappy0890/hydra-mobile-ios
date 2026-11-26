@@ -92,6 +92,7 @@ import gg.hydralauncher.mobile.core.ui.formatRelativeTime
 import gg.hydralauncher.mobile.core.ui.rememberScreenshotReveal
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import gg.hydralauncher.mobile.core.ui.screenshotGameTitle
+import gg.hydralauncher.mobile.core.ui.screenshotImageCacheKey
 import java.text.DateFormat
 import java.util.Date
 import kotlin.coroutines.cancellation.CancellationException
@@ -413,6 +414,7 @@ private fun ScreenshotBody(
             contentDescription = screenshot.description,
             onDismiss = { fullscreen = false },
             closeLabel = stringResource(R.string.screenshots_close),
+            cacheKey = screenshotImageCacheKey(screenshot.imageUrl!!),
         )
     }
 }
@@ -662,7 +664,7 @@ private fun CommentRow(
     }
     val pillTouchInset = ((LocalMinimumInteractiveComponentSize.current.takeOrElse { 0.dp } - PillHeight) / 2).coerceAtLeast(0.dp)
     Row(
-        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp - pillTouchInset),
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = (14.dp - pillTouchInset).coerceAtLeast(0.dp)),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.clickable(role = Role.Button, onClick = onProfileClick)) { UserAvatar(comment.author, size = 32.dp) }
@@ -713,7 +715,7 @@ private fun CommentRow(
             )
             val upvoted = comment.votes.myVote == Vote.Up
             val downvoted = comment.votes.myVote == Vote.Down
-            Row(modifier = Modifier.padding(top = 12.dp - pillTouchInset), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.padding(top = (12.dp - pillTouchInset).coerceAtLeast(0.dp)), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PillButton(
                     icon = if (upvoted) HydraIcons.ThumbsUpFilled else HydraIcons.ThumbsUp,
                     text = comment.votes.upvotes.toString(),

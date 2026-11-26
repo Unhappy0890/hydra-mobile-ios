@@ -85,7 +85,7 @@ fun ScreenshotMedia(
                 modifier = Modifier.align(Alignment.Center).size(28.dp),
             )
         } else {
-            val imageKey = url.withoutSignature()
+            val imageKey = screenshotImageCacheKey(url)
             var fullLoaded by remember(imageKey) { mutableStateOf(false) }
             val preview = screenshot.thumbnailUrl?.takeIf { large && it != url && !fullLoaded }
             Box(
@@ -97,7 +97,7 @@ fun ScreenshotMedia(
                     NetworkImage(
                         url = preview,
                         contentDescription = null,
-                        cacheKey = preview.withoutSignature(),
+                        cacheKey = screenshotImageCacheKey(preview),
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -115,7 +115,7 @@ fun ScreenshotMedia(
     }
 }
 
-private fun String.withoutSignature(): String = substringBefore('?')
+fun screenshotImageCacheKey(url: String): String = url.substringBefore('?')
 
 @Composable
 private fun SpoilerLabel(modifier: Modifier = Modifier) {

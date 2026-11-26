@@ -67,6 +67,8 @@ internal fun GameScreenshotsSection(
                     }
                 }
             }
+        }
+        if (preview.screenshots.isNotEmpty()) {
             HydraButton(
                 text = stringResource(R.string.game_screenshots_view_all),
                 onClick = onSeeAll,

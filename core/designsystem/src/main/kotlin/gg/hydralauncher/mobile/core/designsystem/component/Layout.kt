@@ -288,14 +288,7 @@ fun NetworkImage(
     onLoaded: (() -> Unit)? = null,
     cacheKey: String? = null,
 ) {
-    val context = LocalPlatformContext.current
-    val model = remember(url, cacheKey) {
-        if (url == null || cacheKey == null) {
-            url
-        } else {
-            ImageRequest.Builder(context).data(url).memoryCacheKey(cacheKey).diskCacheKey(cacheKey).build()
-        }
-    }
+    val model = rememberImageModel(url, cacheKey)
     Box(modifier.background(placeholderColor)) {
         AsyncImage(
             model = model,
@@ -306,6 +299,18 @@ fun NetworkImage(
             onSuccess = onLoaded?.let { loaded -> { loaded() } },
             modifier = Modifier.matchParentSize(),
         )
+    }
+}
+
+@Composable
+internal fun rememberImageModel(url: String?, cacheKey: String?): Any? {
+    val context = LocalPlatformContext.current
+    return remember(url, cacheKey) {
+        if (url == null || cacheKey == null) {
+            url
+        } else {
+            ImageRequest.Builder(context).data(url).memoryCacheKey(cacheKey).diskCacheKey(cacheKey).build()
+        }
     }
 }
 
