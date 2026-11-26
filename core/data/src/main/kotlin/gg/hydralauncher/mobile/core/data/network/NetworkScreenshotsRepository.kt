@@ -316,7 +316,7 @@ internal suspend fun visibleScreenshotPage(
     var fetched = 1
     while (page.screenshots.size < first.items.size && page.nextCursor != null && fetched < MAX_PAGES_PER_LOAD) {
         val next = fetch(page.nextCursor).toModel(viewerId)
-        page = next.copy(screenshots = page.screenshots + next.screenshots)
+        page = next.copy(screenshots = (page.screenshots + next.screenshots).distinctBy { it.id })
         fetched++
     }
     return page
