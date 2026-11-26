@@ -126,7 +126,11 @@ class ScreenshotViewModel @Inject constructor(
 
     val uiState: StateFlow<ScreenshotUiState> = combine(load, feed, draft, repository.features) { load, feed, draft, features ->
         ScreenshotUiState(load, feed, draft, features)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ScreenshotUiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        ScreenshotUiState(load = load.value, features = repository.features.value),
+    )
 
     private val current: Screenshot? get() = (load.value as? ScreenshotLoad.Ready)?.screenshot
 
@@ -159,7 +163,11 @@ class ScreenshotViewModel @Inject constructor(
             } catch (_: Exception) {
                 ScreenshotLoad.Error
             }
-            if (quietly && (load.value !== started || result == ScreenshotLoad.Error)) return@launch
+            if (quietly && load.value !== started) {
+                current?.let(repository::publish)
+                return@launch
+            }
+            if (quietly && result == ScreenshotLoad.Error) return@launch
             load.value = result
             current?.let { shot ->
                 repository.publish(shot)
