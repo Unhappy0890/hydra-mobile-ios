@@ -472,6 +472,8 @@ interface ScreenshotsRepository {
 
     fun publish(screenshot: Screenshot)
 
+    fun cached(ownerId: String, screenshotId: String): Screenshot?
+
     suspend fun userScreenshots(userId: String, sort: ScreenshotSort, game: ScreenshotGameFilter?, cursor: String?): ScreenshotPage
 
     suspend fun userScreenshotGames(userId: String): List<ScreenshotGameFilter>

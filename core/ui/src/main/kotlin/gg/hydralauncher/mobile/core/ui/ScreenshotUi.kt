@@ -113,13 +113,22 @@ fun ScreenshotMedia(
                 modifier = Modifier.align(Alignment.Center).size(28.dp),
             )
         } else {
-            NetworkImage(
-                url = url,
-                contentDescription = screenshot.description,
-                modifier = Modifier
+            val preview = screenshot.thumbnailUrl?.takeIf { large && it != url }
+            Box(
+                Modifier
                     .fillMaxSize()
                     .matureCover(cover != null, radius = 18.dp, dim = 0.55f),
-            )
+            ) {
+                if (preview != null) {
+                    NetworkImage(url = preview, contentDescription = null, modifier = Modifier.fillMaxSize())
+                }
+                NetworkImage(
+                    url = url,
+                    contentDescription = screenshot.description,
+                    placeholderColor = if (preview != null) Color.Transparent else HydraColors.SurfaceLow,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
         if (cover != null) ScreenshotCoverLabel(cover, Modifier.align(Alignment.Center))
     }
