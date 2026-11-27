@@ -5,13 +5,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.mikepenz.markdown.model.State
+import com.mikepenz.markdown.model.parseMarkdown
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.repository.NotFoundException
 import gg.hydralauncher.mobile.core.data.repository.RecompilationsRepository
 import gg.hydralauncher.mobile.core.model.LibraryGame
-import com.mikepenz.markdown.model.State
-import com.mikepenz.markdown.model.parseMarkdown
 import gg.hydralauncher.mobile.core.model.RecompilationDetails
 import gg.hydralauncher.mobile.core.model.RecompilationRelease
 import gg.hydralauncher.mobile.feature.recompilations.navigation.RecompilationRoute
