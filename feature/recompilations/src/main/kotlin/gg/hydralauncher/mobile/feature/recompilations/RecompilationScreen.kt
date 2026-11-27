@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,14 +18,18 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,9 +55,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mikepenz.markdown.compose.MarkdownElement
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
+import com.mikepenz.markdown.model.State
 import gg.hydralauncher.mobile.core.designsystem.component.BannerBackground
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
@@ -69,8 +76,6 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.RecompilationDetails
-import gg.hydralauncher.mobile.core.model.RecompilationReadme
-import gg.hydralauncher.mobile.core.model.RecompilationRelease
 import gg.hydralauncher.mobile.core.model.RecompilationTested
 import gg.hydralauncher.mobile.core.model.TestedFeature
 import gg.hydralauncher.mobile.core.model.TestedFeatureStatus
@@ -80,10 +85,17 @@ import gg.hydralauncher.mobile.core.ui.formatRating
 import gg.hydralauncher.mobile.core.ui.testedLevelLabel
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.launch
+import org.intellij.markdown.MarkdownElementTypes
+import org.intellij.markdown.MarkdownTokenTypes
+import org.intellij.markdown.ast.ASTNode
 
 private val CardShape = RoundedCornerShape(8.dp)
 private const val README_PREVIEW_DP = 260
 private const val NOTES_PREVIEW_DP = 140
+private const val PREVIEW_BLOCKS = 8
+private const val README_HEADER_KEY = "readme-header"
+private val InvisibleNodes = setOf(MarkdownTokenTypes.EOL, MarkdownTokenTypes.WHITE_SPACE, MarkdownElementTypes.HTML_BLOCK)
 
 @Composable
 internal fun RecompilationScreen(
@@ -96,7 +108,21 @@ internal fun RecompilationScreen(
     val libraryEntry by viewModel.libraryEntry.collectAsStateWithLifecycle()
     val details = (state.details as? RecompLoad.Ready)?.value
     val releases = (state.releases as? RecompLoad.Ready)?.value
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var readmeExpanded by rememberSaveable { mutableStateOf(false) }
+    val readmePinned by remember {
+        derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.key == README_HEADER_KEY && it.index < listState.firstVisibleItemIndex } }
+    }
+    val collapseReadme = {
+        val header = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == README_HEADER_KEY }
+        readmeExpanded = false
+        if (header != null && (header.index < listState.firstVisibleItemIndex || header.offset < 0)) {
+            scope.launch { listState.scrollToItem(header.index) }
+        }
+    }
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize().background(HydraColors.Background),
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
@@ -143,7 +169,22 @@ internal fun RecompilationScreen(
                                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp),
                             )
                         }
-                        item(key = "readme") { ReadmeSection(state.readme, details, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) }
+                        if (readmeExpanded) {
+                            stickyHeader(key = README_HEADER_KEY) { ReadmeHeader(details, expanded = true, pinned = readmePinned, onCollapse = collapseReadme) }
+                        } else {
+                            item(key = README_HEADER_KEY) { ReadmeHeader(details, expanded = false, pinned = false, onCollapse = collapseReadme) }
+                        }
+                        item(key = "readme") {
+                            ReadmeBody(
+                                readme = state.readme,
+                                expanded = readmeExpanded,
+                                onExpandedChange = { if (it) readmeExpanded = true else collapseReadme() },
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                            )
+                        }
+                        if (readmeExpanded) {
+                            stickyHeader(key = "readme-end") { Spacer(Modifier.fillMaxWidth()) }
+                        }
                         item(key = "about") {
                             AboutCard(details, onGameClick, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp))
                         }
@@ -169,8 +210,8 @@ internal fun RecompilationScreen(
                                 )
                             }
                         } else {
-                            items(loaded.value, key = { "release-${it.tag}" }) { release ->
-                                ReleaseCard(release, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+                            items(loaded.value, key = { "release-${it.release.tag}" }, contentType = { "release" }) { entry ->
+                                ReleaseCard(entry, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
                             }
                         }
                     }
@@ -341,53 +382,104 @@ private fun FeatureRow(feature: TestedFeature, status: TestedFeatureStatus) {
 }
 
 @Composable
-private fun ReadmeSection(readme: RecompLoad<RecompilationReadme>, details: RecompilationDetails, modifier: Modifier = Modifier) {
+private fun ReadmeHeader(details: RecompilationDetails, expanded: Boolean, pinned: Boolean, onCollapse: () -> Unit) {
     val uriHandler = LocalUriHandler.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                SectionTitle(stringResource(R.string.recomp_readme))
-                if (details.repositoryName.isNotBlank()) {
-                    Text(stringResource(R.string.recomp_readme_from, details.repositoryName), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
-                }
-            }
-            details.repositoryUrl?.let { url ->
-                HydraButton(
-                    text = stringResource(R.string.recomp_github),
-                    onClick = { uriHandler.openUri(url) },
-                    style = HydraButtonStyle.Outline,
-                    height = 36.dp,
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(HydraColors.Background)
+            .then(if (pinned) Modifier.statusBarsPadding() else Modifier)
+            .padding(start = 16.dp, end = 16.dp, top = if (pinned) 8.dp else 24.dp, bottom = if (pinned) 8.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            SectionTitle(stringResource(R.string.recomp_readme))
+            if (details.repositoryName.isNotBlank()) {
+                Text(
+                    stringResource(R.string.recomp_readme_from, details.repositoryName),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HydraColors.Secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        when (readme) {
-            RecompLoad.Loading -> Box(Modifier.fillMaxWidth().height(160.dp).clip(CardShape).background(HydraColors.SurfaceLow))
-            RecompLoad.Failed, RecompLoad.NotFound -> Text(stringResource(R.string.recomp_readme_unavailable), style = MaterialTheme.typography.bodyMedium, color = HydraColors.Secondary)
-            is RecompLoad.Ready -> {
-                val markdown = readme.value.markdown
-                if (markdown == null) {
-                    Text(stringResource(R.string.recomp_readme_unavailable), style = MaterialTheme.typography.bodyMedium, color = HydraColors.Secondary)
-                } else {
-                    CollapsibleMarkdown(markdown, README_PREVIEW_DP, stringResource(R.string.recomp_readme_show_full), stringResource(R.string.recomp_show_less))
-                }
-            }
+        details.repositoryUrl?.let { url ->
+            HydraButton(
+                text = stringResource(R.string.recomp_github),
+                onClick = { uriHandler.openUri(url) },
+                style = HydraButtonStyle.Outline,
+                height = 36.dp,
+            )
+        }
+        if (expanded) {
+            HydraIconButton(
+                icon = HydraIcons.ChevronUp,
+                contentDescription = stringResource(R.string.recomp_show_less),
+                onClick = onCollapse,
+                size = 36.dp,
+                iconSize = 18.dp,
+                tint = HydraColors.Muted,
+            )
         }
     }
 }
 
 @Composable
-private fun CollapsibleMarkdown(markdown: String, previewDp: Int, expandLabel: String, collapseLabel: String, fadeColor: Color = HydraColors.Background) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    var overflows by rememberSaveable { mutableStateOf(false) }
+private fun ReadmeBody(
+    readme: RecompLoad<MarkdownDocument?>,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier) {
+        val document = (readme as? RecompLoad.Ready)?.value
+        when {
+            readme == RecompLoad.Loading -> Box(Modifier.fillMaxWidth().height(160.dp).clip(CardShape).background(HydraColors.SurfaceLow))
+            document == null -> Text(
+                stringResource(R.string.recomp_readme_unavailable),
+                style = MaterialTheme.typography.bodyMedium,
+                color = HydraColors.Secondary,
+            )
+            else -> CollapsibleMarkdown(
+                document = document,
+                previewDp = README_PREVIEW_DP,
+                expandLabel = stringResource(R.string.recomp_readme_show_full),
+                collapseLabel = stringResource(R.string.recomp_show_less),
+                expanded = expanded,
+                onExpandedChange = onExpandedChange,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CollapsibleMarkdown(
+    document: MarkdownDocument,
+    previewDp: Int,
+    expandLabel: String,
+    collapseLabel: String,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    fadeColor: Color = HydraColors.Background,
+) {
+    var tallerThanPreview by rememberSaveable { mutableStateOf(false) }
     val previewPx = with(LocalDensity.current) { previewDp.dp.roundToPx() }
+    val parsed = document.state as? State.Success
+    val previewNodes = remember(parsed) { parsed?.let(::previewNodes) }
+    val truncated = remember(parsed, previewNodes) {
+        parsed != null && previewNodes != null && parsed.node.children.drop(previewNodes.size).any { it.type !in InvisibleNodes }
+    }
+    val overflows = tallerThanPreview || truncated
     val collapsed = overflows && !expanded
     Column {
         Box(Modifier.fillMaxWidth().then(if (collapsed) Modifier.heightIn(max = previewDp.dp).clipToBounds() else Modifier)) {
             Box(
                 Modifier
                     .wrapContentHeight(Alignment.Top, unbounded = true)
-                    .onSizeChanged { overflows = it.height > previewPx },
-            ) { HydraMarkdown(markdown) }
+                    .onSizeChanged { if (it.height > previewPx) tallerThanPreview = true },
+            ) { HydraMarkdown(document, if (expanded) null else previewNodes) }
             if (collapsed) {
                 Box(
                     Modifier
@@ -401,7 +493,7 @@ private fun CollapsibleMarkdown(markdown: String, previewDp: Int, expandLabel: S
         if (overflows) {
             HydraButton(
                 text = if (expanded) collapseLabel else expandLabel,
-                onClick = { expanded = !expanded },
+                onClick = { onExpandedChange(!expanded) },
                 style = HydraButtonStyle.Outline,
                 height = 40.dp,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
@@ -410,13 +502,22 @@ private fun CollapsibleMarkdown(markdown: String, previewDp: Int, expandLabel: S
     }
 }
 
+private fun previewNodes(state: State.Success): List<ASTNode> {
+    var blocks = 0
+    return state.node.children.takeWhile { node ->
+        val keep = blocks < PREVIEW_BLOCKS
+        if (node.type !in InvisibleNodes) blocks++
+        keep
+    }
+}
+
 @Composable
-private fun HydraMarkdown(markdown: String) {
+private fun HydraMarkdown(document: MarkdownDocument, nodes: List<ASTNode>?) {
     val type = MaterialTheme.typography
     val body = type.bodyMedium.copy(color = HydraColors.Body)
     CompositionLocalProvider(LocalUriHandler provides InertUriHandler) {
         Markdown(
-            content = markdown,
+            state = document.state,
             colors = markdownColor(
                 text = HydraColors.Body,
                 codeBackground = HydraColors.SurfaceLow,
@@ -441,6 +542,15 @@ private fun HydraMarkdown(markdown: String) {
                 inlineCode = type.bodySmall.copy(color = HydraColors.Muted),
                 textLink = TextLinkStyles(style = SpanStyle(color = HydraColors.Body)),
             ),
+            modifier = Modifier.fillMaxWidth(),
+            imageTransformer = MarkdownImages,
+            success = { state, components, modifier ->
+                Column(modifier) {
+                    (nodes ?: state.node.children).forEach { node ->
+                        if (node.type != MarkdownElementTypes.HTML_BLOCK) MarkdownElement(node, components, state.content)
+                    }
+                }
+            },
         )
     }
 }
@@ -513,7 +623,9 @@ private fun systemName(system: String): String = when (system) {
 }
 
 @Composable
-private fun ReleaseCard(release: RecompilationRelease, modifier: Modifier = Modifier) {
+private fun ReleaseCard(entry: ReleaseEntry, modifier: Modifier = Modifier) {
+    val release = entry.release
+    var expanded by rememberSaveable { mutableStateOf(false) }
     HydraCard(modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(release.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f, fill = false))
@@ -535,11 +647,19 @@ private fun ReleaseCard(release: RecompilationRelease, modifier: Modifier = Modi
             )
         }
         Box(Modifier.padding(top = 12.dp)) {
-            val notes = release.notesMarkdown
+            val notes = entry.notes
             if (notes == null) {
                 Text(stringResource(R.string.recomp_no_release_notes), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
             } else {
-                CollapsibleMarkdown(notes, NOTES_PREVIEW_DP, stringResource(R.string.recomp_show_more), stringResource(R.string.recomp_show_less), HydraColors.SurfaceLow)
+                CollapsibleMarkdown(
+                    document = notes,
+                    previewDp = NOTES_PREVIEW_DP,
+                    expandLabel = stringResource(R.string.recomp_show_more),
+                    collapseLabel = stringResource(R.string.recomp_show_less),
+                    expanded = expanded,
+                    onExpandedChange = { expanded = it },
+                    fadeColor = HydraColors.SurfaceLow,
+                )
             }
         }
     }

@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.feature.recompilations
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,13 +10,15 @@ import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.repository.NotFoundException
 import gg.hydralauncher.mobile.core.data.repository.RecompilationsRepository
 import gg.hydralauncher.mobile.core.model.LibraryGame
+import com.mikepenz.markdown.model.State
+import com.mikepenz.markdown.model.parseMarkdown
 import gg.hydralauncher.mobile.core.model.RecompilationDetails
-import gg.hydralauncher.mobile.core.model.RecompilationReadme
 import gg.hydralauncher.mobile.core.model.RecompilationRelease
 import gg.hydralauncher.mobile.feature.recompilations.navigation.RecompilationRoute
 import java.util.Locale
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface RecompLoad<out T> {
     data object Loading : RecompLoad<Nothing>
@@ -35,11 +39,17 @@ sealed interface RecompLoad<out T> {
 
 enum class RecompilationTab { Overview, Releases }
 
+@Immutable
+class MarkdownDocument(val state: State)
+
+@Immutable
+data class ReleaseEntry(val release: RecompilationRelease, val notes: MarkdownDocument?)
+
 data class RecompilationUiState(
     val tab: RecompilationTab = RecompilationTab.Overview,
     val details: RecompLoad<RecompilationDetails> = RecompLoad.Loading,
-    val readme: RecompLoad<RecompilationReadme> = RecompLoad.Loading,
-    val releases: RecompLoad<List<RecompilationRelease>> = RecompLoad.Loading,
+    val readme: RecompLoad<MarkdownDocument?> = RecompLoad.Loading,
+    val releases: RecompLoad<List<ReleaseEntry>> = RecompLoad.Loading,
 )
 
 @HiltViewModel
@@ -76,7 +86,9 @@ class RecompilationViewModel @Inject constructor(
                 state.update { it.copy(details = details) }
             }
             launch {
-                val readme = recompLoad { repository.readme(route.objectId, route.slug, Locale.getDefault().toLanguageTag()) }
+                val readme = recompLoad {
+                    repository.readme(route.objectId, route.slug, Locale.getDefault().toLanguageTag()).markdown?.let { parse(it) }
+                }
                 state.update { it.copy(readme = readme) }
             }
             launch { fetchReleases() }
@@ -92,11 +104,17 @@ class RecompilationViewModel @Inject constructor(
     }
 
     private suspend fun fetchReleases() {
-        val releases = recompLoad { repository.releases(route.objectId, route.slug) }
+        val releases = recompLoad {
+            repository.releases(route.objectId, route.slug).map { ReleaseEntry(it, it.notesMarkdown?.let { notes -> parse(notes) }) }
+        }
         state.update { it.copy(releases = releases) }
     }
 
     fun selectTab(tab: RecompilationTab) = state.update { it.copy(tab = tab) }
+}
+
+private suspend fun parse(markdown: String): MarkdownDocument = withContext(Dispatchers.Default) {
+    MarkdownDocument(parseMarkdown(markdown))
 }
 
 private suspend fun <T> recompLoad(block: suspend () -> T): RecompLoad<T> = try {
