@@ -714,7 +714,7 @@ internal fun ComparedAchievementsDto.toModel(
             ComparedAchievement(
                 key = "$index-${item.displayName}",
                 name = item.displayName,
-                description = item.description?.takeIf { it.isNotBlank() },
+                description = item.description?.takeIf { it.isNotBlank() } ?: definition?.description?.takeIf { it.isNotBlank() },
                 iconUrl = item.icon,
                 hidden = item.hidden,
                 points = item.points,

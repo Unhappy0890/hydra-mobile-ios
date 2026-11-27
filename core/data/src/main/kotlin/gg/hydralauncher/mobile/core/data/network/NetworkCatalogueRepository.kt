@@ -42,6 +42,7 @@ import gg.hydralauncher.mobile.core.network.HydraApi
 import gg.hydralauncher.mobile.core.network.HydraJson
 import gg.hydralauncher.mobile.core.network.Steam250Api
 import gg.hydralauncher.mobile.core.network.SteamStoreApi
+import gg.hydralauncher.mobile.core.network.SteamWebApi
 import gg.hydralauncher.mobile.core.network.model.AchievementDto
 import gg.hydralauncher.mobile.core.network.model.CatalogueFiltersDto
 import gg.hydralauncher.mobile.core.network.model.CatalogueSearchRequestDto
@@ -112,6 +113,7 @@ import retrofit2.HttpException
 internal class NetworkCatalogueRepository @Inject constructor(
     private val api: HydraApi,
     private val steam: SteamStoreApi,
+    private val steamWeb: SteamWebApi,
     private val steam250: Steam250Api,
     private val library: LibraryRepository,
     private val friends: FriendsRepository,
@@ -570,7 +572,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
         val dto = (body as? JsonObject)?.let { HydraJson.decodeFromJsonElement(ComparedAchievementsDto.serializer(), it) }
             ?: return ComparisonResult.GameHidden
         val definitions = detailsCache[gameId]?.achievements
-            ?: attempt { api.achievements(shop, objectId, language).map { it.toModel() } }.orEmpty()
+            ?: attempt { api.achievements(shop, objectId, language).withSteamHiddenDescriptions(shop, objectId).map { it.toModel() } }.orEmpty()
         val me = account.current()
         return ComparisonResult.Ready(dto.toModel(definitions, me?.displayName, me?.profileImageUrl))
     }
@@ -634,7 +636,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
             val achievements = async {
                 attempt {
                     part("achievements-$language", ListSerializer(AchievementDto.serializer())) {
-                        api.achievements(shop, objectId, language)
+                        api.achievements(shop, objectId, language).withSteamHiddenDescriptions(shop, objectId)
                     }
                 }.orEmpty()
             }
@@ -739,6 +741,21 @@ internal class NetworkCatalogueRepository @Inject constructor(
 
     private data class Unlock(val at: Long?, val souvenirUrl: String?)
 
+    private suspend fun List<AchievementDto>.withSteamHiddenDescriptions(shop: String, objectId: String): List<AchievementDto> {
+        if (shop != "steam" || none { it.isHiddenWithoutDescription }) return this
+        val descriptions = withTimeoutOrNull(STEAM_DESCRIPTIONS_TIMEOUT_MS) { attempt { steamWeb.gameAchievements(objectId, steamLanguage()) } }
+            ?.response?.achievements.orEmpty()
+            .mapNotNull { steam -> steam.localizedDescription?.takeIf { it.isNotBlank() }?.let { steam.internalName.lowercase() to it } }
+            .toMap()
+        if (descriptions.isEmpty()) return this
+        return map { achievement ->
+            val description = descriptions[achievement.name.lowercase()]
+            if (achievement.isHiddenWithoutDescription && description != null) achievement.copy(description = description) else achievement
+        }
+    }
+
+    private val AchievementDto.isHiddenWithoutDescription: Boolean get() = hidden && description.isNullOrBlank()
+
     private fun Flow<List<Game>>.withOwnership(): Flow<List<CatalogueEntry>> =
         combine(library.games.map { owned -> owned.flatMapTo(HashSet()) { it.memberIds } }) { games, owned ->
             games.map { CatalogueEntry(it, it.id in owned) }
@@ -758,6 +775,7 @@ private const val MAX_PAGE_SIZE = 100
 private const val MAX_REVIEW_LOOKUP_PAGES = 5
 private const val SURPRISE_LISTS = 4
 private const val COMBINED_TIMEOUT_MS = 5_000L
+private const val STEAM_DESCRIPTIONS_TIMEOUT_MS = 4_000L
 private const val SUBSCRIPTION_REQUIRED = "subscription/active-subscription-required"
 private const val PROFILE_NOT_VISIBLE = "profile/profile-not-visibile"
 private const val RECOMPILATION_FILTER = "has"

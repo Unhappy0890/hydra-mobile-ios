@@ -22,6 +22,9 @@ fun createHydraApi(client: OkHttpClient, baseUrl: String = BuildConfig.HYDRA_API
 fun createSteamStoreApi(client: OkHttpClient, baseUrl: String = BuildConfig.STEAM_STORE_URL): SteamStoreApi =
     hydraRetrofit(client, baseUrl).create(SteamStoreApi::class.java)
 
+fun createSteamWebApi(client: OkHttpClient, baseUrl: String = BuildConfig.STEAM_WEB_API_URL): SteamWebApi =
+    hydraRetrofit(client, baseUrl).create(SteamWebApi::class.java)
+
 /** Uses a client without [gg.hydralauncher.mobile.core.network.auth.HydraAuthInterceptor], so refreshing can't recurse. */
 fun createHydraAuthApi(client: OkHttpClient, baseUrl: String = BuildConfig.HYDRA_API_URL): HydraAuthApi =
     hydraRetrofit(client, baseUrl).create(HydraAuthApi::class.java)
