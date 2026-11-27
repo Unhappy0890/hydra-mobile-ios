@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -115,22 +115,19 @@ internal fun RecompilationScreen(
     val scope = rememberCoroutineScope()
     var readmeExpandedChoice by rememberSaveable { mutableStateOf(false) }
     val readmeExpanded = readmeExpandedChoice && (state.readme as? RecompLoad.Ready)?.value != null
-    val readmePinned by remember {
-        derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.key == README_HEADER_KEY && it.index < listState.firstVisibleItemIndex } }
-    }
     val topInset = WindowInsets.statusBars.getTop(LocalDensity.current)
-    val keepInView: (Any) -> Unit = { key ->
+    val keepInView: (key: Any, room: Int) -> Unit = { key, room ->
         val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
-        if (item != null && (item.index < listState.firstVisibleItemIndex || item.offset < topInset)) {
+        if (item != null && (item.index < listState.firstVisibleItemIndex || item.offset <= room)) {
             scope.launch {
                 listState.scrollToItem(item.index)
-                listState.scrollBy(-topInset.toFloat())
+                if (room > 0) listState.scrollBy(-room.toFloat())
             }
         }
     }
     val collapseReadme = {
         readmeExpandedChoice = false
-        keepInView(README_HEADER_KEY)
+        keepInView(README_HEADER_KEY, 0)
     }
     LazyColumn(
         state = listState,
@@ -181,21 +178,19 @@ internal fun RecompilationScreen(
                             )
                         }
                         if (readmeExpanded) {
-                            stickyHeader(key = README_HEADER_KEY) { ReadmeHeader(details, expanded = true, pinned = readmePinned, onCollapse = collapseReadme) }
+                            stickyHeader(key = README_HEADER_KEY) { ReadmeHeader(details, expanded = true, onCollapse = collapseReadme) }
                         } else {
-                            item(key = README_HEADER_KEY) { ReadmeHeader(details, expanded = false, pinned = false, onCollapse = collapseReadme) }
+                            item(key = README_HEADER_KEY) { ReadmeHeader(details, expanded = false, onCollapse = collapseReadme) }
                         }
                         item(key = "readme") {
                             ReadmeBody(
                                 readme = state.readme,
                                 expanded = readmeExpanded,
                                 onExpandedChange = { if (it) readmeExpandedChoice = true else collapseReadme() },
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
                             )
                         }
-                        if (readmeExpanded) {
-                            stickyHeader(key = "readme-end") { Spacer(Modifier.fillMaxWidth()) }
-                        }
+                        if (readmeExpanded) unpinReadmeHeaderHere()
                         item(key = "about") {
                             AboutCard(details, onGameClick, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp))
                         }
@@ -224,7 +219,7 @@ internal fun RecompilationScreen(
                             items(loaded.value, key = { releaseKey(it) }, contentType = { "release" }) { entry ->
                                 ReleaseCard(
                                     entry = entry,
-                                    onCollapse = { keepInView(releaseKey(entry)) },
+                                    onCollapse = { keepInView(releaseKey(entry), topInset) },
                                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                                 )
                             }
@@ -396,15 +391,19 @@ private fun FeatureRow(feature: TestedFeature, status: TestedFeatureStatus) {
     }
 }
 
+private fun LazyListScope.unpinReadmeHeaderHere() {
+    stickyHeader(key = "unpin-readme-header") { Spacer(Modifier.fillMaxWidth()) }
+}
+
 @Composable
-private fun ReadmeHeader(details: RecompilationDetails, expanded: Boolean, pinned: Boolean, onCollapse: () -> Unit) {
+private fun ReadmeHeader(details: RecompilationDetails, expanded: Boolean, onCollapse: () -> Unit) {
     val uriHandler = LocalUriHandler.current
+    val statusBarTop = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(HydraColors.Background)
-            .then(if (pinned) Modifier.statusBarsPadding() else Modifier)
-            .padding(start = 16.dp, end = 16.dp, top = if (pinned) 8.dp else 24.dp, bottom = if (pinned) 8.dp else 0.dp),
+            .padding(start = 16.dp, end = 16.dp, top = maxOf(24.dp, statusBarTop + 8.dp), bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
