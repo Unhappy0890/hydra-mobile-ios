@@ -110,13 +110,14 @@ internal fun RecompilationScreen(
     val releases = (state.releases as? RecompLoad.Ready)?.value
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    var readmeExpanded by rememberSaveable { mutableStateOf(false) }
+    var readmeExpandedChoice by rememberSaveable { mutableStateOf(false) }
+    val readmeExpanded = readmeExpandedChoice && (state.readme as? RecompLoad.Ready)?.value != null
     val readmePinned by remember {
         derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.key == README_HEADER_KEY && it.index < listState.firstVisibleItemIndex } }
     }
     val collapseReadme = {
         val header = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == README_HEADER_KEY }
-        readmeExpanded = false
+        readmeExpandedChoice = false
         if (header != null && (header.index < listState.firstVisibleItemIndex || header.offset < 0)) {
             scope.launch { listState.scrollToItem(header.index) }
         }
@@ -178,7 +179,7 @@ internal fun RecompilationScreen(
                             ReadmeBody(
                                 readme = state.readme,
                                 expanded = readmeExpanded,
-                                onExpandedChange = { if (it) readmeExpanded = true else collapseReadme() },
+                                onExpandedChange = { if (it) readmeExpandedChoice = true else collapseReadme() },
                                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                             )
                         }
@@ -464,7 +465,7 @@ private fun CollapsibleMarkdown(
     onExpandedChange: (Boolean) -> Unit,
     fadeColor: Color = HydraColors.Background,
 ) {
-    var tallerThanPreview by rememberSaveable { mutableStateOf(false) }
+    var tallerThanPreview by rememberSaveable(document) { mutableStateOf(false) }
     val previewPx = with(LocalDensity.current) { previewDp.dp.roundToPx() }
     val parsed = document.state as? State.Success
     val previewNodes = remember(parsed) { parsed?.let(::previewNodes) }

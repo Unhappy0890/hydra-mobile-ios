@@ -743,7 +743,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
 
     private suspend fun List<AchievementDto>.withSteamHiddenDescriptions(shop: String, objectId: String): List<AchievementDto> {
         if (shop != "steam" || none { it.isHiddenWithoutDescription }) return this
-        val descriptions = attempt { steamWeb.gameAchievements(objectId, steamLanguage()) }
+        val descriptions = withTimeoutOrNull(STEAM_DESCRIPTIONS_TIMEOUT_MS) { attempt { steamWeb.gameAchievements(objectId, steamLanguage()) } }
             ?.response?.achievements.orEmpty()
             .mapNotNull { steam -> steam.localizedDescription?.takeIf { it.isNotBlank() }?.let { steam.internalName.lowercase() to it } }
             .toMap()
@@ -775,6 +775,7 @@ private const val MAX_PAGE_SIZE = 100
 private const val MAX_REVIEW_LOOKUP_PAGES = 5
 private const val SURPRISE_LISTS = 4
 private const val COMBINED_TIMEOUT_MS = 5_000L
+private const val STEAM_DESCRIPTIONS_TIMEOUT_MS = 4_000L
 private const val SUBSCRIPTION_REQUIRED = "subscription/active-subscription-required"
 private const val PROFILE_NOT_VISIBLE = "profile/profile-not-visibile"
 private const val RECOMPILATION_FILTER = "has"

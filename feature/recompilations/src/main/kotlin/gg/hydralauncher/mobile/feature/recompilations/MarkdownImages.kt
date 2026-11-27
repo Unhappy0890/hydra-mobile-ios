@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.feature.recompilations
 
+import android.util.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,13 +21,14 @@ import com.mikepenz.markdown.model.ImageData
 import com.mikepenz.markdown.model.ImageTransformer
 import com.mikepenz.markdown.model.ImageWidth
 import com.mikepenz.markdown.model.PlaceholderConfig
-import java.util.concurrent.ConcurrentHashMap
 
 internal object MarkdownImages : ImageTransformer {
 
-    private val loadedSizes = ConcurrentHashMap<String, Size>()
+    private val loadedSizes = LruCache<String, Size>(LOADED_SIZES_CAPACITY)
 
     private val FailedSize = Size(1f, 1f)
+
+    private const val LOADED_SIZES_CAPACITY = 256
 
     @Composable
     override fun transform(link: String): ImageData {
@@ -36,7 +38,7 @@ internal object MarkdownImages : ImageTransformer {
             ImageRequest.Builder(context)
                 .data(link)
                 .size(coil3.size.Size(Dimension(widthPx), Dimension.Undefined))
-                .listener(onSuccess = { _, result -> loadedSizes[link] = Size(result.image.width.toFloat(), result.image.height.toFloat()) })
+                .listener(onSuccess = { _, result -> loadedSizes.put(link, Size(result.image.width.toFloat(), result.image.height.toFloat())) })
                 .build()
         }
         return ImageData(rememberAsyncImagePainter(request), contentDescription = null)
@@ -61,7 +63,7 @@ internal object MarkdownImages : ImageTransformer {
         imageSize: Size,
         imageSizeChanged: ((link: String, Size) -> Unit)?,
     ): PlaceholderConfig {
-        val known = if (imageSize.isUnspecified) loadedSizes[link] ?: imageSize else imageSize
+        val known = if (imageSize.isUnspecified) loadedSizes.get(link) ?: imageSize else imageSize
         return super.placeholderConfig(link, density, containerSize, imageWidth, known, imageSizeChanged)
     }
 }
