@@ -2,18 +2,21 @@ package gg.hydralauncher.mobile.feature.recompilations
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
@@ -115,12 +118,19 @@ internal fun RecompilationScreen(
     val readmePinned by remember {
         derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.key == README_HEADER_KEY && it.index < listState.firstVisibleItemIndex } }
     }
-    val collapseReadme = {
-        val header = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == README_HEADER_KEY }
-        readmeExpandedChoice = false
-        if (header != null && (header.index < listState.firstVisibleItemIndex || header.offset < 0)) {
-            scope.launch { listState.scrollToItem(header.index) }
+    val topInset = WindowInsets.statusBars.getTop(LocalDensity.current)
+    val keepInView: (Any) -> Unit = { key ->
+        val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
+        if (item != null && (item.index < listState.firstVisibleItemIndex || item.offset < topInset)) {
+            scope.launch {
+                listState.scrollToItem(item.index)
+                listState.scrollBy(-topInset.toFloat())
+            }
         }
+    }
+    val collapseReadme = {
+        readmeExpandedChoice = false
+        keepInView(README_HEADER_KEY)
     }
     LazyColumn(
         state = listState,
@@ -211,8 +221,12 @@ internal fun RecompilationScreen(
                                 )
                             }
                         } else {
-                            items(loaded.value, key = { "release-${it.release.tag}" }, contentType = { "release" }) { entry ->
-                                ReleaseCard(entry, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+                            items(loaded.value, key = { releaseKey(it) }, contentType = { "release" }) { entry ->
+                                ReleaseCard(
+                                    entry = entry,
+                                    onCollapse = { keepInView(releaseKey(entry)) },
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                                )
                             }
                         }
                     }
@@ -624,7 +638,7 @@ private fun systemName(system: String): String = when (system) {
 }
 
 @Composable
-private fun ReleaseCard(entry: ReleaseEntry, modifier: Modifier = Modifier) {
+private fun ReleaseCard(entry: ReleaseEntry, onCollapse: () -> Unit, modifier: Modifier = Modifier) {
     val release = entry.release
     var expanded by rememberSaveable { mutableStateOf(false) }
     HydraCard(modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
@@ -658,7 +672,10 @@ private fun ReleaseCard(entry: ReleaseEntry, modifier: Modifier = Modifier) {
                     expandLabel = stringResource(R.string.recomp_show_more),
                     collapseLabel = stringResource(R.string.recomp_show_less),
                     expanded = expanded,
-                    onExpandedChange = { expanded = it },
+                    onExpandedChange = {
+                        expanded = it
+                        if (!it) onCollapse()
+                    },
                     fadeColor = HydraColors.SurfaceLow,
                 )
             }
@@ -667,3 +684,5 @@ private fun ReleaseCard(entry: ReleaseEntry, modifier: Modifier = Modifier) {
 }
 
 private const val LAUNCHBOX = "launchbox"
+
+private fun releaseKey(entry: ReleaseEntry) = "release-${entry.release.tag}"
