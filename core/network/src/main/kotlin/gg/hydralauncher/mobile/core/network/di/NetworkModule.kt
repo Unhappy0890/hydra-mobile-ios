@@ -9,12 +9,14 @@ import gg.hydralauncher.mobile.core.network.HydraApi
 import gg.hydralauncher.mobile.core.network.HydraAuthApi
 import gg.hydralauncher.mobile.core.network.Steam250Api
 import gg.hydralauncher.mobile.core.network.SteamStoreApi
+import gg.hydralauncher.mobile.core.network.SteamWebApi
 import gg.hydralauncher.mobile.core.network.auth.AuthTokenSource
 import gg.hydralauncher.mobile.core.network.auth.HydraAuthInterceptor
 import gg.hydralauncher.mobile.core.network.createHydraApi
 import gg.hydralauncher.mobile.core.network.createHydraAuthApi
 import gg.hydralauncher.mobile.core.network.createSteam250Api
 import gg.hydralauncher.mobile.core.network.createSteamStoreApi
+import gg.hydralauncher.mobile.core.network.createSteamWebApi
 import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
 import javax.inject.Singleton
@@ -76,6 +78,10 @@ internal object NetworkModule {
     @Provides
     @Singleton
     fun steamStoreApi(client: OkHttpClient): SteamStoreApi = createSteamStoreApi(client)
+
+    @Provides
+    @Singleton
+    fun steamWebApi(client: OkHttpClient): SteamWebApi = createSteamWebApi(client)
 
     @Provides
     @Singleton

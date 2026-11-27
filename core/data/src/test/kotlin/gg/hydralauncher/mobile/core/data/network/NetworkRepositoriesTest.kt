@@ -13,6 +13,7 @@ import gg.hydralauncher.mobile.core.model.ReviewSort
 import gg.hydralauncher.mobile.core.network.createHydraApi
 import gg.hydralauncher.mobile.core.network.createSteam250Api
 import gg.hydralauncher.mobile.core.network.createSteamStoreApi
+import gg.hydralauncher.mobile.core.network.createSteamWebApi
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
@@ -91,6 +92,7 @@ class NetworkRepositoriesTest {
     private fun catalogue(): NetworkCatalogueRepository = NetworkCatalogueRepository(
         api = api,
         steam = createSteamStoreApi(OkHttpClient(), server.url("/").toString()),
+        steamWeb = createSteamWebApi(OkHttpClient(), server.url("/").toString()),
         steam250 = createSteam250Api(OkHttpClient(), server.url("/").toString()),
         library = EmptyLibrary(),
         friends = FixedFriends(),
@@ -265,6 +267,7 @@ class NetworkRepositoriesTest {
         return NetworkCatalogueRepository(
             api = createHydraApi(OkHttpClient(), url),
             steam = createSteamStoreApi(OkHttpClient(), url),
+            steamWeb = createSteamWebApi(OkHttpClient(), url),
             steam250 = createSteam250Api(OkHttpClient(), url),
             library = EmptyLibrary(),
             friends = FixedFriends(),

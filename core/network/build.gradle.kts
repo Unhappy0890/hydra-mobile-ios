@@ -19,6 +19,7 @@ android {
         val authUrl = if (production) "https://auth.hydralauncher.gg" else "https://auth-staging.hydralauncher.gg"
         buildConfigField("String", "HYDRA_API_URL", "\"$apiUrl\"")
         buildConfigField("String", "STEAM_STORE_URL", "\"https://store.steampowered.com/\"")
+        buildConfigField("String", "STEAM_WEB_API_URL", "\"https://api.steampowered.com/\"")
         buildConfigField("String", "HYDRA_AUTH_URL", "\"$authUrl\"")
     }
 

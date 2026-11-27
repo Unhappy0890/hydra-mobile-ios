@@ -6,6 +6,7 @@ import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.network.createHydraApi
 import gg.hydralauncher.mobile.core.network.createSteam250Api
 import gg.hydralauncher.mobile.core.network.createSteamStoreApi
+import gg.hydralauncher.mobile.core.network.createSteamWebApi
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +68,7 @@ class ReviewThreadRepositoryTest {
     private fun catalogue() = NetworkCatalogueRepository(
         api = api,
         steam = createSteamStoreApi(OkHttpClient(), server.url("/").toString()),
+        steamWeb = createSteamWebApi(OkHttpClient(), server.url("/").toString()),
         steam250 = createSteam250Api(OkHttpClient(), server.url("/").toString()),
         library = EmptyLibrary(),
         friends = FixedFriends(),

@@ -71,3 +71,15 @@ data class SteamReleaseDateDto(
     @SerialName("coming_soon") val comingSoon: Boolean = false,
     val date: String? = null,
 )
+
+@Serializable
+data class SteamGameAchievementsEnvelopeDto(val response: SteamGameAchievementsDto = SteamGameAchievementsDto())
+
+@Serializable
+data class SteamGameAchievementsDto(val achievements: List<SteamGameAchievementDto> = emptyList())
+
+@Serializable
+data class SteamGameAchievementDto(
+    @SerialName("internal_name") val internalName: String,
+    @SerialName("localized_desc") val localizedDescription: String? = null,
+)
