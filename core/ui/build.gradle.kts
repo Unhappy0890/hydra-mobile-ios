@@ -9,8 +9,8 @@ android {
 
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
-        val production = providers.gradleProperty("hydra.env").orNull == "production"
-        val apiUrl = if (production) "https://hydra-api-us-east-1.losbroxas.org/" else "https://api-staging.hydralauncher.gg/"
+        val staging = providers.gradleProperty("hydra.env").orNull == "staging"
+        val apiUrl = if (staging) "https://api-staging.hydralauncher.gg/" else "https://hydra-api-us-east-1.losbroxas.org/"
         buildConfigField("String", "HYDRA_API_URL", "\"$apiUrl\"")
     }
 
