@@ -36,7 +36,7 @@ Requirements: JDK 17+ (Android Studio's bundled JBR works), Android SDK with pla
 
 Locally, `./gradlew :app:assembleRelease` signs with the debug key unless `SIGNING_STORE_FILE`, `SIGNING_STORE_PASSWORD` and `SIGNING_KEY_ALIAS` point at the release keystore.
 
-Builds use the staging API (`api-staging.hydralauncher.gg`) and sign-in page (`auth-staging.hydralauncher.gg`), because direct messages only exist on staging for now. Add `-Phydra.env=production` to build against production (`hydra-api-us-east-1.losbroxas.org`, `auth.hydralauncher.gg`). Accounts and sessions don't carry over between the two.
+Builds use the production API (`hydra-api-us-east-1.losbroxas.org`) and sign-in page (`auth.hydralauncher.gg`). Add `-Phydra.env=staging` to build against staging (`api-staging.hydralauncher.gg`, `auth-staging.hydralauncher.gg`). Accounts and sessions don't carry over between the two.
 
 ## QA builds
 

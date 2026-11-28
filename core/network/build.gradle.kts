@@ -12,11 +12,9 @@ android {
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
         // Hydra API and hosted sign-in page (desktop MAIN_VITE_API_URL / MAIN_VITE_AUTH_URL).
-        // Staging by default: direct messages only exist there for now. Build with
-        // `-Phydra.env=production` for the production API and sign-in.
-        val production = providers.gradleProperty("hydra.env").orNull == "production"
-        val apiUrl = if (production) "https://hydra-api-us-east-1.losbroxas.org/" else "https://api-staging.hydralauncher.gg/"
-        val authUrl = if (production) "https://auth.hydralauncher.gg" else "https://auth-staging.hydralauncher.gg"
+        val staging = providers.gradleProperty("hydra.env").orNull == "staging"
+        val apiUrl = if (staging) "https://api-staging.hydralauncher.gg/" else "https://hydra-api-us-east-1.losbroxas.org/"
+        val authUrl = if (staging) "https://auth-staging.hydralauncher.gg" else "https://auth.hydralauncher.gg"
         buildConfigField("String", "HYDRA_API_URL", "\"$apiUrl\"")
         buildConfigField("String", "STEAM_STORE_URL", "\"https://store.steampowered.com/\"")
         buildConfigField("String", "STEAM_WEB_API_URL", "\"https://api.steampowered.com/\"")
