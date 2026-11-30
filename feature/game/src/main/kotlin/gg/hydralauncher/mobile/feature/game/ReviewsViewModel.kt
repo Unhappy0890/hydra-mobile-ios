@@ -187,6 +187,7 @@ class ReviewsViewModel @Inject constructor(
         refreshingState.value = true
         detailsAttempts.refreshQuietly()
         slug?.let(::loadPortSummary)
+        if (reviewed.value != null) viewModelScope.launch { catalogueRepository.hasReviewed(gameId, slug)?.let { reviewed.value = it } }
         feed.update { it.copy(nextSkip = 0) }
         loadNextPage()
         pageJob?.invokeOnCompletion { refreshingState.value = false }
