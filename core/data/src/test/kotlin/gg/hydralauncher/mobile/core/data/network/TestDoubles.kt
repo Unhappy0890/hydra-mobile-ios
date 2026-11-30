@@ -69,6 +69,7 @@ internal class FixedFriends(
     override val friends: StateFlow<List<Friend>> = MutableStateFlow(friends)
     override val requests: StateFlow<List<FriendRequest>> = MutableStateFlow(requests)
     override suspend fun refreshRequests() = Unit
+    override suspend fun refresh() = Unit
     override suspend fun acceptRequest(requestId: String) = false
     override suspend fun refuseRequest(requestId: String) = false
     override suspend fun cancelRequest(requestId: String) = true

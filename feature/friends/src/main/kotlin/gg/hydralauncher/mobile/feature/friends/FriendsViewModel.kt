@@ -121,11 +121,25 @@ class FriendsViewModel @Inject constructor(
     private var lookupJob: Job? = null
     private val actionRunning = MutableStateFlow(false)
 
+    private val refreshingState = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = refreshingState.asStateFlow()
+
     private val eventChannel = Channel<FriendsEvent>(Channel.BUFFERED)
     val events: Flow<FriendsEvent> = eventChannel.receiveAsFlow()
 
     fun onQueryChange(value: String) {
         query = value
+    }
+
+    fun pullToRefresh() {
+        if (!refreshingState.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            try {
+                friendsRepository.refresh()
+            } finally {
+                refreshingState.value = false
+            }
+        }
     }
 
     // Each action returns false, without trying, while offline.
