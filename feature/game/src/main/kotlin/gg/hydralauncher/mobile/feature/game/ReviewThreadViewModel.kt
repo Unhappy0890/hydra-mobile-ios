@@ -9,6 +9,7 @@ import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.util.LoadState
 import gg.hydralauncher.mobile.core.data.util.asLoadState
+import gg.hydralauncher.mobile.core.model.ReplyPage
 import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.ReviewReply
 import gg.hydralauncher.mobile.core.model.ReviewReportReason
@@ -146,6 +147,7 @@ class ReviewThreadViewModel @Inject constructor(
 
     private fun loadNextPage(): Job? {
         val skip = feed.value.nextSkip ?: return null
+        val shown = feed.value.replies.mapTo(HashSet()) { it.id }
         feed.update { it.copy(status = FeedStatus.Loading) }
         return viewModelScope.launch {
             val page = try {
@@ -160,7 +162,7 @@ class ReviewThreadViewModel @Inject constructor(
                 it.copy(
                     replies = when {
                         skip != 0 -> merge(it.replies, page.replies)
-                        refreshingState.value -> merge(page.replies, it.replies.newerThan(page.replies.lastOrNull()))
+                        refreshingState.value -> merge(page.replies, it.replies.keptOnRefresh(page, shown))
                         else -> merge(page.replies, it.replies)
                     },
                     totalCount = page.totalCount,
@@ -266,8 +268,12 @@ class ReviewThreadViewModel @Inject constructor(
     private fun merge(existing: List<ReviewReply>, incoming: List<ReviewReply>): List<ReviewReply> =
         (existing + incoming).distinctBy { it.id }.sortedBy { it.createdAt }
 
-    private fun List<ReviewReply>.newerThan(reply: ReviewReply?): List<ReviewReply> =
-        if (reply == null) emptyList() else filter { it.createdAt > reply.createdAt }
+    private fun List<ReviewReply>.keptOnRefresh(page: ReplyPage, shown: Set<String>): List<ReviewReply> {
+        val last = page.replies.lastOrNull()
+        return filter { reply ->
+            reply.id !in shown || page.nextSkip != null && last != null && reply.createdAt > last.createdAt
+        }
+    }
 
     companion object {
         /** Desktop's REVIEW_MIN_PLAYTIME_IN_MS, one hour. */
