@@ -598,16 +598,15 @@ private fun VotePill(vote: Vote, count: Int, selected: Boolean, onClick: () -> U
             contentColor = if (selected) HydraColors.Muted else HydraColors.Body,
         ),
     ) {
-        Icon(vote.icon, contentDescription = null, modifier = Modifier.size(16.dp))
+        Icon(vote.icon(filled = selected), contentDescription = null, modifier = Modifier.size(16.dp))
         Text(count.toString(), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 6.dp))
     }
 }
 
-private val Vote.icon: ImageVector
-    get() = when (this) {
-        Vote.Up -> HydraIcons.ThumbsUp
-        Vote.Down -> HydraIcons.ThumbsDown
-    }
+private fun Vote.icon(filled: Boolean): ImageVector = when (this) {
+    Vote.Up -> if (filled) HydraIcons.ThumbsUpFilled else HydraIcons.ThumbsUp
+    Vote.Down -> if (filled) HydraIcons.ThumbsDownFilled else HydraIcons.ThumbsDown
+}
 
 @Composable
 private fun voteLabel(vote: Vote, count: Int): String = when (vote) {
