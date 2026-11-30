@@ -158,7 +158,7 @@ class ReviewThreadViewModel @Inject constructor(
             }
             feed.update {
                 it.copy(
-                    replies = if (skip == 0) merge(page.replies, it.replies) else merge(it.replies, page.replies),
+                    replies = if (skip == 0) merge(page.replies, it.replies.newerThan(page.replies.lastOrNull())) else merge(it.replies, page.replies),
                     totalCount = page.totalCount,
                     nextSkip = page.nextSkip,
                     status = FeedStatus.Idle,
@@ -261,6 +261,9 @@ class ReviewThreadViewModel @Inject constructor(
     /** Oldest first, one copy per reply (desktop's mergeReplies); the first copy of a reply wins. */
     private fun merge(existing: List<ReviewReply>, incoming: List<ReviewReply>): List<ReviewReply> =
         (existing + incoming).distinctBy { it.id }.sortedBy { it.createdAt }
+
+    private fun List<ReviewReply>.newerThan(reply: ReviewReply?): List<ReviewReply> =
+        if (reply == null) emptyList() else filter { it.createdAt > reply.createdAt }
 
     companion object {
         /** Desktop's REVIEW_MIN_PLAYTIME_IN_MS, one hour. */
