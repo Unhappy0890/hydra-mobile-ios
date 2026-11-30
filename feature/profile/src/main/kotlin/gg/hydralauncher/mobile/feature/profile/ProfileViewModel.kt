@@ -305,7 +305,7 @@ class ProfileViewModel @Inject constructor(
         refreshQuietly()
         if ((uiState.value as? ProfileUiState.Success)?.profile?.isPrivate == false) {
             loadLibrary(reset = true)
-            loadScreenshots(reset = true)
+            if (screenshotsRepository.features.value.enabled) loadScreenshots(reset = true)
         }
     }
 
