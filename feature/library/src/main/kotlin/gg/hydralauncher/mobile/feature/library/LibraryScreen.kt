@@ -36,9 +36,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabIndicatorScope
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,6 +79,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraPullToRefreshBox
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
@@ -496,7 +494,6 @@ internal fun LibraryContent(
                     true
                 },
             )
-            val refreshState = rememberPullToRefreshState()
             val gridState = rememberLazyGridState()
             ScrollToTopOnTabReselect(gridState)
             Column(Modifier.fillMaxSize()) {
@@ -505,20 +502,10 @@ internal fun LibraryContent(
                     onSelect = onCategorySelect,
                     scrollable = width >= WideLayoutMinWidth,
                 )
-                PullToRefreshBox(
+                HydraPullToRefreshBox(
                     isRefreshing = uiState.isSyncing,
                     onRefresh = onRefresh,
                     modifier = Modifier.fillMaxSize(),
-                    state = refreshState,
-                    indicator = {
-                        PullToRefreshDefaults.Indicator(
-                            state = refreshState,
-                            isRefreshing = uiState.isSyncing,
-                            modifier = Modifier.align(Alignment.TopCenter),
-                            containerColor = HydraColors.SurfaceHighest,
-                            color = HydraColors.Muted,
-                        )
-                    },
                 ) {
                     LazyVerticalGrid(
                         state = gridState,
