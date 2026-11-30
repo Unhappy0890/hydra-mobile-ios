@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 
 /**
@@ -50,6 +52,10 @@ fun Avatar(
     val shape = RoundedCornerShape(cornerRadius)
     val tile = if (dimmed) background.desaturated() else background
     var failed by remember(imageUrl) { mutableStateOf(false) }
+    val context = LocalPlatformContext.current
+    val model = remember(imageUrl) {
+        imageUrl?.let { ImageRequest.Builder(context).data(it).placeholderMemoryCacheKey(it).build() }
+    }
     Box(
         modifier = modifier
             .size(size)
@@ -61,7 +67,7 @@ fun Avatar(
     ) {
         if (imageUrl != null && !failed) {
             AsyncImage(
-                model = imageUrl,
+                model = model,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),

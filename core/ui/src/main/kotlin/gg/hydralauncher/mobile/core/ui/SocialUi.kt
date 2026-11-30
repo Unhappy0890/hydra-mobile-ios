@@ -165,14 +165,14 @@ fun ReviewCard(
             horizontalArrangement = Arrangement.spacedBy(if (onVote != null) 8.dp else 16.dp),
         ) {
             ReviewCount(
-                HydraIcons.ThumbsUp,
+                if (review.myVote == Vote.Up) HydraIcons.ThumbsUpFilled else HydraIcons.ThumbsUp,
                 review.upvotes.toString(),
                 pluralStringResource(R.plurals.core_ui_upvotes, review.upvotes, review.upvotes),
                 highlighted = review.myVote == Vote.Up,
                 onClick = onVote?.let { vote -> { vote(Vote.Up) } },
             )
             ReviewCount(
-                HydraIcons.ThumbsDown,
+                if (review.myVote == Vote.Down) HydraIcons.ThumbsDownFilled else HydraIcons.ThumbsDown,
                 review.downvotes.toString(),
                 pluralStringResource(R.plurals.core_ui_downvotes, review.downvotes, review.downvotes),
                 highlighted = review.myVote == Vote.Down,
