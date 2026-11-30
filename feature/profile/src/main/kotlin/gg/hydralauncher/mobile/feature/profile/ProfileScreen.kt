@@ -105,6 +105,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraPullToRefreshBox
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraVerticalDivider
@@ -204,6 +205,7 @@ internal class ProfileActions(
     val onUndoFriendship: () -> Unit,
     val onBlock: () -> Unit,
     val onRetry: () -> Unit,
+    val onRefresh: () -> Unit,
     val onLibrarySort: (ProfileLibrarySort) -> Unit,
     val onLibraryPlatform: (ProfileLibraryPlatform) -> Unit,
     val onLoadMoreLibrary: () -> Unit,
@@ -254,6 +256,7 @@ internal fun ProfileScreen(
     val screenshotFeatures by viewModel.screenshotFeatures.collectAsStateWithLifecycle()
     val friends by viewModel.friends.collectAsStateWithLifecycle()
     val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val profileSaving by viewModel.profileSaving.collectAsStateWithLifecycle()
     var editingProfile by rememberSaveable { mutableStateOf(false) }
     val snackbar = LocalSnackbarHostState.current
@@ -322,6 +325,7 @@ internal fun ProfileScreen(
             onUndoFriendship = viewModel::undoFriendship,
             onBlock = viewModel::blockUser,
             onRetry = viewModel::retry,
+            onRefresh = viewModel::pullToRefresh,
             onLibrarySort = viewModel::setLibrarySort,
             onLibraryPlatform = viewModel::setLibraryPlatform,
             onLoadMoreLibrary = viewModel::loadMoreLibrary,
@@ -380,6 +384,7 @@ internal fun ProfileScreen(
         favoriteIds = favoriteIds,
         preview = viewModel.preview,
         actions = actions,
+        isRefreshing = refreshing,
         initialSouvenirId = viewModel.initialSouvenirId,
     )
 }
@@ -395,6 +400,7 @@ internal fun ProfileContent(
     favoriteIds: Set<String>,
     preview: UserSummary?,
     actions: ProfileActions,
+    isRefreshing: Boolean,
     initialSouvenirId: String? = null,
 ) {
     val signedIn = LocalAccountAccess.current.signedIn
@@ -477,22 +483,29 @@ internal fun ProfileContent(
                         message = stringResource(R.string.profile_sign_in_message),
                     )
                 }
-            is ProfileUiState.Success -> ProfileBody(
-                profile = uiState.profile,
-                library = library,
-                souvenirs = souvenirs,
-                screenshots = screenshots,
-                screenshotFeatures = screenshotFeatures,
-                favoriteIds = favoriteIds,
-                listState = listState,
-                tab = ProfileTab.entries[tabIndex],
-                onSelectTab = selectTab,
-                actions = actions,
-                onOpenMenu = { showMenu = true },
-                onShowFriends = actions.onLoadFriends,
-                friends = friends,
-                initialSouvenirId = initialSouvenirId,
-            )
+            is ProfileUiState.Success -> HydraPullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = actions.onRefresh,
+                modifier = Modifier.fillMaxSize(),
+                indicatorModifier = Modifier.padding(top = with(LocalDensity.current) { topBarHeightPx.toDp() }),
+            ) {
+                ProfileBody(
+                    profile = uiState.profile,
+                    library = library,
+                    souvenirs = souvenirs,
+                    screenshots = screenshots,
+                    screenshotFeatures = screenshotFeatures,
+                    favoriteIds = favoriteIds,
+                    listState = listState,
+                    tab = ProfileTab.entries[tabIndex],
+                    onSelectTab = selectTab,
+                    actions = actions,
+                    onOpenMenu = { showMenu = true },
+                    onShowFriends = actions.onLoadFriends,
+                    friends = friends,
+                    initialSouvenirId = initialSouvenirId,
+                )
+            }
         }
 
         // Scrim buttons float over the hero; as it scrolls away the bar fills in and the name rises

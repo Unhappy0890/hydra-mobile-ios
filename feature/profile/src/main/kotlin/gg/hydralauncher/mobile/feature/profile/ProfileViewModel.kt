@@ -52,12 +52,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -204,8 +206,19 @@ class ProfileViewModel @Inject constructor(
     /** Bumped by [retry] to re-collect the profile after a failure. */
     private val attempts = LoadAttempts()
 
+    private val refreshingState = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = refreshingState.asStateFlow()
+
     /** Votes and replies made in a review's thread show on the profile's cards too. */
-    val uiState: StateFlow<ProfileUiState> = attempts.load { profileRepository.profile(userId) }
+    val uiState: StateFlow<ProfileUiState> = attempts
+        .load {
+            profileRepository.profile(userId)
+                .onEach { refreshingState.value = false }
+                .catch { cause ->
+                    refreshingState.value = false
+                    throw cause
+                }
+        }
         .combine(combine(catalogueRepository.reviewUpdates, catalogueRepository.deletedReviews, ::Pair)) { state, (updates, removed) ->
             when (state) {
                 LoadState.Loading -> ProfileUiState.Loading
@@ -285,6 +298,16 @@ class ProfileViewModel @Inject constructor(
     fun retry() = attempts.retry()
 
     private fun refreshQuietly() = attempts.refreshQuietly()
+
+    fun pullToRefresh() {
+        if (refreshingState.value) return
+        refreshingState.value = true
+        refreshQuietly()
+        if ((uiState.value as? ProfileUiState.Success)?.profile?.isPrivate == false) {
+            loadLibrary(reset = true)
+            loadScreenshots(reset = true)
+        }
+    }
 
     init {
         viewModelScope.launch {
