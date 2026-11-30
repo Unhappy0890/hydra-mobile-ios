@@ -82,6 +82,16 @@ class CloudSavesViewModel @Inject constructor(
 
     private var refreshJob: Job? = null
 
+    private val refreshingState = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = refreshingState.asStateFlow()
+
+    fun pullToRefresh() {
+        if (refreshingState.value || refreshJob?.isActive == true) return
+        refreshingState.value = true
+        refresh(quietly = true)
+        refreshJob?.invokeOnCompletion { refreshingState.value = false }
+    }
+
     fun refresh(quietly: Boolean = false) {
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
@@ -157,6 +167,16 @@ class GameCloudViewModel @Inject constructor(
     }
 
     private var refreshJob: Job? = null
+
+    private val refreshingState = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = refreshingState.asStateFlow()
+
+    fun pullToRefresh() {
+        if (refreshingState.value || refreshJob?.isActive == true) return
+        refreshingState.value = true
+        refresh()
+        refreshJob?.invokeOnCompletion { refreshingState.value = false }
+    }
 
     fun refresh() {
         refreshJob?.cancel()
