@@ -304,8 +304,8 @@ class ProfileViewModel @Inject constructor(
         refreshingState.value = true
         refreshQuietly()
         if ((uiState.value as? ProfileUiState.Success)?.profile?.isPrivate == false) {
-            loadLibrary(reset = true)
-            if (screenshotsRepository.features.value.enabled) loadScreenshots(reset = true)
+            loadLibrary(reset = true, keepShown = true)
+            if (screenshotsRepository.features.value.enabled) loadScreenshots(reset = true, keepShown = true)
         }
     }
 
@@ -349,18 +349,18 @@ class ProfileViewModel @Inject constructor(
 
     fun retryScreenshots() = loadScreenshots(reset = !_screenshots.value.loaded)
 
-    private fun loadScreenshots(reset: Boolean) {
+    private fun loadScreenshots(reset: Boolean, keepShown: Boolean = false) {
         val owner = screenshotOwner.value ?: return
         val state = _screenshots.value
         screenshotJob?.cancel()
         _screenshots.update {
-            if (reset) it.copy(screenshots = emptyList(), nextCursor = null, loading = true, failed = false, loaded = false) else it.copy(loading = true, failed = false)
+            if (reset && !keepShown) it.copy(screenshots = emptyList(), nextCursor = null, loading = true, failed = false, loaded = false) else it.copy(loading = true, failed = false)
         }
         screenshotJob = viewModelScope.launch {
             val page = load { screenshotsRepository.userScreenshots(owner, state.sort, state.game, if (reset) null else state.nextCursor) }
             _screenshots.update {
                 when {
-                    page == null -> it.copy(loading = false, failed = true)
+                    page == null -> it.copy(loading = false, failed = !keepShown || it.screenshots.isEmpty())
                     reset -> it.copy(
                         screenshots = page.screenshots,
                         total = if (state.game == null) page.total ?: it.total else it.total,
@@ -432,7 +432,7 @@ class ProfileViewModel @Inject constructor(
 
     fun loadMoreLibrary() = loadLibrary(reset = false)
 
-    private fun loadLibrary(reset: Boolean) {
+    private fun loadLibrary(reset: Boolean, keepShown: Boolean = false) {
         val owner = ownerId ?: return
         val current = _library.value
         if (!reset && (current.loading || current.endReached)) return
@@ -440,13 +440,13 @@ class ProfileViewModel @Inject constructor(
         libraryJob?.cancel()
         // A new filter keeps the pinned row until its first page answers, so it doesn't flicker.
         _library.update {
-            if (reset) it.copy(games = emptyList(), total = null, loading = true, failed = false, nextSkip = 0) else it.copy(loading = true, failed = false)
+            if (reset && !keepShown) it.copy(games = emptyList(), total = null, loading = true, failed = false, nextSkip = 0) else it.copy(loading = true, failed = false)
         }
         libraryJob = viewModelScope.launch {
             val page = load { profileRepository.libraryPage(owner, current.sort, current.platform, skip) }
             _library.update { state ->
                 if (page == null) {
-                    state.copy(loading = false, failed = true)
+                    state.copy(loading = false, failed = !keepShown || state.games.isEmpty())
                 } else {
                     state.copy(
                         pinned = if (skip == 0) page.pinned else state.pinned,
