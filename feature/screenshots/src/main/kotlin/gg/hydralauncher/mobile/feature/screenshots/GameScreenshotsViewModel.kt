@@ -203,7 +203,7 @@ class GameScreenshotsViewModel @Inject constructor(
         if (reset) ScreenshotFeed(loading = true) else copy(loading = true, failed = false)
 
     private fun ScreenshotFeed.merge(page: ScreenshotPage?, reset: Boolean): ScreenshotFeed = when {
-        page == null -> copy(loading = false, failed = true)
+        page == null -> copy(loading = false, failed = true, loaded = loaded && !reset)
         reset -> ScreenshotFeed(page.screenshots, page.nextCursor, loading = false, loaded = true)
         else -> copy(
             screenshots = (screenshots + page.screenshots).distinctBy { it.id },
