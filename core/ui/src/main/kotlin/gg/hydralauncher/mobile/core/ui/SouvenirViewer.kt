@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import gg.hydralauncher.mobile.core.designsystem.component.DrawDialogUnderDisplayCutout
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
@@ -108,6 +109,7 @@ fun SouvenirViewer(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        DrawDialogUnderDisplayCutout()
         val pagerState = rememberPagerState(initialPage = initialIndex.coerceIn(0, (souvenirs.size - 1).coerceAtLeast(0))) { souvenirs.size }
         var chromeVisible by rememberSaveable { mutableStateOf(true) }
         val zoom = remember { ZoomState() }

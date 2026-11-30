@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
+import gg.hydralauncher.mobile.core.designsystem.component.DrawDialogUnderDisplayCutout
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
@@ -252,6 +253,7 @@ private fun FullscreenMedia(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        DrawDialogUnderDisplayCutout()
         val pagerState = rememberPagerState(initialPage = initialPage) { media.size }
         Box(
             Modifier

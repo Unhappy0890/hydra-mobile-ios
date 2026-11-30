@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import gg.hydralauncher.mobile.core.designsystem.component.DrawDialogUnderDisplayCutout
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
@@ -55,6 +56,7 @@ internal fun AccountUpdateSheet(
     val uriHandler = LocalUriHandler.current
     var webView by remember { mutableStateOf<WebView?>(null) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        DrawDialogUnderDisplayCutout()
         BackHandler {
             val view = webView
             if (view != null && view.canGoBack()) view.goBack() else onClose()

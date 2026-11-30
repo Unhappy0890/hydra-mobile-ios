@@ -54,6 +54,7 @@ fun FullscreenImageViewer(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        DrawDialogUnderDisplayCutout()
         val scope = rememberCoroutineScope()
         var scale by remember { mutableFloatStateOf(1f) }
         var offset by remember { mutableStateOf(Offset.Zero) }

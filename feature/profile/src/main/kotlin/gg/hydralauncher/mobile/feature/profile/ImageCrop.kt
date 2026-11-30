@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import gg.hydralauncher.mobile.core.designsystem.component.DrawDialogUnderDisplayCutout
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -144,6 +145,7 @@ internal fun ImageCropDialog(
     var applying by remember { mutableStateOf(false) }
     var cropArea by remember { mutableStateOf<Rect?>(null) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        DrawDialogUnderDisplayCutout()
         Column(
             Modifier
                 .fillMaxSize()
