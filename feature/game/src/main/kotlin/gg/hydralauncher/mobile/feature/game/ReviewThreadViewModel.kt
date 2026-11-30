@@ -158,7 +158,11 @@ class ReviewThreadViewModel @Inject constructor(
             }
             feed.update {
                 it.copy(
-                    replies = if (skip == 0) merge(page.replies, it.replies.newerThan(page.replies.lastOrNull())) else merge(it.replies, page.replies),
+                    replies = when {
+                        skip != 0 -> merge(it.replies, page.replies)
+                        refreshingState.value -> merge(page.replies, it.replies.newerThan(page.replies.lastOrNull()))
+                        else -> merge(page.replies, it.replies)
+                    },
                     totalCount = page.totalCount,
                     nextSkip = page.nextSkip,
                     status = FeedStatus.Idle,
