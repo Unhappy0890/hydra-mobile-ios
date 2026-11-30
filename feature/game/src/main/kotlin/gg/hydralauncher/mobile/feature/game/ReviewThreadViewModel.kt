@@ -159,14 +159,16 @@ class ReviewThreadViewModel @Inject constructor(
                 return@launch
             }
             feed.update {
+                val pulled = skip == 0 && refreshingState.value
+                val replies = when {
+                    skip != 0 -> merge(it.replies, page.replies)
+                    pulled -> merge(page.replies, it.replies.keptOnRefresh(page, shown))
+                    else -> merge(page.replies, it.replies)
+                }
                 it.copy(
-                    replies = when {
-                        skip != 0 -> merge(it.replies, page.replies)
-                        refreshingState.value -> merge(page.replies, it.replies.keptOnRefresh(page, shown))
-                        else -> merge(page.replies, it.replies)
-                    },
+                    replies = replies,
                     totalCount = page.totalCount,
-                    nextSkip = page.nextSkip,
+                    nextSkip = if (pulled) page.nextSkip?.let { next -> maxOf(next, replies.size).takeIf { offset -> offset < page.totalCount } } else page.nextSkip,
                     status = FeedStatus.Idle,
                 )
             }

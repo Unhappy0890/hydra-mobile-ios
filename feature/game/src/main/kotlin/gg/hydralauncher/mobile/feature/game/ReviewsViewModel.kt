@@ -190,7 +190,10 @@ class ReviewsViewModel @Inject constructor(
         if (reviewed.value != null) viewModelScope.launch { catalogueRepository.hasReviewed(gameId, slug)?.let { reviewed.value = it } }
         feed.update { it.copy(nextSkip = 0) }
         loadNextPage()
-        pageJob?.invokeOnCompletion { refreshingState.value = false }
+        pageJob?.invokeOnCompletion {
+            refreshingState.value = false
+            if (feed.value.status == FeedStatus.Error) refreshFailureChannel.trySend(Unit)
+        }
     }
 
     fun retryPage() {
@@ -235,6 +238,9 @@ class ReviewsViewModel @Inject constructor(
 
     private val reviewResultChannel = Channel<Boolean>(Channel.BUFFERED)
     val reviewResults: Flow<Boolean> = reviewResultChannel.receiveAsFlow()
+
+    private val refreshFailureChannel = Channel<Unit>(Channel.CONFLATED)
+    val refreshFailures: Flow<Unit> = refreshFailureChannel.receiveAsFlow()
 
     fun submitReview() {
         viewModelScope.launch {

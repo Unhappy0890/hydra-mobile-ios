@@ -82,10 +82,14 @@ internal fun ReviewsScreen(
     val scope = rememberCoroutineScope()
     val submittedMessage = stringResource(R.string.game_review_submitted)
     val submitFailedMessage = stringResource(R.string.game_review_submit_failed)
+    val refreshFailedMessage = stringResource(R.string.game_reviews_failed)
     LaunchedEffect(viewModel) {
         viewModel.reviewResults.collect { posted ->
             snackbar.showSnackbar(if (posted) submittedMessage else submitFailedMessage, duration = SnackbarDuration.Short)
         }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.refreshFailures.collect { snackbar.showSnackbar(refreshFailedMessage, duration = SnackbarDuration.Short) }
     }
     val account = LocalAccountAccess.current
     val promptSignIn = rememberSignInSnackbar()
