@@ -391,7 +391,6 @@ internal fun LibraryScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LibraryContent(
     uiState: LibraryUiState,
