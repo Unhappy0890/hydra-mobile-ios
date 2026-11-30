@@ -68,6 +68,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraPullToRefreshBox
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
@@ -98,6 +99,7 @@ internal fun ReviewThreadScreen(
     viewModel: ReviewThreadViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbarHostState.current
     val appScope = LocalAppCoroutineScope.current
     val resources = LocalResources.current
@@ -152,6 +154,8 @@ internal fun ReviewThreadScreen(
         replyFocus = replyFocus,
         onBack = onBack,
         onRetry = viewModel::retry,
+        isRefreshing = refreshing,
+        onRefresh = viewModel::pullToRefresh,
         onLoadMore = viewModel::loadMore,
         onProfileClick = onProfileClick,
         onVoteReview = { vote -> if (account.signedIn) viewModel.voteReview(vote) else promptSignIn(signInToVote) },
@@ -180,6 +184,8 @@ internal fun ReviewThreadContent(
     replyFocus: FocusRequester,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onProfileClick: (UserSummary) -> Unit,
     onVoteReview: (Vote) -> Unit,
@@ -237,54 +243,60 @@ internal fun ReviewThreadContent(
                     val seen = mutableSetOf(uiState.review.author.id)
                     feed.replies.filter { seen.add(it.author.id) }.mapTo(HashSet()) { it.id }
                 }
-                LazyColumn(
+                HydraPullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = onRefresh,
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
                 ) {
-                    item(key = "review") {
-                        ThreadReview(
-                            review = uiState.review,
-                            onProfileClick = { onProfileClick(uiState.review.author) },
-                            onVote = onVoteReview,
-                            onReply = if (signedIn && uiState.canReply) onReply else null,
-                            onDelete = if (uiState.review.isOwn) onDeleteReview else null,
-                            onReport = if (signedIn && !uiState.review.isOwn) onReportReview else null,
-                        )
-                    }
-                    item(key = "replies-header") {
-                        Column {
-                            HydraDivider(Modifier.padding(top = 20.dp, bottom = 8.dp))
-                            RepliesHeader(count = maxOf(feed.totalCount, uiState.review.replyCount, feed.replies.size))
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+                    ) {
+                        item(key = "review") {
+                            ThreadReview(
+                                review = uiState.review,
+                                onProfileClick = { onProfileClick(uiState.review.author) },
+                                onVote = onVoteReview,
+                                onReply = if (signedIn && uiState.canReply) onReply else null,
+                                onDelete = if (uiState.review.isOwn) onDeleteReview else null,
+                                onReport = if (signedIn && !uiState.review.isOwn) onReportReview else null,
+                            )
                         }
-                    }
-                    items(feed.replies, key = { it.id }) { reply ->
-                        ReplyItem(
-                            reply = reply,
-                            sharedAvatar = reply.id in sharedAvatarReplies,
-                            onProfileClick = { onProfileClick(reply.author) },
-                            onVote = { vote -> onVoteReply(reply, vote) },
-                            onDelete = if (reply.isOwn) ({ onDeleteReply(reply) }) else null,
-                            onReport = if (signedIn && !reply.isOwn) ({ onReportReply(reply) }) else null,
-                        )
-                    }
-                    item(key = "replies-footer") {
-                        when {
-                            feed.status == FeedStatus.Loading -> PageSpinner()
-                            feed.status == FeedStatus.Error -> RepliesError(onLoadMore)
-                            feed.nextSkip != null -> HydraButton(
-                                text = stringResource(R.string.thread_load_more),
-                                onClick = onLoadMore,
-                                style = HydraButtonStyle.Outline,
-                                height = 40.dp,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 12.dp),
+                        item(key = "replies-header") {
+                            Column {
+                                HydraDivider(Modifier.padding(top = 20.dp, bottom = 8.dp))
+                                RepliesHeader(count = maxOf(feed.totalCount, uiState.review.replyCount, feed.replies.size))
+                            }
+                        }
+                        items(feed.replies, key = { it.id }) { reply ->
+                            ReplyItem(
+                                reply = reply,
+                                sharedAvatar = reply.id in sharedAvatarReplies,
+                                onProfileClick = { onProfileClick(reply.author) },
+                                onVote = { vote -> onVoteReply(reply, vote) },
+                                onDelete = if (reply.isOwn) ({ onDeleteReply(reply) }) else null,
+                                onReport = if (signedIn && !reply.isOwn) ({ onReportReply(reply) }) else null,
                             )
-                            feed.replies.isEmpty() -> EmptyState(
-                                icon = HydraIcons.Message,
-                                title = stringResource(R.string.thread_no_replies),
-                                message = stringResource(R.string.thread_no_replies_message, uiState.review.author.displayName),
-                            )
+                        }
+                        item(key = "replies-footer") {
+                            when {
+                                feed.status == FeedStatus.Loading -> PageSpinner()
+                                feed.status == FeedStatus.Error -> RepliesError(onLoadMore)
+                                feed.nextSkip != null -> HydraButton(
+                                    text = stringResource(R.string.thread_load_more),
+                                    onClick = onLoadMore,
+                                    style = HydraButtonStyle.Outline,
+                                    height = 40.dp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 12.dp),
+                                )
+                                feed.replies.isEmpty() -> EmptyState(
+                                    icon = HydraIcons.Message,
+                                    title = stringResource(R.string.thread_no_replies),
+                                    message = stringResource(R.string.thread_no_replies_message, uiState.review.author.displayName),
+                                )
+                            }
                         }
                     }
                 }

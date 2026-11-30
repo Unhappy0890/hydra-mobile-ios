@@ -18,11 +18,13 @@ import gg.hydralauncher.mobile.feature.game.navigation.ReviewThreadRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -90,6 +92,9 @@ class ReviewThreadViewModel @Inject constructor(
     private var votingReview = false
     private val votingReplies = mutableSetOf<String>()
 
+    private val refreshingState = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = refreshingState.asStateFlow()
+
     val events: Flow<ReviewThreadEvent> = eventChannel.receiveAsFlow()
 
     // Votes and reply counts change underneath; the repository keeps the latest copy.
@@ -132,10 +137,17 @@ class ReviewThreadViewModel @Inject constructor(
         loadNextPage()
     }
 
-    private fun loadNextPage() {
-        val skip = feed.value.nextSkip ?: return
+    fun pullToRefresh() {
+        if (refreshingState.value || feed.value.status == FeedStatus.Loading) return
+        refreshingState.value = true
+        feed.update { it.copy(nextSkip = 0) }
+        loadNextPage()?.invokeOnCompletion { refreshingState.value = false }
+    }
+
+    private fun loadNextPage(): Job? {
+        val skip = feed.value.nextSkip ?: return null
         feed.update { it.copy(status = FeedStatus.Loading) }
-        viewModelScope.launch {
+        return viewModelScope.launch {
             val page = try {
                 catalogueRepository.replyPage(gameId, reviewId, skip)
             } catch (cancellation: CancellationException) {
@@ -146,7 +158,7 @@ class ReviewThreadViewModel @Inject constructor(
             }
             feed.update {
                 it.copy(
-                    replies = merge(it.replies, page.replies),
+                    replies = if (skip == 0) merge(page.replies, it.replies) else merge(it.replies, page.replies),
                     totalCount = page.totalCount,
                     nextSkip = page.nextSkip,
                     status = FeedStatus.Idle,

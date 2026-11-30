@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -76,6 +77,9 @@ class ReviewsViewModel @Inject constructor(
     private val detailsAttempts = LoadAttempts()
     private val feed = MutableStateFlow(ReviewFeed(ReviewSort.MostVoted))
     private var pageJob: Job? = null
+
+    private val refreshingState = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = refreshingState.asStateFlow()
 
     private val details = detailsAttempts.load { catalogueRepository.gameDetails(gameId) }
 
@@ -178,6 +182,16 @@ class ReviewsViewModel @Inject constructor(
         loadNextPage()
     }
 
+    fun pullToRefresh() {
+        if (refreshingState.value || feed.value.status == FeedStatus.Loading) return
+        refreshingState.value = true
+        detailsAttempts.refreshQuietly()
+        slug?.let(::loadPortSummary)
+        feed.update { it.copy(nextSkip = 0) }
+        loadNextPage()
+        pageJob?.invokeOnCompletion { refreshingState.value = false }
+    }
+
     fun retryPage() {
         if (feed.value.status == FeedStatus.Error) loadNextPage()
     }
@@ -201,7 +215,7 @@ class ReviewsViewModel @Inject constructor(
                 val fresh = page.reviews.filterNot { review -> review.id in removed }
                 val stale = page.reviews.size - fresh.size
                 it.copy(
-                    reviews = (it.reviews + fresh).distinctBy { review -> review.id },
+                    reviews = if (skip == 0) fresh else (it.reviews + fresh).distinctBy { review -> review.id },
                     totalCount = (page.totalCount - stale).coerceAtLeast(0),
                     nextSkip = page.nextSkip?.let { next -> ((it.nextSkip ?: skip) + next - skip - stale).coerceAtLeast(0) },
                     status = FeedStatus.Idle,
