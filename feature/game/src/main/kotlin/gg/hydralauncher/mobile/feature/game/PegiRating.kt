@@ -52,10 +52,14 @@ private const val PEGI_LABELS_URL = "https://pegi.info/what-do-the-labels-mean"
 
 /** The label colors: green for 3 and 7, amber for 12 and 16, red for 18. */
 private fun pegiTone(age: Int): Color = when {
-    age >= 18 -> HydraColors.ErrorText
-    age >= 12 -> HydraColors.Warning
-    else -> HydraColors.SuccessText
+    age >= 18 -> PegiRed
+    age >= 12 -> PegiAmber
+    else -> PegiGreen
 }
+
+private val PegiGreen = Color(0xFF57A639)
+private val PegiAmber = Color(0xFFF39200)
+private val PegiRed = Color(0xFFE2001A)
 
 /** "PEGI 16" chip, the height of a [HydraTag][gg.hydralauncher.mobile.core.designsystem.component.HydraTag]; tapping opens [PegiSheet]. */
 @Composable
@@ -93,7 +97,7 @@ internal fun PegiChip(rating: PegiRating, modifier: Modifier = Modifier, onClick
             Text(
                 rating.age.toString(),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = HydraColors.SurfaceLowest,
+                color = Color.White,
             )
         }
     }
@@ -206,12 +210,12 @@ private fun PegiBadge(age: Int) {
         Text(
             age.toString(),
             style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.em),
-            color = HydraColors.SurfaceLowest,
+            color = Color.White,
         )
         Text(
             stringResource(R.string.game_pegi),
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.08.em),
-            color = HydraColors.SurfaceLowest,
+            color = Color.White,
         )
     }
 }

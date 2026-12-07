@@ -39,22 +39,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import gg.hydralauncher.mobile.core.designsystem.component.CountBadge
 import gg.hydralauncher.mobile.core.designsystem.component.HydraBottomSheet
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
+import gg.hydralauncher.mobile.core.designsystem.component.SectionHeader
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.GameDetails
 import gg.hydralauncher.mobile.core.model.ReviewSummary
+import gg.hydralauncher.mobile.core.ui.formatCompact
 import gg.hydralauncher.mobile.core.ui.formatRating
 
 private val Track = Color(0x14FFFFFF)
@@ -67,34 +67,21 @@ internal fun ReviewsHeader(
     modifier: Modifier = Modifier,
     locked: Boolean = false,
 ) {
-    Column(modifier.padding(horizontal = 16.dp)) {
-        Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.game_reviews),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
-            )
+    Column(modifier) {
+        SectionHeader(stringResource(R.string.game_reviews), count = summary.count.takeIf { it > 0 }?.let { formatCompact(it.toLong()) })
+        Column(Modifier.padding(horizontal = 16.dp)) {
             if (summary.count > 0) {
-                CountBadge(
-                    count = summary.count,
-                    container = Color(0x1FF0F1F7),
-                    content = HydraColors.Body,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
+                SummaryCard(summary)
+                Box(Modifier.height(12.dp))
             }
-        }
 
-        if (summary.count > 0) {
-            SummaryCard(summary)
-            Box(Modifier.height(12.dp))
-        }
-
-        if (locked) {
-            ReviewLockedNotice()
-            Box(Modifier.height(8.dp))
-        } else if (onRate != null) {
-            RatePrompt(onRate)
-            Box(Modifier.height(8.dp))
+            if (locked) {
+                ReviewLockedNotice()
+                Box(Modifier.height(8.dp))
+            } else if (onRate != null) {
+                RatePrompt(onRate)
+                Box(Modifier.height(8.dp))
+            }
         }
     }
 }

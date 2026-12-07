@@ -104,8 +104,6 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.MinCoverWidth
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.SectionHeader
-import gg.hydralauncher.mobile.core.designsystem.component.StatItem
-import gg.hydralauncher.mobile.core.designsystem.component.StatsCard
 import gg.hydralauncher.mobile.core.designsystem.component.StatusBadge
 import gg.hydralauncher.mobile.core.designsystem.component.WideLayoutMinWidth
 import gg.hydralauncher.mobile.core.designsystem.component.heroScrollFade
@@ -118,6 +116,7 @@ import gg.hydralauncher.mobile.core.model.Achievement
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.GameDetails
 import gg.hydralauncher.mobile.core.model.GameRegion
+import gg.hydralauncher.mobile.core.model.GameStats
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.LibraryGame
@@ -179,6 +178,7 @@ private val LibraryCheckEasing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
 private val SimilarCoverWidth = 112.dp
 private const val PREVIEW_ACHIEVEMENTS = 4
 private const val PREVIEW_REVIEWS = 3
+internal val SectionGap = 24.dp
 private val HeroAlignment = BiasAlignment(0f, -0.4f)
 
 @Composable
@@ -549,32 +549,18 @@ private fun GameDetailsList(
                 playtimeMinutes = details.playtimeMinutes,
                 lastPlayedAt = details.lastPlayedAt,
                 manualPlaytime = details.manualPlaytime,
+                stats = details.stats,
             )
         }
         if (details.media.isNotEmpty()) {
-            item(key = "media") { MediaCarousel(details.media, unmetered, Modifier.padding(top = 24.dp)) }
+            item(key = "media") { MediaCarousel(details.media, unmetered, Modifier.padding(top = SectionGap)) }
         }
         if (reviewGate.showPrompt && details.reviews.none { it.isOwn }) {
             item(key = "review-prompt") {
                 ReviewPromptCard(
                     onLater = onDismissReviewPrompt,
                     onYes = { onRate(0) },
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                )
-            }
-        }
-        details.stats?.let { stats ->
-            item(key = "stats") {
-                StatsCard(
-                    items = listOf(
-                        StatItem(stringResource(R.string.game_stat_players), formatCompact(stats.activePlayers), HydraIcons.Players),
-                        StatItem(
-                            stringResource(R.string.game_stat_rating),
-                            stats.rating?.let(::formatRating) ?: stringResource(R.string.game_no_value),
-                            HydraIcons.Star,
-                        ),
-                    ),
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = SectionGap),
                 )
             }
         }
@@ -618,7 +604,7 @@ private fun GameDetailsList(
                 summary = details.reviewSummary,
                 onRate = onRate.takeIf { reviewGate.canRate && details.reviews.none { it.isOwn } },
                 locked = reviewGate.locked && details.reviews.none { it.isOwn },
-                modifier = Modifier.padding(top = 16.dp),
+                modifier = Modifier.padding(top = SectionGap),
             )
         }
         if (details.reviews.isEmpty()) {
@@ -911,6 +897,7 @@ private fun GameTitle(
     playtimeMinutes: Int = 0,
     lastPlayedAt: Long? = null,
     manualPlaytime: Boolean = false,
+    stats: GameStats? = null,
 ) {
     Column(
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
@@ -932,6 +919,7 @@ private fun GameTitle(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (stats != null) StatsLine(stats)
         Row(
             modifier = Modifier.padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -939,6 +927,32 @@ private fun GameTitle(
         ) {
             LibraryToggle(inLibrary, accent, onClick = if (inLibrary) onRemoveFromLibrary else onAddToLibrary)
             if (inLibrary) PlaytimeLine(playtimeMinutes, lastPlayedAt, manualPlaytime, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun StatsLine(stats: GameStats) {
+    Row(
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(HydraIcons.Players, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(14.dp))
+        Text(
+            stringResource(R.string.game_stat_players_inline, formatCompact(stats.activePlayers)),
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+            color = HydraColors.Secondary,
+            maxLines = 1,
+        )
+        stats.rating?.let { rating ->
+            Icon(HydraIcons.Star, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.padding(start = 6.dp).size(14.dp))
+            Text(
+                stringResource(R.string.game_stat_rating_inline, formatRating(rating)),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+                color = HydraColors.Secondary,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -1093,49 +1107,50 @@ private fun LibraryToggle(inLibrary: Boolean, accent: AccentColors, onClick: () 
 private fun AboutSection(description: String?, genres: List<String>) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var overflowing by remember { mutableStateOf(false) }
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) {
-        SectionTitle(stringResource(R.string.game_about))
-        if (genres.isNotEmpty()) {
-            FlowRow(
-                modifier = Modifier.padding(top = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                genres.forEach { HydraTag(it) }
+    Column(Modifier.padding(top = SectionGap)) {
+        SectionHeader(stringResource(R.string.game_about))
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            if (genres.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    genres.forEach { HydraTag(it) }
+                }
             }
-        }
-        if (description != null) {
-            val fades = overflowing && !expanded
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = MaterialTheme.typography.bodyLarge.lineHeight),
-                color = HydraColors.Body,
-                maxLines = if (expanded) Int.MAX_VALUE else DescriptionCollapsedLines,
-                overflow = TextOverflow.Clip,
-                onTextLayout = { if (!expanded) overflowing = it.hasVisualOverflow },
-                modifier = Modifier
-                    .padding(top = 10.dp)
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        if (fades) {
-                            val fade = DescriptionFade.toPx()
-                            drawRect(
-                                Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - fade, endY = size.height),
-                                topLeft = Offset(0f, size.height - fade),
-                                blendMode = BlendMode.DstIn,
-                            )
-                        }
-                    },
-            )
-            if (overflowing || expanded) {
-                HydraTextButton(
-                    text = stringResource(if (expanded) R.string.game_show_less else R.string.game_read_more),
-                    onClick = { expanded = !expanded },
-                    color = HydraColors.Muted,
-                    trailingIcon = if (expanded) HydraIcons.ChevronUp else HydraIcons.ChevronDown,
-                    modifier = Modifier.offset(x = (-12).dp),
+            if (description != null) {
+                val fades = overflowing && !expanded
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = MaterialTheme.typography.bodyLarge.lineHeight),
+                    color = HydraColors.Body,
+                    maxLines = if (expanded) Int.MAX_VALUE else DescriptionCollapsedLines,
+                    overflow = TextOverflow.Clip,
+                    onTextLayout = { if (!expanded) overflowing = it.hasVisualOverflow },
+                    modifier = Modifier
+                        .padding(top = if (genres.isNotEmpty()) 10.dp else 0.dp)
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            if (fades) {
+                                val fade = DescriptionFade.toPx()
+                                drawRect(
+                                    Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - fade, endY = size.height),
+                                    topLeft = Offset(0f, size.height - fade),
+                                    blendMode = BlendMode.DstIn,
+                                )
+                            }
+                        },
                 )
+                if (overflowing || expanded) {
+                    HydraTextButton(
+                        text = stringResource(if (expanded) R.string.game_show_less else R.string.game_read_more),
+                        onClick = { expanded = !expanded },
+                        color = HydraColors.Muted,
+                        trailingIcon = if (expanded) HydraIcons.ChevronUp else HydraIcons.ChevronDown,
+                        modifier = Modifier.offset(x = (-12).dp),
+                    )
+                }
             }
         }
     }
@@ -1148,66 +1163,59 @@ private fun AchievementsSection(
     inLibrary: Boolean,
     onSeeAll: () -> Unit,
 ) {
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
-        Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.game_achievements),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                pluralStringResource(R.plurals.game_achievements_count, total, total),
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-                color = HydraColors.Secondary,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-        val unlocked = achievements.count { it.isUnlocked }
-        val showHidden = LocalDisplayPreferences.current.showHiddenAchievementDescriptions
-        Row(
-            modifier = Modifier.padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            HydraProgressBar(
-                progress = if (inLibrary && total > 0) unlocked.toFloat() / total else 0f,
-                modifier = Modifier.weight(1f),
-                trackColor = Color(0x14FFFFFF),
-            )
-            Text(
-                text = if (inLibrary) {
-                    pluralStringResource(R.plurals.achievements_unlocked_of, total, unlocked, total)
-                } else if (LocalAccountAccess.current.signedIn) {
-                    stringResource(R.string.game_achievements_track_hint)
-                } else {
-                    stringResource(R.string.game_achievements_sign_in_hint)
-                },
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-                color = HydraColors.Secondary,
-            )
-        }
-        // Latest unlocks first when owned; spoilers stay on the full page.
-        achievements
-            .filterNot { it.hidden && !it.isUnlocked && !showHidden }
-            .let { visible -> if (inLibrary) visible.sortedByDescending { it.unlockedAt ?: Long.MIN_VALUE } else visible }
-            .take(PREVIEW_ACHIEVEMENTS)
-            .takeIf { it.isNotEmpty() }
-            ?.let { preview ->
-                HydraCard(Modifier.fillMaxWidth()) {
-                    preview.forEachIndexed { index, achievement ->
-                        if (index > 0) HydraDivider()
-                        AchievementRow(achievement, locked = inLibrary && !achievement.isUnlocked, unlocked = inLibrary && achievement.isUnlocked)
+    Column(Modifier.padding(top = SectionGap)) {
+        SectionHeader(
+            title = stringResource(R.string.game_achievements),
+            count = pluralStringResource(R.plurals.game_achievements_count, total, total),
+        )
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            val unlocked = achievements.count { it.isUnlocked }
+            val showHidden = LocalDisplayPreferences.current.showHiddenAchievementDescriptions
+            Row(
+                modifier = Modifier.padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                HydraProgressBar(
+                    progress = if (inLibrary && total > 0) unlocked.toFloat() / total else 0f,
+                    modifier = Modifier.weight(1f),
+                    trackColor = Color(0x14FFFFFF),
+                )
+                Text(
+                    text = if (inLibrary) {
+                        pluralStringResource(R.plurals.achievements_unlocked_of, total, unlocked, total)
+                    } else if (LocalAccountAccess.current.signedIn) {
+                        stringResource(R.string.game_achievements_track_hint)
+                    } else {
+                        stringResource(R.string.game_achievements_sign_in_hint)
+                    },
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+                    color = HydraColors.Secondary,
+                )
+            }
+            // Latest unlocks first when owned; spoilers stay on the full page.
+            achievements
+                .filterNot { it.hidden && !it.isUnlocked && !showHidden }
+                .let { visible -> if (inLibrary) visible.sortedByDescending { it.unlockedAt ?: Long.MIN_VALUE } else visible }
+                .take(PREVIEW_ACHIEVEMENTS)
+                .takeIf { it.isNotEmpty() }
+                ?.let { preview ->
+                    HydraCard(Modifier.fillMaxWidth()) {
+                        preview.forEachIndexed { index, achievement ->
+                            if (index > 0) HydraDivider()
+                            AchievementRow(achievement, locked = inLibrary && !achievement.isUnlocked, unlocked = inLibrary && achievement.isUnlocked)
+                        }
                     }
                 }
-            }
-        HydraButton(
-            text = stringResource(R.string.game_see_all_achievements),
-            onClick = onSeeAll,
-            style = HydraButtonStyle.Outline,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-        )
+            HydraButton(
+                text = stringResource(R.string.game_see_all_achievements),
+                onClick = onSeeAll,
+                style = HydraButtonStyle.Outline,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+            )
+        }
     }
 }
 
@@ -1292,12 +1300,12 @@ private fun DetailsSection(game: Game, onRatingClick: () -> Unit, regions: List<
         stringResource(R.string.game_release_date) to game.releaseDate,
     ).mapNotNull { (label, value) -> value?.takeIf { it.isNotBlank() }?.let { label to it } }
     if (rows.isEmpty() && game.pegi == null) return
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) {
-        SectionTitle(stringResource(R.string.game_details))
+    Column(Modifier.padding(top = SectionGap)) {
+        SectionHeader(stringResource(R.string.game_details))
         HydraCard(
             Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
+                .padding(horizontal = 16.dp)
+                .fillMaxWidth(),
         ) {
             rows.forEachIndexed { index, (label, value) ->
                 if (index > 0) HydraDivider()
@@ -1336,20 +1344,39 @@ private fun RequirementsSection(requirements: SystemRequirements) {
         RequirementLevel.Recommended.takeIf { requirements.recommendedHtml != null },
     )
     var level by rememberSaveable { mutableStateOf(levels.first()) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val html = (if (level == RequirementLevel.Minimum) requirements.minimumHtml else requirements.recommendedHtml).orEmpty()
     val text = remember(html) { AnnotatedString.fromHtml(html.trim()) }
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(stringResource(R.string.game_requirements))
-        if (levels.size > 1) {
-            HydraSegmented(
-                options = levels,
-                selected = level,
-                label = { stringResource(if (it == RequirementLevel.Minimum) R.string.game_requirements_minimum else R.string.game_requirements_recommended) },
-                onSelect = { level = it },
-            )
-        }
-        HydraCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
-            Text(text, style = MaterialTheme.typography.bodySmall, color = HydraColors.Body)
+    Column(Modifier.padding(top = SectionGap)) {
+        SectionHeader(
+            title = stringResource(R.string.game_requirements),
+            action = {
+                Icon(
+                    if (expanded) HydraIcons.ChevronUp else HydraIcons.ChevronDown,
+                    contentDescription = null,
+                    tint = HydraColors.Secondary,
+                    modifier = Modifier.padding(end = 12.dp).size(20.dp),
+                )
+            },
+            modifier = Modifier.clickable(
+                role = Role.Button,
+                onClickLabel = stringResource(if (expanded) R.string.game_show_less else R.string.game_requirements_show),
+            ) { expanded = !expanded },
+        )
+        if (expanded) {
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (levels.size > 1) {
+                    HydraSegmented(
+                        options = levels,
+                        selected = level,
+                        label = { stringResource(if (it == RequirementLevel.Minimum) R.string.game_requirements_minimum else R.string.game_requirements_recommended) },
+                        onSelect = { level = it },
+                    )
+                }
+                HydraCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+                    Text(text, style = MaterialTheme.typography.bodySmall, color = HydraColors.Body)
+                }
+            }
         }
     }
 }
@@ -1358,7 +1385,7 @@ private fun RequirementsSection(requirements: SystemRequirements) {
 @Composable
 private fun SimilarGamesSection(games: List<Game>, onGameClick: (String) -> Unit) {
     val rowState = rememberLazyListState()
-    BoxWithConstraints(Modifier.padding(top = 16.dp)) {
+    BoxWithConstraints(Modifier.padding(top = SectionGap)) {
         // Tablets size covers from the width so a page of them fills the row, with ‹ › to page.
         val wide = maxWidth >= WideLayoutMinWidth
         val coverWidth = rowItemWidth(maxWidth, SimilarCoverWidth, MinCoverWidth, edgePadding = 16.dp, spacing = 12.dp)
@@ -1397,15 +1424,6 @@ private fun SimilarGamesSection(games: List<Game>, onGameClick: (String) -> Unit
             }
         }
     }
-}
-
-@Composable
-internal fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = modifier.semantics { heading() },
-    )
 }
 
 /** Shimmer-free skeleton that mirrors the page layout while details load. */
