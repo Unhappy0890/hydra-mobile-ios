@@ -64,6 +64,7 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.designsystem.theme.OverlineStyle
 import java.io.IOException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Small M3 top app bar in Hydra colours; titleLarge, 64dp, handles status bar insets.
@@ -304,13 +305,16 @@ fun NetworkImage(
     var attempt by remember(url, fallbackUrls) { mutableIntStateOf(0) }
     val current = if (attempt == 0) url else fallbackUrls.getOrNull(attempt - 1)
     val model = rememberImageModel(current, cacheKey.takeIf { attempt == 0 })
-    val connectivity = LocalContext.current.getSystemService(ConnectivityManager::class.java)
+    val context = LocalContext.current
     var retried by remember(model) { mutableStateOf(false) }
     var retryPending by remember(model) { mutableStateOf(false) }
     LaunchedEffect(retryPending) {
         if (retryPending) {
             delay(IMAGE_RETRY_DELAY_MILLIS)
-            while (connectivity?.isOnline() == false) delay(IMAGE_RETRY_DELAY_MILLIS)
+            val connectivity = context.getSystemService(ConnectivityManager::class.java)
+            withTimeoutOrNull(IMAGE_RETRY_MAX_WAIT_MILLIS) {
+                while (connectivity?.isOnline() == false) delay(IMAGE_RETRY_DELAY_MILLIS)
+            }
             retried = true
             retryPending = false
         }
@@ -337,6 +341,7 @@ fun NetworkImage(
 }
 
 private const val IMAGE_RETRY_DELAY_MILLIS = 2_000L
+private const val IMAGE_RETRY_MAX_WAIT_MILLIS = 30_000L
 
 private fun Throwable.isTemporaryNetworkError(): Boolean = when (this) {
     is IOException -> true
