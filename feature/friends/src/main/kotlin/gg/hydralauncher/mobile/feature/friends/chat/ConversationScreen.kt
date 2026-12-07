@@ -61,7 +61,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -979,9 +979,9 @@ private fun KeyboardArea(
     val density = LocalDensity.current
     val ime = WindowInsets.ime
     val imeTarget = WindowInsets.imeAnimationTarget
-    var keyboardHeight by remember { mutableIntStateOf(0) }
+    var keyboardHeightDp by rememberSaveable { mutableFloatStateOf(0f) }
     LaunchedEffect(imeTarget, density) {
-        snapshotFlow { imeTarget.getBottom(density) }.collect { if (it > 0) keyboardHeight = it }
+        snapshotFlow { imeTarget.getBottom(density) }.collect { if (it > 0) keyboardHeightDp = with(density) { it.toDp().value } }
     }
     val latestOnStateChange by rememberUpdatedState(onStateChange)
     val imeVisible by rememberUpdatedState(WindowInsets.isImeVisible)
@@ -1009,7 +1009,7 @@ private fun KeyboardArea(
         Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(ime.union(WindowInsets.navigationBars)))
     } else {
         val reserved = with(density) {
-            keyboardHeight.toDp().takeIf { keyboardHeight > 0 }
+            keyboardHeightDp.dp.takeIf { keyboardHeightDp > 0f }
                 ?: (FallbackKeyboardHeight + WindowInsets.navigationBars.getBottom(this).toDp())
         }
         val height = maxOf(reserved, with(density) { ime.getBottom(this).toDp() })
