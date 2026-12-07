@@ -1,5 +1,7 @@
 package gg.hydralauncher.mobile.core.designsystem.component
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -300,18 +303,20 @@ fun NetworkImage(
 ) {
     var attempt by remember(url, fallbackUrls) { mutableIntStateOf(0) }
     val current = if (attempt == 0) url else fallbackUrls.getOrNull(attempt - 1)
-    var retried by remember(current) { mutableStateOf(false) }
-    var retryPending by remember(current) { mutableStateOf(false) }
+    val model = rememberImageModel(current, cacheKey.takeIf { attempt == 0 })
+    val connectivity = LocalContext.current.getSystemService(ConnectivityManager::class.java)
+    var retried by remember(model) { mutableStateOf(false) }
+    var retryPending by remember(model) { mutableStateOf(false) }
     LaunchedEffect(retryPending) {
         if (retryPending) {
             delay(IMAGE_RETRY_DELAY_MILLIS)
+            while (connectivity?.isOnline() == false) delay(IMAGE_RETRY_DELAY_MILLIS)
             retried = true
             retryPending = false
         }
     }
-    val model = rememberImageModel(current, cacheKey.takeIf { attempt == 0 })
     Box(modifier.background(placeholderColor)) {
-        key(current, retried) {
+        key(model, retried) {
             AsyncImage(
                 model = model,
                 contentDescription = contentDescription,
@@ -337,6 +342,12 @@ private fun Throwable.isTemporaryNetworkError(): Boolean = when (this) {
     is IOException -> true
     is HttpException -> response.code == 408 || response.code == 429 || response.code >= 500
     else -> false
+}
+
+private fun ConnectivityManager.isOnline(): Boolean {
+    val capabilities = activeNetwork?.let(::getNetworkCapabilities) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }
 
 @Composable
