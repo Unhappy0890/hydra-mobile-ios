@@ -278,7 +278,7 @@ private fun ReviewCount(
     onClick: (() -> Unit)? = null,
 ) {
     val color = when {
-        highlighted -> HydraColors.Muted
+        highlighted -> Color.White
         onClick != null -> HydraColors.Body
         else -> HydraColors.Secondary
     }
@@ -288,7 +288,7 @@ private fun ReviewCount(
             .heightIn(min = 36.dp)
             .clip(shape)
             .background(if (highlighted) HydraColors.Indicator else Color.Transparent, shape)
-            .border(1.dp, if (highlighted) HydraColors.Muted else HydraColors.Border, shape)
+            .border(1.dp, if (highlighted) Color.White else HydraColors.Border, shape)
             .toggleable(value = highlighted, role = Role.Button, onValueChange = { onClick() })
             .padding(horizontal = 12.dp)
     } else {

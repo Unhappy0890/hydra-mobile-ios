@@ -1190,7 +1190,7 @@ private fun FriendsStatus() {
     val shape = RoundedCornerShape(6.dp)
     Row(
         modifier = Modifier
-            .height(32.dp)
+            .height(40.dp)
             .background(HydraColors.BrandTeal.copy(alpha = 0.14f), shape)
             .border(1.dp, HydraColors.BrandTeal.copy(alpha = 0.35f), shape)
             .padding(horizontal = 12.dp),

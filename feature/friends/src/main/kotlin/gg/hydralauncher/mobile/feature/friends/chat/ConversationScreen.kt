@@ -507,6 +507,7 @@ internal fun ConversationScreen(
             onPick = { emoji ->
                 if (forComposer) viewModel.insertEmoji(emoji) else viewModel.react(pickerTarget, emoji)
                 pickerFor = null
+                if (forComposer) runCatching { composerFocus.requestFocus() }
             },
             onDismiss = { pickerFor = null },
         )

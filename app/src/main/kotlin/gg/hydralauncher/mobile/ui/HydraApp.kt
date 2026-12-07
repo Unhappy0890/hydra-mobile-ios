@@ -104,6 +104,8 @@ import gg.hydralauncher.mobile.feature.search.navigation.searchScreen
 import gg.hydralauncher.mobile.feature.settings.navigation.SettingsTab
 import gg.hydralauncher.mobile.feature.settings.navigation.blockedUsersScreen
 import gg.hydralauncher.mobile.feature.settings.navigation.navigateToBlockedUsers
+import gg.hydralauncher.mobile.feature.settings.navigation.navigateToSettingsSection
+import gg.hydralauncher.mobile.feature.settings.navigation.settingsSectionScreen
 
 @Composable
 fun HydraApp(viewModel: HydraAppViewModel = hiltViewModel()) {
@@ -262,7 +264,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                         )
                                         TopLevelDestination.Settings -> SettingsTab(
                                             onMyProfileClick = navController::navigateToProfile,
-                                            onBlockedUsersClick = navController::navigateToBlockedUsers,
+                                            onSectionClick = navController::navigateToSettingsSection,
                                             onCloudSavesClick = navController::navigateToCloudSaves,
                                         )
                                     }
@@ -346,6 +348,10 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                         hiddenGamesScreen(
                             onBack = navController::popOnce,
                             onGameClick = navController::navigateToGame,
+                        )
+                        settingsSectionScreen(
+                            onBack = navController::popOnce,
+                            onBlockedUsersClick = navController::navigateToBlockedUsers,
                         )
                         blockedUsersScreen(
                             onBack = navController::popOnce,

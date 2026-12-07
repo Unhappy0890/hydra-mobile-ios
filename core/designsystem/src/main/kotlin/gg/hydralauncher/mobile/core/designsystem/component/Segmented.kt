@@ -22,11 +22,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -86,6 +88,31 @@ fun <T> HydraSegmented(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun SideBySideOrStacked(modifier: Modifier = Modifier, spacing: Dp = 12.dp, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        val gap = spacing.roundToPx()
+        val width = constraints.maxWidth
+        val share = (width - gap * (measurables.size - 1)).coerceAtLeast(0) / measurables.size.coerceAtLeast(1)
+        val sideBySide = measurables.all { it.maxIntrinsicWidth(constraints.maxHeight) <= share }
+        val childWidth = if (sideBySide) share else width
+        val placeables = measurables.map { it.measure(Constraints.fixedWidth(childWidth)) }
+        val height = if (sideBySide) {
+            placeables.maxOfOrNull { it.height } ?: 0
+        } else {
+            placeables.sumOf { it.height } + gap * (placeables.size - 1).coerceAtLeast(0)
+        }
+        layout(width, height) {
+            var x = 0
+            var y = 0
+            placeables.forEach { placeable ->
+                placeable.placeRelative(x, y)
+                if (sideBySide) x += childWidth + gap else y += placeable.height + gap
             }
         }
     }

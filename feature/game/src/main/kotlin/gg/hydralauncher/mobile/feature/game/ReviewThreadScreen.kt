@@ -604,10 +604,10 @@ private fun VotePill(vote: Vote, count: Int, selected: Boolean, onClick: () -> U
             },
         shape = RoundedCornerShape(8.dp),
         contentPadding = PaddingValues(horizontal = 12.dp),
-        border = BorderStroke(1.dp, if (selected) HydraColors.Muted else HydraColors.Border),
+        border = BorderStroke(1.dp, if (selected) androidx.compose.ui.graphics.Color.White else HydraColors.Border),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = if (selected) HydraColors.Indicator else androidx.compose.ui.graphics.Color.Transparent,
-            contentColor = if (selected) HydraColors.Muted else HydraColors.Body,
+            contentColor = if (selected) androidx.compose.ui.graphics.Color.White else HydraColors.Body,
         ),
     ) {
         Icon(vote.icon(filled = selected), contentDescription = null, modifier = Modifier.size(16.dp))

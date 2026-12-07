@@ -26,6 +26,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSegmented
+import gg.hydralauncher.mobile.core.designsystem.component.SideBySideOrStacked
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Leaderboard
 import gg.hydralauncher.mobile.core.model.LeaderboardEntry
@@ -61,7 +62,7 @@ internal fun GameRankingSection(
                 modifier = Modifier.semantics { heading() },
             )
         }
-        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SideBySideOrStacked(Modifier.fillMaxWidth().padding(bottom = 4.dp), spacing = 8.dp) {
             if (state.extended && state.signedIn) {
                 HydraSegmented(
                     options = LeaderboardScope.entries,
@@ -70,7 +71,6 @@ internal fun GameRankingSection(
                         stringResource(if (scope == LeaderboardScope.Global) R.string.game_ranking_global else R.string.game_ranking_friends)
                     },
                     onSelect = onScope,
-                    modifier = Modifier.weight(1f),
                 )
             }
             HydraSegmented(
@@ -80,7 +80,6 @@ internal fun GameRankingSection(
                     stringResource(if (period == LeaderboardPeriod.Week) R.string.game_ranking_week else R.string.game_ranking_all_time)
                 },
                 onSelect = onPeriod,
-                modifier = Modifier.weight(1f),
             )
         }
         val selectedMetric = (state.board as? GameRankingBoard.Ready)?.metric?.id

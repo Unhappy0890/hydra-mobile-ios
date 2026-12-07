@@ -161,6 +161,7 @@ internal fun MessagesList(
     val shownCount by rememberUpdatedState(shown.size)
     // A failed page waits for Retry instead of refiring on every scroll.
     val autoLoad by rememberUpdatedState(paging.firstPageLoaded && !paging.olderFailed)
+    LaunchedEffect(showSearch) { if (showSearch && focusSearch) listState.scrollToItem(0) }
     LaunchedEffect(listState) {
         snapshotFlow {
             val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0

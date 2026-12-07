@@ -260,14 +260,11 @@ internal fun FriendsContent(
     var searchOpen by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
     // Set when the user opens search, so the field takes focus (and the keyboard) once shown.
     var focusSearch by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val openSearch = {
         searchOpen = true
         focusSearch = true
-        scope.launch { listState.scrollToItem(0) }
-        Unit
     }
     val closeSearch = {
         focusManager.clearFocus()
@@ -323,7 +320,6 @@ internal fun FriendsContent(
                                     } else {
                                         messagesSearchOpen = true
                                         focusMessagesSearch = true
-                                        scope.launch { messagesState.scrollToItem(0) }
                                     }
                                 },
                                 style = HydraIconButtonStyle.Plain,
@@ -512,6 +508,7 @@ private fun FriendsList(
     var requestsExpanded by rememberSaveable { mutableStateOf(true) }
     var onlineExpanded by rememberSaveable { mutableStateOf(true) }
     var offlineExpanded by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(showSearch) { if (showSearch && focusSearch) listState.scrollToItem(0) }
 
     LazyColumn(
         state = listState,
