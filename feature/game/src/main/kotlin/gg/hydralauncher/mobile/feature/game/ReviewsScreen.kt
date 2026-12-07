@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraPullToRefreshBox
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
@@ -76,14 +77,19 @@ internal fun ReviewsScreen(
     viewModel: ReviewsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
     val submittedMessage = stringResource(R.string.game_review_submitted)
     val submitFailedMessage = stringResource(R.string.game_review_submit_failed)
+    val refreshFailedMessage = stringResource(R.string.game_reviews_failed)
     LaunchedEffect(viewModel) {
         viewModel.reviewResults.collect { posted ->
             snackbar.showSnackbar(if (posted) submittedMessage else submitFailedMessage, duration = SnackbarDuration.Short)
         }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.refreshFailures.collect { snackbar.showSnackbar(refreshFailedMessage, duration = SnackbarDuration.Short) }
     }
     val account = LocalAccountAccess.current
     val promptSignIn = rememberSignInSnackbar()
@@ -98,6 +104,8 @@ internal fun ReviewsScreen(
         onBack = onBack,
         onRetry = viewModel::retry,
         onRetryPage = viewModel::retryPage,
+        isRefreshing = refreshing,
+        onRefresh = viewModel::pullToRefresh,
         onLoadMore = viewModel::loadMore,
         onSortChange = viewModel::setSort,
         onProfileClick = onProfileClick,
@@ -124,6 +132,8 @@ internal fun ReviewsContent(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onRetryPage: () -> Unit,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onSortChange: (ReviewSort) -> Unit,
     onProfileClick: (UserSummary) -> Unit,
@@ -189,75 +199,82 @@ internal fun ReviewsContent(
                     if (listState.firstVisibleItemIndex > TABS_INDEX) listState.scrollToItem(TABS_INDEX - 1)
                 }
 
-                LazyColumn(
-                    state = listState,
+                HydraPullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = onRefresh,
                     modifier = Modifier.fillMaxSize(),
-                    // Drawn over the bottom bar, so it clears the system navigation bar itself.
-                    contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+                    indicatorModifier = Modifier.statusBarsPadding().padding(top = GameTopBarHeight),
                 ) {
-                    item(key = "hero") {
-                        SubpageHero(uiState.game, overline = uiState.recompilationName?.let { "$title · $it" } ?: title, bar = bar)
-                    }
-                    val reviewKnown = !signedIn || uiState.hasReviewed != null
-                    val canWrite = reviewKnown && uiState.hasReviewed != true && feed.reviews.none { it.isOwn }
-                    val locked = canWrite && signedIn && !hasReviewPlaytime(uiState.playtimeMinutes)
-                    if (uiState.summary.count > 0) {
-                        item(key = "summary") {
-                            Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-                                SummaryCard(uiState.summary, framed = false)
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        // Drawn over the bottom bar, so it clears the system navigation bar itself.
+                        contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+                    ) {
+                        item(key = "hero") {
+                            SubpageHero(uiState.game, overline = uiState.recompilationName?.let { "$title · $it" } ?: title, bar = bar)
+                        }
+                        val reviewKnown = !signedIn || uiState.hasReviewed != null
+                        val canWrite = reviewKnown && uiState.hasReviewed != true && feed.reviews.none { it.isOwn }
+                        val locked = canWrite && signedIn && !hasReviewPlaytime(uiState.playtimeMinutes)
+                        if (uiState.summary.count > 0) {
+                            item(key = "summary") {
+                                Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                                    SummaryCard(uiState.summary, framed = false)
+                                }
                             }
                         }
-                    }
-                    if (canWrite && !locked) {
-                        item(key = "rate") {
-                            RatePrompt(onRate = onWriteReview, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
+                        if (canWrite && !locked) {
+                            item(key = "rate") {
+                                RatePrompt(onRate = onWriteReview, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
+                            }
                         }
-                    }
-                    if (locked) {
-                        item(key = "locked") { ReviewLockedNotice(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) }
-                    }
-                    item(key = "tabs") {
-                        SortTabs(feed.sort, onSortChange, Modifier.padding(top = 16.dp, bottom = 8.dp))
-                    }
-                    when {
-                        feed.reviews.isEmpty() && feed.status == FeedStatus.Loading -> item(key = "first-page") {
-                            PageSpinner(Modifier.padding(top = 32.dp))
+                        if (locked) {
+                            item(key = "locked") { ReviewLockedNotice(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) }
                         }
+                        item(key = "tabs") {
+                            SortTabs(feed.sort, onSortChange, Modifier.padding(top = 16.dp, bottom = 8.dp))
+                        }
+                        when {
+                            feed.reviews.isEmpty() && feed.status == FeedStatus.Loading -> item(key = "first-page") {
+                                PageSpinner(Modifier.padding(top = 32.dp))
+                            }
 
-                        feed.reviews.isEmpty() && feed.status == FeedStatus.Error -> item(key = "first-page-error") {
-                            EmptyState(
-                                icon = HydraIcons.Info,
-                                title = stringResource(R.string.game_reviews_failed),
-                                message = stringResource(R.string.game_error_message),
-                                action = { HydraButton(stringResource(R.string.game_retry), onRetryPage) },
-                            )
-                        }
-
-                        feed.reviews.isEmpty() -> item(key = "empty") {
-                            EmptyState(
-                                icon = HydraIcons.Message,
-                                title = stringResource(R.string.game_no_reviews),
-                                message = stringResource(R.string.game_no_reviews_message),
-                            )
-                        }
-
-                        else -> {
-                            items(feed.reviews, key = { it.id }) { review ->
-                                ReviewCard(
-                                    review = review,
-                                    header = ReviewHeader.Author,
-                                    onHeaderClick = { onProfileClick(review.author) },
-                                    onClick = { onReviewClick(review.id) },
-                                    onVote = reviewActions.voteOn(review),
-                                    onDelete = reviewActions.deleteOf(review),
-                                    onReport = reviewActions.reportOf(review),
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                            feed.reviews.isEmpty() && feed.status == FeedStatus.Error -> item(key = "first-page-error") {
+                                EmptyState(
+                                    icon = HydraIcons.Info,
+                                    title = stringResource(R.string.game_reviews_failed),
+                                    message = stringResource(R.string.game_error_message),
+                                    action = { HydraButton(stringResource(R.string.game_retry), onRetryPage) },
                                 )
                             }
-                            when (feed.status) {
-                                FeedStatus.Loading -> item(key = "next-page") { PageSpinner() }
-                                FeedStatus.Error -> item(key = "next-page-error") { PageError(onRetryPage) }
-                                FeedStatus.Idle -> Unit
+
+                            feed.reviews.isEmpty() -> item(key = "empty") {
+                                EmptyState(
+                                    icon = HydraIcons.Message,
+                                    title = stringResource(R.string.game_no_reviews),
+                                    message = stringResource(R.string.game_no_reviews_message),
+                                )
+                            }
+
+                            else -> {
+                                items(feed.reviews, key = { it.id }) { review ->
+                                    ReviewCard(
+                                        review = review,
+                                        header = ReviewHeader.Author,
+                                        onHeaderClick = { onProfileClick(review.author) },
+                                        onClick = { onReviewClick(review.id) },
+                                        onVote = reviewActions.voteOn(review),
+                                        onDelete = reviewActions.deleteOf(review),
+                                        onReport = reviewActions.reportOf(review),
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                    )
+                                }
+                                when (feed.status) {
+                                    FeedStatus.Loading -> item(key = "next-page") { PageSpinner() }
+                                    FeedStatus.Error -> item(key = "next-page-error") { PageError(onRetryPage) }
+                                    FeedStatus.Idle -> Unit
+                                }
                             }
                         }
                     }

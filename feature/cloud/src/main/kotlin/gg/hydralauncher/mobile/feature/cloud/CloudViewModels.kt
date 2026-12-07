@@ -48,6 +48,9 @@ internal suspend fun <T> cloudLoad(block: suspend () -> T): CloudLoad<T> = try {
     CloudLoad.Failed
 }
 
+private fun <T> CloudLoad<T>.orKept(shown: CloudLoad<T>, quietly: Boolean): CloudLoad<T> =
+    if (quietly && this == CloudLoad.Failed && shown is CloudLoad.Ready) shown else this
+
 data class CloudSavesUiState(
     val active: Boolean,
     val games: CloudLoad<List<CloudGame>> = CloudLoad.Loading,
@@ -82,12 +85,26 @@ class CloudSavesViewModel @Inject constructor(
 
     private var refreshJob: Job? = null
 
+    private val refreshingState = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = refreshingState.asStateFlow()
+
+    private val refreshFailureChannel = Channel<Unit>(Channel.CONFLATED)
+    val refreshFailures: Flow<Unit> = refreshFailureChannel.receiveAsFlow()
+
+    fun pullToRefresh() {
+        if (refreshingState.value || refreshJob?.isActive == true) return
+        refreshingState.value = true
+        refresh(quietly = true)
+        refreshJob?.invokeOnCompletion { refreshingState.value = false }
+    }
+
     fun refresh(quietly: Boolean = false) {
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
             if (!quietly || state.value.games !is CloudLoad.Ready) state.update { it.copy(games = CloudLoad.Loading) }
             val games = cloudLoad { repository.cloudGames() }
-            state.update { it.copy(games = games) }
+            state.update { it.copy(games = games.orKept(it.games, quietly)) }
+            if (games == CloudLoad.Failed && refreshingState.value) refreshFailureChannel.trySend(Unit)
         }
     }
 }
@@ -117,6 +134,7 @@ enum class GameCloudEvent {
     PinLimitReached,
     PinnedCannotBeDeleted,
     ActionFailed,
+    RefreshFailed,
 }
 
 @HiltViewModel
@@ -158,20 +176,40 @@ class GameCloudViewModel @Inject constructor(
 
     private var refreshJob: Job? = null
 
-    fun refresh() {
+    private val refreshingState = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = refreshingState.asStateFlow()
+
+    fun pullToRefresh() {
+        if (refreshingState.value || refreshJob?.isActive == true) return
+        refreshingState.value = true
+        refresh(quietly = true)
+        refreshJob?.invokeOnCompletion { refreshingState.value = false }
+    }
+
+    fun refresh(quietly: Boolean = false) {
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
-            state.update {
-                it.copy(
-                    snapshot = CloudLoad.Loading,
-                    backups = if (showsBackups) CloudLoad.Loading else CloudLoad.Ready(emptyList()),
-                    emulatorSaves = if (showsEmulatorSaves) CloudLoad.Loading else CloudLoad.Ready(emptyList()),
-                )
+            if (!quietly) {
+                state.update {
+                    it.copy(
+                        snapshot = CloudLoad.Loading,
+                        backups = if (showsBackups) CloudLoad.Loading else CloudLoad.Ready(emptyList()),
+                        emulatorSaves = if (showsEmulatorSaves) CloudLoad.Loading else CloudLoad.Ready(emptyList()),
+                    )
+                }
             }
             val snapshot = async { cloudLoad { repository.snapshot(route.gameId, route.recompilationSlug) } }
             val backups = async { if (showsBackups) cloudLoad { repository.backups(route.gameId) } else CloudLoad.Ready(emptyList()) }
             val emulatorSaves = async { if (showsEmulatorSaves) cloudLoad { repository.emulatorSaves(route.gameId) } else CloudLoad.Ready(emptyList()) }
-            state.update { it.copy(snapshot = snapshot.await(), backups = backups.await(), emulatorSaves = emulatorSaves.await()) }
+            val loads = Triple(snapshot.await(), backups.await(), emulatorSaves.await())
+            state.update {
+                it.copy(
+                    snapshot = loads.first.orKept(it.snapshot, quietly),
+                    backups = loads.second.orKept(it.backups, quietly),
+                    emulatorSaves = loads.third.orKept(it.emulatorSaves, quietly),
+                )
+            }
+            if (loads.toList().contains(CloudLoad.Failed) && refreshingState.value) eventChannel.trySend(GameCloudEvent.RefreshFailed)
         }
         loadGames()
     }

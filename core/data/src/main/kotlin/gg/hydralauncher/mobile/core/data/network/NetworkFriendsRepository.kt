@@ -78,6 +78,13 @@ internal class NetworkFriendsRepository @Inject constructor(
 
     override suspend fun refreshRequests() = loadRequests()
 
+    override suspend fun refresh() {
+        coroutineScope {
+            launch { loadFriends() }
+            launch { loadRequests() }
+        }
+    }
+
     private suspend fun followSignals(signals: FriendSignals): Unit = coroutineScope {
         var reload: Job? = null
         val pending = AtomicBoolean(false)

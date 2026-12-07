@@ -9,6 +9,7 @@ import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.util.LoadState
 import gg.hydralauncher.mobile.core.data.util.asLoadState
+import gg.hydralauncher.mobile.core.model.ReplyPage
 import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.ReviewReply
 import gg.hydralauncher.mobile.core.model.ReviewReportReason
@@ -18,11 +19,13 @@ import gg.hydralauncher.mobile.feature.game.navigation.ReviewThreadRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -90,6 +93,9 @@ class ReviewThreadViewModel @Inject constructor(
     private var votingReview = false
     private val votingReplies = mutableSetOf<String>()
 
+    private val refreshingState = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = refreshingState.asStateFlow()
+
     val events: Flow<ReviewThreadEvent> = eventChannel.receiveAsFlow()
 
     // Votes and reply counts change underneath; the repository keeps the latest copy.
@@ -132,10 +138,18 @@ class ReviewThreadViewModel @Inject constructor(
         loadNextPage()
     }
 
-    private fun loadNextPage() {
-        val skip = feed.value.nextSkip ?: return
+    fun pullToRefresh() {
+        if (refreshingState.value || feed.value.status == FeedStatus.Loading) return
+        refreshingState.value = true
+        feed.update { it.copy(nextSkip = 0) }
+        loadNextPage()?.invokeOnCompletion { refreshingState.value = false }
+    }
+
+    private fun loadNextPage(): Job? {
+        val skip = feed.value.nextSkip ?: return null
+        val shown = feed.value.replies.mapTo(HashSet()) { it.id }
         feed.update { it.copy(status = FeedStatus.Loading) }
-        viewModelScope.launch {
+        return viewModelScope.launch {
             val page = try {
                 catalogueRepository.replyPage(gameId, reviewId, skip)
             } catch (cancellation: CancellationException) {
@@ -145,10 +159,16 @@ class ReviewThreadViewModel @Inject constructor(
                 return@launch
             }
             feed.update {
+                val pulled = skip == 0 && refreshingState.value
+                val replies = when {
+                    skip != 0 -> merge(it.replies, page.replies)
+                    pulled -> merge(page.replies, it.replies.keptOnRefresh(page, shown))
+                    else -> merge(page.replies, it.replies)
+                }
                 it.copy(
-                    replies = merge(it.replies, page.replies),
+                    replies = replies,
                     totalCount = page.totalCount,
-                    nextSkip = page.nextSkip,
+                    nextSkip = if (pulled) page.nextSkip?.let { next -> maxOf(next, replies.size).takeIf { offset -> offset < page.totalCount } } else page.nextSkip,
                     status = FeedStatus.Idle,
                 )
             }
@@ -249,6 +269,13 @@ class ReviewThreadViewModel @Inject constructor(
     /** Oldest first, one copy per reply (desktop's mergeReplies); the first copy of a reply wins. */
     private fun merge(existing: List<ReviewReply>, incoming: List<ReviewReply>): List<ReviewReply> =
         (existing + incoming).distinctBy { it.id }.sortedBy { it.createdAt }
+
+    private fun List<ReviewReply>.keptOnRefresh(page: ReplyPage, shown: Set<String>): List<ReviewReply> {
+        val last = page.replies.lastOrNull()
+        return filter { reply ->
+            reply.id !in shown || page.nextSkip != null && last != null && reply.createdAt > last.createdAt
+        }
+    }
 
     companion object {
         /** Desktop's REVIEW_MIN_PLAYTIME_IN_MS, one hour. */

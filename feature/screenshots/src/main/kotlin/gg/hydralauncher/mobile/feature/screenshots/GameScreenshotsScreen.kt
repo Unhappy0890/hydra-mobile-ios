@@ -47,6 +47,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraPullToRefreshBox
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
@@ -76,6 +77,7 @@ internal fun GameScreenshotsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val features by viewModel.features.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbarHostState.current
     val resources = LocalResources.current
     val signedIn = LocalAccountAccess.current.signedIn
@@ -151,133 +153,139 @@ internal fun GameScreenshotsScreen(
             selectedIndex = state.tab.ordinal,
             onSelect = { viewModel.selectTab(GameScreenshotsTab.entries[it]) },
         )
-        LazyColumn(
-            state = listState,
+        HydraPullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = viewModel::pullToRefresh,
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (state.tab == GameScreenshotsTab.Community && !communityHidden) {
-                item(key = "toolbar") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        HydraChip(
-                            label = stringResource(R.string.screenshots_sort_recent),
-                            onClick = { viewModel.setSort(ScreenshotSort.Recent) },
-                            selected = state.sort == ScreenshotSort.Recent,
-                            leadingIcon = HydraIcons.History,
-                        )
-                        HydraChip(
-                            label = stringResource(R.string.screenshots_sort_top),
-                            onClick = { viewModel.setSort(ScreenshotSort.Top) },
-                            selected = state.sort == ScreenshotSort.Top,
-                            leadingIcon = HydraIcons.StarFilled,
-                        )
-                        Box(Modifier.weight(1f))
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (state.tab == GameScreenshotsTab.Community && !communityHidden) {
+                    item(key = "toolbar") {
                         Row(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .toggleable(value = state.hideSpoilers, role = Role.Checkbox, onValueChange = viewModel::setHideSpoilers),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Checkbox(
-                                checked = state.hideSpoilers,
-                                onCheckedChange = null,
-                                colors = CheckboxDefaults.colors(checkedColor = HydraColors.Muted, checkmarkColor = HydraColors.Background, uncheckedColor = HydraColors.Secondary),
+                            HydraChip(
+                                label = stringResource(R.string.screenshots_sort_recent),
+                                onClick = { viewModel.setSort(ScreenshotSort.Recent) },
+                                selected = state.sort == ScreenshotSort.Recent,
+                                leadingIcon = HydraIcons.History,
                             )
-                            Text(stringResource(R.string.screenshots_hide_spoilers), style = MaterialTheme.typography.bodySmall, color = HydraColors.Body, modifier = Modifier.padding(start = 6.dp))
+                            HydraChip(
+                                label = stringResource(R.string.screenshots_sort_top),
+                                onClick = { viewModel.setSort(ScreenshotSort.Top) },
+                                selected = state.sort == ScreenshotSort.Top,
+                                leadingIcon = HydraIcons.StarFilled,
+                            )
+                            Box(Modifier.weight(1f))
+                            Row(
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .toggleable(value = state.hideSpoilers, role = Role.Checkbox, onValueChange = viewModel::setHideSpoilers),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = state.hideSpoilers,
+                                    onCheckedChange = null,
+                                    colors = CheckboxDefaults.colors(checkedColor = HydraColors.Muted, checkmarkColor = HydraColors.Background, uncheckedColor = HydraColors.Secondary),
+                                )
+                                Text(stringResource(R.string.screenshots_hide_spoilers), style = MaterialTheme.typography.bodySmall, color = HydraColors.Body, modifier = Modifier.padding(start = 6.dp))
+                            }
                         }
                     }
                 }
-            }
-            if (state.tab == GameScreenshotsTab.Mine && !signedIn) {
-                item(key = "sign-in") {
-                    SignInPrompt(
-                        icon = HydraIcons.Image,
-                        title = stringResource(R.string.screenshots_mine_sign_in),
-                        message = stringResource(R.string.screenshots_mine_sign_in_message),
-                    )
-                }
-            } else if (communityHidden) {
-                item(key = "community-hidden") {
-                    EmptyState(
-                        icon = HydraIcons.EyeOff,
-                        title = stringResource(R.string.screenshots_community_hidden),
-                        message = stringResource(R.string.screenshots_community_hidden_message),
-                        action = {
+                if (state.tab == GameScreenshotsTab.Mine && !signedIn) {
+                    item(key = "sign-in") {
+                        SignInPrompt(
+                            icon = HydraIcons.Image,
+                            title = stringResource(R.string.screenshots_mine_sign_in),
+                            message = stringResource(R.string.screenshots_mine_sign_in_message),
+                        )
+                    }
+                } else if (communityHidden) {
+                    item(key = "community-hidden") {
+                        EmptyState(
+                            icon = HydraIcons.EyeOff,
+                            title = stringResource(R.string.screenshots_community_hidden),
+                            message = stringResource(R.string.screenshots_community_hidden_message),
+                            action = {
+                                HydraButton(
+                                    text = stringResource(R.string.screenshots_community_show_anyway),
+                                    onClick = { showCommunityAnyway = true },
+                                    style = HydraButtonStyle.Outline,
+                                    height = 40.dp,
+                                )
+                            },
+                        )
+                    }
+                } else {
+                    val days = if (state.tab == GameScreenshotsTab.Mine) shown.groupByCaptureDay() else listOf(null to shown)
+                    val browse = days.flatMap { (_, group) -> group.map { it.ref } }
+                    days.forEach { (day, group) ->
+                        if (day != null) {
+                            item(key = "day-$day") { CaptureDayHeader(day) }
+                        }
+                        items(group, key = { it.id }) { screenshot ->
+                            ScreenshotCard(
+                                screenshot = screenshot,
+                                onClick = { onScreenshotClick(screenshot.ref, browse) },
+                                showComments = features.comments,
+                                showAuthor = state.tab == GameScreenshotsTab.Community,
+                                onLike = { if (signedIn) viewModel.toggleLike(screenshot) else promptSignIn(signInToLike) },
+                            )
+                        }
+                    }
+                    if (state.tab == GameScreenshotsTab.Mine && features.enabled && feed.loaded && feed.screenshots.isNotEmpty() && !feed.loading) {
+                        item(key = "delete-all-mine") {
                             HydraButton(
-                                text = stringResource(R.string.screenshots_community_show_anyway),
-                                onClick = { showCommunityAnyway = true },
-                                style = HydraButtonStyle.Outline,
+                                text = stringResource(R.string.screenshots_delete_all),
+                                onClick = { confirmDeleteAll = true },
+                                enabled = !state.deletingMine,
+                                style = HydraButtonStyle.Danger,
+                                leadingIcon = HydraIcons.Trash,
                                 height = 40.dp,
+                                modifier = Modifier.fillMaxWidth(),
                             )
-                        },
-                    )
-                }
-            } else {
-                val days = if (state.tab == GameScreenshotsTab.Mine) shown.groupByCaptureDay() else listOf(null to shown)
-                val browse = days.flatMap { (_, group) -> group.map { it.ref } }
-                days.forEach { (day, group) ->
-                    if (day != null) {
-                        item(key = "day-$day") { CaptureDayHeader(day) }
+                        }
                     }
-                    items(group, key = { it.id }) { screenshot ->
-                        ScreenshotCard(
-                            screenshot = screenshot,
-                            onClick = { onScreenshotClick(screenshot.ref, browse) },
-                            showComments = features.comments,
-                            showAuthor = state.tab == GameScreenshotsTab.Community,
-                            onLike = { if (signedIn) viewModel.toggleLike(screenshot) else promptSignIn(signInToLike) },
-                        )
-                    }
-                }
-                if (state.tab == GameScreenshotsTab.Mine && features.enabled && feed.loaded && feed.screenshots.isNotEmpty() && !feed.loading) {
-                    item(key = "delete-all-mine") {
-                        HydraButton(
-                            text = stringResource(R.string.screenshots_delete_all),
-                            onClick = { confirmDeleteAll = true },
-                            enabled = !state.deletingMine,
-                            style = HydraButtonStyle.Danger,
-                            leadingIcon = HydraIcons.Trash,
-                            height = 40.dp,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-                item {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 16.dp).navigationBarsPadding(), contentAlignment = Alignment.Center) {
-                        when {
-                            feed.loading -> CircularProgressIndicator(color = HydraColors.Muted, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                            feed.failed -> EmptyState(
-                                icon = HydraIcons.WifiOff,
-                                title = stringResource(R.string.screenshots_list_failed),
-                                message = stringResource(R.string.screenshots_load_failed_message),
-                                action = {
-                                    HydraButton(
-                                        text = stringResource(R.string.screenshots_retry),
-                                        onClick = viewModel::retry,
-                                        style = HydraButtonStyle.Outline,
-                                        height = 40.dp,
-                                    )
-                                },
-                            )
-                            feed.loaded && feed.screenshots.isEmpty() -> EmptyState(
-                                icon = HydraIcons.Image,
-                                title = stringResource(
-                                    if (state.tab == GameScreenshotsTab.Mine) R.string.screenshots_mine_empty else R.string.screenshots_community_empty,
-                                ),
-                                message = stringResource(
-                                    if (state.tab == GameScreenshotsTab.Mine) R.string.screenshots_mine_empty_message else R.string.screenshots_community_empty_message,
-                                ),
-                            )
-                            feed.loaded && shown.isEmpty() -> Text(
-                                stringResource(R.string.screenshots_all_spoilers),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = HydraColors.Secondary,
-                            )
+                    item {
+                        Box(Modifier.fillMaxWidth().padding(vertical = 16.dp).navigationBarsPadding(), contentAlignment = Alignment.Center) {
+                            when {
+                                feed.loading -> CircularProgressIndicator(color = HydraColors.Muted, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                                feed.failed -> EmptyState(
+                                    icon = HydraIcons.WifiOff,
+                                    title = stringResource(R.string.screenshots_list_failed),
+                                    message = stringResource(R.string.screenshots_load_failed_message),
+                                    action = {
+                                        HydraButton(
+                                            text = stringResource(R.string.screenshots_retry),
+                                            onClick = viewModel::retry,
+                                            style = HydraButtonStyle.Outline,
+                                            height = 40.dp,
+                                        )
+                                    },
+                                )
+                                feed.loaded && feed.screenshots.isEmpty() -> EmptyState(
+                                    icon = HydraIcons.Image,
+                                    title = stringResource(
+                                        if (state.tab == GameScreenshotsTab.Mine) R.string.screenshots_mine_empty else R.string.screenshots_community_empty,
+                                    ),
+                                    message = stringResource(
+                                        if (state.tab == GameScreenshotsTab.Mine) R.string.screenshots_mine_empty_message else R.string.screenshots_community_empty_message,
+                                    ),
+                                )
+                                feed.loaded && shown.isEmpty() -> Text(
+                                    stringResource(R.string.screenshots_all_spoilers),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = HydraColors.Secondary,
+                                )
+                            }
                         }
                     }
                 }

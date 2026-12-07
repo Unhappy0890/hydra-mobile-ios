@@ -78,6 +78,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraPullToRefreshBox
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
@@ -122,6 +123,7 @@ internal fun FriendsScreen(
     val conversationPaging by messagesViewModel.paging.collectAsStateWithLifecycle()
     val unreadMessages by messagesViewModel.totalUnread.collectAsStateWithLifecycle()
     val addFriendState by viewModel.addFriendState.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -160,6 +162,8 @@ internal fun FriendsScreen(
         uiState = uiState,
         query = viewModel.query,
         addFriendState = addFriendState,
+        isRefreshing = refreshing,
+        onRefresh = viewModel::pullToRefresh,
         onQueryChange = viewModel::onQueryChange,
         onMyProfileClick = onMyProfileClick,
         onProfileClick = onProfileClick,
@@ -210,6 +214,8 @@ internal fun FriendsContent(
     uiState: FriendsUiState,
     query: String,
     addFriendState: AddFriendUiState,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     onQueryChange: (String) -> Unit,
     onMyProfileClick: (me: UserSummary) -> Unit,
     onProfileClick: (UserSummary) -> Unit,
@@ -384,23 +390,30 @@ internal fun FriendsContent(
             uiState == FriendsUiState.Loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = HydraColors.Muted)
             }
-            uiState is FriendsUiState.Success -> FriendsList(
-                state = uiState,
-                query = query,
-                showSearch = searchOpen,
-                focusSearch = focusSearch,
-                onSearchFocused = { focusSearch = false },
-                listState = listState,
-                contentPadding = padding,
-                onQueryChange = onQueryChange,
-                onProfileClick = onProfileClick,
-                onAccept = onAccept,
-                onRefuse = onRefuse,
-                onCancelRequest = onCancelRequest,
-                onMoreClick = { selectedFriendId = it },
-                onMessageClick = onMessageClick,
-                onAddFriendClick = { showAddFriend = true },
-            )
+            uiState is FriendsUiState.Success -> HydraPullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize(),
+                indicatorModifier = Modifier.padding(top = padding.calculateTopPadding()),
+            ) {
+                FriendsList(
+                    state = uiState,
+                    query = query,
+                    showSearch = searchOpen,
+                    focusSearch = focusSearch,
+                    onSearchFocused = { focusSearch = false },
+                    listState = listState,
+                    contentPadding = padding,
+                    onQueryChange = onQueryChange,
+                    onProfileClick = onProfileClick,
+                    onAccept = onAccept,
+                    onRefuse = onRefuse,
+                    onCancelRequest = onCancelRequest,
+                    onMoreClick = { selectedFriendId = it },
+                    onMessageClick = onMessageClick,
+                    onAddFriendClick = { showAddFriend = true },
+                )
+            }
         }
     }
 

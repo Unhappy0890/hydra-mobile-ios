@@ -52,6 +52,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraPullToRefreshBox
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
@@ -80,6 +81,7 @@ internal fun NotificationsScreen(
     viewModel: NotificationsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbarHostState.current
     val resources = LocalResources.current
     var confirmClear by rememberSaveable { mutableStateOf(false) }
@@ -195,40 +197,46 @@ internal fun NotificationsScreen(
                 title = stringResource(R.string.notifications_empty_title),
                 message = stringResource(if (state.unreadOnly) R.string.notifications_empty_unread else R.string.notifications_empty_message),
             )
-            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 4.dp)) {
-                items(state.notifications, key = { it.id }) { notification ->
-                    NotificationRow(
-                        notification = notification,
-                        requestStatus = state.requestStatus(notification),
-                        onClick = { openTarget(notification) },
-                        onAnswer = { accept -> viewModel.answerRequest(notification, accept) },
-                        onDelete = { viewModel.delete(notification) },
-                    )
-                }
-                if (state.nextSkip != null) {
-                    item(key = "footer") {
-                        if (state.failed) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    stringResource(R.string.notifications_load_more_failed),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = HydraColors.Secondary,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                HydraTextButton(stringResource(R.string.notifications_retry), viewModel::loadMore)
-                            }
-                        } else {
-                            LaunchedEffect(state.notifications.size) { viewModel.loadMore() }
-                            Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+            else -> HydraPullToRefreshBox(
+                isRefreshing = refreshing,
+                onRefresh = viewModel::pullToRefresh,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 4.dp)) {
+                    items(state.notifications, key = { it.id }) { notification ->
+                        NotificationRow(
+                            notification = notification,
+                            requestStatus = state.requestStatus(notification),
+                            onClick = { openTarget(notification) },
+                            onAnswer = { accept -> viewModel.answerRequest(notification, accept) },
+                            onDelete = { viewModel.delete(notification) },
+                        )
+                    }
+                    if (state.nextSkip != null) {
+                        item(key = "footer") {
+                            if (state.failed) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        stringResource(R.string.notifications_load_more_failed),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = HydraColors.Secondary,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    HydraTextButton(stringResource(R.string.notifications_retry), viewModel::loadMore)
+                                }
+                            } else {
+                                LaunchedEffect(state.notifications.size) { viewModel.loadMore() }
+                                Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                                }
                             }
                         }
                     }
+                    item(key = "nav-spacer") { Box(Modifier.navigationBarsPadding()) }
                 }
-                item(key = "nav-spacer") { Box(Modifier.navigationBarsPadding()) }
             }
         }
     }

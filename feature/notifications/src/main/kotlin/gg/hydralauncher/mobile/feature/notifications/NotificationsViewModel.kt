@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -76,6 +77,9 @@ class NotificationsViewModel @Inject constructor(
 
     private var pageJob: Job? = null
 
+    private val refreshingState = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = refreshingState.asStateFlow()
+
     init {
         reload()
         viewModelScope.launch { notificationsRepository.changes.collect { refreshTop() } }
@@ -107,6 +111,13 @@ class NotificationsViewModel @Inject constructor(
             }
             notificationsRepository.refreshCount()
         }
+    }
+
+    fun pullToRefresh() {
+        if (refreshingState.value || state.value.loading) return
+        refreshingState.value = true
+        reload()
+        pageJob?.invokeOnCompletion { refreshingState.value = false }
     }
 
     private fun refreshTop() {

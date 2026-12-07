@@ -73,6 +73,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraPullToRefreshBox
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.SheetActionItem
@@ -203,6 +204,12 @@ internal fun CloudSavesScreen(
     viewModel: CloudSavesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    val snackbar = LocalSnackbarHostState.current
+    val resources = LocalResources.current
+    LaunchedEffect(viewModel) {
+        viewModel.refreshFailures.collect { snackbar.showSnackbar(resources.getString(R.string.cloud_error_title)) }
+    }
     Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
         BackTopBar(stringResource(R.string.cloud_saves_title), null, onBack)
         when {
@@ -212,24 +219,31 @@ internal fun CloudSavesScreen(
                     repeat(4) { Box(Modifier.fillMaxWidth().height(92.dp).clip(CardShape).background(HydraColors.SurfaceLow)) }
                 }
                 CloudLoad.Failed -> LoadFailed(viewModel::refresh)
-                is CloudLoad.Ready -> LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                is CloudLoad.Ready -> HydraPullToRefreshBox(
+                    isRefreshing = refreshing,
+                    onRefresh = viewModel::pullToRefresh,
+                    modifier = Modifier.fillMaxSize(),
                 ) {
-                    item(key = "summary") { CloudSummary(games.value, state.subscription) }
-                    item(key = "pc-note") { PcNote() }
-                    item(key = "title") { SectionTitle(stringResource(R.string.cloud_your_games), games.value.size.toString(), Modifier.padding(top = 12.dp)) }
-                    if (games.value.isEmpty()) {
-                        item(key = "empty") {
-                            EmptyState(
-                                icon = HydraIcons.Cloud,
-                                title = stringResource(R.string.cloud_empty_title),
-                                message = stringResource(R.string.cloud_empty_message),
-                            )
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        item(key = "summary") { CloudSummary(games.value, state.subscription) }
+                        item(key = "pc-note") { PcNote() }
+                        item(key = "title") { SectionTitle(stringResource(R.string.cloud_your_games), games.value.size.toString(), Modifier.padding(top = 12.dp)) }
+                        if (games.value.isEmpty()) {
+                            item(key = "empty") {
+                                EmptyState(
+                                    icon = HydraIcons.Cloud,
+                                    title = stringResource(R.string.cloud_empty_title),
+                                    message = stringResource(R.string.cloud_empty_message),
+                                )
+                            }
                         }
-                    }
-                    items(games.value, key = { it.gameId + (it.recompilationSlug ?: "") }) { game ->
-                        CloudGameCard(game, onClick = { onGameClick(game.gameId, game.title, game.recompilationSlug) })
+                        items(games.value, key = { it.gameId + (it.recompilationSlug ?: "") }) { game ->
+                            CloudGameCard(game, onClick = { onGameClick(game.gameId, game.title, game.recompilationSlug) })
+                        }
                     }
                 }
             }
@@ -357,6 +371,7 @@ internal fun GameCloudScreen(
     viewModel: GameCloudViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbarHostState.current
     val resources = LocalResources.current
     LaunchedEffect(viewModel) {
@@ -378,70 +393,77 @@ internal fun GameCloudScreen(
             NotActive()
             return@Column
         }
-        LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        HydraPullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = viewModel::pullToRefresh,
+            modifier = Modifier.fillMaxSize(),
         ) {
-            (state.games as? CloudLoad.Ready)?.let { games ->
-                item(key = "summary") { CloudSummary(games.value, state.subscription) }
-            }
-            item(key = "snapshot-title") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionTitle(stringResource(R.string.cloud_saves_section), modifier = Modifier.weight(1f))
-                    (state.snapshot as? CloudLoad.Ready)?.let { snapshot ->
-                        SnapshotStatusPill(synced = snapshot.value != null)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                (state.games as? CloudLoad.Ready)?.let { games ->
+                    item(key = "summary") { CloudSummary(games.value, state.subscription) }
+                }
+                item(key = "snapshot-title") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionTitle(stringResource(R.string.cloud_saves_section), modifier = Modifier.weight(1f))
+                        (state.snapshot as? CloudLoad.Ready)?.let { snapshot ->
+                            SnapshotStatusPill(synced = snapshot.value != null)
+                        }
                     }
                 }
-            }
-            item(key = "snapshot") {
-                when (val snapshot = state.snapshot) {
-                    CloudLoad.Loading -> Box(Modifier.fillMaxWidth().height(120.dp).clip(CardShape).background(HydraColors.SurfaceLow))
-                    CloudLoad.Failed -> LoadFailed(viewModel::refresh)
-                    is CloudLoad.Ready -> SnapshotCard(
-                        snapshot = snapshot.value,
-                        gameTitle = state.title,
-                        busy = state.busy,
-                        onDelete = { confirmDeleteSnapshot = true },
-                        onViewFiles = { snapshot.value?.let { viewModel.showFiles(it.id) } },
-                    )
-                }
-            }
-            val backups = state.backups
-            if (state.showsBackups && !(backups is CloudLoad.Ready && backups.value.isEmpty())) {
-                item(key = "backups-title") {
-                    Column(Modifier.padding(top = 12.dp)) {
-                        SectionTitle(
-                            stringResource(R.string.cloud_backups_section),
-                            (backups as? CloudLoad.Ready)?.let { "${it.value.size} / ${CloudRepository.BACKUPS_PER_GAME}" },
+                item(key = "snapshot") {
+                    when (val snapshot = state.snapshot) {
+                        CloudLoad.Loading -> Box(Modifier.fillMaxWidth().height(120.dp).clip(CardShape).background(HydraColors.SurfaceLow))
+                        CloudLoad.Failed -> LoadFailed(viewModel::refresh)
+                        is CloudLoad.Ready -> SnapshotCard(
+                            snapshot = snapshot.value,
+                            gameTitle = state.title,
+                            busy = state.busy,
+                            onDelete = { confirmDeleteSnapshot = true },
+                            onViewFiles = { snapshot.value?.let { viewModel.showFiles(it.id) } },
                         )
-                        Text(stringResource(R.string.cloud_backups_description), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
                     }
                 }
-                when (backups) {
-                    CloudLoad.Loading -> item(key = "backups-loading") {
-                        Box(Modifier.fillMaxWidth().height(112.dp).clip(CardShape).background(HydraColors.SurfaceLow))
+                val backups = state.backups
+                if (state.showsBackups && !(backups is CloudLoad.Ready && backups.value.isEmpty())) {
+                    item(key = "backups-title") {
+                        Column(Modifier.padding(top = 12.dp)) {
+                            SectionTitle(
+                                stringResource(R.string.cloud_backups_section),
+                                (backups as? CloudLoad.Ready)?.let { "${it.value.size} / ${CloudRepository.BACKUPS_PER_GAME}" },
+                            )
+                            Text(stringResource(R.string.cloud_backups_description), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+                        }
                     }
-                    CloudLoad.Failed -> item(key = "backups-failed") { LoadFailed(viewModel::refresh) }
-                    is CloudLoad.Ready -> items(backups.value, key = { it.id }) { backup ->
-                        BackupCard(backup, enabled = !state.busy, onOptions = { optionsForId = backup.id })
+                    when (backups) {
+                        CloudLoad.Loading -> item(key = "backups-loading") {
+                            Box(Modifier.fillMaxWidth().height(112.dp).clip(CardShape).background(HydraColors.SurfaceLow))
+                        }
+                        CloudLoad.Failed -> item(key = "backups-failed") { LoadFailed(viewModel::refresh) }
+                        is CloudLoad.Ready -> items(backups.value, key = { it.id }) { backup ->
+                            BackupCard(backup, enabled = !state.busy, onOptions = { optionsForId = backup.id })
+                        }
                     }
                 }
-            }
-            val saves = state.emulatorSaves
-            if (!(saves is CloudLoad.Ready && saves.value.isEmpty())) {
-                item(key = "emulator-title") {
-                    Column(Modifier.padding(top = 12.dp)) {
-                        SectionTitle(stringResource(R.string.cloud_emulator_saves_section), (saves as? CloudLoad.Ready)?.value?.size?.toString())
-                        Text(stringResource(R.string.cloud_emulator_saves_description), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+                val saves = state.emulatorSaves
+                if (!(saves is CloudLoad.Ready && saves.value.isEmpty())) {
+                    item(key = "emulator-title") {
+                        Column(Modifier.padding(top = 12.dp)) {
+                            SectionTitle(stringResource(R.string.cloud_emulator_saves_section), (saves as? CloudLoad.Ready)?.value?.size?.toString())
+                            Text(stringResource(R.string.cloud_emulator_saves_description), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+                        }
                     }
-                }
-                when (saves) {
-                    CloudLoad.Loading -> item(key = "emulator-loading") {
-                        Box(Modifier.fillMaxWidth().height(96.dp).clip(CardShape).background(HydraColors.SurfaceLow))
-                    }
-                    CloudLoad.Failed -> item(key = "emulator-failed") { LoadFailed(viewModel::refresh) }
-                    is CloudLoad.Ready -> items(saves.value, key = { "emulator-${it.id}" }) { save ->
-                        EmulatorSaveCard(save, enabled = !state.busy, onOptions = { saveOptionsId = save.id })
+                    when (saves) {
+                        CloudLoad.Loading -> item(key = "emulator-loading") {
+                            Box(Modifier.fillMaxWidth().height(96.dp).clip(CardShape).background(HydraColors.SurfaceLow))
+                        }
+                        CloudLoad.Failed -> item(key = "emulator-failed") { LoadFailed(viewModel::refresh) }
+                        is CloudLoad.Ready -> items(saves.value, key = { "emulator-${it.id}" }) { save ->
+                            EmulatorSaveCard(save, enabled = !state.busy, onOptions = { saveOptionsId = save.id })
+                        }
                     }
                 }
             }
@@ -862,6 +884,7 @@ private val GameCloudEvent.message: Int
         GameCloudEvent.PinLimitReached -> R.string.cloud_pin_limit
         GameCloudEvent.PinnedCannotBeDeleted -> R.string.cloud_pinned_undeletable
         GameCloudEvent.ActionFailed -> R.string.cloud_action_failed
+        GameCloudEvent.RefreshFailed -> R.string.cloud_error_title
     }
 
 @Composable
