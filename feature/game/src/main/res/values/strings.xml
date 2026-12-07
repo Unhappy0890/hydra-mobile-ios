@@ -208,10 +208,10 @@
     <string name="thread_reply_deleted">Reply deleted</string>
     <string name="thread_delete_failed">Couldn\'t delete your reply</string>
     <string name="game_languages">Languages</string>
-    <string name="game_languages_audio">Full audio</string>
-    <string name="game_languages_text_only">Text only</string>
+    <string name="game_languages_audio">Audio</string>
+    <string name="game_languages_text_only">Captions</string>
     <string name="game_languages_label">"%1$s: "</string>
-    <string name="game_languages_no_audio">No full audio</string>
+    <string name="game_languages_no_audio">No audio</string>
     <string name="game_languages_show_more">Show more</string>
     <string name="thread_delete_review">Delete your review</string>
     <string name="thread_delete_review_title">Delete your review?</string>
