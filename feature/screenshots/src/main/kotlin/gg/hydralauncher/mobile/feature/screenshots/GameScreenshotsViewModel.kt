@@ -124,8 +124,8 @@ class GameScreenshotsViewModel @Inject constructor(
     fun retry() {
         val state = _uiState.value
         when (state.tab) {
-            GameScreenshotsTab.Community -> loadCommunity(reset = !state.community.loaded)
-            GameScreenshotsTab.Mine -> loadMine(reset = !state.mine.loaded)
+            GameScreenshotsTab.Community -> loadCommunity(reset = !state.community.loaded, keepShown = state.community.screenshots.isNotEmpty())
+            GameScreenshotsTab.Mine -> loadMine(reset = !state.mine.loaded, keepShown = state.mine.screenshots.isNotEmpty())
         }
     }
 
