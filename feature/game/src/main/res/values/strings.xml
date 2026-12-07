@@ -249,7 +249,7 @@
     <string name="game_ranking_metric_streak">Play streak</string>
     <string name="game_not_played_yet">You haven\'t played this yet</string>
     <string name="game_played_for">Played for %1$s</string>
-    <string name="game_last_played">last played %1$s</string>
+    <string name="game_last_played">Last played %1$s</string>
     <string name="game_playtime_manual">Set manually</string>
     <string name="game_ranking_title">Ranking</string>
     <string name="game_cloud_title">Cloud saves</string>

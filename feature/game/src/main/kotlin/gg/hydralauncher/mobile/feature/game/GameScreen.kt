@@ -959,26 +959,34 @@ private fun StatsLine(stats: GameStats) {
 
 @Composable
 private fun PlaytimeLine(playtimeMinutes: Int, lastPlayedAt: Long?, manualPlaytime: Boolean, modifier: Modifier = Modifier) {
-    val text = if (playtimeMinutes <= 0) {
-        stringResource(R.string.game_not_played_yet)
-    } else {
-        val played = stringResource(R.string.game_played_for, formatPlaytime(playtimeMinutes))
-        val last = lastPlayedAt?.let {
-            stringResource(R.string.game_last_played, DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString())
-        }
-        listOfNotNull(played, last).joinToString(" · ")
+    val played = playtimeMinutes > 0
+    val lastPlayed = lastPlayedAt?.takeIf { played }?.let {
+        stringResource(R.string.game_last_played, DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString())
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(HydraIcons.Clock, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(14.dp))
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = HydraColors.Body,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        if (manualPlaytime && playtimeMinutes > 0) ManualPlaytimePill()
+        Column(Modifier.weight(1f, fill = false)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    if (played) stringResource(R.string.game_played_for, formatPlaytime(playtimeMinutes)) else stringResource(R.string.game_not_played_yet),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = HydraColors.Body,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (manualPlaytime && played) ManualPlaytimePill()
+            }
+            if (lastPlayed != null) {
+                Text(
+                    lastPlayed,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HydraColors.Secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
