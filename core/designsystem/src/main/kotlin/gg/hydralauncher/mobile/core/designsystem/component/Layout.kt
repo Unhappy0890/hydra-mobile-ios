@@ -342,10 +342,13 @@ fun NetworkImage(
 
 private const val IMAGE_RETRY_DELAY_MILLIS = 2_000L
 private const val IMAGE_RETRY_MAX_WAIT_MILLIS = 30_000L
+private const val HTTP_REQUEST_TIMEOUT = 408
+private const val HTTP_TOO_MANY_REQUESTS = 429
+private const val HTTP_SERVER_ERROR = 500
 
 private fun Throwable.isTemporaryNetworkError(): Boolean = when (this) {
     is IOException -> true
-    is HttpException -> response.code == 408 || response.code == 429 || response.code >= 500
+    is HttpException -> response.code == HTTP_REQUEST_TIMEOUT || response.code == HTTP_TOO_MANY_REQUESTS || response.code >= HTTP_SERVER_ERROR
     else -> false
 }
 
