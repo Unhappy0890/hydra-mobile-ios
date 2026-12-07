@@ -30,7 +30,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -287,8 +290,11 @@ fun NetworkImage(
     colorFilter: ColorFilter? = null,
     onLoaded: (() -> Unit)? = null,
     cacheKey: String? = null,
+    fallbackUrls: List<String> = emptyList(),
 ) {
-    val model = rememberImageModel(url, cacheKey)
+    var attempt by remember(url, fallbackUrls) { mutableIntStateOf(0) }
+    val current = if (attempt == 0) url else fallbackUrls.getOrNull(attempt - 1)
+    val model = rememberImageModel(current, cacheKey.takeIf { attempt == 0 })
     Box(modifier.background(placeholderColor)) {
         AsyncImage(
             model = model,
@@ -297,6 +303,7 @@ fun NetworkImage(
             alignment = alignment,
             colorFilter = colorFilter,
             onSuccess = onLoaded?.let { loaded -> { loaded() } },
+            onError = { if (attempt < fallbackUrls.size) attempt++ },
             modifier = Modifier.matchParentSize(),
         )
     }

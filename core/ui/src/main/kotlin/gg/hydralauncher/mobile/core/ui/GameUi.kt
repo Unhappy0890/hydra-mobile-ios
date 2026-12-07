@@ -66,16 +66,38 @@ fun GameCover(
             .border(1.dp, HydraColors.Border, shape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            HydraIcons.Gamepad,
-            contentDescription = null,
-            tint = HydraColors.Disabled,
-            modifier = Modifier.fillMaxWidth(0.4f).widthIn(max = 40.dp).aspectRatio(1f),
-        )
+        CoverPlaceholderIcon()
         if (url.isNotBlank()) {
-            NetworkImage(url = url, contentDescription = null, placeholderColor = Color.Transparent, modifier = Modifier.matchParentSize())
+            val urls = steamCoverUrls(url, preferSmall = false)
+            NetworkImage(
+                url = urls.first(),
+                contentDescription = null,
+                placeholderColor = Color.Transparent,
+                fallbackUrls = urls.drop(1),
+                modifier = Modifier.matchParentSize(),
+            )
         }
     }
+}
+
+private const val STEAM_COVER = "library_600x900.jpg"
+private const val STEAM_COVER_2X = "library_600x900_2x.jpg"
+
+private fun steamCoverUrls(url: String, preferSmall: Boolean): List<String> {
+    if (!url.endsWith(STEAM_COVER_2X)) return listOf(url)
+    val base = url.removeSuffix(STEAM_COVER_2X)
+    val sizes = if (preferSmall) listOf(base + STEAM_COVER, url) else listOf(url, base + STEAM_COVER)
+    return sizes + "${base}header.jpg"
+}
+
+@Composable
+private fun CoverPlaceholderIcon(modifier: Modifier = Modifier) {
+    Icon(
+        HydraIcons.Gamepad,
+        contentDescription = null,
+        tint = HydraColors.Disabled,
+        modifier = modifier.fillMaxWidth(0.4f).widthIn(max = 40.dp).aspectRatio(1f),
+    )
 }
 
 /**
@@ -101,7 +123,17 @@ fun LibraryGameCard(
             .border(if (platinum) 1.5.dp else 1.dp, if (platinum) HydraColors.PlatinumBorder else HydraColors.Border, shape)
             .libraryCardClicks(entry, onClick, onLongClick, platinum),
     ) {
-        NetworkImage(url = entry.game.coverUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(HydraColors.SurfaceLow), contentAlignment = Alignment.Center) {
+            CoverPlaceholderIcon()
+            val urls = steamCoverUrls(entry.game.coverUrl, preferSmall = true)
+            NetworkImage(
+                url = urls.first(),
+                contentDescription = null,
+                placeholderColor = Color.Transparent,
+                fallbackUrls = urls.drop(1),
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         // The desktop's breakpoints: short playtime under 200 wide.
         if (playingNow) {
             PlayingBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
