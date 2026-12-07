@@ -46,6 +46,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSegmented
+import gg.hydralauncher.mobile.core.designsystem.component.SideBySideOrStacked
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Leaderboard
@@ -217,7 +218,7 @@ internal fun BoardFilterRow(
     onPeriod: (LeaderboardPeriod) -> Unit,
     onScope: (LeaderboardScope) -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    SideBySideOrStacked {
         if (showScope) {
             HydraSegmented(
                 options = LeaderboardScope.entries,
@@ -229,7 +230,6 @@ internal fun BoardFilterRow(
                     }
                 },
                 onSelect = onScope,
-                modifier = Modifier.weight(1f),
             )
         }
         HydraSegmented(
@@ -237,7 +237,6 @@ internal fun BoardFilterRow(
             selected = filters.period,
             label = { periodLabel(it) },
             onSelect = onPeriod,
-            modifier = Modifier.weight(1f),
         )
     }
 }
