@@ -29,8 +29,8 @@
     <string name="game_close">Close</string>
     <string name="game_play_trailer">Play trailer</string>
 
-    <string name="game_stat_players">Active players</string>
-    <string name="game_stat_rating">Rating</string>
+    <string name="game_stat_players_inline">%1$s playing</string>
+    <string name="game_stat_rating_inline">%1$s rating</string>
 
     <string name="game_about">About</string>
     <string name="game_read_more">Read more</string>
@@ -208,11 +208,11 @@
     <string name="thread_reply_deleted">Reply deleted</string>
     <string name="thread_delete_failed">Couldn\'t delete your reply</string>
     <string name="game_languages">Languages</string>
-    <string name="game_language">Language</string>
-    <string name="game_language_audio">Audio</string>
-    <string name="game_language_audio_yes">Full audio</string>
-    <string name="game_language_audio_no">No audio</string>
-    <string name="game_languages_show_all">Show all %1$d</string>
+    <string name="game_languages_audio">Audio</string>
+    <string name="game_languages_text_only">Captions</string>
+    <string name="game_languages_label">"%1$s: "</string>
+    <string name="game_languages_no_audio">No audio</string>
+    <string name="game_languages_show_more">Show more</string>
     <string name="thread_delete_review">Delete your review</string>
     <string name="thread_delete_review_title">Delete your review?</string>
     <string name="thread_delete_review_text">Your review and every reply to it will be removed. This can\'t be undone.</string>
@@ -226,6 +226,7 @@
     <string name="game_requirements">System requirements</string>
     <string name="game_requirements_minimum">Minimum</string>
     <string name="game_requirements_recommended">Recommended</string>
+    <string name="game_requirements_show">Show system requirements</string>
     <string name="game_regions">Regions</string>
     <string name="game_region_usa">USA</string>
     <string name="game_region_europe">Europe</string>
@@ -248,7 +249,7 @@
     <string name="game_ranking_metric_streak">Play streak</string>
     <string name="game_not_played_yet">You haven\'t played this yet</string>
     <string name="game_played_for">Played for %1$s</string>
-    <string name="game_last_played">last played %1$s</string>
+    <string name="game_last_played">Last played %1$s</string>
     <string name="game_playtime_manual">Set manually</string>
     <string name="game_ranking_title">Ranking</string>
     <string name="game_cloud_title">Cloud saves</string>

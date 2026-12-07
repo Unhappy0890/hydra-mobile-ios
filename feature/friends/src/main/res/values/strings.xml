@@ -115,6 +115,7 @@
     <string name="chat_message_placeholder">Message %1$s</string>
     <string name="chat_send">Send message</string>
     <string name="chat_add_emoji">Add emoji</string>
+    <string name="chat_show_keyboard">Show keyboard</string>
     <string name="chat_offline_hint">%1$s is offline. They\'ll see your messages when they\'re back.</string>
     <string name="chat_cannot_send_hint">You can only message friends. Your history with %1$s stays here.</string>
     <string name="chat_rate_limited_hint">You\'re sending messages too fast. Wait a moment before sending more.</string>
@@ -138,7 +139,6 @@
     <string name="chat_react_with">React with %1$s</string>
     <string name="chat_more_reactions">More reactions</string>
     <string name="chat_choose_reaction">Choose a reaction</string>
-    <string name="chat_choose_emoji">Choose an emoji</string>
     <string name="chat_reaction_mine">You reacted with %1$s</string>
     <string name="chat_reaction_friend">%1$s reacted with %2$s</string>
     <string name="chat_reaction_both">You and %1$s reacted with %2$s</string>

@@ -19,13 +19,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSegmented
+import gg.hydralauncher.mobile.core.designsystem.component.SectionHeader
 import gg.hydralauncher.mobile.core.designsystem.component.SideBySideOrStacked
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Leaderboard
@@ -51,79 +50,75 @@ internal fun GameRankingSection(
     onProfileClick: (LeaderboardUser) -> Unit,
     onViewFull: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.game_ranking_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
-            )
-        }
-        SideBySideOrStacked(Modifier.fillMaxWidth().padding(bottom = 4.dp), spacing = 8.dp) {
-            if (state.extended && state.signedIn) {
-                HydraSegmented(
-                    options = LeaderboardScope.entries,
-                    selected = state.scope,
-                    label = { scope ->
-                        stringResource(if (scope == LeaderboardScope.Global) R.string.game_ranking_global else R.string.game_ranking_friends)
-                    },
-                    onSelect = onScope,
-                )
-            }
-            HydraSegmented(
-                options = LeaderboardPeriod.entries,
-                selected = state.period,
-                label = { period ->
-                    stringResource(if (period == LeaderboardPeriod.Week) R.string.game_ranking_week else R.string.game_ranking_all_time)
-                },
-                onSelect = onPeriod,
-            )
-        }
-        val selectedMetric = (state.board as? GameRankingBoard.Ready)?.metric?.id
-        if (state.metrics.size > 1) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.metrics.forEach { metric ->
-                    HydraChip(
-                        label = gameMetricTitle(metric),
-                        onClick = { onMetric(metric.id) },
-                        selected = metric.id == selectedMetric,
+    Column(Modifier.padding(top = SectionGap)) {
+        SectionHeader(stringResource(R.string.game_ranking_title))
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SideBySideOrStacked(Modifier.fillMaxWidth().padding(bottom = 4.dp), spacing = 8.dp) {
+                if (state.extended && state.signedIn) {
+                    HydraSegmented(
+                        options = LeaderboardScope.entries,
+                        selected = state.scope,
+                        label = { scope ->
+                            stringResource(if (scope == LeaderboardScope.Global) R.string.game_ranking_global else R.string.game_ranking_friends)
+                        },
+                        onSelect = onScope,
                     )
                 }
-            }
-        }
-        when (val board = state.board) {
-            GameRankingBoard.Loading -> repeat(3) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Color(0x08FFFFFF)),
+                HydraSegmented(
+                    options = LeaderboardPeriod.entries,
+                    selected = state.period,
+                    label = { period ->
+                        stringResource(if (period == LeaderboardPeriod.Week) R.string.game_ranking_week else R.string.game_ranking_all_time)
+                    },
+                    onSelect = onPeriod,
                 )
             }
-            GameRankingBoard.Failed -> RankingMessage(
-                text = stringResource(R.string.game_ranking_error),
-                action = stringResource(R.string.game_ranking_retry),
-                onAction = onRetry,
-            )
-            is GameRankingBoard.Ready -> RankingRows(
-                board = board.board,
-                kind = board.metric.kind,
-                state = state,
-                onProfileClick = onProfileClick,
-                onSeeAllTime = { onPeriod(LeaderboardPeriod.AllTime) },
+            val selectedMetric = (state.board as? GameRankingBoard.Ready)?.metric?.id
+            if (state.metrics.size > 1) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.metrics.forEach { metric ->
+                        HydraChip(
+                            label = gameMetricTitle(metric),
+                            onClick = { onMetric(metric.id) },
+                            selected = metric.id == selectedMetric,
+                        )
+                    }
+                }
+            }
+            when (val board = state.board) {
+                GameRankingBoard.Loading -> repeat(3) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0x08FFFFFF)),
+                    )
+                }
+                GameRankingBoard.Failed -> RankingMessage(
+                    text = stringResource(R.string.game_ranking_error),
+                    action = stringResource(R.string.game_ranking_retry),
+                    onAction = onRetry,
+                )
+                is GameRankingBoard.Ready -> RankingRows(
+                    board = board.board,
+                    kind = board.metric.kind,
+                    state = state,
+                    onProfileClick = onProfileClick,
+                    onSeeAllTime = { onPeriod(LeaderboardPeriod.AllTime) },
+                )
+            }
+            HydraButton(
+                text = stringResource(R.string.game_ranking_view_full),
+                onClick = onViewFull,
+                style = HydraButtonStyle.Outline,
+                height = 44.dp,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
-        HydraButton(
-            text = stringResource(R.string.game_ranking_view_full),
-            onClick = onViewFull,
-            style = HydraButtonStyle.Outline,
-            height = 44.dp,
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-        )
     }
 }
 

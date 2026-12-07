@@ -1,5 +1,7 @@
 package gg.hydralauncher.mobile.core.designsystem.component
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,8 +32,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -50,11 +56,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
+import coil3.network.HttpException
 import coil3.request.ImageRequest
 import gg.hydralauncher.mobile.core.designsystem.R
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.designsystem.theme.OverlineStyle
+import java.io.IOException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Small M3 top app bar in Hydra colours; titleLarge, 64dp, handles status bar insets.
@@ -295,18 +305,57 @@ fun NetworkImage(
     var attempt by remember(url, fallbackUrls) { mutableIntStateOf(0) }
     val current = if (attempt == 0) url else fallbackUrls.getOrNull(attempt - 1)
     val model = rememberImageModel(current, cacheKey.takeIf { attempt == 0 })
-    Box(modifier.background(placeholderColor)) {
-        AsyncImage(
-            model = model,
-            contentDescription = contentDescription,
-            contentScale = contentScale,
-            alignment = alignment,
-            colorFilter = colorFilter,
-            onSuccess = onLoaded?.let { loaded -> { loaded() } },
-            onError = { if (attempt < fallbackUrls.size) attempt++ },
-            modifier = Modifier.matchParentSize(),
-        )
+    val context = LocalContext.current
+    var retried by remember(model) { mutableStateOf(false) }
+    var retryPending by remember(model) { mutableStateOf(false) }
+    LaunchedEffect(retryPending) {
+        if (retryPending) {
+            delay(IMAGE_RETRY_DELAY_MILLIS)
+            val connectivity = context.getSystemService(ConnectivityManager::class.java)
+            withTimeoutOrNull(IMAGE_RETRY_MAX_WAIT_MILLIS) {
+                while (connectivity?.isOnline() == false) delay(IMAGE_RETRY_DELAY_MILLIS)
+            }
+            retried = true
+            retryPending = false
+        }
     }
+    Box(modifier.background(placeholderColor)) {
+        key(model, retried) {
+            AsyncImage(
+                model = model,
+                contentDescription = contentDescription,
+                contentScale = contentScale,
+                alignment = alignment,
+                colorFilter = colorFilter,
+                onSuccess = onLoaded?.let { loaded -> { loaded() } },
+                onError = { error ->
+                    when {
+                        !retried && error.result.throwable.isTemporaryNetworkError() -> retryPending = true
+                        attempt < fallbackUrls.size -> attempt++
+                    }
+                },
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+    }
+}
+
+private const val IMAGE_RETRY_DELAY_MILLIS = 2_000L
+private const val IMAGE_RETRY_MAX_WAIT_MILLIS = 30_000L
+private const val HTTP_REQUEST_TIMEOUT = 408
+private const val HTTP_TOO_MANY_REQUESTS = 429
+private const val HTTP_SERVER_ERROR = 500
+
+private fun Throwable.isTemporaryNetworkError(): Boolean = when (this) {
+    is IOException -> true
+    is HttpException -> response.code == HTTP_REQUEST_TIMEOUT || response.code == HTTP_TOO_MANY_REQUESTS || response.code >= HTTP_SERVER_ERROR
+    else -> false
+}
+
+private fun ConnectivityManager.isOnline(): Boolean {
+    val capabilities = activeNetwork?.let(::getNetworkCapabilities) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }
 
 @Composable
