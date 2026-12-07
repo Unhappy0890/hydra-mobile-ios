@@ -6,11 +6,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -328,14 +330,6 @@ internal fun EmojiPickerSheet(
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var category by rememberSaveable { mutableStateOf(EmojiCategory.Recent) }
-    val search = query.trim().lowercase()
-    val shown = when {
-        search.isNotEmpty() -> AllEmoji.filter { search in it.name }
-        category == EmojiCategory.Recent -> recent.map(::emojiEntry)
-        else -> EmojiCatalog.getValue(category)
-    }
     HydraBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Row(
             modifier = Modifier
@@ -353,92 +347,117 @@ internal fun EmojiPickerSheet(
                 tint = HydraColors.Secondary,
             )
         }
-        SearchBox(query = query, onQueryChange = { query = it })
-        if (search.isEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-            ) {
-                EmojiCategory.entries.forEach { entry ->
-                    val active = entry == category
-                    val label = categoryLabel(entry)
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
-                            .clickable(role = Role.Tab, onClick = { category = entry })
-                            .semantics {
-                                contentDescription = label
-                                this.selected = active
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            categoryIcon(entry),
-                            contentDescription = null,
-                            tint = if (active) HydraColors.Muted else HydraColors.Placeholder,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        if (active) {
-                            Box(
-                                Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .fillMaxWidth()
-                                    .height(2.dp)
-                                    .background(HydraColors.Muted),
-                            )
-                        }
-                    }
-                }
-            }
-            HydraDivider(color = HydraColors.Border)
-        }
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(8),
+        EmojiPicker(recent, selected, onPick, searchable = true, gridModifier = Modifier.height(320.dp))
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+internal fun EmojiPanel(recent: List<String>, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.background(HydraColors.SurfaceLow).navigationBarsPadding()) {
+        EmojiPicker(recent, selected = null, onPick = onPick, searchable = false, gridModifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun ColumnScope.EmojiPicker(
+    recent: List<String>,
+    selected: String?,
+    onPick: (String) -> Unit,
+    searchable: Boolean,
+    gridModifier: Modifier,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf(EmojiCategory.Recent) }
+    val search = query.trim().lowercase()
+    val shown = when {
+        search.isNotEmpty() -> AllEmoji.filter { search in it.name }
+        category == EmojiCategory.Recent -> recent.map(::emojiEntry)
+        else -> EmojiCatalog.getValue(category)
+    }
+    if (searchable) SearchBox(query = query, onQueryChange = { query = it })
+    if (search.isEmpty()) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(320.dp)
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 8.dp),
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }, key = "title") {
-                Text(
-                    text = if (search.isEmpty()) categoryLabel(category).uppercase() else stringResource(R.string.chat_emoji_search_results).uppercase(),
-                    style = OverlineStyle,
-                    color = HydraColors.Secondary,
-                    modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 8.dp),
-                )
-            }
-            if (shown.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "none") {
-                    Column(
-                        modifier = Modifier.padding(vertical = 48.dp, horizontal = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(stringResource(R.string.chat_emoji_no_results_title), style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            stringResource(R.string.chat_emoji_no_results_description, query.trim()),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = HydraColors.Secondary,
-                            textAlign = TextAlign.Center,
+            EmojiCategory.entries.forEach { entry ->
+                val active = entry == category
+                val label = categoryLabel(entry)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clickable(role = Role.Tab, onClick = { category = entry })
+                        .semantics {
+                            contentDescription = label
+                            this.selected = active
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        categoryIcon(entry),
+                        contentDescription = null,
+                        tint = if (active) HydraColors.Muted else HydraColors.Placeholder,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    if (active) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(2.dp)
+                                .background(HydraColors.Muted),
                         )
                     }
                 }
             }
-            items(shown, key = { it.char }) { entry ->
-                Box(
-                    modifier = Modifier
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (entry.char == selected) SelectedFill else Color.Transparent)
-                        .clickable(role = Role.Button, onClick = { onPick(entry.char) })
-                        .semantics { contentDescription = entry.name },
-                    contentAlignment = Alignment.Center,
-                ) { Text(entry.char, fontSize = 26.sp) }
+        }
+        HydraDivider(color = HydraColors.Border)
+    }
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(8),
+        modifier = gridModifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }, key = "title") {
+            Text(
+                text = if (search.isEmpty()) categoryLabel(category).uppercase() else stringResource(R.string.chat_emoji_search_results).uppercase(),
+                style = OverlineStyle,
+                color = HydraColors.Secondary,
+                modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 8.dp),
+            )
+        }
+        if (shown.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }, key = "none") {
+                Column(
+                    modifier = Modifier.padding(vertical = 48.dp, horizontal = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(stringResource(R.string.chat_emoji_no_results_title), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        stringResource(R.string.chat_emoji_no_results_description, query.trim()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HydraColors.Secondary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
-        Spacer(Modifier.height(16.dp))
+        items(shown, key = { it.char }) { entry ->
+            Box(
+                modifier = Modifier
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (entry.char == selected) SelectedFill else Color.Transparent)
+                    .clickable(role = Role.Button, onClick = { onPick(entry.char) })
+                    .semantics { contentDescription = entry.name },
+                contentAlignment = Alignment.Center,
+            ) { Text(entry.char, fontSize = 26.sp) }
+        }
     }
 }
 

@@ -3,6 +3,7 @@ package gg.hydralauncher.mobile.feature.friends.chat
 import android.content.ClipData
 import android.os.Build
 import android.view.inputmethod.InputContentInfo
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
@@ -21,8 +22,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,13 +33,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -56,6 +61,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +79,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -123,10 +131,17 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
-/** Picker target for the message being written, rather than a message's reaction. */
-private const val COMPOSER = -1
+private val FallbackKeyboardHeight = 300.dp
+private const val KEYBOARD_START_MILLIS = 600L
+private const val KEYBOARD_RISE_MILLIS = 1_000L
+
+private enum class EmojiPanelState { Closed, Open, ToKeyboard }
 private const val KEYBOARD_CONTENT_GRANT = "EXTRA_INPUT_CONTENT_INFO"
 
 @Composable
@@ -178,6 +193,7 @@ internal fun ConversationScreen(
         }
     }
     var pickerFor by rememberSaveable { mutableStateOf<Int?>(null) }
+    var emojiPanel by rememberSaveable { mutableStateOf(EmojiPanelState.Closed) }
     var leavingUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var flashSeq by remember { mutableStateOf<Int?>(null) }
     val composerFocus = remember { FocusRequester() }
@@ -381,7 +397,10 @@ internal fun ConversationScreen(
             replyTo = replyTo,
             onShowReply = { replyTo?.seq?.let(::jumpTo) },
             onCancelReply = viewModel::cancelReply,
-            onEmoji = { pickerFor = COMPOSER },
+            emojiPanel = emojiPanel,
+            onEmojiPanelChange = { emojiPanel = it },
+            recentEmoji = viewModel.recentEmoji,
+            onEmojiPick = viewModel::insertEmoji,
             images = images,
             imagesEnabled = imagesEnabled,
             preparingImages = viewModel.preparingImages,
@@ -499,15 +518,13 @@ internal fun ConversationScreen(
 
     val pickerTarget = pickerFor
     if (pickerTarget != null) {
-        val forComposer = pickerTarget == COMPOSER
         EmojiPickerSheet(
-            title = stringResource(if (forComposer) R.string.chat_choose_emoji else R.string.chat_choose_reaction),
+            title = stringResource(R.string.chat_choose_reaction),
             recent = viewModel.recentEmoji,
-            selected = if (forComposer) null else thread.messages.firstOrNull { it.seq == pickerTarget }?.reactions?.firstOrNull { it.fromMe }?.emoji,
+            selected = thread.messages.firstOrNull { it.seq == pickerTarget }?.reactions?.firstOrNull { it.fromMe }?.emoji,
             onPick = { emoji ->
-                if (forComposer) viewModel.insertEmoji(emoji) else viewModel.react(pickerTarget, emoji)
+                viewModel.react(pickerTarget, emoji)
                 pickerFor = null
-                if (forComposer) runCatching { composerFocus.requestFocus() }
             },
             onDismiss = { pickerFor = null },
         )
@@ -756,7 +773,10 @@ private fun Composer(
     replyTo: ChatMessage?,
     onShowReply: () -> Unit,
     onCancelReply: () -> Unit,
-    onEmoji: () -> Unit,
+    emojiPanel: EmojiPanelState,
+    onEmojiPanelChange: (EmojiPanelState) -> Unit,
+    recentEmoji: List<String>,
+    onEmojiPick: (String) -> Unit,
     images: List<ChatDraftImage>,
     imagesEnabled: Boolean,
     preparingImages: Boolean,
@@ -809,124 +829,191 @@ private fun Composer(
         replyTo != null || draft.isNotEmpty() || images.isNotEmpty() -> HydraColors.BorderStrong
         else -> HydraColors.Border
     }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(canSend) {
+        if (!canSend) onEmojiPanelChange(EmojiPanelState.Closed)
+    }
+    BackHandler(enabled = emojiPanel == EmojiPanelState.Open) { onEmojiPanelChange(EmojiPanelState.Closed) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(HydraColors.Background)
-            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
-            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
+            .background(HydraColors.Background),
     ) {
-        Column(
-            modifier = Modifier
-                .offset { IntOffset(shake.value.dp.roundToPx(), 0) }
-                .fillMaxWidth()
-                .clip(boxShape)
-                .background(HydraColors.SurfaceLow)
-                .border(1.dp, border, boxShape),
-        ) {
-            if (replyTo != null) ReplyStrip(replyTo, friendName, onShowReply, onCancelReply)
-            if (images.isNotEmpty()) ComposerImages(images, onToggleSpoiler, onRemoveImage)
-            Row(
-                modifier = Modifier.padding(4.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                if (imagesEnabled) {
-                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                        HydraIconButton(
-                            icon = HydraIcons.Image,
-                            contentDescription = stringResource(R.string.chat_add_images),
-                            onClick = onAddImages,
-                            enabled = canSend && !preparingImages && images.size < IMAGES_PER_MESSAGE,
-                            style = HydraIconButtonStyle.Plain,
-                            size = 48.dp,
-                            iconSize = 22.dp,
-                            tint = HydraColors.Secondary,
-                        )
-                        if (preparingImages) {
-                            CircularProgressIndicator(color = HydraColors.Secondary, strokeWidth = 2.dp, modifier = Modifier.size(30.dp))
-                        }
-                    }
-                }
-                HydraIconButton(
-                    icon = HydraIcons.Smile,
-                    contentDescription = stringResource(R.string.chat_add_emoji),
-                    onClick = onEmoji,
-                    enabled = canSend,
-                    style = HydraIconButtonStyle.Plain,
-                    size = 48.dp,
-                    iconSize = 22.dp,
-                    tint = HydraColors.Secondary,
-                )
-                val placeholder = stringResource(R.string.chat_message_placeholder, friendName)
-                val overLimit = remember(overLimitFrom) { overLimitFrom?.let(::shadeOverLimit) }
-                BasicTextField(
-                    state = field,
-                    enabled = canSend,
-                    lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
-                    textStyle = TextStyle(color = HydraColors.Muted, fontSize = 15.sp, lineHeight = 21.sp),
-                    cursorBrush = SolidColor(HydraColors.Muted),
-                    outputTransformation = overLimit,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .focusRequester(focusRequester)
-                        .contentReceiver { content ->
-                            if (!latestCanPaste || !content.hasMediaType(MediaType.Image)) return@contentReceiver content
-                            val pasted = mutableListOf<String>()
-                            val rest = content.consume { item ->
-                                val uri = item.uri ?: return@consume false
-                                pasted += uri.toString()
-                                true
-                            }
-                            val keyboardGrant = content.platformTransferableContent?.extras
-                                ?.let { BundleCompat.getParcelable(it, KEYBOARD_CONTENT_GRANT, InputContentInfo::class.java) }
-                            latestOnPasteImages(pasted) { keyboardGrant?.releasePermission() }
-                            rest
-                        }
-                        .semantics { contentDescription = placeholder },
-                    decorator = { innerField ->
-                        Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 13.dp), contentAlignment = Alignment.CenterStart) {
-                            if (draft.isEmpty()) Text(placeholder, color = HydraColors.Placeholder, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            innerField()
-                        }
-                    },
-                )
-                SendButton(
-                    enabled = canSend && (draft.isNotBlank() || images.isNotEmpty()),
-                    sendable = sendable,
-                    cooldownSeconds = cooldownSeconds,
-                    cooldownProgress = cooldownProgress,
-                    onClick = onSend,
-                )
-            }
-        }
-        if (hint != null || counter != null) {
-            Row(
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {
+            Column(
                 modifier = Modifier
+                    .offset { IntOffset(shake.value.dp.roundToPx(), 0) }
                     .fillMaxWidth()
-                    .padding(start = 4.dp, end = 4.dp, top = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    .clip(boxShape)
+                    .background(HydraColors.SurfaceLow)
+                    .border(1.dp, border, boxShape),
             ) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (typingHint) TypingDots(HydraColors.Secondary)
-                    if (offlineHint) Icon(HydraIcons.Zzz, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(14.dp))
-                    if (hint != null) {
-                        Text(hint.first, fontSize = 12.sp, lineHeight = 16.sp, color = if (hint.second) HydraColors.ErrorText else HydraColors.Secondary)
+                if (replyTo != null) ReplyStrip(replyTo, friendName, onShowReply, onCancelReply)
+                if (images.isNotEmpty()) ComposerImages(images, onToggleSpoiler, onRemoveImage)
+                Row(
+                    modifier = Modifier.padding(4.dp),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    if (imagesEnabled) {
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            HydraIconButton(
+                                icon = HydraIcons.Image,
+                                contentDescription = stringResource(R.string.chat_add_images),
+                                onClick = onAddImages,
+                                enabled = canSend && !preparingImages && images.size < IMAGES_PER_MESSAGE,
+                                style = HydraIconButtonStyle.Plain,
+                                size = 48.dp,
+                                iconSize = 22.dp,
+                                tint = HydraColors.Secondary,
+                            )
+                            if (preparingImages) {
+                                CircularProgressIndicator(color = HydraColors.Secondary, strokeWidth = 2.dp, modifier = Modifier.size(30.dp))
+                            }
+                        }
                     }
-                }
-                if (counter != null) {
-                    Text(
-                        counter,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        fontWeight = if (counterError) FontWeight.Bold else FontWeight.Normal,
-                        color = if (counterError) HydraColors.ErrorText else HydraColors.Secondary,
+                    val panelOpen = emojiPanel == EmojiPanelState.Open
+                    HydraIconButton(
+                        icon = if (panelOpen) HydraIcons.Keyboard else HydraIcons.Smile,
+                        contentDescription = stringResource(if (panelOpen) R.string.chat_show_keyboard else R.string.chat_add_emoji),
+                        onClick = {
+                            if (panelOpen) {
+                                onEmojiPanelChange(EmojiPanelState.ToKeyboard)
+                                runCatching { focusRequester.requestFocus() }
+                                keyboard?.show()
+                            } else {
+                                onEmojiPanelChange(EmojiPanelState.Open)
+                                keyboard?.hide()
+                            }
+                        },
+                        enabled = canSend,
+                        style = HydraIconButtonStyle.Plain,
+                        size = 48.dp,
+                        iconSize = 22.dp,
+                        tint = HydraColors.Secondary,
+                    )
+                    val placeholder = stringResource(R.string.chat_message_placeholder, friendName)
+                    val overLimit = remember(overLimitFrom) { overLimitFrom?.let(::shadeOverLimit) }
+                    BasicTextField(
+                        state = field,
+                        enabled = canSend,
+                        lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
+                        textStyle = TextStyle(color = HydraColors.Muted, fontSize = 15.sp, lineHeight = 21.sp),
+                        cursorBrush = SolidColor(HydraColors.Muted),
+                        outputTransformation = overLimit,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .focusRequester(focusRequester)
+                            .contentReceiver { content ->
+                                if (!latestCanPaste || !content.hasMediaType(MediaType.Image)) return@contentReceiver content
+                                val pasted = mutableListOf<String>()
+                                val rest = content.consume { item ->
+                                    val uri = item.uri ?: return@consume false
+                                    pasted += uri.toString()
+                                    true
+                                }
+                                val keyboardGrant = content.platformTransferableContent?.extras
+                                    ?.let { BundleCompat.getParcelable(it, KEYBOARD_CONTENT_GRANT, InputContentInfo::class.java) }
+                                latestOnPasteImages(pasted) { keyboardGrant?.releasePermission() }
+                                rest
+                            }
+                            .semantics { contentDescription = placeholder },
+                        decorator = { innerField ->
+                            Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 13.dp), contentAlignment = Alignment.CenterStart) {
+                                if (draft.isEmpty()) Text(placeholder, color = HydraColors.Placeholder, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                innerField()
+                            }
+                        },
+                    )
+                    SendButton(
+                        enabled = canSend && (draft.isNotBlank() || images.isNotEmpty()),
+                        sendable = sendable,
+                        cooldownSeconds = cooldownSeconds,
+                        cooldownProgress = cooldownProgress,
+                        onClick = onSend,
                     )
                 }
             }
+            if (hint != null || counter != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.dp, end = 4.dp, top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (typingHint) TypingDots(HydraColors.Secondary)
+                        if (offlineHint) Icon(HydraIcons.Zzz, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(14.dp))
+                        if (hint != null) {
+                            Text(hint.first, fontSize = 12.sp, lineHeight = 16.sp, color = if (hint.second) HydraColors.ErrorText else HydraColors.Secondary)
+                        }
+                    }
+                    if (counter != null) {
+                        Text(
+                            counter,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            fontWeight = if (counterError) FontWeight.Bold else FontWeight.Normal,
+                            color = if (counterError) HydraColors.ErrorText else HydraColors.Secondary,
+                        )
+                    }
+                }
+            }
         }
+        KeyboardArea(
+            state = emojiPanel,
+            onStateChange = onEmojiPanelChange,
+        ) { modifier -> EmojiPanel(recentEmoji, onEmojiPick, modifier) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun KeyboardArea(
+    state: EmojiPanelState,
+    onStateChange: (EmojiPanelState) -> Unit,
+    panel: @Composable (Modifier) -> Unit,
+) {
+    val density = LocalDensity.current
+    val ime = WindowInsets.ime
+    val imeTarget = WindowInsets.imeAnimationTarget
+    var keyboardHeight by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(imeTarget, density) {
+        snapshotFlow { imeTarget.getBottom(density) }.collect { if (it > 0) keyboardHeight = it }
+    }
+    val latestOnStateChange by rememberUpdatedState(onStateChange)
+    val imeVisible by rememberUpdatedState(WindowInsets.isImeVisible)
+    LaunchedEffect(state) {
+        when (state) {
+            EmojiPanelState.Open -> {
+                snapshotFlow { imeVisible || imeTarget.getBottom(density) > 0 }.distinctUntilChanged().drop(1).first { it }
+                latestOnStateChange(EmojiPanelState.ToKeyboard)
+            }
+            EmojiPanelState.ToKeyboard -> {
+                val started = withTimeoutOrNull(KEYBOARD_START_MILLIS) {
+                    snapshotFlow { imeTarget.getBottom(density) }.first { it > 0 }
+                }
+                if (started != null) {
+                    withTimeoutOrNull(KEYBOARD_RISE_MILLIS) {
+                        snapshotFlow { ime.getBottom(density) >= imeTarget.getBottom(density) }.first { it }
+                    }
+                }
+                latestOnStateChange(EmojiPanelState.Closed)
+            }
+            EmojiPanelState.Closed -> Unit
+        }
+    }
+    if (state == EmojiPanelState.Closed) {
+        Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(ime.union(WindowInsets.navigationBars)))
+    } else {
+        val reserved = with(density) {
+            keyboardHeight.toDp().takeIf { keyboardHeight > 0 }
+                ?: (FallbackKeyboardHeight + WindowInsets.navigationBars.getBottom(this).toDp())
+        }
+        val height = maxOf(reserved, with(density) { ime.getBottom(this).toDp() })
+        panel(Modifier.fillMaxWidth().height(height))
     }
 }
 

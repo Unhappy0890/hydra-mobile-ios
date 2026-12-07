@@ -162,6 +162,9 @@ object HydraIcons {
     val Maximize by lazy { stroke("M8 3H5a2 2 0 0 0-2 2v3", "M21 8V5a2 2 0 0 0-2-2h-3", "M3 16v3a2 2 0 0 0 2 2h3", "M16 21h3a2 2 0 0 0 2-2v-3") }
     val Play by lazy { fill("M8 5v14l11-7z") }
     val Smile by lazy { stroke(circle(12f, 12f, 9f), "M8 14s1.5 2 4 2 4-2 4-2", "M9 9h.01", "M15 9h.01") }
+    val Keyboard by lazy {
+        stroke(rect(2f, 4f, 20f, 16f, 2f), "M6 8h.01", "M10 8h.01", "M14 8h.01", "M18 8h.01", "M8 12h.01", "M12 12h.01", "M16 12h.01", "M7 16h10")
+    }
     /** "More reactions". */
     val SmilePlus by lazy { stroke("M22 11v1a10 10 0 1 1-9-10", "M8 14s1.5 2 4 2 4-2 4-2", "M9 9h.01", "M15 9h.01", "M16 5h6", "M19 2v6") }
     val Send by lazy { stroke("m3 3 3 9-3 9 19-9Z", "M6 12h16") }
