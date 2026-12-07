@@ -71,7 +71,6 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -119,7 +118,6 @@ import gg.hydralauncher.mobile.core.model.Achievement
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.GameDetails
 import gg.hydralauncher.mobile.core.model.GameRegion
-import gg.hydralauncher.mobile.core.model.HowLongToBeatEntry
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.LibraryGame
@@ -580,25 +578,6 @@ private fun GameDetailsList(
                 )
             }
         }
-        val description = details.game.description?.takeIf { it.isNotBlank() }
-        if (description != null || details.game.genres.isNotEmpty()) {
-            item(key = "about") { AboutSection(description, details.game.genres) }
-        }
-        recompilationsSection?.let { section ->
-            item(key = "recompilations") { section() }
-        }
-        if (details.howLongToBeat.isNotEmpty()) {
-            item(key = "hltb") { HowLongToBeatSection(details.howLongToBeat) }
-        }
-        details.protonDb?.let { rating ->
-            item(key = "protondb") { ProtonDbSection(rating, details.game.id.substringAfter(':')) }
-        }
-        details.controllerSupport?.let { support ->
-            item(key = "controller") { ControllerSupportSection(support) }
-        }
-        if (details.languages.isNotEmpty()) {
-            item(key = "languages") { LanguagesSection(details.languages) }
-        }
         if (details.achievementsTotal > 0) {
             item(key = "achievements") {
                 AchievementsSection(
@@ -608,6 +587,16 @@ private fun GameDetailsList(
                     onSeeAll = onSeeAllAchievements,
                 )
             }
+        }
+        val description = details.game.description?.takeIf { it.isNotBlank() }
+        if (description != null || details.game.genres.isNotEmpty()) {
+            item(key = "about") { AboutSection(description, details.game.genres) }
+        }
+        recompilationsSection?.let { section ->
+            item(key = "recompilations") { section() }
+        }
+        if (details.languages.isNotEmpty()) {
+            item(key = "languages") { LanguagesSection(details.languages) }
         }
         rankingSection?.let { section ->
             item(key = "ranking") { section(details.game.title) }
@@ -1153,70 +1142,6 @@ private fun AboutSection(description: String?, genres: List<String>) {
 }
 
 @Composable
-private fun HowLongToBeatSection(entries: List<HowLongToBeatEntry>) {
-    val uriHandler = LocalUriHandler.current
-    val longest = entries.mapNotNull { it.hours }.maxOrNull()?.takeIf { it > 0 }
-    Column(Modifier.padding(start = 16.dp, end = 16.dp)) {
-        Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.game_hltb_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() },
-            )
-            Row(
-                modifier = Modifier
-                    .height(48.dp)
-                    .clickable(role = Role.Button) { uriHandler.openUri("https://howlongtobeat.com") }
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(stringResource(R.string.game_hltb_link), style = MaterialTheme.typography.labelMedium, color = HydraColors.Secondary)
-                Icon(HydraIcons.ExternalLink, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(12.dp))
-            }
-        }
-        HydraCard(Modifier.fillMaxWidth()) {
-            entries.forEachIndexed { index, entry ->
-                if (index > 0) HydraDivider()
-                Column(
-                    Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row {
-                        Text(entry.category, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                        Text(entry.durationLabel, style = MaterialTheme.typography.titleSmall)
-                    }
-                    val progress = entry.hours?.let { hours -> longest?.let { (hours / it).toFloat() } }
-                    if (progress != null || entry.accuracyPercent != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (progress != null) {
-                                HydraProgressBar(
-                                    progress = progress,
-                                    modifier = Modifier.weight(1f),
-                                    color = HydraColors.Body,
-                                    trackColor = Color(0x14FFFFFF),
-                                )
-                            } else {
-                                Spacer(Modifier.weight(1f))
-                            }
-                            entry.accuracyPercent?.let { accuracy ->
-                                Text(
-                                    stringResource(R.string.game_hltb_accuracy, accuracy),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
-                                    color = HydraColors.Secondary,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun AchievementsSection(
     achievements: List<Achievement>,
     total: Int,
@@ -1266,7 +1191,15 @@ private fun AchievementsSection(
             .filterNot { it.hidden && !it.isUnlocked && !showHidden }
             .let { visible -> if (inLibrary) visible.sortedByDescending { it.unlockedAt ?: Long.MIN_VALUE } else visible }
             .take(PREVIEW_ACHIEVEMENTS)
-            .forEach { AchievementRow(it, locked = inLibrary && !it.isUnlocked, unlocked = inLibrary && it.isUnlocked) }
+            .takeIf { it.isNotEmpty() }
+            ?.let { preview ->
+                HydraCard(Modifier.fillMaxWidth()) {
+                    preview.forEachIndexed { index, achievement ->
+                        if (index > 0) HydraDivider()
+                        AchievementRow(achievement, locked = inLibrary && !achievement.isUnlocked, unlocked = inLibrary && achievement.isUnlocked)
+                    }
+                }
+            }
         HydraButton(
             text = stringResource(R.string.game_see_all_achievements),
             onClick = onSeeAll,
@@ -1284,6 +1217,7 @@ private fun AchievementRow(achievement: Achievement, locked: Boolean, unlocked: 
         modifier = Modifier
             .fillMaxWidth()
             .height(64.dp)
+            .padding(horizontal = 14.dp)
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
