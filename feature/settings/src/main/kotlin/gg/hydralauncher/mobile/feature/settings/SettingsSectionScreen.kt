@@ -120,6 +120,10 @@ internal fun SettingsSectionScreen(
                 CircularProgressIndicator(color = HydraColors.Muted)
             }
             is SettingsUiState.Success -> {
+                if (section.needsAccount && !state.signedIn) {
+                    LaunchedEffect(Unit) { onBack() }
+                    return@Column
+                }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().navigationBarsPadding(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
