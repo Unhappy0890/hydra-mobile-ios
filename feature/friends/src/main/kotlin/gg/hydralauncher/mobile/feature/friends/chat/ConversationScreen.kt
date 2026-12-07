@@ -979,7 +979,7 @@ private fun KeyboardArea(
     val density = LocalDensity.current
     val ime = WindowInsets.ime
     val imeTarget = WindowInsets.imeAnimationTarget
-    var keyboardHeight by rememberSaveable { mutableIntStateOf(0) }
+    var keyboardHeight by remember { mutableIntStateOf(0) }
     LaunchedEffect(imeTarget, density) {
         snapshotFlow { imeTarget.getBottom(density) }.collect { if (it > 0) keyboardHeight = it }
     }
