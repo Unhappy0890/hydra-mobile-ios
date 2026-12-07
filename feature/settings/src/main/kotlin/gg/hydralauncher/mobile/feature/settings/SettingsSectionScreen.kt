@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -349,7 +350,7 @@ private fun ClassicsBanner() {
                 }
             }
             Row(
-                Modifier.padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 96.dp),
+                Modifier.absolutePadding(left = 16.dp, top = 16.dp, right = 96.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
