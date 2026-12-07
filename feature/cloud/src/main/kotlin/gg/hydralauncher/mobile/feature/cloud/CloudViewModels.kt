@@ -88,6 +88,9 @@ class CloudSavesViewModel @Inject constructor(
     private val refreshingState = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = refreshingState.asStateFlow()
 
+    private val refreshFailureChannel = Channel<Unit>(Channel.CONFLATED)
+    val refreshFailures: Flow<Unit> = refreshFailureChannel.receiveAsFlow()
+
     fun pullToRefresh() {
         if (refreshingState.value || refreshJob?.isActive == true) return
         refreshingState.value = true
@@ -101,6 +104,7 @@ class CloudSavesViewModel @Inject constructor(
             if (!quietly || state.value.games !is CloudLoad.Ready) state.update { it.copy(games = CloudLoad.Loading) }
             val games = cloudLoad { repository.cloudGames() }
             state.update { it.copy(games = games.orKept(it.games, quietly)) }
+            if (games == CloudLoad.Failed && refreshingState.value) refreshFailureChannel.trySend(Unit)
         }
     }
 }
@@ -130,6 +134,7 @@ enum class GameCloudEvent {
     PinLimitReached,
     PinnedCannotBeDeleted,
     ActionFailed,
+    RefreshFailed,
 }
 
 @HiltViewModel
@@ -196,13 +201,15 @@ class GameCloudViewModel @Inject constructor(
             val snapshot = async { cloudLoad { repository.snapshot(route.gameId, route.recompilationSlug) } }
             val backups = async { if (showsBackups) cloudLoad { repository.backups(route.gameId) } else CloudLoad.Ready(emptyList()) }
             val emulatorSaves = async { if (showsEmulatorSaves) cloudLoad { repository.emulatorSaves(route.gameId) } else CloudLoad.Ready(emptyList()) }
+            val loads = Triple(snapshot.await(), backups.await(), emulatorSaves.await())
             state.update {
                 it.copy(
-                    snapshot = snapshot.await().orKept(it.snapshot, quietly),
-                    backups = backups.await().orKept(it.backups, quietly),
-                    emulatorSaves = emulatorSaves.await().orKept(it.emulatorSaves, quietly),
+                    snapshot = loads.first.orKept(it.snapshot, quietly),
+                    backups = loads.second.orKept(it.backups, quietly),
+                    emulatorSaves = loads.third.orKept(it.emulatorSaves, quietly),
                 )
             }
+            if (loads.toList().contains(CloudLoad.Failed) && refreshingState.value) eventChannel.trySend(GameCloudEvent.RefreshFailed)
         }
         loadGames()
     }

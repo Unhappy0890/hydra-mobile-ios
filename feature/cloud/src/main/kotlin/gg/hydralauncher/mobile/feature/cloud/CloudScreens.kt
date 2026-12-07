@@ -205,6 +205,11 @@ internal fun CloudSavesScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    val snackbar = LocalSnackbarHostState.current
+    val resources = LocalResources.current
+    LaunchedEffect(viewModel) {
+        viewModel.refreshFailures.collect { snackbar.showSnackbar(resources.getString(R.string.cloud_error_title)) }
+    }
     Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
         BackTopBar(stringResource(R.string.cloud_saves_title), null, onBack)
         when {
@@ -879,6 +884,7 @@ private val GameCloudEvent.message: Int
         GameCloudEvent.PinLimitReached -> R.string.cloud_pin_limit
         GameCloudEvent.PinnedCannotBeDeleted -> R.string.cloud_pinned_undeletable
         GameCloudEvent.ActionFailed -> R.string.cloud_action_failed
+        GameCloudEvent.RefreshFailed -> R.string.cloud_error_title
     }
 
 @Composable
