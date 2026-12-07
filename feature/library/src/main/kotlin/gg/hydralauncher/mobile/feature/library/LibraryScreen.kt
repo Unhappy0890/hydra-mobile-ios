@@ -495,6 +495,13 @@ internal fun LibraryContent(
             )
             val gridState = rememberLazyGridState()
             ScrollToTopOnTabReselect(gridState)
+            var shownCategory by remember { mutableStateOf(uiState.category) }
+            LaunchedEffect(uiState.category) {
+                if (uiState.category != shownCategory) {
+                    shownCategory = uiState.category
+                    gridState.scrollToItem(0)
+                }
+            }
             Column(Modifier.fillMaxSize()) {
                 CategoryTabs(
                     selected = uiState.category,
@@ -519,7 +526,7 @@ internal fun LibraryContent(
                             fullWidthItem("empty") { LibraryEmptyState(uiState, onClearFilters) }
                         } else {
                             items(uiState.games, key = { it.game.id }) { entry ->
-                                val cardModifier = Modifier.animateItem().semantics { customActions = syncAction }
+                                val cardModifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null).semantics { customActions = syncAction }
                                 if (uiState.viewMode == LibraryViewMode.Large) {
                                     LibraryGameLargeCard(
                                         entry = entry,

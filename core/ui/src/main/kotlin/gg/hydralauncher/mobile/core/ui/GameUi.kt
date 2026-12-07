@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.core.ui
 
+import android.os.Build
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,16 +19,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
@@ -42,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import gg.hydralauncher.mobile.core.designsystem.component.HydraProgressBar
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
@@ -100,6 +110,47 @@ private fun CoverPlaceholderIcon(modifier: Modifier = Modifier) {
     )
 }
 
+@Composable
+private fun ClassicsCover(url: String) {
+    Box(Modifier.fillMaxSize().background(ClassicsCoverBackground), contentAlignment = Alignment.Center) {
+        CoverPlaceholderIcon()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            NetworkImage(
+                url = url,
+                contentDescription = null,
+                placeholderColor = Color.Transparent,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = 1.25f
+                        scaleY = 1.25f
+                        alpha = 0.65f
+                    }
+                    .blur(16.dp),
+            )
+        }
+        var ratio by remember(url) { mutableStateOf<Float?>(null) }
+        val shape = RoundedCornerShape(4.dp)
+        AsyncImage(
+            model = url,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            onSuccess = { success ->
+                val size = success.painter.intrinsicSize
+                if (size.isSpecified && size.width > 0f && size.height > 0f) ratio = size.width / size.height
+            },
+            modifier = Modifier
+                .fillMaxSize(0.8f)
+                .then(
+                    ratio?.let { Modifier.wrapContentSize().aspectRatio(it).clip(shape).border(1.dp, Color.White.copy(alpha = 0.12f), shape) }
+                        ?: Modifier,
+                ),
+        )
+    }
+}
+
+private val ClassicsCoverBackground = Color(0xFF0A0A0A)
+
 /**
  * Library compact and grid card, like the desktop's: cover, playtime pill, Steam and console
  * badges, and achievement progress. No title; long-press, when given, opens the game's actions.
@@ -123,16 +174,20 @@ fun LibraryGameCard(
             .border(if (platinum) 1.5.dp else 1.dp, if (platinum) HydraColors.PlatinumBorder else HydraColors.Border, shape)
             .libraryCardClicks(entry, onClick, onLongClick, platinum),
     ) {
-        Box(Modifier.fillMaxSize().background(HydraColors.SurfaceLow), contentAlignment = Alignment.Center) {
-            CoverPlaceholderIcon()
-            val urls = steamCoverUrls(entry.game.coverUrl, preferSmall = true)
-            NetworkImage(
-                url = urls.first(),
-                contentDescription = null,
-                placeholderColor = Color.Transparent,
-                fallbackUrls = urls.drop(1),
-                modifier = Modifier.fillMaxSize(),
-            )
+        if (entry.isClassic && entry.customArtwork.cover == null) {
+            ClassicsCover(entry.game.coverUrl)
+        } else {
+            Box(Modifier.fillMaxSize().background(HydraColors.SurfaceLow), contentAlignment = Alignment.Center) {
+                CoverPlaceholderIcon()
+                val urls = steamCoverUrls(entry.game.coverUrl, preferSmall = true)
+                NetworkImage(
+                    url = urls.first(),
+                    contentDescription = null,
+                    placeholderColor = Color.Transparent,
+                    fallbackUrls = urls.drop(1),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
         // The desktop's breakpoints: short playtime under 200 wide.
         if (playingNow) {
