@@ -30,8 +30,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,11 +53,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
+import coil3.network.HttpException
 import coil3.request.ImageRequest
 import gg.hydralauncher.mobile.core.designsystem.R
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.designsystem.theme.OverlineStyle
+import java.io.IOException
+import kotlinx.coroutines.delay
 
 /**
  * Small M3 top app bar in Hydra colours; titleLarge, 64dp, handles status bar insets.
@@ -294,19 +300,43 @@ fun NetworkImage(
 ) {
     var attempt by remember(url, fallbackUrls) { mutableIntStateOf(0) }
     val current = if (attempt == 0) url else fallbackUrls.getOrNull(attempt - 1)
+    var retried by remember(current) { mutableStateOf(false) }
+    var retryPending by remember(current) { mutableStateOf(false) }
+    LaunchedEffect(retryPending) {
+        if (retryPending) {
+            delay(IMAGE_RETRY_DELAY_MILLIS)
+            retried = true
+            retryPending = false
+        }
+    }
     val model = rememberImageModel(current, cacheKey.takeIf { attempt == 0 })
     Box(modifier.background(placeholderColor)) {
-        AsyncImage(
-            model = model,
-            contentDescription = contentDescription,
-            contentScale = contentScale,
-            alignment = alignment,
-            colorFilter = colorFilter,
-            onSuccess = onLoaded?.let { loaded -> { loaded() } },
-            onError = { if (attempt < fallbackUrls.size) attempt++ },
-            modifier = Modifier.matchParentSize(),
-        )
+        key(current, retried) {
+            AsyncImage(
+                model = model,
+                contentDescription = contentDescription,
+                contentScale = contentScale,
+                alignment = alignment,
+                colorFilter = colorFilter,
+                onSuccess = onLoaded?.let { loaded -> { loaded() } },
+                onError = { error ->
+                    when {
+                        !retried && error.result.throwable.isTemporaryNetworkError() -> retryPending = true
+                        attempt < fallbackUrls.size -> attempt++
+                    }
+                },
+                modifier = Modifier.matchParentSize(),
+            )
+        }
     }
+}
+
+private const val IMAGE_RETRY_DELAY_MILLIS = 2_000L
+
+private fun Throwable.isTemporaryNetworkError(): Boolean = when (this) {
+    is IOException -> true
+    is HttpException -> response.code == 408 || response.code == 429 || response.code >= 500
+    else -> false
 }
 
 @Composable

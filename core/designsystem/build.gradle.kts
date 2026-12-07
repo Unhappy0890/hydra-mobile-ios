@@ -30,6 +30,7 @@ dependencies {
     api(libs.androidx.compose.animation)
     api(libs.androidx.compose.ui.tooling.preview)
     api(libs.coil.compose)
+    implementation(libs.coil.network.core)
     implementation(libs.coil.svg)
     // Animated avatars and profile backgrounds (GIF, animated WebP). Registered via ServiceLoader.
     implementation(libs.coil.gif)
