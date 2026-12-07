@@ -122,15 +122,15 @@ private fun ClassicsCover(url: String) {
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        scaleX = 1.25f
-                        scaleY = 1.25f
-                        alpha = 0.65f
+                        scaleX = ClassicsBackdropScale
+                        scaleY = ClassicsBackdropScale
+                        alpha = ClassicsBackdropAlpha
                     }
-                    .blur(16.dp),
+                    .blur(ClassicsBackdropBlur),
             )
         }
         var ratio by remember(url) { mutableStateOf<Float?>(null) }
-        val shape = RoundedCornerShape(4.dp)
+        val shape = RoundedCornerShape(ClassicsArtCorner)
         AsyncImage(
             model = url,
             contentDescription = null,
@@ -140,9 +140,9 @@ private fun ClassicsCover(url: String) {
                 if (size.isSpecified && size.width > 0f && size.height > 0f) ratio = size.width / size.height
             },
             modifier = Modifier
-                .fillMaxSize(0.8f)
+                .fillMaxSize(ClassicsArtFraction)
                 .then(
-                    ratio?.let { Modifier.wrapContentSize().aspectRatio(it).clip(shape).border(1.dp, Color.White.copy(alpha = 0.12f), shape) }
+                    ratio?.let { Modifier.wrapContentSize().aspectRatio(it).clip(shape).border(1.dp, ClassicsArtBorder, shape) }
                         ?: Modifier,
                 ),
         )
@@ -150,6 +150,12 @@ private fun ClassicsCover(url: String) {
 }
 
 private val ClassicsCoverBackground = Color(0xFF0A0A0A)
+private const val ClassicsBackdropScale = 1.25f
+private const val ClassicsBackdropAlpha = 0.65f
+private val ClassicsBackdropBlur = 16.dp
+private const val ClassicsArtFraction = 0.8f
+private val ClassicsArtCorner = 4.dp
+private val ClassicsArtBorder = Color.White.copy(alpha = 0.12f)
 
 /**
  * Library compact and grid card, like the desktop's: cover, playtime pill, Steam and console
