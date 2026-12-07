@@ -1,16 +1,21 @@
 package gg.hydralauncher.mobile.feature.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +26,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
@@ -41,6 +53,7 @@ import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.ui.LegalLinks
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import kotlin.math.sqrt
 
 enum class SettingsSection(@StringRes val titleRes: Int, val icon: ImageVector, val needsAccount: Boolean) {
     Account(R.string.settings_section_account, HydraIcons.User, needsAccount = true),
@@ -128,6 +141,7 @@ internal fun SettingsSectionScreen(
                     modifier = Modifier.fillMaxSize().navigationBarsPadding(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                 ) {
+                    if (section == SettingsSection.Classics) item { ClassicsBanner() }
                     item {
                         HydraCard(Modifier.fillMaxWidth()) {
                             when (section) {
@@ -316,6 +330,56 @@ private fun ContentRows(state: SettingsUiState.Success, viewModel: SettingsViewM
         )
     }
 }
+
+@Composable
+private fun ClassicsBanner() {
+    HydraCard(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+        Box {
+            Canvas(Modifier.matchParentSize()) {
+                val thickness = ClassicsStripeBand.toPx()
+                val step = thickness * sqrt(2f)
+                ClassicsColors.forEachIndexed { index, color ->
+                    val reach = ClassicsStripeInset.toPx() + step * index
+                    drawLine(
+                        color,
+                        Offset(size.width - reach - thickness, -thickness),
+                        Offset(size.width + thickness, reach + thickness),
+                        strokeWidth = thickness,
+                    )
+                }
+            }
+            Row(
+                Modifier.padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 96.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    HydraIcons.Gamepad,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(Brush.linearGradient(ClassicsColors), blendMode = BlendMode.SrcAtop)
+                        },
+                )
+                Column {
+                    Text(stringResource(R.string.settings_section_classics), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(R.string.settings_classics_banner),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HydraColors.Secondary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val ClassicsColors = listOf(Color(0xFFF8C802), Color(0xFFFC5812), Color(0xFFFB0026), Color(0xFFC80078), Color(0xFF7300A4))
+private val ClassicsStripeBand = 10.dp
+private val ClassicsStripeInset = 36.dp
 
 @Composable
 private fun ClassicsRows(state: SettingsUiState.Success, viewModel: SettingsViewModel) {
