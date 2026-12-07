@@ -60,7 +60,6 @@
     <string name="settings_autoplay_trailers_always">Always</string>
     <string name="settings_disable_mature_alert">Disable mature content alert</string>
     <string name="settings_disable_mature_alert_subtitle">Skip the warning on adult game pages and souvenirs</string>
-    <string name="settings_classics_banner">Your emulator games, matched with covers and details</string>
     <string name="settings_hide_classics_bookmark">Hide the Hydra Classics bookmark</string>
     <string name="settings_hide_classics_bookmark_subtitle">The striped ribbon in the corner of classics game pages</string>
     <string name="settings_classics_hero_layout">Show classics pages with Logo + Hero</string>
