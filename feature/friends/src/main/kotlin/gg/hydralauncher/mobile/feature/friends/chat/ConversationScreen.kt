@@ -117,13 +117,13 @@ import gg.hydralauncher.mobile.core.model.ChatThread
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.UserSummary
-import gg.hydralauncher.mobile.core.ui.GameActivityLine
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.rememberLaunchGuard
 import gg.hydralauncher.mobile.feature.friends.ConfirmationDialog
 import gg.hydralauncher.mobile.feature.friends.ConfirmationType
 import gg.hydralauncher.mobile.feature.friends.FriendActionsSheet
+import gg.hydralauncher.mobile.feature.friends.FriendGameLine
 import gg.hydralauncher.mobile.feature.friends.R
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -599,9 +599,8 @@ private fun ConversationTopBar(
                             TypingDots(HydraColors.SuccessText)
                             Text(stringResource(R.string.chat_typing_short), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = HydraColors.SuccessText)
                         }
-                        friendState?.presence == Presence.InGame && game != null -> GameActivityLine(
+                        friendState?.presence == Presence.InGame && game != null -> FriendGameLine(
                             currentGame = game,
-                            iconSize = 16.dp,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))
                                 .clickable(onClickLabel = stringResource(R.string.chat_open_game, game.game.title)) { onGameClick(game.game.id) },
@@ -610,7 +609,7 @@ private fun ConversationTopBar(
                             stringResource(R.string.chat_online),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = HydraColors.SuccessText,
+                            color = HydraColors.Secondary,
                         )
                         friendState?.presence == Presence.Offline -> Text(
                             stringResource(R.string.chat_offline),
@@ -823,7 +822,7 @@ private fun Composer(
     val canPaste = imagesEnabled && canSend && !preparingImages && images.size < IMAGES_PER_MESSAGE
     val latestCanPaste by rememberUpdatedState(canPaste)
     val latestOnPasteImages by rememberUpdatedState(onPasteImages)
-    val boxShape = RoundedCornerShape(8.dp)
+    val boxShape = RoundedCornerShape(24.dp)
     val border = when {
         overLimitFrom != null -> HydraColors.Error
         replyTo != null || draft.isNotEmpty() || images.isNotEmpty() -> HydraColors.BorderStrong
@@ -840,93 +839,99 @@ private fun Composer(
             .background(HydraColors.Background),
     ) {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {
-            Column(
-                modifier = Modifier
-                    .offset { IntOffset(shake.value.dp.roundToPx(), 0) }
-                    .fillMaxWidth()
-                    .clip(boxShape)
-                    .background(HydraColors.SurfaceLow)
-                    .border(1.dp, border, boxShape),
-            ) {
-                if (replyTo != null) ReplyStrip(replyTo, friendName, onShowReply, onCancelReply)
-                if (images.isNotEmpty()) ComposerImages(images, onToggleSpoiler, onRemoveImage)
-                Row(
-                    modifier = Modifier.padding(4.dp),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier
+                        .offset { IntOffset(shake.value.dp.roundToPx(), 0) }
+                        .weight(1f)
+                        .clip(boxShape)
+                        .background(HydraColors.SurfaceLow)
+                        .border(1.dp, border, boxShape),
                 ) {
-                    if (imagesEnabled) {
+                    if (replyTo != null) ReplyStrip(replyTo, friendName, onShowReply, onCancelReply)
+                    if (images.isNotEmpty()) ComposerImages(images, onToggleSpoiler, onRemoveImage)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        val panelOpen = emojiPanel == EmojiPanelState.Open
                         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                             HydraIconButton(
-                                icon = HydraIcons.Image,
-                                contentDescription = stringResource(R.string.chat_add_images),
-                                onClick = onAddImages,
-                                enabled = canSend && !preparingImages && images.size < IMAGES_PER_MESSAGE,
+                                icon = if (panelOpen) HydraIcons.Keyboard else HydraIcons.Smile,
+                                contentDescription = stringResource(if (panelOpen) R.string.chat_show_keyboard else R.string.chat_add_emoji),
+                                onClick = {
+                                    if (panelOpen) {
+                                        onEmojiPanelChange(EmojiPanelState.ToKeyboard)
+                                        runCatching { focusRequester.requestFocus() }
+                                        keyboard?.show()
+                                    } else {
+                                        onEmojiPanelChange(EmojiPanelState.Open)
+                                        keyboard?.hide()
+                                    }
+                                },
+                                enabled = canSend,
                                 style = HydraIconButtonStyle.Plain,
-                                size = 48.dp,
+                                size = 40.dp,
                                 iconSize = 22.dp,
                                 tint = HydraColors.Secondary,
                             )
-                            if (preparingImages) {
-                                CircularProgressIndicator(color = HydraColors.Secondary, strokeWidth = 2.dp, modifier = Modifier.size(30.dp))
+                        }
+                        val placeholder = stringResource(R.string.chat_message_placeholder, friendName)
+                        val overLimit = remember(overLimitFrom) { overLimitFrom?.let(::shadeOverLimit) }
+                        BasicTextField(
+                            state = field,
+                            enabled = canSend,
+                            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
+                            textStyle = TextStyle(color = HydraColors.Muted, fontSize = 15.sp, lineHeight = 21.sp),
+                            cursorBrush = SolidColor(HydraColors.Muted),
+                            outputTransformation = overLimit,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .focusRequester(focusRequester)
+                                .contentReceiver { content ->
+                                    if (!latestCanPaste || !content.hasMediaType(MediaType.Image)) return@contentReceiver content
+                                    val pasted = mutableListOf<String>()
+                                    val rest = content.consume { item ->
+                                        val uri = item.uri ?: return@consume false
+                                        pasted += uri.toString()
+                                        true
+                                    }
+                                    val keyboardGrant = content.platformTransferableContent?.extras
+                                        ?.let { BundleCompat.getParcelable(it, KEYBOARD_CONTENT_GRANT, InputContentInfo::class.java) }
+                                    latestOnPasteImages(pasted) { keyboardGrant?.releasePermission() }
+                                    rest
+                                }
+                                .semantics { contentDescription = placeholder },
+                            decorator = { innerField ->
+                                Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 13.dp), contentAlignment = Alignment.CenterStart) {
+                                    if (draft.isEmpty()) Text(placeholder, color = HydraColors.Placeholder, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    innerField()
+                                }
+                            },
+                        )
+                        if (imagesEnabled) {
+                            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                                HydraIconButton(
+                                    icon = HydraIcons.Image,
+                                    contentDescription = stringResource(R.string.chat_add_images),
+                                    onClick = onAddImages,
+                                    enabled = canSend && !preparingImages && images.size < IMAGES_PER_MESSAGE,
+                                    style = HydraIconButtonStyle.Plain,
+                                    size = 40.dp,
+                                    iconSize = 22.dp,
+                                    tint = HydraColors.Secondary,
+                                )
+                                if (preparingImages) {
+                                    CircularProgressIndicator(color = HydraColors.Secondary, strokeWidth = 2.dp, modifier = Modifier.size(30.dp))
+                                }
                             }
                         }
                     }
-                    val panelOpen = emojiPanel == EmojiPanelState.Open
-                    HydraIconButton(
-                        icon = if (panelOpen) HydraIcons.Keyboard else HydraIcons.Smile,
-                        contentDescription = stringResource(if (panelOpen) R.string.chat_show_keyboard else R.string.chat_add_emoji),
-                        onClick = {
-                            if (panelOpen) {
-                                onEmojiPanelChange(EmojiPanelState.ToKeyboard)
-                                runCatching { focusRequester.requestFocus() }
-                                keyboard?.show()
-                            } else {
-                                onEmojiPanelChange(EmojiPanelState.Open)
-                                keyboard?.hide()
-                            }
-                        },
-                        enabled = canSend,
-                        style = HydraIconButtonStyle.Plain,
-                        size = 48.dp,
-                        iconSize = 22.dp,
-                        tint = HydraColors.Secondary,
-                    )
-                    val placeholder = stringResource(R.string.chat_message_placeholder, friendName)
-                    val overLimit = remember(overLimitFrom) { overLimitFrom?.let(::shadeOverLimit) }
-                    BasicTextField(
-                        state = field,
-                        enabled = canSend,
-                        lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
-                        textStyle = TextStyle(color = HydraColors.Muted, fontSize = 15.sp, lineHeight = 21.sp),
-                        cursorBrush = SolidColor(HydraColors.Muted),
-                        outputTransformation = overLimit,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .focusRequester(focusRequester)
-                            .contentReceiver { content ->
-                                if (!latestCanPaste || !content.hasMediaType(MediaType.Image)) return@contentReceiver content
-                                val pasted = mutableListOf<String>()
-                                val rest = content.consume { item ->
-                                    val uri = item.uri ?: return@consume false
-                                    pasted += uri.toString()
-                                    true
-                                }
-                                val keyboardGrant = content.platformTransferableContent?.extras
-                                    ?.let { BundleCompat.getParcelable(it, KEYBOARD_CONTENT_GRANT, InputContentInfo::class.java) }
-                                latestOnPasteImages(pasted) { keyboardGrant?.releasePermission() }
-                                rest
-                            }
-                            .semantics { contentDescription = placeholder },
-                        decorator = { innerField ->
-                            Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 13.dp), contentAlignment = Alignment.CenterStart) {
-                                if (draft.isEmpty()) Text(placeholder, color = HydraColors.Placeholder, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                innerField()
-                            }
-                        },
-                    )
+                }
+                if (draft.isNotEmpty() || images.isNotEmpty() || cooldownSeconds > 0) {
                     SendButton(
                         enabled = canSend && (draft.isNotBlank() || images.isNotEmpty()),
                         sendable = sendable,
@@ -1084,7 +1089,8 @@ private fun SendButton(enabled: Boolean, sendable: Boolean, cooldownSeconds: Int
     Box(
         modifier = Modifier
             .size(48.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(CircleShape)
+            .background(if (cooldownSeconds == 0 && sendable) HydraColors.Muted else HydraColors.SurfaceLow)
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -1099,19 +1105,12 @@ private fun SendButton(enabled: Boolean, sendable: Boolean, cooldownSeconds: Int
             )
             Text(cooldownSeconds.toString(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = HydraColors.ErrorText)
         } else {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .background(if (sendable) HydraColors.Muted else HydraColors.Border, RoundedCornerShape(6.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    HydraIcons.Send,
-                    contentDescription = null,
-                    tint = if (sendable) HydraColors.Background else HydraColors.Secondary,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            Icon(
+                HydraIcons.Send,
+                contentDescription = null,
+                tint = if (sendable) HydraColors.Background else HydraColors.Secondary,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
