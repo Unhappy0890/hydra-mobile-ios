@@ -1490,7 +1490,7 @@ private fun FriendTile(friend: Friend, onClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        UserAvatar(friend.user, size = 56.dp, presence = friend.presence, orbSize = 14.dp)
+        UserAvatar(friend.user, size = 56.dp)
         Text(
             friend.user.displayName,
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),

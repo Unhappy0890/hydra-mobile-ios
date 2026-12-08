@@ -8,7 +8,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.model.Friend
-import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.feature.profile.navigation.ProfileFriendsRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -41,8 +40,6 @@ internal fun List<Friend>.matching(query: String): List<Friend> {
     val needle = query.trim()
     return if (needle.isEmpty()) this else filter { it.user.displayName.contains(needle, ignoreCase = true) }
 }
-
-internal val Friend.isOnline: Boolean get() = presence == Presence.Online || presence == Presence.InGame
 
 @HiltViewModel
 class ProfileFriendsViewModel @Inject constructor(
