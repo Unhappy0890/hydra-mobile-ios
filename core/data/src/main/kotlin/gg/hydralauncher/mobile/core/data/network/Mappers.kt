@@ -292,6 +292,7 @@ internal fun UserFriendDto.toSummary() = UserSummary(
 internal fun CurrentGameDto.toModel() = CurrentGame(
     game = GameSummary(Game.id(shop, objectId), title, fallbackCover(shop, objectId, coverImageUrl, libraryImageUrl, iconUrl)),
     sessionMinutes = (sessionDurationInSeconds / 60).toInt(),
+    iconUrl = iconUrl,
 )
 
 internal fun UserGameDto.toRecentGame(playingNowId: String?) = RecentGame(

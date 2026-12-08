@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import gg.hydralauncher.mobile.core.designsystem.component.Avatar
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
-import gg.hydralauncher.mobile.core.designsystem.component.StatusBadge
 import gg.hydralauncher.mobile.core.designsystem.component.WithPresence
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.CurrentGame
@@ -93,7 +92,6 @@ fun UserAvatar(
     }
 }
 
-/** Game icon + name + playtime badge ("[icon] Hades II [1h 12m]"). */
 @Composable
 fun GameActivityLine(
     currentGame: CurrentGame,
@@ -120,10 +118,11 @@ fun GameActivityLine(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        StatusBadge(
-            text = formatPlaytime(currentGame.sessionMinutes),
-            tone = HydraColors.Success,
-            textColor = HydraColors.SuccessText,
+        Text(
+            text = "· ${formatPlaytime(currentGame.sessionMinutes)}",
+            style = MaterialTheme.typography.bodySmall,
+            color = HydraColors.Secondary,
+            maxLines = 1,
         )
     }
 }

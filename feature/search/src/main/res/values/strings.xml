@@ -56,7 +56,15 @@
         <item quantity="other">Type at least %d characters to search</item>
     </plurals>
     <string name="search_browse_by_genre">Browse by genre</string>
-    <string name="search_popular">Popular in the catalogue</string>
+    <string name="search_trending">Trending in the catalogue</string>
+    <string name="search_games">Games</string>
+    <plurals name="search_see_all_results">
+        <item quantity="one">See %1$s result</item>
+        <item quantity="other">See all %1$s results</item>
+    </plurals>
+    <string name="search_surprise_me">Surprise me</string>
+    <string name="search_surprise_me_hint">Open a random game from the catalogue</string>
+    <string name="search_surprise_failed">Couldn\'t pick a game. Try again.</string>
     <string name="search_genre_action">Action</string>
     <string name="search_genre_adventure">Adventure</string>
     <string name="search_genre_rpg">RPG</string>

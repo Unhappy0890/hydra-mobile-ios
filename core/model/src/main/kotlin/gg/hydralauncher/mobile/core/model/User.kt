@@ -14,6 +14,7 @@ enum class Presence { InGame, Online, Offline, Unknown }
 data class CurrentGame(
     val game: GameSummary,
     val sessionMinutes: Int,
+    val iconUrl: String? = null,
 )
 
 data class Friend(

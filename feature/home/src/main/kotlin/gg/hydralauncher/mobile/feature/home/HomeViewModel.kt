@@ -29,8 +29,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
-/** Games per catalogue category; the loading skeleton shows as many rows. */
 internal const val CATALOGUE_PAGE_SIZE = 12
+
+internal const val CATALOGUE_COLLAPSED_SIZE = 4
 
 /** Catalogue section state; the section fails on its own without hiding the rest of Home. */
 sealed interface CatalogueUiState {
@@ -110,8 +111,6 @@ class HomeViewModel @Inject constructor(
     }
 
     suspend fun addToLibrary(game: Game): Boolean = libraryRepository.addToLibrary(game)
-
-    suspend fun surpriseGameId(): String? = catalogueRepository.surpriseGameId()
 
     suspend fun cardStats(gameId: String): GameStats? = catalogueRepository.cardStats(gameId)
 

@@ -6,6 +6,8 @@
     <string name="friends_close_search">Close search</string>
 
     <string name="friends_section_requests">Requests</string>
+    <string name="friends_section_recent">Recent</string>
+    <string name="friends_requests_empty">No pending requests</string>
     <string name="friends_section_online">Online</string>
     <string name="friends_section_offline">Offline</string>
 
