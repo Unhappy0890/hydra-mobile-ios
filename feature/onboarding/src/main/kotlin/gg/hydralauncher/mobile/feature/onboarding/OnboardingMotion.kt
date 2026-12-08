@@ -34,7 +34,11 @@ internal val EaseExpoOut = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 internal val EasePop = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 internal val EaseFlight = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
 internal val EaseDraw = CubicBezierEasing(0.45f, 0f, 0.25f, 1f)
-internal val EaseWarp = CubicBezierEasing(0.55f, 0f, 0.9f, 0.4f)
+private val WarpCurve = CubicBezierEasing(0.55f, 0f, 0.9f, 0.4f)
+private const val WarpCurveSolvableBelow = 0.9999f
+internal val EaseWarp = Easing { fraction ->
+    if (fraction < WarpCurveSolvableBelow) WarpCurve.transform(fraction) else fraction
+}
 
 /** 0 before [start], 1 after [start] + [duration]. */
 internal fun progress(time: Float, start: Float, duration: Float): Float =
