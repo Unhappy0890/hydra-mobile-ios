@@ -38,7 +38,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
@@ -84,9 +86,16 @@ internal fun mergeGallery(
         .sortedWith(compareByDescending<GalleryItem> { it.capturedAt }.thenBy { it.key })
 }
 
-internal fun galleryItems(filter: GalleryFilter, souvenirs: ProfileSouvenirsState, screenshots: ProfileScreenshotsState): List<GalleryItem> =
+internal fun galleryItems(
+    filter: GalleryFilter,
+    souvenirs: ProfileSouvenirsState,
+    screenshots: ProfileScreenshotsState,
+    groupByGame: Boolean,
+): List<GalleryItem> =
     when (filter) {
-        GalleryFilter.Souvenirs -> souvenirs.souvenirs.map(GalleryItem::SouvenirItem)
+        GalleryFilter.Souvenirs -> souvenirs.souvenirs
+            .let { list -> if (groupByGame) list.groupBy { it.game.id }.values.flatten() else list }
+            .map(GalleryItem::SouvenirItem)
         GalleryFilter.Screenshots -> screenshots.screenshots.map(GalleryItem::ScreenshotItem)
         GalleryFilter.All -> mergeGallery(
             souvenirs = souvenirs.souvenirs.takeIf { souvenirs.sort == SouvenirSort.Recent }.orEmpty(),
@@ -104,8 +113,10 @@ internal fun LazyListScope.galleryTab(
     items: List<GalleryItem>,
     isSelf: Boolean,
     isRemote: Boolean,
+    groupByGame: Boolean,
     actions: ProfileActions,
     onFilter: (GalleryFilter) -> Unit,
+    onGroupByGame: (Boolean) -> Unit,
     onItemClick: (Int) -> Unit,
 ) {
     val showsSouvenirs = filter != GalleryFilter.Screenshots
@@ -170,17 +181,20 @@ internal fun LazyListScope.galleryTab(
                 if (filter == GalleryFilter.Screenshots && screenshots.games.isNotEmpty()) {
                     ScreenshotGamePicker(screenshots.games, screenshots.game, actions.onScreenshotGame)
                 }
+                if (filter == GalleryFilter.Souvenirs) {
+                    OptionPicker(listOf(false, true), groupByGame, HydraIcons.Layers, { if (it) R.string.profile_group_by_game else R.string.profile_no_grouping }, onGroupByGame)
+                }
                 Spacer(Modifier.weight(1f))
                 if (filter == GalleryFilter.Souvenirs) {
-                    SortPicker(SouvenirSort.entries, souvenirs.sort, { it.label }, actions.onSouvenirSort)
+                    OptionPicker(SouvenirSort.entries, souvenirs.sort, HydraIcons.Sort, { it.label }, actions.onSouvenirSort)
                 } else {
-                    SortPicker(ScreenshotSort.entries, screenshots.sort, { it.label }, actions.onScreenshotSort)
+                    OptionPicker(ScreenshotSort.entries, screenshots.sort, HydraIcons.Sort, { it.label }, actions.onScreenshotSort)
                 }
             }
         }
     }
     item(key = "gallery-top") { Spacer(Modifier.height(12.dp)) }
-    galleryGrid(items, onItemClick)
+    galleryGrid(items, grouped = filter == GalleryFilter.Souvenirs && groupByGame, onItemClick = onItemClick)
     val loading = (showsSouvenirs && souvenirs.loading) || (showsScreenshots && screenshots.loading)
     val more = (showsSouvenirs && souvenirs.nextSkip != null) || (showsScreenshots && screenshots.nextCursor != null)
     item(key = "gallery-footer") {
@@ -277,8 +291,39 @@ private fun GalleryEmpty(filter: GalleryFilter, screenshots: ProfileScreenshotsS
     EmptyState(icon = icon, title = stringResource(title), message = stringResource(message))
 }
 
-private fun LazyListScope.galleryGrid(items: List<GalleryItem>, onItemClick: (Int) -> Unit) {
-    val rows = items.withIndex().chunked(GALLERY_COLUMNS)
+private fun LazyListScope.galleryGrid(items: List<GalleryItem>, grouped: Boolean, onItemClick: (Int) -> Unit) {
+    if (!grouped) {
+        galleryRows(items.withIndex().toList(), onItemClick)
+        return
+    }
+    items.withIndex()
+        .groupBy { (_, item) -> (item as? GalleryItem.SouvenirItem)?.souvenir?.game?.id }
+        .forEach { (gameId, group) ->
+            val souvenir = (group.first().value as? GalleryItem.SouvenirItem)?.souvenir
+            val game = souvenir?.game
+            item(key = "gallery-group-$gameId") {
+                Row(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    NetworkImage(souvenir?.gameIconUrl ?: game?.coverUrl, contentDescription = null, modifier = Modifier.size(20.dp).clip(RoundedCornerShape(4.dp)))
+                    Text(
+                        game?.title.orEmpty(),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+                    )
+                    Text(group.size.toString(), style = MaterialTheme.typography.titleSmall, color = HydraColors.Secondary)
+                }
+            }
+            galleryRows(group, onItemClick)
+        }
+}
+
+private fun LazyListScope.galleryRows(items: List<IndexedValue<GalleryItem>>, onItemClick: (Int) -> Unit) {
+    val rows = items.chunked(GALLERY_COLUMNS)
     items(rows, key = { row -> "gallery-${row.first().value.key}" }) { row ->
         Row(
             modifier = Modifier.padding(bottom = GalleryGap),
@@ -336,13 +381,13 @@ private fun GalleryTile(item: GalleryItem, onClick: () -> Unit, modifier: Modifi
 }
 
 @Composable
-private fun <T> SortPicker(options: List<T>, selected: T, label: (T) -> Int, onSelect: (T) -> Unit) {
+private fun <T> OptionPicker(options: List<T>, selected: T, icon: ImageVector, label: (T) -> Int, onSelect: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         HydraChip(
             label = stringResource(label(selected)),
             onClick = { open = true },
-            leadingIcon = HydraIcons.Sort,
+            leadingIcon = icon,
             trailingIcon = HydraIcons.ChevronDown,
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(8.dp), containerColor = HydraColors.SurfaceHigh) {

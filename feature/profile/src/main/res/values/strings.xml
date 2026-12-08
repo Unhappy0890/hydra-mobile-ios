@@ -62,6 +62,8 @@
     <string name="profile_sort_recent">Most recent</string>
     <string name="profile_sort_oldest">Oldest first</string>
     <string name="profile_sort_rarest">Rarest first</string>
+    <string name="profile_group_by_game">Group by game</string>
+    <string name="profile_no_grouping">No grouping</string>
     <string name="profile_no_souvenirs">You don\'t have any souvenirs yet</string>
     <string name="profile_no_souvenirs_message">Play games and unlock achievements. Your souvenirs will appear here.</string>
     <string name="profile_no_user_souvenirs">This user doesn\'t have any souvenirs yet</string>

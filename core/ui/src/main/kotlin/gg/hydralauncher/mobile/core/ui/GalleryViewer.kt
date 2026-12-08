@@ -494,7 +494,7 @@ private fun GalleryInfo(item: GalleryItem, actions: GalleryViewerActions) {
         val souvenir = (item as? GalleryItem.SouvenirItem)?.souvenir
         val screenshot = (item as? GalleryItem.ScreenshotItem)?.screenshot
         val gameId = souvenir?.game?.id ?: screenshot?.game?.gameId
-        val gameIcon = souvenir?.game?.coverUrl
+        val gameIcon = souvenir?.gameIconUrl ?: souvenir?.game?.coverUrl
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             NetworkImage(
                 url = souvenir?.achievementIconUrl ?: screenshot?.game?.iconUrl,

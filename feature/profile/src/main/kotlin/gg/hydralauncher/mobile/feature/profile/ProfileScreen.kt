@@ -684,7 +684,8 @@ private fun ProfileBody(
     val signInToLike = stringResource(R.string.profile_sign_in_to_like)
     var savedFilter by rememberSaveable { mutableStateOf(if (initialSouvenirId != null) GalleryFilter.Souvenirs else GalleryFilter.All) }
     val galleryFilter = if (screenshotFeatures.enabled) savedFilter else GalleryFilter.Souvenirs
-    val gallery = remember(galleryFilter, souvenirs, screenshots) { galleryItems(galleryFilter, souvenirs, screenshots) }
+    var groupByGame by rememberSaveable { mutableStateOf(false) }
+    val gallery = remember(galleryFilter, souvenirs, screenshots, groupByGame) { galleryItems(galleryFilter, souvenirs, screenshots, groupByGame) }
     var viewingKey by rememberSaveable { mutableStateOf<String?>(null) }
     val loadMoreGallery = {
         if (galleryFilter != GalleryFilter.Screenshots) actions.onLoadMoreSouvenirs()
@@ -942,8 +943,10 @@ private fun ProfileBody(
                     items = gallery,
                     isSelf = isSelf,
                     isRemote = profile.relation == Relation.Unknown,
+                    groupByGame = groupByGame,
                     actions = actions,
                     onFilter = selectFilter,
+                    onGroupByGame = { groupByGame = it },
                     onItemClick = { index -> viewingKey = gallery[index].key },
                 )
             }
