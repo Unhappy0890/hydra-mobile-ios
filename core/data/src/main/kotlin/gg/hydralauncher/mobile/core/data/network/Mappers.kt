@@ -435,6 +435,7 @@ internal fun SouvenirDto.toModel(): Souvenir? {
         otherAchievements = (achievements.size - 1).coerceAtLeast(0),
         visibility = visibility?.let(::visibilityOf),
         isAdultOnly = gameContentDescriptorIds?.contains(STEAM_ADULT_ONLY_SEXUAL_CONTENT) == true,
+        gameIconUrl = gameIconUrl?.takeIf { it.isNotBlank() },
     )
 }
 

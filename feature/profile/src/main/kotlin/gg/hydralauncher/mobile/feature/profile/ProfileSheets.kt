@@ -4,7 +4,6 @@ package gg.hydralauncher.mobile.feature.profile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,27 +15,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -48,7 +40,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import gg.hydralauncher.mobile.core.designsystem.component.HydraBottomSheet
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.SheetActionItem
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
@@ -57,13 +48,10 @@ import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.Relation
 import gg.hydralauncher.mobile.core.model.ReportReason
 import gg.hydralauncher.mobile.core.model.UserProfile
-import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameActivityLine
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.libraryPlaytime
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 
 /** The API's limit on a report's description. */
 private const val REPORT_DESCRIPTION_MAX = 255
@@ -257,75 +245,6 @@ private fun ReportDescriptionField(value: String, onValueChange: (String) -> Uni
             }
         },
     )
-}
-
-/** Everyone the user is friends with, a page at a time, like the desktop's "View all". */
-@Composable
-internal fun FriendsSheet(
-    state: ProfileFriendsState,
-    onLoadMore: () -> Unit,
-    onFriendClick: (UserSummary) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val listState = rememberLazyListState()
-    val loadMore by rememberUpdatedState(onLoadMore)
-    LaunchedEffect(listState) {
-        snapshotFlow {
-            val info = listState.layoutInfo
-            (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 3
-        }
-            .distinctUntilChanged()
-            .filter { it }
-            .collect { loadMore() }
-    }
-    HydraBottomSheet(onDismissRequest = onDismiss) {
-        Text(
-            stringResource(R.string.profile_friends),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
-        )
-        LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
-            items(state.friends, key = { it.user.id }) { friend ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(role = Role.Button) { onFriendClick(friend.user) }
-                        .padding(horizontal = 24.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    UserAvatar(friend.user, size = 40.dp, presence = friend.presence, ringColor = HydraColors.SurfaceLow)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(friend.user.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        friend.currentGame?.let { GameActivityLine(it, iconSize = 16.dp) }
-                    }
-                }
-            }
-            if (state.loading) {
-                item(key = "loading") {
-                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = HydraColors.Muted, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                    }
-                }
-            } else if (state.failed) {
-                item(key = "failed") {
-                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        HydraButton(text = stringResource(R.string.profile_retry), onClick = onLoadMore, style = HydraButtonStyle.Outline)
-                    }
-                }
-            } else if (state.friends.isEmpty()) {
-                item(key = "empty") {
-                    Text(
-                        stringResource(R.string.profile_friends_empty),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = HydraColors.Secondary,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.navigationBarsPadding().height(16.dp))
-    }
 }
 
 /** Long-press on a game in your own profile library: pin it, favourite it, or open it. */

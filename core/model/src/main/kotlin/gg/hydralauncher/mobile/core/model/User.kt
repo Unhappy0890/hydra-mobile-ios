@@ -80,6 +80,7 @@ data class Souvenir(
     val otherAchievements: Int = 0,
     val visibility: ProfileVisibility? = null,
     val isAdultOnly: Boolean = false,
+    val gameIconUrl: String? = null,
 )
 
 /** Server-side souvenir orders, as on desktop. */
