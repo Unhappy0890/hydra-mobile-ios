@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -477,7 +478,7 @@ private fun FriendsList(
     val hasRecent = recent.isNotEmpty() || shownOfficial != null
 
     val rowCount by rememberUpdatedState(conversations.size)
-    val autoLoad by rememberUpdatedState(paging.firstPageLoaded && !paging.olderFailed)
+    val autoLoad by rememberUpdatedState(recentExpanded && paging.firstPageLoaded && !paging.olderFailed)
     LaunchedEffect(listState) {
         snapshotFlow {
             val atRecentEnd = listState.layoutInfo.visibleItemsInfo.any { it.key == RECENT_END_KEY }
@@ -517,7 +518,9 @@ private fun FriendsList(
             }
         }
 
-        val stillLoading = paging.loadingOlder || (needle.isNotEmpty() && paging.hasOlder && !paging.olderFailed)
+        val stillLoading = paging.loadingOlder ||
+            (!paging.firstPageLoaded && !paging.firstPageFailed) ||
+            (needle.isNotEmpty() && paging.hasOlder && !paging.olderFailed)
         if (!hasRecent && online.isEmpty() && offline.isEmpty() && !stillLoading) {
             item(key = "empty") {
                 if (state.isFiltering) {
@@ -639,7 +642,7 @@ private fun RequestsBar(pending: Int, onRequestsClick: () -> Unit, onAddFriendCl
                 .weight(1f)
                 .fillMaxHeight()
                 .clickable(role = Role.Button, onClick = onRequestsClick)
-                .semantics(mergeDescendants = true) {
+                .clearAndSetSemantics {
                     contentDescription = if (pending > 0) "$requestsLabel, $pending" else requestsLabel
                 }
                 .padding(start = 14.dp, end = 8.dp),
