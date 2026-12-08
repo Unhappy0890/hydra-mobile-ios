@@ -16,8 +16,10 @@ data object SearchRoute
 
 fun NavController.navigateToSearch() = navigateOnce(SearchRoute)
 
-val SearchFadeIn = fadeIn(tween(300))
-val SearchFadeOut = fadeOut(tween(300))
+private const val SearchFadeMillis = 300
+
+val SearchFadeIn = fadeIn(tween(SearchFadeMillis))
+val SearchFadeOut = fadeOut(tween(SearchFadeMillis))
 
 fun NavGraphBuilder.searchScreen(
     onBack: () -> Unit,

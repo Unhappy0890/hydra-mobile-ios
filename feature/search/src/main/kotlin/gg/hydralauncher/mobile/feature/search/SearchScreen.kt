@@ -300,7 +300,7 @@ internal fun SearchContent(
                     item(key = "genres") { GenreShortcuts(onPick = onGenrePick) }
                 }
             }
-            if (uiState.browsing) {
+            if (uiState.browsing && uiState.results is SearchResults.Success) {
                 val trending = successEntries.take(TRENDING_COUNT)
                 if (trending.isNotEmpty()) {
                     item(key = "trending-header") {
