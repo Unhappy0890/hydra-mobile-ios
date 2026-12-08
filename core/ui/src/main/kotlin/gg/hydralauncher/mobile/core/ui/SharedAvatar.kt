@@ -47,3 +47,18 @@ fun Modifier.sharedAvatar(userId: String): Modifier {
         )
     }
 }
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.sharedSearchHeader(): Modifier {
+    val shared = LocalSharedTransitionScope.current ?: return this
+    val visibility = LocalNavAnimatedVisibilityScope.current ?: return this
+    return with(shared) {
+        this@sharedSearchHeader.sharedBounds(
+            sharedContentState = rememberSharedContentState(key = "search-header"),
+            animatedVisibilityScope = visibility,
+            boundsTransform = AvatarBoundsTransform,
+            resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+        )
+    }
+}

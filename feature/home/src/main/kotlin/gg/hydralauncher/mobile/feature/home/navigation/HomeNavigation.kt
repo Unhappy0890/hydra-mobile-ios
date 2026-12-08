@@ -15,7 +15,6 @@ fun HomeTab(
     onSeeFriendsClick: () -> Unit,
     notificationsBadge: Int,
     onNotificationsClick: () -> Unit,
-    onSurpriseGameClick: (gameId: String) -> Unit,
 ) {
     HomeScreen(
         notificationsBadge = notificationsBadge,
@@ -26,6 +25,5 @@ fun HomeTab(
         onMyProfileClick = onMyProfileClick,
         onSeeLibraryClick = onSeeLibraryClick,
         onSeeFriendsClick = onSeeFriendsClick,
-        onSurpriseGameClick = onSurpriseGameClick,
     )
 }

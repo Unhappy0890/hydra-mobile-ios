@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -52,9 +53,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -63,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
 import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
@@ -83,6 +87,7 @@ import gg.hydralauncher.mobile.core.ui.classicsBadgeLabel
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
+import gg.hydralauncher.mobile.core.ui.sharedSearchHeader
 import java.text.NumberFormat
 import kotlinx.coroutines.launch
 
@@ -90,6 +95,7 @@ import kotlinx.coroutines.launch
 internal fun SearchScreen(
     onBack: () -> Unit,
     onGameClick: (gameId: String) -> Unit,
+    onSurpriseGameClick: (gameId: String) -> Unit,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -102,10 +108,22 @@ internal fun SearchScreen(
     val resources = LocalResources.current
     val account = LocalAccountAccess.current
     val promptSignIn = rememberSignInSnackbar()
+    var surprising by remember { mutableStateOf(false) }
+    val surpriseFailed = stringResource(R.string.search_surprise_failed)
 
     SearchContent(
         uiState = uiState,
         onBack = onBack,
+        surprising = surprising,
+        onSurpriseClick = surprise@{
+            if (surprising) return@surprise
+            surprising = true
+            scope.launch {
+                val gameId = viewModel.surpriseGameId()
+                surprising = false
+                if (gameId != null) onSurpriseGameClick(gameId) else snackbar.showSnackbar(surpriseFailed)
+            }
+        },
         onQueryChange = viewModel::onQueryChange,
         onModeChange = viewModel::onModeChange,
         onFilterClick = { openFilter = it },
@@ -183,7 +201,10 @@ internal fun SearchContent(
     onAddToLibrary: (CatalogueEntry) -> Unit,
     modifier: Modifier = Modifier,
     onGenrePick: (String) -> Unit = {},
+    surprising: Boolean = false,
+    onSurpriseClick: () -> Unit = {},
 ) {
+    val keyboard = LocalSoftwareKeyboardController.current
     Column(
         modifier
             .fillMaxSize()
@@ -217,7 +238,33 @@ internal fun SearchContent(
                     )
                 }
             }
-            if (uiState.hasQuery) {
+            val successEntries = (uiState.results as? SearchResults.Success)?.entries.orEmpty()
+            if (uiState.suggesting) {
+                if (!uiState.filters.isEmpty) filterChips()
+                items(uiState.recentSearches, key = { "recent-$it" }) { recent ->
+                    RecentSearchRow(
+                        text = recent,
+                        onPick = {
+                            keyboard?.hide()
+                            onRecentPick(recent)
+                        },
+                        onForget = { onForgetRecent(recent) },
+                    )
+                }
+                val titles = titleSuggestions(successEntries, uiState.query, exclude = uiState.recentSearches)
+                    .take((SUGGESTION_COUNT - uiState.recentSearches.size).coerceAtLeast(0))
+                items(titles, key = { "suggestion-$it" }) { title ->
+                    SuggestionRow(
+                        text = title,
+                        query = uiState.query,
+                        onPick = {
+                            keyboard?.hide()
+                            onRecentPick(title)
+                        },
+                        onFill = { onQueryChange(title) },
+                    )
+                }
+            } else if (uiState.hasQuery) {
                 items(uiState.recentSearches, key = { "recent-$it" }) { recent ->
                     RecentSearchRow(text = recent, onPick = { onRecentPick(recent) }, onForget = { onForgetRecent(recent) })
                 }
@@ -229,6 +276,9 @@ internal fun SearchContent(
                 filterChips()
             } else {
                 filterChips()
+                if (uiState.browsing) {
+                    item(key = "surprise") { SurpriseCard(busy = surprising, onClick = onSurpriseClick) }
+                }
                 if (uiState.recentSearches.isNotEmpty()) {
                     item(key = "recent-header") {
                         Row(
@@ -250,7 +300,20 @@ internal fun SearchContent(
                     item(key = "genres") { GenreShortcuts(onPick = onGenrePick) }
                 }
             }
-            when (val results = uiState.results) {
+            if (uiState.browsing) {
+                val trending = successEntries.take(TRENDING_COUNT)
+                if (trending.isNotEmpty()) {
+                    item(key = "trending-header") {
+                        Overline(
+                            stringResource(R.string.search_trending),
+                            Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                        )
+                    }
+                    items(trending, key = { "trending-${it.game.id}" }) { entry ->
+                        TrendingRow(entry = entry, onClick = { onResultClick(entry) })
+                    }
+                }
+            } else when (val results = uiState.results) {
                 SearchResults.Idle -> Unit
                 SearchResults.TooShort -> item(key = "too-short") {
                     Text(
@@ -293,10 +356,35 @@ internal fun SearchContent(
                             message = stringResource(R.string.search_no_results_message),
                         )
                     }
+                } else if (uiState.suggesting) {
+                    item(key = "games-header") {
+                        Overline(
+                            stringResource(R.string.search_games),
+                            Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                        )
+                    }
+                    items(results.entries.take(TOP_MATCH_COUNT), key = { "match-${it.game.id}" }) { entry ->
+                        SearchResultRow(
+                            entry = entry,
+                            query = uiState.resultsQuery,
+                            onClick = { onResultClick(entry) },
+                            onAdd = { onAddToLibrary(entry) },
+                            showRecompBadge = uiState.recompilationsEnabled,
+                            compact = true,
+                        )
+                    }
+                    item(key = "see-all-results") {
+                        SeeAllResultsRow(
+                            total = results.total,
+                            onClick = {
+                                keyboard?.hide()
+                                onSubmit()
+                            },
+                        )
+                    }
                 } else {
                     item(key = "count") {
                         ResultsHeader(
-                            browsing = uiState.browsing,
                             total = results.total,
                             sort = uiState.filters.sort,
                             onSortClick = { onSheetClick(SearchSheet.Sort) },
@@ -338,9 +426,16 @@ private fun SearchBar(
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
+    var lastQuery by remember { mutableStateOf(query) }
+    if (query != lastQuery) {
+        lastQuery = query
+        if (query != field.text) field = TextFieldValue(query, TextRange(query.length))
+    }
 
     Row(
         modifier = Modifier
+            .sharedSearchHeader()
             .fillMaxWidth()
             .background(HydraColors.SurfaceLow)
             .drawBehind {
@@ -348,8 +443,8 @@ private fun SearchBar(
                 drawLine(HydraColors.Border, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
             }
             .statusBarsPadding()
-            .height(72.dp)
-            .padding(horizontal = 4.dp),
+            .height(64.dp)
+            .padding(start = 4.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -364,8 +459,11 @@ private fun SearchBar(
         )
         val placeholder = stringResource(R.string.search_placeholder)
         BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
+            value = field,
+            onValueChange = {
+                field = it
+                if (it.text != query) onQueryChange(it.text)
+            },
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = HydraColors.Muted, fontWeight = FontWeight.Normal),
             cursorBrush = SolidColor(HydraColors.Muted),
@@ -539,21 +637,17 @@ private val GenreShortcutValues = listOf(
 )
 
 @Composable
-private fun ResultsHeader(browsing: Boolean, total: Int, sort: CatalogueSort, onSortClick: () -> Unit) {
+private fun ResultsHeader(total: Int, sort: CatalogueSort, onSortClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (browsing) {
-            Overline(stringResource(R.string.search_popular), Modifier.weight(1f))
-        } else {
-            Text(
-                text = pluralStringResource(R.plurals.search_results_count, total, NumberFormat.getIntegerInstance().format(total)),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-                color = HydraColors.Secondary,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        Text(
+            text = pluralStringResource(R.plurals.search_results_count, total, NumberFormat.getIntegerInstance().format(total)),
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+            color = HydraColors.Secondary,
+            modifier = Modifier.weight(1f),
+        )
         HydraTextButton(
             text = stringResource(sort.labelRes),
             onClick = onSortClick,
@@ -617,8 +711,10 @@ private fun SearchResultRow(
     onClick: () -> Unit,
     onAdd: () -> Unit,
     showRecompBadge: Boolean = false,
+    compact: Boolean = false,
 ) {
     val game = entry.game
+    val buttonSize = if (compact) 40.dp else 44.dp
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -627,12 +723,12 @@ private fun SearchResultRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        GameCover(url = game.coverUrl, width = 56.dp, cornerRadius = 6.dp)
+        GameCover(url = game.coverUrl, width = if (compact) 40.dp else 56.dp, cornerRadius = 6.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = highlightMatch(game.title, query),
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 2,
+                style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyLarge,
+                maxLines = if (compact) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
             val kind = game.platform?.let { classicsBadgeLabel(it) ?: it } ?: game.genres.firstOrNull()
@@ -654,7 +750,7 @@ private fun SearchResultRow(
                 contentDescription = stringResource(R.string.search_in_library, game.title),
                 onClick = onClick,
                 style = HydraIconButtonStyle.Success,
-                size = 44.dp,
+                size = buttonSize,
             )
         } else {
             HydraIconButton(
@@ -662,11 +758,133 @@ private fun SearchResultRow(
                 contentDescription = stringResource(R.string.search_add_to_library, game.title),
                 onClick = onAdd,
                 style = HydraIconButtonStyle.Outline,
-                size = 44.dp,
+                size = buttonSize,
             )
         }
     }
 }
+
+@Composable
+private fun SurpriseCard(busy: Boolean, onClick: () -> Unit) {
+    HydraCard(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+        onClick = onClick,
+        contentPadding = PaddingValues(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(
+                modifier = Modifier.size(40.dp).background(HydraColors.Muted.copy(alpha = 0.08f), RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(HydraIcons.Shuffle, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(20.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.search_surprise_me), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(R.string.search_surprise_me_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HydraColors.Secondary,
+                )
+            }
+            if (busy) {
+                CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+            } else {
+                Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrendingRow(entry: CatalogueEntry, onClick: () -> Unit) {
+    val game = entry.game
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        GameCover(url = game.coverUrl, width = 32.dp, cornerRadius = 4.dp)
+        Column(Modifier.weight(1f)) {
+            Text(game.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val genres = game.genres.take(2).joinToString(" · ")
+            if (genres.isNotEmpty()) {
+                Text(
+                    genres,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HydraColors.Secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SuggestionRow(text: String, query: String, onPick: () -> Unit, onFill: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clickable(role = Role.Button, onClick = onPick)
+            .padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(HydraIcons.Search, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(22.dp))
+        Text(
+            text = highlightMatch(text, query),
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Normal),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        HydraIconButton(
+            icon = HydraIcons.ArrowUpLeft,
+            contentDescription = stringResource(R.string.search_fill, text),
+            onClick = onFill,
+            style = HydraIconButtonStyle.Plain,
+            size = 48.dp,
+            tint = HydraColors.Secondary,
+        )
+    }
+}
+
+@Composable
+private fun SeeAllResultsRow(total: Int, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            pluralStringResource(R.plurals.search_see_all_results, total, NumberFormat.getIntegerInstance().format(total)),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(16.dp))
+    }
+}
+
+internal fun titleSuggestions(entries: List<CatalogueEntry>, query: String, exclude: List<String>): List<String> {
+    val q = query.trim().lowercase()
+    return entries.asSequence()
+        .map { it.game.title.lowercase() }
+        .filter { it.contains(q) && it != q && it !in exclude }
+        .distinct()
+        .toList()
+}
+
+private const val SUGGESTION_COUNT = 3
+private const val TOP_MATCH_COUNT = 2
+private const val TRENDING_COUNT = 3
 
 /** Bolds the first case-insensitive occurrence of [query] in [title]. */
 private fun highlightMatch(title: String, query: String): AnnotatedString {
