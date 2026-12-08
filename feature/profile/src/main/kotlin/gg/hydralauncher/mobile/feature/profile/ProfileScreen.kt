@@ -417,7 +417,7 @@ internal fun ProfileContent(
     val copyFriendCode = rememberCopyFriendCode()
     val tabsTopPaddingPx = with(LocalDensity.current) { TabsTopPadding.roundToPx() }
     // Hero, identity, stats, then the friends strip when there is one.
-    val tabsIndex by rememberUpdatedState(if (profile != null && profile.showsFriendsStrip) 4 else 3)
+    val tabsIndex by rememberUpdatedState(3 + listOf(profile?.recentGames?.isNotEmpty() == true, profile?.showsFriendsStrip == true).count { it })
     // Once the list's tab row slides under the top bar, a copy hangs from the bar instead.
     val tabsStuck by remember {
         derivedStateOf {

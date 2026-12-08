@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -86,6 +87,10 @@ internal fun ProfileFriendsScreen(
     }
     val shown = remember(state.friends, query) { state.friends.matching(query) }
     val (online, offline) = remember(shown) { shown.partition { it.isOnline } }
+    val listState = rememberLazyListState()
+    remember(shown) {
+        if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
+    }
     val canAdd: (Friend) -> Boolean = { friend -> signedIn && unaddable?.contains(friend.user.id) == false }
 
     Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
@@ -111,6 +116,7 @@ internal fun ProfileFriendsScreen(
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
         )
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
         ) {
