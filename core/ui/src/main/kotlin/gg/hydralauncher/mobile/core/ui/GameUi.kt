@@ -169,15 +169,14 @@ fun LibraryGameCard(
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     playingNow: Boolean = false,
-    showPlatinum: Boolean = false,
 ) {
     val shape = RoundedCornerShape(4.dp)
-    val platinum = showPlatinum && entry.isPlatinum
+    val platinum = entry.isPlatinum
     BoxWithConstraints(
         modifier = modifier
             .aspectRatio(2f / 3f)
             .clip(shape)
-            .border(if (platinum) 1.5.dp else 1.dp, if (platinum) HydraColors.PlatinumBorder else HydraColors.Border, shape)
+            .border(1.dp, HydraColors.Border, shape)
             .libraryCardClicks(entry, onClick, onLongClick, platinum),
     ) {
         if (entry.isClassic && entry.customArtwork.cover == null) {
@@ -237,7 +236,7 @@ fun LibraryGameLargeCard(
             .height(height)
             .clip(shape)
             .border(1.dp, HydraColors.Border, shape)
-            .libraryCardClicks(entry, onClick, onLongClick),
+            .libraryCardClicks(entry, onClick, onLongClick, entry.isPlatinum),
     ) {
         NetworkImage(url = entry.game.heroUrl ?: entry.game.coverUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
         Box(
@@ -274,7 +273,7 @@ fun LibraryGameLargeCard(
             classicsBadgeLabel(entry)?.let { PlatformBadge(it) }
         }
         if (entry.achievementsTotal > 0) {
-            AchievementProgress(entry, compact = false, modifier = Modifier.align(Alignment.BottomCenter))
+            AchievementProgress(entry, compact = false, platinum = entry.isPlatinum, modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -313,8 +312,13 @@ private fun LibraryBadges(entry: LibraryGame) {
 
 @Composable
 fun PlaytimeBadge(entry: LibraryGame, short: Boolean, modifier: Modifier = Modifier) {
+    PlaytimeBadge(entry.playtimeMinutes, short, modifier, manual = entry.hasManuallyUpdatedPlaytime)
+}
+
+@Composable
+fun PlaytimeBadge(minutes: Int, short: Boolean, modifier: Modifier = Modifier, manual: Boolean = false) {
     OverlayBadge(modifier) {
-        if (entry.hasManuallyUpdatedPlaytime) {
+        if (manual) {
             val manual = stringResource(R.string.core_ui_library_manual_playtime)
             Icon(
                 HydraIcons.AlertTriangle,
@@ -325,13 +329,13 @@ fun PlaytimeBadge(entry: LibraryGame, short: Boolean, modifier: Modifier = Modif
         } else {
             Icon(HydraIcons.Clock, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(11.dp))
         }
-        Text(libraryPlaytime(entry.playtimeMinutes, short), style = BadgeText, color = HydraColors.Muted)
+        Text(libraryPlaytime(minutes, short), style = BadgeText, color = HydraColors.Muted)
     }
 }
 
 /** Green "Playing" pill in place of the playtime while the game is running. */
 @Composable
-private fun PlayingBadge(modifier: Modifier = Modifier) {
+fun PlayingBadge(modifier: Modifier = Modifier) {
     OverlayBadge(modifier) {
         Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(HydraColors.SuccessText))
         Text(stringResource(R.string.core_ui_library_playing), style = BadgeText, color = HydraColors.SuccessText)

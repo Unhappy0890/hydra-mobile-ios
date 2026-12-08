@@ -16,7 +16,6 @@ import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
 import gg.hydralauncher.mobile.core.data.repository.SettingsRepository
 import gg.hydralauncher.mobile.core.data.util.LoadAttempts
 import gg.hydralauncher.mobile.core.data.util.LoadState
-import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendRequest
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.LibraryGame
@@ -113,15 +112,6 @@ data class ProfileScreenshotsState(
     val loading: Boolean = false,
     val failed: Boolean = false,
     val loaded: Boolean = false,
-)
-
-/** Everyone in the "View all" friends sheet. */
-data class ProfileFriendsState(
-    val friends: List<Friend> = emptyList(),
-    val total: Int = 0,
-    val loading: Boolean = false,
-    val failed: Boolean = false,
-    val nextSkip: Int? = 0,
 )
 
 /** One-off feedback shown as a snackbar. */
@@ -246,9 +236,6 @@ class ProfileViewModel @Inject constructor(
     private val likingScreenshots = mutableSetOf<String>()
     private val likingSouvenirs = mutableSetOf<String>()
 
-    private val _friends = MutableStateFlow(ProfileFriendsState())
-    val friends: StateFlow<ProfileFriendsState> = _friends.asStateFlow()
-
     /** Your favourites, for the long-press menu on your own library. */
     val favoriteIds: StateFlow<Set<String>> = libraryRepository.games
         .map { games -> games.filter { it.isFavorite }.flatMapTo(HashSet()) { it.memberIds } }
@@ -262,7 +249,6 @@ class ProfileViewModel @Inject constructor(
     private var libraryJob: Job? = null
     private var souvenirJob: Job? = null
     private var sortFallback: ProfileSouvenirsState? = null
-    private var friendsJob: Job? = null
 
     init {
         // Each newly loaded profile starts its library and souvenirs over.
@@ -288,7 +274,6 @@ class ProfileViewModel @Inject constructor(
                         limitReached = profile.souvenirsLimitReached,
                     )
                     if (changedUser) {
-                        _friends.value = ProfileFriendsState()
                         loadLibrary(reset = true)
                     }
                 }
@@ -565,7 +550,7 @@ class ProfileViewModel @Inject constructor(
     private val _profileSaving = MutableStateFlow(false)
     val profileSaving: StateFlow<Boolean> = _profileSaving.asStateFlow()
 
-    fun saveProfileDetails(displayName: String?, bio: String?) = saveProfile { profileRepository.updateProfileDetails(displayName, bio) }
+    fun saveDisplayName(displayName: String) = saveProfile { profileRepository.updateProfileDetails(displayName, bio = null) }
 
     fun uploadProfileImage(target: ProfileImageTarget, bytes: ByteArray, mimeType: String) = saveProfile {
         when (target) {
@@ -613,31 +598,6 @@ class ProfileViewModel @Inject constructor(
 
     private fun replaceSouvenir(souvenir: Souvenir) = _souvenirs.update { state ->
         state.copy(souvenirs = state.souvenirs.map { if (it.id == souvenir.id) souvenir else it })
-    }
-
-    // Friends sheet
-
-    fun loadFriends() {
-        val owner = ownerId ?: return
-        val current = _friends.value
-        val skip = current.nextSkip ?: return
-        if (current.loading) return
-        _friends.update { it.copy(loading = true, failed = false) }
-        friendsJob = viewModelScope.launch {
-            val page = load { profileRepository.friendPage(owner, skip) }
-            _friends.update { state ->
-                if (page == null) {
-                    state.copy(loading = false, failed = true)
-                } else {
-                    state.copy(
-                        friends = (state.friends + page.friends).distinctBy { it.user.id },
-                        total = page.total,
-                        loading = false,
-                        nextSkip = page.nextSkip,
-                    )
-                }
-            }
-        }
     }
 
     // Reports

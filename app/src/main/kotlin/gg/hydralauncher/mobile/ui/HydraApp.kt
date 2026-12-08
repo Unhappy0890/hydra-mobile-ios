@@ -92,6 +92,7 @@ import gg.hydralauncher.mobile.feature.notifications.navigation.notificationsScr
 import gg.hydralauncher.mobile.feature.onboarding.OnboardingRoute
 import gg.hydralauncher.mobile.feature.profile.navigation.ProfileRoute
 import gg.hydralauncher.mobile.feature.profile.navigation.navigateToProfile
+import gg.hydralauncher.mobile.feature.profile.navigation.navigateToProfileFriends
 import gg.hydralauncher.mobile.feature.profile.navigation.profileScreen
 import gg.hydralauncher.mobile.feature.recompilations.navigation.navigateToRecompilation
 import gg.hydralauncher.mobile.feature.recompilations.navigation.recompilationScreen
@@ -319,6 +320,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onMessageClick = navController::navigateToConversation,
                             onScreenshotClick = navController::navigateToScreenshot,
                             onCompareClick = navController::navigateToCompareAchievements,
+                            onViewFriends = navController::navigateToProfileFriends,
                             onSettingsClick = {
                                 if (navController.popToOnce<TabsRoute>(inclusive = false)) currentTab = TopLevelDestination.Settings
                             },

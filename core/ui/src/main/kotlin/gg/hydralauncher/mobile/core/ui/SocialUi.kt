@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -35,13 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,8 +47,6 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
-import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
-import gg.hydralauncher.mobile.core.designsystem.component.OverlayPill
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Review
@@ -308,78 +302,6 @@ private fun ReviewCount(
     }
 }
 
-/**
- * 16:9 souvenir screenshot with a Rare or Platinum pill and border, a like button (when
- * [onLikeClick] is given; a plain count otherwise), then the achievement icon, name and [subtitle].
- */
-@Composable
-fun SouvenirCard(
-    souvenir: Souvenir,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    subtitle: String = souvenir.game.title,
-    onLikeClick: (() -> Unit)? = null,
-) {
-    val shape = RoundedCornerShape(8.dp)
-    val (borderWidth, borderColor) = when {
-        souvenir.isPlatinum -> 1.5.dp to HydraColors.PlatinumBorder
-        souvenir.isRare -> 1.5.dp to HydraColors.RareBorder
-        else -> 1.dp to HydraColors.Border
-    }
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-                .clip(shape)
-                .border(borderWidth, borderColor, shape)
-                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.core_ui_souvenir_view), onClick = onClick),
-        ) {
-            val covered = souvenir.isAdultOnly && !LocalDisplayPreferences.current.disableMatureContentAlert
-            NetworkImage(
-                souvenir.screenshotUrl,
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        if (covered) {
-                            scaleX = MATURE_THUMBNAIL_SCALE
-                            scaleY = MATURE_THUMBNAIL_SCALE
-                        }
-                    }
-                    .matureCover(covered, radius = 18.dp, dim = 0.45f),
-            )
-            SouvenirTierPill(souvenir, Modifier.align(Alignment.TopStart).padding(6.dp))
-            if (onLikeClick != null) {
-                SouvenirLikeButton(souvenir, onLikeClick, Modifier.align(Alignment.TopEnd).padding(4.dp))
-            } else {
-                OverlayPill(
-                    text = souvenir.likes.toString(),
-                    icon = HydraIcons.HeartFilled,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
-                )
-            }
-        }
-        Row(
-            modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.core_ui_souvenir_view), onClick = onClick),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            NetworkImage(
-                souvenir.achievementIconUrl,
-                contentDescription = null,
-                modifier = Modifier.size(28.dp).clip(RoundedCornerShape(4.dp)),
-            )
-            Column(Modifier.weight(1f)) {
-                Text(souvenir.achievementName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal), color = HydraColors.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-private const val MATURE_THUMBNAIL_SCALE = 1.12f
-
 /** "Platinum" on the cyan gradient or "Rare" in amber; nothing for ordinary souvenirs. */
 @Composable
 fun SouvenirTierPill(souvenir: Souvenir, modifier: Modifier = Modifier) {
@@ -398,43 +320,6 @@ fun SouvenirTierPill(souvenir: Souvenir, modifier: Modifier = Modifier) {
             Text(stringResource(R.string.core_ui_rare), style = TierText, color = HydraColors.Rare)
         }
         else -> Unit
-    }
-}
-
-/** Heart and count on a dark pill; filled pink once you've liked it. 40dp tall to stay easy to hit. */
-@Composable
-fun SouvenirLikeButton(souvenir: Souvenir, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val label = if (souvenir.likedByMe) {
-        stringResource(R.string.core_ui_souvenir_unlike)
-    } else {
-        stringResource(R.string.core_ui_souvenir_like)
-    }
-    val likes = pluralStringResource(R.plurals.core_ui_souvenir_likes, souvenir.likes, souvenir.likes)
-    Row(
-        modifier = modifier
-            .height(40.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .toggleable(value = souvenir.likedByMe, role = Role.Switch, onValueChange = { onClick() })
-            .semantics(mergeDescendants = true) { contentDescription = "$label, $likes" }
-            .padding(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier
-                .height(28.dp)
-                .background(HydraColors.OverlayPill, RoundedCornerShape(14.dp))
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Icon(
-                if (souvenir.likedByMe) HydraIcons.HeartFilled else HydraIcons.Heart,
-                contentDescription = null,
-                tint = if (souvenir.likedByMe) HydraColors.Favorite else HydraColors.Muted,
-                modifier = Modifier.size(14.dp),
-            )
-            Text(souvenir.likes.toString(), style = MaterialTheme.typography.labelMedium, color = HydraColors.Muted)
-        }
     }
 }
 

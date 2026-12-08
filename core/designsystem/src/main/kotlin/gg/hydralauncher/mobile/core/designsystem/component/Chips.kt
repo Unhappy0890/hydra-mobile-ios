@@ -41,6 +41,7 @@ fun HydraChip(
     selected: Boolean = false,
     leadingIcon: ImageVector? = null,
     trailingIcon: ImageVector? = null,
+    count: Int? = null,
 ) {
     Surface(
         onClick = onClick,
@@ -66,6 +67,10 @@ fun HydraChip(
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             )
+            if (count != null) {
+                val content = if (selected) HydraColors.Background else HydraColors.Muted
+                CountBadge(count = count, container = content.copy(alpha = 0.12f), content = content)
+            }
             if (trailingIcon != null) {
                 Icon(
                     trailingIcon,

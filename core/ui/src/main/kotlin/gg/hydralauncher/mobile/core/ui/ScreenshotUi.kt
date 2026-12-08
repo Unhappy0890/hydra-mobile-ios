@@ -118,7 +118,7 @@ fun ScreenshotMedia(
 fun screenshotImageCacheKey(url: String): String = url.substringBefore('?')
 
 @Composable
-private fun SpoilerLabel(modifier: Modifier = Modifier) {
+internal fun SpoilerLabel(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -199,6 +199,27 @@ fun ScreenshotStats(
 }
 
 @Composable
+fun ScreenshotVisibilityBadge(screenshot: Screenshot, modifier: Modifier = Modifier) {
+    if (!screenshot.isMine) return
+    val badge = when (screenshot.visibility) {
+        ProfileVisibility.Private -> HydraIcons.Lock to R.string.core_ui_screenshot_only_me
+        ProfileVisibility.FriendsOnly -> HydraIcons.Friends to R.string.core_ui_screenshot_friends_only
+        else -> return
+    }
+    val label = stringResource(badge.second)
+    Box(
+        modifier
+            .size(24.dp)
+            .background(GlassBackground, GlassShape)
+            .border(1.dp, GlassBorder, GlassShape)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(badge.first, contentDescription = null, tint = Color(0xD9FFFFFF), modifier = Modifier.size(12.dp))
+    }
+}
+
+@Composable
 fun ScreenshotCard(
     screenshot: Screenshot,
     onClick: () -> Unit,
@@ -217,28 +238,7 @@ fun ScreenshotCard(
                 onLike = onLike,
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
             )
-            if (screenshot.isMine) {
-                val badge = when (screenshot.visibility) {
-                    ProfileVisibility.Private -> HydraIcons.Lock to R.string.core_ui_screenshot_only_me
-                    ProfileVisibility.FriendsOnly -> HydraIcons.Friends to R.string.core_ui_screenshot_friends_only
-                    else -> null
-                }
-                if (badge != null) {
-                    val label = stringResource(badge.second)
-                    Box(
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .padding(8.dp)
-                            .size(24.dp)
-                            .background(GlassBackground, GlassShape)
-                            .border(1.dp, GlassBorder, GlassShape)
-                            .semantics { contentDescription = label },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(badge.first, contentDescription = null, tint = Color(0xD9FFFFFF), modifier = Modifier.size(12.dp))
-                    }
-                }
-            }
+            ScreenshotVisibilityBadge(screenshot, Modifier.align(Alignment.TopStart).padding(8.dp))
             if (showAuthor) {
                 Row(
                     modifier = Modifier

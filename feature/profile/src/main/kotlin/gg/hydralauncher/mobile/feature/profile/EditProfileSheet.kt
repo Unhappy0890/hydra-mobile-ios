@@ -4,21 +4,24 @@ import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,8 +33,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -44,15 +51,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gg.hydralauncher.mobile.core.designsystem.component.HydraBottomSheet
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
-import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.SheetActionItem
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ProfileEditResult
 import gg.hydralauncher.mobile.core.model.ProfileImageLimits
-import gg.hydralauncher.mobile.core.model.ProfileTextLimits
 import gg.hydralauncher.mobile.core.ui.rememberLaunchGuard
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -92,11 +96,10 @@ private val ProfileImageTarget.byteLimit: Int
 @Composable
 internal fun EditProfileSheet(
     displayName: String,
-    bio: String,
     hasBanner: Boolean,
     isCloudSubscriber: Boolean,
     saving: Boolean,
-    onSave: (displayName: String?, bio: String?) -> Unit,
+    onSave: (displayName: String) -> Unit,
     onPickImage: (ProfileImageTarget, bytes: ByteArray, mimeType: String) -> Unit,
     onPickFailed: (ProfileEditResult) -> Unit,
     onRemoveBanner: () -> Unit,
@@ -106,7 +109,6 @@ internal fun EditProfileSheet(
     onPrivacyClick: () -> Unit = {},
 ) {
     var name by rememberSaveable { mutableStateOf(displayName) }
-    var about by rememberSaveable { mutableStateOf(bio.trim()) }
     var target by rememberSaveable { mutableStateOf(ProfileImageTarget.Avatar) }
     var pendingCrop by remember { mutableStateOf<PendingCrop?>(null) }
     val context = LocalContext.current
@@ -140,18 +142,7 @@ internal fun EditProfileSheet(
     val trimmed = name.trim()
     val nameValid = trimmed.length in DisplayNameLength
     val nameChange = trimmed.takeIf { it != displayName }
-    val bioChange = about.trim().takeIf { it != bio.trim() }
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = HydraColors.Muted,
-        unfocusedBorderColor = HydraColors.Border,
-        focusedContainerColor = HydraColors.Background,
-        unfocusedContainerColor = HydraColors.Background,
-        cursorColor = HydraColors.Muted,
-        focusedTextColor = HydraColors.Muted,
-        unfocusedTextColor = HydraColors.Muted,
-        focusedLabelColor = HydraColors.Muted,
-        unfocusedLabelColor = HydraColors.Secondary,
-    )
+    val nameError = name.isNotEmpty() && !nameValid
     HydraBottomSheet(onDismissRequest = onDismiss) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
@@ -164,53 +155,31 @@ internal fun EditProfileSheet(
             )
             if (saving) SheetSpinner()
         }
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.profile_display_name), style = MaterialTheme.typography.labelMedium, color = HydraColors.Body)
+            ProfileTextField(
                 value = name,
                 onValueChange = { name = it.take(DisplayNameLength.last) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(stringResource(R.string.profile_display_name)) },
-                isError = name.isNotEmpty() && !nameValid,
-                supportingText = {
-                    FieldSupport(counter = "${name.length}/${DisplayNameLength.last}") {
-                        if (name.isNotEmpty() && !nameValid) {
-                            Text(
-                                stringResource(R.string.profile_display_name_length, DisplayNameLength.first, DisplayNameLength.last),
-                                color = HydraColors.ErrorText,
-                            )
-                        } else {
-                            PrivacyHint(onClick = onPrivacyClick)
-                        }
-                    }
-                },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-                textStyle = MaterialTheme.typography.bodyLarge,
-                shape = RoundedCornerShape(8.dp),
-                colors = fieldColors,
+                isError = nameError,
             )
-            OutlinedTextField(
-                value = about,
-                onValueChange = { about = it.take(ProfileTextLimits.BIO_LENGTH) },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 3,
-                maxLines = 6,
-                label = { Text(stringResource(R.string.profile_bio)) },
-                placeholder = { Text(stringResource(R.string.profile_bio_placeholder), color = HydraColors.Secondary) },
-                supportingText = { FieldSupport(counter = "${about.length}/${ProfileTextLimits.BIO_LENGTH}") {} },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                textStyle = MaterialTheme.typography.bodyLarge,
-                shape = RoundedCornerShape(8.dp),
-                colors = fieldColors,
-            )
+            FieldSupport(counter = "${name.length}/${DisplayNameLength.last}") {
+                if (nameError) {
+                    Text(
+                        stringResource(R.string.profile_display_name_length, DisplayNameLength.first, DisplayNameLength.last),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HydraColors.ErrorText,
+                    )
+                } else {
+                    PrivacyHint(onClick = onPrivacyClick)
+                }
+            }
             HydraButton(
                 text = stringResource(R.string.profile_save_details),
-                onClick = { onSave(nameChange, bioChange) },
-                enabled = nameValid && (nameChange != null || bioChange != null) && !saving,
-                modifier = Modifier.fillMaxWidth(),
+                onClick = { nameChange?.let(onSave) },
+                enabled = nameValid && nameChange != null && !saving,
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
             )
         }
-        HydraDivider(Modifier.padding(top = 16.dp, bottom = 4.dp), color = HydraColors.Border)
         SheetActionItem(
             icon = HydraIcons.User,
             label = stringResource(R.string.profile_change_avatar),
@@ -262,12 +231,7 @@ internal fun EditProfileSheet(
                 destructive = true,
             )
         }
-        HydraButton(
-            text = stringResource(R.string.profile_done),
-            onClick = onDismiss,
-            style = HydraButtonStyle.Outline,
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-        )
+        Spacer(Modifier.height(16.dp))
     }
     pendingCrop?.let { crop ->
         ImageCropDialog(
@@ -293,10 +257,41 @@ internal fun EditProfileSheet(
 
 @Composable
 private fun FieldSupport(counter: String, start: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.weight(1f)) { start() }
-        Text(counter, color = HydraColors.Secondary)
+        Text(counter, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
     }
+}
+
+@Composable
+private fun ProfileTextField(value: String, onValueChange: (String) -> Unit, isError: Boolean) {
+    val shape = RoundedCornerShape(8.dp)
+    val label = stringResource(R.string.profile_display_name)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .semantics {
+                contentDescription = label
+                if (isError) error(label)
+            },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = HydraColors.Muted),
+        cursorBrush = SolidColor(HydraColors.Muted),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+        decorationBox = { inner ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(HydraColors.SurfaceLow, shape)
+                    .border(1.dp, if (isError) HydraColors.ErrorText else HydraColors.Border, shape)
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) { inner() }
+        },
+    )
 }
 
 @Composable
@@ -309,7 +304,7 @@ private fun PrivacyHint(onClick: () -> Unit) {
             append(link)
         }
     }
-    Text(text, color = HydraColors.Secondary)
+    Text(text, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
 }
 
 @Composable

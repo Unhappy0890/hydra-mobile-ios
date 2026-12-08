@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -75,6 +76,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -111,7 +113,6 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraVerticalDivider
 import gg.hydralauncher.mobile.core.designsystem.component.MinCoverWidth
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
-import gg.hydralauncher.mobile.core.designsystem.component.Overline
 import gg.hydralauncher.mobile.core.designsystem.component.SectionHeader
 import gg.hydralauncher.mobile.core.designsystem.component.WideLayoutMinWidth
 import gg.hydralauncher.mobile.core.designsystem.component.WithPresence
@@ -138,7 +139,6 @@ import gg.hydralauncher.mobile.core.model.ScreenshotRef
 import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.model.Souvenir
 import gg.hydralauncher.mobile.core.model.SouvenirSort
-import gg.hydralauncher.mobile.core.model.SouvenirsHidden
 import gg.hydralauncher.mobile.core.model.UserProfile
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.model.ref
@@ -151,14 +151,15 @@ import gg.hydralauncher.mobile.core.ui.ReviewActionsHost
 import gg.hydralauncher.mobile.core.ui.ReviewCard
 import gg.hydralauncher.mobile.core.ui.ReviewHeader
 import gg.hydralauncher.mobile.core.ui.SignInPrompt
-import gg.hydralauncher.mobile.core.ui.SouvenirCard
-import gg.hydralauncher.mobile.core.ui.SouvenirViewer
+import gg.hydralauncher.mobile.core.ui.GalleryItem
+import gg.hydralauncher.mobile.core.ui.GalleryViewer
+import gg.hydralauncher.mobile.core.ui.GalleryViewerActions
 import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.avatarColor
 import gg.hydralauncher.mobile.core.ui.avatarImageUrl
 import gg.hydralauncher.mobile.core.ui.formatCompact
-import gg.hydralauncher.mobile.core.ui.formatPlaytime
-import gg.hydralauncher.mobile.core.ui.formatRelativeTime
+import gg.hydralauncher.mobile.core.ui.PlayingBadge
+import gg.hydralauncher.mobile.core.ui.PlaytimeBadge
 import gg.hydralauncher.mobile.core.ui.rememberLaunchGuard
 import gg.hydralauncher.mobile.core.ui.rememberReviewActions
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
@@ -180,12 +181,14 @@ private val TitleRise = 8.dp
 
 private val CardSpacing = 10.dp
 private const val TabsKey = "tabs"
-private val TabsTopPadding = 16.dp
+private const val TabsFillerKey = "tabs-filler"
+private const val TAB_LANDING_ATTEMPTS = 3
+private val TabsTopPadding = 24.dp
 
 /** How close to the end of the list the next page is asked for. */
 private const val LOAD_MORE_THRESHOLD = 4
 
-private enum class ProfileTab { Library, Reviews, Souvenirs, Screenshots }
+private enum class ProfileTab { Library, Reviews, Gallery }
 
 private enum class ProfileDialog { UndoFriendship, Block }
 
@@ -212,7 +215,7 @@ internal class ProfileActions(
     val onSouvenirSort: (SouvenirSort) -> Unit,
     val onLoadMoreSouvenirs: () -> Unit,
     val onToggleLike: (Souvenir) -> Unit,
-    val onLoadFriends: () -> Unit,
+    val onViewFriends: () -> Unit,
     val onReportUser: (ReportReason, String) -> Unit,
     val onReportSouvenir: (Souvenir, ReportReason, String) -> Unit,
     val onTogglePinned: (LibraryGame) -> Unit,
@@ -241,6 +244,7 @@ internal fun ProfileScreen(
     onMessageClick: (UserSummary) -> Unit,
     onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onCompareClick: (gameId: String, userId: String) -> Unit = { gameId, _ -> onGameClick(gameId) },
+    onViewFriends: (user: UserSummary, total: Int) -> Unit = { _, _ -> },
     onSettingsClick: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
@@ -254,7 +258,6 @@ internal fun ProfileScreen(
     val souvenirs = souvenirState.copy(visibilityNotice = souvenirNotice)
     val screenshots by viewModel.screenshots.collectAsStateWithLifecycle()
     val screenshotFeatures by viewModel.screenshotFeatures.collectAsStateWithLifecycle()
-    val friends by viewModel.friends.collectAsStateWithLifecycle()
     val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val profileSaving by viewModel.profileSaving.collectAsStateWithLifecycle()
@@ -332,7 +335,7 @@ internal fun ProfileScreen(
             onSouvenirSort = viewModel::setSouvenirSort,
             onLoadMoreSouvenirs = viewModel::loadMoreSouvenirs,
             onToggleLike = viewModel::toggleSouvenirLike,
-            onLoadFriends = viewModel::loadFriends,
+            onViewFriends = { latestProfile?.let { onViewFriends(it.user, it.stats.friends) } },
             onReportUser = viewModel::reportUser,
             onReportSouvenir = viewModel::reportSouvenir,
             onTogglePinned = viewModel::togglePinned,
@@ -356,11 +359,10 @@ internal fun ProfileScreen(
     if (editingProfile && ownProfile != null) {
         EditProfileSheet(
             displayName = ownProfile.user.displayName,
-            bio = ownProfile.bio,
             hasBanner = ownProfile.backgroundUrl != null,
             isCloudSubscriber = ownProfile.user.isCloudSubscriber,
             saving = profileSaving,
-            onSave = viewModel::saveProfileDetails,
+            onSave = viewModel::saveDisplayName,
             onPickImage = viewModel::uploadProfileImage,
             onPickFailed = viewModel::reportPickFailure,
             onRemoveBanner = viewModel::removeBanner,
@@ -380,7 +382,6 @@ internal fun ProfileScreen(
         souvenirs = souvenirs,
         screenshots = screenshots,
         screenshotFeatures = screenshotFeatures,
-        friends = friends,
         favoriteIds = favoriteIds,
         preview = viewModel.preview,
         actions = actions,
@@ -396,7 +397,6 @@ internal fun ProfileContent(
     souvenirs: ProfileSouvenirsState,
     screenshots: ProfileScreenshotsState,
     screenshotFeatures: ScreenshotFeatures,
-    friends: ProfileFriendsState,
     favoriteIds: Set<String>,
     preview: UserSummary?,
     actions: ProfileActions,
@@ -411,8 +411,7 @@ internal fun ProfileContent(
     var dialog by rememberSaveable { mutableStateOf<ProfileDialog?>(null) }
     val listState = rememberLazyListState()
     var topBarHeightPx by remember { mutableIntStateOf(0) }
-    var savedTabIndex by rememberSaveable { mutableIntStateOf(if (initialSouvenirId != null) ProfileTab.Souvenirs.ordinal else ProfileTab.Library.ordinal) }
-    val tabIndex = if (!screenshotFeatures.enabled && savedTabIndex == ProfileTab.Screenshots.ordinal) ProfileTab.Library.ordinal else savedTabIndex
+    var tabIndex by rememberSaveable { mutableIntStateOf(if (initialSouvenirId != null) ProfileTab.Gallery.ordinal else ProfileTab.Library.ordinal) }
     val profile = (uiState as? ProfileUiState.Success)?.profile
     val share = rememberShareProfile()
     val copyFriendCode = rememberCopyFriendCode()
@@ -430,16 +429,20 @@ internal fun ProfileContent(
     val selectTab: (ProfileTab) -> Unit = { selected ->
         // Switching while stuck starts the new tab at its top rather than somewhere in the old one's scroll.
         if (tabsStuck && selected.ordinal != tabIndex) scrollToTabs = true
-        savedTabIndex = selected.ordinal
+        tabIndex = selected.ordinal
     }
     LaunchedEffect(tabIndex) {
         if (!scrollToTabs) return@LaunchedEffect
         scrollToTabs = false
         // Wait for the new tab's rows, then land the list's own tab row right under the bar.
-        withFrameNanos {}
-        listState.scrollToItem(tabsIndex)
-        withFrameNanos {}
-        listState.scrollBy(-(topBarHeightPx - tabsTopPaddingPx).toFloat())
+        val tabsTop = topBarHeightPx - tabsTopPaddingPx
+        repeat(TAB_LANDING_ATTEMPTS) {
+            withFrameNanos {}
+            listState.scrollToItem(tabsIndex)
+            withFrameNanos {}
+            listState.scrollBy(-tabsTop.toFloat())
+            if (listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == TabsKey }?.offset == tabsTop) return@LaunchedEffect
+        }
     }
 
     Box(Modifier.fillMaxSize().background(HydraColors.Background)) {
@@ -498,11 +501,10 @@ internal fun ProfileContent(
                     favoriteIds = favoriteIds,
                     listState = listState,
                     tab = ProfileTab.entries[tabIndex],
+                    tabsTop = { topBarHeightPx - tabsTopPaddingPx },
                     onSelectTab = selectTab,
                     actions = actions,
                     onOpenMenu = { showMenu = true },
-                    onShowFriends = actions.onLoadFriends,
-                    friends = friends,
                     initialSouvenirId = initialSouvenirId,
                 )
             }
@@ -577,9 +579,7 @@ internal fun ProfileContent(
                 ProfileTabs(
                     selected = ProfileTab.entries[tabIndex],
                     reviewCount = profile.reviews.size,
-                    souvenirCount = souvenirs.total,
-                    screenshotCount = screenshots.total,
-                    showScreenshots = screenshotFeatures.enabled,
+                    galleryCount = galleryCount(souvenirs, screenshots, screenshotFeatures),
                     onSelect = selectTab,
                 )
             }
@@ -669,22 +669,35 @@ private fun ProfileBody(
     souvenirs: ProfileSouvenirsState,
     screenshots: ProfileScreenshotsState,
     screenshotFeatures: ScreenshotFeatures,
-    friends: ProfileFriendsState,
     favoriteIds: Set<String>,
     listState: LazyListState,
     tab: ProfileTab,
+    tabsTop: () -> Int,
     onSelectTab: (ProfileTab) -> Unit,
     actions: ProfileActions,
     onOpenMenu: () -> Unit,
-    onShowFriends: () -> Unit,
     initialSouvenirId: String? = null,
 ) {
     val isSelf = profile.relation == Relation.Self
     val signedIn = LocalAccountAccess.current.signedIn
     val signInSnackbar = rememberSignInSnackbar()
     val signInToLike = stringResource(R.string.profile_sign_in_to_like)
-    var groupByGame by rememberSaveable { mutableStateOf(false) }
-    var viewingSouvenirId by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedFilter by rememberSaveable { mutableStateOf(if (initialSouvenirId != null) GalleryFilter.Souvenirs else GalleryFilter.All) }
+    val galleryFilter = if (screenshotFeatures.enabled) savedFilter else GalleryFilter.Souvenirs
+    val gallery = remember(galleryFilter, souvenirs, screenshots) { galleryItems(galleryFilter, souvenirs, screenshots) }
+    var viewingKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val loadMoreGallery = {
+        if (galleryFilter != GalleryFilter.Screenshots) actions.onLoadMoreSouvenirs()
+        if (galleryFilter != GalleryFilter.Souvenirs) actions.onLoadMoreScreenshots()
+    }
+    val selectFilter: (GalleryFilter) -> Unit = { filter ->
+        if (filter == GalleryFilter.All) {
+            actions.onSouvenirSort(SouvenirSort.Recent)
+            actions.onScreenshotGame(null)
+            actions.onScreenshotSort(ScreenshotSort.Recent)
+        }
+        savedFilter = filter
+    }
     var linkedSouvenirOpened by rememberSaveable { mutableStateOf(false) }
     var linkedPageRequested by rememberSaveable { mutableStateOf<Int?>(null) }
     LaunchedEffect(initialSouvenirId, souvenirs.souvenirs, souvenirs.loading, souvenirs.nextSkip) {
@@ -692,7 +705,7 @@ private fun ProfileBody(
         when {
             souvenirs.souvenirs.any { it.id == initialSouvenirId } -> {
                 linkedSouvenirOpened = true
-                viewingSouvenirId = initialSouvenirId
+                viewingKey = GalleryItem.SouvenirItem(souvenirs.souvenirs.first { it.id == initialSouvenirId }).key
             }
             souvenirs.nextSkip != null && souvenirs.nextSkip != linkedPageRequested -> {
                 linkedPageRequested = souvenirs.nextSkip
@@ -707,10 +720,9 @@ private fun ProfileBody(
     var viewingAvatar by rememberSaveable { mutableStateOf(false) }
     var showBadges by rememberSaveable { mutableStateOf(false) }
     var viewingBadge by rememberSaveable { mutableStateOf<String?>(null) }
-    var showFriends by rememberSaveable { mutableStateOf(false) }
     var actionsGameId by rememberSaveable { mutableStateOf<String?>(null) }
-    val orderedSouvenirs = remember(souvenirs.souvenirs, groupByGame) { souvenirs.souvenirs.inDisplayOrder(groupByGame) }
     val onLike: (Souvenir) -> Unit = { souvenir -> if (signedIn) actions.onToggleLike(souvenir) else signInSnackbar(signInToLike) }
+    val onScreenshotLike: (Screenshot) -> Unit = { shot -> if (signedIn) actions.onScreenshotLike(shot) else signInSnackbar(signInToLike) }
 
     val avatarUrl = profile.user.avatarUrl
     if (viewingAvatar && avatarUrl != null) {
@@ -732,32 +744,32 @@ private fun ProfileBody(
             },
         )
     }
-    if (showFriends) {
-        FriendsSheet(
-            state = friends,
-            onLoadMore = onShowFriends,
-            onFriendClick = {
-                showFriends = false
-                actions.onProfileClick(it)
-            },
-            onDismiss = { showFriends = false },
-        )
-    }
-    viewingSouvenirId?.let { id ->
-        // Page through souvenirs in the order the tab shows them.
-        SouvenirViewer(
-            souvenirs = orderedSouvenirs,
-            initialIndex = orderedSouvenirs.indexOfFirst { it.id == id }.coerceAtLeast(0),
-            onDismiss = { viewingSouvenirId = null },
-            onLikeClick = onLike,
-            onReportClick = if (isSelf || !signedIn) null else { souvenir -> reportingSouvenirId = souvenir.id },
-            onGameClick = { gameId ->
-                viewingSouvenirId = null
-                actions.onGameClick(gameId)
-            },
-            onLoadMore = actions.onLoadMoreSouvenirs,
-            onVisibilityClick = if (isSelf) ({ souvenir -> visibilitySouvenirId = souvenir.id }) else null,
-            onDeleteClick = if (isSelf) ({ souvenir -> deletingSouvenirId = souvenir.id }) else null,
+    val viewingIndex = viewingKey?.let { key -> gallery.indexOfFirst { it.key == key } } ?: -1
+    if (viewingIndex >= 0) {
+        GalleryViewer(
+            items = gallery,
+            initialIndex = viewingIndex,
+            onDismiss = { viewingKey = null },
+            onLoadMore = loadMoreGallery,
+            actions = GalleryViewerActions(
+                onSouvenirLike = onLike,
+                onScreenshotLike = onScreenshotLike,
+                onScreenshotComments = if (screenshotFeatures.comments) {
+                    { shot ->
+                        viewingKey = null
+                        actions.onScreenshotClick(shot)
+                    }
+                } else {
+                    null
+                },
+                onReportClick = if (isSelf || !signedIn) null else { souvenir -> reportingSouvenirId = souvenir.id },
+                onVisibilityClick = if (isSelf) ({ souvenir -> visibilitySouvenirId = souvenir.id }) else null,
+                onDeleteClick = if (isSelf) ({ souvenir -> deletingSouvenirId = souvenir.id }) else null,
+                onGameClick = { gameId ->
+                    viewingKey = null
+                    actions.onGameClick(gameId)
+                },
+            ),
         )
     }
     visibilitySouvenirId?.let { id ->
@@ -783,7 +795,7 @@ private fun ProfileBody(
             DeleteSouvenirDialog(
                 onConfirm = {
                     deletingSouvenirId = null
-                    if (viewingSouvenirId == souvenir.id) viewingSouvenirId = null
+                    if (viewingKey == GalleryItem.SouvenirItem(souvenir).key) viewingKey = null
                     actions.onDeleteSouvenir(souvenir)
                 },
                 onDismiss = { deletingSouvenirId = null },
@@ -828,6 +840,7 @@ private fun ProfileBody(
 
     // Library and souvenirs load a page at a time as the list nears its end.
     val currentTab by rememberUpdatedState(tab)
+    val currentLoadMoreGallery by rememberUpdatedState(loadMoreGallery)
     LaunchedEffect(listState) {
         snapshotFlow {
             val info = listState.layoutInfo
@@ -838,11 +851,15 @@ private fun ProfileBody(
             .collect {
                 when (currentTab) {
                     ProfileTab.Library -> actions.onLoadMoreLibrary()
-                    ProfileTab.Souvenirs -> actions.onLoadMoreSouvenirs()
-                    ProfileTab.Screenshots -> actions.onLoadMoreScreenshots()
+                    ProfileTab.Gallery -> currentLoadMoreGallery()
                     ProfileTab.Reviews -> Unit
                 }
             }
+    }
+
+    var tabsFiller by remember { mutableIntStateOf(0) }
+    LaunchedEffect(listState) {
+        snapshotFlow { tabsFillerHeight(listState.layoutInfo, tabsTop()) }.collect { height -> height?.let { tabsFiller = it } }
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -876,7 +893,7 @@ private fun ProfileBody(
                 ProfileStatsCard(
                     stats = profile.stats,
                     showCloudHint = isSelf && !profile.user.isCloudSubscriber,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp),
                 )
             }
             if (profile.recentGames.isNotEmpty()) {
@@ -891,8 +908,7 @@ private fun ProfileBody(
                             if (isSelf) {
                                 actions.onFriendsTabClick()
                             } else {
-                                showFriends = true
-                                onShowFriends()
+                                actions.onViewFriends()
                             }
                         },
                         onAdd = actions.onFriendsTabClick,
@@ -903,9 +919,7 @@ private fun ProfileBody(
                 ProfileTabs(
                     selected = tab,
                     reviewCount = profile.reviews.size,
-                    souvenirCount = souvenirs.total,
-                    screenshotCount = screenshots.total,
-                    showScreenshots = screenshotFeatures.enabled,
+                    galleryCount = galleryCount(souvenirs, screenshots, screenshotFeatures),
                     onSelect = onSelectTab,
                     modifier = Modifier.padding(top = TabsTopPadding),
                 )
@@ -920,28 +934,31 @@ private fun ProfileBody(
                     onGameLongClick = { actionsGameId = it.game.id },
                 )
                 ProfileTab.Reviews -> reviewsTab(profile, actions)
-                ProfileTab.Souvenirs -> souvenirsTab(
-                    state = souvenirs,
-                    onDismissNotice = actions.onDismissSouvenirNotice,
-                    ordered = orderedSouvenirs,
+                ProfileTab.Gallery -> galleryTab(
+                    filter = galleryFilter,
+                    showFilters = screenshotFeatures.enabled,
+                    souvenirs = souvenirs,
+                    screenshots = screenshots,
+                    items = gallery,
                     isSelf = isSelf,
                     isRemote = profile.relation == Relation.Unknown,
-                    groupByGame = groupByGame,
-                    onSort = actions.onSouvenirSort,
-                    onToggleGroup = { groupByGame = !groupByGame },
-                    onSouvenirClick = { viewingSouvenirId = it.id },
-                    onLike = onLike,
-                )
-                ProfileTab.Screenshots -> screenshotsTab(
-                    state = screenshots,
-                    isSelf = isSelf,
-                    showComments = screenshotFeatures.comments,
                     actions = actions,
-                    onLike = { shot -> if (signedIn) actions.onScreenshotLike(shot) else signInSnackbar(signInToLike) },
+                    onFilter = selectFilter,
+                    onItemClick = { index -> viewingKey = gallery[index].key },
                 )
+            }
+            item(key = TabsFillerKey) {
+                Box(Modifier.fillMaxWidth().layout { _, constraints -> layout(constraints.maxWidth, tabsFiller) {} })
             }
         }
     }
+}
+
+internal fun tabsFillerHeight(info: LazyListLayoutInfo, tabsTop: Int): Int? {
+    val tabs = info.visibleItemsInfo.firstOrNull { it.key == TabsKey } ?: return null
+    val filler = info.visibleItemsInfo.firstOrNull { it.key == TabsFillerKey } ?: return 0
+    val below = filler.offset - (tabs.offset + tabs.size)
+    return (info.viewportSize.height - tabsTop - tabs.size - below - info.afterContentPadding).coerceAtLeast(0)
 }
 
 /** Friends show under the stats when there are some to show, and always on your own profile. */
@@ -1057,7 +1074,7 @@ private fun ProfileHero(
                     relation = profile.relation,
                     actions = actions,
                     onOpenMenu = onOpenMenu,
-                    modifier = Modifier.padding(bottom = 2.dp),
+                    modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
         }
@@ -1209,7 +1226,7 @@ private val FriendsTeal = Color(0xFF3FD3B5)
 private fun ProfileIdentity(profile: UserProfile, onBadgesClick: () -> Unit) {
     val isSelf = profile.relation == Relation.Self
     Column(
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
@@ -1331,7 +1348,7 @@ private fun FriendsStrip(
     onAdd: () -> Unit,
 ) {
     val isSelf = profile.relation == Relation.Self
-    Column(Modifier.padding(top = 8.dp)) {
+    Column(Modifier.padding(top = 24.dp)) {
         SectionHeader(
             title = stringResource(R.string.profile_friends),
             count = profile.stats.friends.takeIf { it > 0 }?.toString(),
@@ -1377,7 +1394,7 @@ private fun FriendsStrip(
 
 @Composable
 private fun RecentGamesStrip(games: List<RecentGame>, onGameClick: (gameId: String) -> Unit) {
-    Column(Modifier.padding(top = 8.dp)) {
+    Column(Modifier.padding(top = 24.dp)) {
         SectionHeader(title = stringResource(R.string.profile_recent_activity))
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -1398,17 +1415,19 @@ private fun RecentGameTile(recent: RecentGame, onClick: () -> Unit) {
             .clip(RoundedCornerShape(6.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        NetworkImage(
-            url = recent.game.coverUrl,
-            contentDescription = null,
-            modifier = Modifier
+        Box(
+            Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
                 .clip(RoundedCornerShape(4.dp))
                 .border(1.dp, HydraColors.Border, RoundedCornerShape(4.dp)),
-        )
+        ) {
+            NetworkImage(url = recent.game.coverUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
+            val badgeModifier = Modifier.align(Alignment.TopStart).padding(6.dp)
+            if (recent.isPlayingNow) PlayingBadge(badgeModifier) else PlaytimeBadge(recent.playtimeMinutes, short = true, modifier = badgeModifier)
+        }
         Text(
             recent.game.title,
             style = MaterialTheme.typography.labelMedium,
@@ -1416,26 +1435,6 @@ private fun RecentGameTile(recent: RecentGame, onClick: () -> Unit) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(HydraIcons.Clock, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(12.dp))
-            Text(
-                if (recent.isPlayingNow) stringResource(R.string.profile_playing_now) else formatPlaytime(recent.playtimeMinutes),
-                style = MaterialTheme.typography.labelSmall,
-                color = HydraColors.Secondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            if (recent.achievementsTotal > 0 && !recent.isPlayingNow) {
-                Icon(HydraIcons.Trophy, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(12.dp).padding(start = 2.dp))
-                Text(
-                    "${recent.achievementsUnlocked}/${recent.achievementsTotal}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = HydraColors.Secondary,
-                    maxLines = 1,
-                )
-            }
-        }
     }
 }
 
@@ -1571,29 +1570,28 @@ private fun rememberShareProfile(): (UserProfile) -> Unit {
     }
 }
 
+private fun galleryCount(souvenirs: ProfileSouvenirsState, screenshots: ProfileScreenshotsState, features: ScreenshotFeatures): Int =
+    souvenirs.total + if (features.enabled) screenshots.total ?: 0 else 0
+
 @Composable
 private fun ProfileTabs(
     selected: ProfileTab,
     reviewCount: Int,
-    souvenirCount: Int,
-    screenshotCount: Int?,
-    showScreenshots: Boolean,
+    galleryCount: Int,
     onSelect: (ProfileTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val visible = ProfileTab.entries.filter { it != ProfileTab.Screenshots || showScreenshots }
-    val tabs = visible.map { tab ->
+    val tabs = ProfileTab.entries.map { tab ->
         when (tab) {
             ProfileTab.Library -> HydraTab(stringResource(R.string.profile_tab_library))
             ProfileTab.Reviews -> HydraTab(stringResource(R.string.profile_tab_reviews), count = reviewCount.takeIf { it > 0 })
-            ProfileTab.Souvenirs -> HydraTab(stringResource(R.string.profile_tab_souvenirs), count = souvenirCount.takeIf { it > 0 })
-            ProfileTab.Screenshots -> HydraTab(stringResource(R.string.profile_tab_screenshots), count = screenshotCount?.takeIf { it > 0 })
+            ProfileTab.Gallery -> HydraTab(stringResource(R.string.profile_tab_gallery), count = galleryCount.takeIf { it > 0 })
         }
     }
     HydraTabRow(
         tabs = tabs,
-        selectedIndex = visible.indexOf(selected).coerceAtLeast(0),
-        onSelect = { onSelect(visible[it]) },
+        selectedIndex = selected.ordinal,
+        onSelect = { onSelect(ProfileTab.entries[it]) },
         modifier = modifier.background(HydraColors.Background),
         fitContent = true,
     )
@@ -1689,7 +1687,6 @@ private fun LazyListScope.gameRows(
                     onClick = { actions.onLibraryGameClick(game) },
                     onLongClick = if (isSelf) ({ onGameLongClick(game) }) else null,
                     playingNow = game.game.id == playingId,
-                    showPlatinum = true,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -1708,14 +1705,16 @@ private fun LibrarySectionTitle(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)
+            .height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (icon != null) Icon(icon, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(16.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        if (count != null) Text(count, style = MaterialTheme.typography.titleSmall, color = HydraColors.Secondary)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.alignByBaseline().semantics { heading() })
+            if (count != null) Text(count, style = MaterialTheme.typography.titleSmall, color = HydraColors.Secondary, modifier = Modifier.alignByBaseline())
+        }
         Spacer(Modifier.weight(1f))
         action?.invoke()
     }
@@ -1830,174 +1829,6 @@ private fun LazyListScope.reviewsTab(profile: UserProfile, actions: ProfileActio
             onReport = actions.reviewActions.reportOf(review),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
-    }
-}
-
-@Composable
-private fun SouvenirNotice(icon: ImageVector, title: String, message: String, onDismiss: (() -> Unit)? = null) {
-    Row(
-        modifier = Modifier
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(HydraColors.SurfaceLow)
-            .border(1.dp, HydraColors.Border, RoundedCornerShape(8.dp))
-            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = if (onDismiss == null) 12.dp else 0.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.padding(top = 1.dp).size(18.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(message, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
-        }
-        if (onDismiss != null) {
-            HydraIconButton(
-                icon = HydraIcons.Close,
-                contentDescription = stringResource(R.string.profile_souvenirs_notice_dismiss),
-                onClick = onDismiss,
-                style = HydraIconButtonStyle.Plain,
-                size = 40.dp,
-                iconSize = 16.dp,
-                tint = HydraColors.Secondary,
-                modifier = Modifier.offset(y = (-10).dp),
-            )
-        }
-    }
-}
-
-private fun LazyListScope.souvenirsTab(
-    state: ProfileSouvenirsState,
-    ordered: List<Souvenir>,
-    isSelf: Boolean,
-    isRemote: Boolean,
-    groupByGame: Boolean,
-    onSort: (SouvenirSort) -> Unit,
-    onToggleGroup: () -> Unit,
-    onSouvenirClick: (Souvenir) -> Unit,
-    onLike: (Souvenir) -> Unit,
-    onDismissNotice: () -> Unit,
-) {
-    if (isSelf && state.limitReached) {
-        item(key = "souvenirs-limit") {
-            SouvenirNotice(
-                icon = HydraIcons.AlertTriangle,
-                title = stringResource(R.string.profile_souvenir_limit_title),
-                message = stringResource(R.string.profile_souvenir_limit_message),
-            )
-        }
-    }
-    val notice = state.visibilityNotice
-    if (isSelf && notice != null) {
-        item(key = "souvenirs-visibility-notice") {
-            SouvenirNotice(
-                icon = if (notice == ProfileVisibility.FriendsOnly) HydraIcons.Friends else HydraIcons.Lock,
-                title = stringResource(if (notice == ProfileVisibility.FriendsOnly) R.string.profile_souvenirs_visibility_friends_title else R.string.profile_souvenirs_visibility_private_title),
-                message = stringResource(if (notice == ProfileVisibility.FriendsOnly) R.string.profile_souvenirs_visibility_friends_message else R.string.profile_souvenirs_visibility_private_message),
-                onDismiss = onDismissNotice,
-            )
-        }
-    }
-    if (state.hidden != null && !isSelf) {
-        item(key = "souvenirs-hidden") {
-            EmptyState(
-                icon = HydraIcons.Lock,
-                title = stringResource(
-                    if (state.hidden == SouvenirsHidden.FriendsOnly) R.string.profile_souvenirs_friends_only else R.string.profile_souvenirs_private,
-                ),
-                message = stringResource(R.string.profile_souvenirs_hidden_message),
-            )
-        }
-        return
-    }
-    if (state.souvenirs.isEmpty() && !state.loading && state.sort == SouvenirSort.Recent) {
-        item(key = "souvenirs-empty") {
-            val (title, message) = when {
-                isSelf -> R.string.profile_no_souvenirs to R.string.profile_no_souvenirs_message
-                isRemote -> R.string.profile_no_public_souvenirs to R.string.profile_no_public_souvenirs_message
-                else -> R.string.profile_no_user_souvenirs to R.string.profile_no_user_souvenirs_message
-            }
-            EmptyState(
-                icon = HydraIcons.Trophy,
-                title = stringResource(title),
-                message = stringResource(message),
-            )
-        }
-        return
-    }
-    item(key = "souvenir-filters") {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SouvenirSort.entries.forEach { sort ->
-                HydraChip(label = stringResource(sort.label), onClick = { onSort(sort) }, selected = sort == state.sort)
-            }
-            HydraChip(
-                label = stringResource(R.string.profile_group_by_game),
-                onClick = onToggleGroup,
-                selected = groupByGame,
-                leadingIcon = HydraIcons.Layers,
-            )
-        }
-    }
-    if (groupByGame) {
-        ordered.groupBy { it.game.id }.forEach { (gameId, group) ->
-            item(key = "souvenir-group-$gameId") {
-                Overline(group.first().game.title, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp))
-            }
-            souvenirRows(group, keyPrefix = gameId, showGame = false, onSouvenirClick = onSouvenirClick, onLike = onLike)
-        }
-    } else {
-        souvenirRows(ordered, keyPrefix = "all", showGame = true, onSouvenirClick = onSouvenirClick, onLike = onLike)
-    }
-    if (state.loading) {
-        item(key = "souvenirs-loading") {
-            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = HydraColors.Muted, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-            }
-        }
-    }
-}
-
-private val SouvenirSort.label: Int
-    get() = when (this) {
-        SouvenirSort.Recent -> R.string.profile_sort_recent
-        SouvenirSort.Oldest -> R.string.profile_sort_oldest
-        SouvenirSort.Rarest -> R.string.profile_sort_rarest
-    }
-
-/** The API's order, then (when grouping) each game's souvenirs together, in the order the games first appear. */
-private fun List<Souvenir>.inDisplayOrder(groupByGame: Boolean): List<Souvenir> =
-    if (groupByGame) groupBy { it.game.id }.values.flatten() else this
-
-private fun LazyListScope.souvenirRows(
-    souvenirs: List<Souvenir>,
-    keyPrefix: String,
-    showGame: Boolean,
-    onSouvenirClick: (Souvenir) -> Unit,
-    onLike: (Souvenir) -> Unit,
-) {
-    val rows = souvenirs.chunked(2)
-    items(rows, key = { row -> "souvenir-$keyPrefix-${row.first().id}" }) { row ->
-        Row(
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            row.forEach { souvenir ->
-                val time = formatRelativeTime(souvenir.unlockedAt)
-                SouvenirCard(
-                    souvenir = souvenir,
-                    onClick = { onSouvenirClick(souvenir) },
-                    subtitle = if (showGame) "${souvenir.game.title} · $time" else time,
-                    onLikeClick = { onLike(souvenir) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            if (row.size == 1) Spacer(Modifier.weight(1f))
-        }
     }
 }
 
