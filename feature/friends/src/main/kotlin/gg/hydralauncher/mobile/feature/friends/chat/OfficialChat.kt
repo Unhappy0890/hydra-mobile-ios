@@ -344,7 +344,7 @@ internal fun OfficialConversationRow(official: OfficialConversation, time: Strin
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        OfficialAvatar(40.dp)
+        OfficialAvatar(48.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             OfficialName(MaterialTheme.typography.bodyLarge.fontSize.value, bold = unread > 0)
             Text(

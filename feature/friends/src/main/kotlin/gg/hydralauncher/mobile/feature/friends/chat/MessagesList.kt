@@ -1,41 +1,24 @@
 package gg.hydralauncher.mobile.feature.friends.chat
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -47,7 +30,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.ChatRepository
@@ -55,27 +37,13 @@ import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.OfficialChatRepository
 import gg.hydralauncher.mobile.core.designsystem.component.CountBadge
 import gg.hydralauncher.mobile.core.designsystem.component.CountBadgeMax
-import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
-import gg.hydralauncher.mobile.core.designsystem.component.ExpandableSectionHeader
-import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
-import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
-import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
-import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ChatConversation
 import gg.hydralauncher.mobile.core.model.ConversationPaging
-import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.Presence
-import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.UserAvatar
-import gg.hydralauncher.mobile.feature.friends.FriendName
-import gg.hydralauncher.mobile.feature.friends.FriendStatus
 import gg.hydralauncher.mobile.feature.friends.R
-import gg.hydralauncher.mobile.feature.friends.SectionCount
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -115,203 +83,13 @@ internal class MessagesViewModel @Inject constructor(
             thread.messages.lastOrNull()?.let { OfficialConversation(it, unread) }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val totalUnread: StateFlow<Int> = combine(chat.totalUnread, officialChat.unreadCount) { friends, official -> friends + official }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), chat.totalUnread.value + officialChat.unreadCount.value)
-
     val paging: StateFlow<ConversationPaging> = chat.conversationPaging
 
     fun loadMore() = chat.loadMoreConversations()
 }
 
-/** The Friends tab's Messages section: conversations, newest first. */
 @Composable
-internal fun MessagesList(
-    conversations: List<ConversationItem>?,
-    paging: ConversationPaging,
-    listState: LazyListState,
-    contentPadding: PaddingValues,
-    onConversationClick: (UserSummary) -> Unit,
-    onLoadMore: () -> Unit,
-    official: OfficialConversation? = null,
-    onOfficialClick: () -> Unit = {},
-    query: String = "",
-    friends: List<Friend> = emptyList(),
-    onStartConversation: (UserSummary) -> Unit = {},
-    showSearch: Boolean = false,
-    focusSearch: Boolean = false,
-    onSearchFocused: () -> Unit = {},
-    onQueryChange: (String) -> Unit = {},
-) {
-    if (conversations == null) return
-    var chatsExpanded by rememberSaveable { mutableStateOf(true) }
-    var startExpanded by rememberSaveable { mutableStateOf(true) }
-    val needle = query.trim()
-    val startable = remember(friends, conversations, needle) {
-        if (needle.isNotEmpty()) {
-            emptyList()
-        } else {
-            val chatting = conversations.mapTo(HashSet()) { it.conversation.friend.id }
-            friends.filterNot { it.user.id in chatting }.take((START_SUGGESTIONS - conversations.size).coerceAtLeast(0))
-        }
-    }
-    val shown = if (needle.isEmpty()) conversations else conversations.filter { it.conversation.friend.displayName.contains(needle, ignoreCase = true) }
-    val officialName = stringResource(R.string.chat_official_name)
-    val shownOfficial = official?.takeIf { needle.isEmpty() || officialName.contains(needle, ignoreCase = true) }
-    val rowCount by rememberUpdatedState(conversations.size)
-    val shownCount by rememberUpdatedState(shown.size)
-    // A failed page waits for Retry instead of refiring on every scroll.
-    val autoLoad by rememberUpdatedState(paging.firstPageLoaded && !paging.olderFailed)
-    LaunchedEffect(showSearch) { if (showSearch && focusSearch) listState.scrollToItem(0) }
-    LaunchedEffect(listState) {
-        snapshotFlow {
-            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            if (autoLoad && rowCount > 0 && last >= shownCount - 5) rowCount else -1
-        }.collect { nearEnd -> if (nearEnd >= 0) onLoadMore() }
-    }
-    if (conversations.isEmpty() && official == null && !(paging.firstPageLoaded && (startable.isNotEmpty() || showSearch))) {
-        when {
-            paging.firstPageLoaded -> Box(Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.TopCenter) {
-                EmptyState(
-                    icon = HydraIcons.Message,
-                    title = stringResource(R.string.messages_empty_title),
-                    message = stringResource(R.string.messages_empty_text),
-                )
-            }
-            paging.firstPageFailed -> Box(Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.TopCenter) {
-                EmptyState(
-                    icon = HydraIcons.Message,
-                    title = stringResource(R.string.messages_load_failed),
-                    message = stringResource(R.string.messages_load_failed_text),
-                    action = {
-                        HydraButton(
-                            text = stringResource(R.string.chat_retry),
-                            onClick = onLoadMore,
-                            style = HydraButtonStyle.Outline,
-                        )
-                    },
-                )
-            }
-            else -> ConversationsPlaceholder(contentPadding)
-        }
-        return
-    }
-    LazyColumn(
-        state = listState,
-        contentPadding = contentPadding,
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        item(key = "top") { Box(Modifier.height(8.dp)) }
-        if (showSearch) {
-            item(key = "search") {
-                val focusRequester = remember { FocusRequester() }
-                LaunchedEffect(focusSearch) {
-                    if (focusSearch) {
-                        focusRequester.requestFocus()
-                        onSearchFocused()
-                    }
-                }
-                HydraSearchField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    placeholder = stringResource(R.string.messages_search_placeholder),
-                    modifier = Modifier
-                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
-                        .focusRequester(focusRequester),
-                )
-            }
-        }
-        val stillSearching = needle.isNotEmpty() && paging.hasOlder && !paging.olderFailed
-        if (shownOfficial != null) {
-            item(key = OfficialChatRepository.SENDER_ID) {
-                OfficialConversationRow(shownOfficial, listTime(shownOfficial.last.createdAt), onClick = onOfficialClick)
-            }
-        }
-        if (shown.isEmpty() && shownOfficial == null && stillSearching && !paging.loadingOlder) {
-            item(key = "older") { OlderLoading() }
-        } else if (shown.isEmpty() && shownOfficial == null && !stillSearching && needle.isNotEmpty()) {
-            item(key = "no-matches") {
-                EmptyState(
-                    icon = HydraIcons.Search,
-                    title = stringResource(R.string.messages_no_results),
-                    message = stringResource(R.string.friends_no_results_text),
-                )
-            }
-        }
-        if (shown.isNotEmpty()) {
-            item(key = "chats-header") {
-                ExpandableSectionHeader(
-                    title = stringResource(R.string.messages_section_chats),
-                    expanded = chatsExpanded,
-                    onToggle = { chatsExpanded = !chatsExpanded },
-                    badge = { SectionCount(shown.size) },
-                )
-            }
-        }
-        if (chatsExpanded) {
-            items(shown, key = { it.conversation.friend.id }) { item ->
-                ConversationRow(item, onClick = { onConversationClick(item.conversation.friend) })
-            }
-        }
-        if (paging.loadingOlder) {
-            item(key = "older") { OlderLoading() }
-        } else if (paging.olderFailed) {
-            item(key = "older") { OlderFailed(onRetry = onLoadMore) }
-        }
-        if (startable.isNotEmpty()) {
-            item(key = "start-header") {
-                HydraDivider()
-                ExpandableSectionHeader(
-                    title = stringResource(R.string.messages_section_start),
-                    expanded = startExpanded,
-                    onToggle = { startExpanded = !startExpanded },
-                )
-            }
-            if (startExpanded) {
-                items(startable, key = { "start-${it.user.id}" }) { friend ->
-                    StartConversationRow(friend, onClick = { onStartConversation(friend.user) })
-                }
-            }
-        }
-        item(key = "bottom") { Box(Modifier.height(16.dp)) }
-    }
-}
-
-/** Rows shaped like conversations while the first page loads with nothing saved on the device. */
-@Composable
-private fun ConversationsPlaceholder(contentPadding: PaddingValues) {
-    val description = stringResource(R.string.messages_loading_cd)
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(contentPadding)
-            .padding(top = 8.dp)
-            .clearAndSetSemantics { contentDescription = description },
-    ) {
-        for (widths in PLACEHOLDER_WIDTHS) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
-                    .height(72.dp)
-                    .padding(start = 8.dp, end = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(HydraColors.SurfaceHighest))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.fillMaxWidth(widths.first).height(12.dp).clip(RoundedCornerShape(6.dp)).background(HydraColors.SurfaceHighest))
-                    Box(Modifier.fillMaxWidth(widths.second).height(10.dp).clip(RoundedCornerShape(5.dp)).background(HydraColors.SurfaceHigh))
-                }
-                Box(Modifier.width(32.dp).height(10.dp).clip(RoundedCornerShape(5.dp)).background(HydraColors.SurfaceHigh))
-            }
-        }
-    }
-}
-
-private val PLACEHOLDER_WIDTHS = listOf(0.42f to 0.7f, 0.3f to 0.56f, 0.5f to 0.64f, 0.36f to 0.48f, 0.46f to 0.72f, 0.28f to 0.52f)
-
-@Composable
-private fun OlderLoading() {
+internal fun OlderLoading() {
     val description = stringResource(R.string.messages_loading_older_cd)
     Box(
         Modifier
@@ -330,7 +108,7 @@ private fun OlderLoading() {
 }
 
 @Composable
-private fun OlderFailed(onRetry: () -> Unit) {
+internal fun OlderFailed(onRetry: () -> Unit, message: String = stringResource(R.string.messages_older_failed)) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -340,7 +118,7 @@ private fun OlderFailed(onRetry: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            stringResource(R.string.messages_older_failed),
+            message,
             style = MaterialTheme.typography.bodySmall,
             color = HydraColors.Secondary,
         )
@@ -349,7 +127,7 @@ private fun OlderFailed(onRetry: () -> Unit) {
 }
 
 @Composable
-private fun ConversationRow(item: ConversationItem, onClick: () -> Unit) {
+internal fun ConversationRow(item: ConversationItem, onClick: () -> Unit) {
     val conversation = item.conversation
     val unread = conversation.unreadCount
     val offline = item.presence == Presence.Offline || item.presence == null
@@ -379,7 +157,7 @@ private fun ConversationRow(item: ConversationItem, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        UserAvatar(user = conversation.friend, size = 40.dp, presence = item.presence, shared = true)
+        UserAvatar(user = conversation.friend, size = 48.dp, presence = item.presence, cornerRadius = 6.dp, shared = true)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 name,
@@ -424,41 +202,9 @@ private fun ConversationRow(item: ConversationItem, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun StartConversationRow(friend: Friend, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 2.dp)
-            .heightIn(min = 72.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 8.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        UserAvatar(user = friend.user, size = 40.dp, presence = friend.presence)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            FriendName(friend.user.displayName)
-            FriendStatus(friend)
-        }
-        HydraIconButton(
-            icon = HydraIcons.Message,
-            contentDescription = stringResource(R.string.friends_message_cd, friend.user.displayName),
-            onClick = onClick,
-            style = HydraIconButtonStyle.Plain,
-            size = 48.dp,
-            iconSize = 20.dp,
-            tint = HydraColors.Secondary,
-        )
-    }
-}
-
-private const val START_SUGGESTIONS = 8
-
 /** Today: the time. Yesterday, this week's day names, then dates. */
 @Composable
-private fun listTime(millis: Long): String {
+internal fun listTime(millis: Long): String {
     val context = LocalContext.current
     val yesterday = stringResource(R.string.chat_yesterday)
     return remember(millis, yesterday) {
