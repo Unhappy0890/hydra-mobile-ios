@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,8 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -55,7 +52,6 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
-import gg.hydralauncher.mobile.core.designsystem.component.Overline
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Friend
@@ -86,7 +82,6 @@ internal fun ProfileFriendsScreen(
         }
     }
     val shown = remember(state.friends, query) { state.friends.matching(query) }
-    val (online, offline) = remember(shown) { shown.partition { it.isOnline } }
     val listState = rememberLazyListState()
     remember(shown) {
         if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
@@ -120,8 +115,13 @@ internal fun ProfileFriendsScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
         ) {
-            friendSection(R.string.profile_friends_online, online, canAdd, onProfileClick, viewModel::sendRequest)
-            friendSection(R.string.profile_friends_offline, offline, canAdd, onProfileClick, viewModel::sendRequest)
+            items(shown, key = { it.user.id }) { friend ->
+                ProfileFriendRow(
+                    friend = friend,
+                    onClick = { onProfileClick(friend.user) },
+                    onAdd = if (canAdd(friend)) ({ viewModel.sendRequest(friend) }) else null,
+                )
+            }
             when {
                 state.loading -> item(key = "loading") {
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -151,32 +151,8 @@ internal fun ProfileFriendsScreen(
     }
 }
 
-private fun LazyListScope.friendSection(
-    title: Int,
-    friends: List<Friend>,
-    canAdd: (Friend) -> Boolean,
-    onClick: (UserSummary) -> Unit,
-    onAdd: (Friend) -> Unit,
-) {
-    if (friends.isEmpty()) return
-    item(key = "section-$title") {
-        Overline(
-            stringResource(title, friends.size),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
-        )
-    }
-    items(friends, key = { it.user.id }) { friend ->
-        ProfileFriendRow(
-            friend = friend,
-            onClick = { onClick(friend.user) },
-            onAdd = if (canAdd(friend)) ({ onAdd(friend) }) else null,
-        )
-    }
-}
-
 @Composable
 private fun ProfileFriendRow(friend: Friend, onClick: () -> Unit, onAdd: (() -> Unit)?) {
-    val offline = !friend.isOnline
     val onBanner = friend.bannerUrl != null
     Box(
         modifier = Modifier
@@ -186,23 +162,19 @@ private fun ProfileFriendRow(friend: Friend, onClick: () -> Unit, onAdd: (() -> 
             .clip(RoundedCornerShape(8.dp))
             .clickable(role = Role.Button, onClick = onClick),
     ) {
-        friend.bannerUrl?.let { RowBanner(it, muted = offline) }
+        friend.bannerUrl?.let { RowBanner(it) }
         Row(
             modifier = Modifier.fillMaxSize().padding(start = 8.dp, end = if (onAdd == null) 16.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            UserAvatar(user = friend.user, size = 40.dp, presence = friend.presence)
+            UserAvatar(user = friend.user, size = 40.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     friend.user.displayName,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = when {
-                        offline -> HydraColors.Body
-                        onBanner -> Color.White
-                        else -> HydraColors.Muted
-                    },
+                    color = if (onBanner) Color.White else HydraColors.Muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -212,7 +184,7 @@ private fun ProfileFriendRow(friend: Friend, onClick: () -> Unit, onAdd: (() -> 
                             url = current.game.coverUrl,
                             contentDescription = null,
                             alignment = Alignment.TopCenter,
-                            modifier = Modifier.size(16.dp).clip(RoundedCornerShape(3.dp)),
+                            modifier = Modifier.size(16.dp).clip(RoundedCornerShape(GameIconRadius)),
                         )
                         Text(
                             current.game.title,
@@ -241,11 +213,10 @@ private fun ProfileFriendRow(friend: Friend, onClick: () -> Unit, onAdd: (() -> 
 }
 
 @Composable
-private fun BoxScope.RowBanner(url: String, muted: Boolean) {
+private fun BoxScope.RowBanner(url: String) {
     NetworkImage(
         url = url,
         contentDescription = null,
-        colorFilter = if (muted) OfflineBannerFilter else null,
         modifier = Modifier.matchParentSize(),
     )
     Box(Modifier.matchParentSize().background(BannerScrim))
@@ -257,9 +228,4 @@ private val BannerScrim = Brush.horizontalGradient(
     1f to HydraColors.SurfaceLowest.copy(alpha = 0.4f),
 )
 
-private val OfflineBannerFilter = ColorFilter.colorMatrix(
-    ColorMatrix().apply {
-        setToSaturation(0f)
-        timesAssign(ColorMatrix().apply { setToScale(0.75f, 0.75f, 0.75f, 1f) })
-    },
-)
+private val GameIconRadius = 3.dp
