@@ -138,6 +138,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 private val FallbackKeyboardHeight = 300.dp
+private val ChatBarRadius = 24.dp
 private const val KEYBOARD_START_MILLIS = 600L
 private const val KEYBOARD_RISE_MILLIS = 1_000L
 
@@ -822,7 +823,7 @@ private fun Composer(
     val canPaste = imagesEnabled && canSend && !preparingImages && images.size < IMAGES_PER_MESSAGE
     val latestCanPaste by rememberUpdatedState(canPaste)
     val latestOnPasteImages by rememberUpdatedState(onPasteImages)
-    val boxShape = RoundedCornerShape(24.dp)
+    val boxShape = RoundedCornerShape(ChatBarRadius)
     val border = when {
         overLimitFrom != null -> HydraColors.Error
         replyTo != null || draft.isNotEmpty() || images.isNotEmpty() -> HydraColors.BorderStrong

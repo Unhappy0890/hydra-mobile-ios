@@ -913,6 +913,8 @@ private fun BoxScope.FriendBanner(url: String, muted: Boolean) {
     )
 }
 
+private val GameIconRadius = 3.dp
+
 private val BannerScrim = Brush.horizontalGradient(
     0f to HydraColors.SurfaceLowest.copy(alpha = 0.78f),
     0.55f to HydraColors.SurfaceLowest.copy(alpha = 0.45f),
@@ -967,7 +969,7 @@ internal fun FriendGameLine(currentGame: CurrentGame, modifier: Modifier = Modif
             url = currentGame.iconUrl ?: currentGame.game.coverUrl,
             contentDescription = null,
             alignment = Alignment.TopCenter,
-            modifier = Modifier.size(16.dp).clip(RoundedCornerShape(3.dp)),
+            modifier = Modifier.size(16.dp).clip(RoundedCornerShape(GameIconRadius)),
         )
         Text(
             text = currentGame.game.title,
