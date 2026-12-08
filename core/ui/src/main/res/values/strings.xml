@@ -75,6 +75,7 @@
     <string name="core_ui_review_deleted">Review deleted</string>
     <string name="core_ui_review_delete_failed">Couldn\'t delete your review. Try again.</string>
     <string name="core_ui_screenshot_open">Open screenshot</string>
+    <string name="core_ui_screenshot_details">Screenshot details</string>
     <string name="core_ui_screenshot_spoiler">Spoiler, tap to reveal</string>
     <string name="core_ui_screenshot_like">Like</string>
     <string name="core_ui_screenshot_unlike">Unlike</string>

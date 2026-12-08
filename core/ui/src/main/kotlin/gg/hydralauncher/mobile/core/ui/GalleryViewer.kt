@@ -126,6 +126,7 @@ class GalleryViewerActions(
     val onSouvenirLike: ((Souvenir) -> Unit)? = null,
     val onScreenshotLike: ((Screenshot) -> Unit)? = null,
     val onScreenshotComments: ((Screenshot) -> Unit)? = null,
+    val onScreenshotDetails: ((Screenshot) -> Unit)? = null,
     val onReportClick: ((Souvenir) -> Unit)? = null,
     val onVisibilityClick: ((Souvenir) -> Unit)? = null,
     val onDeleteClick: ((Souvenir) -> Unit)? = null,
@@ -224,6 +225,7 @@ fun GalleryViewer(
                 ) {
                     ViewerTopBar(
                         souvenir = (item as? GalleryItem.SouvenirItem)?.souvenir,
+                        screenshot = (item as? GalleryItem.ScreenshotItem)?.screenshot,
                         position = pagerState.currentPage + 1,
                         count = items.size,
                         onDismiss = onDismiss,
@@ -338,6 +340,7 @@ private fun Modifier.zoomable(zoom: ZoomState, onTap: () -> Unit, tapLabel: Stri
 @Composable
 private fun ViewerTopBar(
     souvenir: Souvenir?,
+    screenshot: Screenshot?,
     position: Int,
     count: Int,
     onDismiss: () -> Unit,
@@ -365,6 +368,17 @@ private fun ViewerTopBar(
             color = HydraColors.Muted,
             modifier = Modifier.weight(1f),
         )
+        val onScreenshotDetails = actions.onScreenshotDetails
+        if (screenshot != null && onScreenshotDetails != null) {
+            HydraIconButton(
+                icon = HydraIcons.Info,
+                contentDescription = stringResource(R.string.core_ui_screenshot_details),
+                onClick = { onScreenshotDetails(screenshot) },
+                style = HydraIconButtonStyle.Plain,
+                size = 48.dp,
+                tint = HydraColors.Muted,
+            )
+        }
         if (souvenir == null) return@Row
         val onReportClick = actions.onReportClick
         val onVisibilityClick = actions.onVisibilityClick

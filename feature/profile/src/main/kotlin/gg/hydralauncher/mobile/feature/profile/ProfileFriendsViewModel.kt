@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -57,14 +58,17 @@ class ProfileFriendsViewModel @Inject constructor(
     val state: StateFlow<ProfileFriendsUiState> = _state.asStateFlow()
 
     private val sending = MutableStateFlow(emptySet<String>())
+    private val listsLoaded = MutableStateFlow(false)
 
     val unaddable: StateFlow<Set<String>?> = combine(
-        profileRepository.me.map { it.user.id }.catch { emit("") },
+        profileRepository.me.map { it.user.id }.filter { it != ProfileRepository.SELF }.catch { emit("") },
         friendsRepository.friends,
         friendsRepository.requests,
         sending,
-    ) { selfId, friends, requests, pending ->
-        buildSet {
+        listsLoaded,
+    ) { selfId, friends, requests, pending, loaded ->
+        if (!loaded) return@combine null
+        buildSet<String> {
             add(selfId)
             friends.mapTo(this) { it.user.id }
             requests.mapTo(this) { it.user.id }
@@ -79,6 +83,10 @@ class ProfileFriendsViewModel @Inject constructor(
 
     init {
         load()
+        viewModelScope.launch {
+            friendsRepository.refresh()
+            listsLoaded.value = true
+        }
     }
 
     fun load() {

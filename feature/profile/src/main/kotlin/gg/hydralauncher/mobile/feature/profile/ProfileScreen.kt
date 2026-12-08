@@ -763,6 +763,10 @@ private fun ProfileBody(
                 } else {
                     null
                 },
+                onScreenshotDetails = { shot ->
+                    viewingKey = null
+                    actions.onScreenshotClick(shot)
+                },
                 onReportClick = if (isSelf || !signedIn) null else { souvenir -> reportingSouvenirId = souvenir.id },
                 onVisibilityClick = if (isSelf) ({ souvenir -> visibilitySouvenirId = souvenir.id }) else null,
                 onDeleteClick = if (isSelf) ({ souvenir -> deletingSouvenirId = souvenir.id }) else null,
@@ -842,13 +846,16 @@ private fun ProfileBody(
     // Library and souvenirs load a page at a time as the list nears its end.
     val currentTab by rememberUpdatedState(tab)
     val currentLoadMoreGallery by rememberUpdatedState(loadMoreGallery)
+    val galleryCursors by rememberUpdatedState(souvenirs.nextSkip to screenshots.nextCursor)
     LaunchedEffect(listState) {
         snapshotFlow {
             val info = listState.layoutInfo
-            info.totalItemsCount > 0 && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - LOAD_MORE_THRESHOLD
+            val nearEnd = info.totalItemsCount > 0 &&
+                (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - LOAD_MORE_THRESHOLD
+            nearEnd to galleryCursors
         }
             .distinctUntilChanged()
-            .filter { it }
+            .filter { (nearEnd, _) -> nearEnd }
             .collect {
                 when (currentTab) {
                     ProfileTab.Library -> actions.onLoadMoreLibrary()
