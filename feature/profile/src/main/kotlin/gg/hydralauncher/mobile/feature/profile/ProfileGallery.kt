@@ -99,9 +99,10 @@ internal fun galleryItems(
         GalleryFilter.Screenshots -> screenshots.screenshots.map(GalleryItem::ScreenshotItem)
         GalleryFilter.All -> mergeGallery(
             souvenirs = souvenirs.souvenirs.takeIf { souvenirs.sort == SouvenirSort.Recent }.orEmpty(),
-            moreSouvenirs = souvenirs.nextSkip != null && souvenirs.sort == SouvenirSort.Recent,
+            moreSouvenirs = souvenirs.sort == SouvenirSort.Recent &&
+                (souvenirs.nextSkip != null || (souvenirs.loading && souvenirs.souvenirs.isEmpty())),
             screenshots = screenshots.screenshots,
-            moreScreenshots = screenshots.nextCursor != null,
+            moreScreenshots = screenshots.nextCursor != null || (screenshots.loading && screenshots.screenshots.isEmpty()),
         )
     }
 
