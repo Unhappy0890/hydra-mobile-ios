@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,6 +52,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -90,6 +92,7 @@ import gg.hydralauncher.mobile.core.ui.RowPageButtons
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
+import gg.hydralauncher.mobile.core.ui.sharedSearchHeader
 import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -106,7 +109,6 @@ internal fun HomeScreen(
     onMyProfileClick: (me: UserSummary) -> Unit,
     onSeeLibraryClick: () -> Unit,
     onSeeFriendsClick: () -> Unit,
-    onSurpriseGameClick: (gameId: String) -> Unit = onGameClick,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -116,22 +118,11 @@ internal fun HomeScreen(
     val account = LocalAccountAccess.current
     val promptSignIn = rememberSignInSnackbar()
 
-    var surprising by remember { mutableStateOf(false) }
-    val surpriseFailed = stringResource(R.string.home_surprise_failed)
     HomeContent(
         uiState = uiState,
         notificationsBadge = notificationsBadge,
         onNotificationsClick = onNotificationsClick,
         onSearchClick = onSearchClick,
-        onSurpriseClick = surprise@{
-            if (surprising) return@surprise
-            surprising = true
-            scope.launch {
-                val gameId = viewModel.surpriseGameId()
-                surprising = false
-                if (gameId != null) onSurpriseGameClick(gameId) else snackbar.showSnackbar(surpriseFailed)
-            }
-        },
         onGameClick = onGameClick,
         onProfileClick = onProfileClick,
         onMyProfileClick = onMyProfileClick,
@@ -157,7 +148,6 @@ internal fun HomeContent(
     notificationsBadge: Int,
     onNotificationsClick: () -> Unit,
     onSearchClick: () -> Unit,
-    onSurpriseClick: () -> Unit,
     onGameClick: (gameId: String) -> Unit,
     onProfileClick: (UserSummary) -> Unit,
     onMyProfileClick: (me: UserSummary) -> Unit,
@@ -179,6 +169,7 @@ internal fun HomeContent(
     val heroScroll = { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else heroPx }
     val recentRowState = rememberLazyListState()
     val friendsRowState = rememberLazyListState()
+    var catalogueExpanded by rememberSaveable(uiState.category) { mutableStateOf(false) }
 
     BoxWithConstraints(modifier.fillMaxSize().background(HydraColors.Background)) {
         // Tablets size row items from the width so a page of them fills the row; phones keep fixed widths that peek.
@@ -258,20 +249,7 @@ internal fun HomeContent(
                 }
             }
             item(key = "catalogue-header") {
-                SectionHeader(
-                    title = stringResource(R.string.home_catalogue),
-                    modifier = Modifier.padding(top = 16.dp),
-                    action = {
-                        HydraButton(
-                            text = stringResource(R.string.home_surprise_me),
-                            onClick = onSurpriseClick,
-                            style = HydraButtonStyle.Outline,
-                            leadingIcon = HydraIcons.Shuffle,
-                            height = 36.dp,
-                            modifier = Modifier.padding(end = 12.dp),
-                        )
-                    },
-                )
+                SectionHeader(title = stringResource(R.string.home_catalogue), modifier = Modifier.padding(top = 16.dp))
             }
             item(key = "catalogue-tabs") {
                 LazyRow(
@@ -289,8 +267,7 @@ internal fun HomeContent(
                 }
             }
             when (val catalogue = uiState.catalogue) {
-                // A full page of same-height rows keeps the list length, so switching tabs doesn't scroll.
-                CatalogueUiState.Loading -> items(CATALOGUE_PAGE_SIZE, key = { "catalogue-placeholder-$it" }) {
+                CatalogueUiState.Loading -> items(CATALOGUE_COLLAPSED_SIZE, key = { "catalogue-placeholder-$it" }) {
                     CatalogueRowPlaceholder(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
                 }
                 CatalogueUiState.Error -> item(key = "catalogue-error") {
@@ -318,13 +295,34 @@ internal fun HomeContent(
                         )
                     }
                 } else {
-                    items(catalogue.entries, key = { "catalogue-${it.game.id}" }) { entry ->
+                    val shown = if (catalogueExpanded) catalogue.entries else catalogue.entries.take(CATALOGUE_COLLAPSED_SIZE)
+                    items(shown, key = { "catalogue-${it.game.id}" }) { entry ->
                         CatalogueRow(
                             entry = entry,
                             loadStats = loadCardStats,
                             onClick = { onGameClick(entry.game.id) },
                             onAdd = { onAddToLibrary(entry.game) },
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                        )
+                    }
+                    if (shown.size < catalogue.entries.size) {
+                        item(key = "catalogue-see-all") {
+                            HydraButton(
+                                text = stringResource(R.string.home_see_all_in, stringResource(uiState.category.labelRes())),
+                                onClick = { catalogueExpanded = true },
+                                style = HydraButtonStyle.Outline,
+                                height = 40.dp,
+                                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                            )
+                        }
+                    }
+                    item(key = "end-of-home") {
+                        Text(
+                            text = stringResource(R.string.home_end_of_home),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = HydraColors.Placeholder,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                         )
                     }
                 }
@@ -375,6 +373,7 @@ private fun HomeTopBar(
                 icon = HydraIcons.Search,
                 contentDescription = stringResource(R.string.home_search),
                 onClick = onSearchClick,
+                modifier = Modifier.sharedSearchHeader(),
                 style = HydraIconButtonStyle.Glass,
                 size = 40.dp,
                 iconSize = 20.dp,

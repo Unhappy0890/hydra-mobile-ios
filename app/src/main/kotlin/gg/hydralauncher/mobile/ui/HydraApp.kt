@@ -99,6 +99,9 @@ import gg.hydralauncher.mobile.feature.screenshots.navigation.navigateToGameScre
 import gg.hydralauncher.mobile.feature.screenshots.navigation.navigateToScreenshot
 import gg.hydralauncher.mobile.feature.screenshots.navigation.replaceScreenshot
 import gg.hydralauncher.mobile.feature.screenshots.navigation.screenshotsScreens
+import gg.hydralauncher.mobile.feature.search.navigation.SearchFadeIn
+import gg.hydralauncher.mobile.feature.search.navigation.SearchFadeOut
+import gg.hydralauncher.mobile.feature.search.navigation.SearchRoute
 import gg.hydralauncher.mobile.feature.search.navigation.navigateToSearch
 import gg.hydralauncher.mobile.feature.search.navigation.searchScreen
 import gg.hydralauncher.mobile.feature.settings.navigation.SettingsTab
@@ -220,7 +223,14 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                         predictivePopEnterTransition = NavMotion.predictivePopEnter,
                         predictivePopExitTransition = NavMotion.predictivePopExit,
                     ) {
-                        composable<TabsRoute> {
+                        composable<TabsRoute>(
+                            exitTransition = {
+                                if (targetState.destination.hasRoute(SearchRoute::class)) SearchFadeOut else NavMotion.exit(this)
+                            },
+                            popEnterTransition = {
+                                if (initialState.destination.hasRoute(SearchRoute::class)) SearchFadeIn else NavMotion.popEnter(this)
+                            },
+                        ) {
                             ProvideNavTransition {
                                 HydraTabsShell(
                                     destinations = destinations,
@@ -239,7 +249,6 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                             onSeeFriendsClick = { currentTab = TopLevelDestination.Friends },
                                             notificationsBadge = notificationsBadge,
                                             onNotificationsClick = navController::navigateToNotifications,
-                                            onSurpriseGameClick = navController::navigateToSurpriseGame,
                                         )
                                         TopLevelDestination.Library -> LibraryTab(
                                             onGameClick = navController::navigateToGame,
@@ -292,6 +301,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                         searchScreen(
                             onBack = navController::popOnce,
                             onGameClick = navController::navigateToGame,
+                            onSurpriseGameClick = navController::navigateToSurpriseGame,
                         )
                         gameScreen(
                             onBack = navController::popOnce,

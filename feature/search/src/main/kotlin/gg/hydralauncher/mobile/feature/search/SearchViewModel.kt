@@ -68,8 +68,11 @@ data class SearchUiState(
     /** The query [results] belong to; used to highlight matches. */
     val resultsQuery: String = "",
     val recompilationsEnabled: Boolean = false,
+    val submitted: Boolean = false,
 ) {
     val hasQuery: Boolean get() = query.isNotBlank()
+
+    val suggesting: Boolean get() = hasQuery && !submitted
 
     val browsing: Boolean get() = !hasQuery && filters.isEmpty
 }
@@ -100,6 +103,7 @@ class SearchViewModel @Inject constructor(
     private val recompilationsEnabled = recompilationsRepository.enabled
 
     private val query: StateFlow<String> = savedStateHandle.getStateFlow(QUERY_KEY, "")
+    private val submitted: StateFlow<Boolean> = savedStateHandle.getStateFlow(SUBMITTED_KEY, false)
     private val mode: StateFlow<CatalogueMode> = savedStateHandle.getStateFlow(MODE_KEY, CatalogueMode.Modern)
     private val filtersByMode = MutableStateFlow<Map<CatalogueMode, CatalogueFilters>>(emptyMap())
     private val filters: Flow<CatalogueFilters> =
@@ -133,12 +137,12 @@ class SearchViewModel @Inject constructor(
         }
 
     val uiState: StateFlow<SearchUiState> = combine(
-        query,
+        combine(query, submitted, ::Pair),
         mode,
         filters,
         combine(searchHistoryRepository.recentSearches, recompilationsEnabled) { history, recomps -> history to recomps },
         results,
-    ) { current, currentMode, currentFilters, (history, recomps), answer ->
+    ) { (current, isSubmitted), currentMode, currentFilters, (history, recomps), answer ->
         val q = current.trim().lowercase()
         SearchUiState(
             query = current,
@@ -159,6 +163,7 @@ class SearchViewModel @Inject constructor(
             },
             resultsQuery = answer.key.query,
             recompilationsEnabled = recomps,
+            submitted = isSubmitted,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SearchUiState())
 
@@ -178,6 +183,7 @@ class SearchViewModel @Inject constructor(
 
     fun onQueryChange(value: String) {
         savedStateHandle[QUERY_KEY] = value
+        savedStateHandle[SUBMITTED_KEY] = false
     }
 
     fun onModeChange(value: CatalogueMode) {
@@ -215,10 +221,13 @@ class SearchViewModel @Inject constructor(
     /** Picking a recent search fills the field and bumps it to the top of history. */
     fun onRecentSearchPick(value: String) {
         onQueryChange(value)
-        rememberQuery(value)
+        onSubmit()
     }
 
-    fun onSubmit() = rememberQuery(query.value)
+    fun onSubmit() {
+        savedStateHandle[SUBMITTED_KEY] = true
+        rememberQuery(query.value)
+    }
 
     fun onResultOpened() = rememberQuery(query.value)
 
@@ -237,6 +246,8 @@ class SearchViewModel @Inject constructor(
     fun clearRecentSearches() {
         viewModelScope.launch { searchHistoryRepository.clear() }
     }
+
+    suspend fun surpriseGameId(): String? = catalogueRepository.surpriseGameId()
 
     suspend fun addToLibrary(game: Game): Boolean {
         rememberQuery(query.value)
@@ -284,6 +295,7 @@ class SearchViewModel @Inject constructor(
         const val MIN_QUERY_LENGTH = 2
         private const val QUERY_KEY = "query"
         private const val MODE_KEY = "mode"
+        private const val SUBMITTED_KEY = "submitted"
         private const val DEBOUNCE_MS = 300L
         private const val MATCHING_RECENTS = 3
     }
