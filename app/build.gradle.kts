@@ -8,9 +8,11 @@ plugins {
 
 if (file("google-services.json").exists()) {
     apply(plugin = libs.plugins.google.services.get().pluginId)
+    apply(plugin = libs.plugins.firebase.crashlytics.get().pluginId)
 }
 
 val baseVersionName = "0.1.0"
+val crashlyticsEnabled = providers.environmentVariable("CRASHLYTICS_ENABLED").orNull.toBoolean()
 
 android {
     namespace = "gg.hydralauncher.mobile"
@@ -22,6 +24,7 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = baseVersionName
+        manifestPlaceholders["crashlyticsCollectionEnabled"] = crashlyticsEnabled
     }
 
     signingConfigs {
@@ -38,6 +41,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders["crashlyticsCollectionEnabled"] = false
+        }
         release {
             // Without the release keystore (local builds, fork PRs) the APK is still installable, but signed with the debug key.
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
@@ -72,6 +78,10 @@ androidComponents {
     }
 }
 
+tasks.matching { it.name.startsWith("uploadCrashlyticsMappingFile") }.configureEach {
+    enabled = crashlyticsEnabled
+}
+
 dependencies {
     implementation(projects.core.designsystem)
     implementation(projects.core.data)
@@ -104,6 +114,7 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     implementation(libs.firebase.installations)
+    implementation(libs.firebase.crashlytics)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

@@ -102,6 +102,7 @@ jobs:
             exit 1
           fi
           printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
+          echo "CRASHLYTICS_ENABLED=true" >> "$GITHUB_ENV"
 
       # Tests run against the release variant in the same Gradle invocation as the APK, so every
       # module compiles once instead of once for debug and again for release. AGP 9 only creates
