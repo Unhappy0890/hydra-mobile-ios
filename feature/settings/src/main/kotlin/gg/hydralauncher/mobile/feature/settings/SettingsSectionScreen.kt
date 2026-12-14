@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.feature.settings
 
+import androidx.annotation.Keep
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -42,6 +43,7 @@ import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.ui.LegalLinks
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 
+@Keep
 enum class SettingsSection(@StringRes val titleRes: Int, val icon: ImageVector, val needsAccount: Boolean) {
     Account(R.string.settings_section_account, HydraIcons.User, needsAccount = true),
     Privacy(R.string.settings_section_privacy, HydraIcons.Lock, needsAccount = true),
