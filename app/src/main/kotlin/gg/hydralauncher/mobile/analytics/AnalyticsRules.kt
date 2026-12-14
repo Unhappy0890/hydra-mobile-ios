@@ -67,6 +67,12 @@ internal class UiSummary {
         countedAt = now
     }
 
+    fun restart(now: Long) {
+        screens.clear()
+        screenMillis.clear()
+        if (countedAt != null) countedAt = now
+    }
+
     fun pause(now: Long) {
         count(now)
         countedAt = null
@@ -91,7 +97,8 @@ internal class UiSummary {
         screen?.let { screenMillis.merge(it, now - since, Long::plus) }
     }
 
-    private fun secondsOf(millis: Long): Double = (millis / 100.0).roundToLong() / 10.0
+    private fun secondsOf(millis: Long): Double =
+        (millis * TENTHS_PER_SECOND / MILLIS_PER_SECOND).roundToLong() / TENTHS_PER_SECOND
 }
 
 private const val SETTINGS_VERSION = 1
@@ -101,6 +108,7 @@ internal const val BUCKETS = 10_000
 private const val MAX_EVENTS_PER_DAY = 60
 private const val MAX_DETAIL_EVENTS_PER_DAY = 40
 private const val MILLIS_PER_SECOND = 1_000
+private const val TENTHS_PER_SECOND = 10.0
 private const val OTHER = "other"
 private val WordStart = Regex("(?<=[a-z0-9])(?=[A-Z])")
 private val ScreenName = Regex("^[a-z0-9_]{1,64}$")

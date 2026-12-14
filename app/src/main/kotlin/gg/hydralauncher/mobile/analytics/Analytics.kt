@@ -46,7 +46,8 @@ class Analytics @Inject constructor(
     private val profileRepository: ProfileRepository,
     private val appForeground: AppForeground,
 ) {
-    private val available = BuildConfig.POSTHOG_TOKEN.isNotEmpty() && BuildConfig.ANALYTICS_CONFIG_URL.isNotEmpty()
+    private val available =
+        !BuildConfig.DEBUG && BuildConfig.POSTHOG_TOKEN.isNotEmpty() && BuildConfig.ANALYTICS_CONFIG_URL.isNotEmpty()
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
     private val sampling = MutableStateFlow(if (available) null else Sampling.Off)
@@ -79,9 +80,9 @@ class Analytics @Inject constructor(
     fun pushOpened(kind: String) = capture("push_open", mapOf("kind" to kind))
 
     private suspend fun setEnabled(enabled: Boolean) {
+        summary.restart(SystemClock.elapsedRealtime())
         if (!enabled) {
             sampling.value = Sampling.Off
-            summary.take()
             if (configured) {
                 PostHog.optOut()
                 PostHog.reset()
@@ -121,7 +122,6 @@ class Analytics @Inject constructor(
             sendFeatureFlagEvent = false
             surveys = false
             personProfiles = PersonProfiles.IDENTIFIED_ONLY
-            debug = BuildConfig.DEBUG
             addBeforeSend { event ->
                 val allowed = event.event == IDENTIFY_EVENT || takeFromToday(detail = event.event == SCREEN_EVENT)
                 val properties = event.properties.orEmpty() - DEVICE_DETAILS + common
