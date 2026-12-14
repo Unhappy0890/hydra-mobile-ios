@@ -57,7 +57,6 @@
     <string name="core_ui_library_steam_and_epic_badge">Imported from the Steam and Epic Games libraries linked to this profile.</string>
     <string name="core_ui_library_manual_playtime">This playtime has been manually updated</string>
     <string name="core_ui_gallery_screenshot_line">Screenshot · %1$s</string>
-    <string name="core_ui_gallery_swipe">Swipe for next</string>
     <string name="core_ui_souvenir_visibility">Change visibility</string>
     <string name="core_ui_souvenir_delete">Delete souvenir</string>
     <string name="core_ui_review_options">Review options</string>

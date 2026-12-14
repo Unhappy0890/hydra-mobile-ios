@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -76,6 +77,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ClipEntry
@@ -83,6 +85,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -92,6 +95,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -184,6 +188,7 @@ private const val TabsKey = "tabs"
 private const val TabsFillerKey = "tabs-filler"
 private const val TAB_LANDING_ATTEMPTS = 3
 private val TabsTopPadding = 24.dp
+private val TabSwipeDistance = 72.dp
 
 /** How close to the end of the list the next page is asked for. */
 private const val LOAD_MORE_THRESHOLD = 4
@@ -877,9 +882,14 @@ private fun ProfileBody(
         } else {
             ((maxWidth - 32.dp + CardSpacing) / (MinCoverWidth + CardSpacing)).toInt().coerceAtLeast(3)
         }
+        val currentTabForSwipe by rememberUpdatedState(tab)
+        val currentSelectTab by rememberUpdatedState(onSelectTab)
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (profile.isPrivate) Modifier else Modifier.tabSwipe(rtl, { currentTabForSwipe }, { currentSelectTab(it) })),
             // Drawn over the bottom bar, so it clears the system navigation bar itself.
             contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
         ) {
@@ -963,6 +973,23 @@ private fun ProfileBody(
         }
     }
 }
+
+private fun Modifier.tabSwipe(rtl: Boolean, current: () -> ProfileTab, onSelect: (ProfileTab) -> Unit): Modifier =
+    pointerInput(rtl) {
+        var dragged = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { dragged = 0f },
+            onDragEnd = {
+                val towardsNext = if (rtl) dragged > 0 else dragged < 0
+                if (kotlin.math.abs(dragged) < TabSwipeDistance.toPx()) return@detectHorizontalDragGestures
+                val next = current().ordinal + if (towardsNext) 1 else -1
+                ProfileTab.entries.getOrNull(next)?.let(onSelect)
+            },
+        ) { change, amount ->
+            change.consume()
+            dragged += amount
+        }
+    }
 
 internal fun tabsFillerHeight(info: LazyListLayoutInfo, tabsTop: Int): Int? {
     val tabs = info.visibleItemsInfo.firstOrNull { it.key == TabsKey } ?: return null
@@ -1219,7 +1246,6 @@ private fun FriendsStatus() {
         modifier = Modifier
             .height(40.dp)
             .background(HydraColors.BrandTeal.copy(alpha = 0.14f), shape)
-            .border(1.dp, HydraColors.BrandTeal.copy(alpha = 0.35f), shape)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1331,13 +1357,17 @@ private fun StatCellView(cell: StatCell, modifier: Modifier = Modifier) {
                 maxLines = 1,
             )
         }
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(cell.value, style = MaterialTheme.typography.titleMedium)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(cell.value, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             cell.topPercent?.let {
                 Text(
                     stringResource(R.string.profile_top_percentile, formatPercentile(it)),
                     style = MaterialTheme.typography.labelMedium,
-                    color = FriendsTeal,
+                    color = HydraColors.Secondary,
                     modifier = Modifier.padding(bottom = 2.dp),
                 )
             }
