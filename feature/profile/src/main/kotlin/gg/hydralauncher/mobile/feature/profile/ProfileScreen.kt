@@ -1265,16 +1265,12 @@ private fun ProfileIdentity(profile: UserProfile, onBadgesClick: () -> Unit) {
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                profile.user.displayName,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (profile.badges.isNotEmpty()) BadgeStrip(profile.badges, onClick = onBadgesClick)
-        }
+        Text(
+            profile.user.displayName,
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         val friendCode = profile.friendCode
         if (isSelf && friendCode != null) {
             FriendCodeLine(friendCode)
@@ -1290,6 +1286,7 @@ private fun ProfileIdentity(profile: UserProfile, onBadgesClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (profile.badges.isNotEmpty()) BadgeStrip(profile.badges, onClick = onBadgesClick)
     }
 }
 
