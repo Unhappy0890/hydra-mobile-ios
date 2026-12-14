@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -84,7 +83,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /** Badges shown on the profile before the rest collapse into "+N". */
-private const val StripMax = 6
+private const val StripMax = 3
 
 private val BadgeTileShape = RoundedCornerShape(8.dp)
 
@@ -101,8 +100,6 @@ internal fun BadgeStrip(badges: List<Badge>, onClick: () -> Unit, modifier: Modi
     val description = stringResource(R.string.profile_badges_view_all, badges.size)
     Row(
         modifier = modifier
-            // Pulls the first icon in line with the name; the padding keeps the ripple around it.
-            .offset(x = (-6).dp)
             .height(44.dp)
             .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
