@@ -13,6 +13,7 @@ data class DisplayPreferences(
     val disableMatureContentAlert: Boolean = false,
     val leaderboardPeriod: LeaderboardPeriod = LeaderboardPeriod.Week,
     val leaderboardScope: LeaderboardScope = LeaderboardScope.Global,
+    val usageAnalytics: Boolean = true,
 )
 
 enum class TrailerAutoplay { Off, WifiOnly, Always }

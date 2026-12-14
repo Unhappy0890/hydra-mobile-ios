@@ -48,6 +48,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import gg.hydralauncher.mobile.analytics.screenNameOf
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraTheme
@@ -153,6 +154,10 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
     LaunchedEffect(destinations, destinationsKnown) {
         if (destinationsKnown && currentTab !in destinations) currentTab = TopLevelDestination.Home
     }
+
+    val screenName = if (onTabs) currentTab.name.lowercase() else screenNameOf(backStackEntry?.destination?.route)
+    val shownEntry = backStackEntry?.id
+    LaunchedEffect(shownEntry, screenName) { if (shownEntry != null) viewModel.showScreen(screenName) }
 
     // Snackbars rest on the bottom bar on tabs, and on the system navigation bar on detail screens.
     var barHeightPx by remember { mutableIntStateOf(0) }
