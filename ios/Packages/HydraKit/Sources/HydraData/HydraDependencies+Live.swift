@@ -29,6 +29,3 @@ extension HydraDependencies {
         )
     }
 }
-
-/// Stand-in for repositories not ported yet. Delete once every argument above is live.
-struct PendingRepository: CatalogueRepository, LibraryRepository, LibrarySearchHistoryRepository, FriendsRepository, ChatRepository, OfficialChatRepository, ProfileRepository, RecompilationsRepository, CloudRepository, LeaderboardsRepository, ScreenshotsRepository, NotificationsRepository, DisplayPreferencesRepository, SearchHistoryRepository, SettingsRepository, SessionRepository, OnboardingRepository, NetworkMonitor {}
