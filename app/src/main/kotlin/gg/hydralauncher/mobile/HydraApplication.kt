@@ -7,6 +7,7 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import dagger.hilt.android.HiltAndroidApp
+import gg.hydralauncher.mobile.analytics.Analytics
 import gg.hydralauncher.mobile.push.AppForeground
 import gg.hydralauncher.mobile.push.PushNotifier
 import gg.hydralauncher.mobile.push.PushRegistrar
@@ -22,6 +23,7 @@ class HydraApplication : Application(), SingletonImageLoader.Factory {
     @Inject lateinit var appForeground: AppForeground
     @Inject lateinit var pushNotifier: PushNotifier
     @Inject lateinit var pushRegistrar: PushRegistrar
+    @Inject lateinit var analytics: Analytics
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -31,6 +33,7 @@ class HydraApplication : Application(), SingletonImageLoader.Factory {
         registerActivityLifecycleCallbacks(appForeground)
         pushNotifier.createChannels()
         pushRegistrar.start()
+        analytics.start()
     }
 
     /**

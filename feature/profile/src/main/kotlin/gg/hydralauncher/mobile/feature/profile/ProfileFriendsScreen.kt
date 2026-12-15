@@ -181,7 +181,7 @@ private fun ProfileFriendRow(friend: Friend, onClick: () -> Unit, onAdd: (() -> 
                 friend.currentGame?.let { current ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         NetworkImage(
-                            url = current.game.coverUrl,
+                            url = current.iconUrl ?: current.game.coverUrl,
                             contentDescription = null,
                             alignment = Alignment.TopCenter,
                             modifier = Modifier.size(16.dp).clip(RoundedCornerShape(GameIconRadius)),

@@ -46,6 +46,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -63,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.takeOrElse
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import gg.hydralauncher.mobile.core.designsystem.component.BannerBackground
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.FullscreenImageViewer
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
@@ -577,6 +581,7 @@ private fun VisibilityTag(visibility: ProfileVisibility?) {
 private val PillHeight = 36.dp
 private val CommentRowVerticalPadding = 14.dp
 private val CommentVotesGap = 12.dp
+private val CommentBannerScrim = Brush.horizontalGradient(listOf(Color(0xBF000000), Color(0x99000000)))
 
 @Composable
 private fun PillButton(
@@ -594,7 +599,7 @@ private fun PillButton(
         contentPadding = PaddingValues(horizontal = 12.dp),
         border = BorderStroke(1.dp, if (selected) HydraColors.Muted else HydraColors.Border),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (selected) HydraColors.Indicator else androidx.compose.ui.graphics.Color.Transparent,
+            containerColor = if (selected) HydraColors.Indicator else Color.Transparent,
             contentColor = if (selected) HydraColors.Muted else HydraColors.Body,
             disabledContentColor = HydraColors.Disabled,
         ),
@@ -665,13 +670,16 @@ private fun CommentRow(
         html.subSequence(0, html.trimEnd().length)
     }
     val pillTouchInset = ((LocalMinimumInteractiveComponentSize.current.takeOrElse { 0.dp } - PillHeight) / 2).coerceAtLeast(0.dp)
-    Row(
-        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = CommentRowVerticalPadding, bottom = (CommentRowVerticalPadding - pillTouchInset).coerceAtLeast(0.dp)),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(Modifier.clickable(role = Role.Button, onClick = onProfileClick)) { UserAvatar(comment.author, size = 32.dp) }
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    val detailColor = if (comment.authorBannerUrl == null) HydraColors.Secondary else HydraColors.Body
+    Column(modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = (CommentRowVerticalPadding - pillTouchInset).coerceAtLeast(0.dp))) {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))) {
+            BannerBackground(comment.authorBannerUrl, CommentBannerScrim)
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.clickable(role = Role.Button, onClick = onProfileClick)) { UserAvatar(comment.author, size = 32.dp) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -695,25 +703,27 @@ private fun CommentRow(
                     Text(
                         if (comment.editedAt != null) stringResource(R.string.screenshots_edited, time) else time,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-                        color = HydraColors.Secondary,
+                        color = detailColor,
                         maxLines = 1,
                     )
                 }
-                CommentMenu(comment, signedIn, onEdit, onDelete, onReport)
+                CommentMenu(comment, signedIn, detailColor, onEdit, onDelete, onReport)
             }
+        }
+        Column(Modifier.padding(horizontal = 8.dp)) {
             if (comment.isHidden) {
                 Text(
                     stringResource(R.string.screenshots_comment_hidden),
                     style = MaterialTheme.typography.labelMedium,
                     color = HydraColors.Warning,
-                    modifier = Modifier.padding(top = 10.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                 )
             }
             Text(
                 body,
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = MaterialTheme.typography.bodyLarge.lineHeight),
                 color = HydraColors.Muted,
-                modifier = Modifier.padding(top = 10.dp),
+                modifier = Modifier.padding(top = 8.dp),
             )
             val upvoted = comment.votes.myVote == Vote.Up
             val downvoted = comment.votes.myVote == Vote.Down
@@ -739,6 +749,7 @@ private fun CommentRow(
 private fun CommentMenu(
     comment: ScreenshotComment,
     signedIn: Boolean,
+    tint: Color,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onReport: () -> Unit,
@@ -754,7 +765,7 @@ private fun CommentMenu(
             style = HydraIconButtonStyle.Plain,
             size = 40.dp,
             iconSize = 18.dp,
-            tint = HydraColors.Secondary,
+            tint = tint,
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(8.dp), containerColor = HydraColors.SurfaceHigh) {
             if (comment.isOwn) {

@@ -23,6 +23,12 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         manifestPlaceholders["crashlyticsCollectionEnabled"] = crashlyticsEnabled
+
+        val staging = providers.gradleProperty("hydra.env").orNull == "staging"
+        val posthogToken = providers.environmentVariable("HYDRA_POSTHOG_TOKEN").orNull.orEmpty()
+        val analyticsConfigUrl = providers.environmentVariable("HYDRA_ANALYTICS_CONFIG_URL").orNull.orEmpty()
+        buildConfigField("String", "POSTHOG_TOKEN", "\"${if (staging) "" else posthogToken}\"")
+        buildConfigField("String", "ANALYTICS_CONFIG_URL", "\"${if (staging) "" else analyticsConfigUrl}\"")
     }
 
     signingConfigs {
@@ -58,6 +64,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -113,6 +120,7 @@ dependencies {
     implementation(libs.firebase.messaging)
     implementation(libs.firebase.installations)
     implementation(libs.firebase.crashlytics)
+    implementation(libs.posthog.android)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

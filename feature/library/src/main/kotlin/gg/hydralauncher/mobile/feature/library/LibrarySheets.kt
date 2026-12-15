@@ -1,17 +1,13 @@
 package gg.hydralauncher.mobile.feature.library
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -33,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -69,6 +64,10 @@ import gg.hydralauncher.mobile.core.model.GameCollection
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.LibrarySort
 import gg.hydralauncher.mobile.core.ui.GameCover
+import gg.hydralauncher.mobile.core.ui.R as CoreUiR
+import gg.hydralauncher.mobile.core.ui.SheetChip
+import gg.hydralauncher.mobile.core.ui.SheetSection
+import gg.hydralauncher.mobile.core.ui.SheetTitle
 import gg.hydralauncher.mobile.core.ui.classicsBadgeLabel
 import gg.hydralauncher.mobile.core.ui.formatPlaytime
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
@@ -99,28 +98,6 @@ private fun LibrarySheetHost(
     HydraBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
         content(dismiss)
         Spacer(Modifier.height(16.dp))
-    }
-}
-
-@Composable
-private fun SheetTitle(title: String, subtitle: String? = null, trailing: (@Composable () -> Unit)? = null) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 12.dp).heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp))
-            if (subtitle != null) {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = HydraColors.Secondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        trailing?.invoke()
     }
 }
 
@@ -378,7 +355,7 @@ internal fun SortFilterSheet(
     LibrarySheetHost(onDismiss = onDismiss) { dismiss ->
         val canReset = uiState.sort != LibrarySort.TitleAsc || !uiState.favoritesFirst || uiState.sheetFiltersActive
         SheetTitle(
-            stringResource(R.string.library_sort_and_filter),
+            stringResource(CoreUiR.string.core_ui_sort_and_filter),
             trailing = if (canReset) {
                 { HydraTextButton(text = stringResource(R.string.library_reset), onClick = onReset) }
             } else {
@@ -393,7 +370,7 @@ internal fun SortFilterSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SheetSection(
-                title = stringResource(R.string.library_sort_by),
+                title = stringResource(CoreUiR.string.core_ui_sort_by),
                 footer = if (uiState.sort != LibrarySort.Custom) {
                     { FavoritesFirstSwitch(checked = uiState.favoritesFirst, onToggle = onFavoritesFirstToggle) }
                 } else {
@@ -523,24 +500,6 @@ internal fun SortFilterSheet(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SheetSection(
-    title: String,
-    action: (@Composable () -> Unit)? = null,
-    footer: (@Composable () -> Unit)? = null,
-    chips: @Composable () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Overline(title, Modifier.weight(1f))
-            action?.invoke()
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
-        footer?.invoke()
-    }
-}
-
 @Composable
 private fun FavoritesFirstSwitch(checked: Boolean, onToggle: () -> Unit) {
     Row(
@@ -657,60 +616,6 @@ internal fun LibrarySort.labelRes(): Int = when (this) {
     LibrarySort.Achievements -> R.string.library_sort_achievements
     LibrarySort.TitleDesc -> R.string.library_sort_title_desc
     LibrarySort.Custom -> R.string.library_sort_custom
-}
-
-/**
- * The sheet's option chip: white with a check when selected, outlined otherwise. [icon] replaces
- * the check; [onLongClick] opens a collection's options.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun SheetChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    spokenLabel: String? = null,
-    icon: ImageVector? = null,
-    role: Role = Role.RadioButton,
-    onLongClick: (() -> Unit)? = null,
-    onLongClickLabel: String? = null,
-) {
-    val shape = RoundedCornerShape(8.dp)
-    val leading = icon ?: HydraIcons.Check.takeIf { selected }
-    val content = if (selected) HydraColors.Background else HydraColors.Body
-    Row(
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .height(36.dp)
-            .clip(shape)
-            .background(if (selected) HydraColors.Muted else Color.Transparent)
-            .border(1.dp, if (selected) HydraColors.Muted else HydraColors.BorderStrong, shape)
-            .combinedClickable(
-                role = role,
-                onClick = onClick,
-                onLongClick = onLongClick,
-                onLongClickLabel = onLongClickLabel,
-            )
-            .semantics {
-                this.selected = selected
-                if (spokenLabel != null) contentDescription = spokenLabel
-            }
-            .padding(start = if (leading != null) 10.dp else 14.dp, end = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (leading != null) {
-            Icon(leading, contentDescription = null, tint = if (selected) content else HydraColors.Secondary, modifier = Modifier.size(16.dp))
-        }
-        Text(
-            label,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = content,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
 }
 
 /** The desktop's three view buttons, labelled: compact, grid, large. */

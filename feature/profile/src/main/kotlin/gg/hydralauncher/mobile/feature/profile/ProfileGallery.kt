@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,16 +22,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,8 +48,6 @@ import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.Screenshot
-import gg.hydralauncher.mobile.core.model.ScreenshotGameFilter
-import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.model.ScreenshotsHidden
 import gg.hydralauncher.mobile.core.model.Souvenir
 import gg.hydralauncher.mobile.core.model.SouvenirSort
@@ -62,6 +55,7 @@ import gg.hydralauncher.mobile.core.model.SouvenirsHidden
 import gg.hydralauncher.mobile.core.ui.GalleryItem
 import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import gg.hydralauncher.mobile.core.ui.ScreenshotVisibilityBadge
+import gg.hydralauncher.mobile.core.ui.SortFilterAction
 import gg.hydralauncher.mobile.core.ui.matureCover
 import gg.hydralauncher.mobile.core.ui.screenshotGameTitle
 import gg.hydralauncher.mobile.core.ui.thumbnailUrl
@@ -117,46 +111,59 @@ internal fun LazyListScope.galleryTab(
     groupByGame: Boolean,
     actions: ProfileActions,
     onFilter: (GalleryFilter) -> Unit,
-    onGroupByGame: (Boolean) -> Unit,
+    onSortClick: () -> Unit,
     onItemClick: (Int) -> Unit,
 ) {
     val showsSouvenirs = filter != GalleryFilter.Screenshots
     val showsScreenshots = filter != GalleryFilter.Souvenirs && showFilters
     if (isSelf && showsSouvenirs) souvenirNotices(souvenirs, actions.onDismissSouvenirNotice)
-    if (showFilters) {
-        item(key = "gallery-filters") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                HydraChip(
-                    label = stringResource(R.string.profile_gallery_all),
-                    onClick = { onFilter(GalleryFilter.All) },
-                    selected = filter == GalleryFilter.All,
-                )
-                HydraChip(
-                    label = stringResource(R.string.profile_tab_souvenirs),
-                    onClick = { onFilter(GalleryFilter.Souvenirs) },
-                    selected = filter == GalleryFilter.Souvenirs,
-                    count = souvenirs.total.takeIf { it > 0 },
-                )
-                HydraChip(
-                    label = stringResource(R.string.profile_tab_screenshots),
-                    onClick = { onFilter(GalleryFilter.Screenshots) },
-                    selected = filter == GalleryFilter.Screenshots,
-                    count = screenshots.total?.takeIf { it > 0 },
-                )
-            }
-        }
-    }
     val souvenirsHidden = souvenirs.hidden.takeIf { !isSelf }
     val hidden = when (filter) {
         GalleryFilter.Souvenirs -> souvenirsHidden?.let(::souvenirsHiddenTitle)
         GalleryFilter.Screenshots -> screenshots.hidden?.let(::screenshotsHiddenTitle)
         GalleryFilter.All -> souvenirsHidden?.takeIf { !showsScreenshots || screenshots.hidden != null }?.let(::souvenirsHiddenTitle)
+    }
+    val canSort = filter != GalleryFilter.All && hidden == null
+    if (showFilters || canSort) {
+        item(key = "gallery-filters") {
+            Row(
+                modifier = Modifier.heightIn(min = 60.dp).padding(end = 4.dp, top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (showFilters) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        HydraChip(
+                            label = stringResource(R.string.profile_gallery_all),
+                            onClick = { onFilter(GalleryFilter.All) },
+                            selected = filter == GalleryFilter.All,
+                        )
+                        HydraChip(
+                            label = stringResource(R.string.profile_tab_souvenirs),
+                            onClick = { onFilter(GalleryFilter.Souvenirs) },
+                            selected = filter == GalleryFilter.Souvenirs,
+                            count = souvenirs.total.takeIf { it > 0 },
+                        )
+                        HydraChip(
+                            label = stringResource(R.string.profile_tab_screenshots),
+                            onClick = { onFilter(GalleryFilter.Screenshots) },
+                            selected = filter == GalleryFilter.Screenshots,
+                            count = screenshots.total?.takeIf { it > 0 },
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+                if (canSort) {
+                    SortFilterAction(active = filter == GalleryFilter.Screenshots && screenshots.game != null, onClick = onSortClick)
+                }
+            }
+        }
     }
     if (hidden != null) {
         item(key = "gallery-hidden") {
@@ -169,30 +176,6 @@ internal fun LazyListScope.galleryTab(
             )
         }
         return
-    }
-    if (filter != GalleryFilter.All) {
-        item(key = "gallery-order") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (filter == GalleryFilter.Screenshots && screenshots.games.isNotEmpty()) {
-                    ScreenshotGamePicker(screenshots.games, screenshots.game, actions.onScreenshotGame)
-                }
-                if (filter == GalleryFilter.Souvenirs) {
-                    OptionPicker(listOf(false, true), groupByGame, HydraIcons.Layers, { if (it) R.string.profile_group_by_game else R.string.profile_no_grouping }, onGroupByGame)
-                }
-                Spacer(Modifier.weight(1f))
-                if (filter == GalleryFilter.Souvenirs) {
-                    OptionPicker(SouvenirSort.entries, souvenirs.sort, HydraIcons.Sort, { it.label }, actions.onSouvenirSort)
-                } else {
-                    OptionPicker(ScreenshotSort.entries, screenshots.sort, HydraIcons.Sort, { it.label }, actions.onScreenshotSort)
-                }
-            }
-        }
     }
     item(key = "gallery-top") { Spacer(Modifier.height(12.dp)) }
     galleryGrid(items, grouped = filter == GalleryFilter.Souvenirs && groupByGame, onItemClick = onItemClick)
@@ -382,44 +365,6 @@ private fun GalleryTile(item: GalleryItem, onClick: () -> Unit, modifier: Modifi
 }
 
 @Composable
-private fun <T> OptionPicker(options: List<T>, selected: T, icon: ImageVector, label: (T) -> Int, onSelect: (T) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        HydraChip(
-            label = stringResource(label(selected)),
-            onClick = { open = true },
-            leadingIcon = icon,
-            trailingIcon = HydraIcons.ChevronDown,
-        )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(8.dp), containerColor = HydraColors.SurfaceHigh) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(label(option)), style = MaterialTheme.typography.bodyMedium, color = HydraColors.Muted) },
-                    trailingIcon = if (option == selected) ({ Icon(HydraIcons.Check, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(16.dp)) }) else null,
-                    onClick = {
-                        open = false
-                        onSelect(option)
-                    },
-                )
-            }
-        }
-    }
-}
-
-private val SouvenirSort.label: Int
-    get() = when (this) {
-        SouvenirSort.Recent -> R.string.profile_sort_recent
-        SouvenirSort.Oldest -> R.string.profile_sort_oldest
-        SouvenirSort.Rarest -> R.string.profile_sort_rarest
-    }
-
-private val ScreenshotSort.label: Int
-    get() = when (this) {
-        ScreenshotSort.Recent -> R.string.profile_screenshots_recent
-        ScreenshotSort.Top -> R.string.profile_screenshots_top
-    }
-
-@Composable
 private fun SouvenirNotice(icon: ImageVector, title: String, message: String, onDismiss: (() -> Unit)? = null) {
     Row(
         modifier = Modifier
@@ -447,57 +392,6 @@ private fun SouvenirNotice(icon: ImageVector, title: String, message: String, on
                 tint = HydraColors.Secondary,
                 modifier = Modifier.offset(y = (-10).dp),
             )
-        }
-    }
-}
-
-@Composable
-private fun ScreenshotGamePicker(
-    games: List<ScreenshotGameFilter>,
-    selected: ScreenshotGameFilter?,
-    onSelect: (ScreenshotGameFilter?) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    val all = stringResource(R.string.profile_screenshots_all_games)
-    val custom = stringResource(R.string.profile_screenshots_custom_games)
-    fun label(game: ScreenshotGameFilter) = if (game.isCustom) custom else game.title ?: custom
-    Box {
-        HydraChip(
-            label = selected?.let(::label) ?: all,
-            onClick = { open = true },
-            selected = selected != null,
-            leadingIcon = HydraIcons.Gamepad,
-            trailingIcon = HydraIcons.ChevronDown,
-        )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(8.dp), containerColor = HydraColors.SurfaceHigh) {
-            DropdownMenuItem(
-                text = { Text(all, style = MaterialTheme.typography.bodyMedium, color = HydraColors.Muted) },
-                leadingIcon = { Icon(HydraIcons.Layers, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(18.dp)) },
-                trailingIcon = if (selected == null) ({ Icon(HydraIcons.Check, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(16.dp)) }) else null,
-                onClick = {
-                    open = false
-                    onSelect(null)
-                },
-            )
-            games.forEach { game ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            stringResource(R.string.profile_screenshots_game_count, label(game), game.count),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = HydraColors.Muted,
-                        )
-                    },
-                    leadingIcon = {
-                        NetworkImage(game.iconUrl, contentDescription = null, modifier = Modifier.size(18.dp))
-                    },
-                    trailingIcon = if (game == selected) ({ Icon(HydraIcons.Check, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(16.dp)) }) else null,
-                    onClick = {
-                        open = false
-                        onSelect(game)
-                    },
-                )
-            }
         }
     }
 }

@@ -1,6 +1,7 @@
 package gg.hydralauncher.mobile.feature.game
 
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,10 +15,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -38,6 +41,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,11 +53,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -75,7 +82,10 @@ import gg.hydralauncher.mobile.core.designsystem.component.FullscreenImageViewer
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
+import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
+import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchLauncher
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.StatusBadge
@@ -151,6 +161,7 @@ internal fun AchievementsContent(
 ) {
     val title = stringResource(R.string.game_achievements)
     var souvenir by rememberSaveable { mutableStateOf<String?>(null) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
     souvenir?.let { url ->
         FullscreenImageViewer(url = url, contentDescription = stringResource(R.string.achievements_view_souvenir), onDismiss = { souvenir = null })
     }
@@ -192,42 +203,8 @@ internal fun AchievementsContent(
                 val numbers = remember(locale) { NumberFormat.getIntegerInstance(locale) }
                 val dates = remember(locale) { DateFormat.getDateInstance(DateFormat.MEDIUM, locale) }
                 val showHidden = LocalDisplayPreferences.current.showHiddenAchievementDescriptions
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    // Drawn over the bottom bar, so it clears the system navigation bar itself.
-                    contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
-                ) {
-                    item(key = "hero") {
-                        SubpageHero(uiState.game, overline = title, bar = bar)
-                    }
-                    if (uiState.progress.total == 0) {
-                        item(key = "none") {
-                            EmptyState(
-                                icon = HydraIcons.Trophy,
-                                title = stringResource(R.string.achievements_none),
-                                message = stringResource(R.string.achievements_none_message),
-                            )
-                        }
-                        return@LazyColumn
-                    }
-                    if (uiState.inLibrary) {
-                        item(key = "progress") { ProgressSummary(uiState.progress, numbers) }
-                        item(key = "tabs") {
-                            FilterTabs(uiState.filter, uiState.progress, onFilterChange, Modifier.padding(top = 16.dp))
-                        }
-                    } else {
-                        item(key = "stats") { CatalogueSummary(uiState.progress, numbers) }
-                        item(key = "track") { TrackProgressCard(onAddToLibrary) }
-                    }
-                    item(key = "search") {
-                        HydraSearchField(
-                            value = uiState.query,
-                            onValueChange = onQueryChange,
-                            placeholder = stringResource(R.string.achievements_search),
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                        )
-                    }
+                val contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
+                val results: LazyListScope.() -> Unit = {
                     val searching = uiState.query.isNotBlank()
                     if (searching && uiState.sections.all { it.achievements.isEmpty() }) {
                         item(key = "no-matches") {
@@ -255,9 +232,104 @@ internal fun AchievementsContent(
                         }
                     }
                 }
+                if (searchOpen) {
+                    AchievementSearch(
+                        query = uiState.query,
+                        onQueryChange = onQueryChange,
+                        onClose = {
+                            searchOpen = false
+                            onQueryChange("")
+                        },
+                        tabs = { if (uiState.inLibrary) FilterTabs(uiState.filter, uiState.progress, onFilterChange) },
+                        contentPadding = contentPadding,
+                        results = results,
+                    )
+                    return@Box
+                }
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    // Drawn over the bottom bar, so it clears the system navigation bar itself.
+                    contentPadding = contentPadding,
+                ) {
+                    item(key = "hero") {
+                        SubpageHero(uiState.game, overline = title, bar = bar)
+                    }
+                    if (uiState.progress.total == 0) {
+                        item(key = "none") {
+                            EmptyState(
+                                icon = HydraIcons.Trophy,
+                                title = stringResource(R.string.achievements_none),
+                                message = stringResource(R.string.achievements_none_message),
+                            )
+                        }
+                        return@LazyColumn
+                    }
+                    if (uiState.inLibrary) {
+                        item(key = "progress") { ProgressSummary(uiState.progress, numbers) }
+                        item(key = "tabs") {
+                            FilterTabs(uiState.filter, uiState.progress, onFilterChange, Modifier.padding(top = 16.dp))
+                        }
+                    } else {
+                        item(key = "stats") { CatalogueSummary(uiState.progress, numbers) }
+                        item(key = "track") { TrackProgressCard(onAddToLibrary) }
+                    }
+                    item(key = "search") {
+                        HydraSearchLauncher(
+                            placeholder = stringResource(R.string.achievements_search),
+                            onClick = { searchOpen = true },
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                        )
+                    }
+                    results()
+                }
                 SubpageTopBar(title, bar, onBack)
             }
         }
+    }
+}
+
+@Composable
+private fun AchievementSearch(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClose: () -> Unit,
+    tabs: @Composable () -> Unit,
+    contentPadding: PaddingValues,
+    results: LazyListScope.() -> Unit,
+) {
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val openedEmpty = remember { query.isEmpty() }
+    LaunchedEffect(Unit) {
+        if (openedEmpty) focusRequester.requestFocus()
+    }
+    BackHandler(onBack = onClose)
+    Column(Modifier.fillMaxSize().statusBarsPadding().consumeWindowInsets(WindowInsets.navigationBars).imePadding()) {
+        Row(
+            modifier = Modifier.height(GameTopBarHeight).padding(start = 8.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            HydraIconButton(
+                icon = HydraIcons.ArrowBack,
+                contentDescription = stringResource(R.string.achievements_close_search),
+                onClick = onClose,
+                style = HydraIconButtonStyle.Plain,
+                size = 40.dp,
+                iconSize = 22.dp,
+                tint = HydraColors.Muted,
+            )
+            HydraSearchField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = stringResource(R.string.achievements_search),
+                onSearch = { focusManager.clearFocus() },
+                modifier = Modifier.weight(1f).focusRequester(focusRequester),
+            )
+        }
+        tabs()
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding, content = results)
     }
 }
 

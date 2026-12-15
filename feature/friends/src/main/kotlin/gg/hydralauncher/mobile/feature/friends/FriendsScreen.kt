@@ -51,8 +51,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ClipEntry
@@ -841,7 +839,7 @@ private fun FriendRow(
             .clip(RoundedCornerShape(8.dp))
             .clickable(role = Role.Button, onClick = onClick),
     ) {
-        friend.bannerUrl?.let { FriendBanner(it, muted = offline) }
+        friend.bannerUrl?.let { FriendBanner(it) }
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -887,10 +885,10 @@ private fun FriendRow(
 
 /**
  * Hydra Cloud profile banner behind a friend row, as on desktop. The scrim is
- * darkest behind the text; offline banners go grey like offline avatars.
+ * darkest behind the text.
  */
 @Composable
-private fun BoxScope.FriendBanner(url: String, muted: Boolean) {
+private fun BoxScope.FriendBanner(url: String) {
     val context = LocalContext.current
     val still = remember(url, context) {
         ImageRequest.Builder(context)
@@ -903,7 +901,6 @@ private fun BoxScope.FriendBanner(url: String, muted: Boolean) {
         model = still,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        colorFilter = if (muted) OfflineBannerFilter else null,
         modifier = Modifier.matchParentSize(),
     )
     Box(
@@ -919,13 +916,6 @@ private val BannerScrim = Brush.horizontalGradient(
     0f to HydraColors.SurfaceLowest.copy(alpha = 0.78f),
     0.55f to HydraColors.SurfaceLowest.copy(alpha = 0.45f),
     1f to HydraColors.SurfaceLowest.copy(alpha = 0.4f),
-)
-
-private val OfflineBannerFilter = ColorFilter.colorMatrix(
-    ColorMatrix().apply {
-        setToSaturation(0f)
-        timesAssign(ColorMatrix().apply { setToScale(0.75f, 0.75f, 0.75f, 1f) })
-    },
 )
 
 @Composable

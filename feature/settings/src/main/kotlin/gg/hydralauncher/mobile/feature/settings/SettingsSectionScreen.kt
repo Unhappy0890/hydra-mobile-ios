@@ -137,7 +137,7 @@ internal fun SettingsSectionScreen(
                                 SettingsSection.Privacy -> PrivacyRows(state, viewModel, onBlockedUsersClick)
                                 SettingsSection.Content -> ContentRows(state, viewModel)
                                 SettingsSection.Classics -> ClassicsRows(state, viewModel)
-                                SettingsSection.App -> AppRows(state)
+                                SettingsSection.App -> AppRows(state, viewModel)
                             }
                         }
                     }
@@ -340,7 +340,7 @@ private fun ClassicsRows(state: SettingsUiState.Success, viewModel: SettingsView
 }
 
 @Composable
-private fun AppRows(state: SettingsUiState.Success) {
+private fun AppRows(state: SettingsUiState.Success, viewModel: SettingsViewModel) {
     val uriHandler = LocalUriHandler.current
     SettingsRow(
         icon = HydraIcons.Info,
@@ -349,6 +349,14 @@ private fun AppRows(state: SettingsUiState.Success) {
         trailingText = stringResource(R.string.settings_build, state.settings.appBuild),
         showChevron = false,
         onClick = null,
+    )
+    HydraDivider()
+    SettingsSwitchRow(
+        icon = HydraIcons.TrendingUp,
+        title = stringResource(R.string.settings_usage_analytics),
+        subtitle = stringResource(R.string.settings_usage_analytics_subtitle),
+        checked = state.display.usageAnalytics,
+        onCheckedChange = viewModel::setUsageAnalytics,
     )
     HydraDivider()
     SettingsRow(

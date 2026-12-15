@@ -299,7 +299,7 @@ internal fun UserGameDto.toRecentGame(playingNowId: String?) = RecentGame(
     game = GameSummary(
         id = Game.id(shop, objectId),
         title = title,
-        coverUrl = customLibraryImageUrl ?: coverImageUrl ?: fallbackCover(shop, objectId, libraryImageUrl, iconUrl),
+        coverUrl = customLibraryImageUrl ?: coverImageUrl ?: headerImageUrl ?: fallbackCover(shop, objectId, libraryImageUrl, iconUrl),
     ),
     playtimeMinutes = (playTimeInSeconds / 60).toInt(),
     lastPlayedAt = lastTimePlayed?.let(::parseInstant) ?: 0L,

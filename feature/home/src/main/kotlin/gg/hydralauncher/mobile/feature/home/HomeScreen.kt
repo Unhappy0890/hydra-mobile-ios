@@ -31,12 +31,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -169,7 +166,6 @@ internal fun HomeContent(
     val heroScroll = { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else heroPx }
     val recentRowState = rememberLazyListState()
     val friendsRowState = rememberLazyListState()
-    var catalogueExpanded by rememberSaveable(uiState.category) { mutableStateOf(false) }
 
     BoxWithConstraints(modifier.fillMaxSize().background(HydraColors.Background)) {
         // Tablets size row items from the width so a page of them fills the row; phones keep fixed widths that peek.
@@ -267,7 +263,7 @@ internal fun HomeContent(
                 }
             }
             when (val catalogue = uiState.catalogue) {
-                CatalogueUiState.Loading -> items(CATALOGUE_COLLAPSED_SIZE, key = { "catalogue-placeholder-$it" }) {
+                CatalogueUiState.Loading -> items(CATALOGUE_PAGE_SIZE, key = { "catalogue-placeholder-$it" }) {
                     CatalogueRowPlaceholder(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
                 }
                 CatalogueUiState.Error -> item(key = "catalogue-error") {
@@ -295,8 +291,7 @@ internal fun HomeContent(
                         )
                     }
                 } else {
-                    val shown = if (catalogueExpanded) catalogue.entries else catalogue.entries.take(CATALOGUE_COLLAPSED_SIZE)
-                    items(shown, key = { "catalogue-${it.game.id}" }) { entry ->
+                    items(catalogue.entries, key = { "catalogue-${it.game.id}" }) { entry ->
                         CatalogueRow(
                             entry = entry,
                             loadStats = loadCardStats,
@@ -304,17 +299,6 @@ internal fun HomeContent(
                             onAdd = { onAddToLibrary(entry.game) },
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                         )
-                    }
-                    if (shown.size < catalogue.entries.size) {
-                        item(key = "catalogue-see-all") {
-                            HydraButton(
-                                text = stringResource(R.string.home_see_all_in, stringResource(uiState.category.labelRes())),
-                                onClick = { catalogueExpanded = true },
-                                style = HydraButtonStyle.Outline,
-                                height = 40.dp,
-                                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                            )
-                        }
                     }
                     item(key = "end-of-home") {
                         Text(
@@ -551,12 +535,13 @@ private fun CatalogueRow(
     ) {
         NetworkImage(url = game.heroUrl ?: game.coverUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
         Box(Modifier.matchParentSize().background(CatalogueScrim))
-        CatalogueLibraryButton(
-            inLibrary = entry.inLibrary,
-            title = game.title,
-            onClick = if (entry.inLibrary) onClick else onAdd,
-            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-        )
+        if (!entry.inLibrary) {
+            AddToLibraryButton(
+                title = game.title,
+                onClick = onAdd,
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            )
+        }
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -587,19 +572,19 @@ private fun CatalogueRow(
 }
 
 @Composable
-private fun CatalogueLibraryButton(inLibrary: Boolean, title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun AddToLibraryButton(title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onClick,
         modifier = modifier.size(40.dp),
         shape = CircleShape,
-        color = if (inLibrary) CatalogueButtonInLibrary else CatalogueButtonFill,
-        contentColor = if (inLibrary) HydraColors.BrandTeal else HydraColors.Muted,
-        border = BorderStroke(1.dp, if (inLibrary) HydraColors.BrandTeal.copy(alpha = 0.35f) else HydraColors.BorderStrong),
+        color = CatalogueButtonFill,
+        contentColor = HydraColors.Muted,
+        border = BorderStroke(1.dp, HydraColors.BorderStrong),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
-                imageVector = if (inLibrary) HydraIcons.Check else HydraIcons.Plus,
-                contentDescription = stringResource(if (inLibrary) R.string.home_in_library else R.string.home_add_to_library, title),
+                imageVector = HydraIcons.Plus,
+                contentDescription = stringResource(R.string.home_add_to_library, title),
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -608,7 +593,6 @@ private fun CatalogueLibraryButton(inLibrary: Boolean, title: String, onClick: (
 
 private val CatalogueCardHeight = 150.dp
 private val CatalogueButtonFill = Color(0x990D0D0D)
-private val CatalogueButtonInLibrary = Color(0xCC0F2E28)
 private val CatalogueScrim = Brush.verticalGradient(
     0.18f to Color.Transparent,
     0.58f to Color(0x99000000),

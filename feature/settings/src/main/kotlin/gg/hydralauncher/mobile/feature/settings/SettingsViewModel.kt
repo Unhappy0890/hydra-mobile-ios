@@ -138,6 +138,8 @@ class SettingsViewModel @Inject constructor(
 
     fun setClassicsUseHeroLayout(enabled: Boolean) = displayPreferences.setClassicsUseHeroLayout(enabled)
 
+    fun setUsageAnalytics(enabled: Boolean) = displayPreferences.setUsageAnalytics(enabled)
+
     private fun save(change: suspend () -> Boolean) {
         viewModelScope.launch { saveResults.emit(change()) }
     }

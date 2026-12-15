@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,7 +65,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -99,6 +97,7 @@ import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.SignInPrompt
+import gg.hydralauncher.mobile.core.ui.SortFilterAction
 import gg.hydralauncher.mobile.core.ui.UserAvatar
 import kotlinx.coroutines.launch
 
@@ -590,33 +589,6 @@ private fun LazyGridScope.fullWidthItem(
     content: @Composable () -> Unit,
 ) {
     item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
-}
-
-/** Opens the Sort & filter sheet; a dot says a collection or console narrows the grid. */
-@Composable
-private fun SortFilterAction(active: Boolean, onClick: () -> Unit) {
-    val filtersOn = stringResource(R.string.library_filters_on)
-    Box {
-        HydraIconButton(
-            icon = HydraIcons.Sliders,
-            contentDescription = stringResource(R.string.library_sort_and_filter),
-            onClick = onClick,
-            style = HydraIconButtonStyle.Plain,
-            size = 48.dp,
-            iconSize = 22.dp,
-            modifier = if (active) Modifier.semantics { stateDescription = filtersOn } else Modifier,
-        )
-        if (active) {
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 10.dp, end = 9.dp)
-                    .size(10.dp)
-                    .background(HydraColors.Muted, CircleShape)
-                    .border(2.dp, HydraColors.Background, CircleShape),
-            )
-        }
-    }
 }
 
 @Composable

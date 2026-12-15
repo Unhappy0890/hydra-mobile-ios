@@ -31,8 +31,6 @@ import kotlinx.coroutines.flow.update
 
 internal const val CATALOGUE_PAGE_SIZE = 12
 
-internal const val CATALOGUE_COLLAPSED_SIZE = 4
-
 /** Catalogue section state; the section fails on its own without hiding the rest of Home. */
 sealed interface CatalogueUiState {
     data object Loading : CatalogueUiState
