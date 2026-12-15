@@ -7,7 +7,8 @@ habits disagree, follow this file. When the Kotlin and this file disagree about 
 the Kotlin and say so in your report.
 
 - Minimum iOS 26, Swift 6 language mode (strict concurrency), Xcode 27. No fallbacks for older iOS.
-- Apple frameworks only. No third-party packages.
+- Apple frameworks only. One exception: PostHog's iOS SDK (`posthog-ios`) for analytics, as Android
+  uses `posthog-android`. Push goes through APNs directly (no Firebase); crash reports use MetricKit.
 - Design reference for every Liquid Glass surface: the design canvas
   https://claude.ai/artifact/AjaSwVYqLeqZBvjsUF6hso (tab bar, top bars, buttons, inputs, sheets).
 - Dark only. English only (copy is verbatim from the Android `strings.xml` files).
