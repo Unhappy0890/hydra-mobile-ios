@@ -10,13 +10,23 @@ public struct HydraEnvironment: Sendable, Equatable {
     public let authURL: URL
     public let steamStoreURL: URL
     public let steam250URL: URL
+    /// Steam's public Web API (`IPlayerService/…`), Android's `STEAM_WEB_API_URL`.
+    public let steamWebURL: URL
 
-    public init(name: String, apiURL: URL, authURL: URL, steamStoreURL: URL, steam250URL: URL) {
+    public init(
+        name: String,
+        apiURL: URL,
+        authURL: URL,
+        steamStoreURL: URL,
+        steam250URL: URL,
+        steamWebURL: URL = URL(string: "https://api.steampowered.com/")!
+    ) {
         self.name = name
         self.apiURL = apiURL
         self.authURL = authURL
         self.steamStoreURL = steamStoreURL
         self.steam250URL = steam250URL
+        self.steamWebURL = steamWebURL
     }
 
     public static let staging = HydraEnvironment(

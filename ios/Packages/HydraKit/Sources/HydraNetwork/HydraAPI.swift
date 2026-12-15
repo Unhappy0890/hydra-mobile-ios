@@ -38,3 +38,23 @@ public struct Steam250API: Sendable {
 
     var baseURL: URL { client.environment.steam250URL }
 }
+
+/// Steam's public Web API, mirroring Android's `SteamWebApi`.
+public struct SteamWebAPI: Sendable {
+    public let client: HTTPClient
+
+    public init(client: HTTPClient) {
+        self.client = client
+    }
+
+    var baseURL: URL { client.environment.steamWebURL }
+
+    public func gameAchievements(appId: String, language: String) async throws -> SteamGameAchievementsEnvelopeDTO {
+        try await client.decode(HTTPRequest(
+            .get,
+            "IPlayerService/GetGameAchievements/v1/",
+            query: .query(.q("appid", appId), .q("language", language)),
+            baseURL: baseURL
+        ))
+    }
+}

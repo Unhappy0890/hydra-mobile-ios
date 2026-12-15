@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import HydraNetwork
 
@@ -72,6 +73,19 @@ private struct Echo: Decodable, Equatable { let ok: Bool }
         let session = StubURLProtocol.session { _ in throw URLError(.notConnectedToInternet) }
         let client = HTTPClient(environment: .staging, session: session)
         await #expect(throws: APIError.offline) { try await client.send(HTTPRequest(.get, "features")) }
+    }
+
+    @Test func steamWebAchievementsHitSteamUnsigned() async throws {
+        let seen = Mutex<URLRequest?>(nil)
+        let session = StubURLProtocol.session { request in
+            seen.withLock { $0 = request }
+            return (200, Data(#"{"response":{}}"#.utf8))
+        }
+        let client = HTTPClient(environment: .staging, session: session, tokens: FakeTokens(current: "abc"))
+        _ = try await SteamWebAPI(client: client).gameAchievements(appId: "570", language: "english")
+        let request = try #require(seen.withLock { $0 })
+        #expect(request.url?.absoluteString == "https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/?appid=570&language=english")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
     }
 
     @Test func exchangeReturnsTheSuccessStatus() async throws {
