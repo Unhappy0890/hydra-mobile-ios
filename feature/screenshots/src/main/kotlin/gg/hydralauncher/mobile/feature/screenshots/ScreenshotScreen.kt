@@ -710,7 +710,7 @@ private fun CommentRow(
                 CommentMenu(comment, signedIn, detailColor, onEdit, onDelete, onReport)
             }
         }
-        Column(Modifier.padding(start = 52.dp, end = 8.dp)) {
+        Column(Modifier.padding(horizontal = 8.dp)) {
             if (comment.isHidden) {
                 Text(
                     stringResource(R.string.screenshots_comment_hidden),
