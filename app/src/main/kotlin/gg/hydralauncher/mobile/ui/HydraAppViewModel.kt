@@ -3,6 +3,7 @@ package gg.hydralauncher.mobile.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import gg.hydralauncher.mobile.analytics.Analytics
 import gg.hydralauncher.mobile.core.data.repository.ChatRepository
 import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
@@ -49,6 +50,7 @@ class HydraAppViewModel @Inject constructor(
     chatMessageSound: ChatMessageSound,
     pushRepository: PushRepository,
     private val pushPreferences: PushPreferences,
+    private val analytics: Analytics,
 ) : ViewModel() {
 
     init {
@@ -96,6 +98,17 @@ class HydraAppViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, LaunchState.Loading)
 
+    init {
+        viewModelScope.launch {
+            launchState.collect { state ->
+                if (state != LaunchState.Loading) analytics.started()
+                if (state == LaunchState.Onboarding) analytics.screen(ONBOARDING_SCREEN)
+            }
+        }
+    }
+
+    fun showScreen(name: String) = analytics.screen(name)
+
     /** Drives the offline banner; a blip while switching networks doesn't show it. */
     @OptIn(FlowPreview::class)
     val offline: StateFlow<Boolean> = networkMonitor.isOnline
@@ -114,6 +127,7 @@ class HydraAppViewModel @Inject constructor(
     val pushTarget: StateFlow<PushTarget?> = pushTargetState.asStateFlow()
 
     fun openPush(data: Map<String, String>) {
+        PUSH_KINDS.firstOrNull { it == data[PushMessage.KIND] }?.let(analytics::pushOpened)
         viewModelScope.launch {
             pushTargetState.value = when (data[PushMessage.KIND]) {
                 PushMessage.KIND_CHAT_MESSAGE -> {
@@ -160,5 +174,7 @@ class HydraAppViewModel @Inject constructor(
     private companion object {
         const val OFFLINE_GRACE_MILLIS = 1_500L
         const val FRIEND_LOOKUP_MILLIS = 500L
+        const val ONBOARDING_SCREEN = "onboarding"
+        val PUSH_KINDS = listOf(PushMessage.KIND_CHAT_MESSAGE, PushMessage.KIND_OFFICIAL_MESSAGE, PushMessage.KIND_NOTIFICATION)
     }
 }

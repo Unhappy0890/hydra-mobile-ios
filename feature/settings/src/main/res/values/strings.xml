@@ -24,6 +24,8 @@
     <string name="settings_hide_community_screenshots_subtitle">Only your own screenshots show up on game pages</string>
     <string name="settings_about">About Hydra</string>
     <string name="settings_version">Version %1$s</string>
+    <string name="settings_usage_analytics">Usage data</string>
+    <string name="settings_usage_analytics_subtitle">Send usage statistics to help improve Hydra</string>
     <string name="settings_privacy_policy">Privacy policy</string>
     <string name="settings_terms_of_use">Terms of use</string>
     <string name="settings_trademark_notice">Hydra isn\'t affiliated with Valve, Epic Games or any game publisher. Game names, artwork and trademarks belong to their owners.</string>

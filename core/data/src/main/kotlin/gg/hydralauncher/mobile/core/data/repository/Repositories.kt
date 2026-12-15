@@ -557,6 +557,7 @@ interface DisplayPreferencesRepository {
     fun setAutoplayTrailers(mode: TrailerAutoplay)
     fun setDisableMatureContentAlert(disabled: Boolean)
     fun setLeaderboardFilters(period: LeaderboardPeriod, scope: LeaderboardScope)
+    fun setUsageAnalytics(enabled: Boolean)
     fun acknowledgedSouvenirNotice(userId: String): String?
     fun acknowledgeSouvenirNotice(userId: String, visibility: String)
 }

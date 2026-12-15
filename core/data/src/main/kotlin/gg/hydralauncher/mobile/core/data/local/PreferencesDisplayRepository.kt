@@ -48,6 +48,8 @@ internal class PreferencesDisplayRepository @Inject constructor(
     override fun setLeaderboardFilters(period: LeaderboardPeriod, scope: LeaderboardScope) =
         update { it.copy(leaderboardPeriod = period, leaderboardScope = scope) }
 
+    override fun setUsageAnalytics(enabled: Boolean) = update { it.copy(usageAnalytics = enabled) }
+
     override fun acknowledgedSouvenirNotice(userId: String): String? = prefs.getString(KEY_SOUVENIR_NOTICE + userId, null)
 
     override fun acknowledgeSouvenirNotice(userId: String, visibility: String) {
@@ -67,6 +69,7 @@ internal class PreferencesDisplayRepository @Inject constructor(
         disableMatureContentAlert = prefs.getBoolean(KEY_DISABLE_MATURE_ALERT, false),
         leaderboardPeriod = LeaderboardPeriod.entries.firstOrNull { it.name == prefs.getString(KEY_LEADERBOARD_PERIOD, null) } ?: LeaderboardPeriod.Week,
         leaderboardScope = LeaderboardScope.entries.firstOrNull { it.name == prefs.getString(KEY_LEADERBOARD_SCOPE, null) } ?: LeaderboardScope.Global,
+        usageAnalytics = prefs.getBoolean(KEY_USAGE_ANALYTICS, true),
     )
 
     private fun update(transform: (DisplayPreferences) -> DisplayPreferences) {
@@ -84,6 +87,7 @@ internal class PreferencesDisplayRepository @Inject constructor(
             .putBoolean(KEY_DISABLE_MATURE_ALERT, next.disableMatureContentAlert)
             .putString(KEY_LEADERBOARD_PERIOD, next.leaderboardPeriod.name)
             .putString(KEY_LEADERBOARD_SCOPE, next.leaderboardScope.name)
+            .putBoolean(KEY_USAGE_ANALYTICS, next.usageAnalytics)
             .apply()
     }
 
@@ -101,6 +105,7 @@ internal class PreferencesDisplayRepository @Inject constructor(
         const val KEY_DISABLE_MATURE_ALERT = "disable_mature_content_alert"
         const val KEY_LEADERBOARD_PERIOD = "leaderboard_period"
         const val KEY_LEADERBOARD_SCOPE = "leaderboard_scope"
+        const val KEY_USAGE_ANALYTICS = "usage_analytics"
         const val KEY_SOUVENIR_NOTICE = "souvenir_visibility_acknowledged:"
     }
 }
