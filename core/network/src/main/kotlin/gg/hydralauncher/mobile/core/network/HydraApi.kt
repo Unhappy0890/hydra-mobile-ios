@@ -404,6 +404,7 @@ interface HydraApi {
         @Query("window") window: String,
         @Query("scope") scope: String,
         @Query("take") take: Int,
+        @Query("neighbors") neighbors: Int,
     ): LeaderboardBundleDto
 
     @GET("games/{shop}/{objectId}/leaderboards")
@@ -413,6 +414,7 @@ interface HydraApi {
         @Query("range") range: String,
         @Query("scope") scope: String,
         @Query("take") take: Int,
+        @Query("neighbors") neighbors: Int,
     ): LeaderboardBundleDto
 
     @GET("leaderboards/me/games")

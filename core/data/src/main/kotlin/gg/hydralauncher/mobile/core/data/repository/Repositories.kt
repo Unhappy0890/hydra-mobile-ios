@@ -472,6 +472,7 @@ interface LeaderboardsRepository {
         val BOARD_SHOPS = setOf("steam", "epic", "launchbox")
         const val FULL_BOARD_SIZE = 100
         const val CARD_BOARD_SIZE = 10
+        const val NEIGHBORS = 3
 
         fun hasBoard(gameId: String): Boolean =
             gameId.substringBefore(':') in BOARD_SHOPS && gameId.substringAfter(':', "").isNotBlank()

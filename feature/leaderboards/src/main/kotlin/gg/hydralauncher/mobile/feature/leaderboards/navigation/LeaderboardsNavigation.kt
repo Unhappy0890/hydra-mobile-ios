@@ -4,44 +4,59 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import gg.hydralauncher.mobile.core.model.LeaderboardMetric
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ProvideNavTransition
 import gg.hydralauncher.mobile.core.ui.navigateOnce
-import gg.hydralauncher.mobile.feature.leaderboards.GameLeaderboardScreen
+import gg.hydralauncher.mobile.feature.leaderboards.BoardScreen
+import gg.hydralauncher.mobile.feature.leaderboards.LeaderboardStatsScreen
 import gg.hydralauncher.mobile.feature.leaderboards.LeaderboardsScreen
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class GameLeaderboardRoute(
-    val gameId: String,
-    val title: String,
-    val period: String = LeaderboardPeriod.Week.apiValue,
-    val scope: String = LeaderboardScope.Global.apiValue,
+data class LeaderboardRoute(
+    val period: String,
+    val scope: String,
+    val metricId: String = LeaderboardMetric.PLAYTIME,
+    val gameId: String? = null,
+    val title: String = "",
+    val coverUrl: String? = null,
 )
+
+@Serializable
+data object LeaderboardStatsRoute
+
+fun NavController.navigateToLeaderboard(metricId: String, period: LeaderboardPeriod, scope: LeaderboardScope) =
+    navigateOnce(LeaderboardRoute(period.apiValue, scope.apiValue, metricId = metricId))
 
 fun NavController.navigateToGameLeaderboard(
     gameId: String,
     title: String,
-    period: LeaderboardPeriod = LeaderboardPeriod.Week,
-    scope: LeaderboardScope = LeaderboardScope.Global,
-) = navigateOnce(GameLeaderboardRoute(gameId, title, period.apiValue, scope.apiValue))
+    coverUrl: String?,
+    period: LeaderboardPeriod,
+    scope: LeaderboardScope,
+) = navigateOnce(LeaderboardRoute(period.apiValue, scope.apiValue, gameId = gameId, title = title, coverUrl = coverUrl?.ifBlank { null }))
+
+fun NavController.navigateToLeaderboardStats() = navigateOnce(LeaderboardStatsRoute)
 
 @Composable
 fun LeaderboardsTab(
-    onProfileClick: (UserSummary) -> Unit,
-    onMyProfileClick: (UserSummary) -> Unit,
-    onGameBoardClick: (gameId: String, title: String, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
-    onFindFriends: () -> Unit,
-    onLibraryClick: () -> Unit,
+    onBoardClick: (metricId: String, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
+    onGameBoardClick: (gameId: String, title: String, coverUrl: String?, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
+    onStatsClick: () -> Unit,
+    onSearchClick: () -> Unit,
+    onNotificationsClick: () -> Unit,
+    notificationsBadge: Int,
 ) {
     LeaderboardsScreen(
-        onProfileClick = onProfileClick,
-        onMyProfileClick = onMyProfileClick,
+        onBoardClick = onBoardClick,
         onGameBoardClick = onGameBoardClick,
-        onFindFriends = onFindFriends,
-        onLibraryClick = onLibraryClick,
+        onStatsClick = onStatsClick,
+        onSearchClick = onSearchClick,
+        onNotificationsClick = onNotificationsClick,
+        notificationsBadge = notificationsBadge,
     )
 }
 
@@ -50,15 +65,28 @@ fun NavGraphBuilder.leaderboardScreens(
     onProfileClick: (UserSummary) -> Unit,
     onGameClick: (gameId: String) -> Unit,
     onFindFriends: () -> Unit,
+    onLibraryClick: () -> Unit,
+    onSearchClick: () -> Unit,
+    onNotificationsClick: () -> Unit,
+    notificationsBadge: () -> Int,
 ) {
-    composable<GameLeaderboardRoute> {
+    composable<LeaderboardRoute> {
         ProvideNavTransition {
-            GameLeaderboardScreen(
+            BoardScreen(
                 onBack = onBack,
                 onProfileClick = onProfileClick,
                 onGameClick = onGameClick,
                 onFindFriends = onFindFriends,
+                onLibraryClick = onLibraryClick,
+                onSearchClick = onSearchClick,
+                onNotificationsClick = onNotificationsClick,
+                notificationsBadge = notificationsBadge(),
             )
+        }
+    }
+    composable<LeaderboardStatsRoute> {
+        ProvideNavTransition {
+            LeaderboardStatsScreen(onBack = onBack, onProfileClick = onProfileClick, onFindFriends = onFindFriends)
         }
     }
 }

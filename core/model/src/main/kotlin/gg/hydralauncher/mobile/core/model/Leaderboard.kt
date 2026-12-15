@@ -52,6 +52,7 @@ data class LeaderboardViewer(
     val toNext: LeaderboardRankTarget?,
     val toTop: LeaderboardRankTarget?,
     val rankChange: Int? = null,
+    val neighbors: List<LeaderboardEntry> = emptyList(),
 )
 
 data class Leaderboard(
@@ -72,9 +73,11 @@ data class MyGameRanking(
     val title: String,
     val coverUrl: String?,
     val heroUrl: String?,
+    val value: Double,
     val rank: Int,
     val total: Int?,
     val leader: LeaderboardUser?,
+    val neighbors: List<LeaderboardEntry>,
 )
 
 data class PlayActivity(

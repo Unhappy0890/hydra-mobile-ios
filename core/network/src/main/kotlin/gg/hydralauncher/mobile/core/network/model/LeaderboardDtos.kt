@@ -47,6 +47,7 @@ data class LeaderboardViewerDto(
     val toNext: LeaderboardRankTargetDto? = null,
     val toTop: LeaderboardRankTargetDto? = null,
     val previousRank: Int? = null,
+    val neighbors: List<LeaderboardEntryDto> = emptyList(),
 )
 
 @Serializable
@@ -67,9 +68,11 @@ data class LeaderboardMyGameDto(
     val title: String = "",
     val coverImageUrl: String? = null,
     val heroImageUrl: String? = null,
+    val value: Double = 0.0,
     val rank: Int,
     val total: Int? = null,
     val leader: LeaderboardUserDto? = null,
+    val neighbors: List<LeaderboardEntryDto> = emptyList(),
 )
 
 @Serializable

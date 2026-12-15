@@ -10,13 +10,12 @@ import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.model.LeaderboardBundle
 import gg.hydralauncher.mobile.core.model.LeaderboardEntry
 import gg.hydralauncher.mobile.core.model.LeaderboardFeatures
-import gg.hydralauncher.mobile.core.model.LeaderboardMetric
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardReportContext
 import gg.hydralauncher.mobile.core.model.LeaderboardReportResult
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.LeaderboardUser
-import gg.hydralauncher.mobile.feature.leaderboards.navigation.GameLeaderboardRoute
+import gg.hydralauncher.mobile.feature.leaderboards.navigation.LeaderboardRoute
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -32,32 +31,33 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class GameLeaderboardUiState(
-    val gameId: String,
-    val title: String,
+data class BoardGame(val id: String, val title: String, val coverUrl: String?)
+
+data class BoardUiState(
+    val metricId: String,
+    val game: BoardGame?,
     val features: LeaderboardFeatures,
-    val signedIn: Boolean = false,
+    val signedIn: Boolean,
+    val filters: BoardFilters,
     val me: LeaderboardUser? = null,
-    val filters: BoardFilters = BoardFilters(),
     val boards: Load<LeaderboardBundle> = Load.Loading,
-    val metricId: String? = null,
-    val visible: Int = BOARD_PAGE,
+    val extraRows: Int = 0,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class GameLeaderboardViewModel @Inject constructor(
+class BoardViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: LeaderboardsRepository,
     session: SessionRepository,
 ) : ViewModel() {
 
-    private val route = savedStateHandle.toRoute<GameLeaderboardRoute>()
+    private val route = savedStateHandle.toRoute<LeaderboardRoute>()
 
     private val state = MutableStateFlow(
-        GameLeaderboardUiState(
-            gameId = route.gameId,
-            title = route.title,
+        BoardUiState(
+            metricId = route.metricId,
+            game = route.gameId?.let { BoardGame(it, route.title, route.coverUrl) },
             features = repository.features.value,
             signedIn = session.signedIn.value,
             filters = BoardFilters(
@@ -66,7 +66,7 @@ class GameLeaderboardViewModel @Inject constructor(
             ),
         ),
     )
-    val uiState: StateFlow<GameLeaderboardUiState> = state.asStateFlow()
+    val uiState: StateFlow<BoardUiState> = state.asStateFlow()
 
     private val reportResults = Channel<LeaderboardReportResult>(Channel.BUFFERED)
     val reports: Flow<LeaderboardReportResult> = reportResults.receiveAsFlow()
@@ -99,31 +99,25 @@ class GameLeaderboardViewModel @Inject constructor(
                         state.update { it.copy(boards = Load.Unavailable) }
                         return@collectLatest
                     }
-                    state.update { it.copy(boards = Load.Loading, visible = BOARD_PAGE) }
+                    state.update { it.copy(boards = Load.Loading, extraRows = 0) }
                     val boards = load {
-                        repository.gameBoards(route.gameId, filters.period, filters.scope, LeaderboardsRepository.FULL_BOARD_SIZE)
+                        val gameId = route.gameId
+                        if (gameId == null) {
+                            repository.globalBoards(filters.period, filters.scope)
+                        } else {
+                            repository.gameBoards(gameId, filters.period, filters.scope, LeaderboardsRepository.FULL_BOARD_SIZE)
+                        }
                     }
-                    state.update { current ->
-                        val bundle = (boards as? Load.Ready)?.value
-                        val metric = current.metricId?.takeIf { id -> bundle?.metrics?.any { it.id == id } != false }
-                            ?: bundle?.metrics?.firstOrNull { it.id == LeaderboardMetric.PLAYTIME }?.id
-                            ?: bundle?.metrics?.firstOrNull()?.id
-                        current.copy(boards = boards, metricId = metric)
-                    }
+                    state.update { it.copy(boards = boards) }
                 }
         }
     }
 
-    fun selectMetric(metricId: String) = state.update { it.copy(metricId = metricId, visible = BOARD_PAGE) }
-
     fun setPeriod(period: LeaderboardPeriod) = state.update { it.copy(filters = it.filters.copy(period = period)) }
 
-    fun setScope(scope: LeaderboardScope) {
-        if (scope == LeaderboardScope.Friends && !state.value.signedIn) return
-        state.update { it.copy(filters = it.filters.copy(scope = scope)) }
-    }
+    fun setScope(scope: LeaderboardScope) = state.update { it.copy(filters = it.filters.copy(scope = scope)) }
 
-    fun showMore() = state.update { it.copy(visible = it.visible + BOARD_STEP) }
+    fun showMore() = state.update { it.copy(extraRows = it.extraRows + BOARD_STEP) }
 
     fun retry() = reloads.update { it + 1 }
 

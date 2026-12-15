@@ -9,17 +9,18 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,24 +39,21 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.BannerBackground
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
-import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.FriendStreak
-import gg.hydralauncher.mobile.core.model.LeaderboardBundle
-import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.PlayActivity
 import gg.hydralauncher.mobile.core.model.PlayDay
 import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.UserSummary
-import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.UserAvatar
-import gg.hydralauncher.mobile.core.ui.leaderboardValue
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -79,44 +77,37 @@ private val DayLabelWidth = 30.dp
 private val HeatLevels = listOf(Color(0x0FFFFFFF), Color(0x4722C7EE), Color(0x9E6A8CFF), Color(0xFFC98DFF))
 
 @Composable
-internal fun StatsTab(
-    state: LeaderboardsUiState,
-    onMetricClick: (String) -> Unit,
+internal fun LeaderboardStatsScreen(
+    onBack: () -> Unit,
     onProfileClick: (UserSummary) -> Unit,
     onFindFriends: () -> Unit,
-    onRetry: () -> Unit,
+    viewModel: LeaderboardStatsViewModel = hiltViewModel(),
 ) {
-    val listState = rememberLazyListState()
-    ScrollToTopOnTabReselect(listState)
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
-        item(key = "summary") {
-            when (val boards = state.boards) {
-                Load.Loading -> Box(Modifier.fillMaxWidth().height(240.dp).clip(CardShape).background(HydraColors.SurfaceLow))
-                Load.Failed, Load.Unavailable -> BoardFailure(boards, onRetry)
-                is Load.Ready -> SummaryCard(boards.value, state, onMetricClick)
-            }
-        }
-        item(key = "streaks") {
-            StatsCard {
-                Text(stringResource(R.string.leaderboards_streaks_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                when (val streaks = state.streaks) {
-                    Load.Loading -> repeat(3) { Box(Modifier.fillMaxWidth().height(72.dp).clip(CardShape).background(HydraColors.SurfaceLow)) }
-                    Load.Failed, Load.Unavailable -> BoardFailure(streaks, onRetry)
-                    is Load.Ready -> FriendStreaks(streaks.value.filter { it.user.id != state.me?.id }, onProfileClick, onFindFriends)
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().background(HydraColors.Background)) {
+        HydraTopAppBar(title = stringResource(R.string.leaderboards_stats_title), navigationIcon = { BackButton(onBack) })
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            item(key = "streaks") {
+                StatsCard {
+                    Text(stringResource(R.string.leaderboards_streaks_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    when (val streaks = state.streaks) {
+                        Load.Loading -> repeat(3) { Box(Modifier.fillMaxWidth().height(72.dp).clip(CardShape).background(HydraColors.SurfaceLow)) }
+                        Load.Failed, Load.Unavailable -> BoardFailure(streaks, viewModel::retry)
+                        is Load.Ready -> FriendStreaks(streaks.value.filter { it.user.id != state.me?.id }, onProfileClick, onFindFriends)
+                    }
                 }
             }
-        }
-        item(key = "activity") {
-            StatsCard {
-                when (val activity = state.activity) {
-                    Load.Loading -> Box(Modifier.fillMaxWidth().height(180.dp).clip(CardShape).background(HydraColors.SurfaceLow))
-                    Load.Failed, Load.Unavailable -> BoardFailure(activity, onRetry)
-                    is Load.Ready -> ActivityHeatmap(activity.value)
+            item(key = "activity") {
+                StatsCard {
+                    when (val activity = state.activity) {
+                        Load.Loading -> Box(Modifier.fillMaxWidth().height(180.dp).clip(CardShape).background(HydraColors.SurfaceLow))
+                        Load.Failed, Load.Unavailable -> BoardFailure(activity, viewModel::retry)
+                        is Load.Ready -> ActivityHeatmap(activity.value)
+                    }
                 }
             }
         }
@@ -135,82 +126,6 @@ private fun StatsCard(content: @Composable () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) { content() }
 }
-
-@Composable
-private fun SummaryCard(bundle: LeaderboardBundle, state: LeaderboardsUiState, onMetricClick: (String) -> Unit) {
-    val me = state.me
-    val banner = me?.bannerUrl
-        ?: bundle.boards.values.firstNotNullOfOrNull { board -> board.entries.firstOrNull { it.user.id == me?.id }?.user?.bannerUrl }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(CardShape)
-            .background(Color(0xFF121212))
-            .border(1.dp, HydraColors.Border, CardShape),
-    ) {
-        Box(Modifier.fillMaxWidth()) {
-            BannerBackground(banner, Brush.verticalGradient(listOf(Color(0x26121212), Color(0xD9121212), Color(0xFF121212))))
-            Row(
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (me != null) UserAvatar(user = me.toSummary(), size = 48.dp)
-                Column {
-                    Text(
-                        stringResource(if (state.filters.period == LeaderboardPeriod.Week) R.string.leaderboards_stats_this_week else R.string.leaderboards_stats_all_time),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    if (me != null) Text(me.displayName, style = MaterialTheme.typography.labelSmall, color = HydraColors.Body)
-                }
-            }
-        }
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
-                val style = MaterialTheme.typography.labelSmall
-                Text(stringResource(R.string.leaderboards_column_metric).uppercase(), style = style, fontWeight = FontWeight.Bold, color = HydraColors.Body, modifier = Modifier.weight(1f))
-                Text(stringResource(R.string.leaderboards_column_value).uppercase(), style = style, fontWeight = FontWeight.Bold, color = HydraColors.Body, textAlign = TextAlign.End, modifier = Modifier.width(80.dp))
-                Text(stringResource(R.string.leaderboards_column_rank).uppercase(), style = style, fontWeight = FontWeight.Bold, color = HydraColors.Body, textAlign = TextAlign.End, modifier = Modifier.width(72.dp))
-            }
-            bundle.metrics.forEach { metric ->
-                HydraDivider(color = HydraColors.Border)
-                val board = bundle.boards[metric.id]
-                val listed = board?.entries?.firstOrNull { it.user.id == me?.id }
-                val rank = listed?.rank ?: board?.viewer?.rank
-                val value = listed?.value ?: board?.viewer?.value
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .clickable(role = Role.Button) { onMetricClick(metric.id) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(metricIcon(metric.id), contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(16.dp))
-                        Text(metricTitle(metric), style = MaterialTheme.typography.bodySmall, color = HydraColors.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Text(
-                        if (rank != null && value != null) leaderboardValue(metric.kind, value) else UNRANKED,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = HydraColors.Body,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.width(80.dp),
-                    )
-                    Text(
-                        rank?.let { "#" + java.text.NumberFormat.getIntegerInstance().format(it) } ?: UNRANKED,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = HydraColors.Body,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.width(72.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-private const val UNRANKED = "–"
 
 @Composable
 private fun FriendStreaks(friends: List<FriendStreak>, onProfileClick: (UserSummary) -> Unit, onFindFriends: () -> Unit) {

@@ -7,6 +7,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,7 +40,6 @@ import gg.hydralauncher.mobile.core.designsystem.component.BannerBackground
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.LeaderboardEntry
-import gg.hydralauncher.mobile.core.model.LeaderboardUser
 import gg.hydralauncher.mobile.core.model.LeaderboardValueKind
 import java.text.NumberFormat
 import kotlin.math.roundToInt
@@ -72,15 +72,6 @@ private const val SECONDS_PER_MINUTE = 60.0
 private const val SECONDS_PER_HOUR = 3600.0
 private const val MINUTES_SHOWN_UP_TO = 120
 private const val FRACTIONAL_HOURS_BELOW = 10
-
-@Composable
-fun RankMedal.label(): String = stringResource(
-    when (this) {
-        RankMedal.Gold -> R.string.core_ui_medal_gold
-        RankMedal.Silver -> R.string.core_ui_medal_silver
-        RankMedal.Bronze -> R.string.core_ui_medal_bronze
-    },
-)
 
 @Composable
 fun leaderboardValue(kind: LeaderboardValueKind, value: Double): String = when (kind) {
@@ -217,15 +208,16 @@ private fun RankStrip(rank: Int, medal: RankMedal?) {
 }
 
 @Composable
-fun YouChip(modifier: Modifier = Modifier) {
+fun YouChip(modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 1.dp)) {
     Text(
         stringResource(R.string.core_ui_you),
         modifier = modifier
             .clip(CircleShape)
             .background(Color.White)
-            .padding(horizontal = 8.dp, vertical = 1.dp),
+            .padding(contentPadding),
         color = Color.Black,
         fontSize = 11.sp,
+        lineHeight = 16.sp,
         fontWeight = FontWeight.Bold,
     )
 }
@@ -238,19 +230,5 @@ fun RankGapMarker(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(3) { Box(Modifier.size(3.dp).clip(CircleShape).background(Color(0x4DF0F1F7))) }
-    }
-}
-
-@Composable
-fun LeaderboardLeader(user: LeaderboardUser?, emptyText: String, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (user != null) UserAvatar(user = user.toSummary(), size = 20.dp)
-        Text(
-            user?.displayName ?: emptyText,
-            style = MaterialTheme.typography.labelSmall,
-            color = HydraColors.Body,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }

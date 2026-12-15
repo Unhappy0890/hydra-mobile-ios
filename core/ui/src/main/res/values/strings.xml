@@ -96,9 +96,6 @@
     <string name="core_ui_tested_silver">Silver</string>
     <string name="core_ui_tested_bronze">Bronze</string>
     <string name="core_ui_tested_untested">Untested</string>
-    <string name="core_ui_medal_gold">Gold</string>
-    <string name="core_ui_medal_silver">Silver</string>
-    <string name="core_ui_medal_bronze">Bronze</string>
     <string name="core_ui_value_minutes">%1$s min</string>
     <string name="core_ui_value_hours">%1$s h</string>
     <string name="core_ui_rank_change">Change since last week: %1$s</string>
