@@ -1,8 +1,10 @@
 package gg.hydralauncher.mobile.core.network.di
 
+import android.content.Context
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import gg.hydralauncher.mobile.core.network.BuildConfig
 import gg.hydralauncher.mobile.core.network.HydraApi
@@ -21,6 +23,7 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
 import javax.inject.Singleton
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 
@@ -33,16 +36,14 @@ internal annotation class AuthenticatedClient
 @InstallIn(SingletonComponent::class)
 internal object NetworkModule {
 
-    private const val USER_AGENT = "Hydra Mobile/0.1.0 (Android)"
+    private const val UNKNOWN_APP_VERSION = "0.0.0"
 
     @Provides
     @Singleton
-    fun okHttpClient(): OkHttpClient = OkHttpClient.Builder()
+    fun okHttpClient(@ApplicationContext context: Context): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
-        .addInterceptor { chain ->
-            chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build())
-        }
+        .addInterceptor(userAgentInterceptor(context))
         .apply {
             if (BuildConfig.DEBUG) {
                 addInterceptor(
@@ -54,6 +55,14 @@ internal object NetworkModule {
             }
         }
         .build()
+
+    private fun userAgentInterceptor(context: Context): Interceptor {
+        val packageInfo = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+        val userAgent = "Hydra Mobile/${packageInfo?.versionName ?: UNKNOWN_APP_VERSION} (Android)"
+        return Interceptor { chain ->
+            chain.proceed(chain.request().newBuilder().header("User-Agent", userAgent).build())
+        }
+    }
 
     /** Shares the base client's pool; the auth interceptor goes first so the logger sees the signed request. */
     @Provides
