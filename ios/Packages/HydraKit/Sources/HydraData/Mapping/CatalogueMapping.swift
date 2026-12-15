@@ -43,14 +43,15 @@ extension CatalogueSearchResultDTO {
 
 /// Merges Hydra assets (artwork) with the store's text and media: Steam's app details for Steam
 /// games, Hydra's Epic store page (`epic`) for Epic games, LaunchBox shop details (`classic`) for
-/// classics.
+/// classics. `locale` is an addition for tests: Android's test swaps the default locale instead.
 func detailedGame(
     shop: String,
     objectId: String,
     assets: ShopAssetsDTO?,
     steam: SteamAppDetailsDTO?,
     classic: ShopDetailsDTO? = nil,
-    epic: EpicShopDetailsDTO? = nil
+    epic: EpicShopDetailsDTO? = nil,
+    locale: Locale = .current
 ) -> Game {
     let rawReleaseDate = steam?.releaseDate?.date.nonBlank
         ?? classic?.releaseDate.nonBlank
@@ -85,7 +86,7 @@ func detailedGame(
         developer: steam?.developers?.first ?? classic?.developers?.first ?? epic?.developer.nonBlank,
         publisher: steam?.publishers?.first ?? classic?.publishers?.first ?? epic?.publisher.nonBlank,
         // Steam sends display text ("Oct 18, 2005"); LaunchBox and Epic an ISO date, formatted here.
-        releaseDate: rawReleaseDate.map { displayDate($0) },
+        releaseDate: rawReleaseDate.map { displayDate($0, locale: locale) },
         releaseYear: epic?.releaseYear ?? rawReleaseDate.flatMap(firstFourDigitNumber),
         description: description.map(plainText),
         pegi: steam?.pegiRating(),
