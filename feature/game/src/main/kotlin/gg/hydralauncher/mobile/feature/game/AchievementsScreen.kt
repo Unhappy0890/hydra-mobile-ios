@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -304,7 +305,7 @@ private fun AchievementSearch(
         if (openedEmpty) focusRequester.requestFocus()
     }
     BackHandler(onBack = onClose)
-    Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().consumeWindowInsets(WindowInsets.navigationBars).imePadding()) {
         Row(
             modifier = Modifier.height(GameTopBarHeight).padding(start = 8.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
