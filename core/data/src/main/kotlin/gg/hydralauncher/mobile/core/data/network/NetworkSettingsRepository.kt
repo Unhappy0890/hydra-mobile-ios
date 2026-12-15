@@ -30,7 +30,7 @@ internal class NetworkSettingsRepository @Inject constructor(
     }
 
     @Suppress("DEPRECATION")
-    private val appBuild: Int get() = packageInfo?.versionCode ?: 0
+    private val appBuild: Int get() = packageInfo?.versionCode ?: UNKNOWN_APP_BUILD
 
     override val settings: Flow<UserSettings> = combine(account.me, featureFlags.enabled) { me, enabled ->
         val screenshots = FeatureFlags.SCREENSHOTS in enabled
@@ -115,5 +115,6 @@ internal class NetworkSettingsRepository @Inject constructor(
 
     private companion object {
         const val BLOCKS_PAGE_SIZE = 100
+        const val UNKNOWN_APP_BUILD = 0
     }
 }
