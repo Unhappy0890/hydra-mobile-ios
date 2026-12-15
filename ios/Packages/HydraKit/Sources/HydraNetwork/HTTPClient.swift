@@ -80,7 +80,17 @@ public final class HTTPClient: Sendable {
     private let tokens: (any AuthTokenProvider)?
 
     /// `tokens` is nil for the client the session manager itself uses, so refreshing can't recurse.
-    public init(environment: HydraEnvironment, session: URLSession = .shared, tokens: (any AuthTokenProvider)? = nil) {
+    /// Android's OkHttp setup: 20 s read timeout (URLSession has no separate connect timeout; the
+    /// request timeout covers both) and the app's User-Agent on every call.
+    public static let defaultSession: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = 20
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0"
+        configuration.httpAdditionalHeaders = ["User-Agent": "Hydra Mobile/\(version) (iOS)"]
+        return URLSession(configuration: configuration)
+    }()
+
+    public init(environment: HydraEnvironment, session: URLSession = HTTPClient.defaultSession, tokens: (any AuthTokenProvider)? = nil) {
         self.environment = environment
         self.session = session
         self.tokens = tokens

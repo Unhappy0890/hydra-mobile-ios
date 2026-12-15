@@ -50,7 +50,7 @@ func displayDate(_ value: String, locale: Locale = .current) -> String {
 /// The device's base language ("pt" on pt-BR). The BCP 47 tag, not the legacy language code, so
 /// Indonesian and Hebrew read `id` and `he`.
 func deviceLanguage() -> String {
-    Locale.current.identifier(.bcp47).substringBefore("-").lowercased()
+    DeviceLocale.current.identifier(.bcp47).substringBefore("-").lowercased()
 }
 
 /// The machine translation of a review or reply into `language`, as desktop picks it: only when
@@ -159,7 +159,7 @@ func plainText(_ html: String) -> String {
 }
 
 /// Steam store language names ("brazilian", "schinese"...) for the device locale.
-func steamLanguage(locale: Locale = .current) -> String {
+func steamLanguage(locale: Locale = DeviceLocale.current) -> String {
     let region = locale.region?.identifier
     switch locale.language.languageCode?.identifier {
     case "pt": return region == "BR" ? "brazilian" : "portuguese"

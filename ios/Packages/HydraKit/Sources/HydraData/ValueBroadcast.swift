@@ -27,6 +27,25 @@ public final class ValueBroadcast<Value: Sendable>: Sendable {
         }
     }
 
+    /// StateFlow semantics: assigning an equal value emits nothing.
+    public func send(_ value: Value) where Value: Equatable {
+        state.withLock { state in
+            guard state.value != value else { return }
+            state.value = value
+            for subscriber in state.subscribers.values { subscriber.yield(value) }
+        }
+    }
+
+    public func update(_ transform: (inout Value) -> Void) where Value: Equatable {
+        state.withLock { state in
+            let old = state.value
+            transform(&state.value)
+            guard state.value != old else { return }
+            let value = state.value
+            for subscriber in state.subscribers.values { subscriber.yield(value) }
+        }
+    }
+
     public func update(_ transform: (inout Value) -> Void) {
         state.withLock { state in
             transform(&state.value)

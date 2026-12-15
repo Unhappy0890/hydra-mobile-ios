@@ -19,4 +19,14 @@ import Testing
         var iterator = broadcast.stream().makeAsyncIterator()
         #expect(await iterator.next() == "b")
     }
+
+    @Test func equalValuesAreConflated() async {
+        let broadcast = ValueBroadcast(1)
+        var iterator = broadcast.stream().makeAsyncIterator()
+        #expect(await iterator.next() == 1)
+        broadcast.send(1)
+        broadcast.update { $0 = 1 }
+        broadcast.send(2)
+        #expect(await iterator.next() == 2)
+    }
 }

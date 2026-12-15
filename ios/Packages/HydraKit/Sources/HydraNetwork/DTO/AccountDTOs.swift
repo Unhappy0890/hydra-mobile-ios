@@ -4,7 +4,7 @@ import Foundation
 // launcher syncs with. Ids are Hydra's 8-character encoded ids; a user's id is also their
 // friend code.
 
-public struct MeDTO: Decodable, Sendable {
+public struct MeDTO: Codable, Sendable {
     public let id: String
     public let username: String?
     public let email: String?
@@ -53,7 +53,7 @@ public struct MeDTO: Decodable, Sendable {
     }
 }
 
-public struct SubscriptionDTO: Decodable, Sendable {
+public struct SubscriptionDTO: Codable, Sendable {
     public let status: String?
     /// ISO instant; the plan is active while it's in the future.
     public let expiresAt: String?
@@ -66,7 +66,7 @@ public struct SubscriptionDTO: Decodable, Sendable {
     }
 }
 
-public struct PlanDTO: Decodable, Sendable {
+public struct PlanDTO: Codable, Sendable {
     public let type: String?
 
     public init(type: String? = nil) {
