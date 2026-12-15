@@ -449,7 +449,7 @@ private fun RankingRow(
 private fun RaceLine(standing: Standing, metric: LeaderboardMetric, me: LeaderboardUser?, closest: Boolean) {
     val race = standing.race
     if (race == null) {
-        RaceText(stringResource(R.string.leaderboards_race_alone))
+        if (standing.total == null || standing.total <= 1) RaceText(stringResource(R.string.leaderboards_race_alone))
         return
     }
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
