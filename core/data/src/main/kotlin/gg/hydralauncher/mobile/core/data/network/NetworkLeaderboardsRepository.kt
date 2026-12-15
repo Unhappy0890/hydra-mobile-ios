@@ -25,6 +25,7 @@ import gg.hydralauncher.mobile.core.model.PlayDay
 import gg.hydralauncher.mobile.core.network.HydraApi
 import gg.hydralauncher.mobile.core.network.model.LeaderboardBoardDto
 import gg.hydralauncher.mobile.core.network.model.LeaderboardBundleDto
+import gg.hydralauncher.mobile.core.network.model.LeaderboardEntryDto
 import gg.hydralauncher.mobile.core.network.model.LeaderboardMetricDto
 import gg.hydralauncher.mobile.core.network.model.LeaderboardRankTargetDto
 import gg.hydralauncher.mobile.core.network.model.LeaderboardReportContextDto
@@ -61,7 +62,7 @@ internal class NetworkLeaderboardsRepository @Inject constructor(
     }
 
     override suspend fun globalBoards(period: LeaderboardPeriod, scope: LeaderboardScope): LeaderboardBundle = boardsCall {
-        api.leaderboards(period.apiValue, allowed(scope).apiValue, LeaderboardsRepository.FULL_BOARD_SIZE).toModel()
+        api.leaderboards(period.apiValue, allowed(scope).apiValue, LeaderboardsRepository.FULL_BOARD_SIZE, LeaderboardsRepository.NEIGHBORS).toModel()
     }
 
     override suspend fun gameBoards(gameId: String, period: LeaderboardPeriod, scope: LeaderboardScope, take: Int): LeaderboardBundle {
@@ -73,6 +74,7 @@ internal class NetworkLeaderboardsRepository @Inject constructor(
                 range = period.apiValue,
                 scope = allowed(scope).apiValue,
                 take = take,
+                neighbors = LeaderboardsRepository.NEIGHBORS,
             ).toModel()
         }
     }
@@ -86,9 +88,11 @@ internal class NetworkLeaderboardsRepository @Inject constructor(
                     title = game.title,
                     coverUrl = game.coverImageUrl,
                     heroUrl = game.heroImageUrl,
+                    value = game.value,
                     rank = game.rank,
                     total = game.total?.takeIf { it >= game.rank },
                     leader = game.leader?.toModel(),
+                    neighbors = game.neighbors.toEntries(),
                 )
             }
             .distinctBy { it.gameId }
@@ -185,19 +189,28 @@ private fun LeaderboardMetricDto.toModel() = LeaderboardMetric(
 )
 
 private fun LeaderboardBoardDto.toModel() = Leaderboard(
-    entries = entries
-        .filter { it.rank > 0 && it.value >= 0 && it.user.id.isNotBlank() }
-        .distinctBy { it.user.id }
-        .sortedBy { it.rank }
-        .map { LeaderboardEntry(it.rank, it.value, it.user.toModel(), rankChange(it.previousRank, it.rank)) },
+    entries = entries.toEntries(),
     viewer = viewer?.let {
         val rank = it.rank?.takeIf { rank -> rank > 0 }
-        LeaderboardViewer(rank, it.value, it.toNext?.toModel(), it.toTop?.toModel(), rank?.let { current -> rankChange(it.previousRank, current) })
+        LeaderboardViewer(
+            rank = rank,
+            value = it.value,
+            toNext = it.toNext?.toModel(),
+            toTop = it.toTop?.toModel(),
+            rankChange = rank?.let { current -> rankChange(it.previousRank, current) },
+            neighbors = it.neighbors.toEntries(),
+        )
     },
     total = total,
     weekStart = weekStart?.toInstant(),
     weekEnd = weekEnd?.toInstant(),
 )
+
+private fun List<LeaderboardEntryDto>.toEntries(): List<LeaderboardEntry> =
+    filter { it.rank > 0 && it.value >= 0 && it.user.id.isNotBlank() }
+        .distinctBy { it.user.id }
+        .sortedBy { it.rank }
+        .map { LeaderboardEntry(it.rank, it.value, it.user.toModel(), rankChange(it.previousRank, it.rank)) }
 
 private fun LeaderboardRankTargetDto.toModel() = LeaderboardRankTarget(rank, value)
 

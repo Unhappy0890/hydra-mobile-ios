@@ -2,18 +2,26 @@ package gg.hydralauncher.mobile.feature.leaderboards
 
 import gg.hydralauncher.mobile.core.model.Leaderboard
 import gg.hydralauncher.mobile.core.model.LeaderboardEntry
+import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.LeaderboardUser
+import gg.hydralauncher.mobile.core.model.LeaderboardValueKind
+import gg.hydralauncher.mobile.core.model.MyGameRanking
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.roundToLong
 
-internal const val BOARD_PAGE = 13
 internal const val BOARD_STEP = 10
 internal const val PODIUM_SIZE = 3
-private const val PODIUM_GOAL_FROM = 5
-private const val LEAD_GOAL_FROM = 3
+private const val TOP_ROWS_ON_PODIUM = 5
+private const val TIMELINE_REACH = 3
+private const val EDGE_FACES = 3
+private const val HIGHEST_SHOWN_PERCENT = 50
+private const val SECONDS_PER_MINUTE = 60
 
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
@@ -22,77 +30,95 @@ sealed interface Load<out T> {
     data class Ready<T>(val value: T) : Load<T>
 }
 
-internal data class BoardRows(
-    val podium: List<LeaderboardEntry>,
-    val rows: List<LeaderboardEntry>,
-    val viewerRow: LeaderboardEntry?,
-    val gapBeforeViewer: Boolean,
-    val hasMore: Boolean,
-)
-
-internal fun Leaderboard.rows(visible: Int, viewer: LeaderboardUser?): BoardRows {
-    val shown = entries.take(visible)
-    val viewerShown = viewer != null && shown.any { it.user.id == viewer.id }
-    val viewerRow = viewer?.takeUnless { viewerShown }?.let { me ->
-        entries.firstOrNull { it.user.id == me.id }
-            ?: this.viewer?.let { standing -> standing.rank?.let { rank -> LeaderboardEntry(rank, standing.value, me, standing.rankChange) } }
-    }
-    return BoardRows(
-        podium = shown.take(PODIUM_SIZE),
-        rows = shown.drop(PODIUM_SIZE),
-        viewerRow = viewerRow,
-        gapBeforeViewer = viewerRow != null && viewerRow.rank > (shown.lastOrNull()?.rank ?: 0) + 1,
-        hasMore = entries.size > visible,
-    )
+internal fun LeaderboardValueKind.amount(value: Double): Long = when {
+    this != LeaderboardValueKind.Duration -> value.roundToLong()
+    value > 0 -> (value / SECONDS_PER_MINUTE).roundToLong().coerceAtLeast(1)
+    else -> 0
 }
 
-internal val Leaderboard.hasRankChanges: Boolean
-    get() = viewer?.rankChange != null || entries.any { it.rankChange != null }
+internal fun Leaderboard.players(me: LeaderboardUser?): List<LeaderboardEntry> {
+    val standing = viewer
+    val rank = standing?.rank
+    val mine = if (me != null && rank != null) LeaderboardEntry(rank, standing.value, me, standing.rankChange) else null
+    return (entries + listOfNotNull(mine) + standing?.neighbors.orEmpty())
+        .distinctBy { it.user.id }
+        .sortedBy { it.rank }
+}
+
+internal fun Leaderboard.playerCount(scope: LeaderboardScope): Int = if (scope == LeaderboardScope.Global) total else entries.size
 
 internal fun Leaderboard.othersThan(viewerId: String?): List<LeaderboardEntry> = entries.filter { it.user.id != viewerId }
 
-sealed interface BoardInsight {
-    data object Unranked : BoardInsight
-    data object Alone : BoardInsight
-    data class Ranked(val rank: Int) : BoardInsight
-    data class Leading(val gap: Double, val over: LeaderboardUser) : BoardInsight
-    data class Reach(val gap: Double, val rank: Int, val top: Boolean) : BoardInsight
-    data class Behind(val gap: Double, val target: LeaderboardUser, val targetRank: Int, val next: NextGoal?) : BoardInsight
-}
-
-data class NextGoal(val podium: Boolean, val gap: Double)
-
-internal fun Leaderboard.insight(viewerId: String?): BoardInsight? {
-    viewerId ?: return null
-    val listed = entries.firstOrNull { it.user.id == viewerId }
-    val rank = listed?.rank ?: viewer?.rank ?: return BoardInsight.Unranked
-    val value = listed?.value ?: viewer?.value ?: return BoardInsight.Unranked
-    if (rank == 1) {
-        val runnerUp = entries.firstOrNull { it.user.id != viewerId } ?: return BoardInsight.Alone
-        val lead = value - runnerUp.value
-        return if (lead > 0) BoardInsight.Leading(lead, runnerUp.user) else BoardInsight.Ranked(rank)
+internal fun List<LeaderboardEntry>.shownRows(myRank: Int?, extra: Int): List<LeaderboardEntry> {
+    val top = extra + when {
+        myRank == null -> BOARD_STEP
+        myRank <= PODIUM_SIZE -> TOP_ROWS_ON_PODIUM
+        else -> PODIUM_SIZE
     }
-    val above = entries.firstOrNull { it.rank == rank - 1 }
-    if (above == null) {
-        val top = viewer?.toTop
-        val target = top ?: viewer?.toNext ?: return BoardInsight.Ranked(rank)
-        val gap = target.value - value
-        return if (gap > 0) BoardInsight.Reach(gap, target.rank, top = top != null) else BoardInsight.Ranked(rank)
-    }
-    val gap = above.value - value
-    if (gap <= 0) return BoardInsight.Ranked(rank)
-    val next = when {
-        rank >= PODIUM_GOAL_FROM -> entries.firstOrNull { it.rank == PODIUM_SIZE }?.let { NextGoal(podium = true, gap = it.value - value) }
-        rank >= LEAD_GOAL_FROM -> entries.firstOrNull { it.rank == 1 }?.let { NextGoal(podium = false, gap = it.value - value) }
-        else -> null
-    }?.takeIf { it.gap > 0 }
-    return BoardInsight.Behind(gap, above.user, above.rank, next)
+    return filterIndexed { index, entry -> index < top || (myRank != null && abs(entry.rank - myRank) <= 1) }
 }
 
-internal fun Leaderboard.viewerPosition(viewerId: String?): LeaderboardEntry? {
-    viewerId ?: return null
-    return entries.firstOrNull { it.user.id == viewerId }
+internal data class Timeline(
+    val ahead: List<LeaderboardEntry>,
+    val mine: LeaderboardEntry,
+    val behind: List<LeaderboardEntry>,
+    val aheadCount: Int,
+    val behindCount: Int,
+    val aheadFaces: List<LeaderboardUser>,
+    val behindFaces: List<LeaderboardUser>,
+)
+
+internal fun timeline(players: List<LeaderboardEntry>, mine: LeaderboardEntry, total: Int): Timeline {
+    val others = players.filter { it.user.id != mine.user.id }
+    val ahead = others.filter { it.rank in mine.rank - TIMELINE_REACH..mine.rank }
+    val behind = others.filter { it.rank in mine.rank + 1..mine.rank + TIMELINE_REACH }
+    val first = ahead.firstOrNull() ?: mine
+    val last = behind.lastOrNull() ?: mine
+    return Timeline(
+        ahead = ahead,
+        mine = mine,
+        behind = behind,
+        aheadCount = first.rank - 1,
+        behindCount = (total - last.rank).coerceAtLeast(0),
+        aheadFaces = others.filter { it.rank < first.rank }.takeLast(EDGE_FACES).map { it.user },
+        behindFaces = others.filter { it.rank > last.rank }.take(EDGE_FACES).map { it.user },
+    )
 }
+
+internal data class Race(val rival: LeaderboardUser, val gap: Long, val leading: Boolean)
+
+internal data class Standing(val rank: Int, val total: Int?, val amount: Long, val race: Race?) {
+    val tied: Boolean get() = race?.gap == 0L
+}
+
+internal fun Leaderboard.standing(me: LeaderboardUser?, kind: LeaderboardValueKind, scope: LeaderboardScope): Standing? {
+    val players = players(me)
+    val mine = players.firstOrNull { it.user.id == me?.id }
+    val rank = mine?.rank ?: viewer?.rank ?: return null
+    return standing(rank, playerCount(scope), mine?.value ?: viewer?.value ?: 0.0, players, kind)
+}
+
+internal fun MyGameRanking.standing(): Standing = standing(rank, total, value, neighbors, LeaderboardValueKind.Duration)
+
+private fun standing(rank: Int, total: Int?, value: Double, players: List<LeaderboardEntry>, kind: LeaderboardValueKind): Standing {
+    val amount = kind.amount(value)
+    val rival = players.firstOrNull { it.rank == rank - 1 } ?: players.firstOrNull { it.rank == rank + 1 }
+    val race = rival?.let { Race(it.user, abs(kind.amount(it.value) - amount), leading = it.rank > rank) }
+    return Standing(rank, total, amount, race)
+}
+
+internal fun Standing.topPercent(scope: LeaderboardScope): Int? {
+    if (scope != LeaderboardScope.Global || !tied || rank <= PODIUM_SIZE || total == null || total < rank) return null
+    return ceil(rank * 100.0 / total).toInt().takeIf { it <= HIGHEST_SHOWN_PERCENT }
+}
+
+internal fun <K> Map<K, Standing?>.closest(scope: LeaderboardScope, distance: (Standing, Race) -> Double): K? = entries
+    .mapNotNull { (key, standing) ->
+        val race = standing?.race?.takeUnless { standing.tied && scope == LeaderboardScope.Global } ?: return@mapNotNull null
+        key to distance(standing, race)
+    }
+    .minByOrNull { it.second }
+    ?.first
 
 data class WeekRange(val start: Instant, val end: Instant)
 

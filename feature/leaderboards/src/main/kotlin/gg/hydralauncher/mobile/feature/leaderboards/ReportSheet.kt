@@ -42,7 +42,6 @@ import gg.hydralauncher.mobile.core.model.LeaderboardReportResult
 import kotlinx.coroutines.flow.Flow
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.UserAvatar
-import gg.hydralauncher.mobile.core.ui.leaderboardValue
 
 private const val REPORT_DETAILS_MAX = 255
 private val FieldShape = RoundedCornerShape(8.dp)
@@ -57,7 +56,7 @@ internal fun ReportCheaterSheet(
     onReport: (description: String) -> Unit,
 ) {
     var details by rememberSaveable { mutableStateOf("") }
-    val value = leaderboardValue(metric.kind, entry.value)
+    val value = metricValue(metric, entry.value)
     HydraBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier

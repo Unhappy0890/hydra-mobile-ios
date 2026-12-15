@@ -1,12 +1,12 @@
 package gg.hydralauncher.mobile.core.ui
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,8 +28,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,7 +37,6 @@ import gg.hydralauncher.mobile.core.designsystem.component.BannerBackground
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.LeaderboardEntry
-import gg.hydralauncher.mobile.core.model.LeaderboardUser
 import gg.hydralauncher.mobile.core.model.LeaderboardValueKind
 import java.text.NumberFormat
 import kotlin.math.roundToInt
@@ -74,15 +71,6 @@ private const val MINUTES_SHOWN_UP_TO = 120
 private const val FRACTIONAL_HOURS_BELOW = 10
 
 @Composable
-fun RankMedal.label(): String = stringResource(
-    when (this) {
-        RankMedal.Gold -> R.string.core_ui_medal_gold
-        RankMedal.Silver -> R.string.core_ui_medal_silver
-        RankMedal.Bronze -> R.string.core_ui_medal_bronze
-    },
-)
-
-@Composable
 fun leaderboardValue(kind: LeaderboardValueKind, value: Double): String = when (kind) {
     LeaderboardValueKind.Duration -> durationValue(value)
     LeaderboardValueKind.Days -> value.roundToInt().let { pluralStringResource(R.plurals.core_ui_leaderboard_days, it, it) }
@@ -101,7 +89,6 @@ private fun durationValue(seconds: Double): String {
     return stringResource(R.string.core_ui_value_hours, format.format(hours))
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LeaderboardRow(
     entry: LeaderboardEntry,
@@ -112,8 +99,6 @@ fun LeaderboardRow(
     medal: Boolean = false,
     tinted: Boolean = false,
     subtitle: String? = null,
-    onLongClick: (() -> Unit)? = null,
-    showRankChange: Boolean = false,
 ) {
     val surface = when {
         isViewer -> ViewerSurface
@@ -127,7 +112,7 @@ fun LeaderboardRow(
             .clip(RowShape)
             .background(surface)
             .border(1.dp, if (tinted) HydraColors.Divider else Color(0x0AFFFFFF), RowShape)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .clickable(onClick = onClick),
     ) {
         BannerBackground(entry.user.bannerUrl, Brush.horizontalGradient(listOf(Color(0xF00D0D0D), Color(0xB80D0D0D), Color(0x660D0D0D))))
         Row(
@@ -156,11 +141,6 @@ fun LeaderboardRow(
                     }
                 }
             }
-            if (showRankChange) {
-                Box(Modifier.width(RankChangeColumnWidth), contentAlignment = Alignment.Center) {
-                    entry.rankChange?.let { RankChange(it) }
-                }
-            }
             Text(
                 value,
                 style = MaterialTheme.typography.bodyMedium,
@@ -172,30 +152,6 @@ fun LeaderboardRow(
         }
     }
 }
-
-val RankChangeColumnWidth = 40.dp
-
-@Composable
-fun RankChange(change: Int, modifier: Modifier = Modifier) {
-    val (text, color) = when {
-        change > 0 -> "\u25B2$change" to RankUp
-        change < 0 -> "\u25BC${-change}" to RankDown
-        else -> "\u2013" to HydraColors.Body
-    }
-    val description = stringResource(R.string.core_ui_rank_change, if (change > 0) "+$change" else change.toString())
-    Text(
-        text,
-        color = color,
-        fontSize = 11.sp,
-        lineHeight = 13.sp,
-        fontWeight = FontWeight.Bold,
-        maxLines = 1,
-        modifier = modifier.semantics { contentDescription = description },
-    )
-}
-
-private val RankUp = Color(0xFF4ADE80)
-private val RankDown = Color(0xFFFF6B81)
 
 @Composable
 private fun RankStrip(rank: Int, medal: RankMedal?) {
@@ -217,15 +173,16 @@ private fun RankStrip(rank: Int, medal: RankMedal?) {
 }
 
 @Composable
-fun YouChip(modifier: Modifier = Modifier) {
+fun YouChip(modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 1.dp)) {
     Text(
         stringResource(R.string.core_ui_you),
         modifier = modifier
             .clip(CircleShape)
             .background(Color.White)
-            .padding(horizontal = 8.dp, vertical = 1.dp),
+            .padding(contentPadding),
         color = Color.Black,
         fontSize = 11.sp,
+        lineHeight = 16.sp,
         fontWeight = FontWeight.Bold,
     )
 }
@@ -238,19 +195,5 @@ fun RankGapMarker(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(3) { Box(Modifier.size(3.dp).clip(CircleShape).background(Color(0x4DF0F1F7))) }
-    }
-}
-
-@Composable
-fun LeaderboardLeader(user: LeaderboardUser?, emptyText: String, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (user != null) UserAvatar(user = user.toSummary(), size = 20.dp)
-        Text(
-            user?.displayName ?: emptyText,
-            style = MaterialTheme.typography.labelSmall,
-            color = HydraColors.Body,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }

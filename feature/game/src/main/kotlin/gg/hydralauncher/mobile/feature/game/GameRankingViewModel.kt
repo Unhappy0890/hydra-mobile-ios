@@ -54,7 +54,8 @@ class GameRankingViewModel @Inject constructor(
 
     private val filters = MutableStateFlow(LeaderboardPeriod.Week to LeaderboardScope.Global)
     private var boards: Map<String, Leaderboard> = emptyMap()
-    private var metricId: String = LeaderboardMetric.PLAYTIME
+    var metricId: String = LeaderboardMetric.PLAYTIME
+        private set
     private val reloads = MutableStateFlow(0)
 
     init {

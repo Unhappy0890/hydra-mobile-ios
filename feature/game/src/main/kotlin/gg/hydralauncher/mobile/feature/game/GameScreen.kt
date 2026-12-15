@@ -191,7 +191,7 @@ internal fun GameScreen(
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
     onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onScreenshotsClick: (gameId: String, title: String, mine: Boolean) -> Unit,
-    onRankingClick: (gameId: String, title: String, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
+    onRankingClick: (gameId: String, title: String, coverUrl: String?, period: LeaderboardPeriod, scope: LeaderboardScope, metricId: String) -> Unit,
     onCloudSavesClick: (gameId: String, title: String) -> Unit,
     onRecompilationClick: (objectId: String, slug: String) -> Unit,
     onNextSuggestion: (gameId: String) -> Unit = {},
@@ -268,7 +268,7 @@ internal fun GameScreen(
                 null
             },
             rankingSection = if (ranking.visible) {
-                { title ->
+                { game ->
                     GameRankingSection(
                         state = ranking,
                         onPeriod = rankingViewModel::setPeriod,
@@ -276,7 +276,7 @@ internal fun GameScreen(
                         onRetry = rankingViewModel::retry,
                         onMetric = rankingViewModel::selectMetric,
                         onProfileClick = { onProfileClick(it.toSummary()) },
-                        onViewFull = { onRankingClick(rankingViewModel.gameId, title, ranking.period, ranking.scope) },
+                        onViewFull = { onRankingClick(rankingViewModel.gameId, game.title, game.coverUrl, ranking.period, ranking.scope, rankingViewModel.metricId) },
                     )
                 }
             } else {
@@ -350,7 +350,7 @@ internal fun GameContent(
     unmetered: Boolean,
     onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onScreenshotsClick: (title: String, mine: Boolean) -> Unit,
-    rankingSection: (@Composable (title: String) -> Unit)?,
+    rankingSection: (@Composable (game: Game) -> Unit)?,
     cloudSection: (@Composable (title: String) -> Unit)?,
     recompilationsSection: (@Composable () -> Unit)?,
     onBack: () -> Unit,
@@ -496,7 +496,7 @@ private fun GameDetailsList(
     unmetered: Boolean,
     onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onScreenshotsClick: (title: String, mine: Boolean) -> Unit,
-    rankingSection: (@Composable (title: String) -> Unit)?,
+    rankingSection: (@Composable (game: Game) -> Unit)?,
     cloudSection: (@Composable (title: String) -> Unit)?,
     recompilationsSection: (@Composable () -> Unit)?,
     listState: androidx.compose.foundation.lazy.LazyListState,
@@ -585,7 +585,7 @@ private fun GameDetailsList(
             item(key = "languages") { LanguagesSection(details.languages) }
         }
         rankingSection?.let { section ->
-            item(key = "ranking") { section(details.game.title) }
+            item(key = "ranking") { section(details.game) }
         }
         cloudSection?.let { section ->
             item(key = "cloud") { section(details.game.title) }

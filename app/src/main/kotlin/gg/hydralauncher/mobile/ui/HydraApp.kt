@@ -84,6 +84,8 @@ import gg.hydralauncher.mobile.feature.home.navigation.HomeTab
 import gg.hydralauncher.mobile.feature.leaderboards.navigation.LeaderboardsTab
 import gg.hydralauncher.mobile.feature.leaderboards.navigation.leaderboardScreens
 import gg.hydralauncher.mobile.feature.leaderboards.navigation.navigateToGameLeaderboard
+import gg.hydralauncher.mobile.feature.leaderboards.navigation.navigateToLeaderboard
+import gg.hydralauncher.mobile.feature.leaderboards.navigation.navigateToLeaderboardStats
 import gg.hydralauncher.mobile.feature.library.navigation.LibraryTab
 import gg.hydralauncher.mobile.feature.library.navigation.hiddenGamesScreen
 import gg.hydralauncher.mobile.feature.library.navigation.navigateToHiddenGames
@@ -264,13 +266,12 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                             onOfficialChatClick = navController::navigateToOfficialChat,
                                         )
                                         TopLevelDestination.Ranking -> LeaderboardsTab(
-                                            onProfileClick = navController::navigateToProfile,
-                                            onMyProfileClick = navController::navigateToProfile,
-                                            onGameBoardClick = { gameId, title, period, scope ->
-                                                navController.navigateToGameLeaderboard(gameId, title, period, scope)
-                                            },
-                                            onFindFriends = { currentTab = TopLevelDestination.Friends },
-                                            onLibraryClick = { currentTab = TopLevelDestination.Library },
+                                            onBoardClick = navController::navigateToLeaderboard,
+                                            onGameBoardClick = navController::navigateToGameLeaderboard,
+                                            onStatsClick = navController::navigateToLeaderboardStats,
+                                            onSearchClick = navController::navigateToSearch,
+                                            onNotificationsClick = navController::navigateToNotifications,
+                                            notificationsBadge = notificationsBadge,
                                         )
                                         TopLevelDestination.Settings -> SettingsTab(
                                             onMyProfileClick = navController::navigateToProfile,
@@ -298,6 +299,12 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onFindFriends = {
                                 if (navController.popToOnce<TabsRoute>(inclusive = false)) currentTab = TopLevelDestination.Friends
                             },
+                            onLibraryClick = {
+                                if (navController.popToOnce<TabsRoute>(inclusive = false)) currentTab = TopLevelDestination.Library
+                            },
+                            onSearchClick = navController::navigateToSearch,
+                            onNotificationsClick = navController::navigateToNotifications,
+                            notificationsBadge = { notificationsBadge },
                         )
                         searchScreen(
                             onBack = navController::popOnce,
