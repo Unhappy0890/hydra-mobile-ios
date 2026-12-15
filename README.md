@@ -57,7 +57,9 @@ Settings > App > About Hydra shows the version and the build, and Crashlytics re
 
 ## Releases
 
-To release, change `VERSION` in a PR: `0.1.8` to `0.1.9`, then `0.2.0`. When it reaches main, CI uploads that build to the Google Play internal testing track and tags the commit `v0.1.9`. While the version in `VERSION` already has a tag, merges to main only build an APK. If a release fails or is cancelled before the upload, there is no tag, so the next merge to main releases it.
+To release, change `VERSION` in a PR: `0.1.8` to `0.1.9`, then `0.2.0`. When it reaches main, CI uploads that build to the Google Play internal testing track and tags the commit `v0.1.9`. While the version in `VERSION` already has a tag, merges to main only build an APK. If a release fails or is cancelled before the upload, there is no tag, so the next merge to main releases it. A version lower than the latest release fails the build on main.
+
+If a merge lands while a release is still uploading, its APK is also named like a release (`hydra-mobile-0.1.9.apk`), but it isn't uploaded or tagged. The tag shows which commit was released.
 
 Every build shares one signing key, so a newer build installs over an older one without losing data. Fork PRs can't read secrets: their APK is signed with a throwaway debug key and suffixed `-debug-signed`, and it only installs after uninstalling the QA build.
 

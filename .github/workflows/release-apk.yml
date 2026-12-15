@@ -50,8 +50,13 @@ jobs:
             echo "::error::VERSION must hold a version like 0.1.9, not '$version'."
             exit 1
           fi
-          released="$(git ls-remote --tags origin "refs/tags/v$version")"
-          if [ "$IS_MAIN" = "true" ] && [ -z "$released" ]; then
+          tags="$(git ls-remote --tags origin 'refs/tags/v*')"
+          latest="$(sed -nE 's#^.*refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$#\1#p' <<< "$tags" | sort -V | tail -n 1)"
+          if [ "$IS_MAIN" = "true" ] && [ "$version" != "$latest" ]; then
+            if [ "$(printf '%s\n' "$latest" "$version" | sort -V | tail -n 1)" != "$version" ]; then
+              echo "::error::VERSION is $version, but $latest is already released. VERSION can't go down."
+              exit 1
+            fi
             is_release=true
             name="$version"
           else
@@ -127,10 +132,10 @@ jobs:
         env:
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          IS_MAIN: ${{ github.ref == 'refs/heads/main' }}
+          IS_RELEASE: ${{ steps.version.outputs.is-release }}
         run: |
           tasks=(-Pandroid.onlyEnableUnitTestForTheTestedBuildType=false testReleaseUnitTest :app:assembleRelease)
-          if [ "$IS_MAIN" = "true" ]; then
+          if [ "$IS_RELEASE" = "true" ]; then
             tasks+=(:app:bundleRelease)
           fi
           ./gradlew "${tasks[@]}"
@@ -138,7 +143,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/dist"
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/dist/$APK_NAME.apk"
           cp app/build/outputs/mapping/release/mapping.txt "$RUNNER_TEMP/dist/$APK_NAME-mapping.txt"
-          if [ "$IS_MAIN" = "true" ]; then
+          if [ "$IS_RELEASE" = "true" ]; then
             mkdir -p "$RUNNER_TEMP/play"
             cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/play/app-release.aab"
             cp app/build/outputs/mapping/release/mapping.txt "$RUNNER_TEMP/play/mapping.txt"
@@ -211,19 +216,24 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Check that the version is still unreleased
+        id: unreleased
         run: |
           tag="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" --jq ".[].ref | select(. == \"refs/tags/v$VERSION\")")"
           if [ -n "$tag" ]; then
-            echo "::error::$VERSION was released while this build ran. Bump VERSION to release this commit."
-            exit 1
+            echo "::notice::$VERSION was released while this build ran, so nothing was uploaded to Play."
+            echo "is-release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "is-release=true" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/download-artifact@v8
+        if: steps.unreleased.outputs.is-release == 'true'
         with:
           name: play-bundle
           path: bundle
 
       - name: Check service account
+        if: steps.unreleased.outputs.is-release == 'true'
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
@@ -233,6 +243,7 @@ jobs:
           fi
 
       - name: Upload to Play internal testing
+        if: steps.unreleased.outputs.is-release == 'true'
         uses: r0adkll/upload-google-play@v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
@@ -244,8 +255,10 @@ jobs:
           mappingFile: bundle/mapping.txt
 
       - name: Tag the release
+        if: steps.unreleased.outputs.is-release == 'true'
         run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$GITHUB_SHA"
 
       - name: Summary
+        if: steps.unreleased.outputs.is-release == 'true'
         run: |
           echo "Released \`$VERSION\` (versionCode \`$GITHUB_RUN_NUMBER\`) to the Play internal testing track." >> "$GITHUB_STEP_SUMMARY"

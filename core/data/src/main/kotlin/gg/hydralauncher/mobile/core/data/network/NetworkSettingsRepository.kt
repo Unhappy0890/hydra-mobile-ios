@@ -1,6 +1,7 @@
 package gg.hydralauncher.mobile.core.data.network
 
 import android.content.Context
+import androidx.core.content.pm.PackageInfoCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import gg.hydralauncher.mobile.core.data.repository.SettingsRepository
 import gg.hydralauncher.mobile.core.model.BlockedUser
@@ -29,8 +30,8 @@ internal class NetworkSettingsRepository @Inject constructor(
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
     }
 
-    @Suppress("DEPRECATION")
-    private val appBuild: Int get() = packageInfo?.versionCode ?: UNKNOWN_APP_BUILD
+    private val appBuild: Int
+        get() = packageInfo?.let { PackageInfoCompat.getLongVersionCode(it).toInt() } ?: UNKNOWN_APP_BUILD
 
     override val settings: Flow<UserSettings> = combine(account.me, featureFlags.enabled) { me, enabled ->
         val screenshots = FeatureFlags.SCREENSHOTS in enabled
