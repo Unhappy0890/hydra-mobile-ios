@@ -19,7 +19,7 @@ public enum PendingError: Error, Sendable, Hashable, LocalizedError {
 ///
 /// Some members share a name across protocols with different types (`features`, `changes`). Swift
 /// can't give one type two of those, so the later ones go through `@_implements`.
-struct PendingRepository: CatalogueRepository, LibraryRepository, LibrarySearchHistoryRepository, FriendsRepository, ChatRepository, OfficialChatRepository, ProfileRepository, RecompilationsRepository, CloudRepository, LeaderboardsRepository, ScreenshotsRepository, NotificationsRepository, DisplayPreferencesRepository, SearchHistoryRepository, SettingsRepository, SessionRepository, OnboardingRepository, NetworkMonitor {}
+struct PendingRepository: CatalogueRepository, LibraryRepository, FriendsRepository, ChatRepository, OfficialChatRepository, ProfileRepository, RecompilationsRepository, CloudRepository, LeaderboardsRepository, ScreenshotsRepository, NotificationsRepository, SettingsRepository {}
 
 private func failing<T>(_ member: String) -> AsyncThrowingStream<T, any Error> {
     AsyncThrowingStream { $0.finish(throwing: PendingError.notPorted(member)) }

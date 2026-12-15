@@ -1,7 +1,14 @@
 import Foundation
 import HydraModel
 
-/// Whether onboarding was completed, and its covers.
-/// Port of Android's `OnboardingRepository` in core/data/.../repository/Repositories.kt. Requirements are added
-/// as the data layer is ported; see ios/AGENTS.md for how Kotlin signatures map to Swift.
-public protocol OnboardingRepository: Sendable {}
+/// Whether this install has been through the first-entrance splash and intro pages.
+/// Android's `OnboardingRepository`.
+public protocol OnboardingRepository: Sendable {
+    /// The current value, then every change.
+    var completed: AsyncStream<Bool> { get }
+
+    func complete() async
+
+    /// Back to onboarding and its sign-in, e.g. after signing out.
+    func reset() async
+}

@@ -1,7 +1,29 @@
 import Foundation
 import HydraModel
 
-/// Display preferences (mature content and similar), stored on the device.
-/// Port of Android's `DisplayPreferencesRepository` in core/data/.../repository/Repositories.kt. Requirements are added
-/// as the data layer is ported; see ios/AGENTS.md for how Kotlin signatures map to Swift.
-public protocol DisplayPreferencesRepository: Sendable {}
+/// How the app shows things on this device. Android's `DisplayPreferencesRepository`.
+public protocol DisplayPreferencesRepository: Sendable {
+    /// The current preferences, then every change.
+    var preferences: AsyncStream<DisplayPreferences> { get }
+
+    /// The latest `preferences`, for code that needs them synchronously (e.g. at launch).
+    var currentPreferences: DisplayPreferences { get }
+
+    func setLibrarySort(_ sort: String)
+    func setLibraryView(_ view: String)
+    func setShowHiddenAchievementDescriptions(_ show: Bool)
+    func setHideCommunityScreenshots(_ hide: Bool)
+    /// `at` is in epoch milliseconds.
+    func dismissReviewPrompt(at: Int64)
+    func setLibraryFavoritesFirst(_ enabled: Bool)
+    func setHideClassicsBookmark(_ hide: Bool)
+    func setClassicsUseHeroLayout(_ enabled: Bool)
+    func setAutoplayTrailers(_ mode: TrailerAutoplay)
+    func setDisableMatureContentAlert(_ disabled: Bool)
+    func setLeaderboardFilters(period: LeaderboardPeriod, scope: LeaderboardScope)
+    func setUsageAnalytics(_ enabled: Bool)
+
+    /// The souvenir visibility `userId` last acknowledged the notice for, if any.
+    func acknowledgedSouvenirNotice(userId: String) -> String?
+    func acknowledgeSouvenirNotice(userId: String, visibility: String)
+}

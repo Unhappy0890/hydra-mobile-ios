@@ -28,6 +28,12 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.35), value: model.launch)
+        // Onboarding and Settings present the hosted sign-in and account pages through this.
+        .environment(\.signInPresenter, model.signInPresenter)
+        .alert("Couldn't finish signing in. Try again.", isPresented: $model.signInFailed) {
+            Button("Sign in") { model.requestSignIn() }
+            Button("Cancel", role: .cancel) {}
+        }
         .task { await model.start() }
     }
 }

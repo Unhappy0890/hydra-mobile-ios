@@ -5,6 +5,11 @@ import HydraNetwork
 /// and handed to each feature's entry view. Previews and tests build one from fakes.
 public final class HydraDependencies: Sendable {
     public let environment: HydraEnvironment
+    /// The Hydra API, signed and refreshed by the session. Exposed for the data layer: repositories
+    /// ported later are built on it in `live()`, and code built from a `HydraDependencies` (debug
+    /// tools, a repository that needs it after the fact) can reach the same signed client instead
+    /// of making its own. Screens never call it directly; they go through repositories.
+    public let api: HydraAPI
     public let catalogue: any CatalogueRepository
     public let library: any LibraryRepository
     public let librarySearchHistory: any LibrarySearchHistoryRepository
@@ -26,6 +31,7 @@ public final class HydraDependencies: Sendable {
 
     public init(
         environment: HydraEnvironment,
+        api: HydraAPI,
         catalogue: any CatalogueRepository,
         library: any LibraryRepository,
         librarySearchHistory: any LibrarySearchHistoryRepository,
@@ -46,6 +52,7 @@ public final class HydraDependencies: Sendable {
         networkMonitor: any NetworkMonitor
     ) {
         self.environment = environment
+        self.api = api
         self.catalogue = catalogue
         self.library = library
         self.librarySearchHistory = librarySearchHistory

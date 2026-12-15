@@ -1,7 +1,12 @@
 import Foundation
 import HydraModel
 
-/// Recent catalogue searches, stored on the device.
-/// Port of Android's `SearchHistoryRepository` in core/data/.../repository/Repositories.kt. Requirements are added
-/// as the data layer is ported; see ios/AGENTS.md for how Kotlin signatures map to Swift.
-public protocol SearchHistoryRepository: Sendable {}
+/// Recent catalogue searches on this device, newest first. Android's `SearchHistoryRepository`.
+public protocol SearchHistoryRepository: Sendable {
+    /// The current list, then every change.
+    var recentSearches: AsyncStream<[String]> { get }
+
+    func add(_ query: String) async
+    func remove(_ query: String) async
+    func clear() async
+}
