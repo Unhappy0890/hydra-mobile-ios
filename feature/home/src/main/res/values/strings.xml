@@ -8,7 +8,6 @@
     <string name="home_friends_playing">Friends playing now</string>
     <string name="home_see_all">See all</string>
     <string name="home_catalogue">Catalogue</string>
-    <string name="home_see_all_in">See all in %1$s</string>
     <string name="home_end_of_home">End of Home</string>
     <string name="home_notifications">Notifications</string>
     <plurals name="home_notifications_unread">
@@ -19,7 +18,6 @@
     <string name="home_category_top_week">Top of the week</string>
     <string name="home_category_games_to_beat">Games to beat</string>
     <string name="home_add_to_library">Add %1$s to library</string>
-    <string name="home_in_library">%1$s is in your library</string>
     <string name="home_added_to_library">Added %1$s to your library</string>
     <string name="home_add_to_library_failed">Couldn\'t add %1$s to your library. Try again.</string>
     <string name="home_sign_in_to_add">Sign in to add games to your library</string>
