@@ -357,6 +357,7 @@ data class UserGameDto(
     val title: String,
     val iconUrl: String? = null,
     val coverImageUrl: String? = null,
+    val headerImageUrl: String? = null,
     val libraryImageUrl: String? = null,
     val libraryHeroImageUrl: String? = null,
     val logoImageUrl: String? = null,

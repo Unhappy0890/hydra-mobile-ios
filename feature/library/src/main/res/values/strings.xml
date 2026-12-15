@@ -28,14 +28,11 @@
     <string name="library_all_sources">All Libraries</string>
 
     <!-- Sort and view -->
-    <string name="library_sort_and_filter">Sort &amp; filter</string>
-    <string name="library_filters_on">Filters on</string>
     <string name="library_reset">Reset</string>
     <plurals name="library_show_games">
         <item quantity="one">Show %d game</item>
         <item quantity="other">Show %d games</item>
     </plurals>
-    <string name="library_sort_by">Sort by</string>
     <string name="library_sort_title_asc">Title (A-Z)</string>
     <string name="library_sort_recently_played">Recently Played</string>
     <string name="library_sort_most_played">Most played</string>
