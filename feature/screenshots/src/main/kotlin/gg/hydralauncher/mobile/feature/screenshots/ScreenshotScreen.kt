@@ -46,6 +46,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -63,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.takeOrElse
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import gg.hydralauncher.mobile.core.designsystem.component.BannerBackground
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.FullscreenImageViewer
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
@@ -594,7 +598,7 @@ private fun PillButton(
         contentPadding = PaddingValues(horizontal = 12.dp),
         border = BorderStroke(1.dp, if (selected) HydraColors.Muted else HydraColors.Border),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (selected) HydraColors.Indicator else androidx.compose.ui.graphics.Color.Transparent,
+            containerColor = if (selected) HydraColors.Indicator else Color.Transparent,
             contentColor = if (selected) HydraColors.Muted else HydraColors.Body,
             disabledContentColor = HydraColors.Disabled,
         ),
@@ -665,71 +669,79 @@ private fun CommentRow(
         html.subSequence(0, html.trimEnd().length)
     }
     val pillTouchInset = ((LocalMinimumInteractiveComponentSize.current.takeOrElse { 0.dp } - PillHeight) / 2).coerceAtLeast(0.dp)
-    Row(
-        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = CommentRowVerticalPadding, bottom = (CommentRowVerticalPadding - pillTouchInset).coerceAtLeast(0.dp)),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    Box(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp)
+            .clip(RoundedCornerShape(8.dp)),
     ) {
-        Box(Modifier.clickable(role = Role.Button, onClick = onProfileClick)) { UserAvatar(comment.author, size = 32.dp) }
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            comment.author.displayName,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = HydraColors.Muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false).clickable(role = Role.Button, onClick = onProfileClick),
-                        )
-                        if (isScreenshotOwner) {
+        BannerBackground(comment.authorBannerUrl, SolidColor(Color.Transparent), imageAlpha = 0.3f)
+        Row(
+            modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = CommentRowVerticalPadding, bottom = (CommentRowVerticalPadding - pillTouchInset).coerceAtLeast(0.dp)),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(Modifier.clickable(role = Role.Button, onClick = onProfileClick)) { UserAvatar(comment.author, size = 32.dp) }
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                stringResource(R.string.screenshots_author),
-                                style = MaterialTheme.typography.labelSmall,
+                                comment.author.displayName,
+                                style = MaterialTheme.typography.labelLarge,
                                 color = HydraColors.Muted,
-                                modifier = Modifier.background(HydraColors.Indicator, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false).clickable(role = Role.Button, onClick = onProfileClick),
                             )
+                            if (isScreenshotOwner) {
+                                Text(
+                                    stringResource(R.string.screenshots_author),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = HydraColors.Muted,
+                                    modifier = Modifier.background(HydraColors.Indicator, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
+                                )
+                            }
                         }
+                        val time = formatRelativeTime(comment.createdAt)
+                        Text(
+                            if (comment.editedAt != null) stringResource(R.string.screenshots_edited, time) else time,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+                            color = HydraColors.Secondary,
+                            maxLines = 1,
+                        )
                     }
-                    val time = formatRelativeTime(comment.createdAt)
+                    CommentMenu(comment, signedIn, onEdit, onDelete, onReport)
+                }
+                if (comment.isHidden) {
                     Text(
-                        if (comment.editedAt != null) stringResource(R.string.screenshots_edited, time) else time,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-                        color = HydraColors.Secondary,
-                        maxLines = 1,
+                        stringResource(R.string.screenshots_comment_hidden),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = HydraColors.Warning,
+                        modifier = Modifier.padding(top = 10.dp),
                     )
                 }
-                CommentMenu(comment, signedIn, onEdit, onDelete, onReport)
-            }
-            if (comment.isHidden) {
                 Text(
-                    stringResource(R.string.screenshots_comment_hidden),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = HydraColors.Warning,
+                    body,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = MaterialTheme.typography.bodyLarge.lineHeight),
+                    color = HydraColors.Muted,
                     modifier = Modifier.padding(top = 10.dp),
                 )
-            }
-            Text(
-                body,
-                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = MaterialTheme.typography.bodyLarge.lineHeight),
-                color = HydraColors.Muted,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-            val upvoted = comment.votes.myVote == Vote.Up
-            val downvoted = comment.votes.myVote == Vote.Down
-            Row(modifier = Modifier.padding(top = (CommentVotesGap - pillTouchInset).coerceAtLeast(0.dp)), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton(
-                    icon = if (upvoted) HydraIcons.ThumbsUpFilled else HydraIcons.ThumbsUp,
-                    text = comment.votes.upvotes.toString(),
-                    selected = upvoted,
-                    onClick = { onVote(Vote.Up) },
-                )
-                PillButton(
-                    icon = if (downvoted) HydraIcons.ThumbsDownFilled else HydraIcons.ThumbsDown,
-                    text = comment.votes.downvotes.toString(),
-                    selected = downvoted,
-                    onClick = { onVote(Vote.Down) },
-                )
+                val upvoted = comment.votes.myVote == Vote.Up
+                val downvoted = comment.votes.myVote == Vote.Down
+                Row(modifier = Modifier.padding(top = (CommentVotesGap - pillTouchInset).coerceAtLeast(0.dp)), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton(
+                        icon = if (upvoted) HydraIcons.ThumbsUpFilled else HydraIcons.ThumbsUp,
+                        text = comment.votes.upvotes.toString(),
+                        selected = upvoted,
+                        onClick = { onVote(Vote.Up) },
+                    )
+                    PillButton(
+                        icon = if (downvoted) HydraIcons.ThumbsDownFilled else HydraIcons.ThumbsDown,
+                        text = comment.votes.downvotes.toString(),
+                        selected = downvoted,
+                        onClick = { onVote(Vote.Down) },
+                    )
+                }
             }
         }
     }
