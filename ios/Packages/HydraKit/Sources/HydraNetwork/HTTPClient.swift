@@ -89,6 +89,12 @@ public final class HTTPClient: Sendable {
     /// Sends the request and returns the raw body; throws `APIError` for non-2xx answers.
     @discardableResult
     public func send(_ request: HTTPRequest) async throws -> Data {
+        try await exchange(request).data
+    }
+
+    /// Like `send`, but also returns the 2xx status, for endpoints whose meaning depends on it
+    /// (Retrofit's `Response<T>`, e.g. chat images: 201 stored vs 202 pending).
+    public func exchange(_ request: HTTPRequest) async throws -> (data: Data, status: Int) {
         var urlRequest = try makeURLRequest(request)
         let signable = request.baseURL == nil && urlRequest.value(forHTTPHeaderField: "Authorization") == nil
         var token: String?
@@ -104,7 +110,7 @@ public final class HTTPClient: Sendable {
         guard (200..<300).contains(response.statusCode) else {
             throw APIError.http(status: response.statusCode, body: data)
         }
-        return data
+        return (data, response.statusCode)
     }
 
     /// Sends and decodes the body as `T`.

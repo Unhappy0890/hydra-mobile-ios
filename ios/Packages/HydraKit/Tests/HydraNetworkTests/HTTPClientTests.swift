@@ -74,6 +74,14 @@ private struct Echo: Decodable, Equatable { let ok: Bool }
         await #expect(throws: APIError.offline) { try await client.send(HTTPRequest(.get, "features")) }
     }
 
+    @Test func exchangeReturnsTheSuccessStatus() async throws {
+        let session = StubURLProtocol.session { _ in (202, Data(#"{"status":"pending"}"#.utf8)) }
+        let client = HTTPClient(environment: .staging, session: session)
+        let result = try await client.exchange(HTTPRequest(.post, "chat/images"))
+        #expect(result.status == 202)
+        #expect(result.data == Data(#"{"status":"pending"}"#.utf8))
+    }
+
     @Test func nullBodyDecodesAsNil() async throws {
         let session = StubURLProtocol.session { _ in (200, Data("null".utf8)) }
         let client = HTTPClient(environment: .staging, session: session)
