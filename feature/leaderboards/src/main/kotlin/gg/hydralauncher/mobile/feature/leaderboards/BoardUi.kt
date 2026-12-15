@@ -39,6 +39,7 @@ import gg.hydralauncher.mobile.core.model.LeaderboardMetric
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardValueKind
 import gg.hydralauncher.mobile.core.ui.RankMedal
+import gg.hydralauncher.mobile.core.ui.sharedSearchHeader
 import java.text.NumberFormat
 import java.time.Instant
 import kotlinx.coroutines.delay
@@ -142,7 +143,7 @@ internal fun LeaderboardsTopBar(
     notificationsBadge: Int,
     onSearchClick: () -> Unit,
     onNotificationsClick: () -> Unit,
-    searchModifier: Modifier = Modifier,
+    sharesSearchHeader: Boolean = false,
     navigation: @Composable () -> Unit,
 ) {
     Row(
@@ -160,7 +161,7 @@ internal fun LeaderboardsTopBar(
             icon = HydraIcons.Search,
             contentDescription = stringResource(R.string.leaderboards_search),
             onClick = onSearchClick,
-            modifier = searchModifier,
+            modifier = if (sharesSearchHeader) Modifier.sharedSearchHeader() else Modifier,
             style = HydraIconButtonStyle.Plain,
             size = IconColumn,
             tint = HydraColors.Muted,

@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,7 +61,6 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
-import java.util.Locale
 
 private val CardShape = RoundedCornerShape(4.dp)
 private val CellShape = RoundedCornerShape(2.dp)
@@ -247,6 +247,7 @@ private fun StreakStat(label: String, days: Int) {
 
 @Composable
 private fun MonthLabels(weeks: List<LocalDate>) {
+    val locale = LocalConfiguration.current.locales[0]
     val labels = remember(weeks) {
         val starts = weeks.mapIndexedNotNull { index, monday ->
             val previous = weeks.getOrNull(index - 1)
@@ -263,7 +264,7 @@ private fun MonthLabels(weeks: List<LocalDate>) {
             Box(Modifier.width(CellSize)) {
                 if (index in labels) {
                     Text(
-                        monday.month.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                        monday.month.getDisplayName(TextStyle.SHORT, locale),
                         style = MaterialTheme.typography.labelSmall,
                         color = HydraColors.Body,
                         softWrap = false,
@@ -277,12 +278,13 @@ private fun MonthLabels(weeks: List<LocalDate>) {
 
 @Composable
 private fun DayLabels() {
+    val locale = LocalConfiguration.current.locales[0]
     Column(Modifier.width(DayLabelWidth), verticalArrangement = Arrangement.spacedBy(CellGap)) {
         DayOfWeek.entries.forEachIndexed { index, day ->
             Box(Modifier.height(CellSize), contentAlignment = Alignment.CenterStart) {
                 if (index % 2 == 0 && index < 6) {
                     Text(
-                        day.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                        day.getDisplayName(TextStyle.SHORT, locale),
                         style = MaterialTheme.typography.labelSmall,
                         color = HydraColors.Body,
                         softWrap = false,
@@ -324,10 +326,11 @@ private fun HeatmapLegend(days: List<PlayDay>) {
 
 @Composable
 private fun SelectedDay(date: LocalDate, today: LocalDate, day: PlayDay?) {
+    val locale = LocalConfiguration.current.locales[0]
     val dateLabel = when (date) {
         today -> stringResource(R.string.leaderboards_activity_today)
         today.minusDays(1) -> stringResource(R.string.leaderboards_activity_yesterday)
-        else -> remember(date) { DateTimeFormatter.ofPattern("EEE, d MMM").format(date) }
+        else -> remember(date, locale) { DateTimeFormatter.ofPattern("EEE, d MMM", locale).format(date) }
     }
     val seconds = day?.seconds ?: 0L
     val hours = (seconds / SECONDS_PER_HOUR).toInt()

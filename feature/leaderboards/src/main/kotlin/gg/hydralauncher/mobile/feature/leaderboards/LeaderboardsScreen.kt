@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -72,7 +73,6 @@ import gg.hydralauncher.mobile.core.model.MyGameRanking
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.UserAvatar
-import gg.hydralauncher.mobile.core.ui.sharedSearchHeader
 import java.time.Duration
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -111,7 +111,7 @@ internal fun LeaderboardsScreen(
             notificationsBadge = notificationsBadge,
             onSearchClick = onSearchClick,
             onNotificationsClick = onNotificationsClick,
-            searchModifier = Modifier.sharedSearchHeader(),
+            sharesSearchHeader = true,
         ) {
             Icon(
                 HydraIcons.HydraLogo,
@@ -248,12 +248,15 @@ private fun PeriodMenu(period: LeaderboardPeriod, range: WeekRange, onPeriod: (L
 }
 
 @Composable
-private fun weekDates(range: WeekRange): String = remember(range) {
-    val first = range.start.atZone(ZoneOffset.UTC)
-    val last = range.end.minusMillis(1).atZone(ZoneOffset.UTC)
-    val monthDay = DateTimeFormatter.ofPattern("MMM d")
-    val end = if (first.month == last.month) last.dayOfMonth.toString() else monthDay.format(last)
-    "${monthDay.format(first)} – $end"
+private fun weekDates(range: WeekRange): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(range, locale) {
+        val first = range.start.atZone(ZoneOffset.UTC)
+        val last = range.end.minusMillis(1).atZone(ZoneOffset.UTC)
+        val monthDay = DateTimeFormatter.ofPattern("MMM d", locale)
+        val end = if (first.month == last.month) last.dayOfMonth.toString() else monthDay.format(last)
+        "${monthDay.format(first)} – $end"
+    }
 }
 
 @Composable
