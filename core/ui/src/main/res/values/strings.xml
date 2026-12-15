@@ -98,7 +98,6 @@
     <string name="core_ui_tested_untested">Untested</string>
     <string name="core_ui_value_minutes">%1$s min</string>
     <string name="core_ui_value_hours">%1$s h</string>
-    <string name="core_ui_rank_change">Change since last week: %1$s</string>
     <string name="core_ui_mature_continue">Continue</string>
     <string name="core_ui_mature_go_back">Go back</string>
     <string name="core_ui_mature_game_title">This game contains inappropriate content</string>

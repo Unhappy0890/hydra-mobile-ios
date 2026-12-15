@@ -1,9 +1,8 @@
 package gg.hydralauncher.mobile.core.ui
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,8 +28,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,7 +89,6 @@ private fun durationValue(seconds: Double): String {
     return stringResource(R.string.core_ui_value_hours, format.format(hours))
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LeaderboardRow(
     entry: LeaderboardEntry,
@@ -103,8 +99,6 @@ fun LeaderboardRow(
     medal: Boolean = false,
     tinted: Boolean = false,
     subtitle: String? = null,
-    onLongClick: (() -> Unit)? = null,
-    showRankChange: Boolean = false,
 ) {
     val surface = when {
         isViewer -> ViewerSurface
@@ -118,7 +112,7 @@ fun LeaderboardRow(
             .clip(RowShape)
             .background(surface)
             .border(1.dp, if (tinted) HydraColors.Divider else Color(0x0AFFFFFF), RowShape)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .clickable(onClick = onClick),
     ) {
         BannerBackground(entry.user.bannerUrl, Brush.horizontalGradient(listOf(Color(0xF00D0D0D), Color(0xB80D0D0D), Color(0x660D0D0D))))
         Row(
@@ -147,11 +141,6 @@ fun LeaderboardRow(
                     }
                 }
             }
-            if (showRankChange) {
-                Box(Modifier.width(RankChangeColumnWidth), contentAlignment = Alignment.Center) {
-                    entry.rankChange?.let { RankChange(it) }
-                }
-            }
             Text(
                 value,
                 style = MaterialTheme.typography.bodyMedium,
@@ -163,30 +152,6 @@ fun LeaderboardRow(
         }
     }
 }
-
-val RankChangeColumnWidth = 40.dp
-
-@Composable
-fun RankChange(change: Int, modifier: Modifier = Modifier) {
-    val (text, color) = when {
-        change > 0 -> "\u25B2$change" to RankUp
-        change < 0 -> "\u25BC${-change}" to RankDown
-        else -> "\u2013" to HydraColors.Body
-    }
-    val description = stringResource(R.string.core_ui_rank_change, if (change > 0) "+$change" else change.toString())
-    Text(
-        text,
-        color = color,
-        fontSize = 11.sp,
-        lineHeight = 13.sp,
-        fontWeight = FontWeight.Bold,
-        maxLines = 1,
-        modifier = modifier.semantics { contentDescription = description },
-    )
-}
-
-private val RankUp = Color(0xFF4ADE80)
-private val RankDown = Color(0xFFFF6B81)
 
 @Composable
 private fun RankStrip(rank: Int, medal: RankMedal?) {

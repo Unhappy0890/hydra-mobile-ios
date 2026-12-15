@@ -93,8 +93,9 @@ internal data class Standing(val rank: Int, val total: Int?, val amount: Long, v
 
 internal fun Leaderboard.standing(me: LeaderboardUser?, kind: LeaderboardValueKind, scope: LeaderboardScope): Standing? {
     val players = players(me)
-    val mine = players.firstOrNull { it.user.id == me?.id } ?: return null
-    return standing(mine.rank, playerCount(scope), mine.value, players, kind)
+    val mine = players.firstOrNull { it.user.id == me?.id }
+    val rank = mine?.rank ?: viewer?.rank ?: return null
+    return standing(rank, playerCount(scope), mine?.value ?: viewer?.value ?: 0.0, players, kind)
 }
 
 internal fun MyGameRanking.standing(): Standing = standing(rank, total, value, neighbors, LeaderboardValueKind.Duration)

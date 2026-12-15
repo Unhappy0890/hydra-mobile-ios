@@ -52,8 +52,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -402,6 +404,7 @@ private fun PlayerRow(
                 .background(if (isViewer) RowHighlight else RowSurface)
                 .border(1.dp, RowOutline, RowShape)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .semantics { stateDescription = rankText(entry.rank) }
                 .padding(start = 12.dp, end = 16.dp, top = 4.dp + pillOverflow, bottom = if (stacked) 8.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -435,7 +438,7 @@ private fun PlayerRow(
             }
             if (!stacked) amount(Modifier.widthIn(min = 56.dp))
         }
-        RankPill(entry.rank, Modifier.offset(x = 8.dp, y = (-3).dp))
+        RankPill(entry.rank, Modifier.offset(x = 8.dp, y = (-3).dp).clearAndSetSemantics {})
     }
 }
 
