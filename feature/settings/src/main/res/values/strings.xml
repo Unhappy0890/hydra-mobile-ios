@@ -23,6 +23,7 @@
     <string name="settings_hide_community_screenshots">Hide community screenshots on game pages</string>
     <string name="settings_hide_community_screenshots_subtitle">Only your own screenshots show up on game pages</string>
     <string name="settings_about">About Hydra</string>
+    <string name="settings_build">Build %1$d</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_privacy_policy">Privacy policy</string>
     <string name="settings_terms_of_use">Terms of use</string>

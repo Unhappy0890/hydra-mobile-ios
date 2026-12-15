@@ -42,10 +42,24 @@ Builds use the production API (`hydra-api-us-east-1.losbroxas.org`) and sign-in 
 
 `.github/workflows/release-apk.yml` runs on every push to any branch, on fork pull requests and on demand from the Actions tab. It runs the unit tests, then builds a minified release APK signed with the release key and uploads two artifacts, kept for 7 days:
 
-- `hydra-mobile-<branch>-<sha>.apk`, uploaded unzipped so it installs straight from the phone
-- `hydra-mobile-<branch>-<sha>-mapping`, the R8 mapping for deobfuscating crash stack traces
+- `hydra-mobile-<versionName>.apk`, uploaded unzipped so it installs straight from the phone
+- `hydra-mobile-<versionName>-mapping`, the R8 mapping for deobfuscating crash stack traces
 
-`versionCode` is the workflow run number and `versionName` is `0.1.0-<branch>-<sha>`, so Settings > Apps shows which build is installed. Every build shares one signing key, so a newer build installs over an older one without losing data. Fork PRs can't read secrets: their APK is signed with a throwaway debug key and suffixed `-debug-signed`, and it only installs after uninstalling the QA build.
+The version lives in `VERSION`, and every build's name starts with it:
+
+| Build | `versionName` | `versionCode` |
+| --- | --- | --- |
+| release from main | `0.1.9` | workflow run number |
+| main between releases, any other branch, fork PR | `0.1.9-<branch>-<sha>` | workflow run number |
+| local | `0.1.9-local` | `1` |
+
+Settings > App > About Hydra shows the version and the build, and Crashlytics reads both from the installed app.
+
+## Releases
+
+To release, change `VERSION` in a PR: `0.1.8` to `0.1.9`, then `0.2.0`. When it reaches main, CI uploads that build to the Google Play internal testing track and tags the commit `v0.1.9`. While the version in `VERSION` already has a tag, merges to main only build an APK. If a release fails or is cancelled before the upload, there is no tag, so the next merge to main releases it.
+
+Every build shares one signing key, so a newer build installs over an older one without losing data. Fork PRs can't read secrets: their APK is signed with a throwaway debug key and suffixed `-debug-signed`, and it only installs after uninstalling the QA build.
 
 The keystore (PKCS12, alias `hydra-mobile`) lives in the `production` Pulumi stack of `hydra-api/infra` as `hydra:androidReleaseKeystoreBase64` and `hydra:androidReleaseKeystorePassword`. Pulumi writes the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` repository secrets. Never regenerate it: a new key breaks upgrades for every installed build, and once the app is on Google Play it becomes the upload key.
 

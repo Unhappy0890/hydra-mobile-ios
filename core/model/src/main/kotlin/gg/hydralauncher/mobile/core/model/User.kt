@@ -173,6 +173,7 @@ enum class CommentsPolicy { Everyone, Friends, Nobody }
 data class UserSettings(
     val profileVisibility: ProfileVisibility,
     val appVersion: String,
+    val appBuild: Int,
     val cloud: CloudSubscription?,
     val souvenirsVisibility: ProfileVisibility? = null,
     val screenshotsVisibility: ProfileVisibility? = null,

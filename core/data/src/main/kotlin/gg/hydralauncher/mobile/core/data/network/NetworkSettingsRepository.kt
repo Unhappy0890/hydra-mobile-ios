@@ -25,15 +25,19 @@ internal class NetworkSettingsRepository @Inject constructor(
     featureFlags: FeatureFlags,
 ) : SettingsRepository {
 
-    private val appVersion: String by lazy {
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
+    private val packageInfo by lazy {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
     }
+
+    @Suppress("DEPRECATION")
+    private val appBuild: Int get() = packageInfo?.versionCode ?: 0
 
     override val settings: Flow<UserSettings> = combine(account.me, featureFlags.enabled) { me, enabled ->
         val screenshots = FeatureFlags.SCREENSHOTS in enabled
         UserSettings(
             profileVisibility = visibilityOf(me?.profileVisibility),
-            appVersion = appVersion,
+            appVersion = packageInfo?.versionName.orEmpty(),
+            appBuild = appBuild,
             cloud = me?.cloudSubscription(),
             souvenirsVisibility = me?.souvenirsVisibility?.let(::visibilityOf),
             screenshotsVisibility = me?.screenshotsVisibility?.takeIf { screenshots }?.let(::visibilityOf),
