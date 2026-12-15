@@ -171,6 +171,18 @@ xcodebuild -project ios/Hydra.xcodeproj -scheme Hydra -destination 'generic/plat
 
 Pipe build output through `grep -E 'error:|warning:|BUILD'`; the raw log is huge.
 
+**Seeing your screens.** Debug builds launched with `-HydraFakes YES` run on `HydraDependencies.fake()`
+(every repository an in-memory fake seeded with `FakeData`, signed in, onboarded), so any screen can be
+reached without a server. Install the app you built and screenshot it:
+
+```sh
+xcrun simctl install "<sim>" <dd>/Build/Products/Debug-iphonesimulator/Hydra.app
+/private/tmp/claude-501/s/588876964798/scratchpad/shot.sh "<sim>" /path/out.png -HydraFakes YES
+```
+
+Previews and view-model tests use the same fakes (`FakeLibraryRepository()`, `HydraDependencies.fake()`).
+Look at what you built, next to the Android screen's code, and fix what's off before you report.
+
 ## Definition of done
 
 1. Everything in the Kotlin files your brief lists is ported: no stubs, no `fatalError`, no
