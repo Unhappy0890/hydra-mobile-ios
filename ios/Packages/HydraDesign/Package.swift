@@ -24,6 +24,7 @@ let package = Package(
                 .product(name: "HydraData", package: "HydraKit"),
             ]
         ),
+        .testTarget(name: "HydraDesignTests", dependencies: ["HydraDesign"]),
         .testTarget(name: "HydraUITests", dependencies: ["HydraUI"]),
     ]
 )

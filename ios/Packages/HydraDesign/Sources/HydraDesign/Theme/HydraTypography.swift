@@ -30,4 +30,13 @@ public enum HydraFont {
     public static let overline = Font.caption.weight(.semibold)
     /// Noto Sans Mono's role: friend codes, counters.
     public static let mono = Font.system(.subheadline, design: .monospaced).weight(.semibold)
+
+    /// Letter spacing from Type.kt, in points at the default size (em × size).
+    public enum Tracking {
+        /// Overline: 0.05 em at 12 pt.
+        public static let overline: CGFloat = 0.6
+        /// headlineMedium / titleLarge: −0.01 em.
+        public static let headline: CGFloat = -0.28
+        public static let title: CGFloat = -0.22
+    }
 }
