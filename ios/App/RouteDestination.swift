@@ -30,8 +30,14 @@ struct RouteDestination: View {
             ReviewsScreen(gameId: gameId, recompilationSlug: slug, recompilationName: name, dependencies: dependencies)
         case let .reviewThread(gameId, reviewId, slug):
             ReviewThreadScreen(gameId: gameId, reviewId: reviewId, recompilationSlug: slug, dependencies: dependencies)
-        case let .gameLeaderboard(gameId, title, period, scope):
-            GameLeaderboardScreen(gameId: gameId, title: title, period: period, scope: scope, dependencies: dependencies)
+        case let .leaderboard(period, scope, metricId, gameId, title, coverURL):
+            LeaderboardScreen(
+                period: period, scope: scope, metricId: metricId,
+                gameId: gameId, title: title, coverURL: coverURL,
+                dependencies: dependencies
+            )
+        case .leaderboardStats:
+            LeaderboardStatsScreen(dependencies: dependencies)
         case let .gameScreenshots(gameId, title, mine):
             GameScreenshotsScreen(gameId: gameId, title: title, mine: mine, dependencies: dependencies)
         case let .screenshot(ownerId, screenshotId, browse):
@@ -50,6 +56,8 @@ struct RouteDestination: View {
             ConversationScreen(friendId: friendId, displayName: displayName, avatarURL: avatarURL, isCloudSubscriber: isCloudSubscriber, dependencies: dependencies)
         case .officialChat:
             OfficialChatScreen(dependencies: dependencies)
+        case let .profileFriends(userId, displayName, total):
+            ProfileFriendsScreen(userId: userId, displayName: displayName, total: total, dependencies: dependencies)
         case .notifications:
             NotificationsScreen(dependencies: dependencies)
         case .search:
@@ -58,6 +66,8 @@ struct RouteDestination: View {
             HiddenGamesScreen(dependencies: dependencies)
         case .blockedUsers:
             BlockedUsersScreen(dependencies: dependencies)
+        case let .settingsSection(section):
+            SettingsSectionScreen(section: section, dependencies: dependencies)
         }
     }
 }
