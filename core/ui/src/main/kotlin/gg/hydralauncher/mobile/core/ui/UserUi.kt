@@ -54,7 +54,7 @@ val UserSummary.avatarImageUrl: String
 
 /**
  * User avatar with an optional presence orb.
- * [presence] null hides the orb; offline users are desaturated. [shared] flies the picture to
+ * [presence] null hides the orb. [shared] flies the picture to
  * this user's avatar on the next screen (see [sharedAvatar]); the orb stays put.
  */
 @Composable
@@ -68,7 +68,6 @@ fun UserAvatar(
     orbSize: Dp = 12.dp,
     shared: Boolean = false,
 ) {
-    val dimmed = presence == Presence.Offline
     val picture = if (shared) Modifier.sharedAvatar(user.id) else Modifier
     WithPresence(
         online = when (presence) {
@@ -86,7 +85,6 @@ fun UserAvatar(
             imageUrl = user.avatarImageUrl,
             size = size,
             cornerRadius = cornerRadius,
-            dimmed = dimmed,
             modifier = picture,
         )
     }
@@ -104,7 +102,7 @@ fun GameActivityLine(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         NetworkImage(
-            url = currentGame.game.coverUrl,
+            url = currentGame.iconUrl ?: currentGame.game.coverUrl,
             contentDescription = null,
             alignment = Alignment.TopCenter,
             modifier = Modifier.size(iconSize).clip(RoundedCornerShape(2.dp)),

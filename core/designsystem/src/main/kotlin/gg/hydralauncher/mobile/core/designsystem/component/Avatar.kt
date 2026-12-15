@@ -21,9 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -47,10 +44,8 @@ fun Avatar(
     size: Dp = 40.dp,
     imageUrl: String? = null,
     cornerRadius: Dp = 4.dp,
-    dimmed: Boolean = false,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
-    val tile = if (dimmed) background.desaturated() else background
     var failed by remember(imageUrl) { mutableStateOf(false) }
     val context = LocalPlatformContext.current
     val model = remember(imageUrl) {
@@ -59,9 +54,8 @@ fun Avatar(
     Box(
         modifier = modifier
             .size(size)
-            .graphicsLayer { alpha = if (dimmed) 0.45f else 1f }
             .clip(shape)
-            .background(tile)
+            .background(background)
             .border(1.dp, HydraColors.Border, shape),
         contentAlignment = Alignment.Center,
     ) {
@@ -71,13 +65,12 @@ fun Avatar(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
-                colorFilter = if (dimmed) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null,
                 onError = { failed = true },
             )
         } else {
             Text(
                 text = name.firstOrNull()?.uppercase() ?: "?",
-                color = if (tile.luminance() > 0.4f) HydraColors.Background else Color.White,
+                color = if (background.luminance() > 0.4f) HydraColors.Background else Color.White,
                 fontSize = (size.value * 0.4f).sp,
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.titleMedium,
@@ -127,9 +120,4 @@ fun WithPresence(
             )
         }
     }
-}
-
-private fun Color.desaturated(): Color {
-    val grey = 0.2126f * red + 0.7152f * green + 0.0722f * blue
-    return Color(grey, grey, grey, alpha)
 }

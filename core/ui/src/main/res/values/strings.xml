@@ -15,6 +15,9 @@
         <item quantity="one">%1$d reply</item>
         <item quantity="other">%1$d replies</item>
     </plurals>
+    <string name="core_ui_sort_and_filter">Sort &amp; filter</string>
+    <string name="core_ui_filters_on">Filters on</string>
+    <string name="core_ui_sort_by">Sort by</string>
     <string name="core_ui_close">Close</string>
     <string name="core_ui_sign_in">Sign in</string>
     <string name="core_ui_souvenir_counter">%1$d of %2$d</string>

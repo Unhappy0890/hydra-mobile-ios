@@ -8,8 +8,20 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,6 +89,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
@@ -108,6 +121,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.rememberAnimationsEnabled
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ChatDraftImage
@@ -639,8 +653,29 @@ private fun ConversationTopBar(
 @Composable
 internal fun TypingDots(color: Color, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        listOf(1f, 0.7f, 0.4f).forEach { alpha ->
-            Box(Modifier.size(4.dp).background(color.copy(alpha = alpha), CircleShape))
+        if (rememberAnimationsEnabled()) {
+            val bounce = rememberInfiniteTransition(label = "typing")
+            repeat(3) { index ->
+                val lift by bounce.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(tween(400), RepeatMode.Reverse, StartOffset(index * 150)),
+                    label = "dot",
+                )
+                Box(
+                    Modifier
+                        .size(4.dp)
+                        .graphicsLayer {
+                            alpha = 0.4f + 0.6f * lift
+                            translationY = -3.dp.toPx() * lift
+                        }
+                        .background(color, CircleShape),
+                )
+            }
+        } else {
+            listOf(1f, 0.7f, 0.4f).forEach { alpha ->
+                Box(Modifier.size(4.dp).background(color.copy(alpha = alpha), CircleShape))
+            }
         }
     }
 }
@@ -840,7 +875,7 @@ private fun Composer(
             .background(HydraColors.Background),
     ) {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
                 Column(
                     modifier = Modifier
                         .offset { IntOffset(shake.value.dp.roundToPx(), 0) }
@@ -932,14 +967,20 @@ private fun Composer(
                         }
                     }
                 }
-                if (draft.isNotEmpty() || images.isNotEmpty() || cooldownSeconds > 0) {
-                    SendButton(
-                        enabled = canSend && (draft.isNotBlank() || images.isNotEmpty()),
-                        sendable = sendable,
-                        cooldownSeconds = cooldownSeconds,
-                        cooldownProgress = cooldownProgress,
-                        onClick = onSend,
-                    )
+                AnimatedVisibility(
+                    visible = draft.isNotEmpty() || images.isNotEmpty() || cooldownSeconds > 0,
+                    enter = expandHorizontally(expandFrom = Alignment.Start, clip = false) + scaleIn(initialScale = 0.4f) + fadeIn(),
+                    exit = shrinkHorizontally(shrinkTowards = Alignment.Start, clip = false) + scaleOut(targetScale = 0.4f) + fadeOut(),
+                ) {
+                    Box(Modifier.padding(start = 8.dp)) {
+                        SendButton(
+                            enabled = canSend && (draft.isNotBlank() || images.isNotEmpty()),
+                            sendable = sendable,
+                            cooldownSeconds = cooldownSeconds,
+                            cooldownProgress = cooldownProgress,
+                            onClick = onSend,
+                        )
+                    }
                 }
             }
             if (hint != null || counter != null) {

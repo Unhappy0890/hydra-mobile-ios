@@ -2,10 +2,9 @@ package gg.hydralauncher.mobile.feature.game
 
 import android.os.Build
 import android.text.format.DateUtils
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -26,6 +25,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -74,7 +75,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -90,6 +90,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HeroBarState
+import gg.hydralauncher.mobile.core.designsystem.component.HydraBottomSheet
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
@@ -104,10 +105,10 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.MinCoverWidth
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.SectionHeader
+import gg.hydralauncher.mobile.core.designsystem.component.SheetActionItem
 import gg.hydralauncher.mobile.core.designsystem.component.StatusBadge
 import gg.hydralauncher.mobile.core.designsystem.component.WideLayoutMinWidth
 import gg.hydralauncher.mobile.core.designsystem.component.heroScrollFade
-import gg.hydralauncher.mobile.core.designsystem.component.rememberAnimationsEnabled
 import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
 import gg.hydralauncher.mobile.core.designsystem.component.rowItemWidth
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
@@ -134,6 +135,7 @@ import gg.hydralauncher.mobile.core.ui.ReviewActionsHost
 import gg.hydralauncher.mobile.core.ui.ReviewCard
 import gg.hydralauncher.mobile.core.ui.ReviewHeader
 import gg.hydralauncher.mobile.core.ui.RowPageButtons
+import gg.hydralauncher.mobile.core.ui.SheetTitle
 import gg.hydralauncher.mobile.core.ui.classicsBadgeLabel
 import gg.hydralauncher.mobile.core.ui.formatCompact
 import gg.hydralauncher.mobile.core.ui.formatPercent
@@ -166,15 +168,9 @@ private val TitleTop = HeroHeight + 12.dp
 /** Height of [GameTopBar] below the status bar. */
 internal val GameTopBarHeight = 64.dp
 private val TitleRise = 8.dp
-private val LibraryToggleHeight = 44.dp
+private val LibraryLineHeight = 48.dp
 private val ManualPillFill = Color(0xFF1F1F1F)
 private val ManualPillBorder = Color(0xFF333333)
-private const val LibraryToggleMillis = 250
-private const val LibraryCheckMillis = 320
-private val LibraryEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-
-/** Overshoots a little, so the check pops in. */
-private val LibraryCheckEasing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
 private val SimilarCoverWidth = 112.dp
 private const val PREVIEW_ACHIEVEMENTS = 4
 private const val PREVIEW_REVIEWS = 3
@@ -414,6 +410,7 @@ internal fun GameContent(
                 val listState = rememberLazyListState()
                 val bar = rememberHeroBarState(listState, GameTopBarHeight)
                 var ratingOpen by rememberSaveable { mutableStateOf(false) }
+                var optionsOpen by rememberSaveable { mutableStateOf(false) }
                 val display = LocalDisplayPreferences.current
                 var matureRevealed by rememberSaveable(uiState.details.game.id) { mutableStateOf(false) }
                 val matureBlocked = uiState.details.game.isAdultOnly && !display.disableMatureContentAlert && !matureRevealed
@@ -433,7 +430,6 @@ internal fun GameContent(
                             listState = listState,
                             bar = bar,
                             onAddToLibrary = onAddToLibrary,
-                            onRemoveFromLibrary = onRemoveFromLibrary,
                             onProfileClick = onProfileClick,
                             onSeeAllAchievements = onSeeAllAchievements,
                             onSeeAllReviews = onSeeAllReviews,
@@ -466,8 +462,30 @@ internal fun GameContent(
                             enabled = signedIn,
                             scrimAlpha = scrimAlpha,
                         )
+                        if (details.inLibrary) {
+                            HydraIconButton(
+                                icon = HydraIcons.MoreVertical,
+                                contentDescription = stringResource(R.string.game_options),
+                                onClick = { optionsOpen = true },
+                                style = HydraIconButtonStyle.Scrim,
+                                size = 40.dp,
+                                iconSize = 22.dp,
+                                tint = HydraColors.Muted,
+                                scrimAlpha = scrimAlpha,
+                            )
+                        }
                     },
                 )
+                if (optionsOpen) {
+                    GameOptionsSheet(
+                        title = details.game.title,
+                        onRemoveFromLibrary = {
+                            optionsOpen = false
+                            onRemoveFromLibrary()
+                        },
+                        onDismiss = { optionsOpen = false },
+                    )
+                }
                 if (uiState.draft.isOpen) {
                     ReviewSheet(
                         gameTitle = uiState.details.game.title,
@@ -502,7 +520,6 @@ private fun GameDetailsList(
     listState: androidx.compose.foundation.lazy.LazyListState,
     bar: HeroBarState,
     onAddToLibrary: () -> Unit,
-    onRemoveFromLibrary: () -> Unit,
     onProfileClick: (UserSummary) -> Unit,
     onSeeAllAchievements: () -> Unit,
     onSeeAllReviews: () -> Unit,
@@ -545,7 +562,6 @@ private fun GameDetailsList(
                 inLibrary = details.inLibrary,
                 accent = accent,
                 onAddToLibrary = onAddToLibrary,
-                onRemoveFromLibrary = onRemoveFromLibrary,
                 playtimeMinutes = details.playtimeMinutes,
                 lastPlayedAt = details.lastPlayedAt,
                 manualPlaytime = details.manualPlaytime,
@@ -580,9 +596,6 @@ private fun GameDetailsList(
         }
         recompilationsSection?.let { section ->
             item(key = "recompilations") { section() }
-        }
-        if (details.languages.isNotEmpty()) {
-            item(key = "languages") { LanguagesSection(details.languages) }
         }
         rankingSection?.let { section ->
             item(key = "ranking") { section(details.game) }
@@ -642,6 +655,9 @@ private fun GameDetailsList(
         }
         if (details.similar.isNotEmpty()) {
             item(key = "similar") { SimilarGamesSection(details.similar, onGameClick) }
+        }
+        if (details.languages.isNotEmpty()) {
+            item(key = "languages") { LanguagesSection(details.languages) }
         }
         details.requirements?.let { requirements ->
             item(key = "requirements") { RequirementsSection(requirements) }
@@ -883,8 +899,8 @@ private fun ClassicsBookmark(played: Boolean, onPlayed: () -> Unit, modifier: Mo
 }
 
 /**
- * The text title when there's no logo, then one line: the library toggle and the byline. The
- * toggle keeps one size in both states, so adding the game moves nothing.
+ * The text title when there's no logo, then the byline, stats and one line: "Add to library", or
+ * your playtime once the game is in the library. Both are as tall, so adding the game moves nothing.
  */
 @Composable
 private fun GameTitle(
@@ -893,7 +909,6 @@ private fun GameTitle(
     inLibrary: Boolean,
     accent: AccentColors,
     onAddToLibrary: () -> Unit,
-    onRemoveFromLibrary: () -> Unit,
     playtimeMinutes: Int = 0,
     lastPlayedAt: Long? = null,
     manualPlaytime: Boolean = false,
@@ -920,13 +935,12 @@ private fun GameTitle(
             )
         }
         if (stats != null) StatsLine(stats)
-        Row(
-            modifier = Modifier.padding(vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            LibraryToggle(inLibrary, accent, onClick = if (inLibrary) onRemoveFromLibrary else onAddToLibrary)
-            if (inLibrary) PlaytimeLine(playtimeMinutes, lastPlayedAt, manualPlaytime, Modifier.weight(1f))
+        Crossfade(inLibrary, label = "library") { owned ->
+            if (owned) {
+                PlaytimeLine(playtimeMinutes, lastPlayedAt, manualPlaytime, Modifier.fillMaxWidth().heightIn(min = LibraryLineHeight))
+            } else {
+                AddToLibraryButton(accent, enabled = !inLibrary, onClick = onAddToLibrary)
+            }
         }
     }
 }
@@ -1009,103 +1023,40 @@ private fun ManualPlaytimePill() {
     }
 }
 
-/**
- * "Add to library" in the artwork accent, turning into the teal "In your library" mark: the fills
- * crossfade, the plus turns away and the check pops in. Both faces are always laid out, so the
- * toggle is as wide as the wider one whatever the state. Tapping the mark removes the game.
- */
 @Composable
-private fun LibraryToggle(inLibrary: Boolean, accent: AccentColors, onClick: () -> Unit) {
-    val animate = rememberAnimationsEnabled()
-    // Read in graphicsLayer, so the animation redraws without recomposing.
-    val added = animateFloatAsState(
-        targetValue = if (inLibrary) 1f else 0f,
-        animationSpec = if (animate) tween(LibraryToggleMillis, easing = LibraryEasing) else snap(),
-        label = "libraryToggle",
-    )
-    val check = animateFloatAsState(
-        targetValue = if (inLibrary) 1f else 0.5f,
-        animationSpec = if (animate) tween(LibraryCheckMillis, easing = LibraryCheckEasing) else snap(),
-        label = "libraryCheck",
-    )
-    val shape = RoundedCornerShape(8.dp)
-    Box(
+private fun AddToLibraryButton(accent: AccentColors, enabled: Boolean, onClick: () -> Unit) {
+    Row(
         modifier = Modifier
-            .height(LibraryToggleHeight)
-            .clip(shape)
-            .clickable(
-                role = Role.Button,
-                onClickLabel = if (inLibrary) stringResource(R.string.game_remove_from_library) else null,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
+            .heightIn(min = LibraryLineHeight)
+            .clip(RoundedCornerShape(8.dp))
+            .background(accent.container)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(
-            Modifier
-                .matchParentSize()
-                .graphicsLayer { alpha = 1f - added.value }
-                .background(accent.container),
+        Icon(HydraIcons.Plus, contentDescription = null, tint = accent.content, modifier = Modifier.size(16.dp))
+        Text(
+            stringResource(R.string.game_add_to_library),
+            style = MaterialTheme.typography.labelLarge,
+            color = accent.content,
+            maxLines = 1,
         )
-        Box(
-            Modifier
-                .matchParentSize()
-                .graphicsLayer { alpha = added.value }
-                .background(HydraColors.BrandTeal.copy(alpha = 0.14f))
-                .border(1.dp, HydraColors.BrandTeal.copy(alpha = 0.5f), shape),
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GameOptionsSheet(title: String, onRemoveFromLibrary: () -> Unit, onDismiss: () -> Unit) {
+    HydraBottomSheet(onDismissRequest = onDismiss) {
+        SheetTitle(title)
+        SheetActionItem(
+            icon = HydraIcons.Trash,
+            label = stringResource(R.string.game_remove_from_library),
+            onClick = onRemoveFromLibrary,
+            destructive = true,
+            modifier = Modifier.padding(bottom = 16.dp),
         )
-        Row(
-            modifier = Modifier
-                .padding(horizontal = 14.dp)
-                .graphicsLayer { alpha = 1f - added.value }
-                .then(if (inLibrary) Modifier.clearAndSetSemantics {} else Modifier),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                HydraIcons.Plus,
-                contentDescription = null,
-                tint = accent.content,
-                modifier = Modifier
-                    .size(16.dp)
-                    .graphicsLayer {
-                        rotationZ = 90f * added.value
-                        scaleX = 1f - 0.4f * added.value
-                        scaleY = 1f - 0.4f * added.value
-                    },
-            )
-            Text(
-                stringResource(R.string.game_add_to_library),
-                style = MaterialTheme.typography.labelLarge,
-                color = accent.content,
-                maxLines = 1,
-            )
-        }
-        Row(
-            modifier = Modifier
-                .padding(horizontal = 14.dp)
-                .graphicsLayer { alpha = added.value }
-                .then(if (inLibrary) Modifier else Modifier.clearAndSetSemantics {}),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                HydraIcons.Check,
-                contentDescription = null,
-                tint = HydraColors.BrandTeal,
-                modifier = Modifier
-                    .size(16.dp)
-                    .graphicsLayer {
-                        scaleX = check.value
-                        scaleY = check.value
-                    },
-            )
-            Text(
-                stringResource(R.string.game_in_library),
-                style = MaterialTheme.typography.labelLarge,
-                color = HydraColors.BrandTeal,
-                maxLines = 1,
-            )
-        }
     }
 }
 

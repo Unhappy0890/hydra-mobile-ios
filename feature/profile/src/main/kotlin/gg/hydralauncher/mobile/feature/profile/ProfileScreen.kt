@@ -8,7 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,13 +35,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -107,7 +103,6 @@ import gg.hydralauncher.mobile.core.designsystem.component.FullscreenImageViewer
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
-import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
@@ -147,6 +142,7 @@ import gg.hydralauncher.mobile.core.model.UserProfile
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.model.ref
 import gg.hydralauncher.mobile.core.ui.GameActivityLine
+import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LibraryGameCard
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
@@ -158,6 +154,7 @@ import gg.hydralauncher.mobile.core.ui.SignInPrompt
 import gg.hydralauncher.mobile.core.ui.GalleryItem
 import gg.hydralauncher.mobile.core.ui.GalleryViewer
 import gg.hydralauncher.mobile.core.ui.GalleryViewerActions
+import gg.hydralauncher.mobile.core.ui.SortFilterAction
 import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.avatarColor
 import gg.hydralauncher.mobile.core.ui.avatarImageUrl
@@ -193,7 +190,7 @@ private val TabSwipeDistance = 72.dp
 /** How close to the end of the list the next page is asked for. */
 private const val LOAD_MORE_THRESHOLD = 4
 
-private enum class ProfileTab { Library, Reviews, Gallery }
+internal enum class ProfileTab { Library, Reviews, Gallery }
 
 private enum class ProfileDialog { UndoFriendship, Block }
 
@@ -725,6 +722,7 @@ private fun ProfileBody(
     var deletingSouvenirId by rememberSaveable { mutableStateOf<String?>(null) }
     var viewingAvatar by rememberSaveable { mutableStateOf(false) }
     var showBadges by rememberSaveable { mutableStateOf(false) }
+    var showSort by rememberSaveable { mutableStateOf(false) }
     var viewingBadge by rememberSaveable { mutableStateOf<String?>(null) }
     var actionsGameId by rememberSaveable { mutableStateOf<String?>(null) }
     val onLike: (Souvenir) -> Unit = { souvenir -> if (signedIn) actions.onToggleLike(souvenir) else signInSnackbar(signInToLike) }
@@ -737,6 +735,20 @@ private fun ProfileBody(
             contentDescription = stringResource(R.string.profile_avatar_of, profile.user.displayName),
             onDismiss = { viewingAvatar = false },
             closeLabel = stringResource(R.string.profile_close),
+        )
+    }
+    if (showSort) {
+        ProfileSortSheet(
+            tab = tab,
+            galleryFilter = galleryFilter,
+            library = library,
+            souvenirs = souvenirs,
+            screenshots = screenshots,
+            isCloudSubscriber = profile.user.isCloudSubscriber,
+            groupByGame = groupByGame,
+            actions = actions,
+            onGroupByGame = { groupByGame = it },
+            onDismiss = { showSort = false },
         )
     }
     if (showBadges && profile.badges.isNotEmpty()) {
@@ -851,13 +863,13 @@ private fun ProfileBody(
     // Library and souvenirs load a page at a time as the list nears its end.
     val currentTab by rememberUpdatedState(tab)
     val currentLoadMoreGallery by rememberUpdatedState(loadMoreGallery)
-    val galleryCursors by rememberUpdatedState(souvenirs.nextSkip to screenshots.nextCursor)
+    val pageCursors by rememberUpdatedState(listOf(tab, library.nextSkip, souvenirs.nextSkip, screenshots.nextCursor))
     LaunchedEffect(listState) {
         snapshotFlow {
             val info = listState.layoutInfo
             val nearEnd = info.totalItemsCount > 0 &&
                 (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - LOAD_MORE_THRESHOLD
-            nearEnd to galleryCursors
+            nearEnd to pageCursors
         }
             .distinctUntilChanged()
             .filter { (nearEnd, _) -> nearEnd }
@@ -949,6 +961,7 @@ private fun ProfileBody(
                     columns = columns,
                     isSelf = isSelf,
                     actions = actions,
+                    onSortClick = { showSort = true },
                     onGameLongClick = { actionsGameId = it.game.id },
                 )
                 ProfileTab.Reviews -> reviewsTab(profile, actions)
@@ -963,7 +976,7 @@ private fun ProfileBody(
                     groupByGame = groupByGame,
                     actions = actions,
                     onFilter = selectFilter,
-                    onGroupByGame = { groupByGame = it },
+                    onSortClick = { showSort = true },
                     onItemClick = { index -> viewingKey = gallery[index].key },
                 )
             }
@@ -1457,14 +1470,8 @@ private fun RecentGameTile(recent: RecentGame, onClick: () -> Unit) {
             .padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(4.dp))
-                .border(1.dp, HydraColors.Border, RoundedCornerShape(4.dp)),
-        ) {
-            NetworkImage(url = recent.game.coverUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
+        Box {
+            GameCover(url = recent.game.coverUrl, modifier = Modifier.fillMaxWidth(), cornerRadius = 4.dp)
             val badgeModifier = Modifier.align(Alignment.TopStart).padding(6.dp)
             if (recent.isPlayingNow) PlayingBadge(badgeModifier) else PlaytimeBadge(recent.playtimeMinutes, short = true, modifier = badgeModifier)
         }
@@ -1638,7 +1645,7 @@ private fun ProfileTabs(
 }
 
 /**
- * The whole library as cover cards (LBX-1099), like desktop: platform chips, pinned games, then
+ * The whole library as cover cards (LBX-1099), like desktop: pinned games, then
  * every game in the chosen order, a page at a time.
  */
 private fun LazyListScope.libraryTab(
@@ -1647,24 +1654,24 @@ private fun LazyListScope.libraryTab(
     columns: Int,
     isSelf: Boolean,
     actions: ProfileActions,
+    onSortClick: () -> Unit,
     onGameLongClick: (LibraryGame) -> Unit,
 ) {
     val playingId = profile.currentGame?.game?.id
-    item(key = "library-platforms") {
+    val showAchievements = profile.user.isCloudSubscriber
+    item(key = "library-sort") {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            ProfileLibraryPlatform.entries.forEach { platform ->
-                HydraChip(
-                    label = stringResource(platform.label),
-                    onClick = { actions.onLibraryPlatform(platform) },
-                    selected = platform == state.platform,
-                )
-            }
+            val filtered = state.platform != ProfileLibraryPlatform.All
+            Text(
+                listOfNotNull(stringResource(state.sort.label), if (filtered) stringResource(state.platform.label) else null).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = HydraColors.Secondary,
+                modifier = Modifier.weight(1f),
+            )
+            SortFilterAction(active = filtered, onClick = onSortClick)
         }
     }
     if (state.pinned.isNotEmpty()) {
@@ -1675,24 +1682,16 @@ private fun LazyListScope.libraryTab(
                 count = state.pinned.size.toString(),
             )
         }
-        gameRows(state.pinned, columns, "pinned", isSelf, playingId, actions, onGameLongClick)
+        gameRows(state.pinned, columns, "pinned", isSelf, showAchievements, playingId, actions, onGameLongClick)
     }
     item(key = "library-title") {
         LibrarySectionTitle(
             icon = null,
             title = stringResource(R.string.profile_library),
             count = (state.total ?: profile.stats.games.takeIf { it > 0 })?.toString(),
-            action = {
-                LibrarySortMenu(
-                    selected = state.sort,
-                    // Ordering by achievements needs the owner's Hydra Cloud, as on desktop.
-                    options = ProfileLibrarySort.entries.filter { it != ProfileLibrarySort.Achievements || profile.user.isCloudSubscriber },
-                    onSelect = actions.onLibrarySort,
-                )
-            },
         )
     }
-    gameRows(state.games, columns, "all", isSelf, playingId, actions, onGameLongClick)
+    gameRows(state.games, columns, "all", isSelf, showAchievements, playingId, actions, onGameLongClick)
     when {
         state.loading -> item(key = "library-loading") { CoverSkeletonRow(columns) }
         state.failed -> item(key = "library-failed") { LoadMoreFailed(onRetry = actions.onLoadMoreLibrary) }
@@ -1711,6 +1710,7 @@ private fun LazyListScope.gameRows(
     columns: Int,
     keyPrefix: String,
     isSelf: Boolean,
+    showAchievements: Boolean,
     playingId: String?,
     actions: ProfileActions,
     onGameLongClick: (LibraryGame) -> Unit,
@@ -1723,7 +1723,11 @@ private fun LazyListScope.gameRows(
             row.forEach { game ->
                 LibraryGameCard(
                     // Store badges are the owner's business; desktop only shows them on your own profile.
-                    entry = if (isSelf) game else game.copy(hasSteamImport = false, hasEpicImport = false),
+                    entry = game.copy(
+                        hasSteamImport = isSelf && game.hasSteamImport,
+                        hasEpicImport = isSelf && game.hasEpicImport,
+                        achievementsTotal = if (showAchievements) game.achievementsTotal else 0,
+                    ),
                     onClick = { actions.onLibraryGameClick(game) },
                     onLongClick = if (isSelf) ({ onGameLongClick(game) }) else null,
                     playingNow = game.game.id == playingId,
@@ -1740,7 +1744,6 @@ private fun LibrarySectionTitle(
     icon: ImageVector?,
     title: String,
     count: String?,
-    action: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -1754,44 +1757,6 @@ private fun LibrarySectionTitle(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.alignByBaseline().semantics { heading() })
             if (count != null) Text(count, style = MaterialTheme.typography.titleSmall, color = HydraColors.Secondary, modifier = Modifier.alignByBaseline())
-        }
-        Spacer(Modifier.weight(1f))
-        action?.invoke()
-    }
-}
-
-@Composable
-private fun LibrarySortMenu(
-    selected: ProfileLibrarySort,
-    options: List<ProfileLibrarySort>,
-    onSelect: (ProfileLibrarySort) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    val label = stringResource(selected.label)
-    val description = stringResource(R.string.profile_sort_by, label)
-    Box {
-        HydraChip(
-            label = label,
-            onClick = { open = true },
-            leadingIcon = HydraIcons.Sort,
-            trailingIcon = HydraIcons.ChevronDown,
-            modifier = Modifier.semantics { contentDescription = description },
-        )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = HydraColors.SurfaceHigh) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(option.label), color = HydraColors.Muted) },
-                    trailingIcon = if (option == selected) {
-                        { Icon(HydraIcons.Check, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(16.dp)) }
-                    } else {
-                        null
-                    },
-                    onClick = {
-                        open = false
-                        onSelect(option)
-                    },
-                )
-            }
         }
     }
 }
@@ -1830,20 +1795,6 @@ private fun LoadMoreFailed(onRetry: () -> Unit) {
         }
     }
 }
-
-private val ProfileLibraryPlatform.label: Int
-    get() = when (this) {
-        ProfileLibraryPlatform.All -> R.string.profile_platform_all
-        ProfileLibraryPlatform.Pc -> R.string.profile_platform_pc
-        ProfileLibraryPlatform.Classics -> R.string.profile_platform_classics
-    }
-
-private val ProfileLibrarySort.label: Int
-    get() = when (this) {
-        ProfileLibrarySort.PlayedRecently -> R.string.profile_sort_played_recently
-        ProfileLibrarySort.Playtime -> R.string.profile_sort_playtime
-        ProfileLibrarySort.Achievements -> R.string.profile_sort_achievements
-    }
 
 /** Each review opens its thread (LBX-1099); the game in its header opens the game. */
 private fun LazyListScope.reviewsTab(profile: UserProfile, actions: ProfileActions) {
