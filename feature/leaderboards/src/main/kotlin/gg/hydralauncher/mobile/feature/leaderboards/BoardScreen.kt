@@ -87,6 +87,20 @@ private const val PILL_TEXT_HEIGHT = 18
 private const val ROW_HEIGHT = 56
 private const val BACKDROP_SCALE = 1.12f
 private const val BACKDROP_SATURATION = 1.15f
+private const val BACKDROP_ALPHA = 0.9f
+private const val PLAIN_DOT_ALPHA = 0.055f
+private const val COVER_DOT_ALPHA = 0.08f
+private const val GLOW_ALPHA = 0.04f
+private const val GLOW_CENTER_Y = 0.62f
+private const val GLOW_HALF_WIDTH = 0.6f
+private const val GLOW_HALF_HEIGHT = 0.7f
+private const val GLOW_FADE_END = 0.7f
+private val BackdropBlur = 14.dp
+private val BackdropShade = listOf(0f to 0.25f, 0.6f to 0.45f, 1f to 0.8f)
+private val TopFade = listOf(0f to 1f, 0.18f to 0.85f, 0.45f to 0.5f, 0.75f to 0.18f, 1f to 0f)
+private val TopFadeHeight = 120.dp
+private val DotSpacing = 16.dp
+private val DotRadius = 1.1.dp
 private val TimelineHeight = 202.dp
 private val BackdropAlignment = BiasAlignment(0f, -0.4f)
 
@@ -210,7 +224,7 @@ private fun BoardHero(state: BoardUiState, metric: LeaderboardMetric?, onGameCli
     )
     Column {
         Box(Modifier.fillMaxWidth().clipToBounds()) {
-            if (cover != null) GameBackdrop(cover) else Box(Modifier.matchParentSize().heroDots(0.055f))
+            if (cover != null) GameBackdrop(cover) else Box(Modifier.matchParentSize().heroDots(PLAIN_DOT_ALPHA))
             Column(Modifier.padding(top = 8.dp, bottom = if (game == null) 48.dp else 32.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
                 Row(
                     modifier = Modifier
@@ -273,37 +287,29 @@ private fun BoxScope.GameBackdrop(coverUrl: String) {
                 .graphicsLayer {
                     scaleX = BACKDROP_SCALE
                     scaleY = BACKDROP_SCALE
-                    alpha = 0.9f
+                    alpha = BACKDROP_ALPHA
                 }
-                .blur(14.dp),
+                .blur(BackdropBlur),
         )
     }
     val page = HydraColors.Background
     Box(
         Modifier
             .matchParentSize()
-            .background(Brush.verticalGradient(0f to page.copy(alpha = 0.25f), 0.6f to page.copy(alpha = 0.45f), 1f to page.copy(alpha = 0.8f)))
-            .heroDots(0.08f)
+            .background(Brush.verticalGradient(*BackdropShade.shading(page)))
+            .heroDots(COVER_DOT_ALPHA)
             .drawBehind {
-                val height = 120.dp.toPx()
-                drawRect(
-                    Brush.verticalGradient(
-                        0f to page,
-                        0.18f to page.copy(alpha = 0.85f),
-                        0.45f to page.copy(alpha = 0.5f),
-                        0.75f to page.copy(alpha = 0.18f),
-                        1f to page.copy(alpha = 0f),
-                        endY = height,
-                    ),
-                    size = Size(size.width, height),
-                )
+                val height = TopFadeHeight.toPx()
+                drawRect(Brush.verticalGradient(*TopFade.shading(page), endY = height), size = Size(size.width, height))
             },
     )
 }
 
+private fun List<Pair<Float, Float>>.shading(color: Color) = map { (stop, alpha) -> stop to color.copy(alpha = alpha) }.toTypedArray()
+
 private fun Modifier.heroDots(alpha: Float): Modifier = drawBehind {
-    val step = 16.dp.toPx()
-    val radius = 1.1.dp.toPx()
+    val step = DotSpacing.toPx()
+    val radius = DotRadius.toPx()
     val color = Color.White.copy(alpha = alpha)
     var y = step / 2
     while (y < size.height) {
@@ -314,11 +320,11 @@ private fun Modifier.heroDots(alpha: Float): Modifier = drawBehind {
         }
         y += step
     }
-    val center = Offset(size.width / 2, size.height * 0.62f)
-    val reach = size.width * 0.6f
-    scale(1f, size.height * 0.7f / reach, center) {
+    val center = Offset(size.width / 2, size.height * GLOW_CENTER_Y)
+    val reach = size.width * GLOW_HALF_WIDTH
+    scale(1f, size.height * GLOW_HALF_HEIGHT / reach, center) {
         drawCircle(
-            Brush.radialGradient(0f to HydraColors.Muted.copy(alpha = 0.04f), 0.7f to Color.Transparent, center = center, radius = reach),
+            Brush.radialGradient(0f to HydraColors.Muted.copy(alpha = GLOW_ALPHA), GLOW_FADE_END to Color.Transparent, center = center, radius = reach),
             reach,
             center,
         )

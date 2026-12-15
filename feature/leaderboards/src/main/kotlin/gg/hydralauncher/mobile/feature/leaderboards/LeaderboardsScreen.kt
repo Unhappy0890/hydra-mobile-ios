@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -84,6 +85,10 @@ private const val GAME_ROW_HEIGHT = 86
 private const val UNRANKED = "–"
 private const val DITHER_ANGLE = -43f
 private const val DITHER_PIXELS_PER_DP = 2f
+private const val DITHER_LENGTH_DP = 148
+private val DitherLeft = (-7).dp
+private val DitherRise = 98.dp
+private val DitherPivot = DpOffset(37.5.dp, 74.dp)
 
 @Composable
 internal fun LeaderboardsScreen(
@@ -528,16 +533,16 @@ private fun Modifier.dither(@DrawableRes tile: Int): Modifier {
     val bitmap = ImageBitmap.imageResource(tile)
     val brush = remember(bitmap) { ShaderBrush(ImageShader(bitmap, TileMode.Clamp, TileMode.Repeated)) }
     return drawBehind {
-        val left = -7.dp.toPx()
-        val top = size.height - 98.dp.toPx()
-        val pivot = Offset(left + 37.5.dp.toPx(), top + 74.dp.toPx())
+        val left = DitherLeft.toPx()
+        val top = size.height - DitherRise.toPx()
+        val pivot = Offset(left + DitherPivot.x.toPx(), top + DitherPivot.y.toPx())
         val zoom = density / DITHER_PIXELS_PER_DP
         withTransform({
             rotate(DITHER_ANGLE, pivot)
             translate(left, top)
             scale(zoom, zoom, Offset.Zero)
         }) {
-            drawRect(brush, size = Size(bitmap.width.toFloat(), 148 * DITHER_PIXELS_PER_DP))
+            drawRect(brush, size = Size(bitmap.width.toFloat(), DITHER_LENGTH_DP * DITHER_PIXELS_PER_DP))
         }
     }
 }

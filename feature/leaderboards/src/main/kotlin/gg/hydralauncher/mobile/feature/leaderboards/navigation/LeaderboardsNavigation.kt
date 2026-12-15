@@ -37,7 +37,8 @@ fun NavController.navigateToGameLeaderboard(
     coverUrl: String?,
     period: LeaderboardPeriod,
     scope: LeaderboardScope,
-) = navigateOnce(LeaderboardRoute(period.apiValue, scope.apiValue, gameId = gameId, title = title, coverUrl = coverUrl?.ifBlank { null }))
+    metricId: String = LeaderboardMetric.PLAYTIME,
+) = navigateOnce(LeaderboardRoute(period.apiValue, scope.apiValue, metricId, gameId, title, coverUrl?.ifBlank { null }))
 
 fun NavController.navigateToLeaderboardStats() = navigateOnce(LeaderboardStatsRoute)
 

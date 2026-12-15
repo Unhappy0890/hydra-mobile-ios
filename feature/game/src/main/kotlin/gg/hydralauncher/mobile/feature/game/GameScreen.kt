@@ -191,7 +191,7 @@ internal fun GameScreen(
     onReviewClick: (gameId: String, reviewId: String) -> Unit,
     onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onScreenshotsClick: (gameId: String, title: String, mine: Boolean) -> Unit,
-    onRankingClick: (gameId: String, title: String, coverUrl: String?, period: LeaderboardPeriod, scope: LeaderboardScope) -> Unit,
+    onRankingClick: (gameId: String, title: String, coverUrl: String?, period: LeaderboardPeriod, scope: LeaderboardScope, metricId: String) -> Unit,
     onCloudSavesClick: (gameId: String, title: String) -> Unit,
     onRecompilationClick: (objectId: String, slug: String) -> Unit,
     onNextSuggestion: (gameId: String) -> Unit = {},
@@ -276,7 +276,7 @@ internal fun GameScreen(
                         onRetry = rankingViewModel::retry,
                         onMetric = rankingViewModel::selectMetric,
                         onProfileClick = { onProfileClick(it.toSummary()) },
-                        onViewFull = { onRankingClick(rankingViewModel.gameId, game.title, game.coverUrl, ranking.period, ranking.scope) },
+                        onViewFull = { onRankingClick(rankingViewModel.gameId, game.title, game.coverUrl, ranking.period, ranking.scope, rankingViewModel.metricId) },
                     )
                 }
             } else {
