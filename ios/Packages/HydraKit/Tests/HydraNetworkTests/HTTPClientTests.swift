@@ -1,0 +1,92 @@
+import Foundation
+import Testing
+@testable import HydraNetwork
+
+private actor FakeTokens: AuthTokenProvider {
+    var current: String?
+    let refreshed: String?
+    private(set) var refreshCount = 0
+
+    init(current: String?, refreshed: String? = nil) {
+        self.current = current
+        self.refreshed = refreshed
+    }
+
+    func accessToken() async -> String? { current }
+
+    func refreshAfterRejection(_ rejected: String) async -> String? {
+        refreshCount += 1
+        current = refreshed
+        return refreshed
+    }
+}
+
+private struct Echo: Decodable, Equatable { let ok: Bool }
+
+@Suite struct HTTPClientTests {
+    @Test func signsApiRequestsWithBearerToken() async throws {
+        let session = StubURLProtocol.session { request in
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer abc")
+            #expect(request.url?.absoluteString == "https://api-staging.hydralauncher.gg/catalogue/hot?take=12")
+            return (200, Data(#"{"ok":true}"#.utf8))
+        }
+        let client = HTTPClient(environment: .staging, session: session, tokens: FakeTokens(current: "abc"))
+        let echo: Echo = try await client.decode(HTTPRequest(.get, "catalogue/hot", query: .query(.q("take", 12), .q("skip", nil as Int?))))
+        #expect(echo == Echo(ok: true))
+    }
+
+    @Test func refreshesOnceAfter401AndRetries() async throws {
+        let session = StubURLProtocol.session { request in
+            let auth = request.value(forHTTPHeaderField: "Authorization")
+            return auth == "Bearer fresh" ? (200, Data(#"{"ok":true}"#.utf8)) : (401, Data())
+        }
+        let tokens = FakeTokens(current: "stale", refreshed: "fresh")
+        let client = HTTPClient(environment: .staging, session: session, tokens: tokens)
+        let echo: Echo = try await client.decode(HTTPRequest(.get, "profile/me"))
+        #expect(echo.ok)
+        #expect(await tokens.refreshCount == 1)
+    }
+
+    @Test func otherHostsAreNeverSigned() async throws {
+        let session = StubURLProtocol.session { request in
+            #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+            return (200, Data("{}".utf8))
+        }
+        let client = HTTPClient(environment: .staging, session: session, tokens: FakeTokens(current: "abc"))
+        try await client.send(HTTPRequest(.get, "api/appdetails", baseURL: HydraEnvironment.staging.steamStoreURL))
+    }
+
+    @Test func mapsHttpFailuresAndNotFound() async throws {
+        let session = StubURLProtocol.session { _ in (404, Data(#"{"message":"Game not found"}"#.utf8)) }
+        let client = HTTPClient(environment: .staging, session: session)
+        await #expect(throws: APIError.self) { try await client.send(HTTPRequest(.get, "games/steam/1/stats")) }
+        do {
+            try await client.send(HTTPRequest(.get, "games/steam/1/stats"))
+        } catch let error as APIError {
+            #expect(error.isNotFound)
+            #expect(error.serverMessage == "Game not found")
+        }
+    }
+
+    @Test func mapsConnectivityFailuresToOffline() async throws {
+        let session = StubURLProtocol.session { _ in throw URLError(.notConnectedToInternet) }
+        let client = HTTPClient(environment: .staging, session: session)
+        await #expect(throws: APIError.offline) { try await client.send(HTTPRequest(.get, "features")) }
+    }
+
+    @Test func nullBodyDecodesAsNil() async throws {
+        let session = StubURLProtocol.session { _ in (200, Data("null".utf8)) }
+        let client = HTTPClient(environment: .staging, session: session)
+        let value: Echo? = try await client.decodeIfPresent(HTTPRequest(.get, "catalogue/filters"))
+        #expect(value == nil)
+    }
+
+    @Test func plusInQueryIsEncoded() async throws {
+        let session = StubURLProtocol.session { request in
+            #expect(request.url?.query == "query=c%2B%2B")
+            return (200, Data("[]".utf8))
+        }
+        let client = HTTPClient(environment: .staging, session: session)
+        try await client.send(HTTPRequest(.get, "catalogue/search/suggestions", query: [URLQueryItem(name: "query", value: "c++")]))
+    }
+}

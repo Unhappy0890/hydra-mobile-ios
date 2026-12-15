@@ -1,0 +1,73 @@
+import SwiftUI
+
+/// Hydra's colour tokens, the same names and values as Android's `HydraColors`
+/// (core/designsystem/.../theme/Color.kt). The app is dark only.
+public enum HydraColors {
+    // Surfaces
+    public static let background = Color(hex: 0x151515)
+    public static let surfaceLowest = Color(hex: 0x0D0D0D)
+    public static let surfaceLow = Color(hex: 0x1C1C1C)
+    public static let surfaceHigh = Color(hex: 0x232323)
+    public static let surfaceHighest = Color(hex: 0x2E2E30)
+
+    // Content
+    /// Primary text and the primary button fill.
+    public static let muted = Color(hex: 0xF0F1F7)
+    public static let body = Color(hex: 0xD0D1D7)
+    /// Secondary text, AA on `surfaceLow`.
+    public static let secondary = Color(hex: 0xA0A1A7)
+    public static let placeholder = Color(hex: 0x8B8C92)
+    public static let disabled = Color(hex: 0x6B6C72)
+
+    // Lines & states
+    public static let border = Color.white.opacity(0.08)
+    public static let borderStrong = Color.white.opacity(0.12)
+    public static let divider = Color.white.opacity(0.06)
+
+    // Brand & status
+    public static let brandTeal = Color(hex: 0x16B195)
+    public static let brandBlue = Color(hex: 0x3E62C0)
+    /// Online presence dot.
+    public static let success = Color(hex: 0x1C9749)
+    public static let successText = Color(hex: 0x34C06A)
+    public static let offline = Color(hex: 0x6D6D6D)
+    /// Badges.
+    public static let error = Color(hex: 0xE11D48)
+    /// Destructive text, AA-lifted.
+    public static let errorText = Color(hex: 0xF43F5E)
+    public static let warning = Color(hex: 0xFFC107)
+    /// Liked heart and its particle burst.
+    public static let favorite = Color(hex: 0xF40051)
+
+    // Hydra Cloud
+    public static let cloudStart = Color(hex: 0x14B9BB)
+    public static let cloudEnd = Color(hex: 0x0A86D9)
+    public static let cloudBorder = Color(hex: 0x3DD6E9)
+    public static let cloudText = Color(hex: 0x5FE0EA)
+    public static let cloudTint = Color(hex: 0x10292C)
+    public static let cloudHighlight = Color(hex: 0xE9FDFF)
+
+    // Achievements
+    public static let platinum = Color(hex: 0x30EDC5)
+    public static let platinumBorder = Color(hex: 0x0CF1CA, opacity: 0.85)
+    public static let platinumInk = Color(hex: 0x052D26)
+    public static let rare = Color(hex: 0xFFD36D)
+    public static let rareBorder = Color(hex: 0xF4A510, opacity: 0.85)
+    public static let rareTint = Color(hex: 0x302004, opacity: 0.88)
+
+    // Scrims
+    public static let scrim = Color.black.opacity(0.6)
+}
+
+extension Color {
+    /// `Color(hex: 0xF0F1F7)`, sRGB.
+    public init(hex: UInt32, opacity: Double = 1) {
+        self.init(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255,
+            opacity: opacity
+        )
+    }
+}

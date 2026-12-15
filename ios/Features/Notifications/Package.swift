@@ -1,0 +1,27 @@
+// swift-tools-version: 6.2
+import PackageDescription
+
+let package = Package(
+    name: "NotificationsFeature",
+    defaultLocalization: "en",
+    platforms: [.iOS(.v26)],
+    products: [
+        .library(name: "NotificationsFeature", targets: ["NotificationsFeature"]),
+    ],
+    dependencies: [
+        .package(path: "../../Packages/HydraKit"),
+        .package(path: "../../Packages/HydraDesign"),
+    ],
+    targets: [
+        .target(
+            name: "NotificationsFeature",
+            dependencies: [
+                .product(name: "HydraModel", package: "HydraKit"),
+                .product(name: "HydraData", package: "HydraKit"),
+                .product(name: "HydraDesign", package: "HydraDesign"),
+                .product(name: "HydraUI", package: "HydraDesign"),
+            ]
+        ),
+        .testTarget(name: "NotificationsFeatureTests", dependencies: ["NotificationsFeature"]),
+    ]
+)
