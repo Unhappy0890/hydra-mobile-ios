@@ -19,10 +19,12 @@ public enum Presence: String, Sendable, CaseIterable { case inGame, online, offl
 public struct CurrentGame: Sendable, Hashable {
     public var game: GameSummary
     public var sessionMinutes: Int
+    public var iconUrl: String?
 
-    public init(game: GameSummary, sessionMinutes: Int) {
+    public init(game: GameSummary, sessionMinutes: Int, iconUrl: String? = nil) {
         self.game = game
         self.sessionMinutes = sessionMinutes
+        self.iconUrl = iconUrl
     }
 }
 
@@ -141,6 +143,7 @@ public struct Souvenir: Sendable, Hashable {
     public var otherAchievements: Int
     public var visibility: ProfileVisibility?
     public var isAdultOnly: Bool
+    public var gameIconUrl: String?
 
     public init(
         id: String,
@@ -157,7 +160,8 @@ public struct Souvenir: Sendable, Hashable {
         isPlatinum: Bool = false,
         otherAchievements: Int = 0,
         visibility: ProfileVisibility? = nil,
-        isAdultOnly: Bool = false
+        isAdultOnly: Bool = false,
+        gameIconUrl: String? = nil
     ) {
         self.id = id
         self.game = game
@@ -174,6 +178,7 @@ public struct Souvenir: Sendable, Hashable {
         self.otherAchievements = otherAchievements
         self.visibility = visibility
         self.isAdultOnly = isAdultOnly
+        self.gameIconUrl = gameIconUrl
     }
 }
 

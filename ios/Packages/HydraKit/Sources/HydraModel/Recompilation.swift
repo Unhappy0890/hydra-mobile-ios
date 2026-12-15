@@ -63,7 +63,6 @@ public struct RecompilationDetails: Sendable, Hashable {
     public var repositoryUrl: String?
     public var versionName: String?
     public var releasedAt: Int64?
-    public var downloadCount: Int64
     public var stars: Int64
     public var license: String?
     public var systems: [String]
@@ -80,7 +79,6 @@ public struct RecompilationDetails: Sendable, Hashable {
         repositoryUrl: String?,
         versionName: String?,
         releasedAt: Int64?,
-        downloadCount: Int64,
         stars: Int64,
         license: String?,
         systems: [String],
@@ -96,7 +94,6 @@ public struct RecompilationDetails: Sendable, Hashable {
         self.repositoryUrl = repositoryUrl
         self.versionName = versionName
         self.releasedAt = releasedAt
-        self.downloadCount = downloadCount
         self.stars = stars
         self.license = license
         self.systems = systems
@@ -124,7 +121,6 @@ public struct RecompilationRelease: Sendable, Hashable {
     public var title: String
     public var notesMarkdown: String?
     public var publishedAt: Int64?
-    public var url: String?
     public var isLatest: Bool
     public var assetCount: Int
 
@@ -133,7 +129,6 @@ public struct RecompilationRelease: Sendable, Hashable {
         title: String,
         notesMarkdown: String?,
         publishedAt: Int64?,
-        url: String?,
         isLatest: Bool,
         assetCount: Int
     ) {
@@ -141,7 +136,6 @@ public struct RecompilationRelease: Sendable, Hashable {
         self.title = title
         self.notesMarkdown = notesMarkdown
         self.publishedAt = publishedAt
-        self.url = url
         self.isLatest = isLatest
         self.assetCount = assetCount
     }

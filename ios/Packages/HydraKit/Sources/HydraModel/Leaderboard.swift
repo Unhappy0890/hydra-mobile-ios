@@ -82,19 +82,23 @@ public struct LeaderboardViewer: Sendable, Hashable {
     public var toNext: LeaderboardRankTarget?
     public var toTop: LeaderboardRankTarget?
     public var rankChange: Int?
+    /// Entries around the viewer on the board, for the "your neighbourhood" rows.
+    public var neighbors: [LeaderboardEntry]
 
     public init(
         rank: Int?,
         value: Double,
         toNext: LeaderboardRankTarget?,
         toTop: LeaderboardRankTarget?,
-        rankChange: Int? = nil
+        rankChange: Int? = nil,
+        neighbors: [LeaderboardEntry] = []
     ) {
         self.rank = rank
         self.value = value
         self.toNext = toNext
         self.toTop = toTop
         self.rankChange = rankChange
+        self.neighbors = neighbors
     }
 }
 
@@ -135,26 +139,32 @@ public struct MyGameRanking: Sendable, Hashable {
     public var title: String
     public var coverUrl: String?
     public var heroUrl: String?
+    public var value: Double
     public var rank: Int
     public var total: Int?
     public var leader: LeaderboardUser?
+    public var neighbors: [LeaderboardEntry]
 
     public init(
         gameId: String,
         title: String,
         coverUrl: String?,
         heroUrl: String?,
+        value: Double,
         rank: Int,
         total: Int?,
-        leader: LeaderboardUser?
+        leader: LeaderboardUser?,
+        neighbors: [LeaderboardEntry]
     ) {
         self.gameId = gameId
         self.title = title
         self.coverUrl = coverUrl
         self.heroUrl = heroUrl
+        self.value = value
         self.rank = rank
         self.total = total
         self.leader = leader
+        self.neighbors = neighbors
     }
 }
 

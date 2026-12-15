@@ -136,7 +136,6 @@ public struct GameMedia: Sendable, Hashable {
 }
 
 public struct GameStats: Sendable, Hashable {
-    public var downloads: Int64
     public var activePlayers: Int64
     /// Hydra's average review score (1–5), nil until someone reviews.
     public var rating: Double?
@@ -145,13 +144,11 @@ public struct GameStats: Sendable, Hashable {
     public var scoreCounts: [Int: Int]
 
     public init(
-        downloads: Int64,
         activePlayers: Int64,
         rating: Double?,
         reviewCount: Int,
         scoreCounts: [Int: Int] = [:]
     ) {
-        self.downloads = downloads
         self.activePlayers = activePlayers
         self.rating = rating
         self.reviewCount = reviewCount
@@ -442,6 +439,14 @@ public struct VoteTally: Sendable, Hashable {
     private func change(kind: Vote, next: Vote?) -> Int {
         (next == kind ? 1 : 0) - (myVote == kind ? 1 : 0)
     }
+}
+
+public enum ReviewReportReason: String, Sendable, CaseIterable {
+    case hate, sexualContent, violence, spam, personalInformation, other
+}
+
+public enum ReviewReportResult: String, Sendable, CaseIterable {
+    case sent, alreadyReported, rateLimited, gone, failed
 }
 
 /// Lightweight game reference used inside other entities.

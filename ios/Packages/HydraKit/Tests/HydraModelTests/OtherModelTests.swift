@@ -63,6 +63,15 @@ struct ScreenshotTests {
         #expect(!shot.isApproved)
     }
 
+    @Test func sensitiveScreenshotsAreWithheldFromEveryoneButTheOwner() {
+        var shot = makeScreenshot(id: "s")
+        #expect(!shot.isWithheld)
+        shot.isSensitive = true
+        #expect(shot.isWithheld)
+        shot.isMine = true
+        #expect(!shot.isWithheld)
+    }
+
     @Test func gameIdNeedsAnObjectIdAndAStoreGame() {
         #expect(ScreenshotGame(shop: "steam", objectId: "1", title: nil, iconUrl: nil, isCustom: false).gameId == "steam:1")
         #expect(ScreenshotGame(shop: "steam", objectId: "1", title: nil, iconUrl: nil, isCustom: true).gameId == nil)

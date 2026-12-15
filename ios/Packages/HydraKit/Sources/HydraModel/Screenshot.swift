@@ -79,6 +79,9 @@ public struct Screenshot: Sendable, Hashable {
 
     public var isApproved: Bool { moderation == .approved }
 
+    /// A sensitive screenshot is withheld from everyone but its owner.
+    public var isWithheld: Bool { isSensitive && !isMine }
+
     /// Kotlin's `Screenshot.ref` extension property.
     public var ref: ScreenshotRef { ScreenshotRef(ownerId: owner.id, screenshotId: id) }
 }
