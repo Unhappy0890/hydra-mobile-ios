@@ -16,6 +16,7 @@ let package = Package(
         .target(name: "HydraModel"),
         .target(name: "HydraNetwork"),
         .target(name: "HydraData", dependencies: ["HydraModel", "HydraNetwork"]),
+        .testTarget(name: "HydraModelTests", dependencies: ["HydraModel"]),
         .testTarget(
             name: "HydraNetworkTests",
             dependencies: ["HydraNetwork"],
