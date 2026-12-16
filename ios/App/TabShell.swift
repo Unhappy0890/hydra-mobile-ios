@@ -54,6 +54,14 @@ struct TabShell: View {
             if let pending = push?.pending { open(pending) }
         }
         .task { await push?.notificationPermissionEffect() }
+        #if DEBUG
+        .task {
+            if let (debugTab, route) = DebugRoutes.requested {
+                tab = debugTab
+                paths[debugTab] = [route]
+            }
+        }
+        #endif
     }
 
     /// What's on screen: the selected tab's top route, or its root. A new value for every push

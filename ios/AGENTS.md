@@ -180,6 +180,9 @@ xcrun simctl install "<sim>" <dd>/Build/Products/Debug-iphonesimulator/Hydra.app
 /private/tmp/claude-501/s/588876964798/scratchpad/shot.sh "<sim>" /path/out.png -HydraFakes YES
 ```
 
+Add `-HydraRoute <case>` to open a pushed screen directly (`achievements`, `leaderboardStats`,
+`settings.privacy`, …; the list is in `ios/App/DebugRoutes.swift`).
+
 Previews and view-model tests use the same fakes (`FakeLibraryRepository()`, `HydraDependencies.fake()`).
 Look at what you built, next to the Android screen's code, and fix what's off before you report.
 
