@@ -35,10 +35,14 @@ internal class AccountRepository @Inject constructor(
 ) {
     private val state = MutableStateFlow<MeDto?>(null)
 
+    private val confirmedMembershipState = MutableStateFlow<Boolean?>(null)
+
     @Volatile private var languageSynced = false
 
     /** Null when signed out, or signed in but never loaded on this device. */
     val me: StateFlow<MeDto?> = state.asStateFlow()
+
+    val confirmedMembership: StateFlow<Boolean?> = confirmedMembershipState.asStateFlow()
 
     val signedIn: StateFlow<Boolean> get() = session.signedIn
 
@@ -46,6 +50,7 @@ internal class AccountRepository @Inject constructor(
         scope.launch {
             session.signedIn.collectLatest { signedIn ->
                 state.value = null
+                confirmedMembershipState.value = null
                 languageSynced = false
                 if (!signedIn) return@collectLatest
                 offline.read(Shelf.Account, KEY, MeDto.serializer())?.let { state.value = it }
@@ -59,11 +64,14 @@ internal class AccountRepository @Inject constructor(
     suspend fun current(): MeDto? = state.value ?: if (session.signedIn.value) refresh() else null
 
     /** The account from the API, or the saved copy when offline. */
-    suspend fun refresh(): MeDto? =
-        attempt { offline.fetch(Shelf.Account, KEY, MeDto.serializer()) { api.me() } }?.also {
+    suspend fun refresh(): MeDto? {
+        var fresh = true
+        return attempt { offline.fetch(Shelf.Account, KEY, MeDto.serializer(), onFallback = { fresh = false }) { api.me() } }?.also {
             state.value = it
+            if (fresh) confirmedMembershipState.value = it.cloudSubscription()?.active == true
             syncLanguage(it)
         }
+    }
 
     private fun syncLanguage(me: MeDto) {
         if (languageSynced) return

@@ -91,6 +91,7 @@ Details worth knowing:
 - Avatars are square with 4dp corners, like desktop. Presence uses the desktop status orb (`#1C9749` online, `#6D6D6D` offline).
 - Hydra Cloud subscribers get an animated sweep-gradient ring around identity avatars. It turns static when system animations are off.
 - Icons are Lucide-style strokes built from SVG path strings (`HydraIcons`).
+- The app icon has five color variants, each an `activity-alias` of `HydraActivity` in `app/src/main/AndroidManifest.xml`. Keep the `.MainActivity` alias name: icons already on people's home screens point to it. The choice is saved at once and the launcher entry changes when the app is left, because Android closes an app whose entry is disabled. The two Cloud colors are for Hydra Cloud members: the icon goes back to Default on sign-out, or once the server says the membership is over.
 
 ## Account data
 

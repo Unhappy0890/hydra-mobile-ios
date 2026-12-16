@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.analytics.Analytics
 import gg.hydralauncher.mobile.core.data.repository.ChatRepository
+import gg.hydralauncher.mobile.core.data.repository.CloudRepository
 import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.LeaderboardsRepository
@@ -14,6 +15,7 @@ import gg.hydralauncher.mobile.core.data.repository.OfficialChatRepository
 import gg.hydralauncher.mobile.core.data.repository.OnboardingRepository
 import gg.hydralauncher.mobile.core.data.repository.PushRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
+import gg.hydralauncher.mobile.core.model.AppIcon
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
 import gg.hydralauncher.mobile.core.model.FriendRequest
 import gg.hydralauncher.mobile.core.model.UserSummary
@@ -47,6 +49,7 @@ class HydraAppViewModel @Inject constructor(
     private val notificationsRepository: NotificationsRepository,
     leaderboardsRepository: LeaderboardsRepository,
     displayPreferencesRepository: DisplayPreferencesRepository,
+    cloudRepository: CloudRepository,
     chatMessageSound: ChatMessageSound,
     pushRepository: PushRepository,
     private val pushPreferences: PushPreferences,
@@ -55,6 +58,13 @@ class HydraAppViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { chatRepository.incomingMessages.collect { chatMessageSound.play() } }
+        viewModelScope.launch {
+            sessionRepository.restored.first { it }
+            combine(sessionRepository.signedIn, cloudRepository.confirmedMembership) { signedIn, member -> !signedIn || member == false }
+                .collect { membershipOver ->
+                    if (membershipOver && displayPreferencesRepository.preferences.value.appIcon.cloudMembersOnly) displayPreferencesRepository.setAppIcon(AppIcon.Default)
+                }
+        }
     }
 
     val displayPreferences: StateFlow<DisplayPreferences> = displayPreferencesRepository.preferences

@@ -4,14 +4,14 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import gg.hydralauncher.mobile.MainActivity
+import gg.hydralauncher.mobile.HydraActivity
 
 object PushIntents {
     private const val ACTION_OPEN = "gg.hydralauncher.mobile.action.OPEN_PUSH"
     private const val EXTRA_DATA = "push_data"
 
     fun contentIntent(context: Context, tag: String, data: Map<String, String>): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java)
+        val intent = Intent(context, HydraActivity::class.java)
             .setAction(ACTION_OPEN)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra(EXTRA_DATA, Bundle().apply { data.forEach { (key, value) -> putString(key, value) } })

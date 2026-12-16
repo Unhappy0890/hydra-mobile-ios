@@ -76,7 +76,7 @@ fun HydraTopBarButton(
 @Composable
 fun HydraTopBarLogo(contentDescription: String?) {
     Icon(
-        imageVector = HydraIcons.HydraLogo,
+        imageVector = HydraIcons.HydraCreature,
         contentDescription = contentDescription,
         tint = HydraColors.Muted,
         modifier = Modifier.padding(start = HydraTopBar.ContentInset).size(width = 34.dp, height = 30.dp),

@@ -2,6 +2,7 @@ package gg.hydralauncher.mobile.core.data.repository
 
 import gg.hydralauncher.mobile.core.model.AccountPage
 import gg.hydralauncher.mobile.core.model.AddResult
+import gg.hydralauncher.mobile.core.model.AppIcon
 import gg.hydralauncher.mobile.core.model.ArtworkKind
 import gg.hydralauncher.mobile.core.model.ArtworkOption
 import gg.hydralauncher.mobile.core.model.BlockedUser
@@ -425,6 +426,8 @@ interface RecompilationsRepository {
 interface CloudRepository {
     val cloudActive: StateFlow<Boolean>
 
+    val confirmedMembership: StateFlow<Boolean?>
+
     val changes: SharedFlow<Unit>
 
     suspend fun cloudGames(): List<CloudGame>
@@ -567,6 +570,7 @@ interface DisplayPreferencesRepository {
     fun setDisableMatureContentAlert(disabled: Boolean)
     fun setLeaderboardFilters(period: LeaderboardPeriod, scope: LeaderboardScope)
     fun setUsageAnalytics(enabled: Boolean)
+    fun setAppIcon(icon: AppIcon)
     fun acknowledgedSouvenirNotice(userId: String): String?
     fun acknowledgeSouvenirNotice(userId: String, visibility: String)
 }
