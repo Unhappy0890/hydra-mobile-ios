@@ -33,9 +33,9 @@ final text. Use Android's fallbacks:
 
 | `kind` | `aps.alert.title` | `aps.alert.body` |
 |---|---|---|
-| chat | title, else the sender's display name | body, else "Sent you a message" / "Sent you an image" |
-| official | title, else "Hydra" | body, else preview, else "You have a new message from Hydra" |
-| notification | the localized notification title | the localized notification text |
+| `chat_message` | title, else the sender's display name | body, else "Sent you a message" / "Sent you an image" |
+| `official_message` | title, else "Hydra" | body, else preview, else "You have a new message from Hydra" |
+| `notification` | the localized notification title | the localized notification text |
 
 - `apns-collapse-id`: Android's notification tag (`chat:<senderId>`, `notification:<id>`,
   `official:<messageId>`).
@@ -44,14 +44,16 @@ final text. Use Android's fallbacks:
 - Data keys go at the top level next to `aps`, with the same names as the FCM data: `kind`,
   `recipientId`, `notificationId`, `type`, `variables`, `url`, `pictureUrl`, `senderId`,
   `senderDisplayName`, `hasAttachments`, `messageId`, `title`, `body`, `preview`. Values may be strings,
-  numbers, booleans or JSON objects.
+  numbers, booleans or JSON objects. `kind` takes the FCM values exactly (`chat_message`,
+  `official_message`, `notification`): the app opens nothing for any other kind.
+- Always send `recipientId`. The app opens nothing for a push without one, as Android never shows one.
 
 Example:
 
 ```json
 {
   "aps": { "alert": { "title": "Ana", "body": "gg" }, "sound": "default", "thread-id": "chat:k3j2h1g0" },
-  "kind": "chat",
+  "kind": "chat_message",
   "recipientId": "a1b2c3d4",
   "senderId": "k3j2h1g0",
   "senderDisplayName": "Ana",

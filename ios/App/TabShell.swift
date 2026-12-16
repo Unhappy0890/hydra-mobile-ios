@@ -21,6 +21,8 @@ struct TabShell: View {
     let model: AppShellModel
 
     @State private var navigation = TabNavigation()
+    /// The selected tab, kept when iOS ends the app in the background (Android's `rememberSaveable`).
+    @SceneStorage("hydra.tab") private var savedTab = AppTab.home.rawValue
     @State private var toast: Toast?
     @State private var bannerHeight: CGFloat = 0
     @Environment(\.screen) private var screen
@@ -80,8 +82,16 @@ struct TabShell: View {
         .environment(\.hydraAPIURL, dependencies.environment.apiURL)
         // Android reports the shown back-stack entry: the tab on the tabs, else the route on top.
         .onChange(of: navigation.shown, initial: true) { screen(Self.screenName(navigation.shown)) }
+        .onChange(of: navigation.tab) { savedTab = navigation.tab.rawValue }
         .onChange(of: push?.pending, initial: true) {
             if let pending = push?.pending { open(pending) }
+        }
+        .onAppear {
+            #if DEBUG
+            // Fake runs are for screenshots: each launch starts where its arguments say.
+            if UserDefaults.standard.bool(forKey: "HydraFakes") { return }
+            #endif
+            if let saved = AppTab(rawValue: savedTab) { navigation.restore(saved, in: model.tabs) }
         }
         .onChange(of: model.tabs, initial: true) { keepSelection() }
         .onChange(of: model.tabsKnown) { keepSelection() }
@@ -119,10 +129,9 @@ struct TabShell: View {
         navigation.keepSelection(in: model.tabs, known: model.tabsKnown)
     }
 
-    /// A tapped push: its screen on its tab's stack. Android's `PushNavigationEffect`.
+    /// A tapped push: its screen on top of what shows. Android's `PushNavigationEffect`.
     private func open(_ pending: PushCenter.Pending) {
-        let (destination, route) = pending.target.destination
-        navigation.open(route, on: destination)
+        navigation.open(pending.target.route, on: navigation.tab)
         push?.consume(pending)
     }
 

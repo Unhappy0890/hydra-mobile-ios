@@ -116,6 +116,12 @@ public struct TabNavigation: Sendable {
         paths[tab, default: []].append(route)
     }
 
+    /// The tab selected when the app was last on screen, restored after iOS ended it in the
+    /// background (Android's `rememberSaveable`). Ignored when that tab isn't on the bar.
+    public mutating func restore(_ saved: AppTab, in tabs: [AppTab]) {
+        if tabs.contains(saved) { tab = saved }
+    }
+
     /// Debug launches (`-HydraRoute`): `tab` with only `route` pushed.
     public mutating func reset(tab: AppTab, route: AppRoute?) {
         self.tab = tab

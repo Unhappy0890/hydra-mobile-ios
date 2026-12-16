@@ -15,31 +15,23 @@ enum PushTarget: Hashable {
     /// The notification couldn't be read back; its list opens instead (iOS only, see `open`).
     case notifications
 
-    /// The tab whose stack the screen goes on, and the screen. Chats live under Friends; the
-    /// inbox and what its notifications open live under Home, where its bell is.
-    var destination: (tab: AppTab, route: AppRoute) {
+    /// The screen it opens. Android pushes it on top of whatever shows (`PushNavigationEffect`), so
+    /// it goes on the selected tab's stack and back returns to where you were.
+    var route: AppRoute {
         switch self {
         case let .conversation(friend):
-            (.friends, .conversation(
+            .conversation(
                 friendId: friend.id,
                 displayName: friend.displayName,
                 avatarURL: friend.avatarUrl.flatMap(URL.init(string:)),
                 isCloudSubscriber: friend.isCloudSubscriber
-            ))
+            )
         case .officialChat:
-            (.friends, .officialChat)
+            .officialChat
         case let .notification(kind):
-            (.home, Self.route(for: kind) ?? .notifications)
+            Self.route(for: kind) ?? .notifications
         case .notifications:
-            (.home, .notifications)
-        }
-    }
-
-    /// Android's `launchSingleTop` for chats: the chat already on top isn't opened twice.
-    var singleTop: Bool {
-        switch self {
-        case .conversation, .officialChat: true
-        case .notification, .notifications: false
+            .notifications
         }
     }
 

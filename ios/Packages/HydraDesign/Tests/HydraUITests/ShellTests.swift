@@ -317,6 +317,15 @@ private final class ForegroundOfficialChat: OfficialChatRepository, @unchecked S
         #expect(navigation.tab == .home)
     }
 
+    @Test func restoresTheSavedTabWhenItIsOnTheBar() {
+        var navigation = TabNavigation()
+        navigation.restore(.ranking, in: [.home, .library, .friends, .settings])
+        #expect(navigation.tab == .home)
+        navigation.restore(.library, in: AppTab.allCases)
+        #expect(navigation.tab == .library)
+        #expect(navigation.reselect(.library).count == 0)
+    }
+
     @Test func shownChangesWithEveryPush() {
         var navigation = TabNavigation()
         let root = navigation.shown
