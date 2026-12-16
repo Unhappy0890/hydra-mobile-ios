@@ -17,8 +17,6 @@ private func settle(_ condition: () -> Bool) async {
     for _ in 0..<200 where !condition() { try? await Task.sleep(for: .milliseconds(5)) }
 }
 
-private let witcher = FakeData.witcher.id
-
 /// A repository whose every call can be made to fail.
 private final class FailingCloud: CloudRepository, @unchecked Sendable {
     let inner = FakeCloudRepository()
@@ -158,10 +156,7 @@ private func visit(_ start: @escaping @MainActor () async -> Void, until conditi
         #expect(CloudFormat.giftTitle(months: 3) == "You received 3 months of Hydra Cloud")
     }
 
-    @Test func variantsAndTotals() {
-        #expect(CloudFormat.variantLabel(.default) == "Default")
-        #expect(CloudFormat.variantLabel(.steamAccount(lastDigits: "1234")) == "Steam ••••1234")
-        #expect(CloudFormat.variantLabel(.profile(lastDigits: "99")) == "Profile ••••99")
+    @Test func totals() {
         let games = [
             CloudGame(gameId: "a", title: "A", iconUrl: nil, recompilationSlug: nil,
                       snapshot: CloudSnapshotSummary(fileCount: 1, sizeBytes: 10, updatedAt: 0, hostname: nil),
@@ -245,183 +240,6 @@ private func visit(_ start: @escaping @MainActor () async -> Void, until conditi
         await model.pullToRefresh()
         #expect(await next(model.refreshFailures()) != nil)
         #expect(!model.refreshing)
-    }
-}
-
-@MainActor
-@Suite struct GameCloudViewModelTests {
-    private func model(_ gameId: String = witcher, slug: String? = nil, cloud: any CloudRepository = FakeCloudRepository()) -> GameCloudViewModel {
-        GameCloudViewModel(gameId: gameId, title: "Game", recompilationSlug: slug, repository: cloud, settings: FakeSettingsRepository())
-    }
-
-    @Test func backupsShownForSteamAndLaunchboxOnly() {
-        #expect(model("steam:1").state.showsBackups)
-        #expect(model("launchbox:1").state.showsBackups)
-        #expect(!model("epic:1").state.showsBackups)
-        #expect(!model("steam:1", slug: "recomp").state.showsBackups)
-    }
-
-    @Test func loadsSnapshotAndBackups() async {
-        let model = model()
-        let task = Task { await model.start() }
-        await settle { model.state.backups.isReady && model.state.snapshot.isReady }
-        #expect(model.state.snapshot.value??.id == "snap-1")
-        #expect(model.state.backups.value?.count == 2)
-        await settle { model.state.games.isReady }
-        #expect(model.state.games.isReady)
-        task.cancel()
-    }
-
-    @Test func pinningSortsPinnedFirstAndReportsTheLimit() async {
-        let model = model()
-        let task = Task { await model.start() }
-        await settle { model.state.backups.isReady }
-        let second = model.state.backups.value![1]
-        model.setPinned(second, pinned: true)
-        #expect(await next(model.events()) == .backupPinned)
-        #expect(model.state.backups.value?.allSatisfy(\.isPinned) == true)
-        let first = model.state.backups.value![0]
-        model.setPinned(first, pinned: false)
-        #expect(await next(model.events()) == .backupUnpinned)
-        #expect(model.state.backups.value?.first?.isPinned == true)
-        task.cancel()
-    }
-
-    @Test func pinLimit() async {
-        let backups = (1...4).map { CloudBackup(id: "b\($0)", label: nil, sizeBytes: 1, hostname: nil, downloadOptionTitle: nil, createdAt: Int64($0), isPinned: $0 < 4) }
-        let cloud = FakeCloudRepository(backups: [witcher: backups])
-        let model = model(cloud: cloud)
-        let task = Task { await model.start() }
-        await settle { model.state.backups.isReady }
-        model.setPinned(model.state.backups.value!.first { !$0.isPinned }!, pinned: true)
-        #expect(await next(model.events()) == .pinLimitReached)
-        task.cancel()
-    }
-
-    @Test func deletingAPinnedBackupIsRefused() async {
-        let model = model()
-        let task = Task { await model.start() }
-        await settle { model.state.backups.isReady }
-        let pinned = model.state.backups.value!.first { $0.isPinned }!
-        model.delete(pinned)
-        #expect(await next(model.events()) == .pinnedCannotBeDeleted)
-        #expect(model.state.backups.value?.count == 2)
-        let loose = model.state.backups.value!.first { !$0.isPinned }!
-        model.delete(loose)
-        #expect(await next(model.events()) == .backupDeleted)
-        #expect(model.state.backups.value?.count == 1)
-        task.cancel()
-    }
-
-    @Test func renameTrimsTheLabel() async {
-        let model = model()
-        let task = Task { await model.start() }
-        await settle { model.state.backups.isReady }
-        let backup = model.state.backups.value![1]
-        model.rename(backup, label: "  Boss fight ")
-        #expect(await next(model.events()) == .backupRenamed)
-        #expect(model.state.backups.value?.first { $0.id == backup.id }?.label == "Boss fight")
-        task.cancel()
-    }
-
-    @Test func deleteSnapshotClearsIt() async {
-        let model = model()
-        let task = Task { await model.start() }
-        await settle { model.state.snapshot.isReady }
-        model.deleteSnapshot()
-        #expect(await next(model.events()) == .snapshotDeleted)
-        #expect(model.state.snapshot == .ready(nil))
-        #expect(!model.state.busy)
-        task.cancel()
-    }
-
-    @Test func repositoryErrorsBecomeFailureEvents() async {
-        let model = model(cloud: FailingCloud())
-        model.deleteSnapshot()
-        #expect(await next(model.events()) == .snapshotDeleteFailed)
-        model.showFiles(snapshotId: "x")
-        await settle { model.state.files?.isFailed == true }
-        #expect(model.state.files?.isFailed == true)
-        model.hideFiles()
-        #expect(model.state.files == nil)
-    }
-
-    @Test func emulatorSaves() async {
-        let model = model(FakeData.classic.id)
-        let task = Task { await model.start() }
-        await settle { model.state.emulatorSaves.value?.isEmpty == false }
-        let save = model.state.emulatorSaves.value![0]
-        model.renameEmulatorSave(save, label: " Slot A ")
-        #expect(await next(model.events()) == .emulatorSaveRenamed)
-        #expect(model.state.emulatorSaves.value?[0].name == "Slot A")
-        model.deleteEmulatorSave(save)
-        #expect(await next(model.events()) == .emulatorSaveDeleted)
-        #expect(model.state.emulatorSaves.value?.isEmpty == true)
-        task.cancel()
-    }
-
-    @Test func eventsReachTheScreenAfterItCameBack() async throws {
-        let model = model()
-        await visit({ await model.start() }, until: { model.state.snapshot.isReady })
-        let left = Task { for await _ in model.events() {} }
-        try await Task.sleep(for: .milliseconds(20))
-        left.cancel()
-        await left.value
-        model.deleteSnapshot()
-        await settle { !model.state.busy }
-        #expect(await next(model.events()) == .snapshotDeleted)
-    }
-
-    @Test func comingBackDoesNotBlankTheSections() async {
-        let cloud = GatedCloud()
-        let model = model(cloud: cloud)
-        await visit({ await model.start() }, until: { model.state.snapshot.isReady && model.state.games.isReady })
-        #expect(cloud.snapshotCalls == 1)
-        let task = Task { await model.start() }
-        await settle { cloud.gamesCalls == 2 }
-        try? await Task.sleep(for: .milliseconds(30))
-        // Only the summary reloads, as Android's `changes` → `loadGames()`; the sections stay.
-        #expect(cloud.snapshotCalls == 1)
-        #expect(model.state.snapshot.isReady && model.state.backups.isReady)
-        task.cancel()
-    }
-
-    @Test func leavingBeforeTheLoadFinishedLoadsAgain() async {
-        let cloud = GatedCloud()
-        let (gate, _) = AsyncStream<Void>.makeStream()
-        cloud.gamesGate = gate
-        let model = CloudSavesViewModel(repository: cloud, settings: FakeSettingsRepository())
-        await visit({ await model.start() }, until: { cloud.gamesCalls == 1 })
-        cloud.gamesGate = nil
-        let task = Task { await model.start() }
-        await settle { model.state.games.isReady }
-        #expect(model.state.games.isReady)
-        task.cancel()
-    }
-
-    @Test func closingTheFilesSheetDropsALateResult() async {
-        let cloud = GatedCloud()
-        let (gate, release) = AsyncStream<Void>.makeStream()
-        cloud.gate = gate
-        let model = model(cloud: cloud)
-        model.showFiles(snapshotId: "snap-1")
-        #expect(model.state.files?.isLoading == true)
-        try? await Task.sleep(for: .milliseconds(20))
-        model.hideFiles()
-        release.yield()
-        try? await Task.sleep(for: .milliseconds(30))
-        #expect(model.state.files == nil)
-    }
-
-    @Test func filesGroupByRootInOrder() {
-        func file(_ variant: SnapshotVariant, _ root: String, _ path: String) -> CloudSnapshotFile {
-            CloudSnapshotFile(variant: variant, rawPath: root, relativePath: path, sizeBytes: 1, modifiedAt: nil)
-        }
-        let roots = SnapshotFilesSheet.roots([
-            file(.default, "R1", "b.sav"), file(.profile(lastDigits: "1"), "R2", "x"), file(.default, "R1", "A.sav"),
-        ])
-        #expect(roots.map(\.rawPath) == ["R1", "R2"])
-        #expect(roots[0].files.map(\.relativePath) == ["A.sav", "b.sav"])
     }
 }
 

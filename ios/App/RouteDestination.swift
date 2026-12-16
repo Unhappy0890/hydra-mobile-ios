@@ -44,8 +44,6 @@ struct RouteDestination: View {
             ScreenshotScreen(ownerId: ownerId, screenshotId: screenshotId, browse: browse, dependencies: dependencies)
         case .cloudSaves:
             CloudSavesScreen(dependencies: dependencies)
-        case let .gameCloud(gameId, title, slug):
-            GameCloudScreen(gameId: gameId, title: title, recompilationSlug: slug, dependencies: dependencies)
         case let .cloudGift(giftId):
             CloudGiftScreen(giftId: giftId, dependencies: dependencies)
         case let .recompilation(objectId, slug):
@@ -91,7 +89,6 @@ extension RouteDestination {
         case .gameScreenshots: "GameScreenshotsRoute"
         case .screenshot: "ScreenshotRoute"
         case .cloudSaves: "CloudSavesRoute"
-        case .gameCloud: "GameCloudRoute"
         case .cloudGift: "CloudGiftRoute"
         case .recompilation: "RecompilationRoute"
         case .profile: "ProfileRoute"

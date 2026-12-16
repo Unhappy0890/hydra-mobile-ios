@@ -13,8 +13,6 @@ struct DebugCloudRepository: CloudRepository {
         case empty = "cloud.empty"
         case inactive = "cloud.inactive"
         case giftHandled = "cloud.giftHandled"
-        case filesLoading = "cloud.filesLoading"
-        case filesFailed = "cloud.filesFailed"
     }
 
     let inner: any CloudRepository
@@ -51,15 +49,7 @@ struct DebugCloudRepository: CloudRepository {
     func emulatorSaves(gameId: String) async throws -> [EmulatorSave] {
         try await load([]) { try await inner.emulatorSaves(gameId: gameId) }
     }
-    func snapshotFiles(snapshotId: String) async throws -> [CloudSnapshotFile] {
-        switch mode {
-        case .filesLoading:
-            try await Task.sleep(for: .seconds(86_400))
-            return []
-        case .filesFailed: throw URLError(.notConnectedToInternet)
-        default: return try await inner.snapshotFiles(snapshotId: snapshotId)
-        }
-    }
+    func snapshotFiles(snapshotId: String) async throws -> [CloudSnapshotFile] { try await inner.snapshotFiles(snapshotId: snapshotId) }
     func gift(giftId: String) async throws -> CloudGift {
         var gift = try await load(nil) { try await inner.gift(giftId: giftId) as CloudGift? }
             ?? CloudGift(id: giftId, months: 1, messageHtml: nil, buyer: nil, pendingAcceptance: false)

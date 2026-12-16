@@ -31,7 +31,6 @@ public enum AppRoute: Hashable, Sendable {
 
     // Cloud
     case cloudSaves
-    case gameCloud(gameId: String, title: String, recompilationSlug: String? = nil)
     case cloudGift(giftId: String)
 
     // Recompilations

@@ -16,7 +16,6 @@ private let everyRoute: [AppRoute] = [
     .gameScreenshots(gameId: "steam:1", title: "The Witcher 3", mine: true),
     .screenshot(ownerId: "u-1", screenshotId: "s-1", browse: ["u-1/s-0", "u-1/s-1", "u-1/s-2"]),
     .cloudSaves,
-    .gameCloud(gameId: "steam:1", title: "The Witcher 3", recompilationSlug: "witcher3-native"),
     .cloudGift(giftId: "gift-1"),
     .recompilation(objectId: "292030", slug: "witcher3-native"),
     .profile(userId: "u-1", displayName: "Ana", avatarURL: URL(string: "https://cdn.example/a.png"), isCloudSubscriber: true, souvenirId: "sv-1"),
@@ -38,7 +37,6 @@ private let defaultRoutes: [AppRoute] = [
     .leaderboard(period: "week", scope: "global"),
     .gameScreenshots(gameId: "steam:1", title: "T"),
     .screenshot(ownerId: "u-1", screenshotId: "s-1"),
-    .gameCloud(gameId: "steam:1", title: "T"),
     .profile(userId: "u-1"),
     .conversation(friendId: "u-1", displayName: "Ana"),
 ]
@@ -108,7 +106,7 @@ private func route(_ json: String) throws -> AppRoute {
     @Test func accountOnlyRoutes() {
         let account = everyRoute.filter(\.needsAccount).map(\.kind)
         #expect(Set(account) == [
-            .leaderboardStats, .cloudSaves, .gameCloud, .cloudGift, .conversation, .officialChat,
+            .leaderboardStats, .cloudSaves, .cloudGift, .conversation, .officialChat,
             .notifications, .hiddenGames, .blockedUsers, .settingsSection,
         ])
         #expect(AppRoute.profile(userId: ProfileRepositoryConstants.selfId).needsAccount)
