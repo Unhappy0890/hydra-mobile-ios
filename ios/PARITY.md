@@ -128,101 +128,104 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 
 ### Account gating and toasts
 - [ ] `AccountAccess(signedIn, signIn)` environment; default signed-in (previews) — `Account.kt:18`
-- [ ] `SignInPrompt(icon,title,message)`: empty state with "Sign in" (`core_ui_sign_in`) button + log-in icon calling `signIn` — `Account.kt:25`
-- [ ] ⚠︎ `rememberSignInSnackbar`: toast with message and action "Sign in"; tapping the action performs signIn; scoped to caller's scope — `Account.kt:49`
-- [ ] Snackbar host + app coroutine scope are app-wide (toasts survive screen exit) — `UserUi.kt:33`, `UserUi.kt:35`
+- [x] `SignInPrompt(icon,title,message)`: empty state with "Sign in" (`core_ui_sign_in`) button + log-in icon calling `signIn` — `Account.kt:25`
+- [x] ⚠︎ `rememberSignInSnackbar`: toast with message and action "Sign in"; tapping the action performs signIn; scoped to caller's scope — `Account.kt:49`
+- [x] Snackbar host + app coroutine scope are app-wide (toasts survive screen exit) — `UserUi.kt:33`, `UserUi.kt:35`
 
 ### Navigation helpers
 - [ ] Settled-navigation guard (see shell) — `SettledNavigation.kt:7`
 - [ ] `ScrollToTopOnTabReselect`: no-op if list empty; if first visible index > 6 jump to item 6 first, then animate to 0 — `TabReselect.kt:14`, `TabReselect.kt:19`
+  ↳ iOS: animates straight to the top edge (status-bar-tap style) without the jump-to-item-6 step; a reselect on a pushed screen first pops to the root — `TabReselect.swift` (shell-owned)
 - [ ] Shared avatar (flies between destinations, key `avatar-<userId>`, once per user per screen, never inside sheet/dialog) and `search-header` shared bounds, 400 ms emphasized — `SharedAvatar.kt:39`, `SharedAvatar.kt:26`
+  ↳ iOS: no shared-element flight; the zoom navigation transition (system timing, not 400 ms emphasized) grows the pushed screen out of the marked avatar/search field, off under Reduce Motion — needs `sharedAvatarDestination`/`sharedSearchHeaderDestination` on the destination screens
 
 ### LaunchGuard (external launches)
-- [ ] ⚠︎ `launch(key)` ignored while one pending; pending released when app resumes after leaving it, or after 2000 ms if the app never paused; exception releases immediately — `LaunchGuard.kt:25`, `LaunchGuard.kt:79`
+- [x] ⚠︎ `launch(key)` ignored while one pending; pending released when app resumes after leaving it, or after 2000 ms if the app never paused; exception releases immediately — `LaunchGuard.kt:25`, `LaunchGuard.kt:79`
 
 ### Mature content
-- [ ] Mature dialog: title/message, "Continue" (`core_ui_mature_continue`) / "Go back" (`core_ui_mature_go_back`); outside-tap does NOT dismiss, back = go back — `MatureContent.kt:17`
-- [ ] Game variant: title `core_ui_mature_game_title` "This game contains inappropriate content", message `core_ui_mature_game_message` "%1$s contains content that may not be suitable for all ages. Are you sure you want to continue?" — `MatureContent.kt:46`
-- [ ] ⚠︎ Mature cover: blur(radius) + black scrim of `dim`; on Android < 12 (no blur) opaque-ish 0.92 scrim instead — `MatureContent.kt:55`
-- [ ] Respect `DisplayPreferences.disableMatureContentAlert` (when true no alert/cover) — `GalleryViewer.kt:151`
+- [x] Mature dialog: title/message, "Continue" (`core_ui_mature_continue`) / "Go back" (`core_ui_mature_go_back`); outside-tap does NOT dismiss, back = go back — `MatureContent.kt:17`
+- [x] Game variant: title `core_ui_mature_game_title` "This game contains inappropriate content", message `core_ui_mature_game_message` "%1$s contains content that may not be suitable for all ages. Are you sure you want to continue?" — `MatureContent.kt:46`
+- [x] ⚠︎ Mature cover: blur(radius) + black scrim of `dim`; on Android < 12 (no blur) opaque-ish 0.92 scrim instead — `MatureContent.kt:55`
+- [x] Respect `DisplayPreferences.disableMatureContentAlert` (when true no alert/cover) — `GalleryViewer.kt:151`
 
 ### Gallery viewer (souvenirs + screenshots)
-- [ ] Full-screen black dialog, horizontal pager (keyed by item key), starts at `initialIndex` clamped — `GalleryViewer.kt:147`, `GalleryViewer.kt:179`
-- [ ] ⚠︎ Item types: souvenir (full = `screenshotUrl`) / screenshot (full = `imageUrl`→`thumbnailUrl`; filmstrip thumb = `thumbnailUrl`→`imageUrl`) — `GalleryViewer.kt:96`, `GalleryViewer.kt:111`
-- [ ] ⚠︎ Zoom: pinch 1×–5×, double-tap toggles 2.5× zooming toward finger, reset to 1× on every page change; pan clamped to frame; pager swipe disabled while zoomed (>1.01×); single finger only pans when zoomed — `GalleryViewer.kt:89`, `GalleryViewer.kt:161`, `GalleryViewer.kt:182`, `GalleryViewer.kt:281`, `GalleryViewer.kt:304`
-- [ ] Single tap toggles chrome (top bar, dots, filmstrip, info) with fade; a11y action label `core_ui_souvenir_hide_details` "Hide details"/`core_ui_souvenir_show_details` "Show details"; chrome state saved across rotation — `GalleryViewer.kt:148`, `GalleryViewer.kt:199`
-- [ ] Zoom pill while zoomed: `core_ui_souvenir_zoom` "%1$s×" (1 decimal) + `core_ui_souvenir_zoom_reset` "Double-tap to reset" — `GalleryViewer.kt:232`, `GalleryViewer.kt:646`
-- [ ] ⚠︎ Load more: when current page ≥ size − 3 call `onLoadMore` (fires on every page/size change in that window) — `GalleryViewer.kt:94`, `GalleryViewer.kt:164`
-- [ ] Top bar: close (`core_ui_close` "Close"); counter `core_ui_souvenir_counter` "%1$d of %2$d" only when >1 item; screenshot Info button (`core_ui_screenshot_details` "Screenshot details") if handler given; souvenir "More options" menu (`core_ui_souvenir_more`) only if any of visibility/delete/report handlers exist — `GalleryViewer.kt:339`
-- [ ] Souvenir menu order: "Change visibility" (`core_ui_souvenir_visibility`, lock icon), "Delete souvenir" (`core_ui_souvenir_delete`, red), "Report souvenir" (`core_ui_souvenir_report`); each shown only if its handler is provided; menu closes before invoking — `GalleryViewer.kt:400`
-- [ ] Page dots: max 5 window centred on current, selected dot wide (18×6), others 6×6 at 0.35 alpha; hidden when <2 items — `GalleryViewer.kt:91`, `GalleryViewer.kt:436`
-- [ ] Filmstrip: 72×41 thumbs, current at full alpha with 2 dp border, others 0.6; auto-scrolls so selected sits 3rd; tap animates pager to page; a11y label counter; hidden when <2 items — `GalleryViewer.kt:457`
-- [ ] Info panel: icon (souvenir achievement icon / screenshot game icon), title (achievement name / `screenshotGameTitle`), line `"<game title> · <relative time of unlockedAt>"` for souvenir or `core_ui_gallery_screenshot_line` "Screenshot · %1$s" (relative capturedAt) for screenshot; tapping line opens game via `onGameClick(gameId)` only when both id and handler exist; souvenir tier pill; souvenir description up to 2 lines if not blank — `GalleryViewer.kt:496`
-- [ ] Like buttons: souvenir (`core_ui_souvenir_like` "Like souvenir"/`core_ui_souvenir_unlike` "Unlike souvenir", plural `core_ui_souvenir_likes`); screenshot (`core_ui_screenshot_like`/`unlike`, plural `core_ui_screenshot_likes`); heart filled in `Favorite` colour when liked; ⚠︎ no handler (or screenshot not approved) = static non-interactive pill — `GalleryViewer.kt:571`, `GalleryViewer.kt:580`, `GalleryViewer.kt:609`
-- [ ] Screenshot comments pill (message icon + count, a11y plural `core_ui_screenshot_comments`) only if `onScreenshotComments` given — `GalleryViewer.kt:587`
-- [ ] ⚠︎ Mature souvenir (adult-only, alert enabled, not yet revealed): page covered (blur 24 dp, dim 0.45); filmstrip thumb covered (blur 6 dp); dialog `core_ui_mature_souvenir_title` "This souvenir may contain inappropriate content" / `core_ui_mature_souvenir_message` "%1$s may contain content that is not suitable for all ages. Are you sure you want to view this souvenir?" (game title, blank → `core_ui_mature_unknown_game` "Unknown game"); Continue reveals (per-item, session only); Go back scrolls to last uncovered page, or dismisses viewer if none — `GalleryViewer.kt:153`, `GalleryViewer.kt:256`
-- [ ] ⚠︎ Spoiler screenshot (`isSpoiler`, not revealed): covered, label "Spoiler, tap to reveal" (`core_ui_screenshot_spoiler`) with eye-off icon; tap reveals — `GalleryViewer.kt:154`, `GalleryViewer.kt:200`, `ScreenshotUi.kt:121`
-- [ ] Image a11y: souvenir `core_ui_souvenir_screenshot` "Screenshot for %1$s" (achievement name); screenshot uses its description — `GalleryViewer.kt:275`
-- [ ] Viewer draws under display cutout; back/outside dismisses — `GalleryViewer.kt:142`
+- [x] Full-screen black dialog, horizontal pager (keyed by item key), starts at `initialIndex` clamped — `GalleryViewer.kt:147`, `GalleryViewer.kt:179`
+- [x] ⚠︎ Item types: souvenir (full = `screenshotUrl`) / screenshot (full = `imageUrl`→`thumbnailUrl`; filmstrip thumb = `thumbnailUrl`→`imageUrl`) — `GalleryViewer.kt:96`, `GalleryViewer.kt:111`
+- [x] ⚠︎ Zoom: pinch 1×–5×, double-tap toggles 2.5× zooming toward finger, reset to 1× on every page change; pan clamped to frame; pager swipe disabled while zoomed (>1.01×); single finger only pans when zoomed — `GalleryViewer.kt:89`, `GalleryViewer.kt:161`, `GalleryViewer.kt:182`, `GalleryViewer.kt:281`, `GalleryViewer.kt:304`
+- [x] Single tap toggles chrome (top bar, dots, filmstrip, info) with fade; a11y action label `core_ui_souvenir_hide_details` "Hide details"/`core_ui_souvenir_show_details` "Show details"; chrome state saved across rotation — `GalleryViewer.kt:148`, `GalleryViewer.kt:199`
+- [x] Zoom pill while zoomed: `core_ui_souvenir_zoom` "%1$s×" (1 decimal) + `core_ui_souvenir_zoom_reset` "Double-tap to reset" — `GalleryViewer.kt:232`, `GalleryViewer.kt:646`
+- [x] ⚠︎ Load more: when current page ≥ size − 3 call `onLoadMore` (fires on every page/size change in that window) — `GalleryViewer.kt:94`, `GalleryViewer.kt:164`
+- [x] Top bar: close (`core_ui_close` "Close"); counter `core_ui_souvenir_counter` "%1$d of %2$d" only when >1 item; screenshot Info button (`core_ui_screenshot_details` "Screenshot details") if handler given; souvenir "More options" menu (`core_ui_souvenir_more`) only if any of visibility/delete/report handlers exist — `GalleryViewer.kt:339`
+- [x] Souvenir menu order: "Change visibility" (`core_ui_souvenir_visibility`, lock icon), "Delete souvenir" (`core_ui_souvenir_delete`, red), "Report souvenir" (`core_ui_souvenir_report`); each shown only if its handler is provided; menu closes before invoking — `GalleryViewer.kt:400`
+- [x] Page dots: max 5 window centred on current, selected dot wide (18×6), others 6×6 at 0.35 alpha; hidden when <2 items — `GalleryViewer.kt:91`, `GalleryViewer.kt:436`
+- [x] Filmstrip: 72×41 thumbs, current at full alpha with 2 dp border, others 0.6; auto-scrolls so selected sits 3rd; tap animates pager to page; a11y label counter; hidden when <2 items — `GalleryViewer.kt:457`
+- [x] Info panel: icon (souvenir achievement icon / screenshot game icon), title (achievement name / `screenshotGameTitle`), line `"<game title> · <relative time of unlockedAt>"` for souvenir or `core_ui_gallery_screenshot_line` "Screenshot · %1$s" (relative capturedAt) for screenshot; tapping line opens game via `onGameClick(gameId)` only when both id and handler exist; souvenir tier pill; souvenir description up to 2 lines if not blank — `GalleryViewer.kt:496`
+- [x] Like buttons: souvenir (`core_ui_souvenir_like` "Like souvenir"/`core_ui_souvenir_unlike` "Unlike souvenir", plural `core_ui_souvenir_likes`); screenshot (`core_ui_screenshot_like`/`unlike`, plural `core_ui_screenshot_likes`); heart filled in `Favorite` colour when liked; ⚠︎ no handler (or screenshot not approved) = static non-interactive pill — `GalleryViewer.kt:571`, `GalleryViewer.kt:580`, `GalleryViewer.kt:609`
+- [x] Screenshot comments pill (message icon + count, a11y plural `core_ui_screenshot_comments`) only if `onScreenshotComments` given — `GalleryViewer.kt:587`
+- [x] ⚠︎ Mature souvenir (adult-only, alert enabled, not yet revealed): page covered (blur 24 dp, dim 0.45); filmstrip thumb covered (blur 6 dp); dialog `core_ui_mature_souvenir_title` "This souvenir may contain inappropriate content" / `core_ui_mature_souvenir_message` "%1$s may contain content that is not suitable for all ages. Are you sure you want to view this souvenir?" (game title, blank → `core_ui_mature_unknown_game` "Unknown game"); Continue reveals (per-item, session only); Go back scrolls to last uncovered page, or dismisses viewer if none — `GalleryViewer.kt:153`, `GalleryViewer.kt:256`
+- [x] ⚠︎ Spoiler screenshot (`isSpoiler`, not revealed): covered, label "Spoiler, tap to reveal" (`core_ui_screenshot_spoiler`) with eye-off icon; tap reveals — `GalleryViewer.kt:154`, `GalleryViewer.kt:200`, `ScreenshotUi.kt:121`
+- [x] Image a11y: souvenir `core_ui_souvenir_screenshot` "Screenshot for %1$s" (achievement name); screenshot uses its description — `GalleryViewer.kt:275`
+- [x] Viewer draws under display cutout; back/outside dismisses — `GalleryViewer.kt:142`
 
 ### Screenshot components
-- [ ] Spoiler reveal state saved per screenshot id — `ScreenshotUi.kt:53`
-- [ ] Media 16:9; tap on covered = reveal, else open (a11y `core_ui_screenshot_open` "Open screenshot"); mature-style cover blur 18 dp dim 0.55; large uses `imageUrl`→thumb with thumbnail preview until full loads; no url → image icon placeholder; cache key = url without query — `ScreenshotUi.kt:61`, `ScreenshotUi.kt:118`
-- [ ] Stats chips: like chip (heart, filled+white when liked) toggleable only if `onLike` given AND `isApproved`; else static; comments chip only when `showComments` — `ScreenshotUi.kt:164`
-- [ ] Visibility badge only for own screenshots: Private → lock `core_ui_screenshot_only_me` "Only me"; FriendsOnly → friends icon `core_ui_screenshot_friends_only` "Friends only"; public no badge — `ScreenshotUi.kt:202`
-- [ ] ScreenshotCard: with `showAuthor` shows author avatar+name and relative createdAt chip over image; otherwise a game row below (icon, title, relative capturedAt) that opens the screenshot — `ScreenshotUi.kt:223`
-- [ ] Game title fallback: title ?: "Custom game" (`core_ui_screenshot_custom_game`) if custom else "Unknown game" (`core_ui_screenshot_unknown_game`) — `ScreenshotUi.kt:308`
+- [x] Spoiler reveal state saved per screenshot id — `ScreenshotUi.kt:53`
+- [x] Media 16:9; tap on covered = reveal, else open (a11y `core_ui_screenshot_open` "Open screenshot"); mature-style cover blur 18 dp dim 0.55; large uses `imageUrl`→thumb with thumbnail preview until full loads; no url → image icon placeholder; cache key = url without query — `ScreenshotUi.kt:61`, `ScreenshotUi.kt:118`
+- [x] Stats chips: like chip (heart, filled+white when liked) toggleable only if `onLike` given AND `isApproved`; else static; comments chip only when `showComments` — `ScreenshotUi.kt:164`
+- [x] Visibility badge only for own screenshots: Private → lock `core_ui_screenshot_only_me` "Only me"; FriendsOnly → friends icon `core_ui_screenshot_friends_only` "Friends only"; public no badge — `ScreenshotUi.kt:202`
+- [x] ScreenshotCard: with `showAuthor` shows author avatar+name and relative createdAt chip over image; otherwise a game row below (icon, title, relative capturedAt) that opens the screenshot — `ScreenshotUi.kt:223`
+- [x] Game title fallback: title ?: "Custom game" (`core_ui_screenshot_custom_game`) if custom else "Unknown game" (`core_ui_screenshot_unknown_game`) — `ScreenshotUi.kt:308`
 
 ### Review components
-- [ ] ReviewCard: header author (avatar shared-element) or game (cover); score tag "N/5"; "Played for %1$s" (`core_ui_review_played_for`, hidden when 0 min); "Played with %1$s" (`core_ui_review_played_with`) when recompilation; date medium locale format — `SocialUi.kt:63`, `SocialUi.kt:137`, `SocialUi.kt:143`, `SocialUi.kt:251`
-- [ ] Body is HTML, trimmed, collapsed to 3 lines on card; if machine translated: toggle "Show original (translated from %1$s)" / "Hide original" (language name from code); original shown beneath in secondary colour tagged with its language and lifts line limit; toggle state saved per review id — `ReviewText.kt:51`, `ReviewText.kt:101`, `SocialUi.kt:146`
-- [ ] Card tap (when `onClick`) opens thread, a11y `core_ui_review_open` "Open review"; header tap opens author/game — `SocialUi.kt:100`
-- [ ] Votes: thumbs up/down counts with plurals (`core_ui_upvotes`/`downvotes`), highlighted when `myVote` matches; interactive only if `onVote` given; tapping own current vote still sends (view model decides toggle) — `SocialUi.kt:161`
-- [ ] "Reply"/"%d reply|replies" text button shown only for author header with `onClick` — `SocialUi.kt:179`
-- [ ] ⚠︎ Blocked author: card replaced by notice `core_ui_review_blocked` "Review from blocked user" (reply variant `core_ui_reply_blocked`) with "Show"; once shown a "Hide" button appears; state saved per review — `SocialUi.kt:73`, `SocialUi.kt:176`, `SocialUi.kt:254`
-- [ ] Options menu (`core_ui_review_options`) only if report or delete handler: "Report review" (flag) then "Delete review" (red); delete asks dialog `core_ui_review_delete_title` "Delete your review?" / `core_ui_review_delete_text` "Your review and every reply to it will be removed. This can't be undone." with "Delete review" (red) / "Cancel" — `SocialUi.kt:79`, `SocialUi.kt:191`
-- [ ] ReviewActions: ⚠︎ vote gated on signed in — guests get toast `core_ui_review_sign_in_to_vote` "Sign in to vote on reviews" + Sign in action — `ReviewActions.kt:33`, `ReviewActions.kt:103`
-- [ ] ⚠︎ One in-flight vote per review id (second tap ignored until finished); failure toast `core_ui_review_vote_failed` "Couldn't save your vote. Try again." — `ReviewActions.kt:86`
-- [ ] Delete: only if `canDelete` (default own review); toast `core_ui_review_deleted` "Review deleted" or `core_ui_review_delete_failed` "Couldn't delete your review. Try again." (Short duration) — `ReviewActions.kt:97`
-- [ ] ⚠︎ Report available only when signed in AND not own AND not deletable by you; opens report sheet; result toast from `ReviewReportResult` — `ReviewActions.kt:38`
-- [ ] Report sheet: title `core_ui_report_review` "Report review" / `core_ui_report_reply` "Report reply"; subtitle `core_ui_report_review_reason` "Why are you reporting this review?" / `core_ui_report_reply_reason`; radio reasons in order Hate speech, Sexual content, Violence, Spam, Personal information, Other (default Hate speech selected); details field placeholder "Details (optional)" (3–6 lines, sentence caps), hard cap 255 chars with counter "%1$d/%2$d"; "Report" button (flag icon); reason+text saved across rotation; submit closes sheet, then toast — `ReviewReport.kt:45`, `ReviewReport.kt:53`
-- [ ] Report toasts: Sent "Report sent. Thanks, moderators will review it."; AlreadyReported "You already reported this"; RateLimited "You've sent too many reports. Try again later."; Gone "This is no longer available"; Failed "Couldn't send the report. Try again." — `ReviewReport.kt:104`
-- [ ] Score tag, tier pill: Platinum (cyan gradient) / Rare (amber) / none — `SocialUi.kt:236`, `SocialUi.kt:307`
+- [x] ReviewCard: header author (avatar shared-element) or game (cover); score tag "N/5"; "Played for %1$s" (`core_ui_review_played_for`, hidden when 0 min); "Played with %1$s" (`core_ui_review_played_with`) when recompilation; date medium locale format — `SocialUi.kt:63`, `SocialUi.kt:137`, `SocialUi.kt:143`, `SocialUi.kt:251`
+- [x] Body is HTML, trimmed, collapsed to 3 lines on card; if machine translated: toggle "Show original (translated from %1$s)" / "Hide original" (language name from code); original shown beneath in secondary colour tagged with its language and lifts line limit; toggle state saved per review id — `ReviewText.kt:51`, `ReviewText.kt:101`, `SocialUi.kt:146`
+- [x] Card tap (when `onClick`) opens thread, a11y `core_ui_review_open` "Open review"; header tap opens author/game — `SocialUi.kt:100`
+- [x] Votes: thumbs up/down counts with plurals (`core_ui_upvotes`/`downvotes`), highlighted when `myVote` matches; interactive only if `onVote` given; tapping own current vote still sends (view model decides toggle) — `SocialUi.kt:161`
+- [x] "Reply"/"%d reply|replies" text button shown only for author header with `onClick` — `SocialUi.kt:179`
+- [x] ⚠︎ Blocked author: card replaced by notice `core_ui_review_blocked` "Review from blocked user" (reply variant `core_ui_reply_blocked`) with "Show"; once shown a "Hide" button appears; state saved per review — `SocialUi.kt:73`, `SocialUi.kt:176`, `SocialUi.kt:254`
+- [x] Options menu (`core_ui_review_options`) only if report or delete handler: "Report review" (flag) then "Delete review" (red); delete asks dialog `core_ui_review_delete_title` "Delete your review?" / `core_ui_review_delete_text` "Your review and every reply to it will be removed. This can't be undone." with "Delete review" (red) / "Cancel" — `SocialUi.kt:79`, `SocialUi.kt:191`
+- [x] ReviewActions: ⚠︎ vote gated on signed in — guests get toast `core_ui_review_sign_in_to_vote` "Sign in to vote on reviews" + Sign in action — `ReviewActions.kt:33`, `ReviewActions.kt:103`
+- [x] ⚠︎ One in-flight vote per review id (second tap ignored until finished); failure toast `core_ui_review_vote_failed` "Couldn't save your vote. Try again." — `ReviewActions.kt:86`
+- [x] Delete: only if `canDelete` (default own review); toast `core_ui_review_deleted` "Review deleted" or `core_ui_review_delete_failed` "Couldn't delete your review. Try again." (Short duration) — `ReviewActions.kt:97`
+- [x] ⚠︎ Report available only when signed in AND not own AND not deletable by you; opens report sheet; result toast from `ReviewReportResult` — `ReviewActions.kt:38`
+- [x] Report sheet: title `core_ui_report_review` "Report review" / `core_ui_report_reply` "Report reply"; subtitle `core_ui_report_review_reason` "Why are you reporting this review?" / `core_ui_report_reply_reason`; radio reasons in order Hate speech, Sexual content, Violence, Spam, Personal information, Other (default Hate speech selected); details field placeholder "Details (optional)" (3–6 lines, sentence caps), hard cap 255 chars with counter "%1$d/%2$d"; "Report" button (flag icon); reason+text saved across rotation; submit closes sheet, then toast — `ReviewReport.kt:45`, `ReviewReport.kt:53`
+- [x] Report toasts: Sent "Report sent. Thanks, moderators will review it."; AlreadyReported "You already reported this"; RateLimited "You've sent too many reports. Try again later."; Gone "This is no longer available"; Failed "Couldn't send the report. Try again." — `ReviewReport.kt:104`
+- [x] Score tag, tier pill: Platinum (cyan gradient) / Rare (amber) / none — `SocialUi.kt:236`, `SocialUi.kt:307`
 
 ### Sort & filter helpers
-- [ ] `SortFilterAction` icon button "Sort & filter" (`core_ui_sort_and_filter`); when filters active shows 10 dp dot and state description "Filters on" — `SortFilter.kt:48`
-- [ ] Sheet title/subtitle, section (overline + optional action/footer + wrapping chips), chip: selected = white fill + check (or custom icon), unselected outlined; optional long-press (collection options) with a11y label; radio role by default — `SortFilter.kt:74`, `SortFilter.kt:97`, `SortFilter.kt:119`
+- [x] `SortFilterAction` icon button "Sort & filter" (`core_ui_sort_and_filter`); when filters active shows 10 dp dot and state description "Filters on" — `SortFilter.kt:48`
+- [x] Sheet title/subtitle, section (overline + optional action/footer + wrapping chips), chip: selected = white fill + check (or custom icon), unselected outlined; optional long-press (collection options) with a11y label; radio role by default — `SortFilter.kt:74`, `SortFilter.kt:97`, `SortFilter.kt:119`
 
 ### Game cards
-- [ ] LibraryGameCard (2:3): cover with Steam cover fallbacks (`library_600x900_2x.jpg` → `library_600x900.jpg` → `header.jpg`, small first on cards, large first on `GameCover`) — `GameUi.kt:96`
-- [ ] ⚠︎ Classic games with no custom cover use ClassicsCover: blurred backdrop (Android 12+ only), art fit at 80% with 4 dp corner, aspect from loaded image — `GameUi.kt:182`, `GameUi.kt:113`
-- [ ] Top-left: green "Playing" pill (`core_ui_library_playing`) when `playingNow`, else playtime pill; playtime short form when card < 200 dp wide; ⚠︎ manual-playtime shows warning triangle with a11y `core_ui_library_manual_playtime` "This playtime has been manually updated" instead of clock — `GameUi.kt:198`, `GameUi.kt:319`
-- [ ] Playtime text: <120 min → "N minute(s)" (short "Nm"); ≥120 → "N hour(s)" floored (short "Nh") — `GameUi.kt:465`
-- [ ] Top-right badges: store badge (Steam logo / Epic logo, "+" when both; a11y `core_ui_library_steam_badge`/`epic_badge`/`steam_and_epic_badge`) then console badge from `classicsBadgeLabel` (PS, PS2, PS3, PSP, GC, Wii, GB, GBC, GBA, N64, SNES, NES via regexes) only for classics — `GameUi.kt:350`, `GameUi.kt:481`
-- [ ] Achievement strip when total > 0: trophy, "X / Y", "NN%" (truncated), or trophy icon once complete (gold; platinum cyan on profiles with `showPlatinum`/`isPlatinum` = total>0 and unlocked ≥ total); progress bar (platinum gradient when platinum) — `GameUi.kt:413`, `GameUi.kt:217`
-- [ ] Card a11y: "%1$s, %2$s played" + ", X of Y achievements" + ", Platinum"; long-press (when provided) labelled `core_ui_library_card_actions` "Game actions" — `GameUi.kt:283`
-- [ ] LibraryGameLargeCard: hero (→cover) art, centred logo (60% width, 45% height) or 2-line bold title when no logo; store, playtime, console badges top-right; default height 188 dp — `GameUi.kt:225`
-- [ ] 2:3 `GameCover` with gamepad placeholder icon — `GameUi.kt:63`
+- [x] LibraryGameCard (2:3): cover with Steam cover fallbacks (`library_600x900_2x.jpg` → `library_600x900.jpg` → `header.jpg`, small first on cards, large first on `GameCover`) — `GameUi.kt:96`
+- [x] ⚠︎ Classic games with no custom cover use ClassicsCover: blurred backdrop (Android 12+ only), art fit at 80% with 4 dp corner, aspect from loaded image — `GameUi.kt:182`, `GameUi.kt:113`
+- [x] Top-left: green "Playing" pill (`core_ui_library_playing`) when `playingNow`, else playtime pill; playtime short form when card < 200 dp wide; ⚠︎ manual-playtime shows warning triangle with a11y `core_ui_library_manual_playtime` "This playtime has been manually updated" instead of clock — `GameUi.kt:198`, `GameUi.kt:319`
+- [x] Playtime text: <120 min → "N minute(s)" (short "Nm"); ≥120 → "N hour(s)" floored (short "Nh") — `GameUi.kt:465`
+- [x] Top-right badges: store badge (Steam logo / Epic logo, "+" when both; a11y `core_ui_library_steam_badge`/`epic_badge`/`steam_and_epic_badge`) then console badge from `classicsBadgeLabel` (PS, PS2, PS3, PSP, GC, Wii, GB, GBC, GBA, N64, SNES, NES via regexes) only for classics — `GameUi.kt:350`, `GameUi.kt:481`
+- [x] Achievement strip when total > 0: trophy, "X / Y", "NN%" (truncated), or trophy icon once complete (gold; platinum cyan on profiles with `showPlatinum`/`isPlatinum` = total>0 and unlocked ≥ total); progress bar (platinum gradient when platinum) — `GameUi.kt:413`, `GameUi.kt:217`
+- [x] Card a11y: "%1$s, %2$s played" + ", X of Y achievements" + ", Platinum"; long-press (when provided) labelled `core_ui_library_card_actions` "Game actions" — `GameUi.kt:283`
+- [x] LibraryGameLargeCard: hero (→cover) art, centred logo (60% width, 45% height) or 2-line bold title when no logo; store, playtime, console badges top-right; default height 188 dp — `GameUi.kt:225`
+- [x] 2:3 `GameCover` with gamepad placeholder icon — `GameUi.kt:63`
 
 ### Users, leaderboards, misc
-- [ ] ⚠︎ Avatar: `avatarUrl` else generated pixel avatar `<API>avatars?seed=<urlencoded id>`; tile colour deterministic from id hash over 12-colour palette, `me` = BrandBlue; presence orb: null/Unknown none, Offline grey, InGame/Online green — `UserUi.kt:37`, `UserUi.kt:44`, `UserUi.kt:52`, `UserUi.kt:73`
-- [ ] `GameActivityLine`: game icon (→cover), title, " · <formatPlaytime(sessionMinutes)>" — `UserUi.kt:93`
-- [ ] Leaderboard values: Duration < 120 min → "N min" (≥1 if >0, 0 if 0) else "N h" with 1 decimal when <10 h else 0 decimals; Days plural `core_ui_leaderboard_days`; Count locale integer — `LeaderboardUi.kt:74`, `LeaderboardUi.kt:81`
-- [ ] LeaderboardRow 56 dp: rank strip (gold/silver/bronze gradient for ranks 1–3 when `medal`), banner background, avatar, name bold, "You" chip (`core_ui_you`) for viewer, trend subtitle, value right; viewer row has distinct surface — `LeaderboardUi.kt:93`, `LeaderboardUi.kt:176`
-- [ ] `RankGapMarker`: three dots between non-adjacent ranks — `LeaderboardUi.kt:191`
-- [ ] Tested medal (Platinum/Gold/Silver/Bronze/Untested) labels `core_ui_tested_*`; Untested uses dash mark — `RecompilationUi.kt:34`, `RecompilationUi.kt:61`
-- [ ] RowPageButtons: prev/next chevrons ("Show previous" / "Show more") page a horizontal row by items fully in view; hidden when row fits; each disabled at its edge — `RowPageButtons.kt:25`, `RowPageButtons.kt:58`
-- [ ] Formatters: `formatPlaytime` ("8m", "1h 12m" only when hours<10 and minutes≠0, else "18h"); `formatRelativeTime` ("Now" under 1 min, else system relative span); `formatCompact` (K/M, M from 999 950, trailing ".0" dropped); rating 1 decimal; percent integer ≥10 else 1 decimal; `languageName` title-cased display name, unknown → upper-cased code — `Formatters.kt:8`, `Formatters.kt:16`, `Formatters.kt:22`, `Formatters.kt:30`, `Formatters.kt:32`, `Formatters.kt:39`
-- [ ] Legal links: `https://legal.hydralauncher.gg/{privacy-policy,terms-of-use}.html`, with `/pt-BR` prefix when device language is `pt` — `LegalLinks.kt:5`
-- [ ] Display preferences environment (`LocalDisplayPreferences`) provided from `displayPreferencesRepository.preferences` — `DisplayPreferencesUi.kt:6`, `HydraApp.kt:215`
+- [x] ⚠︎ Avatar: `avatarUrl` else generated pixel avatar `<API>avatars?seed=<urlencoded id>`; tile colour deterministic from id hash over 12-colour palette, `me` = BrandBlue; presence orb: null/Unknown none, Offline grey, InGame/Online green — `UserUi.kt:37`, `UserUi.kt:44`, `UserUi.kt:52`, `UserUi.kt:73`
+- [x] `GameActivityLine`: game icon (→cover), title, " · <formatPlaytime(sessionMinutes)>" — `UserUi.kt:93`
+- [x] Leaderboard values: Duration < 120 min → "N min" (≥1 if >0, 0 if 0) else "N h" with 1 decimal when <10 h else 0 decimals; Days plural `core_ui_leaderboard_days`; Count locale integer — `LeaderboardUi.kt:74`, `LeaderboardUi.kt:81`
+- [x] LeaderboardRow 56 dp: rank strip (gold/silver/bronze gradient for ranks 1–3 when `medal`), banner background, avatar, name bold, "You" chip (`core_ui_you`) for viewer, trend subtitle, value right; viewer row has distinct surface — `LeaderboardUi.kt:93`, `LeaderboardUi.kt:176`
+- [x] `RankGapMarker`: three dots between non-adjacent ranks — `LeaderboardUi.kt:191`
+- [x] Tested medal (Platinum/Gold/Silver/Bronze/Untested) labels `core_ui_tested_*`; Untested uses dash mark — `RecompilationUi.kt:34`, `RecompilationUi.kt:61`
+- [x] RowPageButtons: prev/next chevrons ("Show previous" / "Show more") page a horizontal row by items fully in view; hidden when row fits; each disabled at its edge — `RowPageButtons.kt:25`, `RowPageButtons.kt:58`
+- [x] Formatters: `formatPlaytime` ("8m", "1h 12m" only when hours<10 and minutes≠0, else "18h"); `formatRelativeTime` ("Now" under 1 min, else system relative span); `formatCompact` (K/M, M from 999 950, trailing ".0" dropped); rating 1 decimal; percent integer ≥10 else 1 decimal; `languageName` title-cased display name, unknown → upper-cased code — `Formatters.kt:8`, `Formatters.kt:16`, `Formatters.kt:22`, `Formatters.kt:30`, `Formatters.kt:32`, `Formatters.kt:39`
+- [x] Legal links: `https://legal.hydralauncher.gg/{privacy-policy,terms-of-use}.html`, with `/pt-BR` prefix when device language is `pt` — `LegalLinks.kt:5`
+- [x] Display preferences environment (`LocalDisplayPreferences`) provided from `displayPreferencesRepository.preferences` — `DisplayPreferencesUi.kt:6`, `HydraApp.kt:215`
 
 ### core/designsystem behaviours worth checking
-- [ ] ⚠︎ `rememberAnimationsEnabled`: false when system animation scale is 0 ("Remove animations") — decorative motion must stay still (iOS: `accessibilityReduceMotion`) — `Motion.kt:10`
-- [ ] Favorite heart: fill 150 ms, pop (scale 0.82, 350 ms spring-ish), 8-dot burst (25 dp reach, ±16° jitter, up to 70 ms delay, 600 ms); animates on taps only, not on initial favorited state; `enabled=false` dims but stays tappable to explain why — `FavoriteButton.kt:46`, `FavoriteButton.kt:110`
-- [ ] Fullscreen image viewer: pinch 1–5×, double-tap 2.5× toward tap, pan while zoomed, vertical drag at 1× to dismiss (threshold 280 px, backdrop fades while dragging, snaps back otherwise), close button, draws under cutout — `FullscreenImageViewer.kt:36`, `FullscreenImageViewer.kt:62`, `FullscreenImageViewer.kt:104`
-- [ ] Hero scroll fade: hero stays pinned, fades into background over fade distance with parallax; top-bar fill over 48 dp and title fade over 24 dp — `HeroScroll.kt:22`, `HeroScroll.kt:44`
+- [x] ⚠︎ `rememberAnimationsEnabled`: false when system animation scale is 0 ("Remove animations") — decorative motion must stay still (iOS: `accessibilityReduceMotion`) — `Motion.kt:10`
+- [x] Favorite heart: fill 150 ms, pop (scale 0.82, 350 ms spring-ish), 8-dot burst (25 dp reach, ±16° jitter, up to 70 ms delay, 600 ms); animates on taps only, not on initial favorited state; `enabled=false` dims but stays tappable to explain why — `FavoriteButton.kt:46`, `FavoriteButton.kt:110`
+- [x] Fullscreen image viewer: pinch 1–5×, double-tap 2.5× toward tap, pan while zoomed, vertical drag at 1× to dismiss (threshold 280 px, backdrop fades while dragging, snaps back otherwise), close button, draws under cutout — `FullscreenImageViewer.kt:36`, `FullscreenImageViewer.kt:62`, `FullscreenImageViewer.kt:104`
+- [x] Hero scroll fade: hero stays pinned, fades into background over fade distance with parallax; top-bar fill over 48 dp and title fade over 24 dp — `HeroScroll.kt:22`, `HeroScroll.kt:44`
 - [ ] Pull-to-refresh box styled `SurfaceHighest` container, `Muted` indicator — `PullToRefresh.kt:29`
-- [ ] No haptic feedback anywhere in Android (`HapticFeedback` not used); any iOS haptics are additive
+  ↳ iOS: native `.refreshable` refresh control; no Material container to style (tint would have to come from the app)
+- [x] No haptic feedback anywhere in Android (`HapticFeedback` not used); any iOS haptics are additive
 
 ### Possible gaps (no iOS equivalent planned)
 - Chat message sound (`SoundPool`, 0.35 volume, plays on every incoming chat message app-wide): no AVAudio/AudioToolbox usage found in `ios/` — `ChatMessageSound.kt:12`, `HydraAppViewModel.kt:57`
