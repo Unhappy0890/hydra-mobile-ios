@@ -38,91 +38,104 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 ## app (shell)
 
 ### Launch and root state
-- [ ] Launch state machine: `Loading` until session restored; then `Main` if onboarding completed else `Onboarding` — `HydraAppViewModel.kt:93`
-- [ ] ⚠︎ `Loading` shows only a `SurfaceLowest` blank (system splash covers it); iOS must hold launch screen until `sessionRepository.restored` — `HydraApp.kt:128`, `MainActivity.kt:25`
-- [ ] Launch-state change cross-fades: fadeIn 400 ms togetherWith fadeOut 300 ms — `HydraApp.kt:123`
-- [ ] Onboarding replaces whole app (no tabs); onboarding owns the first-entrance animated splash (the system splash is a blank #0D0D0D) — `HydraApp.kt:129`, `MainActivity.kt:23`
-- [ ] ⚠︎ Guest "Sign in" = `onboardingRepository.reset()` which sends app back to Onboarding (state `Onboarding` again) — `HydraAppViewModel.kt:170`
-- [ ] Dark-only, light status/nav bar icons, edge-to-edge transparent bars — `MainActivity.kt:26`
+- [x] Launch state machine: `Loading` until session restored; then `Main` if onboarding completed else `Onboarding` — `HydraAppViewModel.kt:93`
+- [x] ⚠︎ `Loading` shows only a `SurfaceLowest` blank (system splash covers it); iOS must hold launch screen until `sessionRepository.restored` — `HydraApp.kt:128`, `MainActivity.kt:25`
+- [x] Launch-state change cross-fades: fadeIn 400 ms togetherWith fadeOut 300 ms — `HydraApp.kt:123`
+- [x] Onboarding replaces whole app (no tabs); onboarding owns the first-entrance animated splash (the system splash is a blank #0D0D0D) — `HydraApp.kt:129`, `MainActivity.kt:23`
+- [x] ⚠︎ Guest "Sign in" = `onboardingRepository.reset()` which sends app back to Onboarding (state `Onboarding` again) — `HydraAppViewModel.kt:170`
+- [x] Dark-only, light status/nav bar icons, edge-to-edge transparent bars — `MainActivity.kt:26`
 - [ ] Portrait only (`screenOrientation=portrait`); soft input adjustResize — `AndroidManifest.xml:24`
-- [ ] Android declares no deep links / URL intent filters (only MAIN/LAUNCHER); only push-intent opening — `AndroidManifest.xml:27`
-- [ ] Permissions: INTERNET, ACCESS_NETWORK_STATE, POST_NOTIFICATIONS — `AndroidManifest.xml:5`
+  ↳ iOS: iPhone is portrait only; iPad keeps all four orientations, since iPadOS 26 windows must resize (`UIRequiresFullScreen` is deprecated). SwiftUI's keyboard avoidance stands in for adjustResize
+- [x] Android declares no deep links / URL intent filters (only MAIN/LAUNCHER); only push-intent opening — `AndroidManifest.xml:27`
+- [x] Permissions: INTERNET, ACCESS_NETWORK_STATE, POST_NOTIFICATIONS — `AndroidManifest.xml:5`
 
 ### Tab shell
-- [ ] Five tabs in order Home, Library, Friends, Ranking, Settings; labels `nav_home` "Home", `nav_library` "Library", `nav_friends` "Friends", `nav_ranking` "Ranking", `nav_settings` "Settings" — `HydraNavigationBar.kt:29`
-- [ ] ⚠︎ Ranking tab only present when `leaderboardsRepository.features.enabled`; initial value computed from current features — `HydraAppViewModel.kt:62`
-- [ ] ⚠︎ If features become `known` and the selected tab is no longer in destinations (Ranking removed while selected) reset selection to Home — `HydraApp.kt:156`
-- [ ] Selected tab survives rotation/process (rememberSaveable); tabs are sections, not stacks: switching keeps each tab's scroll/filter state (saveable state per tab) — `HydraApp.kt:155`, `HydraTabsShell.kt:66`
+- [x] Five tabs in order Home, Library, Friends, Ranking, Settings; labels `nav_home` "Home", `nav_library` "Library", `nav_friends` "Friends", `nav_ranking` "Ranking", `nav_settings` "Settings" — `HydraNavigationBar.kt:29`
+- [x] ⚠︎ Ranking tab only present when `leaderboardsRepository.features.enabled`; initial value computed from current features — `HydraAppViewModel.kt:62`
+- [x] ⚠︎ If features become `known` and the selected tab is no longer in destinations (Ranking removed while selected) reset selection to Home — `HydraApp.kt:156`
+- [x] Selected tab survives rotation/process (rememberSaveable); tabs are sections, not stacks: switching keeps each tab's scroll/filter state (saveable state per tab) — `HydraApp.kt:155`, `HydraTabsShell.kt:66`
 - [ ] Detail screens sit above the shell (bar hidden, tab selection untouched) — `HydraTabsShell.kt:22`
-- [ ] ⚠︎ Tapping the already-selected tab emits a "reselect" for that tab only → screen scrolls to top (see `ScrollToTopOnTabReselect`) — `HydraTabsShell.kt:54`
+  ↳ iOS: by decision the tab bar stays on pushed screens (each tab has its own NavigationStack); only chat and full-screen media hide it with `.toolbarVisibility(.hidden, for: .tabBar)`. Tab selection is untouched, as on Android
+- [x] ⚠︎ Tapping the already-selected tab emits a "reselect" for that tab only → screen scrolls to top (see `ScrollToTopOnTabReselect`) — `HydraTabsShell.kt:54`
 - [ ] ⚠︎ Back on a non-Home tab returns to Home (tab's own back handlers win, e.g. search/overlays) — `HydraTabsShell.kt:43`
-- [ ] Friends tab badge = received friend requests + chat `totalUnread` + official chat unread; red badge, shows "99+" above 99; a11y `nav_friends_badge` "%1$d new"; hidden at 0 — `HydraAppViewModel.kt:77`, `HydraNavigationBar.kt:56`
+  ↳ iOS: dropped: iOS has no system back (see Platform mapping)
+- [x] Friends tab badge = received friend requests + chat `totalUnread` + official chat unread; red badge, shows "99+" above 99; a11y `nav_friends_badge` "%1$d new"; hidden at 0 — `HydraAppViewModel.kt:77`, `HydraNavigationBar.kt:56`
 - [ ] Selected label bold, unselected medium; 1 dp top divider on bar — `HydraNavigationBar.kt:48`
-- [ ] Notifications badge (unread count) is passed to Home and Ranking top bars (not a tab badge); also to leaderboard sub-screens — `HydraApp.kt:258`, `HydraApp.kt:279`, `HydraApp.kt:312`
-- [ ] Tab-switch shortcuts from content: Home "see library" → Library tab, "see friends" → Friends tab — `HydraApp.kt:256`
-- [ ] ⚠︎ `onFindFriends` (leaderboards), `onLibraryClick` (leaderboards), profile `onFriendsClick`, profile `onSettingsClick`: pop back to the tab shell root (only if pop succeeded) THEN select Friends/Library/Friends/Settings tab — `HydraApp.kt:304`, `HydraApp.kt:307`, `HydraApp.kt:336`, `HydraApp.kt:346`
+  ↳ iOS: the system Liquid Glass tab bar draws the selection pill and label weights, with no divider ("Tab bar spec" artboard)
+- [x] Notifications badge (unread count) is passed to Home and Ranking top bars (not a tab badge); also to leaderboard sub-screens — `HydraApp.kt:258`, `HydraApp.kt:279`, `HydraApp.kt:312`
+- [x] Tab-switch shortcuts from content: Home "see library" → Library tab, "see friends" → Friends tab — `HydraApp.kt:256`
+- [x] ⚠︎ `onFindFriends` (leaderboards), `onLibraryClick` (leaderboards), profile `onFriendsClick`, profile `onSettingsClick`: pop back to the tab shell root (only if pop succeeded) THEN select Friends/Library/Friends/Settings tab — `HydraApp.kt:304`, `HydraApp.kt:307`, `HydraApp.kt:336`, `HydraApp.kt:346`
 
 ### Foreground, offline, badges
-- [ ] Foreground lifecycle (start/stop): chat + official chat sockets live only while on screen (`setForeground`); on foreground also `notificationsRepository.refreshCount()` — `HydraAppViewModel.kt:86`, `HydraApp.kt:173`
+- [x] Foreground lifecycle (start/stop): chat + official chat sockets live only while on screen (`setForeground`); on foreground also `notificationsRepository.refreshCount()` — `HydraAppViewModel.kt:86`, `HydraApp.kt:173`
 - [ ] Offline banner shows `offline_banner` "You're offline · showing saved data" with wifi-off icon (16 dp) on `SurfaceHigh` strip; fade + expand/shrink from bottom — `OfflineBanner.kt:28`
-- [ ] ⚠︎ Offline is debounced: goes offline only after 1500 ms (`OFFLINE_GRACE_MILLIS`); coming online hides immediately (0 ms); hides while no subscribers 5 s — `HydraAppViewModel.kt:113`
-- [ ] Banner sits at bottom above tab bar (on tabs) or above system nav bar (detail screens), inset animates between the two — `HydraApp.kt:164`, `HydraApp.kt:385`
-- [ ] Snackbar/toast host sits above bar and stacks above banner height while banner shows — `HydraApp.kt:187`
+  ↳ iOS: same text and wifi-off icon, fading and moving up from the bottom, but in a glass capsule rather than a `SurfaceHigh` strip (canvas)
+- [x] ⚠︎ Offline is debounced: goes offline only after 1500 ms (`OFFLINE_GRACE_MILLIS`); coming online hides immediately (0 ms); hides while no subscribers 5 s — `HydraAppViewModel.kt:113`
+- [x] Banner sits at bottom above tab bar (on tabs) or above system nav bar (detail screens), inset animates between the two — `HydraApp.kt:164`, `HydraApp.kt:385`
+- [x] Snackbar/toast host sits above bar and stacks above banner height while banner shows — `HydraApp.kt:187`
 - [ ] Toast look: black `Background` card, 4 px radius, 1 dp `BorderStrong` hairline, `Muted` text, action label in `Muted` text button — `HydraApp.kt:188`
-- [ ] App-wide environment provided: snackbar host, app-lifetime coroutine scope (toasts/actions outlive screens), account access, display preferences, shared-transition scope — `HydraApp.kt:211`
+  ↳ iOS: glass toast per the "Sheets, dialogs & toasts" artboard (Platform mapping), action as an outline button. Every toast holds 4 s and a new one replaces the last; Android queues them, and its sign-in snackbar (an action with no duration) stays until the screen leaves
+- [x] App-wide environment provided: snackbar host, app-lifetime coroutine scope (toasts/actions outlive screens), account access, display preferences, shared-transition scope — `HydraApp.kt:211`
 
 ### Chat sound
 - [ ] ⚠︎ Any incoming chat message (`chatRepository.incomingMessages`) plays a short sound at volume 0.35, 1 stream max, notification-communication usage (respects silent mode); runs app-wide while VM alive, regardless of screen — `HydraAppViewModel.kt:57`, `ChatMessageSound.kt:13`, `ChatMessageSound.kt:29`
 
 ### Navigation graph and transitions
 - [ ] Motion: every push slides new screen in from right over old; old drifts 1/4 left and fades to alpha 0.6; pop is the mirror; 400 ms emphasized-decelerate (0.2,0,0,1); predictive-back uses linear so screen follows finger — `NavMotion.kt:22`
+  ↳ iOS: the system NavigationStack push and pop, with the interactive edge swipe
 - [ ] ⚠︎ Tabs ⇄ Search uses fade (SearchFadeIn/Out) instead of slide — `HydraApp.kt:235`
+  ↳ iOS: search is a push on the tab's stack; it can zoom out of the search field (`sharedSearchHeader`), but no screen applies `sharedSearchHeaderDestination` yet
 - [ ] Avatars fly between destinations (shared element) and search header shared bounds (400 ms emphasized) — `HydraApp.kt:210`, `SharedAvatar.kt:39`, `SharedAvatar.kt:53`
-- [ ] ⚠︎ All navigate/pop go through `navigateOnce/popOnce/popToOnce`: ignored while current entry not RESUMED (blocks double-tap double-push and mid-transition pops) — `SettledNavigation.kt:7`
-- [ ] Route table (Android destination → iOS): Tabs(root); recompilation → `AppRoute.recompilation`; cloud → `.cloudSaves/.gameCloud/.cloudGift`; leaderboards → `.leaderboard/.leaderboardStats`; search → `.search`; game → `.game/.achievements/.compareAchievements/.reviews/.reviewThread`; profile → `.profile/.profileFriends`; conversation → `.conversation/.officialChat`; notifications → `.notifications`; screenshots → `.gameScreenshots/.screenshot`; hiddenGames → `.hiddenGames`; settings section → `.settingsSection`; blockedUsers → `.blockedUsers` — `HydraApp.kt:224`
+  ↳ iOS: the zoom navigation transition stands in (see core/ui); the shell gives each tab stack a namespace, but no screen applies `sharedAvatarDestination` yet
+- [x] ⚠︎ All navigate/pop go through `navigateOnce/popOnce/popToOnce`: ignored while current entry not RESUMED (blocks double-tap double-push and mid-transition pops) — `SettledNavigation.kt:7`
+- [x] Route table (Android destination → iOS): Tabs(root); recompilation → `AppRoute.recompilation`; cloud → `.cloudSaves/.gameCloud/.cloudGift`; leaderboards → `.leaderboard/.leaderboardStats`; search → `.search`; game → `.game/.achievements/.compareAchievements/.reviews/.reviewThread`; profile → `.profile/.profileFriends`; conversation → `.conversation/.officialChat`; notifications → `.notifications`; screenshots → `.gameScreenshots/.screenshot`; hiddenGames → `.hiddenGames`; settings section → `.settingsSection`; blockedUsers → `.blockedUsers` — `HydraApp.kt:224`
 - [ ] Cross-screen edges wired in shell (verify each pushes the right `AppRoute`): game→achievements/reviews/review thread/screenshot/game screenshots/game leaderboard/game cloud/recompilation/next suggestion; recompilation→game (`navigateBackToGame`)/recompilation reviews; leaderboards→profile/game(back-to)/search/notifications; search→game/surprise game; profile→game/review thread/conversation/screenshot/compare/profile friends/profile; notifications→profile/my profile/game/review/screenshot/cloud gift/souvenir; settings section→blocked users; blocked users→profile; cloud→game cloud/profile — `HydraApp.kt:290`
-- [ ] ⚠︎ `navigateBackToGame` (recompilation/leaderboard game taps) is back-to-existing-game, not a new push — `HydraApp.kt:292`, `HydraApp.kt:303`
-- [ ] ⚠︎ `replaceWithSurpriseGame` (game "next suggestion") replaces current game in the stack; `navigateToSurpriseGame` from search pushes `.game(fromSurprise: true)`; `replaceScreenshot` (screenshot browse) replaces instead of pushing — `HydraApp.kt:317`, `HydraApp.kt:331`, `HydraApp.kt:370`
-- [ ] ⚠︎ My profile = `ProfileRoute(ProfileRepository.SELF)`; souvenir = profile route with `souvenirId` — `HydraApp.kt:178`
-- [ ] `CloudGiftPrompt` overlay rendered over whole app (always mounted); its profile tap pushes profile — `HydraApp.kt:392`
-- [ ] Back handling: system/gesture back pops one screen (predictive back enabled); no custom exit confirmations — `AndroidManifest.xml:14`
+  ↳ iOS: iOS has no shell callbacks: each feature pushes its own `AppRoute` through `\.navigate` or `\.stack`, so each edge is checked in its feature's section. The shell maps every route in `RouteDestination`
+- [x] ⚠︎ `navigateBackToGame` (recompilation/leaderboard game taps) is back-to-existing-game, not a new push — `HydraApp.kt:292`, `HydraApp.kt:303`
+- [x] ⚠︎ `replaceWithSurpriseGame` (game "next suggestion") replaces current game in the stack; `navigateToSurpriseGame` from search pushes `.game(fromSurprise: true)`; `replaceScreenshot` (screenshot browse) replaces instead of pushing — `HydraApp.kt:317`, `HydraApp.kt:331`, `HydraApp.kt:370`
+- [x] ⚠︎ My profile = `ProfileRoute(ProfileRepository.SELF)`; souvenir = profile route with `souvenirId` — `HydraApp.kt:178`
+- [x] `CloudGiftPrompt` overlay rendered over whole app (always mounted); its profile tap pushes profile — `HydraApp.kt:392`
+- [x] Back handling: system/gesture back pops one screen (predictive back enabled); no custom exit confirmations — `AndroidManifest.xml:14`
 
 ### Analytics screen names
-- [ ] ⚠︎ Screen event fired when back-stack entry or name changes (not on every recomposition); on tabs the name is the lowercased tab (`home`,`library`,`friends`,`ranking`,`settings`); otherwise derived from route class name — `HydraApp.kt:160`
-- [ ] Route→name: strip package, `/`/`?` params, `Route` suffix, camelCase→snake_case lowercase, must match `^[a-z0-9_]{1,64}$` else `other` (e.g. `ProfileRoute`→`profile`, `HiddenGamesRoute`→`hidden_games`) — `AnalyticsRules.kt:29`
-- [ ] Onboarding fires `screen("onboarding")` and `app_start` once when launchState leaves Loading — `HydraAppViewModel.kt:101`
-- [ ] `app_start` event with `start_ms` (process start→now) only if ≤ 60 000 ms; once per process; then update check — `Analytics.kt:68`, `Analytics.kt:246`
-- [ ] `update_installed` {from,to} when stored app version differs and previous existed; version must match `^[0-9][A-Za-z0-9.+-]{0,31}$` else `other` — `Analytics.kt:211`, `AnalyticsRules.kt:42`
-- [ ] `push_open` {kind} for kinds chat_message / official_message / notification — `HydraAppViewModel.kt:130`, `Analytics.kt:80`
-- [ ] `sign_in` / `sign_out` events on user change; sign_out sends summary first; identify with public id only if matches `^[A-Za-z0-9_-]{1,200}$` — `Analytics.kt:162`
-- [ ] `ui_summary` {screens: counts, screen_seconds, duration_s} sent 2 s after backgrounding; skipped if empty (no screens and < 1 s); seconds rounded to 0.1 — `Analytics.kt:192`, `AnalyticsRules.kt:54`
-- [ ] ⚠︎ Sampling: remote settings JSON (version must be 1, `enabled`, `mobile.percent`/`detailPercent` in 0..100), per-install random bucket 0..9999 persisted; usage on if bucket < percent*100; detail (screens) on if < detailPercent*100; fetch timeout 15 s; any failure = off — `AnalyticsRules.kt:21`, `Analytics.kt:135`
-- [ ] ⚠︎ Daily cap (UTC day): 60 events/day, 40 for `$screen` events; `$identify` exempt — `AnalyticsRules.kt:46`, `Analytics.kt:155`
-- [ ] Opt-out via `DisplayPreferences.usageAnalytics` (default true): optOut + reset + clear queue + clear identified id; disabled in debug/no token — `Analytics.kt:50`, `Analytics.kt:82`
-- [ ] Common props `app=mobile`, `environment=production`, `platform=android` (→ ios), `locale` (2-3 letter, default `en`), `app_version`; device/network detail props stripped; autocapture, replay, surveys, flags all off; identified-only person profiles — `Analytics.kt:104`, `Analytics.kt:111`, `Analytics.kt:247`
+- [x] ⚠︎ Screen event fired when back-stack entry or name changes (not on every recomposition); on tabs the name is the lowercased tab (`home`,`library`,`friends`,`ranking`,`settings`); otherwise derived from route class name — `HydraApp.kt:160`
+- [x] Route→name: strip package, `/`/`?` params, `Route` suffix, camelCase→snake_case lowercase, must match `^[a-z0-9_]{1,64}$` else `other` (e.g. `ProfileRoute`→`profile`, `HiddenGamesRoute`→`hidden_games`) — `AnalyticsRules.kt:29`
+- [x] Onboarding fires `screen("onboarding")` and `app_start` once when launchState leaves Loading — `HydraAppViewModel.kt:101`
+- [x] `app_start` event with `start_ms` (process start→now) only if ≤ 60 000 ms; once per process; then update check — `Analytics.kt:68`, `Analytics.kt:246`
+- [x] `update_installed` {from,to} when stored app version differs and previous existed; version must match `^[0-9][A-Za-z0-9.+-]{0,31}$` else `other` — `Analytics.kt:211`, `AnalyticsRules.kt:42`
+- [x] `push_open` {kind} for kinds chat_message / official_message / notification — `HydraAppViewModel.kt:130`, `Analytics.kt:80`
+- [x] `sign_in` / `sign_out` events on user change; sign_out sends summary first; identify with public id only if matches `^[A-Za-z0-9_-]{1,200}$` — `Analytics.kt:162`
+- [x] `ui_summary` {screens: counts, screen_seconds, duration_s} sent 2 s after backgrounding; skipped if empty (no screens and < 1 s); seconds rounded to 0.1 — `Analytics.kt:192`, `AnalyticsRules.kt:54`
+- [x] ⚠︎ Sampling: remote settings JSON (version must be 1, `enabled`, `mobile.percent`/`detailPercent` in 0..100), per-install random bucket 0..9999 persisted; usage on if bucket < percent*100; detail (screens) on if < detailPercent*100; fetch timeout 15 s; any failure = off — `AnalyticsRules.kt:21`, `Analytics.kt:135`
+- [x] ⚠︎ Daily cap (UTC day): 60 events/day, 40 for `$screen` events; `$identify` exempt — `AnalyticsRules.kt:46`, `Analytics.kt:155`
+- [x] Opt-out via `DisplayPreferences.usageAnalytics` (default true): optOut + reset + clear queue + clear identified id; disabled in debug/no token — `Analytics.kt:50`, `Analytics.kt:82`
+- [x] Common props `app=mobile`, `environment=production`, `platform=android` (→ ios), `locale` (2-3 letter, default `en`), `app_version`; device/network detail props stripped; autocapture, replay, surveys, flags all off; identified-only person profiles — `Analytics.kt:104`, `Analytics.kt:111`, `Analytics.kt:247`
 
 ### Push handling
-- [ ] Push payload kinds: `chat_message` (senderId, senderDisplayName, title, body, hasAttachments), `official_message` (messageId, title, body, preview), `notification` (notificationId, type, variables, url, pictureUrl, title, body); all carry `recipientId` — `PushMessage.kt:3`
-- [ ] ⚠︎ Foreground app: push is NOT shown (live data covers it) — `HydraMessagingService.kt:23`
+- [x] Push payload kinds: `chat_message` (senderId, senderDisplayName, title, body, hasAttachments), `official_message` (messageId, title, body, preview), `notification` (notificationId, type, variables, url, pictureUrl, title, body); all carry `recipientId` — `PushMessage.kt:3`
+- [x] ⚠︎ Foreground app: push is NOT shown (live data covers it) — `HydraMessagingService.kt:23`
 - [ ] ⚠︎ Only shown if payload `recipientId` == signed-in user id (checked before render and again under lock at post time, so sign-out/switch never leaks) — `HydraMessagingService.kt:27`, `PushNotifier.kt:69`
+  ↳ iOS: iOS draws an alert push without running the app, so it can't be dropped before it shows (that would take a Notification Service Extension). The recipient is checked when it's tapped: a push for another account, or with no `recipientId`, opens nothing
 - [ ] Render budget 8 s (`RENDER_TIMEOUT_MILLIS`) — `HydraMessagingService.kt:33`
-- [ ] Notification not posted without notification permission — `PushNotifier.kt:63`
-- [ ] Chat push: title = `title` ?: senderDisplayName (none → drop); body = `body` else `push_chat_image` "Sent you an image" (hasAttachments=="true") else `push_chat_message` "Sent you a message"; private on lock screen; channel Messages — `PushNotifier.kt:77`
-- [ ] Notification push: body = server `body` (+ `title` only then) else locally rendered text from `fromPush(...)`/`notificationText(kind)`; big-text style; channel Activity — `PushNotifier.kt:89`
-- [ ] Official push: body = `body` ?: `preview` ?: `push_official_message` "You have a new message from Hydra"; title = `title` ?: `push_official_sender` "Hydra"; channel Hydra announcements — `PushNotifier.kt:107`
-- [ ] ⚠︎ Replace-by-tag: chat per `chat:<senderId>`, notification per `notification:<id>`, official per `official:<messageId>` (same tag replaces; separate id per conversation) — `PushNotifier.kt:47`
+  ↳ iOS: nothing to budget: the server writes the alert text (`PUSH_BACKEND.md`)
+- [x] Notification not posted without notification permission — `PushNotifier.kt:63`
+- [x] Chat push: title = `title` ?: senderDisplayName (none → drop); body = `body` else `push_chat_image` "Sent you an image" (hasAttachments=="true") else `push_chat_message` "Sent you a message"; private on lock screen; channel Messages — `PushNotifier.kt:77`
+- [x] Notification push: body = server `body` (+ `title` only then) else locally rendered text from `fromPush(...)`/`notificationText(kind)`; big-text style; channel Activity — `PushNotifier.kt:89`
+- [x] Official push: body = `body` ?: `preview` ?: `push_official_message` "You have a new message from Hydra"; title = `title` ?: `push_official_sender` "Hydra"; channel Hydra announcements — `PushNotifier.kt:107`
+- [x] ⚠︎ Replace-by-tag: chat per `chat:<senderId>`, notification per `notification:<id>`, official per `official:<messageId>` (same tag replaces; separate id per conversation) — `PushNotifier.kt:47`
 - [ ] Channels (Android-only concept; iOS = categories/none): `push_channel_chat` "Messages" (high), `push_channel_activity` "Activity" + desc "Friend requests, likes, replies and other notifications" (default), `push_channel_hydra` "Hydra announcements" — `PushNotifier.kt:28`
-- [ ] `clearAll()` on push unavailable/sign-out removes every delivered notification — `PushRegistrar.kt:62`
-- [ ] Registration: when `push.availability` is true → register token/installation id, retry with exponential backoff 5 s ×2 up to 5 min; when false → unregister, mark preference `registered` false — `PushRegistrar.kt:35`, `PushRegistrar.kt:77`, `PushRegistrar.kt:94`
-- [ ] Tap handling `openPush(data)`: parse kind → set `PushTarget`: chat → friend lookup (500 ms timeout on `friendsRepository.friends`) else fallback `UserSummary(senderId, senderDisplayName, no avatar, not subscriber)`; official → official chat; notification → `fromPush` + **markRead(id)** then target by kind; unknown kind/missing ids ignored — `HydraAppViewModel.kt:129`, `HydraAppViewModel.kt:176`
-- [ ] ⚠︎ Navigation runs only after nav is settled (waits frames); chat → `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)`, official → `.officialChat`, notification → same target as tapping it in the list via `openNotificationTarget`, falling back to `.notifications` when it has no target; then target consumed — `PushEffects.kt:43`
-- [ ] ⚠︎ Intent ignored when re-launched from history (don't replay old push); handled on cold start only when no saved state, and on `onNewIntent` — `MainActivity.kt:32`, `MainActivity.kt:45`
-- [ ] Push pushes on top of current stack (no reset to tabs) — `PushEffects.kt:47`
-- [ ] Notification permission prompt: asked at most once ever (`permissionAsked` pref), only when push is available and not already granted, API 33+ — `PushEffects.kt:68`, `HydraAppViewModel.kt:163`
+  ↳ iOS: iOS has no channels; pushes group by the server's `thread-id` and replace by `apns-collapse-id` (`PUSH_BACKEND.md`)
+- [x] `clearAll()` on push unavailable/sign-out removes every delivered notification — `PushRegistrar.kt:62`
+- [x] Registration: when `push.availability` is true → register token/installation id, retry with exponential backoff 5 s ×2 up to 5 min; when false → unregister, mark preference `registered` false — `PushRegistrar.kt:35`, `PushRegistrar.kt:77`, `PushRegistrar.kt:94`
+- [x] Tap handling `openPush(data)`: parse kind → set `PushTarget`: chat → friend lookup (500 ms timeout on `friendsRepository.friends`) else fallback `UserSummary(senderId, senderDisplayName, no avatar, not subscriber)`; official → official chat; notification → `fromPush` + **markRead(id)** then target by kind; unknown kind/missing ids ignored — `HydraAppViewModel.kt:129`, `HydraAppViewModel.kt:176`
+- [x] ⚠︎ Navigation runs only after nav is settled (waits frames); chat → `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)`, official → `.officialChat`, notification → same target as tapping it in the list via `openNotificationTarget`, falling back to `.notifications` when it has no target; then target consumed — `PushEffects.kt:43`
+- [x] ⚠︎ Intent ignored when re-launched from history (don't replay old push); handled on cold start only when no saved state, and on `onNewIntent` — `MainActivity.kt:32`, `MainActivity.kt:45`
+- [x] Push pushes on top of current stack (no reset to tabs) — `PushEffects.kt:47`
+- [x] Notification permission prompt: asked at most once ever (`permissionAsked` pref), only when push is available and not already granted, API 33+ — `PushEffects.kt:68`, `HydraAppViewModel.kt:163`
 
 ### Image cache / prefetch
-- [ ] Disk image cache 250 MB at `image_cache`; images served from disk offline — `HydraApplication.kt:43`, `HydraApplication.kt:55`
-- [ ] ⚠︎ Prefetch only when online AND unmetered (Wi-Fi), re-checked per image; debounce 3 s after library burst; order: own avatar + banner (only if profile has friendCode), all covers, then heroes+logos; dedupe, skip blank; stops at 70% of cache; decode size 64 px; skips ones already on disk — `ImagePrefetcher.kt:40`, `ImagePrefetcher.kt:49`, `ImagePrefetcher.kt:89`
+- [x] Disk image cache 250 MB at `image_cache`; images served from disk offline — `HydraApplication.kt:43`, `HydraApplication.kt:55`
+- [x] ⚠︎ Prefetch only when online AND unmetered (Wi-Fi), re-checked per image; debounce 3 s after library burst; order: own avatar + banner (only if profile has friendCode), all covers, then heroes+logos; dedupe, skip blank; stops at 70% of cache; decode size 64 px; skips ones already on disk — `ImagePrefetcher.kt:40`, `ImagePrefetcher.kt:49`, `ImagePrefetcher.kt:89`
 
 ## core/ui
 
@@ -133,7 +146,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [x] Snackbar host + app coroutine scope are app-wide (toasts survive screen exit) — `UserUi.kt:33`, `UserUi.kt:35`
 
 ### Navigation helpers
-- [ ] Settled-navigation guard (see shell) — `SettledNavigation.kt:7`
+- [x] Settled-navigation guard (see shell) — `SettledNavigation.kt:7`
 - [ ] `ScrollToTopOnTabReselect`: no-op if list empty; if first visible index > 6 jump to item 6 first, then animate to 0 — `TabReselect.kt:14`, `TabReselect.kt:19`
   ↳ iOS: animates straight to the top edge (status-bar-tap style) without the jump-to-item-6 step; a reselect on a pushed screen first pops to the root — `TabReselect.swift` (shell-owned)
 - [ ] Shared avatar (flies between destinations, key `avatar-<userId>`, once per user per screen, never inside sheet/dialog) and `search-header` shared bounds, 400 ms emphasized — `SharedAvatar.kt:39`, `SharedAvatar.kt:26`
@@ -2062,15 +2075,21 @@ Files: OnboardingScreen.kt (OS), OnboardingViewModel.kt (VM), SignInSheet.kt (SI
 Android behaviour with no iOS plan evident in `ios/AGENTS.md` / `AppRoute.swift`:
 
 - [ ] ⚠︎ Chat message sound (`ChatMessageSound.kt:12`, `HydraAppViewModel.kt:57`): no AVAudio use found in `ios/`.
-- [ ] ⚠︎ Replace-top-route navigation: Surprise game (`GameNavigation.kt:42`), screenshot prev/next (`ScreenshotsNavigation.kt:31-34`), `navigateBackToGame` (`GameNavigation.kt:49`) need pop/replace actions; `AppRoute` only pushes.
-- [ ] ⚠︎ "Select tab" actions from deep inside screens (profile Edit sheet "Settings" link `HydraApp.kt:346-348`; own-friends strip View all/Add `ProfileScreen.kt:937,944`): `\.selectTab` exists, but no route case covers it.
-- [ ] Push tap routing and stale-push replay guard (`PushEffects.kt:60`, `PushIntents.kt:9`, `MainActivity.kt:45`); notification channels (`PushNotifier.kt:28`); push registration retry backoff 5 s to 5 min (`PushRegistrar.kt:35,49`).
-- [ ] Cloud gift prompt is an app-root overlay, not a route (`CloudGiftPrompt.kt:47`, `HydraApp.kt:392`); onboarding gate is `LaunchState.Onboarding` (`HydraApp.kt:129`).
+- [x] ⚠︎ Replace-top-route navigation: Surprise game (`GameNavigation.kt:42`), screenshot prev/next (`ScreenshotsNavigation.kt:31-34`), `navigateBackToGame` (`GameNavigation.kt:49`) need pop/replace actions; `AppRoute` only pushes.
+  ↳ iOS: closed in the shell: `@Environment(\.stack)` has `replaceTop(_:)` and `backOrPush(to:orPush:)`, both through the settle gate (`TabNavigation`). The game and screenshots features still have to call them.
+- [x] ⚠︎ "Select tab" actions from deep inside screens (profile Edit sheet "Settings" link `HydraApp.kt:346-348`; own-friends strip View all/Add `ProfileScreen.kt:937,944`): `\.selectTab` exists, but no route case covers it.
+  ↳ iOS: closed: `\.selectTab` drops the pushed screens on the current tab and the chosen one before selecting it (Android's `popToOnce<TabsRoute>`), so it works from any depth; no route case is needed.
+- [x] Push tap routing and stale-push replay guard (`PushEffects.kt:60`, `PushIntents.kt:9`, `MainActivity.kt:45`); notification channels (`PushNotifier.kt:28`); push registration retry backoff 5 s to 5 min (`PushRegistrar.kt:35,49`).
+  ↳ iOS: tap routing (on top of the shown stack, chats single-top, recipient checked), replay (iOS delivers each tap once) and the 5 s ×2 to 5 min backoff match. There are no channels: the server's `thread-id` and `apns-collapse-id` group and replace pushes (`PUSH_BACKEND.md`).
+- [x] Cloud gift prompt is an app-root overlay, not a route (`CloudGiftPrompt.kt:47`, `HydraApp.kt:392`); onboarding gate is `LaunchState.Onboarding` (`HydraApp.kt:129`).
+  ↳ iOS: `.cloudGiftPrompt` sits over the tabs; `AppShellModel.launch` gates onboarding.
 - [ ] Save-to-photos and share for screenshots (`ScreenshotExport.kt:18,55-92`, copy "Saved to Pictures/Hydra" must change); share profile (`ProfileScreen.kt:1612`); photo pickers (profile, chat, artwork); chat paste of GIFs/stickers (`ConversationScreen.kt:930-942`).
 - [ ] Image crop pipeline: 2048 px downsample, EXIF fix, PNG if alpha else JPEG q0.9 (`ImageCrop.kt:82-133`).
 - [ ] Artwork-derived accent for Add-to-library button (`ArtworkAccent.kt:41`); trailer player + `autoplayTrailers` unmetered rule (`TrailerPlayer.kt:42`); fullscreen media orientation unlock (`MediaCarousel.kt:244`); home hero gyroscope tilt (`DeviceTilt.kt:32`).
 - [ ] HTML rendering (system requirements `GameScreen.kt:1308`, gift message `CloudScreens.kt:975-984`) and Markdown renderer for recompilations (`RecompilationScreen.kt:528-574`).
-- [ ] WebView sign-in: `hydralauncher://auth` / `update-account` callback interception, host check, cache wipe (`SignInSheet.kt:139-158`, `SessionManager.kt:83-88`, `AccountUpdateSheet.kt:114-119`).
+- [x] WebView sign-in: `hydralauncher://auth` / `update-account` callback interception, host check, cache wipe (`SignInSheet.kt:139-158`, `SessionManager.kt:83-88`, `AccountUpdateSheet.kt:114-119`).
+  ↳ iOS: an ephemeral `ASWebAuthenticationSession` catches every `hydralauncher:` URL and starts with no cookies or storage (`SignInPresenter`). It can't tell which page sent the callback, so Android's "only from the auth page" check can't be made.
 - [ ] Chat keyboard-height emoji panel (`ConversationScreen.kt:1019-1065`); `BackHandler` closers (search, emoji panel, badges sheet, onboarding) need explicit controls.
 - [ ] Image prefetch rules: unmetered only, 3 s settle, 70% cache share (`ImagePrefetcher.kt:40`); portrait lock (`AndroidManifest.xml:24`); animated banners shown as still frame (`FriendsScreen.kt:893`).
+  ↳ iOS: prefetch is done and started at launch (`ImagePrefetchURLs`, `RemoteImagePrefetcher`). iPhone is portrait only, but iPad can't be locked (iPadOS 26 windows must resize). Still-frame banners belong to the friends feature.
 - [ ] VoiceOver equivalents of TalkBack custom actions (`LibraryScreen.kt:489`, `CollectionOrderSheet.kt:91`); Dynamic Type equivalent of the large-text layout (`BoardUi.kt:125`); filter/search state restoration after process death (`LibraryViewModel.kt:100`).
