@@ -277,6 +277,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                             onStatsClick = navController::navigateToLeaderboardStats,
                                             onSearchClick = navController::navigateToSearch,
                                             onNotificationsClick = navController::navigateToNotifications,
+                                            onMyProfileClick = navController::navigateToProfile,
                                             notificationsBadge = notificationsBadge,
                                         )
                                         TopLevelDestination.Settings -> SettingsTab(

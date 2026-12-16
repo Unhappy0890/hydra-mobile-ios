@@ -72,6 +72,7 @@ import gg.hydralauncher.mobile.core.model.LeaderboardUser
 import gg.hydralauncher.mobile.core.model.LeaderboardValueKind
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.MyGameRanking
+import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.UserAvatar
@@ -99,6 +100,7 @@ internal fun LeaderboardsScreen(
     onStatsClick: () -> Unit,
     onSearchClick: () -> Unit,
     onNotificationsClick: () -> Unit,
+    onMyProfileClick: (UserSummary) -> Unit,
     notificationsBadge: Int,
     viewModel: LeaderboardsViewModel = hiltViewModel(),
 ) {
@@ -114,6 +116,8 @@ internal fun LeaderboardsScreen(
             onSearchClick = onSearchClick,
             onNotificationsClick = onNotificationsClick,
             sharesSearchHeader = true,
+            me = state.me?.toSummary(),
+            onMyProfileClick = onMyProfileClick,
         ) {
             HydraTopBarLogo(contentDescription = null)
         }

@@ -33,6 +33,8 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.LeaderboardMetric
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardValueKind
+import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.core.ui.MyAvatarButton
 import gg.hydralauncher.mobile.core.ui.RankMedal
 import gg.hydralauncher.mobile.core.ui.sharedSearchHeader
 import java.text.NumberFormat
@@ -137,6 +139,8 @@ internal fun LeaderboardsTopBar(
     onSearchClick: () -> Unit,
     onNotificationsClick: () -> Unit,
     sharesSearchHeader: Boolean = false,
+    me: UserSummary? = null,
+    onMyProfileClick: (UserSummary) -> Unit = {},
     navigation: @Composable () -> Unit,
 ) {
     HydraTopBarRow(Modifier.background(HydraColors.Background)) {
@@ -159,6 +163,7 @@ internal fun LeaderboardsTopBar(
                 onClick = onNotificationsClick,
                 badge = notificationsBadge,
             )
+            if (me != null) MyAvatarButton(me, stringResource(R.string.leaderboards_your_profile), onClick = { onMyProfileClick(me) })
         }
     }
 }

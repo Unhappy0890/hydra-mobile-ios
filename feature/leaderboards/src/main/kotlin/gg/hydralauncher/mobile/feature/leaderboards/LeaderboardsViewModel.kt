@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.data.repository.LeaderboardsRepository
+import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.model.LeaderboardBundle
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
@@ -45,6 +46,7 @@ data class LeaderboardsUiState(
 class LeaderboardsViewModel @Inject constructor(
     private val repository: LeaderboardsRepository,
     session: SessionRepository,
+    profileRepository: ProfileRepository,
     private val displayPreferences: DisplayPreferencesRepository,
 ) : ViewModel() {
 
@@ -71,7 +73,11 @@ class LeaderboardsViewModel @Inject constructor(
                 state.update {
                     it.copy(signedIn = signedIn, me = it.me.takeIf { signedIn }, filters = it.filters.copy(scope = savedScope(signedIn)))
                 }
-                if (signedIn) viewerOrNull(repository)?.let { me -> state.update { it.copy(me = me) } }
+                if (signedIn) {
+                    profileRepository.me.collectLatest {
+                        viewerOrNull(repository)?.let { me -> state.update { it.copy(me = me) } }
+                    }
+                }
             }
         }
         viewModelScope.launch {
