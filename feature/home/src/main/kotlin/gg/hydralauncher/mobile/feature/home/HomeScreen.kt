@@ -88,6 +88,7 @@ import gg.hydralauncher.mobile.core.ui.PlaytimeBadge
 import gg.hydralauncher.mobile.core.ui.RowPageButtons
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.UserAvatar
+import gg.hydralauncher.mobile.core.ui.hasClassicCover
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import gg.hydralauncher.mobile.core.ui.sharedSearchHeader
 import java.text.NumberFormat
@@ -469,7 +470,7 @@ private fun RecentGameCard(entry: LibraryGame, width: Dp, onClick: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box {
-            GameCover(url = entry.game.coverUrl, width = width, cornerRadius = 8.dp)
+            GameCover(url = entry.game.coverUrl, width = width, cornerRadius = 8.dp, classic = entry.hasClassicCover)
             PlaytimeBadge(entry, short = true, modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
         }
         Text(

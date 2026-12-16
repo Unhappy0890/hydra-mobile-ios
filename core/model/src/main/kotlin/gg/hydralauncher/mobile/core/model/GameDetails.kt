@@ -202,4 +202,6 @@ data class GameSummary(
     val id: String,
     val title: String,
     val coverUrl: String,
-)
+) {
+    val isClassic: Boolean get() = id.substringBefore(':') == LibraryGame.CLASSICS_SHOP
+}

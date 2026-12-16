@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -74,7 +75,9 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ArtworkKind
 import gg.hydralauncher.mobile.core.model.ArtworkOption
 import gg.hydralauncher.mobile.core.model.LibraryGame
+import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.hasClassicCover
 import gg.hydralauncher.mobile.core.ui.libraryPlaytime
 import gg.hydralauncher.mobile.core.ui.rememberLaunchGuard
 import java.io.IOException
@@ -133,6 +136,7 @@ internal fun GamePropertiesPage(
                 ArtworkSection(game, viewModel)
                 Spacer(Modifier.height(4.dp))
                 DangerZoneSection(game, onRemove, onResetAchievements, onUpdatePlaytime, onResetPlaytime)
+                Spacer(Modifier.navigationBarsPadding())
             }
         }
     }
@@ -197,7 +201,7 @@ private fun ArtworkSection(game: LibraryGame, viewModel: GamePropertiesViewModel
         .padding(14.dp)
     val preview: @Composable (Modifier) -> Unit = { slot ->
         Box(slot, contentAlignment = Alignment.Center) {
-            ArtworkPreview(kind, current)
+            ArtworkPreview(kind, current, game.hasClassicCover)
             if (busy) CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
         }
     }
@@ -333,13 +337,17 @@ private val PreviewWidth = 98.dp
 private val PreviewHeight = 147.dp
 
 @Composable
-private fun ArtworkPreview(kind: ArtworkKind, url: String?) {
+private fun ArtworkPreview(kind: ArtworkKind, url: String?, classicCover: Boolean) {
     val shape = RoundedCornerShape(if (kind == ArtworkKind.Icon) 16.dp else 4.dp)
     val sized = when (kind) {
         ArtworkKind.Cover -> Modifier.fillMaxSize()
         ArtworkKind.Hero -> Modifier.fillMaxWidth().aspectRatio(1920f / 620f)
         ArtworkKind.Logo -> Modifier.fillMaxWidth().aspectRatio(16f / 9f)
         ArtworkKind.Icon -> Modifier.size(72.dp)
+    }
+    if (kind == ArtworkKind.Cover && classicCover) {
+        GameCover(url = url.orEmpty(), width = PreviewWidth, cornerRadius = 4.dp, classic = true)
+        return
     }
     NetworkImage(
         url = url,

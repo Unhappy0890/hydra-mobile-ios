@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -52,6 +53,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import gg.hydralauncher.mobile.core.designsystem.component.HydraProgressBar
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
@@ -65,6 +68,7 @@ fun GameCover(
     modifier: Modifier = Modifier,
     width: Dp? = null,
     cornerRadius: Dp = 6.dp,
+    classic: Boolean = false,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     Box(
@@ -76,6 +80,10 @@ fun GameCover(
             .border(1.dp, HydraColors.Border, shape),
         contentAlignment = Alignment.Center,
     ) {
+        if (classic) {
+            ClassicsCover(url)
+            return@Box
+        }
         CoverPlaceholderIcon()
         if (url.isNotBlank()) {
             val urls = steamCoverUrls(url, preferSmall = false)
@@ -114,48 +122,72 @@ private fun CoverPlaceholderIcon(modifier: Modifier = Modifier) {
 private fun ClassicsCover(url: String) {
     Box(Modifier.fillMaxSize().background(ClassicsCoverBackground), contentAlignment = Alignment.Center) {
         CoverPlaceholderIcon()
+        val backdrop = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                scaleX = ClassicsBackdropScale
+                scaleY = ClassicsBackdropScale
+                alpha = ClassicsBackdropAlpha
+            }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             NetworkImage(
                 url = url,
                 contentDescription = null,
                 placeholderColor = Color.Transparent,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = ClassicsBackdropScale
-                        scaleY = ClassicsBackdropScale
-                        alpha = ClassicsBackdropAlpha
-                    }
-                    .blur(ClassicsBackdropBlur),
+                modifier = backdrop.blur(ClassicsBackdropBlur),
             )
+        } else {
+            TinyBackdrop(url, backdrop)
         }
-        var ratio by remember(url) { mutableStateOf<Float?>(null) }
-        val shape = RoundedCornerShape(ClassicsArtCorner)
-        AsyncImage(
-            model = url,
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            onSuccess = { success ->
-                val size = success.painter.intrinsicSize
-                if (size.isSpecified && size.width > 0f && size.height > 0f) ratio = size.width / size.height
-            },
-            modifier = Modifier
-                .fillMaxSize(ClassicsArtFraction)
-                .then(
-                    ratio?.let { Modifier.wrapContentSize().aspectRatio(it).clip(shape).border(1.dp, ClassicsArtBorder, shape) }
-                        ?: Modifier,
-                ),
-        )
+        ClassicsArt(url, Modifier.fillMaxSize(ClassicsArtFraction))
     }
 }
 
+@Composable
+fun ClassicsArt(url: String, modifier: Modifier = Modifier) {
+    var ratio by remember(url) { mutableStateOf<Float?>(null) }
+    val shape = RoundedCornerShape(ClassicsArtCorner)
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        onSuccess = { success ->
+            val size = success.painter.intrinsicSize
+            if (size.isSpecified && size.width > 0f && size.height > 0f) ratio = size.width / size.height
+        },
+        modifier = modifier.then(
+            ratio?.let {
+                Modifier
+                    .wrapContentSize()
+                    .aspectRatio(it)
+                    .shadow(ClassicsArtShadow, shape)
+                    .clip(shape)
+                    .border(1.dp, ClassicsArtBorder, shape)
+            } ?: Modifier,
+        ),
+    )
+}
+
+@Composable
+private fun TinyBackdrop(url: String, modifier: Modifier) {
+    val context = LocalPlatformContext.current
+    val request = remember(url, context) {
+        ImageRequest.Builder(context).data(url).size(TINY_BACKDROP_PX).memoryCacheKey("$url#backdrop").build()
+    }
+    AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+}
+
+private const val TINY_BACKDROP_PX = 12
 private val ClassicsCoverBackground = Color(0xFF0A0A0A)
 private const val ClassicsBackdropScale = 1.25f
 private const val ClassicsBackdropAlpha = 0.65f
 private val ClassicsBackdropBlur = 16.dp
 private const val ClassicsArtFraction = 0.8f
 private val ClassicsArtCorner = 4.dp
+private val ClassicsArtShadow = 6.dp
 private val ClassicsArtBorder = Color.White.copy(alpha = 0.12f)
+
+val LibraryGame.hasClassicCover: Boolean get() = isClassic && customArtwork.cover == null
 
 /**
  * Library compact and grid card, like the desktop's: cover, playtime pill, Steam and console
@@ -179,7 +211,7 @@ fun LibraryGameCard(
             .border(1.dp, HydraColors.Border, shape)
             .libraryCardClicks(entry, onClick, onLongClick, platinum),
     ) {
-        if (entry.isClassic && entry.customArtwork.cover == null) {
+        if (entry.hasClassicCover) {
             ClassicsCover(entry.game.coverUrl)
         } else {
             Box(Modifier.fillMaxSize().background(HydraColors.SurfaceLow), contentAlignment = Alignment.Center) {
@@ -482,6 +514,7 @@ fun classicsBadgeLabel(platform: String?): String? {
     val p = platform?.lowercase()?.trim() ?: return null
     return when {
         Regex("""playstation\s*portable|\bpsp\b""").containsMatchIn(p) -> "PSP"
+        Regex("""playstation\s*4|\bps4\b""").containsMatchIn(p) -> "PS4"
         Regex("""playstation\s*3|\bps3\b""").containsMatchIn(p) -> "PS3"
         Regex("""playstation\s*2|\bps2\b""").containsMatchIn(p) -> "PS2"
         Regex("""playstation|\bps1\b|\bpsx\b""").containsMatchIn(p) -> "PS"

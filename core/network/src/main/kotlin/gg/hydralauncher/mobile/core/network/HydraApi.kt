@@ -51,6 +51,7 @@ import gg.hydralauncher.mobile.core.network.model.NotificationCountDto
 import gg.hydralauncher.mobile.core.network.model.NotificationsPageDto
 import gg.hydralauncher.mobile.core.network.model.OfficialMarkReadRequestDto
 import gg.hydralauncher.mobile.core.network.model.OfficialMessagesDto
+import gg.hydralauncher.mobile.core.network.model.OwnedGameDto
 import gg.hydralauncher.mobile.core.network.model.PlayActivityDto
 import gg.hydralauncher.mobile.core.network.model.ProfileImageUploadDto
 import gg.hydralauncher.mobile.core.network.model.ProtonDbDto
@@ -655,6 +656,9 @@ interface HydraApi {
     /** Body needs `playTimeInMilliseconds` and `lastTimePlayed` present, even as null; see `addGameBody`. */
     @POST("profile/games")
     suspend fun addGame(@Body body: JsonObject)
+
+    @GET("profile/games/{shop}/{objectId}")
+    suspend fun ownedGame(@Path("shop") shop: String, @Path("objectId") objectId: String): OwnedGameDto
 
     @DELETE("profile/games/{shop}/{objectId}")
     suspend fun removeGame(@Path("shop") shop: String, @Path("objectId") objectId: String)

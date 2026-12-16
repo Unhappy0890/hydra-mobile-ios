@@ -723,7 +723,7 @@ private fun SearchResultRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        GameCover(url = game.coverUrl, width = if (compact) 40.dp else 56.dp, cornerRadius = 6.dp)
+        GameCover(url = game.coverUrl, width = if (compact) 40.dp else 56.dp, cornerRadius = 6.dp, classic = game.isClassic)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = highlightMatch(game.title, query),
@@ -807,7 +807,7 @@ private fun TrendingRow(entry: CatalogueEntry, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        GameCover(url = game.coverUrl, width = 32.dp, cornerRadius = 4.dp)
+        GameCover(url = game.coverUrl, width = 32.dp, cornerRadius = 4.dp, classic = game.isClassic)
         Column(Modifier.weight(1f)) {
             Text(game.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val genres = game.genres.take(2).joinToString(" · ")

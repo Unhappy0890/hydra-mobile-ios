@@ -13,6 +13,7 @@ import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
 import gg.hydralauncher.mobile.core.data.util.LoadAttempts
 import gg.hydralauncher.mobile.core.data.util.LoadState
+import gg.hydralauncher.mobile.core.model.AddResult
 import gg.hydralauncher.mobile.core.model.GameDetails
 import gg.hydralauncher.mobile.core.model.Review
 import gg.hydralauncher.mobile.core.model.ReviewReportReason
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -173,24 +175,25 @@ class GameViewModel @Inject constructor(
     fun retry() = detailsAttempts.retry()
 
     /** With [favorite], also favorites it once it's in, as the heart does for a game not yet added. */
-    fun addToLibrary(favorite: Boolean = false): Boolean {
-        val game = (uiState.value as? GameUiState.Success)?.details?.game ?: return false
-        return libraryAct {
-            if (libraryRepository.addToLibrary(game) && favorite) libraryRepository.toggleFavorite(gameId)
+    fun addToLibrary(favorite: Boolean = false) {
+        val game = (uiState.value as? GameUiState.Success)?.details?.game ?: return
+        libraryAct {
+            val result = libraryRepository.addToLibrary(game)
+            addResultChannel.send(result)
+            if (result != AddResult.Failed && favorite) {
+                val entry = libraryRepository.games.first().firstOrNull { it.includes(gameId) }
+                if (entry?.isFavorite == false) libraryRepository.toggleFavorite(gameId)
+            }
         }
     }
 
-    fun removeFromLibrary(): Boolean = libraryAct { libraryRepository.removeFromLibrary(gameId) }
+    private val addResultChannel = Channel<AddResult>(Channel.BUFFERED)
+    val addResults: Flow<AddResult> = addResultChannel.receiveAsFlow()
 
     fun toggleFavorite(): Boolean = libraryAct { libraryRepository.toggleFavorite(gameId) }
 
     fun undoAdd() {
         libraryAct(queue = true) { libraryRepository.removeFromLibrary(gameId) }
-    }
-
-    fun undoRemove() {
-        val game = (uiState.value as? GameUiState.Success)?.details?.game ?: return
-        libraryAct(queue = true) { libraryRepository.addToLibrary(game) }
     }
 
     private fun libraryAct(queue: Boolean = false, block: suspend () -> Unit): Boolean {

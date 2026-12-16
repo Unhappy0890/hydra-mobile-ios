@@ -9,6 +9,7 @@ import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.data.util.LoadState
 import gg.hydralauncher.mobile.core.data.util.asLoadState
+import gg.hydralauncher.mobile.core.model.AddResult
 import gg.hydralauncher.mobile.core.model.CatalogueCategory
 import gg.hydralauncher.mobile.core.model.CatalogueEntry
 import gg.hydralauncher.mobile.core.model.Friend
@@ -108,7 +109,7 @@ class HomeViewModel @Inject constructor(
         retry.update { it + 1 }
     }
 
-    suspend fun addToLibrary(game: Game): Boolean = libraryRepository.addToLibrary(game)
+    suspend fun addToLibrary(game: Game): Boolean = libraryRepository.addToLibrary(game) != AddResult.Failed
 
     suspend fun cardStats(gameId: String): GameStats? = catalogueRepository.cardStats(gameId)
 

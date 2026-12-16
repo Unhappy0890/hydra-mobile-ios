@@ -5,7 +5,9 @@ import gg.hydralauncher.mobile.core.data.local.OfflineStore
 import gg.hydralauncher.mobile.core.data.local.OfflineStore.Shelf
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
+import gg.hydralauncher.mobile.core.data.repository.PendingRemoval
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
+import gg.hydralauncher.mobile.core.model.AddResult
 import gg.hydralauncher.mobile.core.model.ArtworkKind
 import gg.hydralauncher.mobile.core.model.ArtworkOption
 import gg.hydralauncher.mobile.core.model.CollectionResult
@@ -24,12 +26,17 @@ import gg.hydralauncher.mobile.core.network.model.LibraryGameDto
 import gg.hydralauncher.mobile.core.network.model.SetArtworkRequestDto
 import gg.hydralauncher.mobile.core.network.model.SetCollectionsRequestDto
 import gg.hydralauncher.mobile.core.network.model.UpdatePlaytimeRequestDto
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -44,6 +51,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.OkHttpClient
 import retrofit2.HttpException
@@ -78,10 +87,17 @@ internal class NetworkLibraryRepository @Inject constructor(
 
     private val accountGeneration = AtomicInteger()
 
+    private val pendingRemovals = ConcurrentHashMap<String, Removal>()
+
+    private val hiding = ConcurrentHashMap.newKeySet<LibraryGame>()
+
+    private val departures = Mutex()
+
     init {
         scope.launch {
             session.signedIn.collectLatest { signedIn ->
                 accountGeneration.incrementAndGet()
+                pendingRemovals.clear()
                 gameState.value = emptyList()
                 collectionState.value = emptyList()
                 if (!signedIn) return@collectLatest
@@ -95,9 +111,17 @@ internal class NetworkLibraryRepository @Inject constructor(
     override fun isInLibrary(gameId: String): Flow<Boolean> =
         gameState.map { games -> games.any { it.includes(gameId) } }.distinctUntilChanged()
 
-    override suspend fun addToLibrary(game: Game): Boolean {
-        if (!session.signedIn.value) return false
-        if (gameState.value.any { it.includes(game.id) }) return true
+    override suspend fun addToLibrary(game: Game): AddResult {
+        if (!session.signedIn.value) return AddResult.Failed
+        val generation = accountGeneration.get()
+        while (true) {
+            val removal = pendingRemovals.values.firstOrNull { it.entry.includes(game.id) }
+            if (removal?.undo() == true) return AddResult.Restored
+            if (removal == null && hiding.none { it.includes(game.id) }) break
+            departures.withLock {}
+        }
+        if (generation != accountGeneration.get()) return AddResult.Failed
+        if (gameState.value.any { it.includes(game.id) }) return AddResult.Restored
         val entry = LibraryGame(
             game = game,
             playtimeMinutes = 0,
@@ -110,35 +134,82 @@ internal class NetworkLibraryRepository @Inject constructor(
             platform = game.platform,
             defaultArtwork = LibraryArtwork(cover = game.coverUrl, hero = game.heroUrl, logo = game.logoUrl, icon = game.iconUrl),
         )
-        val generation = accountGeneration.get()
         gameState.update { it + entry }
         return scope.async {
-            val added = attempt { api.addGame(addGameBody(game.shop, game.objectId)) } != null
-            if (generation != accountGeneration.get()) return@async added
-            if (added) {
-                resyncSoon()
-            } else {
-                gameState.update { games -> games.filterNot { it.game.id == game.id } }
+            val result = attempt { addOrRestore(game, generation) } ?: AddResult.Failed
+            if (generation != accountGeneration.get()) return@async result
+            when (result) {
+                AddResult.Added -> resyncSoon()
+                AddResult.Restored -> Unit
+                AddResult.Failed -> gameState.update { games -> games.filterNot { it.includes(game.id) } }
             }
-            added
+            result
         }.await()
     }
 
-    override suspend fun removeFromLibrary(gameId: String): Boolean {
-        val entry = find(gameId) ?: return false
-        val generation = accountGeneration.get()
+    private suspend fun addOrRestore(game: Game, generation: Int): AddResult {
+        val owned = try {
+            api.ownedGame(game.shop, game.objectId)
+        } catch (error: HttpException) {
+            if (error.code() == 404) null else throw error
+        }
+        if (generation != accountGeneration.get()) return AddResult.Failed
+        if (owned == null) {
+            api.addGame(addGameBody(game.shop, game.objectId))
+            return AddResult.Added
+        }
+        if (!owned.isConcealed) {
+            load()
+            return AddResult.Restored
+        }
+        val hidden = hiddenGames(if (game.isClassic) CLASSICS_SHOPS else PC_SHOPS).toLibraryGames().firstOrNull { it.includes(game.id) }
+        if (hidden == null || generation != accountGeneration.get()) return AddResult.Failed
+        edit(game.id) { hidden }
+        return if (restoreFromHiddenGames(hidden)) AddResult.Restored else AddResult.Failed
+    }
+
+    override suspend fun removeFromLibrary(gameId: String): Boolean = beginRemove(gameId)?.commit()?.await() ?: false
+
+    override fun beginRemove(gameId: String): PendingRemoval? {
+        val entry = find(gameId) ?: return null
+        val removal = Removal(entry)
+        pendingRemovals[entry.game.id] = removal
         gameState.update { games -> games.filterNot { it.game.id == entry.game.id } }
-        return scope.async {
-            val saved = forEachCopy(entry) { shop, objectId -> api.removeGame(shop, objectId) }
-            if (generation != accountGeneration.get()) return@async saved
-            if (saved) {
-                resyncSoon()
-            } else {
-                gameState.update { it + entry }
-                if (entry.memberIds.size > 1) scope.launch { load() }
+        return removal
+    }
+
+    private inner class Removal(val entry: LibraryGame) : PendingRemoval {
+        private val settled = AtomicBoolean()
+
+        override fun undo(): Boolean {
+            if (!settled.compareAndSet(false, true) || !pendingRemovals.remove(entry.game.id, this)) return false
+            putBack(entry)
+            return true
+        }
+
+        override fun commit(): Deferred<Boolean> {
+            if (pendingRemovals[entry.game.id] !== this || !settled.compareAndSet(false, true)) return CompletableDeferred(true)
+            val generation = accountGeneration.get()
+            return scope.async(start = CoroutineStart.UNDISPATCHED) {
+                departures.withLock {
+                    if (generation != accountGeneration.get()) return@withLock true
+                    val saved = forEachCopy(entry) { shop, objectId -> api.removeGame(shop, objectId) }
+                    pendingRemovals.remove(entry.game.id, this@Removal)
+                    if (generation != accountGeneration.get()) return@withLock saved
+                    if (saved) {
+                        resyncSoon()
+                    } else {
+                        putBack(entry)
+                        if (entry.memberIds.size > 1) scope.launch { load() }
+                    }
+                    saved
+                }
             }
-            saved
-        }.await()
+        }
+    }
+
+    private fun putBack(entry: LibraryGame) {
+        gameState.update { games -> if (games.any { it.game.id == entry.game.id }) games else games + entry }
     }
 
     override suspend fun toggleFavorite(gameId: String): Boolean {
@@ -248,29 +319,40 @@ internal class NetworkLibraryRepository @Inject constructor(
 
     override suspend fun moveToHiddenGames(gameId: String): Boolean {
         val entry = find(gameId) ?: return false
+        val generation = accountGeneration.get()
         gameState.update { games -> games.filterNot { it.game.id == entry.game.id } }
-        val saved = forEachCopy(entry) { shop, objectId -> api.concealGame(shop, objectId) }
-        if (saved) {
-            resyncSoon()
-        } else {
-            gameState.update { it + entry }
-            if (entry.memberIds.size > 1) scope.launch { load() }
+        hiding += entry
+        return try {
+            departures.withLock {
+                if (generation != accountGeneration.get()) return@withLock false
+                val saved = forEachCopy(entry) { shop, objectId -> api.concealGame(shop, objectId) }
+                if (generation != accountGeneration.get()) return@withLock saved
+                if (saved) {
+                    resyncSoon()
+                } else {
+                    putBack(entry)
+                    if (entry.memberIds.size > 1) scope.launch { load() }
+                }
+                saved
+            }
+        } finally {
+            hiding -= entry
         }
-        return saved
     }
 
     override suspend fun hiddenGames(): List<LibraryGame> {
-        suspend fun all(shops: List<String>): List<LibraryGameDto> {
-            val games = mutableListOf<LibraryGameDto>()
-            while (true) {
-                val page = api.hiddenGames(take = PAGE_SIZE, skip = games.size, shops = shops)
-                games += page
-                if (page.size < PAGE_SIZE) return games
-            }
-        }
-        val pc = all(listOf("steam", LibraryGame.EPIC_SHOP))
-        val classics = attempt { all(listOf(LibraryGame.CLASSICS_SHOP)) }.orEmpty()
+        val pc = hiddenGames(PC_SHOPS)
+        val classics = attempt { hiddenGames(CLASSICS_SHOPS) }.orEmpty()
         return (pc + classics).toLibraryGames()
+    }
+
+    private suspend fun hiddenGames(shops: List<String>): List<LibraryGameDto> {
+        val games = mutableListOf<LibraryGameDto>()
+        while (true) {
+            val page = api.hiddenGames(take = PAGE_SIZE, skip = games.size, shops = shops)
+            games += page
+            if (page.size < PAGE_SIZE) return games
+        }
     }
 
     override suspend fun restoreFromHiddenGames(game: LibraryGame): Boolean {
@@ -367,7 +449,7 @@ internal class NetworkLibraryRepository @Inject constructor(
 
     /** Shows the saved copy, if any, while the API answers. */
     private suspend fun restore() {
-        offline.read(Shelf.Account, GAMES_KEY, GAMES)?.let { games -> gameState.value = games.toLibraryGames() }
+        offline.read(Shelf.Account, GAMES_KEY, GAMES)?.let(::showGames)
         offline.read(Shelf.Account, COLLECTIONS_KEY, COLLECTIONS)?.let { list -> collectionState.value = list.map(CollectionDto::toModel) }
     }
 
@@ -379,10 +461,15 @@ internal class NetworkLibraryRepository @Inject constructor(
                 allGames(shop = null) + attempt { allGames(shop = LibraryGame.CLASSICS_SHOP) }.orEmpty()
             }
         } ?: return false
-        gameState.value = games.toLibraryGames()
+        showGames(games)
         attempt { offline.fetch(Shelf.Account, COLLECTIONS_KEY, COLLECTIONS) { api.collections() } }
             ?.let { list -> collectionState.value = list.map(CollectionDto::toModel) }
         return fresh
+    }
+
+    private fun showGames(games: List<LibraryGameDto>) {
+        val cards = games.toLibraryGames()
+        gameState.update { cards.filterNot { pendingRemovals.containsKey(it.game.id) } }
     }
 
     /** Reloads shortly after the last saved edit, so the offline copy has it too. */
@@ -473,6 +560,9 @@ internal class NetworkLibraryRepository @Inject constructor(
         const val PAGE_SIZE = 100
         const val ARTWORK_PAGE_SIZE = 50
         const val RESYNC_DELAY_MILLIS = 5_000L
+
+        val PC_SHOPS = listOf("steam", LibraryGame.EPIC_SHOP)
+        val CLASSICS_SHOPS = listOf(LibraryGame.CLASSICS_SHOP)
 
         const val GAMES_KEY = "library/games"
         const val COLLECTIONS_KEY = "library/collections"

@@ -12,17 +12,21 @@ import gg.hydralauncher.mobile.core.data.util.LoadState
 import gg.hydralauncher.mobile.core.data.util.asLoadState
 import gg.hydralauncher.mobile.core.model.Achievement
 import gg.hydralauncher.mobile.core.model.AchievementSet
+import gg.hydralauncher.mobile.core.model.AddResult
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.feature.game.navigation.AchievementsRoute
 import java.text.Normalizer
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -177,8 +181,11 @@ class AchievementsViewModel @Inject constructor(
 
     fun addToLibrary() {
         val game = (uiState.value as? AchievementsUiState.Success)?.game ?: return
-        viewModelScope.launch { libraryRepository.addToLibrary(game) }
+        viewModelScope.launch { addResultChannel.send(libraryRepository.addToLibrary(game)) }
     }
+
+    private val addResultChannel = Channel<AddResult>(Channel.BUFFERED)
+    val addResults: Flow<AddResult> = addResultChannel.receiveAsFlow()
 
     fun removeFromLibrary() {
         viewModelScope.launch { libraryRepository.removeFromLibrary(gameId) }

@@ -87,6 +87,7 @@ import gg.hydralauncher.mobile.feature.leaderboards.navigation.leaderboardScreen
 import gg.hydralauncher.mobile.feature.leaderboards.navigation.navigateToGameLeaderboard
 import gg.hydralauncher.mobile.feature.leaderboards.navigation.navigateToLeaderboard
 import gg.hydralauncher.mobile.feature.leaderboards.navigation.navigateToLeaderboardStats
+import gg.hydralauncher.mobile.feature.library.LibraryGameMenu
 import gg.hydralauncher.mobile.feature.library.navigation.LibraryTab
 import gg.hydralauncher.mobile.feature.library.navigation.hiddenGamesScreen
 import gg.hydralauncher.mobile.feature.library.navigation.navigateToHiddenGames
@@ -328,6 +329,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onRankingClick = navController::navigateToGameLeaderboard,
                             onCloudSavesClick = { gameId, title -> navController.navigateToGameCloud(gameId, title) },
                             onRecompilationClick = navController::navigateToRecompilation,
+                            gameMenu = { gameId, open, onOpened -> LibraryGameMenu(gameId, open, onOpened) },
                             onNextSuggestion = navController::replaceWithSurpriseGame,
                         )
                         profileScreen(

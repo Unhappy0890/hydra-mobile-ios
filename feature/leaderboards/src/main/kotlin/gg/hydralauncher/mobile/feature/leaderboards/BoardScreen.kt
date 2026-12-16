@@ -74,6 +74,7 @@ import gg.hydralauncher.mobile.core.model.LeaderboardMetric
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardReportContext
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
+import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.MedalInk
@@ -245,6 +246,7 @@ private fun BoardHero(state: BoardUiState, metric: LeaderboardMetric?, onGameCli
                             url = cover,
                             width = 56.dp,
                             cornerRadius = 4.dp,
+                            classic = game?.id?.substringBefore(':') == LibraryGame.CLASSICS_SHOP,
                             modifier = Modifier.dropShadow(
                                 RowShape,
                                 Shadow(radius = 10.dp, color = Color(0x80000000), spread = (-2).dp, offset = DpOffset(0.dp, 8.dp)),

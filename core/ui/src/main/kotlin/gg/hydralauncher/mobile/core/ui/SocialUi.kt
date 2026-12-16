@@ -110,7 +110,7 @@ fun ReviewCard(
         ) {
             when (header) {
                 ReviewHeader.Author -> UserAvatar(review.author, size = 40.dp, shared = true)
-                ReviewHeader.Game -> GameCover(review.game.coverUrl, width = 32.dp, cornerRadius = 4.dp)
+                ReviewHeader.Game -> GameCover(review.game.coverUrl, width = 32.dp, cornerRadius = 4.dp, classic = review.game.isClassic)
             }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -1471,7 +1471,12 @@ private fun RecentGameTile(recent: RecentGame, onClick: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box {
-            GameCover(url = recent.game.coverUrl, modifier = Modifier.fillMaxWidth(), cornerRadius = 4.dp)
+            GameCover(
+                url = recent.game.coverUrl,
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 4.dp,
+                classic = recent.game.isClassic && !recent.hasCustomCover,
+            )
             val badgeModifier = Modifier.align(Alignment.TopStart).padding(6.dp)
             if (recent.isPlayingNow) PlayingBadge(badgeModifier) else PlaytimeBadge(recent.playtimeMinutes, short = true, modifier = badgeModifier)
         }
