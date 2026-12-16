@@ -143,24 +143,22 @@ public final class NetworkProfileRepository: ProfileRepository {
     }
 
     /// One request of the profile; offline, the copy saved on the last visit stands in.
-    private func part<T: Decodable & Sendable>(
+    private func part<T: Codable & Sendable>(
         _ userId: String,
         _ name: String,
         as type: T.Type = T.self,
-        request: @Sendable () async throws -> Data
+        request: @Sendable () async throws -> T
     ) async throws -> T {
-        try await RawBodyCache.fetch(offline, .browse, key: "user/\(userId)/\(name)", as: T.self, request: request)
+        try await offline.fetch(.browse, key: "user/\(userId)/\(name)", as: T.self, request: request)
     }
 
     private func fetchProfile(userId: String, me: MeDTO?) async throws -> UserProfile {
-        let id = RawBodyCache.pathSegment(userId)
-        let shops = HydraAPI.defaultShops.map { URLQueryItem(name: "shop", value: $0) }
-        let client = api.client
+        let api = api
 
         let user: UserProfileDTO
         do {
             user = try await part(userId, "profile") {
-                try await client.send(HTTPRequest(.get, "users/\(id)", query: shops))
+                try await api.user(userId: userId)
             }
         } catch {
             if (error as? APIError)?.isNotFound == true { throw NotFoundError("Unknown user \(userId)") }
@@ -177,12 +175,12 @@ public final class NetworkProfileRepository: ProfileRepository {
         }
         async let statsResult: UserStatsDTO? = isPrivate ? nil : try await attempt {
             try await part(userId, "stats", as: UserStatsDTO.self) {
-                try await client.send(HTTPRequest(.get, "users/\(id)/stats", query: shops))
+                try await api.userStats(userId: userId)
             }
         }
         async let reviewsResult: UserReviewsResponseDTO? = isPrivate ? nil : try await attempt {
             try await part(userId, "reviews", as: UserReviewsResponseDTO.self) {
-                try await client.send(HTTPRequest(.get, "users/\(id)/reviews"))
+                try await api.userReviews(userId: userId)
             }
         }
         async let souvenirsResult: SouvenirPage? = isPrivate ? nil : try await attempt {
@@ -246,26 +244,21 @@ public final class NetworkProfileRepository: ProfileRepository {
         case .pc: ["steam", LibraryGame.epicShop]
         case .classics: [LibraryGame.classicsShop]
         }
-        let client = api.client
-        let request: @Sendable () async throws -> Data = {
-            try await client.send(HTTPRequest(
-                .get,
-                "users/\(RawBodyCache.pathSegment(userId))/library",
-                query: .query(.q("take", size), .q("skip", skip), .q("sortBy", sort.apiValue))
-                    + shops.map { URLQueryItem(name: "shop", value: $0) }
-            ))
+        let api = api
+        let request: @Sendable () async throws -> UserLibraryDTO = {
+            try await api.userLibrary(userId: userId, take: size, skip: skip, sortBy: sort.apiValue, shops: shops)
         }
         // Only the first page is kept; offline, the rest of the library just doesn't load.
         let page: UserLibraryDTO
         if skip == 0 {
-            page = try await RawBodyCache.fetch(
-                offline, .browse,
+            page = try await offline.fetch(
+                .browse,
                 key: "user/\(userId)/library-\(sort.apiValue)-\(platform.kotlinName)",
                 as: UserLibraryDTO.self,
                 request: request
             )
         } else {
-            page = try RawBodyCache.decode(UserLibraryDTO.self, from: try await request())
+            page = try await request()
         }
         let library = page.library ?? []
         let next = skip + library.count
@@ -286,16 +279,15 @@ public final class NetworkProfileRepository: ProfileRepository {
     private func souvenirs(userId: String, sort: SouvenirSort, skip: Int, take: Int) async throws -> SouvenirPage {
         let language = language()
         let api = api
-        let request: @Sendable () async throws -> String = {
-            String(decoding: try await api.userSouvenirs(userId: userId, take: take, skip: skip, sortBy: sort.apiValue, language: language), as: UTF8.self)
+        let request: @Sendable () async throws -> SouvenirsResponseDTO? = {
+            try Self.decodeSouvenirs(try await api.userSouvenirs(userId: userId, take: take, skip: skip, sortBy: sort.apiValue, language: language))
         }
-        let body: String
+        let response: SouvenirsResponseDTO?
         if skip == 0 {
-            body = try await offline.fetch(.browse, key: "user/\(userId)/souvenirs-\(sort.apiValue)-\(language)", as: String.self, request: request)
+            response = try await offline.fetchOptional(.browse, key: "user/\(userId)/souvenirs-\(sort.apiValue)-\(language)", request: request)
         } else {
-            body = try await request()
+            response = try await request()
         }
-        let response = body.isBlank || body == "null" ? nil : try RawBodyCache.decode(SouvenirsResponseDTO.self, from: Data(body.utf8))
         let items = response?.items ?? []
         let total = response?.total ?? 0
         let next = skip + items.count
@@ -432,11 +424,22 @@ public final class NetworkProfileRepository: ProfileRepository {
         return friend
     }
 
+    /// The API answers with an empty body (or `null`) when the viewer can't see the souvenirs.
+    private static func decodeSouvenirs(_ body: Data) throws -> SouvenirsResponseDTO? {
+        let text = String(decoding: body, as: UTF8.self)
+        if text.isBlank || text == "null" { return nil }
+        do {
+            return try HydraJSON.decoder().decode(SouvenirsResponseDTO.self, from: body)
+        } catch {
+            throw APIError.decoding("GET souvenirs: \(error)")
+        }
+    }
+
     private func badgeCatalogue(_ locale: String) async throws -> [String: BadgeDTO] {
         if let cached = cachedBadges.withLock({ $0 }), cached.locale == locale { return cached.entries }
-        let client = api.client
-        let list: [BadgeDTO] = try await RawBodyCache.fetch(offline, .browse, key: "badges-\(locale)") {
-            try await client.send(HTTPRequest(.get, "badges", query: .query(.q("locale", locale))))
+        let api = api
+        let list: [BadgeDTO] = try await offline.fetch(.browse, key: "badges-\(locale)") {
+            try await api.badges(locale: locale)
         }
         let entries = Dictionary(list.map { ($0.name, $0) }, uniquingKeysWith: { _, last in last })
         cachedBadges.withLock { $0 = (locale, entries) }

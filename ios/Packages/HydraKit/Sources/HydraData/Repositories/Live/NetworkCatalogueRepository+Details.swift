@@ -225,11 +225,9 @@ extension NetworkCatalogueRepository {
         guard let me = try await account.current() else { return }
         let (shop, objectId) = try split(gameId)
         let unlocked = try await attempt {
-            try await saved(
-                "game/\(shop)/\(objectId)/unlocks-\(me.id)-\(language)",
-                CatalogueRequests.unlockedAchievements(userId: me.id, shop: shop, objectId: objectId, language: language),
-                as: [UnlockedAchievementDTO].self
-            ) ?? []
+            try await offline.fetch(.browse, key: "game/\(shop)/\(objectId)/unlocks-\(me.id)-\(language)") {
+                try await api.unlockedAchievements(userId: me.id, shop: shop, objectId: objectId, language: language)
+            }
         }
         let own = Dictionary(
             (unlocked ?? []).map { ($0.name, CatalogueUnlock(at: $0.unlockTime, souvenirUrl: $0.imageUrl)) },
@@ -308,88 +306,84 @@ private struct DetailsParts: Sendable {
 
     private func key(_ name: String) -> String { "game/\(shop)/\(objectId)/\(name)" }
 
-    private func part<T: Decodable & Sendable>(
-        _ name: String, _ request: HTTPRequest, client: HTTPClient? = nil, as type: T.Type
+    private func part<T: Codable & Sendable>(
+        _ name: String, as type: T.Type = T.self, request: @Sendable () async throws -> T
+    ) async throws -> T {
+        let stale = stale
+        return try await repository.offline.fetch(.browse, key: key(name), as: type, onFallback: { stale.raise() }, request: request)
+    }
+
+    private func optionalPart<T: Codable & Sendable>(
+        _ name: String, as type: T.Type = T.self, request: @Sendable () async throws -> T?
     ) async throws -> T? {
         let stale = stale
-        return try await repository.saved(key(name), request, client: client, as: type, onFallback: { stale.raise() })
+        return try await repository.offline.fetchOptional(.browse, key: key(name), as: type, onFallback: { stale.raise() }, request: request)
     }
 
     func assets() async throws -> ShopAssetsDTO? {
-        try await part("assets", CatalogueRequests.assets(shop: shop, objectId: objectId), as: ShopAssetsDTO.self)
+        let (api, shop, objectId) = (repository.api, shop, objectId)
+        return try await optionalPart("assets") { try await api.assets(shop: shop, objectId: objectId) }
     }
 
     func steamStore() async throws -> SteamAppDetailsDTO? {
         if shop != "steam" { return nil }
         let steamLocale = steamLanguage(locale: repository.locale)
-        let client = repository.steam.client
-        let request = CatalogueRequests.appDetails(
-            objectId: objectId, language: steamLocale, baseURL: client.environment.steamStoreURL
-        )
-        let envelopes = try await part("steam-\(steamLocale)", request, client: client, as: [String: SteamAppDetailsEnvelopeDTO].self)
-        return envelopes?[objectId]?.data
+        let (steam, objectId) = (repository.steam, objectId)
+        return try await optionalPart("steam-\(steamLocale)") {
+            try await steam.appDetails(appId: objectId, language: steamLocale)[objectId]?.data
+        }
     }
 
     func classic() async throws -> ShopDetailsDTO? {
         if shop != LibraryGame.classicsShop { return nil }
         let tag = repository.languageTag
-        return try await part(
-            "shop-details-\(tag)", CatalogueRequests.shopDetails(shop: shop, objectId: objectId, language: tag),
-            as: ShopDetailsDTO.self
-        )
+        let (api, shop, objectId) = (repository.api, shop, objectId)
+        return try await optionalPart("shop-details-\(tag)") {
+            try await api.shopDetails(shop: shop, objectId: objectId, language: tag)
+        }
     }
 
     func epic() async throws -> EpicShopDetailsDTO? {
         if shop != LibraryGame.epicShop { return nil }
         let tag = repository.languageTag
-        return try await part(
-            "epic-details-\(tag)", CatalogueRequests.epicShopDetails(objectId: objectId, language: tag),
-            as: EpicShopDetailsDTO.self
-        )
+        let (api, objectId) = (repository.api, objectId)
+        return try await optionalPart("epic-details-\(tag)") {
+            try await api.epicShopDetails(objectId: objectId, language: tag)
+        }
     }
 
     func stats() async throws -> GameStatsDTO {
-        let request = CatalogueRequests.stats(shop: shop, objectId: objectId)
-        guard let stats = try await part("stats", request, as: GameStatsDTO.self) else {
-            throw APIError.decoding("GET \(request.path): empty body")
-        }
-        return stats
+        let (api, shop, objectId) = (repository.api, shop, objectId)
+        return try await part("stats") { try await api.stats(shop: shop, objectId: objectId) }
     }
 
     func howLongToBeat() async throws -> [HowLongToBeatDTO] {
-        try await part("hltb", CatalogueRequests.howLongToBeat(shop: shop, objectId: objectId), as: [HowLongToBeatDTO].self) ?? []
+        let (api, shop, objectId) = (repository.api, shop, objectId)
+        return try await optionalPart("hltb") { try await api.howLongToBeat(shop: shop, objectId: objectId) } ?? []
     }
 
     func achievements() async throws -> [AchievementDTO] {
+        let (repository, shop, objectId) = (repository, shop, objectId)
         let language = repository.language
-        let shop = shop
-        let objectId = objectId
-        let repository = repository
-        let stale = stale
         // Saved with Steam's descriptions merged in, so they survive going offline.
-        let saved = try await repository.offline.fetch(
-            .browse, key: key("achievements-\(language)"), as: [CatalogueSavedAchievement].self,
-            onFallback: { stale.raise() }
-        ) {
+        return try await part("achievements-\(language)") {
             let list = try await repository.api.achievements(shop: shop, objectId: objectId, language: language)
             return try await repository.withSteamHiddenDescriptions(list, shop: shop, objectId: objectId)
-                .map(CatalogueSavedAchievement.init)
         }
-        return saved.map(\.dto)
     }
 
     func reviews() async throws -> ReviewsResponseDTO {
-        let request = CatalogueRequests.reviews(shop: shop, objectId: objectId, sortBy: ReviewSort.mostVoted.apiValue)
-        guard let page = try await part("reviews", request, as: ReviewsResponseDTO.self) else {
-            throw APIError.decoding("GET \(request.path): empty body")
+        let (api, shop, objectId) = (repository.api, shop, objectId)
+        return try await part("reviews") {
+            try await api.reviews(shop: shop, objectId: objectId, sortBy: ReviewSort.mostVoted.apiValue)
         }
-        return page
     }
 
     func protonDb() async throws -> ProtonDbRating? {
         if shop != "steam" { return nil }
+        let (api, shop, objectId) = (repository.api, shop, objectId)
         let rating = try await attempt {
-            try await part("protondb", CatalogueRequests.protonDb(shop: shop, objectId: objectId), as: ProtonDbDTO.self)
+            try await optionalPart("protondb") { try await api.protonDb(shop: shop, objectId: objectId) }
         }
         return rating?.map { $0.toModel() } ?? nil
     }
@@ -397,16 +391,18 @@ private struct DetailsParts: Sendable {
     func skus() async throws -> [String] {
         if shop != LibraryGame.classicsShop { return [] }
         let tag = repository.languageTag
+        let (api, shop, objectId) = (repository.api, shop, objectId)
         let items = try await attempt {
-            try await part("skus-\(tag)", try CatalogueRequests.shopDetailsBatch(shop: shop, objectId: objectId, language: tag), as: [ShopDetailsBatchItemDTO].self)
+            try await part("skus-\(tag)") {
+                try await api.shopDetailsBatch(request: ShopDetailsBatchRequestDTO(shop: shop, objectIds: [objectId], language: tag))
+            }
         }
-        return (items ?? nil)?.first { $0.objectId == objectId }?.skus ?? []
+        return items?.first { $0.objectId == objectId }?.skus ?? []
     }
 
     func similar() async throws -> [Game] {
-        let request = CatalogueRequests.similar(shop: shop, objectId: objectId)
-        let objectId = objectId
-        return (try await part("similar", request, as: [ShopAssetsDTO].self) ?? [])
+        let (api, shop, objectId) = (repository.api, shop, objectId)
+        return try await part("similar") { try await api.similar(shop: shop, objectId: objectId) }
             .filter { $0.objectId != objectId }
             .map { $0.toGame() }
     }

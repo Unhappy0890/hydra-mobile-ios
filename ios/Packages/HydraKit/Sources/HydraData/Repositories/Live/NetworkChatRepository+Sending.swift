@@ -175,7 +175,7 @@ extension NetworkChatRepository {
     /// stored, 202 held) and a body that is a JSON object. `HydraAPI.sendChatImages` drops the status.
     private func sendChatImages(_ friendId: String, _ request: SendChatMessageRequestDTO) async throws -> (status: Int, body: Data) {
         let (data, status) = try await api.client.exchange(
-            HTTPRequest.json(.post, "profile/chats/\(Self.pathSegment(friendId))/messages", body: request)
+            HTTPRequest.json(.post, "profile/chats/\(friendId.pathSegment)/messages", body: request)
         )
         do {
             _ = try HydraJSON.decoder().decode(JSONObject.self, from: data)
@@ -307,12 +307,6 @@ extension NetworkChatRepository {
         for pending in page.pendingMessages ?? [] where pending.status == "checking" {
             if checks.withLock({ $0[pending.clientNonce] == nil }) { watch(friendId, pending.clientNonce) }
         }
-    }
-
-    static func pathSegment(_ value: String) -> String {
-        var allowed = CharacterSet.urlPathAllowed
-        allowed.remove("/")
-        return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
     }
 }
 

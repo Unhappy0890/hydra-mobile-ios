@@ -171,10 +171,10 @@ public final class NetworkCatalogueRepository: CatalogueRepository, Sendable {
     public func featured() -> AsyncThrowingStream<Game?, any Error> {
         catalogueStream { [self] continuation in
             let locale = language
-            let featured = try await saved(
-                "featured-\(locale)", CatalogueRequests.featured(language: locale), as: [ShopAssetsDTO].self
-            )
-            continuation.yield(featured?.first?.toGame())
+            let featured = try await offline.fetch(.browse, key: "featured-\(locale)") {
+                try await api.featured(language: locale)
+            }
+            continuation.yield(featured.first?.toGame())
         }
     }
 
@@ -183,10 +183,9 @@ public final class NetworkCatalogueRepository: CatalogueRepository, Sendable {
             // The API rejects pages smaller than five.
             let size = max(take, 5)
             let path = category.apiPath
-            let games = try await saved(
-                "catalogue-\(path)-\(size)", CatalogueRequests.catalogue(category: path, take: size, skip: 0),
-                as: [ShopAssetsDTO].self
-            )?.map { $0.toGame() } ?? []
+            let games = try await offline.fetch(.browse, key: "catalogue-\(path)-\(size)") {
+                try await api.catalogue(category: path, take: size, skip: 0)
+            }.map { $0.toGame() }
             // Ownership follows the library: each change of it re-emits the list.
             for await owned in library.games() {
                 let ids = Set(owned.flatMap(\.memberIds))
@@ -325,46 +324,6 @@ public final class NetworkCatalogueRepository: CatalogueRepository, Sendable {
         default:
             return value.content.map { CatalogueFilterOption(value: $0, label: $0) }
         }
-    }
-
-    // MARK: Offline copies
-
-    /// One request whose answer is saved: offline, the copy from the last time stands in (and
-    /// `onFallback` is told). Nil for an empty or `null` body.
-    func saved<T: Decodable & Sendable>(
-        _ key: String,
-        _ request: HTTPRequest,
-        client: HTTPClient? = nil,
-        as type: T.Type,
-        onFallback: @escaping @Sendable () -> Void = {}
-    ) async throws -> T? {
-        let client = client ?? api.client
-        let fresh = Mutex<T?>(nil)
-        let body = try await offline.fetch(
-            .browse, key: key, as: CatalogueSavedBody.self, onFallback: onFallback
-        ) {
-            let data = try await client.send(request)
-            // A body that doesn't decode isn't saved, as Android's serializer fails before saving.
-            let value = try catalogueDecode(data, as: T.self, request: request)
-            fresh.withLock { $0 = value }
-            return CatalogueSavedBody(data: data)
-        }
-        if let value = fresh.withLock({ $0 }) { return value }
-        return try catalogueDecode(body.data, as: T.self, request: request)
-    }
-
-    /// Like `saved`, for bodies that can't be empty.
-    func requiredSaved<T: Decodable & Sendable>(
-        _ key: String,
-        _ request: HTTPRequest,
-        client: HTTPClient? = nil,
-        as type: T.Type,
-        onFallback: @escaping @Sendable () -> Void = {}
-    ) async throws -> T {
-        guard let value = try await saved(key, request, client: client, as: type, onFallback: onFallback) else {
-            throw APIError.decoding("\(request.method.rawValue) \(request.path): empty body")
-        }
-        return value
     }
 
     func split(_ gameId: String) throws -> (shop: String, objectId: String) {

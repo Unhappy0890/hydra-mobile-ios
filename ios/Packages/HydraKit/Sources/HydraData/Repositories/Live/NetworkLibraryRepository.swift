@@ -424,10 +424,10 @@ public final class NetworkLibraryRepository: LibraryRepository {
 
     /// Shows the saved copy, if any, while the API answers.
     private func restore() async {
-        if let games = await RawBodyCache.read(offline, .account, key: Self.gamesKey, as: [LibraryGameDTO].self) {
+        if let games = await offline.read(.account, key: Self.gamesKey, as: [LibraryGameDTO].self) {
             gameState.send(games.toLibraryGames())
         }
-        if let list = await RawBodyCache.read(offline, .account, key: Self.collectionsKey, as: [CollectionDTO].self) {
+        if let list = await offline.read(.account, key: Self.collectionsKey, as: [CollectionDTO].self) {
             collectionState.send(list.map { GameCollection(id: $0.id, name: $0.name) })
         }
     }
@@ -436,32 +436,25 @@ public final class NetworkLibraryRepository: LibraryRepository {
     private func load() async throws -> Bool {
         let fresh = Mutex(true)
         let games = try await attempt {
-            try await RawBodyCache.fetch(offline, .account, key: Self.gamesKey, as: [LibraryGameDTO].self, onFallback: { fresh.withLock { $0 = false } }) {
-                let all = try await allGames(shop: nil) + (try await attempt { try await allGames(shop: LibraryGame.classicsShop) } ?? [])
-                return try HydraJSON.encoder().encode(all)
+            try await offline.fetch(.account, key: Self.gamesKey, as: [LibraryGameDTO].self, onFallback: { fresh.withLock { $0 = false } }) {
+                try await allGames(shop: nil) + (try await attempt { try await allGames(shop: LibraryGame.classicsShop) } ?? [])
             }
         }
         guard let games else { return false }
         gameState.send(games.toLibraryGames())
         let collections = try await attempt {
-            try await RawBodyCache.fetch(offline, .account, key: Self.collectionsKey, as: [CollectionDTO].self) {
-                try await api.client.send(HTTPRequest(.get, "profile/games/collections"))
+            try await offline.fetch(.account, key: Self.collectionsKey, as: [CollectionDTO].self) {
+                try await api.collections()
             }
         }
         if let collections { collectionState.send(collections.map { GameCollection(id: $0.id, name: $0.name) }) }
         return fresh.withLock { $0 }
     }
 
-    /// Every page of the library as the API sent it, so the body can be saved as it came.
-    private func allGames(shop: String?) async throws -> [JSONValue] {
-        var games: [JSONValue] = []
+    private func allGames(shop: String?) async throws -> [LibraryGameDTO] {
+        var games: [LibraryGameDTO] = []
         while true {
-            let data = try await api.client.send(HTTPRequest(
-                .get,
-                "profile/games",
-                query: .query(.q("take", Self.pageSize), .q("skip", games.count), .q("shop", shop))
-            ))
-            let page = try RawBodyCache.decode([JSONValue].self, from: data)
+            let page = try await api.myGames(take: Self.pageSize, skip: games.count, shop: shop)
             games += page
             if page.count < Self.pageSize { return games }
         }

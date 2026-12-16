@@ -15,6 +15,11 @@ public final class OfflineStore: Sendable {
         case account, browse
     }
 
+    /// A value that may be nil, boxed so a saved nil reads back as a copy, not as no copy at all.
+    private struct Saved<T: Codable & Sendable>: Codable, Sendable {
+        let value: T?
+    }
+
     private struct State {
         /// Bumped by `clear()`, so a response that arrives after sign-out isn't saved.
         var generation: Int64 = 0
@@ -90,6 +95,20 @@ public final class OfflineStore: Sendable {
         }
         await write(shelf, key: key, value: fresh, since: since)
         return fresh
+    }
+
+    /// `fetch` for an answer that may be nil (Retrofit's `Dto?`: an empty or `null` body). A nil is
+    /// saved too, so going offline later still knows the API had nothing, instead of finding no copy.
+    public func fetchOptional<T: Codable & Sendable>(
+        _ shelf: Shelf,
+        key: String,
+        as type: T.Type = T.self,
+        onFallback: @Sendable () -> Void = {},
+        request: @Sendable () async throws -> T?
+    ) async throws -> T? {
+        try await fetch(shelf, key: key, as: Saved<T>.self, onFallback: onFallback) {
+            Saved(value: try await request())
+        }.value
     }
 
     /// Forgets everything. Blocks on disk briefly.

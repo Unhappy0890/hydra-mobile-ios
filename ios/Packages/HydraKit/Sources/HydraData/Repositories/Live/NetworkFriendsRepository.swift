@@ -185,11 +185,11 @@ final class NetworkFriendsRepository: FriendsRepository {
 
     /// Shows the saved copy, if any, while the API answers.
     private func restore() async {
-        if let list = await offline.read(.account, key: Self.friendsKey, as: [SavedFriend].self) {
-            friendState.send(list.map { $0.dto.toFriend().saved() })
+        if let list = await offline.read(.account, key: Self.friendsKey, as: [UserFriendDTO].self) {
+            friendState.send(list.map { $0.toFriend().saved() })
         }
-        if let list = await offline.read(.account, key: Self.requestsKey, as: [SavedFriendRequest].self) {
-            requestState.send(list.map { $0.dto.toModel() })
+        if let list = await offline.read(.account, key: Self.requestsKey, as: [FriendRequestDTO].self) {
+            requestState.send(list.map { $0.toModel() })
         }
     }
 
@@ -200,15 +200,15 @@ final class NetworkFriendsRepository: FriendsRepository {
             try await offline.fetch(
                 .account,
                 key: Self.friendsKey,
-                as: [SavedFriend].self,
+                as: [UserFriendDTO].self,
                 onFallback: { fresh.withLock { $0 = false } }
             ) {
-                try await Self.allFriends(api).map(SavedFriend.init)
+                try await Self.allFriends(api)
             }
         }
         guard let list else { return }
         let isFresh = fresh.withLock { $0 }
-        friendState.send(list.map { isFresh ? $0.dto.toFriend() : $0.dto.toFriend().saved() })
+        friendState.send(list.map { isFresh ? $0.toFriend() : $0.toFriend().saved() })
     }
 
     private static func allFriends(_ api: HydraAPI) async throws -> [UserFriendDTO] {
@@ -224,12 +224,12 @@ final class NetworkFriendsRepository: FriendsRepository {
     private func loadRequests() async throws {
         guard session.currentSignedIn else { return }
         let list = try await attempt { [api, offline] in
-            try await offline.fetch(.account, key: Self.requestsKey, as: [SavedFriendRequest].self) {
-                try await api.friendRequests().map(SavedFriendRequest.init)
+            try await offline.fetch(.account, key: Self.requestsKey, as: [FriendRequestDTO].self) {
+                try await api.friendRequests()
             }
         }
         guard let list else { return }
-        requestState.send(list.map { $0.dto.toModel() })
+        requestState.send(list.map { $0.toModel() })
     }
 }
 
@@ -268,90 +268,5 @@ private final class ReloadGate: Sendable {
             state.running = false
             return false
         }
-    }
-}
-
-// The offline copies are the wire models, as on Android (`ListSerializer(UserFriendDto.serializer())`).
-// `UserFriendDTO`, `CurrentGameDTO` and `FriendRequestDTO` are only `Decodable`, so these mirror them
-// with the same JSON keys until they're `Codable` (see the port's Requests).
-
-private struct SavedFriend: Codable, Sendable {
-    var id: String
-    var displayName: String
-    var profileImageUrl: String?
-    var backgroundImageUrl: String?
-    var currentGame: SavedCurrentGame?
-    var isOnline: Bool?
-
-    init(_ dto: UserFriendDTO) {
-        id = dto.id
-        displayName = dto.displayName
-        profileImageUrl = dto.profileImageUrl
-        backgroundImageUrl = dto.backgroundImageUrl
-        currentGame = dto.currentGame.map(SavedCurrentGame.init)
-        isOnline = dto.isOnline
-    }
-
-    var dto: UserFriendDTO {
-        UserFriendDTO(
-            id: id,
-            displayName: displayName,
-            profileImageUrl: profileImageUrl,
-            backgroundImageUrl: backgroundImageUrl,
-            currentGame: currentGame?.dto,
-            isOnline: isOnline
-        )
-    }
-}
-
-private struct SavedCurrentGame: Codable, Sendable {
-    var objectId: String
-    var shop: String
-    var title: String
-    var iconUrl: String?
-    var coverImageUrl: String?
-    var libraryImageUrl: String?
-    var sessionDurationInSeconds: Int64?
-
-    init(_ dto: CurrentGameDTO) {
-        objectId = dto.objectId
-        shop = dto.shop
-        title = dto.title
-        iconUrl = dto.iconUrl
-        coverImageUrl = dto.coverImageUrl
-        libraryImageUrl = dto.libraryImageUrl
-        sessionDurationInSeconds = dto.sessionDurationInSeconds
-    }
-
-    var dto: CurrentGameDTO {
-        CurrentGameDTO(
-            objectId: objectId,
-            shop: shop,
-            title: title,
-            iconUrl: iconUrl,
-            coverImageUrl: coverImageUrl,
-            libraryImageUrl: libraryImageUrl,
-            sessionDurationInSeconds: sessionDurationInSeconds
-        )
-    }
-}
-
-private struct SavedFriendRequest: Codable, Sendable {
-    var id: String
-    var displayName: String
-    var profileImageUrl: String?
-    var createdAt: String?
-    var type: String
-
-    init(_ dto: FriendRequestDTO) {
-        id = dto.id
-        displayName = dto.displayName
-        profileImageUrl = dto.profileImageUrl
-        createdAt = dto.createdAt
-        type = dto.type
-    }
-
-    var dto: FriendRequestDTO {
-        FriendRequestDTO(id: id, displayName: displayName, profileImageUrl: profileImageUrl, createdAt: createdAt, type: type)
     }
 }

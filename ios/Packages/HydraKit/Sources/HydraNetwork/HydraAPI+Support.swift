@@ -18,7 +18,7 @@ extension HydraAPI {
 
 extension String {
     /// Percent-encodes one path segment like Retrofit's `@Path`: a `/` or space in an id can't leak into the URL.
-    var pathSegment: String {
+    public var pathSegment: String {
         var allowed = CharacterSet.urlPathAllowed
         allowed.remove("/")
         return addingPercentEncoding(withAllowedCharacters: allowed) ?? self
