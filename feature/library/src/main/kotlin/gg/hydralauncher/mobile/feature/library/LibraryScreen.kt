@@ -29,8 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabIndicatorScope
 import androidx.compose.material3.TabRowDefaults
@@ -40,7 +38,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,7 +54,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -94,18 +90,14 @@ import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LibraryGameCard
 import gg.hydralauncher.mobile.core.ui.LibraryGameLargeCard
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
-import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.SignInPrompt
 import gg.hydralauncher.mobile.core.ui.SortFilterAction
 import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.hasClassicCover
-import kotlinx.coroutines.launch
 
 /** Bottom sheets the Library tab can show; one at a time. */
 private sealed interface LibrarySheet {
-    data class GameActions(val gameId: String) : LibrarySheet
-    data class GameCollection(val gameId: String) : LibrarySheet
     data object SortFilter : LibrarySheet
     data class CollectionOptions(val collectionId: String) : LibrarySheet
     data class ReorderCollection(val collectionId: String) : LibrarySheet
@@ -113,18 +105,10 @@ private sealed interface LibrarySheet {
 
 /** Dialogs the Library tab can show; one at a time, over any sheet or Properties. */
 private sealed interface LibraryDialog {
-    /** [addGameId] goes into the new collection when set. */
-    data class CreateCollection(val addGameId: String?) : LibraryDialog
     data class RenameCollection(val collectionId: String) : LibraryDialog
     data class DeleteCollection(val collectionId: String) : LibraryDialog
-    data class RemoveGame(val gameId: String) : LibraryDialog
-    data class ResetAchievements(val gameId: String) : LibraryDialog
-    data class UpdatePlaytime(val gameId: String) : LibraryDialog
-    data class ResetPlaytime(val gameId: String) : LibraryDialog
     data class ResetCollectionOrder(val collectionId: String) : LibraryDialog
 }
-
-private data class PropertiesRequest(val gameId: String)
 
 @Composable
 internal fun LibraryScreen(
@@ -134,42 +118,10 @@ internal fun LibraryScreen(
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbar = LocalSnackbarHostState.current
-    val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
-
     var sheet by remember { mutableStateOf<LibrarySheet?>(null) }
     var dialog by remember { mutableStateOf<LibraryDialog?>(null) }
-    var properties by remember { mutableStateOf<PropertiesRequest?>(null) }
+    val menu = remember { GameMenuState() }
 
-    LaunchedEffect(viewModel) {
-        viewModel.messages.collect { message ->
-            snackbar.showSnackbar(
-                if (message.arg != null) resources.getString(message.text, message.arg) else resources.getString(message.text),
-            )
-        }
-    }
-
-    fun removeWithUndo(gameId: String) {
-        properties = null
-        viewModel.requestRemove(gameId)
-        scope.launch {
-            var undone = false
-            try {
-                val result = snackbar.showSnackbar(
-                    message = resources.getString(R.string.library_removed),
-                    actionLabel = resources.getString(R.string.library_undo),
-                    duration = SnackbarDuration.Short,
-                )
-                undone = result == SnackbarResult.ActionPerformed
-            } finally {
-                // Commit even if the screen leaves before the snackbar times out.
-                if (undone) viewModel.undoRemove(gameId) else viewModel.commitRemove(gameId)
-            }
-        }
-    }
-
-    fun gameFor(id: String) = uiState.allGames.firstOrNull { it.game.id == id }
     fun collectionFor(id: String) = uiState.collections.firstOrNull { it.id == id }
 
     Box(Modifier.fillMaxSize()) {
@@ -183,64 +135,15 @@ internal fun LibraryScreen(
             onSortFilterClick = { sheet = LibrarySheet.SortFilter },
             onClearFilters = viewModel::clearFilters,
             onGameClick = onGameClick,
-            onGameActions = { sheet = LibrarySheet.GameActions(it) },
+            onGameActions = { menu.sheet = GameMenuSheet.Actions(it) },
             onRefresh = viewModel::sync,
             onMyProfileClick = onMyProfileClick,
         )
 
-        properties?.let { request ->
-            val game = gameFor(request.gameId)
-            if (game == null) {
-                LaunchedEffect(request) { properties = null }
-            } else {
-                GamePropertiesPage(
-                    game = game,
-                    onBack = { properties = null },
-                    onRemove = { dialog = LibraryDialog.RemoveGame(game.game.id) },
-                    onResetAchievements = { dialog = LibraryDialog.ResetAchievements(game.game.id) },
-                    onUpdatePlaytime = { dialog = LibraryDialog.UpdatePlaytime(game.game.id) },
-                    onResetPlaytime = { dialog = LibraryDialog.ResetPlaytime(game.game.id) },
-                )
-            }
-        }
+        GameMenuHost(menu, uiState, viewModel, onOpenGame = onGameClick)
     }
 
     when (val current = sheet) {
-        is LibrarySheet.GameActions -> {
-            val game = gameFor(current.gameId)
-            if (game == null) {
-                LaunchedEffect(current) { sheet = null }
-            } else {
-                GameActionsSheet(
-                    game = game,
-                    collections = uiState.collections,
-                    onDismiss = { sheet = null },
-                    onOpenGame = { onGameClick(game.game.id) },
-                    onCollection = { sheet = LibrarySheet.GameCollection(game.game.id) },
-                    onTogglePin = { viewModel.togglePin(game.game.id) },
-                    onToggleHiddenFromOthers = { viewModel.toggleHiddenFromOthers(game.game.id) },
-                    onMoveToHidden = { viewModel.moveToHiddenGames(game.game.id) },
-                    onCustomize = { properties = PropertiesRequest(game.game.id) },
-                    onProperties = { properties = PropertiesRequest(game.game.id) },
-                    onRemove = { dialog = LibraryDialog.RemoveGame(game.game.id) },
-                )
-            }
-        }
-        is LibrarySheet.GameCollection -> {
-            val game = gameFor(current.gameId)
-            if (game == null) {
-                LaunchedEffect(current) { sheet = null }
-            } else {
-                GameCollectionSheet(
-                    game = game,
-                    collections = uiState.collections,
-                    onDismiss = { sheet = null },
-                    onToggleFavorite = { viewModel.toggleFavorite(game.game.id) },
-                    onToggleCollection = { viewModel.toggleCollection(game.game.id, it) },
-                    onCreate = { dialog = LibraryDialog.CreateCollection(addGameId = game.game.id) },
-                )
-            }
-        }
         LibrarySheet.SortFilter -> SortFilterSheet(
             uiState = uiState,
             onSortSelect = viewModel::onSortSelect,
@@ -248,7 +151,7 @@ internal fun LibraryScreen(
             onViewModeSelect = viewModel::onViewModeSelect,
             onCollectionSelect = viewModel::onCollectionSelect,
             onCollectionOptions = { sheet = LibrarySheet.CollectionOptions(it.id) },
-            onCreateCollection = { dialog = LibraryDialog.CreateCollection(addGameId = null) },
+            onCreateCollection = { menu.dialog = GameMenuDialog.CreateCollection(addGameId = null) },
             onConsolesChange = viewModel::onConsolesChange,
             onSourcesChange = viewModel::onSourcesChange,
             onReset = viewModel::resetSortAndFilters,
@@ -299,15 +202,6 @@ internal fun LibraryScreen(
 
     val dismissDialog = { dialog = null }
     when (val current = dialog) {
-        is LibraryDialog.CreateCollection -> CollectionNameDialog(
-            title = stringResource(R.string.library_create_collection),
-            description = stringResource(R.string.library_create_collection_description),
-            confirmLabel = stringResource(R.string.library_create),
-            busyLabel = stringResource(R.string.library_creating),
-            takenNames = uiState.collections.map { it.name },
-            onSubmit = { name, onResult -> viewModel.createCollection(name, current.addGameId, onResult) },
-            onDismiss = dismissDialog,
-        )
         is LibraryDialog.RenameCollection -> collectionFor(current.collectionId)?.let { collection ->
             CollectionNameDialog(
                 title = stringResource(R.string.library_rename_collection),
@@ -344,49 +238,6 @@ internal fun LibraryScreen(
             },
             onDismiss = dismissDialog,
         )
-        is LibraryDialog.RemoveGame -> gameFor(current.gameId)?.let { game ->
-            ConfirmDialog(
-                title = stringResource(R.string.library_are_you_sure),
-                message = stringResource(R.string.library_remove_message, game.game.title),
-                confirmLabel = stringResource(R.string.library_remove_confirm),
-                icon = HydraIcons.Trash,
-                onConfirm = {
-                    dialog = null
-                    removeWithUndo(game.game.id)
-                },
-                onDismiss = dismissDialog,
-            )
-        }
-        is LibraryDialog.ResetAchievements -> gameFor(current.gameId)?.let { game ->
-            ResetAchievementsDialog(
-                game = game,
-                onConfirm = {
-                    dialog = null
-                    viewModel.resetAchievements(game.game.id)
-                },
-                onDismiss = dismissDialog,
-            )
-        }
-        is LibraryDialog.UpdatePlaytime -> gameFor(current.gameId)?.let { game ->
-            UpdatePlaytimeDialog(
-                game = game,
-                onSubmit = { minutes ->
-                    dialog = null
-                    viewModel.updatePlaytime(game.game.id, minutes)
-                },
-                onDismiss = dismissDialog,
-            )
-        }
-        is LibraryDialog.ResetPlaytime -> gameFor(current.gameId)?.let { game ->
-            ResetPlaytimeDialog(
-                game = game,
-                onConfirm = {
-                    dialog = null
-                    viewModel.resetPlaytime(game.game.id)
-                },
-                onDismiss = dismissDialog,
-            )
-        }
         null -> Unit
     }
 }

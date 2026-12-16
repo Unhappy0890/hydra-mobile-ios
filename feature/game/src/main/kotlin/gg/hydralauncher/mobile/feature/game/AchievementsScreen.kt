@@ -135,9 +135,10 @@ internal fun AchievementsScreen(
         onQueryChange = viewModel::setQuery,
         onAddToLibrary = {
             if (account.signedIn) {
+                val restoring = viewModel.isHiddenGame
                 viewModel.addToLibrary()
                 scope.launch {
-                    val result = snackbar.showSnackbar(addedMessage, undoLabel, duration = SnackbarDuration.Short)
+                    val result = snackbar.showSnackbar(addedMessage, undoLabel.takeUnless { restoring }, duration = SnackbarDuration.Short)
                     if (result == SnackbarResult.ActionPerformed) viewModel.removeFromLibrary()
                 }
             } else {

@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -168,6 +169,8 @@ class GameViewModel @Inject constructor(
     /** Library edits aren't tried offline: they'd only show and then roll back. */
     val isOffline: Boolean get() = !networkMonitor.isOnline.value
 
+    val isHiddenGame: Boolean get() = libraryRepository.isHiddenGame(gameId)
+
     val unmetered: StateFlow<Boolean> = networkMonitor.unmetered
 
     fun retry() = detailsAttempts.retry()
@@ -176,21 +179,17 @@ class GameViewModel @Inject constructor(
     fun addToLibrary(favorite: Boolean = false): Boolean {
         val game = (uiState.value as? GameUiState.Success)?.details?.game ?: return false
         return libraryAct {
-            if (libraryRepository.addToLibrary(game) && favorite) libraryRepository.toggleFavorite(gameId)
+            if (libraryRepository.addToLibrary(game) && favorite) {
+                val entry = libraryRepository.games.first().firstOrNull { it.includes(gameId) }
+                if (entry?.isFavorite == false) libraryRepository.toggleFavorite(gameId)
+            }
         }
     }
-
-    fun removeFromLibrary(): Boolean = libraryAct { libraryRepository.removeFromLibrary(gameId) }
 
     fun toggleFavorite(): Boolean = libraryAct { libraryRepository.toggleFavorite(gameId) }
 
     fun undoAdd() {
         libraryAct(queue = true) { libraryRepository.removeFromLibrary(gameId) }
-    }
-
-    fun undoRemove() {
-        val game = (uiState.value as? GameUiState.Success)?.details?.game ?: return
-        libraryAct(queue = true) { libraryRepository.addToLibrary(game) }
     }
 
     private fun libraryAct(queue: Boolean = false, block: suspend () -> Unit): Boolean {

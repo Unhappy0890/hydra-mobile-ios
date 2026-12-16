@@ -92,6 +92,7 @@ import gg.hydralauncher.mobile.core.model.UserSettings
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.model.VoteTally
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -195,6 +196,11 @@ interface CatalogueRepository {
     }
 }
 
+interface PendingRemoval {
+    fun undo()
+    fun commit(): Deferred<Boolean>
+}
+
 /**
  * The signed-in user's library; empty when signed out. Edits that return a Boolean say whether
  * the API saved them; refused ones are rolled back.
@@ -205,6 +211,10 @@ interface LibraryRepository {
     fun isInLibrary(gameId: String): Flow<Boolean>
     suspend fun addToLibrary(game: Game): Boolean
     suspend fun removeFromLibrary(gameId: String): Boolean
+
+    fun beginRemove(gameId: String): PendingRemoval?
+
+    fun isHiddenGame(gameId: String): Boolean
     suspend fun toggleFavorite(gameId: String): Boolean
     /** [CollectionResult.Failed] when signed out or the API refused for another reason. */
     suspend fun createCollection(name: String): CollectionResult

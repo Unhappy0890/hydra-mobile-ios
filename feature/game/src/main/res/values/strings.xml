@@ -4,9 +4,7 @@
 
     <string name="game_add_to_library">Add to library</string>
     <string name="game_options">Game options</string>
-    <string name="game_remove_from_library">Remove from library</string>
     <string name="game_added_snackbar">Added to your library</string>
-    <string name="game_removed_snackbar">Removed from your library</string>
     <string name="game_offline">You\'re offline. Try again once you\'re connected.</string>
     <string name="game_sign_in_to_add">Sign in to add games to your library</string>
     <string name="game_undo">Undo</string>

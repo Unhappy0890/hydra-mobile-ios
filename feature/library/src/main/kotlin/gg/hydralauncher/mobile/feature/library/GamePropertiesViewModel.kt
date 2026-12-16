@@ -8,6 +8,7 @@ import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.model.ArtworkKind
 import gg.hydralauncher.mobile.core.model.ArtworkOption
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** SteamGridDB images for one artwork kind. */
 sealed interface ArtworkOptionsState {
@@ -78,7 +80,7 @@ class GamePropertiesViewModel @Inject constructor(
         viewModelScope.launch {
             busyState.value = true
             val saved = try {
-                request()
+                withContext(NonCancellable) { request() }
             } finally {
                 busyState.value = false
             }
