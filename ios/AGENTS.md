@@ -177,7 +177,8 @@ reached without a server. Install the app you built and screenshot it:
 
 ```sh
 xcrun simctl install "<sim>" <dd>/Build/Products/Debug-iphonesimulator/Hydra.app
-/private/tmp/claude-501/s/588876964798/scratchpad/shot.sh "<sim>" /path/out.png -HydraFakes YES
+xcrun simctl launch --terminate-running-process "<sim>" gg.hydralauncher.mobile -HydraFakes YES
+sleep 4 && xcrun simctl io "<sim>" screenshot /path/out.png
 ```
 
 Add `-HydraRoute <case>` to open a pushed screen directly (`achievements`, `leaderboardStats`,
