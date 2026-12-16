@@ -89,9 +89,9 @@ struct ReviewThreadContent: View {
                     review: review,
                     onProfileClick: { onProfileClick(review.author) },
                     onVote: onVoteReview,
-                    onReply: signedIn && page.canReply ? { replyFocused = true } : nil,
-                    onDelete: review.isOwn ? { confirmDeleteReview = true } : nil,
-                    onReport: signedIn && !review.isOwn ? { onReport(.review) } : nil
+                    onReply: signedIn && page.canReply ? { @MainActor in replyFocused = true } : nil,
+                    onDelete: review.isOwn ? { @MainActor in confirmDeleteReview = true } : nil,
+                    onReport: signedIn && !review.isOwn ? { @MainActor in onReport(.review) } : nil
                 )
                 HydraDivider()
                     .padding(.top, 20)
@@ -103,8 +103,8 @@ struct ReviewThreadContent: View {
                         sharedAvatar: sharedAvatarReplies.contains(reply.id),
                         onProfileClick: { onProfileClick(reply.author) },
                         onVote: { onVoteReply(reply, $0) },
-                        onDelete: reply.isOwn ? { replyToDelete = reply } : nil,
-                        onReport: signedIn && !reply.isOwn ? { onReport(.reply(id: reply.id)) } : nil
+                        onDelete: reply.isOwn ? { @MainActor in replyToDelete = reply } : nil,
+                        onReport: signedIn && !reply.isOwn ? { @MainActor in onReport(.reply(id: reply.id)) } : nil
                     )
                 }
                 repliesFooter(page)
