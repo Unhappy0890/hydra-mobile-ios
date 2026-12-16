@@ -12,6 +12,15 @@ private func eventually(_ condition: () -> Bool) async {
     }
 }
 
+/// The next screen event, once one is waiting.
+@MainActor
+private func nextEvent(_ model: ConversationViewModel) async -> ConversationEvent? {
+    await eventually { model.events.hasPending }
+    guard model.events.hasPending else { return nil }
+    var iterator = model.events.stream().makeAsyncIterator()
+    return await iterator.next()
+}
+
 private let ana = FakeData.ana
 
 private func thread(_ messages: [ChatMessage] = [], canSend: Bool = true) -> ChatThread {
@@ -61,6 +70,19 @@ private func makeModel(
         chat.setTyping(true)
         await eventually { model.typing }
         #expect(model.typing)
+    }
+
+    /// The route carries the name the previous screen had; the friends list's is newer.
+    @Test func theFriendsListsNameAndAvatarWinOverTheRoutes() async {
+        let renamed = UserSummary(id: ana.id, displayName: "Ana B.", avatarUrl: "https://example.com/new.png", isCloudSubscriber: true)
+        let (model, _, _) = makeModel(friends: [Friend(user: renamed, presence: .online, currentGame: nil)])
+        #expect(model.shownFriend == ana)
+
+        let task = Task { await model.start() }
+        defer { task.cancel() }
+        await eventually { model.friendState != nil }
+        #expect(model.shownFriend == renamed)
+        #expect(model.friend == ana)
     }
 
     @Test func sendingClearsTheComposerAndSendsTheTrimmedText() async {
@@ -216,7 +238,7 @@ private func makeModel(
         #expect(model.reportSeq == 1)
         model.sendReport(reason: .scam, details: "free skins")
 
-        await eventually { model.reportsSent == 1 }
+        #expect(await nextEvent(model) == .reportSent)
         #expect(model.reportSeq == nil)
         #expect(chat.records.reports.map(\.reason) == [.scam])
         #expect(chat.records.reports.map(\.details) == ["free skins"])
@@ -305,6 +327,36 @@ private func makeModel(
         #expect(model.imageError == nil)
     }
 
+    /// Android's prepare says "Couldn't read that image" for a pick it can't open; here the
+    /// picker's copy can fail first, and that has to say so too.
+    @Test func picksThatCouldntBeReadSaySo() async {
+        let (model, chat, _) = makeModel()
+        model.addImages { PickedImages(files: [URL(filePath: "/tmp/a.png")], unreadable: 1) }
+
+        await eventually { model.imageError == .unreadable }
+        #expect(model.draftImages.map(\.path) == ["/tmp/a.png"])
+        #expect(chat.records.prepared == [["file:///tmp/a.png"]])
+    }
+
+    @Test func noPickThatCouldBeReadStillSaysSo() async {
+        let (model, chat, _) = makeModel()
+        model.addImages { PickedImages(files: [], unreadable: 2) }
+
+        await eventually { model.imageError == .unreadable }
+        #expect(!model.preparingImages)
+        #expect(chat.records.prepared.isEmpty)
+    }
+
+    @Test func theFirstReasonWinsOverAnUnreadablePick() async {
+        var script = ScriptedChatRepository.Script()
+        script.prepare = { _, _ in ChatImagePick(images: [], error: .tooLarge) }
+        let (model, _, _) = makeModel(script: script)
+        model.addImages { PickedImages(files: [URL(filePath: "/tmp/a.png")], unreadable: 1) }
+
+        await eventually { model.imageError != nil }
+        #expect(model.imageError == .tooLarge)
+    }
+
     @Test func nothingPickedReleasesStraightAway() {
         let (model, chat, _) = makeModel()
         var read = false
@@ -329,8 +381,7 @@ private func makeModel(
     @Test func undoingTheFriendshipLeavesTheConversation() async {
         let (model, _, friends) = makeModel()
         model.undoFriendship()
-        await eventually { model.friendActionOutcome != nil }
-        #expect(model.friendActionOutcome?.done == true)
+        #expect(await nextEvent(model) == .friendAction(done: true))
 
         var gone = true
         for await list in friends.friends() {
@@ -343,8 +394,7 @@ private func makeModel(
     @Test func aFriendActionThatFailsSaysSo() async {
         let (model, _, _) = makeModel(friends: [])
         model.blockFriend()
-        await eventually { model.friendActionOutcome != nil }
-        #expect(model.friendActionOutcome?.done == false)
+        #expect(await nextEvent(model) == .friendAction(done: false))
     }
 
     @Test func repliesAndReadStateGoToTheRepository() {
@@ -433,6 +483,28 @@ private func makeModel(
         // Grouped in the device locale, as Android's `NumberFormat.getIntegerInstance()`.
         #expect(composerCounter(length: 1_800) == "\(1_800.formatted()) / \(2_000.formatted())")
         #expect(draftLength("  🔥 ") == 2)
+    }
+
+    /// The panel takes the keyboard's place above the home indicator, so the composer stays put.
+    @Test func theEmojiPanelIsAsTallAsTheKeyboardAboveTheSafeArea() {
+        #expect(emojiPanelHeight(keyboardOverlap: 336, bottomInset: 34) == 302)
+        // Hidden, or a hardware keyboard's shortcut bar: keep the last height.
+        #expect(emojiPanelHeight(keyboardOverlap: 0, bottomInset: 34) == nil)
+        #expect(emojiPanelHeight(keyboardOverlap: 89, bottomInset: 34) == nil)
+        #expect(fallbackEmojiPanelHeight == 300)
+    }
+
+    /// Back to the keyboard, the panel keeps its space until the keyboard is up over it.
+    @Test func thePanelHoldsItsPlaceUntilTheKeyboardIsUp() {
+        let open = EmojiPanelState.open
+        #expect(open.holdsSpace)
+        #expect(open.focused == .toKeyboard)
+        #expect(open.keyboardUp == .open)
+        #expect(open.focused.holdsSpace)
+        #expect(open.focused.keyboardUp == .closed)
+        #expect(!EmojiPanelState.closed.holdsSpace)
+        #expect(EmojiPanelState.closed.focused == .closed)
+        #expect(EmojiPanelState.closed.keyboardUp == .closed)
     }
 
     @Test func theNewMessagesLineGoesBeforeTheFirstUnread() {

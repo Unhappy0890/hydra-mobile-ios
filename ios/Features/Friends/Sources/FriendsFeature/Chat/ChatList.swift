@@ -120,11 +120,18 @@ private struct ChatDivider: View {
     }
 }
 
-func dayLabel(_ day: ChatDay, today: ChatDay = ChatDay(epochMillis: currentEpochMillis(), timeZone: .current), timeZone: TimeZone = .current) -> String {
+/// Kotlin's `DateTimeFormatter.ofPattern("MMM d")`: the pattern as written, the month's name in the
+/// device's locale.
+func dayLabel(
+    _ day: ChatDay,
+    today: ChatDay = ChatDay(epochMillis: currentEpochMillis(), timeZone: .current),
+    timeZone: TimeZone = .current,
+    locale: Locale = .current
+) -> String {
     if day == today { return "Today" }
     if day == today.previous(in: timeZone) { return "Yesterday" }
     let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.locale = locale
     formatter.timeZone = timeZone
     formatter.dateFormat = day.year == today.year ? "MMM d" : "MMM d, yyyy"
     return formatter.string(from: day.date(in: timeZone))

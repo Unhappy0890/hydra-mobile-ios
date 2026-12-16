@@ -88,10 +88,14 @@ final class NetworkOfficialChatRepository: OfficialChatRepository {
     }
 
     func loadOlder() async throws {
-        let current = state.value
-        if current.loadingOlder || !current.hasMoreBefore { return }
-        guard let oldest = current.messages.first?.seq else { return }
-        state.update { $0.loadingOlder = true }
+        // Checked and set in one step: calls can run side by side here, so a page loads once.
+        var oldest: Int?
+        state.update { current in
+            guard !current.loadingOlder, current.hasMoreBefore, let seq = current.messages.first?.seq else { return }
+            oldest = seq
+            current.loadingOlder = true
+        }
+        guard let oldest else { return }
         defer { state.update { $0.loadingOlder = false } }
         let page = try await attempt { [api, language] in
             try await api.officialMessages(language: language, beforeSeq: oldest, limit: Self.pageSize)

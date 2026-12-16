@@ -368,6 +368,58 @@ import Testing
         #expect(try await repo.report(friendId: kael.id, seq: 2, reason: .hate, details: "") == .rateLimited)
     }
 
+    @Test func reportDetailsStopAtFiveHundredUTF16Units() async throws {
+        let repo = try await opened()
+        routes["POST /profile/chats/Fr000001/messages/2/report"] = route("", code: 204)
+
+        // 600 emoji are 1,200 UTF-16 units: Kotlin's `take(500)` keeps 250 of them.
+        #expect(try await repo.report(friendId: kael.id, seq: 2, reason: .other, details: String(repeating: "😀", count: 600)) == .sent)
+
+        let description = try #require(routes.sent("POST", "/profile/chats/Fr000001/messages/2/report").first?.json["description"] as? String)
+        #expect(description.utf16.count == 500)
+        #expect(description == String(repeating: "😀", count: 250))
+    }
+
+    @Test func olderMessagesLoadOnceWhenAskedForTwiceAtOnce() async throws {
+        // The account comes in slowly, so both calls are past their first wait at the same time.
+        let slowAccount = StubServer()
+        slowAccount.on("/profile/me") { _ in
+            Thread.sleep(forTimeInterval: 0.2)
+            return .json(#"{"id":"Me000001","displayName":"Night Owl"}"#)
+        }
+        let repo = NetworkChatRepository(
+            api: routes.server.api,
+            session: session,
+            account: AccountRepository(api: slowAccount.api, session: session, offline: offline.store, network: network),
+            friends: friends,
+            offline: offline.store,
+            network: network,
+            client: uploads.session,
+            transport: transport,
+            imagePreparer: images
+        )
+        repo.holder(kael.id).send(ChatThread(
+            friendId: kael.id,
+            messages: [ChatMessage(id: "m3", seq: 3, fromMe: false, text: "gg", createdAt: 0)],
+            load: .loaded,
+            hasMoreBefore: true
+        ))
+        routes["GET /profile/chats/Fr000001/messages"] = route(
+            #"{"messages":[\#(message(1, "Me000001", "one")),\#(message(2, "Fr000001", "two"))],"hasMore":false,"canSend":true,"lastReadSeq":3,"unreadCount":0}"#
+        )
+
+        async let first: Void = repo.loadOlder(friendId: kael.id)
+        async let second: Void = repo.loadOlder(friendId: kael.id)
+        _ = try await (first, second)
+
+        let pages = routes.sent("GET", "/profile/chats/Fr000001/messages")
+        #expect(pages.count == 1)
+        #expect(pages.first?.query("before") == "3")
+        #expect(thread(repo).messages.compactMap(\.seq) == [1, 2, 3])
+        #expect(!thread(repo).hasMoreBefore)
+        #expect(!thread(repo).loadingOlder)
+    }
+
     @Test func theMessagesListComesFromTheApi() async throws {
         routes["GET /profile/chats"] = route(#"""
             {"conversations":[

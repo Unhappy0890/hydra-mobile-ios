@@ -93,8 +93,10 @@ import HydraModel
         let today = ChatDay(epochMillis: 1_765_800_000_000, timeZone: utc)
         #expect(dayLabel(today, today: today, timeZone: utc) == "Today")
         #expect(dayLabel(today.previous(in: utc), today: today, timeZone: utc) == "Yesterday")
-        #expect(dayLabel(ChatDay(epochMillis: 1_765_800_000_000 - 5 * 86_400_000, timeZone: utc), today: today, timeZone: utc) == "Dec 10")
-        #expect(dayLabel(ChatDay(epochMillis: 0, timeZone: utc), today: today, timeZone: utc) == "Jan 1, 1970")
+        #expect(dayLabel(ChatDay(epochMillis: 1_765_800_000_000 - 5 * 86_400_000, timeZone: utc), today: today, timeZone: utc, locale: Locale(identifier: "en_US")) == "Dec 10")
+        #expect(dayLabel(ChatDay(epochMillis: 0, timeZone: utc), today: today, timeZone: utc, locale: Locale(identifier: "en_US")) == "Jan 1, 1970")
+        // The month in the device's language, as Android's formatter takes the default locale.
+        #expect(dayLabel(ChatDay(epochMillis: 0, timeZone: utc), today: today, timeZone: utc, locale: Locale(identifier: "fr_FR")) == "janv. 1, 1970")
     }
 
     @Test func quotesSayWhatTheyQuote() {
@@ -107,5 +109,26 @@ import HydraModel
     @Test func linksBecomeURLs() {
         #expect(chatLinkURL("https://example.com/a_(b)")?.host() == "example.com")
         #expect(chatLinkURL("https://example.com/a b") != nil)
+    }
+
+    /// Android caps report details with `take(500)`, in UTF-16 units; the counter counts the same.
+    @Test func reportDetailsAreCappedInUTF16Units() {
+        #expect(cappedUTF16("short", to: 500) == "short")
+        let emoji = String(repeating: "🔥", count: 300) // 600 units
+        let capped = cappedUTF16(emoji, to: reportDetailsMaxLength)
+        #expect(capped.utf16.count == 500)
+        #expect(capped == String(repeating: "🔥", count: 250))
+        // An emoji that doesn't fit whole is left out, never split.
+        #expect(cappedUTF16("ab🔥", to: 3) == "ab")
+    }
+
+    @Test func bubblesReadAsSenderMessageAndTime() {
+        let time = formatTime(0)
+        let mine = ChatMessage(id: "a", seq: 1, fromMe: true, text: "on my way", createdAt: 0)
+        #expect(messageAccessibilityLabel(mine, friendName: "Ana") == "You: on my way, \(time)")
+        let theirs = ChatMessage(id: "b", seq: 2, fromMe: false, text: "gg", createdAt: 0)
+        #expect(messageAccessibilityLabel(theirs, friendName: "Ana") == "Ana: gg, \(time)")
+        let removed = ChatMessage(id: "c", seq: 3, fromMe: false, text: "bad", createdAt: 0, hidden: true)
+        #expect(messageAccessibilityLabel(removed, friendName: "Ana") == "Ana: Message removed for breaking chat rules, \(time)")
     }
 }

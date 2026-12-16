@@ -80,6 +80,22 @@ import Testing
         #expect(pages.count == 2)
     }
 
+    @Test func olderPagesLoadOnceWhenAskedForManyTimesAtOnce() async throws {
+        routes["GET /profile/official-messages"] = page([3, 4], hasMoreBefore: true)
+        let repo = repository()
+        try await repo.open()
+        routes["GET /profile/official-messages"] = page([1, 2])
+
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<32 { group.addTask { try await repo.loadOlder() } }
+            try await group.waitForAll()
+        }
+
+        #expect(pages.filter { $0.query("beforeSeq") != nil }.count == 1)
+        #expect(repo.currentThread.messages.compactMap(\.seq) == [1, 2, 3, 4])
+        #expect(!repo.currentThread.loadingOlder)
+    }
+
     @Test func aRefreshKeepsTheOlderPagesAndAddsTheNewest() async throws {
         routes["GET /profile/official-messages"] = page([3, 4], hasMoreBefore: true)
         let repo = repository()

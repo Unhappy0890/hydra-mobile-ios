@@ -11,14 +11,23 @@ import HydraUI
 @MainActor @Observable
 final class OfficialChatViewModel {
     private(set) var thread: ChatThread
+    /// Where "New messages" sits: before the first message after what you'd read, placed once the
+    /// thread first loads.
+    private(set) var dividerSeq: Int?
 
     @ObservationIgnored private let officialChat: any OfficialChatRepository
     @ObservationIgnored private var opened = false
     @ObservationIgnored private var jobs: [UUID: Task<Void, Never>] = [:]
+    @ObservationIgnored private var dividerPlaced = false
+    @ObservationIgnored private var atBottom = true
+    /// The screen is on top and the app is active (Android's resumed lifecycle).
+    @ObservationIgnored private var visible = false
+    @ObservationIgnored private var readTrigger: OfficialReadTrigger?
 
     init(officialChat: any OfficialChatRepository) {
         self.officialChat = officialChat
         thread = officialChat.currentThread
+        placeDividerOnce()
     }
 
     isolated deinit {
@@ -31,7 +40,11 @@ final class OfficialChatViewModel {
             opened = true
             open()
         }
-        for await thread in officialChat.thread where thread != self.thread { self.thread = thread }
+        for await thread in officialChat.thread where thread != self.thread {
+            self.thread = thread
+            placeDividerOnce()
+            updateReadState()
+        }
     }
 
     func open() {
@@ -44,6 +57,32 @@ final class OfficialChatViewModel {
 
     func markRead() {
         officialChat.markRead()
+    }
+
+    /// The screen came on top with the app active, or left (Android's resume / pause).
+    func onVisible(_ visible: Bool) {
+        self.visible = visible
+        updateReadState()
+    }
+
+    /// The list scrolled to its newest messages, or away from them.
+    func listMoved(atBottom: Bool) {
+        self.atBottom = atBottom
+        updateReadState()
+    }
+
+    private func placeDividerOnce() {
+        guard !dividerPlaced, thread.load == .loaded else { return }
+        dividerPlaced = true
+        dividerSeq = firstUnreadSeq(thread, friendOnly: false)
+    }
+
+    /// Marks the thread read once its newest messages are on screen, only while you can see them.
+    private func updateReadState() {
+        let trigger = OfficialReadTrigger(atBottom: atBottom, visible: visible, latestSeq: thread.latestSeq, load: thread.load)
+        guard trigger != readTrigger else { return }
+        readTrigger = trigger
+        if trigger.atBottom && trigger.visible && trigger.load == .loaded { markRead() }
     }
 
     private func launch(_ work: @escaping @MainActor () async -> Void) {
@@ -60,14 +99,11 @@ struct OfficialChatContent: View {
 
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var revealed: Set<String> = []
     @State private var viewerImages: [FullscreenImage] = []
     @State private var viewerSelection: FullscreenImage.ID?
     @State private var appeared = false
-    @State private var dividerSeq: Int?
-    @State private var dividerPlaced = false
     @State private var position = ScrollPosition(idType: String.self)
     @State private var edges = ListEdges()
     @State private var listWidth: CGFloat = 390
@@ -76,21 +112,8 @@ struct OfficialChatContent: View {
 
     var body: some View {
         let thread = model.thread
-        let rows = chatRows(thread.messages, newMessagesFromSeq: dividerSeq)
+        let rows = chatRows(thread.messages, newMessagesFromSeq: model.dividerSeq)
         messages(thread: thread, rows: rows)
-            .overlay(alignment: .bottomTrailing) {
-                if !edges.atBottom && !thread.messages.isEmpty {
-                    JumpToLatest(unseen: 0) {
-                        withAnimation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion)) {
-                            position.scrollTo(edge: .bottom)
-                        }
-                    }
-                    .padding(.trailing, 16)
-                    .padding(.bottom, 12)
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
-                }
-            }
-            .animation(HydraMotion.animation(HydraMotion.quick, reduceMotion: reduceMotion), value: edges.atBottom)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(HydraColors.background.ignoresSafeArea())
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
@@ -108,20 +131,18 @@ struct OfficialChatContent: View {
                 ToolbarItem(placement: .principal) { OfficialTitle() }
             }
             .toolbarVisibility(.hidden, for: .tabBar)
-            .onAppear { appeared = true }
-            .onDisappear { appeared = false }
-            .onChange(of: thread.load, initial: true) { _, load in
-                if !dividerPlaced && load == .loaded {
-                    dividerPlaced = true
-                    dividerSeq = firstUnreadSeq(thread, friendOnly: false)
-                }
+            .onAppear {
+                appeared = true
+                model.onVisible(scenePhase == .active)
             }
-            .onChange(
-                of: OfficialReadTrigger(atBottom: edges.atBottom, visible: appeared && scenePhase == .active, latestSeq: thread.latestSeq, load: thread.load),
-                initial: true
-            ) { _, trigger in
-                if trigger.atBottom && trigger.visible && trigger.load == .loaded { model.markRead() }
+            .onDisappear {
+                appeared = false
+                model.onVisible(false)
             }
+            .onChange(of: scenePhase) { _, phase in
+                if appeared { model.onVisible(phase == .active) }
+            }
+            .onChange(of: edges.atBottom, initial: true) { _, atBottom in model.listMoved(atBottom: atBottom) }
             .fullscreenImageViewer(images: viewerImages, selection: $viewerSelection, closeLabel: "Close image")
     }
 

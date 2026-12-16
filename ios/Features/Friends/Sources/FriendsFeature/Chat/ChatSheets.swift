@@ -16,7 +16,17 @@ struct MessageActionsMenu: ViewModifier {
 
     func body(content: Content) -> some View {
         if let actions {
-            content.contextMenu { MessageActionsMenuItems(message: message, actions: actions) }
+            content
+                .contextMenu { MessageActionsMenuItems(message: message, actions: actions) }
+                // The same actions in VoiceOver's Actions rotor (Android's "Message actions" long-click label).
+                .accessibilityActions {
+                    if actions.canSend {
+                        Button("Reply") { actions.onReply() }
+                        Button("More reactions") { actions.onMoreReactions() }
+                    }
+                    if !message.text.isEmpty { Button("Copy text") { actions.onCopy() } }
+                    if !message.fromMe { Button("Report message") { actions.onReport() } }
+                }
         } else {
             content
         }
@@ -60,7 +70,15 @@ func symbol(_ icon: HydraIcon) -> String {
 
 // MARK: - Report
 
-private let reportDetailsMaxLength = 500
+let reportDetailsMaxLength = 500
+
+/// `text` cut to `limit` UTF-16 units, as Kotlin's `take` counts, without splitting a character.
+func cappedUTF16(_ text: String, to limit: Int) -> String {
+    guard text.utf16.count > limit else { return text }
+    var result = text
+    while result.utf16.count > limit { result.removeLast() }
+    return result
+}
 
 /// Asks why a friend's message is being reported, then sends the report.
 struct ReportMessageSheet: View {
@@ -99,7 +117,7 @@ struct ReportMessageSheet: View {
                             .font(HydraFont.bodySmall.weight(.semibold))
                             .foregroundStyle(HydraColors.secondary)
                         Spacer()
-                        Text(verbatim: "\(details.count) / \(reportDetailsMaxLength)")
+                        Text(verbatim: "\(details.utf16.count) / \(reportDetailsMaxLength)")
                             .font(.caption)
                             .foregroundStyle(HydraColors.secondary)
                             .accessibilityHidden(true)
@@ -118,7 +136,8 @@ struct ReportMessageSheet: View {
                         .background(HydraColors.divider, in: .rect(cornerRadius: 22, style: .continuous))
                         .disabled(sending)
                         .onChange(of: details) { _, text in
-                            if text.count > reportDetailsMaxLength { details = String(text.prefix(reportDetailsMaxLength)) }
+                            let capped = cappedUTF16(text, to: reportDetailsMaxLength)
+                            if capped != text { details = capped }
                             onEdit()
                         }
 

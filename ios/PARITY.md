@@ -737,136 +737,175 @@ Part A: everything except `chat/` (conversation row/list items, MessagesViewMode
   ↳ iOS: `scrollToTopOnTabReselect()` and shared avatars are used; the share guard is ShareLink's own modal sheet.
 ### Conversation (direct chat) — `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)`
 Paths: `chat/` = feature/friends/src/main/kotlin/.../friends/chat/. Entry: `ConversationNavigation.kt:15,27` (launchSingleTop: reopening same chat from a profile pops back to it).
-- [ ] Route params build a placeholder `UserSummary(friendId, displayName, avatarUrl, isCloudSubscriber)`; live friend (`friendState?.user`) overrides it once the friends list has them — `ConversationViewModel.kt:53`, `ConversationScreen.kt:174`
-- [ ] VM init calls `chat.open(friend)`; retry button calls it again — `ConversationViewModel.kt:142-148`
-- [ ] Top bar 64pt: back (`chat_back` "Back"), tappable avatar+name area (label `chat_view_profile_of` "View %1$s's profile") -> `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:)` — `ConversationScreen.kt:584-603`
-- [ ] Avatar 36 with presence orb (10) and shared transition `shared = true`; name titleMedium 1 line ellipsis — `ConversationScreen.kt:603-610`
-- [ ] Subtitle priority: typing (green dots + `chat_typing_short` "typing…") > in-game line (FriendGameLine, tappable label `chat_open_game` "Open %1$s" -> `AppRoute.game(gameId:)`) > Online/InGame-without-game `chat_online` "Online" (Secondary, medium) > Offline `chat_offline` "Offline" (Placeholder) — `ConversationScreen.kt:611-634`
-- [ ] ⚠︎ Options (more-vertical, label `chat_friend_options` "Options for %1$s") only shown when `friendState != null` (i.e. still friends) — `ConversationScreen.kt:637`
-- [ ] Options -> `FriendActionsSheet` (shared with friends list, `showSendMessage = false`, onSendMessage no-op): View profile -> `AppRoute.profile`, Open game -> `AppRoute.game`, Undo friendship / Block -> `ConfirmationDialog` — `ConversationScreen.kt:447-473`
-- [ ] Confirm undo/block: dialog dismiss clears; confirm -> `friends.undoFriendship(id)` / `friends.blockUser(id)`; result true -> pop back (`onBack`); false/exception -> snackbar `friends_action_failed` "That didn't go through. Try again." — `ConversationViewModel.kt:60-75`, `ConversationScreen.kt:204-209`
-- [ ] ⚠︎ Options sheet only shows if `friendState` non-null; dialog state survives rotation (rememberSaveable) — `ConversationScreen.kt:201-203`
-- [ ] Visibility: on resume `chat.setVisibleConversation(friendId)`, on pause/dispose null (suppresses unread/push for the open chat and auto-marks read); `onCleared` also nulls it and discards draft image temp files — `ConversationScreen.kt:196-199`, `ConversationViewModel.kt:325-332`
-- [ ] Body states: empty+Load.Error -> `chat_load_failed` "Couldn't load messages." + outline button `chat_retry` "Retry"; empty+not Loaded -> centered spinner (Muted); empty+Loaded -> NoMessages; else list — `ConversationScreen.kt:316-322,790-799`
-- [ ] NoMessages: 56 icon tile (message icon), title `chat_no_messages` "No messages yet", body `chat_empty_description` "Say hi to %1$s." — `ConversationScreen.kt:760-787`
-- [ ] Message list is reversed (newest at bottom, `reverseLayout`), padding 12/12/4/12; spinner row (20pt) appended at the older end while `loadingOlder` — `ConversationScreen.kt:322-365`
-- [ ] ⚠︎ Paging: when last visible item index >= rowCount-6 and `hasMoreBefore && !loadingOlder` -> `loadOlder()`; page size 50 (repo `PAGE_SIZE`) — `ConversationScreen.kt:271-275`, `NetworkChatRepository.kt:892`
-- [ ] Row grouping (`chatRows`): Day divider when day changes (and before first); new group when sender changes, day changes, gap > 5 min (`GROUP_GAP_MILLIS`), or message is the "New messages" seq; `last` = group's last message (shows time); `emojiCount` is 0 for replies/image messages/hidden — `ChatRows.kt:36-64`
-- [ ] Day divider label: "Today" `chat_today` / "Yesterday" `chat_yesterday` / `MMM d` same year / `MMM d, yyyy`; uppercased, bold 12, 0.5 letter-spacing, lines both sides — `ConversationScreen.kt:684-721`
-- [ ] "New messages" divider `chat_new_messages` "New messages" (Muted, no uppercase, line alpha .4) — `ConversationScreen.kt:697-699`
-- [ ] ⚠︎ Divider placement: computed ONCE after first `Load.Loaded` (`dividerPlaced`): seq of first message `!fromMe && seq > thread.lastReadSeq`; saved across rotation; while scrolled up and a friend message arrives and divider is null, it is set to the first new seq; cleared when you send (own newest message) — `ConversationScreen.kt:216-224,241-244,259-267`
-- [ ] ⚠︎ Auto-scroll: when latest friend seq increases (not first load) and list is within index<=1 -> animate to bottom; otherwise remember `unseenFrom` for the jump-button badge — `ConversationScreen.kt:231-246`
-- [ ] ⚠︎ Own newest message (sent here or from another device; not the first load) -> clear divider + unseen, animate scroll to bottom — `ConversationScreen.kt:257-267`
-- [ ] `atBottom` = first visible index 0 and scroll offset < 200px — `ConversationScreen.kt:228`
-- [ ] ⚠︎ Mark read: whenever atBottom and thread Loaded (re-runs on `latestSeq`/load change) -> clear unseen + `chat.markRead` (repo debounces 500ms `MARK_READ_DELAY_MILLIS`, posts latest seq, skips if already marked; updates `lastReadSeq` and unread count) — `ConversationScreen.kt:248-253`, `NetworkChatRepository.kt:545-556,893`
-- [ ] Jump-to-latest button (44 circle, arrow-down, bottom-end 16/12) when `!atBottom && messages nonEmpty`; a11y label `chat_jump_to_latest` "Jump to latest messages" or plural `chat_jump_to_new` "Jump to %d new message(s)"; badge shows count, "99+" over 99 — `ConversationScreen.kt:368-376,724-757`
-- [ ] `unseen` = count of friend messages with seq >= `unseenFrom` — `ConversationScreen.kt:246`
+- [x] Route params build a placeholder `UserSummary(friendId, displayName, avatarUrl, isCloudSubscriber)`; live friend (`friendState?.user`) overrides it once the friends list has them — `ConversationViewModel.kt:53`, `ConversationScreen.kt:174`
+- [x] VM init calls `chat.open(friend)`; retry button calls it again — `ConversationViewModel.kt:142-148`
+- [x] Top bar 64pt: back (`chat_back` "Back"), tappable avatar+name area (label `chat_view_profile_of` "View %1$s's profile") -> `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:)` — `ConversationScreen.kt:584-603`
+  ↳ iOS: the system back button; avatar and name sit in a glass title capsule (design canvas). "View %1$s's profile" is the name button's accessibility hint.
+- [x] Avatar 36 with presence orb (10) and shared transition `shared = true`; name titleMedium 1 line ellipsis — `ConversationScreen.kt:603-610`
+- [x] Subtitle priority: typing (green dots + `chat_typing_short` "typing…") > in-game line (FriendGameLine, tappable label `chat_open_game` "Open %1$s" -> `AppRoute.game(gameId:)`) > Online/InGame-without-game `chat_online` "Online" (Secondary, medium) > Offline `chat_offline` "Offline" (Placeholder) — `ConversationScreen.kt:611-634`
+- [x] ⚠︎ Options (more-vertical, label `chat_friend_options` "Options for %1$s") only shown when `friendState != null` (i.e. still friends) — `ConversationScreen.kt:637`
+- [x] Options -> `FriendActionsSheet` (shared with friends list, `showSendMessage = false`, onSendMessage no-op): View profile -> `AppRoute.profile`, Open game -> `AppRoute.game`, Undo friendship / Block -> `ConfirmationDialog` — `ConversationScreen.kt:447-473`
+- [x] Confirm undo/block: dialog dismiss clears; confirm -> `friends.undoFriendship(id)` / `friends.blockUser(id)`; result true -> pop back (`onBack`); false/exception -> snackbar `friends_action_failed` "That didn't go through. Try again." — `ConversationViewModel.kt:60-75`, `ConversationScreen.kt:204-209`
+- [x] ⚠︎ Options sheet only shows if `friendState` non-null; dialog state survives rotation (rememberSaveable) — `ConversationScreen.kt:201-203`
+  ↳ iOS: no rotation to survive.
+- [x] Visibility: on resume `chat.setVisibleConversation(friendId)`, on pause/dispose null (suppresses unread/push for the open chat and auto-marks read); `onCleared` also nulls it and discards draft image temp files — `ConversationScreen.kt:196-199`, `ConversationViewModel.kt:325-332`
+  ↳ iOS: on appear/disappear, plus scene phase: in the background nothing counts as visible. The view model's `isolated deinit` discards the draft images.
+- [x] Body states: empty+Load.Error -> `chat_load_failed` "Couldn't load messages." + outline button `chat_retry` "Retry"; empty+not Loaded -> centered spinner (Muted); empty+Loaded -> NoMessages; else list — `ConversationScreen.kt:316-322,790-799`
+- [x] NoMessages: 56 icon tile (message icon), title `chat_no_messages` "No messages yet", body `chat_empty_description` "Say hi to %1$s." — `ConversationScreen.kt:760-787`
+- [x] Message list is reversed (newest at bottom, `reverseLayout`), padding 12/12/4/12; spinner row (20pt) appended at the older end while `loadingOlder` — `ConversationScreen.kt:322-365`
+  ↳ iOS: a bottom-anchored `ScrollView` stands in for `reverseLayout`.
+- [x] ⚠︎ Paging: when last visible item index >= rowCount-6 and `hasMoreBefore && !loadingOlder` -> `loadOlder()`; page size 50 (repo `PAGE_SIZE`) — `ConversationScreen.kt:271-275`, `NetworkChatRepository.kt:892`
+  ↳ iOS: "six rows from the top" is 600 pt from the top, measured once the bottom anchor settles.
+- [x] Row grouping (`chatRows`): Day divider when day changes (and before first); new group when sender changes, day changes, gap > 5 min (`GROUP_GAP_MILLIS`), or message is the "New messages" seq; `last` = group's last message (shows time); `emojiCount` is 0 for replies/image messages/hidden — `ChatRows.kt:36-64`
+- [x] Day divider label: "Today" `chat_today` / "Yesterday" `chat_yesterday` / `MMM d` same year / `MMM d, yyyy`; uppercased, bold 12, 0.5 letter-spacing, lines both sides — `ConversationScreen.kt:684-721`
+- [x] "New messages" divider `chat_new_messages` "New messages" (Muted, no uppercase, line alpha .4) — `ConversationScreen.kt:697-699`
+- [x] ⚠︎ Divider placement: computed ONCE after first `Load.Loaded` (`dividerPlaced`): seq of first message `!fromMe && seq > thread.lastReadSeq`; saved across rotation; while scrolled up and a friend message arrives and divider is null, it is set to the first new seq; cleared when you send (own newest message) — `ConversationScreen.kt:216-224,241-244,259-267`
+- [x] ⚠︎ Auto-scroll: when latest friend seq increases (not first load) and list is within index<=1 -> animate to bottom; otherwise remember `unseenFrom` for the jump-button badge — `ConversationScreen.kt:231-246`
+  ↳ iOS: "near the bottom" is within 400 pt of the end rather than item index ≤ 1. Logic in the view model (`apply`), tested.
+- [x] ⚠︎ Own newest message (sent here or from another device; not the first load) -> clear divider + unseen, animate scroll to bottom — `ConversationScreen.kt:257-267`
+- [x] `atBottom` = first visible index 0 and scroll offset < 200px — `ConversationScreen.kt:228`
+- [x] ⚠︎ Mark read: whenever atBottom and thread Loaded (re-runs on `latestSeq`/load change) -> clear unseen + `chat.markRead` (repo debounces 500ms `MARK_READ_DELAY_MILLIS`, posts latest seq, skips if already marked; updates `lastReadSeq` and unread count) — `ConversationScreen.kt:248-253`, `NetworkChatRepository.kt:545-556,893`
+  ↳ iOS: also only while the screen is on top and the app is active, which `collectAsStateWithLifecycle` gives Android; before this fix it marked read in the background. In the view model (`updateReadState`), tested.
+- [x] Jump-to-latest button (44 circle, arrow-down, bottom-end 16/12) when `!atBottom && messages nonEmpty`; a11y label `chat_jump_to_latest` "Jump to latest messages" or plural `chat_jump_to_new` "Jump to %d new message(s)"; badge shows count, "99+" over 99 — `ConversationScreen.kt:368-376,724-757`
+- [x] `unseen` = count of friend messages with seq >= `unseenFrom` — `ConversationScreen.kt:246`
 - [ ] Tap quote -> `jumpTo(replyToSeq)`: scroll to row, flash ring for 1,600ms; no-op if the message isn't loaded — `ConversationScreen.kt:277-286`
-- [ ] Highlight rings: Flash (jumped-to, 2pt, alpha .9), Active (long-press target / reply target / reaction picker target, 1pt alpha .5) — `ConversationScreen.kt:338-343`, `ChatBubbles.kt:553-570`
+  ↳ unverified: tap not driven here.
+- [x] Highlight rings: Flash (jumped-to, 2pt, alpha .9), Active (long-press target / reply target / reaction picker target, 1pt alpha .5) — `ConversationScreen.kt:338-343`, `ChatBubbles.kt:553-570`
 - [ ] Links: if `linkHost(url)` in trusted hosts open externally (Safari equivalent, errors swallowed) else show LeavingHydraSheet — `ConversationScreen.kt:288-290`
-- [ ] Selecting reply (swipe or sheet) focuses the composer — `ConversationScreen.kt:292-294`
-- [ ] Max bubble width = (width - 24) * 0.78 — `ConversationScreen.kt:315`
+  ↳ unverified: opening Safari not tried; the leaving sheet was seen through `-HydraOpen chat.leaving`.
+- [x] Selecting reply (swipe or sheet) focuses the composer — `ConversationScreen.kt:292-294`
+- [x] Max bubble width = (width - 24) * 0.78 — `ConversationScreen.kt:315`
 
 ### Conversation: message bubbles, quotes, reactions, images
-- [ ] Mine = Muted fill with Background text, friend = SurfaceLow + 1pt Border; link colors mine #2350C8 / friend #7AA2FF, underlined — `ChatBubbles.kt:218-227,256-258,594-595`
-- [ ] Bubble corner radii: 12 outer, 4 inner on the sender's side at group interior (`first`/`last`) — `ChatBubbles.kt:543-551`
-- [ ] Group spacing: 12pt above first of group, 2pt otherwise; time (`formatTime`, locale short time) under the group's last message, 12pt MetaText #99D0D1D7 — `ChatBubbles.kt:119-122,172-178`
-- [ ] Text 15/21; emoji-only messages (<=3 emoji: 40/48, else 28/36) drop the bubble; counted via pictograph ranges, ZWJ sequences count once, skin tones/VS16/tags/keycap ignored — `ChatBubbles.kt:275-283`, `ChatText.kt:57-88`
-- [ ] Links detected with `https?://[^\s<>"]+` (case-insens.); trailing `.,!?;:'"]}*` stripped; trailing `)` stripped only if unbalanced; URLs with length <= 8 ignored — `ChatText.kt:19-48`
-- [ ] `linkHost`: after `://`, before `/ ? #`, after `@`, lowercased — `ChatText.kt:50-51`
-- [ ] ⚠︎ Non-Sent messages (pending/failed) render at alpha 0.6; failed text message gets dashed Error border + "Not sent · Retry" line — `ChatBubbles.kt:200,213,223,464-490`
-- [ ] NotSentLine: alert icon, `chat_send_failed` "Not sent" + " ·", underlined bold `chat_retry` "Retry" (min 44 touch) -> `retry(messageId)` — `ChatBubbles.kt:464-490`, `ConversationViewModel.kt:191-196`
-- [ ] Retry result RateLimited sets `cooldownUntil` (no shake) — `ConversationViewModel.kt:194`
-- [ ] Hidden (moderated) message: ban icon + italic `chat_message_removed` "Message removed for breaking chat rules"; no actions, no reactions, no swipe — `ChatBubbles.kt:118,241-253`
+- [x] Mine = Muted fill with Background text, friend = SurfaceLow + 1pt Border; link colors mine #2350C8 / friend #7AA2FF, underlined — `ChatBubbles.kt:218-227,256-258,594-595`
+- [x] Bubble corner radii: 12 outer, 4 inner on the sender's side at group interior (`first`/`last`) — `ChatBubbles.kt:543-551`
+  ↳ iOS: 18 outer / 6 inner, after the design canvas's chat bubbles (20/6); Android's 12/4 reads as boxy next to Liquid Glass.
+- [x] Group spacing: 12pt above first of group, 2pt otherwise; time (`formatTime`, locale short time) under the group's last message, 12pt MetaText #99D0D1D7 — `ChatBubbles.kt:119-122,172-178`
+- [x] Text 15/21; emoji-only messages (<=3 emoji: 40/48, else 28/36) drop the bubble; counted via pictograph ranges, ZWJ sequences count once, skin tones/VS16/tags/keycap ignored — `ChatBubbles.kt:275-283`, `ChatText.kt:57-88`
+- [x] Links detected with `https?://[^\s<>"]+` (case-insens.); trailing `.,!?;:'"]}*` stripped; trailing `)` stripped only if unbalanced; URLs with length <= 8 ignored — `ChatText.kt:19-48`
+- [x] `linkHost`: after `://`, before `/ ? #`, after `@`, lowercased — `ChatText.kt:50-51`
+- [x] ⚠︎ Non-Sent messages (pending/failed) render at alpha 0.6; failed text message gets dashed Error border + "Not sent · Retry" line — `ChatBubbles.kt:200,213,223,464-490`
+- [x] NotSentLine: alert icon, `chat_send_failed` "Not sent" + " ·", underlined bold `chat_retry` "Retry" (min 44 touch) -> `retry(messageId)` — `ChatBubbles.kt:464-490`, `ConversationViewModel.kt:191-196`
+- [x] Retry result RateLimited sets `cooldownUntil` (no shake) — `ConversationViewModel.kt:194`
+- [x] Hidden (moderated) message: ban icon + italic `chat_message_removed` "Message removed for breaking chat rules"; no actions, no reactions, no swipe — `ChatBubbles.kt:118,241-253`
 - [ ] Long-press bubble (only when delivered = status Sent && seq != null, and not hidden) -> MessageActionsSheet; haptic comes from the long-press — `ChatBubbles.kt:116,150,230-237`
-- [ ] A11y description: `chat_message_cd_mine` "You: %1$s" / `chat_message_cd_friend` "%1$s: %2$s"; long-click label `chat_message_actions` "Message actions" — `ChatBubbles.kt:203-208`
-- [ ] Quote block (reply): bg #14121212 (mine) / #0FFFFFFF; header = reply icon + "You" (`chat_you`) or friend name; body 1 line (`quotedText`: removed text / text / plural `chat_images` "Image" | "%1$d images") — `ChatBubbles.kt:293-358`
-- [ ] ⚠︎ Quote whose original is unavailable (`reply == null`): italic `chat_reply_unavailable` "The original message is no longer available", not tappable; otherwise tappable (label `chat_jump_to_original` "Go to the original message") — `ChatBubbles.kt:301-324`
+  ↳ iOS: the native context menu (`contextMenu`); the system plays its own haptic.
+  ↳ unverified: long-press not driven here (left to the XCUITest agent).
+- [x] A11y description: `chat_message_cd_mine` "You: %1$s" / `chat_message_cd_friend` "%1$s: %2$s"; long-click label `chat_message_actions` "Message actions" — `ChatBubbles.kt:203-208`
+  ↳ iOS: VoiceOver reads "sender: text, time"; the actions are accessibility actions (Reply, More reactions, Copy text, Report message).
+- [x] Quote block (reply): bg #14121212 (mine) / #0FFFFFFF; header = reply icon + "You" (`chat_you`) or friend name; body 1 line (`quotedText`: removed text / text / plural `chat_images` "Image" | "%1$d images") — `ChatBubbles.kt:293-358`
+- [x] ⚠︎ Quote whose original is unavailable (`reply == null`): italic `chat_reply_unavailable` "The original message is no longer available", not tappable; otherwise tappable (label `chat_jump_to_original` "Go to the original message") — `ChatBubbles.kt:301-324`
 - [ ] Swipe-to-reply: horizontal drag toward the middle (left for mine, right for friend), threshold 64dp, max 96dp, reply icon fades in with progress, haptic LongPress once on crossing threshold, springs back; replies on release if armed. Enabled only when delivered && canSend && !hidden — `ChatBubbles.kt:125,491-541`
-- [ ] Reactions: one pill each for friend/mine, merged into one pill with "2" when both used the same emoji; pill 28 high, mine = #2D2D2D + Muted .6 border, friend = SurfaceLow + BorderStrong; pending own reaction alpha .6; overlaps bubble edge by 8 (non-emoji-only) — `ChatBubbles.kt:157-168,359-440`
+  ↳ iOS: a `UIPanGestureRecognizer` that only begins sideways toward the middle, so the list still scrolls.
+  ↳ unverified: swipe not driven here (left to the XCUITest agent). On a device, check it against iOS 26's swipe-back from anywhere on friend messages (both go right).
+- [x] Reactions: one pill each for friend/mine, merged into one pill with "2" when both used the same emoji; pill 28 high, mine = #2D2D2D + Muted .6 border, friend = SurfaceLow + BorderStrong; pending own reaction alpha .6; overlaps bubble edge by 8 (non-emoji-only) — `ChatBubbles.kt:157-168,359-440`
 - [ ] Reaction pill tap: if `canSend && delivered` -> react(emoji) (toggle/switch semantic); else shows explanation popup; long-press always shows the popup; popup auto-dismisses after 2,500ms, centered above anchor (below if no room) — `ChatBubbles.kt:416-440,445-461`
-- [ ] Pill a11y/popup copy: `chat_reaction_mine` "You reacted with %1$s", `chat_reaction_friend` "%1$s reacted with %2$s", `chat_reaction_both` "You and %1$s reacted with %2$s"; hint (only if canSend): `chat_reaction_remove_yours` "Tap to remove yours" (both), `chat_reaction_remove` "Tap to remove" (mine), `chat_reaction_switch` "Tap to switch to %1$s" (you have another), `chat_reaction_add` "Tap to react too" — `ChatBubbles.kt:387-401`
-- [ ] ⚠︎ `react()`: one in-flight per seq (`reacting` set); remembers emoji in recents; picking your CURRENT reaction sends null (removes); result RateLimited -> hint `chat_reaction_rate_limited_hint` "You're reacting too fast. Wait a moment and try again."; Failed -> `chat_reaction_failed_hint` "Couldn't save your reaction. Try again." (hint shows 5,000ms) — `ConversationViewModel.kt:272-289,302-309`
-- [ ] Images grid: 1 image keeps aspect (max 280, min 96w/64h, default 16:9 when unknown, never upscaled); 2: 280w 2 cols 160h; 3: first 156h full-width, other two 104h; 4: 2x2 at 120h; cell gap 2; radius 12 — `ChatImages.kt:70-97,113,152-186`
+  ↳ unverified: pill tap and long-press popup not driven here.
+- [x] Pill a11y/popup copy: `chat_reaction_mine` "You reacted with %1$s", `chat_reaction_friend` "%1$s reacted with %2$s", `chat_reaction_both` "You and %1$s reacted with %2$s"; hint (only if canSend): `chat_reaction_remove_yours` "Tap to remove yours" (both), `chat_reaction_remove` "Tap to remove" (mine), `chat_reaction_switch` "Tap to switch to %1$s" (you have another), `chat_reaction_add` "Tap to react too" — `ChatBubbles.kt:387-401`
+- [x] ⚠︎ `react()`: one in-flight per seq (`reacting` set); remembers emoji in recents; picking your CURRENT reaction sends null (removes); result RateLimited -> hint `chat_reaction_rate_limited_hint` "You're reacting too fast. Wait a moment and try again."; Failed -> `chat_reaction_failed_hint` "Couldn't save your reaction. Try again." (hint shows 5,000ms) — `ConversationViewModel.kt:272-289,302-309`
+- [x] Images grid: 1 image keeps aspect (max 280, min 96w/64h, default 16:9 when unknown, never upscaled); 2: 280w 2 cols 160h; 3: first 156h full-width, other two 104h; 4: 2x2 at 120h; cell gap 2; radius 12 — `ChatImages.kt:70-97,113,152-186`
 - [ ] Image cell tap: if status != Sent or url null -> inert; covered spoiler -> reveal (id stored in `revealed`, saved across rotation, per-screen); else open fullscreen viewer; long-press -> actions (when delivered) — `ChatImages.kt:175-181`, `ConversationScreen.kt:193-194,351-352`
-- [ ] Spoiler cover: blur 28 + centered pill `chat_spoiler` uppercased "SPOILER" (12 bold, .5 spacing); no cover when status Blocked (blocked shows blurred instead) — `ChatImages.kt:162,260-290`
-- [ ] A11y labels: `chat_open_image` "Open image", `chat_open_image_of` "Open image %1$d of %2$d", `chat_show_spoiler_image` "Show spoiler image", `chat_show_spoiler_image_of` "Show spoiler image %1$d of %2$d" — `ChatImages.kt:163-168`
-- [ ] Busy states: Pending shows determinate bottom bar (3pt, `uploadProgress`), Checking indeterminate; images dimmed .6 while busy/failed — `ChatImages.kt:141-145,188-201`
-- [ ] Blocked overlay (#99121212): eye-off + `chat_image_not_sent` "Not sent" — `ChatImages.kt:202-211`
-- [ ] Failed overlay: pill button sync icon + `chat_retry` "Retry" -> `retry(messageId)` — `ChatImages.kt:212-228`
-- [ ] Removed images placeholder: eye-off, plural `chat_image_removed` "Image removed" / "Images removed", `chat_image_removed_description` "It broke the chat rules."; min height max(first cell, 112) — `ChatImages.kt:115-139,232`
-- [ ] Status line under own image message until delivered: Pending `chat_sending_progress` "Sending %1$d%%"; Checking plural `chat_checking_images` "Checking image(s)"; Blocked plural `chat_images_blocked` "Not sent. It may break the chat rules." / "Not sent. They may break the chat rules." + Remove; Failed `chat_images_failed` "Couldn't send." (or `chat_images_daily_limit` "You've reached today's image limit. Try again tomorrow." when failure == DailyImageLimit) + Retry + Remove (underlined bold, min 44); errors red with alert icon — `ChatImages.kt:293-338`
-- [ ] Remove on a failed/blocked image message -> `dismiss(messageId)` (`chat.dismiss`) — `ConversationViewModel.kt:199-201`
-- [ ] Caption under images keeps its own bubble; replies keep bubble to hold the quote — `ChatBubbles.kt:117-118,141-154`
-- [ ] Fullscreen viewer (core/ui `FullscreenImageViewer`): close label `chat_close_image` "Close image", description `chat_image_from` "%1$s · %2$s" (sender "You" or friend name, time); null url closes — `ConversationScreen.kt:519-532`
+  ↳ unverified: taps (spoiler reveal, opening the viewer) not driven; the viewer was seen through `-HydraOpen chat.viewer`.
+- [x] Spoiler cover: blur 28 + centered pill `chat_spoiler` uppercased "SPOILER" (12 bold, .5 spacing); no cover when status Blocked (blocked shows blurred instead) — `ChatImages.kt:162,260-290`
+- [x] A11y labels: `chat_open_image` "Open image", `chat_open_image_of` "Open image %1$d of %2$d", `chat_show_spoiler_image` "Show spoiler image", `chat_show_spoiler_image_of` "Show spoiler image %1$d of %2$d" — `ChatImages.kt:163-168`
+- [x] Busy states: Pending shows determinate bottom bar (3pt, `uploadProgress`), Checking indeterminate; images dimmed .6 while busy/failed — `ChatImages.kt:141-145,188-201`
+- [x] Blocked overlay (#99121212): eye-off + `chat_image_not_sent` "Not sent" — `ChatImages.kt:202-211`
+- [x] Failed overlay: pill button sync icon + `chat_retry` "Retry" -> `retry(messageId)` — `ChatImages.kt:212-228`
+- [x] Removed images placeholder: eye-off, plural `chat_image_removed` "Image removed" / "Images removed", `chat_image_removed_description` "It broke the chat rules."; min height max(first cell, 112) — `ChatImages.kt:115-139,232`
+- [x] Status line under own image message until delivered: Pending `chat_sending_progress` "Sending %1$d%%"; Checking plural `chat_checking_images` "Checking image(s)"; Blocked plural `chat_images_blocked` "Not sent. It may break the chat rules." / "Not sent. They may break the chat rules." + Remove; Failed `chat_images_failed` "Couldn't send." (or `chat_images_daily_limit` "You've reached today's image limit. Try again tomorrow." when failure == DailyImageLimit) + Retry + Remove (underlined bold, min 44); errors red with alert icon — `ChatImages.kt:293-338`
+- [x] Remove on a failed/blocked image message -> `dismiss(messageId)` (`chat.dismiss`) — `ConversationViewModel.kt:199-201`
+- [x] Caption under images keeps its own bubble; replies keep bubble to hold the quote — `ChatBubbles.kt:117-118,141-154`
+- [x] Fullscreen viewer (core/ui `FullscreenImageViewer`): close label `chat_close_image` "Close image", description `chat_image_from` "%1$s · %2$s" (sender "You" or friend name, time); null url closes — `ConversationScreen.kt:519-532`
 
 ### Conversation: composer
-- [ ] Rounded bar (radius 24) SurfaceLow; border Error when over limit, BorderStrong when reply/draft/images present, else Border — `ConversationScreen.kt:861-866`
-- [ ] Placeholder `chat_message_placeholder` "Message %1$s"; 15/21; sentence capitalisation; multi-line up to 5 lines; disabled when `!thread.canSend` — `ConversationScreen.kt:916-950`
-- [ ] ⚠︎ Draft text is held in the VM (survives rotation); typing any non-blank text calls `chat.notifyTyping` (repo throttles to one ping per 3,000ms `TYPING_PING_MILLIS`; skipped if `!canSend`) — `ConversationViewModel.kt:150-153`, `NetworkChatRepository.kt:558-564,894`
-- [ ] Emoji button (smile / keyboard icon swap; labels `chat_add_emoji` "Add emoji" / `chat_show_keyboard` "Show keyboard"); toggles an in-composer emoji panel in place of the keyboard; disabled when `!canSend` (and closes panel) — `ConversationScreen.kt:868-870,894-915`
-- [ ] Emoji panel reserves last keyboard height (fallback 300 + nav inset), transitions Open/ToKeyboard/Closed with 600ms start / 1,000ms rise timeouts; Back closes it — `ConversationScreen.kt:154-160,871,1019-1065`
-- [ ] Emoji panel: category tab row (7 tabs: Recent, People, Nature, Activity, Travel, Objects, Symbols; icons clock/smile/globe/gamepad/pin/image/heart; active = Muted + 2pt underline), 8-column grid, 26pt glyphs, 44 cells; title row uppercased category label; panel has NO search; picking appends to draft + remembers recent — `ChatSheets.kt:356-418,419-462`, `ConversationViewModel.kt:291-294`
-- [ ] Recent emoji: session-only, newest first, max 16 (`RECENT_EMOJI`), seeded with `👍 ❤️ 😂 😮 😢 🔥 🎮 💀 😭 🙏 👀 ✨ 🤝 💯 😎 🥲` — `ConversationViewModel.kt:132,296-300,335`, `ChatText.kt:135`
-- [ ] Emoji catalog (People/Nature/Activity/Travel/Objects/Symbols) with search names: copy the exact lists — `ChatText.kt:96-132`
-- [ ] Category labels: `chat_emoji_category_recent` "Recent", `_people` "Smileys & people", `_nature` "Animals, nature & food", `_activity` "Activities & games", `_travel` "Travel & places", `_objects` "Objects", `_symbols` "Symbols" — `ChatSheets.kt:509-520`
-- [ ] Image button (only when `imagesEnabled`): enabled when canSend && !preparingImages && images < 4; spinner ring (30) while preparing; label `chat_add_images` "Add images" — `ConversationScreen.kt:951-967`
+- [x] Rounded bar (radius 24) SurfaceLow; border Error when over limit, BorderStrong when reply/draft/images present, else Border — `ConversationScreen.kt:861-866`
+  ↳ iOS: a glass field (design canvas Inputs): the red border shows over the limit; no Border/BorderStrong switch on glass.
+- [x] Placeholder `chat_message_placeholder` "Message %1$s"; 15/21; sentence capitalisation; multi-line up to 5 lines; disabled when `!thread.canSend` — `ConversationScreen.kt:916-950`
+- [x] ⚠︎ Draft text is held in the VM (survives rotation); typing any non-blank text calls `chat.notifyTyping` (repo throttles to one ping per 3,000ms `TYPING_PING_MILLIS`; skipped if `!canSend`) — `ConversationViewModel.kt:150-153`, `NetworkChatRepository.kt:558-564,894`
+- [x] Emoji button (smile / keyboard icon swap; labels `chat_add_emoji` "Add emoji" / `chat_show_keyboard` "Show keyboard"); toggles an in-composer emoji panel in place of the keyboard; disabled when `!canSend` (and closes panel) — `ConversationScreen.kt:868-870,894-915`
+  ↳ iOS: Android's Back can't close the panel; the keyboard button or tapping the field does.
+- [x] Emoji panel reserves last keyboard height (fallback 300 + nav inset), transitions Open/ToKeyboard/Closed with 600ms start / 1,000ms rise timeouts; Back closes it — `ConversationScreen.kt:154-160,871,1019-1065`
+  ↳ iOS: `EmojiPanelState` (closed/open/toKeyboard) as on Android. The height is the keyboard's frame above the home indicator; while the panel is up the screen ignores the keyboard, so the keyboard comes up over it and they swap in one update (before this fix the composer dropped and rose and the list went blank). Checked frame by frame on the simulator.
+- [x] Emoji panel: category tab row (7 tabs: Recent, People, Nature, Activity, Travel, Objects, Symbols; icons clock/smile/globe/gamepad/pin/image/heart; active = Muted + 2pt underline), 8-column grid, 26pt glyphs, 44 cells; title row uppercased category label; panel has NO search; picking appends to draft + remembers recent — `ChatSheets.kt:356-418,419-462`, `ConversationViewModel.kt:291-294`
+- [x] Recent emoji: session-only, newest first, max 16 (`RECENT_EMOJI`), seeded with `👍 ❤️ 😂 😮 😢 🔥 🎮 💀 😭 🙏 👀 ✨ 🤝 💯 😎 🥲` — `ConversationViewModel.kt:132,296-300,335`, `ChatText.kt:135`
+- [x] Emoji catalog (People/Nature/Activity/Travel/Objects/Symbols) with search names: copy the exact lists — `ChatText.kt:96-132`
+- [x] Category labels: `chat_emoji_category_recent` "Recent", `_people` "Smileys & people", `_nature` "Animals, nature & food", `_activity` "Activities & games", `_travel` "Travel & places", `_objects` "Objects", `_symbols` "Symbols" — `ChatSheets.kt:509-520`
+- [x] Image button (only when `imagesEnabled`): enabled when canSend && !preparingImages && images < 4; spinner ring (30) while preparing; label `chat_add_images` "Add images" — `ConversationScreen.kt:951-967`
 - [ ] Picker: system multi-image picker limited to 4 (`IMAGES_PER_MESSAGE`); a launch guard prevents double-launch; result -> `addImages(uris)` — `ConversationScreen.kt:186-190,422`, `ChatImages.kt:447`
+  ↳ iOS: `PhotosPicker` (ordered, images, up to 4). A pick it can't copy out (still in iCloud) now shows the unreadable hint instead of vanishing.
+  ↳ unverified: the real PhotosPicker was not opened.
 - [ ] ⚠︎ Paste/keyboard-inserted images (IME content receiver) accepted only when imagesEnabled && canSend && !preparing && < 4; releases the IME permission when read — `ConversationScreen.kt:858-860,930-942`
-- [ ] ⚠︎ `addImages`: ignored while preparing; `chat.prepareImages(uris, existing)` scales/strips metadata; errors map to a hint for 5,000ms: `chat_image_error_too_many` plural "Up to %1$d image(s) per message.", `chat_image_error_unsupported` "Only images can be sent.", `chat_image_error_gif_too_large` "GIFs can be up to 8 MB.", `chat_image_error_too_large` "Too large to send. Images in one message can add up to 16 MB.", `chat_image_error_unreadable` "Couldn't read that image. Try another one." — `ConversationViewModel.kt:204-237`, `ChatImages.kt:438-444`
-- [ ] Draft images strip (88pt tiles, radius 8, horizontal scroll; label `chat_images_to_send` "Images to send", names `chat_image_number` "Image %1$d"): spoiler toggle (eye-off, `chat_mark_as_spoiler` "Mark %1$s as spoiler", switch semantics, selected = Muted fill) and remove (`chat_remove_image` "Remove %1$s"); spoiler tiles blur 12 + "SPOILER" label at bottom — `ChatImages.kt:341-436`, `ConversationViewModel.kt:219-228`
+  ↳ iOS: not ported. Pasting or keyboard-inserting images would need `PasteButton`/`onPasteCommand` on the field; Android-only for now.
+- [x] ⚠︎ `addImages`: ignored while preparing; `chat.prepareImages(uris, existing)` scales/strips metadata; errors map to a hint for 5,000ms: `chat_image_error_too_many` plural "Up to %1$d image(s) per message.", `chat_image_error_unsupported` "Only images can be sent.", `chat_image_error_gif_too_large` "GIFs can be up to 8 MB.", `chat_image_error_too_large` "Too large to send. Images in one message can add up to 16 MB.", `chat_image_error_unreadable` "Couldn't read that image. Try another one." — `ConversationViewModel.kt:204-237`, `ChatImages.kt:438-444`
+- [x] Draft images strip (88pt tiles, radius 8, horizontal scroll; label `chat_images_to_send` "Images to send", names `chat_image_number` "Image %1$d"): spoiler toggle (eye-off, `chat_mark_as_spoiler` "Mark %1$s as spoiler", switch semantics, selected = Muted fill) and remove (`chat_remove_image` "Remove %1$s"); spoiler tiles blur 12 + "SPOILER" label at bottom — `ChatImages.kt:341-436`, `ConversationViewModel.kt:219-228`
 - [ ] Reply strip above input (52 high): reply icon, heading `chat_replying_to` "Replying to <b>%1$s</b>" (name bold) or `chat_replying_to_self` "Replying to <b>yourself</b>", preview text (or plural images) 1 line; tap = `jumpTo` (label `chat_show_replied_message` "Show the message you're replying to"); close `chat_cancel_reply` "Cancel reply" — `ConversationScreen.kt:1067-1114`
-- [ ] Send button (48 circle) appears (expand+scale .4+fade) when draft non-empty OR images OR cooldown; label `chat_send` "Send message"; Muted fill + dark icon when sendable, else SurfaceLow + Secondary icon; enabled = canSend && (draft not blank || images) — `ConversationScreen.kt:970-984,1129-1158`
-- [ ] `sendable` = (trimmed length 1..2000 or images && length <= 2000) && !coolingDown && !preparing — `ConversationScreen.kt:427-428`
-- [ ] ⚠︎ `send()`: trims text; returns if empty&no images, preparing, or `!canSend`; if length > 2,000 (`MESSAGE_MAX_LENGTH`, UTF-16 units, after trim) or now < cooldownUntil -> shake only, draft kept; else clears draft/reply/images immediately then `chat.send(friend,text,reply,images)` — `ConversationViewModel.kt:155-178`
-- [ ] ⚠︎ Send result: RateLimited -> restore draft if `!result.kept`, set `cooldownUntil`, shake; NotFriends -> restore draft; Sent/Failed -> nothing (Failed shows as "Not sent" bubble). `restore` skips (and discards image files) if user already typed/attached something new — `ConversationViewModel.kt:168-189`
-- [ ] Shake animation on composer: x offsets 8,-8,6,-6,3,0 each 40ms — `ConversationScreen.kt:835-840`
-- [ ] Cooldown: now ticks every 100ms; send button shows red ring (30, `COOLDOWN_SPAN` 10,000ms drain) + whole seconds remaining (ceil) in ErrorText — `ConversationScreen.kt:379-387,429-430,562-563,1140-1148`
-- [ ] Counter shows from 1,800 chars (`MESSAGE_COUNTER_FROM`): `chat_counter` "%1$s / %2$s" with locale grouping ("1,850 / 2,000"); bold ErrorText when over — `ConversationScreen.kt:435-441`, `ChatText.kt:7`
+  ↳ unverified: the strip was seen; tapping it (jump) not driven.
+- [x] Send button (48 circle) appears (expand+scale .4+fade) when draft non-empty OR images OR cooldown; label `chat_send` "Send message"; Muted fill + dark icon when sendable, else SurfaceLow + Secondary icon; enabled = canSend && (draft not blank || images) — `ConversationScreen.kt:970-984,1129-1158`
+- [x] `sendable` = (trimmed length 1..2000 or images && length <= 2000) && !coolingDown && !preparing — `ConversationScreen.kt:427-428`
+- [x] ⚠︎ `send()`: trims text; returns if empty&no images, preparing, or `!canSend`; if length > 2,000 (`MESSAGE_MAX_LENGTH`, UTF-16 units, after trim) or now < cooldownUntil -> shake only, draft kept; else clears draft/reply/images immediately then `chat.send(friend,text,reply,images)` — `ConversationViewModel.kt:155-178`
+- [x] ⚠︎ Send result: RateLimited -> restore draft if `!result.kept`, set `cooldownUntil`, shake; NotFriends -> restore draft; Sent/Failed -> nothing (Failed shows as "Not sent" bubble). `restore` skips (and discards image files) if user already typed/attached something new — `ConversationViewModel.kt:168-189`
+- [x] Shake animation on composer: x offsets 8,-8,6,-6,3,0 each 40ms — `ConversationScreen.kt:835-840`
+  ↳ iOS: `keyframeAnimator` with the same offsets, plus an error haptic (`sensoryFeedback(.error)`) Android doesn't have: kept, a refused send should be felt on iPhone.
+- [x] Cooldown: now ticks every 100ms; send button shows red ring (30, `COOLDOWN_SPAN` 10,000ms drain) + whole seconds remaining (ceil) in ErrorText — `ConversationScreen.kt:379-387,429-430,562-563,1140-1148`
+- [x] Counter shows from 1,800 chars (`MESSAGE_COUNTER_FROM`): `chat_counter` "%1$s / %2$s" with locale grouping ("1,850 / 2,000"); bold ErrorText when over — `ConversationScreen.kt:435-441`, `ChatText.kt:7`
 - [ ] Over-limit text beyond char 2,000 (offset by leading whitespace trimmed) is shaded Error@.35 — `ConversationScreen.kt:431,1160-1163`
-- [ ] ⚠︎ Hint line priority (single line under bar, error-tinted flag in parens): `!canSend` `chat_cannot_send_hint` "You can only message friends. Your history with %1$s stays here." (neutral) > cooling down `chat_rate_limited_hint` "You're sending messages too fast. Wait a moment before sending more." (err) > image error (err) > reaction rate-limit (err) > reaction failed (err) > too long plural `chat_message_too_long` "Too long to send. Remove %d character(s)." (err) > typing `chat_typing` "%1$s is typing…" (neutral, animated dots) > offline `chat_offline_hint` "%1$s is offline. They'll see your messages when they're back." (neutral, zzz icon) — `ConversationScreen.kt:394-405,986-1010`
-- [ ] Typing dots: 3 dots 4pt, 400ms reverse bounce, 150ms stagger, lift 3pt, alpha .4-1; static alphas 1/.7/.4 when animations disabled — `ConversationScreen.kt:653-681`
-- [ ] Typing indicator source: `chat.typing` set contains friend id; set by websocket `chatTyping` event, auto-clears after 5,000ms (`TYPING_SHOWN_MILLIS`) or when a message from them arrives — `ConversationViewModel.kt:82-84`, `NetworkChatRepository.kt:603,673-682,895`
-- [ ] Non-friend (`canSend == false`): composer disabled, emoji panel closed, reply/react/swipe hidden; Copy and Report still available (Report only for friend's messages) — `ConversationScreen.kt:868-870`, `ChatSheets.kt:119,160-165`
+  ↳ iOS: a `TextField` can't shade part of its text. Over the limit the field gets the red border, the counter turns red and bold, and the hint says how many to remove.
+- [x] ⚠︎ Hint line priority (single line under bar, error-tinted flag in parens): `!canSend` `chat_cannot_send_hint` "You can only message friends. Your history with %1$s stays here." (neutral) > cooling down `chat_rate_limited_hint` "You're sending messages too fast. Wait a moment before sending more." (err) > image error (err) > reaction rate-limit (err) > reaction failed (err) > too long plural `chat_message_too_long` "Too long to send. Remove %d character(s)." (err) > typing `chat_typing` "%1$s is typing…" (neutral, animated dots) > offline `chat_offline_hint` "%1$s is offline. They'll see your messages when they're back." (neutral, zzz icon) — `ConversationScreen.kt:394-405,986-1010`
+  ↳ iOS: the hint line wraps instead of staying on one line, so it isn't cut at large text sizes.
+- [x] Typing dots: 3 dots 4pt, 400ms reverse bounce, 150ms stagger, lift 3pt, alpha .4-1; static alphas 1/.7/.4 when animations disabled — `ConversationScreen.kt:653-681`
+- [x] Typing indicator source: `chat.typing` set contains friend id; set by websocket `chatTyping` event, auto-clears after 5,000ms (`TYPING_SHOWN_MILLIS`) or when a message from them arrives — `ConversationViewModel.kt:82-84`, `NetworkChatRepository.kt:603,673-682,895`
+- [x] Non-friend (`canSend == false`): composer disabled, emoji panel closed, reply/react/swipe hidden; Copy and Report still available (Report only for friend's messages) — `ConversationScreen.kt:868-870`, `ChatSheets.kt:119,160-165`
 
 ### Conversation: message actions sheet
 - [ ] Opens on long-press of a delivered, non-hidden message; sheet is full-height (skipPartiallyExpanded) — `ChatSheets.kt:104`
+  ↳ iOS: a native context menu with the reactions as a `ControlGroup` palette, instead of a sheet.
+  ↳ unverified: long-press not driven here (left to the XCUITest agent).
 - [ ] Header: bold sender ("You"/friend name) " · " summary (text or plural images), 1 line — `ChatSheets.kt:102-118`
-- [ ] If `canSend`: quick reactions row `👍 ❤️ 😂 😮 😢 🔥` (44 circles, label `chat_react_with` "React with %1$s", current reaction highlighted/selected) + "more" button (label `chat_more_reactions` "More reactions") + divider + Reply (`chat_reply` "Reply") — `ChatSheets.kt:119-158`, `ChatText.kt:10`
+  ↳ iOS: a context menu has no header; its preview is the message itself.
+- [x] If `canSend`: quick reactions row `👍 ❤️ 😂 😮 😢 🔥` (44 circles, label `chat_react_with` "React with %1$s", current reaction highlighted/selected) + "more" button (label `chat_more_reactions` "More reactions") + divider + Reply (`chat_reply` "Reply") — `ChatSheets.kt:119-158`, `ChatText.kt:10`
 - [ ] Quick react: `react(seq, emoji)` (toggle off if same) then closes sheet — `ConversationScreen.kt:481-484`
-- [ ] More reactions -> EmojiPickerSheet (title `chat_choose_reaction` "Choose a reaction", close `chat_go_back` "Go back", search box `chat_emoji_search` "Search emoji", clear `chat_emoji_clear_search`, grid height 320, current reaction highlighted); pick reacts + closes — `ConversationScreen.kt:485-488,534-546`, `ChatSheets.kt:326-353,465-507`
-- [ ] Emoji search: trimmed lowercase substring over name; hides category tabs while searching; title `chat_emoji_search_results` "Search results"; empty -> `chat_emoji_no_results_title` "No emoji found" + `chat_emoji_no_results_description` "Nothing matches “%1$s”. Try a shorter word." — `ChatSheets.kt:372-377,427-445`
+  ↳ unverified: palette tap not driven here (the view model's react is tested).
+- [x] More reactions -> EmojiPickerSheet (title `chat_choose_reaction` "Choose a reaction", close `chat_go_back` "Go back", search box `chat_emoji_search` "Search emoji", clear `chat_emoji_clear_search`, grid height 320, current reaction highlighted); pick reacts + closes — `ConversationScreen.kt:485-488,534-546`, `ChatSheets.kt:326-353,465-507`
+- [x] Emoji search: trimmed lowercase substring over name; hides category tabs while searching; title `chat_emoji_search_results` "Search results"; empty -> `chat_emoji_no_results_title` "No emoji found" + `chat_emoji_no_results_description` "Nothing matches “%1$s”. Try a shorter word." — `ChatSheets.kt:372-377,427-445`
 - [ ] Reply: sets `replyToSeq`, closes sheet, focuses composer — `ConversationScreen.kt:489-492`
+  ↳ unverified: menu tap not driven; the reply strip and focus were seen through `-HydraOpen chat.reply`.
 - [ ] Copy text (`chat_copy_text` "Copy text", only if message.text non-empty): copies text to clipboard; snackbar `chat_copied` "Copied" only on Android < 13 (OS shows its own on 13+; iOS: decide, likely a toast/none) — `ConversationScreen.kt:493-500`
+  ↳ iOS: decided: a "Copied" toast, since iOS shows nothing.
+  ↳ unverified: menu tap and pasteboard not driven here.
 - [ ] Report message (`chat_report_message` "Report message") only for friend's messages (also works after unfriend) -> `startReport(seq)` — `ChatSheets.kt:163-165`, `ConversationViewModel.kt:239-242`
+  ↳ unverified: menu tap not driven; the report sheet was seen through `-HydraOpen chat.report`.
 
 ### Conversation: report sheet
-- [ ] Title `chat_report_message` "Report message", subtitle `chat_report_reason_label` "Why are you reporting this?" — `ChatSheets.kt:185-195`
-- [ ] Radio reasons in order: `chat_report_reason_harassment` "Harassment", `_scam` "Scam or phishing", `_sexual_content` "Sexual content", `_hate` "Hate speech", `_self_harm` "Self-harm", `_personal_information` "Personal information", `_other` "Other" (enum order of `ChatReportReason`) — `ChatSheets.kt:197-224,311-321`
-- [ ] Details field: label `chat_report_details` "Details (optional)", counter `chat_counter` "n / 500", placeholder `chat_report_details_placeholder` "Anything that helps moderators understand", 3-6 lines, hard-capped to 500 chars (also capped again in repo) — `ChatSheets.kt:232-268,308`, `NetworkChatRepository.kt:478,900`
-- [ ] Editing reason or details calls `clearReportError` (clears Failed but NOT RateLimited) — `ConversationViewModel.kt:266-269`
-- [ ] Error line (alert icon + red): RateLimited `chat_report_rate_limited` "You've reached the report limit. Try again in a little while." else `chat_report_failed` "Couldn't send the report. Try again." — `ChatSheets.kt:269-283`
-- [ ] Buttons: outline `chat_cancel` "Cancel" (disabled while sending), filled flag `chat_report_send` "Send report" (enabled only when reason picked && !sending && error != RateLimited) — `ChatSheets.kt:284-304`
-- [ ] ⚠︎ Sheet can't be dismissed (swipe/cancel) while a report is sending; swipe-dismiss disabled while sending; all fields disabled while sending — `ChatSheets.kt:183,206,247,294`, `ConversationViewModel.kt:244-247`
-- [ ] ⚠︎ `sendReport`: guards double-send; success closes sheet + snackbar `chat_report_sent` "Report sent. Thanks, moderators will review it."; failure keeps sheet open with error — `ConversationViewModel.kt:249-264`, `ConversationScreen.kt:182-184`
+- [x] Title `chat_report_message` "Report message", subtitle `chat_report_reason_label` "Why are you reporting this?" — `ChatSheets.kt:185-195`
+- [x] Radio reasons in order: `chat_report_reason_harassment` "Harassment", `_scam` "Scam or phishing", `_sexual_content` "Sexual content", `_hate` "Hate speech", `_self_harm` "Self-harm", `_personal_information` "Personal information", `_other` "Other" (enum order of `ChatReportReason`) — `ChatSheets.kt:197-224,311-321`
+- [x] Details field: label `chat_report_details` "Details (optional)", counter `chat_counter` "n / 500", placeholder `chat_report_details_placeholder` "Anything that helps moderators understand", 3-6 lines, hard-capped to 500 chars (also capped again in repo) — `ChatSheets.kt:232-268,308`, `NetworkChatRepository.kt:478,900`
+- [x] Editing reason or details calls `clearReportError` (clears Failed but NOT RateLimited) — `ConversationViewModel.kt:266-269`
+- [x] Error line (alert icon + red): RateLimited `chat_report_rate_limited` "You've reached the report limit. Try again in a little while." else `chat_report_failed` "Couldn't send the report. Try again." — `ChatSheets.kt:269-283`
+- [x] Buttons: outline `chat_cancel` "Cancel" (disabled while sending), filled flag `chat_report_send` "Send report" (enabled only when reason picked && !sending && error != RateLimited) — `ChatSheets.kt:284-304`
+  ↳ iOS: Cancel is the toolbar's close button and Send report the flag button (`confirmationAction`), as in the other report sheets.
+- [x] ⚠︎ Sheet can't be dismissed (swipe/cancel) while a report is sending; swipe-dismiss disabled while sending; all fields disabled while sending — `ChatSheets.kt:183,206,247,294`, `ConversationViewModel.kt:244-247`
+- [x] ⚠︎ `sendReport`: guards double-send; success closes sheet + snackbar `chat_report_sent` "Report sent. Thanks, moderators will review it."; failure keeps sheet open with error — `ConversationViewModel.kt:249-264`, `ConversationScreen.kt:182-184`
 
 ### Conversation: leaving-Hydra link sheet
-- [ ] Shown for links whose host isn't trusted; logo tile + badge (alert triangle; Muted when https, Warning when http) — `ChatSheets.kt:549-570`
-- [ ] Copy: `chat_leaving_title` "You're leaving Hydra", `chat_leaving_description` "This link opens in your web browser."; card: lock + `chat_leaving_secure_connection` "Secure connection" (SuccessText) or unlock + `chat_leaving_not_secure` "Not secure" (Warning), host (bold 15), full URL (max 3 lines) — `ChatSheets.kt:573-607`
-- [ ] Warning: https `chat_leaving_warning` "Links from friends can lead anywhere. Only continue if you trust this site."; http `chat_leaving_insecure_warning` "This site doesn't use a secure connection. Anything you enter there can be seen by others on your network." — `ChatSheets.kt:609-614`
-- [ ] ⚠︎ "Don't ask again" checkbox (`chat_leaving_trust_host` "Don't ask again for <b>%1$s</b>", host bold) shown ONLY for https; http links can't be trusted — `ChatSheets.kt:616-640`
+- [x] Shown for links whose host isn't trusted; logo tile + badge (alert triangle; Muted when https, Warning when http) — `ChatSheets.kt:549-570`
+- [x] Copy: `chat_leaving_title` "You're leaving Hydra", `chat_leaving_description` "This link opens in your web browser."; card: lock + `chat_leaving_secure_connection` "Secure connection" (SuccessText) or unlock + `chat_leaving_not_secure` "Not secure" (Warning), host (bold 15), full URL (max 3 lines) — `ChatSheets.kt:573-607`
+- [x] Warning: https `chat_leaving_warning` "Links from friends can lead anywhere. Only continue if you trust this site."; http `chat_leaving_insecure_warning` "This site doesn't use a secure connection. Anything you enter there can be seen by others on your network." — `ChatSheets.kt:609-614`
+- [x] ⚠︎ "Don't ask again" checkbox (`chat_leaving_trust_host` "Don't ask again for <b>%1$s</b>", host bold) shown ONLY for https; http links can't be trusted — `ChatSheets.kt:616-640`
 - [ ] Buttons: outline `chat_go_back` "Go back"; primary with external-link icon: https `chat_open_link` "Open link", http `chat_open_anyway` "Open anyway"; open passes `secure && trust` -> `chat.trustLinkHost(host)` (persisted set `trustedLinkHosts`), closes, opens URL externally — `ChatSheets.kt:643-656`, `ConversationScreen.kt:548-559`, `ConversationViewModel.kt:327`
+  ↳ unverified: Open link / trust host not tapped, Safari not opened.
 
 ### Official chat (Hydra account) — `AppRoute.officialChat`
-- [ ] Entry from Messages list row (`OfficialConversationRow`); `launchSingleTop` — `ConversationNavigation.kt:25`
-- [ ] VM: `officialChat.open()` on init and for Retry; `loadOlder`; `markRead` — `OfficialChat.kt:81-100`
-- [ ] Top bar: back (`chat_back`), 36 Hydra-logo avatar (#1C1C1C circle, white logo), name `chat_official_name` "Hydra" bold + check-circle badge (label `chat_official_account` "Official Hydra account", 14pt) as heading, subtitle `chat_official_subtitle` "Announcements from the Hydra team" — `OfficialChat.kt:226-265,288-322`
-- [ ] Same list as direct chat (reversed, grouping, day dividers, "New messages" line) but: no composer, no reactions/replies/long-press/retry, links open directly (no leaving sheet), images/spoiler reveal + fullscreen viewer (description uses name "Hydra") — `OfficialChat.kt:103-223`
-- [ ] ⚠︎ Divider seq = first message with `seq > lastReadSeq` (no `!fromMe` filter), computed once at first Loaded — `OfficialChat.kt:118-125`
-- [ ] ⚠︎ Mark read only when atBottom && screen resumed (`visible`) && Loaded — `OfficialChat.kt:112-131`
-- [ ] Paging same rule (index >= rowCount-6 && hasMoreBefore && !loadingOlder) — `OfficialChat.kt:132-138`
-- [ ] States: error+empty -> `LoadFailed` (retry = `open`); loading -> spinner; empty -> 56 avatar + `chat_no_messages` "No messages yet" + `chat_official_empty_description` "News and updates from Hydra will show up here." — `OfficialChat.kt:152-157,267-285`
-- [ ] Footer (below divider): `chat_official_read_only` "Only Hydra can send messages here." centered, bodySmall Secondary — `OfficialChat.kt:197-207`
+- [x] Entry from Messages list row (`OfficialConversationRow`); `launchSingleTop` — `ConversationNavigation.kt:25`
+- [x] VM: `officialChat.open()` on init and for Retry; `loadOlder`; `markRead` — `OfficialChat.kt:81-100`
+- [x] Top bar: back (`chat_back`), 36 Hydra-logo avatar (#1C1C1C circle, white logo), name `chat_official_name` "Hydra" bold + check-circle badge (label `chat_official_account` "Official Hydra account", 14pt) as heading, subtitle `chat_official_subtitle` "Announcements from the Hydra team" — `OfficialChat.kt:226-265,288-322`
+  ↳ iOS: in a glass title capsule, as the direct chat.
+- [x] Same list as direct chat (reversed, grouping, day dividers, "New messages" line) but: no composer, no reactions/replies/long-press/retry, links open directly (no leaving sheet), images/spoiler reveal + fullscreen viewer (description uses name "Hydra") — `OfficialChat.kt:103-223`
+- [x] ⚠︎ Divider seq = first message with `seq > lastReadSeq` (no `!fromMe` filter), computed once at first Loaded — `OfficialChat.kt:118-125`
+- [x] ⚠︎ Mark read only when atBottom && screen resumed (`visible`) && Loaded — `OfficialChat.kt:112-131`
+- [x] Paging same rule (index >= rowCount-6 && hasMoreBefore && !loadingOlder) — `OfficialChat.kt:132-138`
+- [x] States: error+empty -> `LoadFailed` (retry = `open`); loading -> spinner; empty -> 56 avatar + `chat_no_messages` "No messages yet" + `chat_official_empty_description` "News and updates from Hydra will show up here." — `OfficialChat.kt:152-157,267-285`
+- [x] Footer (below divider): `chat_official_read_only` "Only Hydra can send messages here." centered, bodySmall Secondary — `OfficialChat.kt:197-207`
+  ↳ iOS: no divider above it: the list's soft scroll edge already separates it.
 
 ### Messages list rows (chat/MessagesList.kt, used by the Messages tab)
 - [x] ConversationItem = conversation + friend presence from friends list (null if no longer friends) + typing flag; list is null until first emission so the empty state doesn't flash — `MessagesList.kt:61-79`
@@ -880,19 +919,25 @@ Paths: `chat/` = feature/friends/src/main/kotlin/.../friends/chat/. Entry: `Conv
 - [x] Row tap -> `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)` (Messages screen itself is covered by the other friends section; empty/error copy `messages_empty_title`, `messages_load_failed` etc. live there)
 
 ### Realtime / repository behaviours the chat UI depends on (core/data, for the Swift port of ChatRepository)
-- [ ] Thread = `chat.thread(friendId)` StateFlow of `ChatThread` (messages, load state, canSend, lastReadSeq, latestSeq, hasMoreBefore, loadingOlder) — `ConversationViewModel.kt:55`
-- [ ] Incoming message on open conversation while app foreground -> `markRead`; otherwise unread + `incoming` event (drives notification/sound hook outside chat/) — `NetworkChatRepository.kt:626-638`
-- [ ] Websocket events handled: message, reaction, hidden/restored (re-fetch one message), rejected (Blocked vs Failed), typing; gap in seq triggers catch-up fetch; on socket open `catchUpAll` — `NetworkChatRepository.kt:603,620-690`
-- [ ] Pending image send lookup timeout 20,000ms (`PENDING_LOOKUP_MILLIS`); error codes ATTACHMENTS_DAILY_LIMIT / ATTACHMENTS_UNAVAILABLE (turns `imagesEnabled` off) / ATTACHMENT_NOT_FOUND — `NetworkChatRepository.kt:365-374,897`
-- [ ] No analytics events and no sound/haptic calls anywhere in `chat/` (only the swipe-reply LongPress haptic and the system long-press haptic) — grep of chat dir
+- [x] Thread = `chat.thread(friendId)` StateFlow of `ChatThread` (messages, load state, canSend, lastReadSeq, latestSeq, hasMoreBefore, loadingOlder) — `ConversationViewModel.kt:55`
+- [x] Incoming message on open conversation while app foreground -> `markRead`; otherwise unread + `incoming` event (drives notification/sound hook outside chat/) — `NetworkChatRepository.kt:626-638`
+- [x] Websocket events handled: message, reaction, hidden/restored (re-fetch one message), rejected (Blocked vs Failed), typing; gap in seq triggers catch-up fetch; on socket open `catchUpAll` — `NetworkChatRepository.kt:603,620-690`
+- [x] Pending image send lookup timeout 20,000ms (`PENDING_LOOKUP_MILLIS`); error codes ATTACHMENTS_DAILY_LIMIT / ATTACHMENTS_UNAVAILABLE (turns `imagesEnabled` off) / ATTACHMENT_NOT_FOUND — `NetworkChatRepository.kt:365-374,897`
+- [x] No analytics events and no sound/haptic calls anywhere in `chat/` (only the swipe-reply LongPress haptic and the system long-press haptic) — grep of chat dir
+  ↳ iOS: no analytics either. Haptics: swipe-to-reply's, the context menu's, and the composer's refused-send error haptic (see the shake line).
 
 ### Possible gaps (no iOS equivalent planned)
 - Keyboard/IME rich-content paste (GIFs, stickers from keyboard) via `contentReceiver` — `ConversationScreen.kt:930-942`: Android-only; iOS equivalent would be `PasteButton`/`onPasteCommand`, not mentioned in AGENTS.md or AppRoute.
+  ↳ iOS: still not ported (see the paste line).
 - Hardware/system Back handling for the emoji panel (`BackHandler`) — `ConversationScreen.kt:871`: no iOS analogue; panel must close via the keyboard toggle button or tapping the field.
+  ↳ iOS: the keyboard button or tapping the field closes it.
 - Android 13+ clipboard confirmation gating (snackbar `chat_copied` only on < 13) — `ConversationScreen.kt:497-499`: iOS needs a decision (copy toast vs none); not in AGENTS.md.
+  ↳ iOS: decided: a "Copied" toast.
 - Image blur fallback for Android < 12 (veil instead of blur) — `ChatImages.kt:271-274`: irrelevant on iOS 26.
 - IME-height-tracked emoji panel (`KeyboardArea`, 600/1,000ms timeouts, saved keyboard height) — `ConversationScreen.kt:1019-1065`: Android inset mechanics; needs a custom iOS keyboard-height approach, no plan stated.
+  ↳ iOS: done: keyboard frame from its notifications, Android's three states and 600/1,000 ms waits (`EmojiPanelState`).
 - Android photo picker `PickMultipleVisualMedia(4)` + launch guard — `ConversationScreen.kt:186-190`: iOS needs `PhotosPicker`; not mentioned.
+  ↳ iOS: done with `PhotosPicker`; the image button's spinner covers the launch guard.
 - Messages tab list screen/ViewModel (`MessagesScreen`) is outside `chat/` (belongs to the other friends section); `AppRoute` has no dedicated messages route (it is a tab/segment inside `AppTab.friends`).
 ## profile (`feature/profile`)
 
@@ -2297,6 +2342,7 @@ Android behaviour with no iOS plan evident in `ios/AGENTS.md` / `AppRoute.swift`
 - [x] WebView sign-in: `hydralauncher://auth` / `update-account` callback interception, host check, cache wipe (`SignInSheet.kt:139-158`, `SessionManager.kt:83-88`, `AccountUpdateSheet.kt:114-119`).
   ↳ iOS: an ephemeral `ASWebAuthenticationSession` catches every `hydralauncher:` URL and starts with no cookies or storage (`SignInPresenter`). It can't tell which page sent the callback, so Android's "only from the auth page" check can't be made.
 - [ ] Chat keyboard-height emoji panel (`ConversationScreen.kt:1019-1065`); `BackHandler` closers (search, emoji panel, badges sheet, onboarding) need explicit controls.
+  ↳ iOS: the chat emoji panel is done (keyboard-height, hand-off, closed by the keyboard button). The other `BackHandler` closers are other features'.
 - [ ] Image prefetch rules: unmetered only, 3 s settle, 70% cache share (`ImagePrefetcher.kt:40`); portrait lock (`AndroidManifest.xml:24`); animated banners shown as still frame (`FriendsScreen.kt:893`).
   ↳ iOS: prefetch is done and started at launch (`ImagePrefetchURLs`, `RemoteImagePrefetcher`). iPhone is portrait only, but iPad can't be locked (iPadOS 26 windows must resize). Still-frame banners belong to the friends feature. Friends: done, `UIImage(data:)` keeps one frame.
 - [ ] VoiceOver equivalents of TalkBack custom actions (`LibraryScreen.kt:489`, `CollectionOrderSheet.kt:91`); Dynamic Type equivalent of the large-text layout (`BoardUi.kt:125`); filter/search state restoration after process death (`LibraryViewModel.kt:100`).

@@ -46,6 +46,7 @@ final class ScriptedChatRepository: ChatRepository {
         var typingNotified = 0
         var visible: [String?] = []
         var olderLoads = 0
+        var opens = 0
     }
 
     let friendId: String
@@ -107,6 +108,7 @@ final class ScriptedChatRepository: ChatRepository {
     func currentThread(friendId: String) -> ChatThread { threadState.value }
 
     func open(friend: UserSummary) async throws {
+        recordState.withLock { $0.opens += 1 }
         let load = script.openLoad
         update { $0.load = load }
     }
@@ -214,6 +216,7 @@ final class ScriptedOfficialChatRepository: OfficialChatRepository {
     private let state: ValueBroadcast<ChatThread>
     private let openLoad: ChatThread.Load
     private let reads = Mutex(0)
+    private let opens = Mutex(0)
 
     init(thread: ChatThread, openLoad: ChatThread.Load = .loaded) {
         state = ValueBroadcast(thread)
@@ -221,12 +224,14 @@ final class ScriptedOfficialChatRepository: OfficialChatRepository {
     }
 
     var markReadCount: Int { reads.withLock { $0 } }
+    var openCount: Int { opens.withLock { $0 } }
 
     var thread: AsyncStream<ChatThread> { state.stream() }
     var currentThread: ChatThread { state.value }
     var unreadCount: AsyncStream<Int> { AsyncStream { $0.yield(0) } }
     var currentUnreadCount: Int { 0 }
     func open() async throws {
+        opens.withLock { $0 += 1 }
         let load = openLoad
         state.update { $0.load = load }
     }

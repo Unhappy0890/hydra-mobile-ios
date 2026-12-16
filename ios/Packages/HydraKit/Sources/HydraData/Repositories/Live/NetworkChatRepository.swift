@@ -267,11 +267,17 @@ final class NetworkChatRepository: ChatRepository {
 
     func loadOlder(friendId: String) async throws {
         guard let holder = existingHolder(friendId) else { return }
-        let thread = holder.value
-        if thread.loadingOlder || !thread.hasMoreBefore { return }
-        guard let oldest = thread.messages.first(where: { $0.seq != nil })?.seq else { return }
         guard let me = try await myId() else { return }
-        holder.update { $0.loadingOlder = true }
+        // Kotlin checks `loadingOlder` and sets it with nothing in between on the main thread. Calls
+        // here can run side by side, so the check and the set are one step: a page loads once.
+        var oldest: Int?
+        holder.update { thread in
+            guard !thread.loadingOlder, thread.hasMoreBefore,
+                  let seq = thread.messages.first(where: { $0.seq != nil })?.seq else { return }
+            oldest = seq
+            thread.loadingOlder = true
+        }
+        guard let oldest else { return }
         defer { holder.update { $0.loadingOlder = false } }
         let page = try await attempt { [api] in
             try await api.chatMessages(friendId: friendId, before: oldest, take: Self.pageSize)
@@ -309,7 +315,8 @@ final class NetworkChatRepository: ChatRepository {
     }
 
     func report(friendId: String, seq: Int, reason: ChatReportReason, details: String) async throws -> ChatReportResult {
-        let description = String(details.trimmed.prefix(Self.reportDetailsMaxLength)).nonEmpty
+        // Kotlin's `take(500)` counts UTF-16 units, as the API does; `prefix` would count characters.
+        let description = details.trimmed.prefixUTF16(Self.reportDetailsMaxLength).nonEmpty
         let result = try await attemptResult { [api] in
             try await api.reportChatMessage(friendId: friendId, seq: seq, request: ChatReportRequestDTO(reason: reason.value, description: description))
         }
@@ -459,6 +466,21 @@ extension Array where Element == ChatMessage {
             changed.failure = nil
             return changed
         }
+    }
+}
+
+extension String {
+    /// Kotlin's `take(limit)`: at most `limit` UTF-16 units (JavaScript's `length`, what the API
+    /// counts). A character that would cross the limit is left out whole rather than split.
+    func prefixUTF16(_ limit: Int) -> String {
+        var units = 0
+        var scalars = String.UnicodeScalarView()
+        for scalar in unicodeScalars {
+            units += scalar.utf16.count
+            if units > limit { break }
+            scalars.append(scalar)
+        }
+        return String(scalars)
     }
 }
 

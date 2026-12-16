@@ -50,6 +50,12 @@ public enum HydraColors {
     /// Liked heart and its particle burst.
     public static let favorite = Color(hex: 0xF40051)
 
+    // Chat
+    /// A link in a friend's bubble (Android's chat `FriendLink`).
+    public static let chatLinkOnFriend = Color(hex: 0x7AA2FF)
+    /// A link in your own, light bubble (Android's chat `OwnLink`).
+    public static let chatLinkOnMine = Color(hex: 0x2350C8)
+
     // Hydra Cloud
     public static let cloudStart = Color(hex: 0x14B9BB)
     public static let cloudEnd = Color(hex: 0x0A86D9)

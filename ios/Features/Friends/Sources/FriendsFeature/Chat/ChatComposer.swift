@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import PhotosUI
 import HydraDesign
 import HydraModel
@@ -59,6 +60,56 @@ func composerCounter(length: Int) -> String? {
     length >= messageCounterFrom ? "\(length.formatted()) / \(messageMaxLength.formatted())" : nil
 }
 
+/// The emoji panel's height for a keyboard that covers `keyboardOverlap` of the window: what it
+/// rises above the bottom safe area, where the panel sits. Nil while it's hidden or only a bar
+/// (a hardware keyboard's), so the last real height, or the fallback, stays.
+func emojiPanelHeight(keyboardOverlap: CGFloat, bottomInset: CGFloat) -> CGFloat? {
+    let height = keyboardOverlap - bottomInset
+    return height > 100 ? height : nil
+}
+
+/// The panel's height before the keyboard has ever shown (Android's 300 dp fallback).
+let fallbackEmojiPanelHeight: CGFloat = 300
+
+/// How long the panel waits for the keyboard to start coming up, then to finish (Android's
+/// `KEYBOARD_START_MILLIS` and `KEYBOARD_RISE_MILLIS`).
+let keyboardStartWait: Duration = .milliseconds(600)
+let keyboardRiseWait: Duration = .milliseconds(1_000)
+
+/// Android's `EmojiPanelState`. On the way back to the keyboard the panel stays in its place
+/// while the keyboard comes up over it, so the composer and the list never move.
+enum EmojiPanelState: Equatable, Sendable {
+    case closed, open, toKeyboard
+
+    /// The panel holds the keyboard's space: the screen ignores the keyboard meanwhile.
+    var holdsSpace: Bool { self != .closed }
+
+    /// The field took focus: an open panel hands its place to the keyboard.
+    var focused: Self { self == .open ? .toKeyboard : self }
+
+    /// The keyboard is all the way up, or isn't coming: the panel can go.
+    var keyboardUp: Self { self == .toKeyboard ? .closed : self }
+}
+
+/// A keyboard frame change: how much of the key window it covers.
+struct KeyboardChange {
+    let overlap: CGFloat
+    let bottomInset: CGFloat
+
+    @MainActor init?(_ note: Notification) {
+        guard let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+              let window = UIApplication.shared.connectedScenes.lazy
+                  .compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first
+        else { return nil }
+        let frame = window.convert(end, from: window.windowScene?.screen.coordinateSpace ?? window.coordinateSpace)
+        overlap = window.bounds.maxY - frame.minY
+        bottomInset = window.safeAreaInsets.bottom
+    }
+
+    /// The keyboard's height above the home indicator, while a real one is up.
+    var height: CGFloat? { emojiPanelHeight(keyboardOverlap: overlap, bottomInset: bottomInset) }
+}
+
 /// Cooldowns last up to the API's 10-second window; the ring drains over that.
 private let cooldownSpan: Double = 10_000
 
@@ -68,12 +119,13 @@ struct Composer: View {
     let typing: Bool
     let offline: Bool
     let replyTo: ChatMessage?
-    @Binding var emojiPanelOpen: Bool
+    @Binding var emojiPanel: EmojiPanelState
     /// The keyboard's height above the bottom safe area, once it has shown.
     let keyboardHeight: CGFloat?
     let onShowReply: @MainActor () -> Void
 
     @FocusState private var focused: Bool
+    @State private var keyboardStarted = false
     @State private var picked: [PhotosPickerItem] = []
     @State private var pickingImages = false
     @State private var now = currentEpochMillis()
@@ -81,7 +133,7 @@ struct Composer: View {
     @ScaledMetric(relativeTo: .body) private var controlSize: CGFloat = 36
     @ScaledMetric(relativeTo: .body) private var barHeight: CGFloat = 48
 
-    private var friendName: String { model.friend.displayName }
+    private var friendName: String { model.shownFriend.displayName }
 
     var body: some View {
         let draft = model.draft
@@ -101,10 +153,10 @@ struct Composer: View {
                 draft: draft, images: images, length: length, tooLongBy: tooLongBy, coolingDown: coolingDown,
                 cooldownSeconds: cooldownSeconds, hint: hint, counter: counter, attachWidth: attachWidth
             )
-            if emojiPanelOpen {
+            if emojiPanel.holdsSpace {
                 // The panel takes the keyboard's place under the composer.
                 EmojiPanel(recent: model.recentEmoji, onPick: model.insertEmoji)
-                    .frame(height: keyboardHeight ?? 300)
+                    .frame(height: keyboardHeight ?? fallbackEmojiPanelHeight)
                     .transition(.move(edge: .bottom))
             }
         }
@@ -122,10 +174,32 @@ struct Composer: View {
             if seq != nil { focusField() }
         }
         .onChange(of: focused) { _, isFocused in
-            if isFocused && emojiPanelOpen { emojiPanelOpen = false }
+            if isFocused { emojiPanel = emojiPanel.focused }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            if emojiPanel == .toKeyboard, KeyboardChange(note)?.height != nil { keyboardStarted = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidChangeFrameNotification)) { note in
+            // The keyboard now covers the panel exactly: swapping one for the other leaves the
+            // composer where it is.
+            if KeyboardChange(note)?.height != nil { emojiPanel = emojiPanel.keyboardUp }
+        }
+        .task(id: emojiPanel) {
+            guard emojiPanel == .toKeyboard else { return }
+            keyboardStarted = false
+            // A hardware keyboard never comes up: let the panel go anyway.
+            guard (try? await Task.sleep(for: keyboardStartWait)) != nil else { return }
+            if keyboardStarted {
+                guard (try? await Task.sleep(for: keyboardRiseWait)) != nil else { return }
+            }
+            emojiPanel = emojiPanel.keyboardUp
+        }
+        .onChange(of: emojiPanel) { _, state in
+            // The panel takes the keyboard's place, however it was opened.
+            if state == .open { focused = false }
         }
         .onChange(of: canSend) { _, can in
-            if !can { emojiPanelOpen = false }
+            if !can { emojiPanel = .closed }
         }
         .onChange(of: picked) { _, items in
             guard !items.isEmpty else { return }
@@ -174,7 +248,7 @@ struct Composer: View {
     }
 
     private func focusField() {
-        emojiPanelOpen = false
+        emojiPanel = emojiPanel.focused
         focused = true
     }
 
@@ -233,14 +307,14 @@ struct Composer: View {
                 .padding(.leading, 16)
                 .padding(.vertical, 6)
                 Button {
-                    if emojiPanelOpen {
+                    if emojiPanel == .open {
                         focusField()
                     } else {
-                        emojiPanelOpen = true
+                        emojiPanel = .open
                         focused = false
                     }
                 } label: {
-                    HydraIconImage(emojiPanelOpen ? .keyboard : .smile)
+                    HydraIconImage(emojiPanel == .open ? .keyboard : .smile)
                         .font(.title3)
                         .frame(width: controlSize, height: controlSize)
                         .contentShape(.rect)
@@ -248,7 +322,7 @@ struct Composer: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(canSend ? HydraColors.secondary : HydraColors.disabled)
                 .disabled(!canSend)
-                .accessibilityLabel(emojiPanelOpen ? "Show keyboard" : "Add emoji")
+                .accessibilityLabel(emojiPanel == .open ? "Show keyboard" : "Add emoji")
                 .padding(.bottom, (barHeight - controlSize) / 2)
                 if showSend {
                     SendButton(
@@ -266,10 +340,11 @@ struct Composer: View {
             .padding(.trailing, 6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular.interactive(), in: shape)
+        // Drawn as the glass's content: laid over it, the border came out dimmed.
         .overlay {
             if overLimit { shape.strokeBorder(HydraColors.error, lineWidth: 1.5).allowsHitTesting(false) }
         }
+        .glassEffect(.regular.interactive(), in: shape)
         .animation(HydraMotion.animation(HydraMotion.morph, reduceMotion: reduceMotion), value: showSend)
         .animation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion), value: images.map(\.id))
         .keyframeAnimator(initialValue: CGFloat(0), trigger: model.composerShakes) { [still = reduceMotion] content, x in

@@ -29,6 +29,28 @@ import HydraModel
         #expect(repository.currentThread.lastReadSeq == 4)
     }
 
+    @Test func newMessagesSitsBeforeTheFirstUnreadEvenWithoutAFriend() {
+        let repository = ScriptedOfficialChatRepository(thread: ChatThread(friendId: "HYDRAOFC", messages: ChatScenario.officialHistory(), load: .loaded, lastReadSeq: 2))
+        let model = OfficialChatViewModel(officialChat: repository)
+        #expect(model.dividerSeq == 3)
+    }
+
+    /// Android marks the Hydra chat read only while the screen is resumed and at its newest messages.
+    @Test func readOnlyWhileOnScreenAtTheBottom() {
+        let repository = ScriptedOfficialChatRepository(thread: ChatThread(friendId: "HYDRAOFC", messages: ChatScenario.officialHistory(), load: .loaded))
+        let model = OfficialChatViewModel(officialChat: repository)
+        model.listMoved(atBottom: true)
+        #expect(repository.markReadCount == 0)
+        model.onVisible(true)
+        #expect(repository.markReadCount == 1)
+        model.listMoved(atBottom: false)
+        model.onVisible(false)
+        model.onVisible(true)
+        #expect(repository.markReadCount == 1)
+        model.listMoved(atBottom: true)
+        #expect(repository.markReadCount == 2)
+    }
+
     @Test func aFailedLoadCanBeRetried() async {
         let repository = ScriptedOfficialChatRepository(thread: ChatThread(friendId: "HYDRAOFC", load: .error), openLoad: .loaded)
         let model = OfficialChatViewModel(officialChat: repository)

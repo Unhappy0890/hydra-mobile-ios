@@ -7,12 +7,13 @@ import HydraUI
 /// Why the composer's hint line shows what it does, besides typing and offline.
 enum ReactionHint: Sendable { case failed, rateLimited }
 
-/// A friend action (undo friendship, block) settled: `done` leaves the conversation, otherwise a
-/// toast says it didn't go through. Kotlin's `friendActionResults` channel, as a value the screen
-/// reacts to once per outcome.
-struct FriendActionOutcome: Equatable, Sendable {
-    let done: Bool
-    let id = UUID()
+/// The screen's one-off events: Kotlin's `friendActionResults` channel and `reportSent` flow.
+enum ConversationEvent: Equatable, Sendable {
+    /// A friend action (undo friendship, block) settled: `done` leaves the conversation, otherwise a
+    /// toast says it didn't go through.
+    case friendAction(done: Bool)
+    /// A report went through: confirm it.
+    case reportSent
 }
 
 /// Android's `ConversationViewModel`: one direct conversation, its composer and its sheets.
@@ -23,6 +24,9 @@ final class ConversationViewModel {
     private(set) var thread: ChatThread
     /// The friend as the friends list has them now: presence, game. Nil once you're not friends.
     private(set) var friendState: Friend?
+    /// Who the screen shows: the friends list's copy once it has them (a newer name or avatar),
+    /// else the one the previous screen passed (Android's `friendState?.user ?: viewModel.friend`).
+    var shownFriend: UserSummary { friendState?.user ?? friend }
     private(set) var typing: Bool
     private(set) var trustedHosts: Set<String>
     /// The API takes images right now.
@@ -40,8 +44,6 @@ final class ConversationViewModel {
     private(set) var reportSending = false
     /// Why the last report wasn't sent: `.failed` or `.rateLimited`.
     private(set) var reportError: ChatReportResult?
-    /// Counts the reports that went through, so the screen confirms each one (Kotlin's `reportSent`).
-    private(set) var reportsSent = 0
 
     private(set) var draft = ""
     private(set) var replyToSeq: Int?
@@ -52,7 +54,19 @@ final class ConversationViewModel {
     private(set) var recentEmoji = defaultRecentEmoji
     /// Counts the sends the composer refused (too long, cooling down), so it shakes once for each.
     private(set) var composerShakes = 0
-    private(set) var friendActionOutcome: FriendActionOutcome?
+
+    // The list's read state, Android's `ConversationScreen` effects.
+    /// Where "New messages" sits: before the first message that came in unread, placed once the
+    /// thread first loads (and when one comes in while you're scrolled up), until you send something.
+    private(set) var dividerSeq: Int?
+    /// Friend messages from this seq came in while you were scrolled up: the jump button counts them.
+    private(set) var unseenFrom: Int?
+    /// Counts the times the list should go back to its newest message: a friend's message came in
+    /// while you were near it, or one of yours did.
+    private(set) var scrollToBottomRequests = 0
+
+    /// Toasts and leaving, once each, to whoever listens (`.task` in the screen).
+    @ObservationIgnored let events = EventQueue<ConversationEvent>()
 
     @ObservationIgnored private let chat: any ChatRepository
     @ObservationIgnored private let friends: any FriendsRepository
@@ -61,6 +75,11 @@ final class ConversationViewModel {
     @ObservationIgnored private var opened = false
     @ObservationIgnored private var reacting = Set<Int>()
     @ObservationIgnored private var hintTask: Task<Void, Never>?
+    @ObservationIgnored private var dividerPlaced = false
+    @ObservationIgnored private var listEnd: ListEdges.End = .atBottom
+    /// The screen is on top and the app is active (Android's resumed lifecycle).
+    @ObservationIgnored private var visible = false
+    @ObservationIgnored private var readTrigger: ReadTrigger?
     @ObservationIgnored private var imageErrorTask: Task<Void, Never>?
     /// Kotlin's `viewModelScope`: work that outlives the screen's `.task` (a push on top cancels
     /// that), cancelled when the view model goes.
@@ -83,6 +102,7 @@ final class ConversationViewModel {
         typing = chat.currentTyping.contains(friend.id)
         trustedHosts = chat.currentTrustedLinkHosts
         imagesEnabled = chat.currentImagesEnabled
+        placeDividerOnce()
     }
 
     isolated deinit {
@@ -108,7 +128,7 @@ final class ConversationViewModel {
     }
 
     private func observeThread() async {
-        for await thread in chat.thread(friendId: friend.id) where thread != self.thread { self.thread = thread }
+        for await thread in chat.thread(friendId: friend.id) where thread != self.thread { apply(thread) }
     }
 
     private func observeFriend() async {
@@ -157,7 +177,7 @@ final class ConversationViewModel {
             } catch {
                 done = false
             }
-            self.friendActionOutcome = FriendActionOutcome(done: done)
+            self.events.send(.friendAction(done: done))
         }
     }
 
@@ -221,8 +241,10 @@ final class ConversationViewModel {
 
     /// Adds picked images (file URLs) to the composer, scaled down and stripped of metadata.
     /// `onRead` runs once they've been read, or straight away when nothing was taken.
-    func addImages(uris: [String], onRead: @escaping @MainActor () -> Void = {}) {
+    /// `unreadable`: some picks never made it to a file, which says so when nothing else went wrong.
+    func addImages(uris: [String], unreadable: Bool = false, onRead: @escaping @MainActor () -> Void = {}) {
         if uris.isEmpty || preparingImages {
+            if unreadable { showImageError(.unreadable) }
             onRead()
             return
         }
@@ -234,20 +256,20 @@ final class ConversationViewModel {
             }
             guard let pick = try? await chat.prepareImages(uris: uris, held: self.draftImages) else { return }
             self.draftImages.append(contentsOf: pick.images)
-            if let error = pick.error { self.showImageError(error) }
+            if let error = pick.error ?? (unreadable ? .unreadable : nil) { self.showImageError(error) }
         }
     }
 
     /// The photo picker's path: `load` copies the picked images to files first, and the image
     /// button waits for that too. The copies are deleted once they've been read.
-    func addImages(loading load: @escaping @Sendable () async -> [URL]) {
+    func addImages(loading load: @escaping @Sendable () async -> PickedImages) {
         if preparingImages { return }
         preparingImages = true
         launch {
-            let files = await load()
+            let picked = await load()
             self.preparingImages = false
-            self.addImages(uris: files.map(\.absoluteString)) {
-                for file in files { try? FileManager.default.removeItem(at: file) }
+            self.addImages(uris: picked.files.map(\.absoluteString), unreadable: picked.unreadable > 0) {
+                for file in picked.files { try? FileManager.default.removeItem(at: file) }
             }
         }
     }
@@ -293,7 +315,7 @@ final class ConversationViewModel {
             self.reportSending = false
             if result == .sent {
                 self.reportSeq = nil
-                self.reportsSent += 1
+                self.events.send(.reportSent)
             } else {
                 self.reportError = result
             }
@@ -366,8 +388,68 @@ final class ConversationViewModel {
         chat.markRead(friendId: friend.id)
     }
 
+    /// The screen came on top with the app active, or left (Android's resume / pause).
     func onVisible(_ visible: Bool) {
+        self.visible = visible
         chat.setVisibleConversation(friendId: visible ? friend.id : nil)
+        updateReadState()
+    }
+
+    // MARK: List read state
+
+    /// Friend messages that came in while you were scrolled up, for the jump button.
+    var unseen: Int {
+        guard let from = unseenFrom else { return 0 }
+        return thread.messages.count { !$0.fromMe && ($0.seq ?? 0) >= from }
+    }
+
+    /// The list scrolled: at its newest messages, near them, or further up.
+    func listMoved(to end: ListEdges.End) {
+        guard end != listEnd else { return }
+        listEnd = end
+        updateReadState()
+    }
+
+    private func apply(_ new: ChatThread) {
+        let old = thread
+        thread = new
+        placeDividerOnce()
+        // A friend's new message: back to it when you're about there, else count it on the jump
+        // button. What was there when the screen opened isn't new.
+        if let previous = latestFriendSeq(old), let latest = latestFriendSeq(new), latest > previous {
+            if listEnd != .far {
+                scrollToBottomRequests += 1
+            } else {
+                let first = new.messages.first { !$0.fromMe && ($0.seq ?? 0) > previous }?.seq
+                if unseenFrom == nil { unseenFrom = first }
+                if dividerSeq == nil { dividerSeq = first }
+            }
+        }
+        // Your own new message (from here or another device): back to the bottom, and the
+        // "New messages" line has done its job. The first load isn't new.
+        if let previousNewest = old.messages.last?.id, let newest = new.messages.last, newest.id != previousNewest, newest.fromMe {
+            dividerSeq = nil
+            unseenFrom = nil
+            scrollToBottomRequests += 1
+        }
+        updateReadState()
+    }
+
+    private func placeDividerOnce() {
+        guard !dividerPlaced, thread.load == .loaded else { return }
+        dividerPlaced = true
+        dividerSeq = firstUnreadSeq(thread, friendOnly: true)
+    }
+
+    /// At the newest messages of a loaded thread, what came in is seen: marked read, but only while
+    /// the screen is on top and the app active (Android stops collecting the thread in the background).
+    private func updateReadState() {
+        let trigger = ReadTrigger(atBottom: listEnd == .atBottom, latestSeq: thread.latestSeq, load: thread.load, visible: visible)
+        guard trigger != readTrigger else { return }
+        readTrigger = trigger
+        guard trigger.atBottom && trigger.load == .loaded else { return }
+        unseenFrom = nil
+        if trigger.visible { markRead() }
     }
 
     func trustHost(_ host: String) {
@@ -386,6 +468,17 @@ final class ConversationViewModel {
     }
 
     private static let recentEmojiCount = 16
+}
+
+private struct ReadTrigger: Equatable {
+    let atBottom: Bool
+    let latestSeq: Int
+    let load: ChatThread.Load
+    let visible: Bool
+}
+
+private func latestFriendSeq(_ thread: ChatThread) -> Int? {
+    thread.messages.last { !$0.fromMe && $0.seq != nil }?.seq
 }
 
 private extension String {

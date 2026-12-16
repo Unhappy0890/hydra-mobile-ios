@@ -7,9 +7,9 @@ import HydraUI
 // Debug states (`-HydraFakes YES -HydraRoute conversation`):
 // - `-HydraChatScenario <long|images|empty|loading|error|notFriends|offline|typing|failed|noImages>`
 //   swaps in a scripted conversation (ChatDebug.swift).
-// - `-HydraOpen chat.<options|undo|block|report|picker|emoji|reply|leaving|leavingInsecure|viewer|
-//   draft|tooLong|cooldown|composerImages|reactFailed|top|middle>` opens a state that's behind a tap
-//   (`cooldown` and `reactFailed` with the `failed` scenario).
+// - `-HydraOpen chat.<options|undo|block|report|picker|emoji|emojiAfterKeyboard|keyboardAfterEmoji|reply|leaving|
+//   leavingInsecure|viewer|draft|tooLong|cooldown|composerImages|reactFailed|top|middle>` opens a state
+//   that's behind a tap (`cooldown` and `reactFailed` with the `failed` scenario).
 
 /// A direct conversation with a friend. Entry point the app target routes to: keep this
 /// initializer's signature, `ios/App` calls it.

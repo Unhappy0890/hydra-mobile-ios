@@ -32,37 +32,31 @@ struct ConversationContent: View {
     @State private var afterOptions: (@MainActor () -> Void)?
     @State private var confirmation: FriendConfirmation?
     @State private var pickerFor: Int?
-    @State private var emojiPanelOpen = false
+    @State private var emojiPanel = EmojiPanelState.closed
     @State private var leaving: LeavingLink?
     @State private var flashSeq: Int?
     @State private var flashTask: Task<Void, Never>?
-
-    // "New messages" sits before the first one that came in unread, until you send something.
-    @State private var dividerSeq: Int?
-    @State private var dividerPlaced = false
-    // Friend messages that came in while scrolled up: counted on the jump button.
-    @State private var unseenFrom: Int?
 
     @State private var position = ScrollPosition(idType: String.self)
     @State private var edges = ListEdges()
     @State private var listWidth: CGFloat = 390
     @State private var appeared = false
-    /// The bottom safe area without the keyboard, and the keyboard's height above it once seen.
-    @State private var baseInset: CGFloat?
+    #if DEBUG
+    @State private var debugStateOpened = false
+    #endif
+    /// The keyboard's height above the bottom safe area, once it has shown: the emoji panel's.
     @State private var keyboardHeight: CGFloat?
 
-    private var friend: UserSummary { model.friend }
+    private var friend: UserSummary { model.shownFriend }
 
     var body: some View {
         let thread = model.thread
-        let rows = chatRows(thread.messages, newMessagesFromSeq: dividerSeq)
-        let latestFriendSeq = thread.messages.last { !$0.fromMe && $0.seq != nil }?.seq
-        let unseen = unseenFrom.map { from in thread.messages.count { !$0.fromMe && ($0.seq ?? 0) >= from } } ?? 0
+        let rows = chatRows(thread.messages, newMessagesFromSeq: model.dividerSeq)
         let replyTo = model.replyToSeq.flatMap { seq in thread.messages.first { $0.seq == seq } }
         messages(thread: thread, rows: rows)
             .overlay(alignment: .bottomTrailing) {
                 if !edges.atBottom && !thread.messages.isEmpty {
-                    JumpToLatest(unseen: unseen) { scrollToBottom() }
+                    JumpToLatest(unseen: model.unseen) { scrollToBottom() }
                         .padding(.trailing, 16)
                         .padding(.bottom, 12)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
@@ -79,12 +73,17 @@ struct ConversationContent: View {
                     typing: model.typing,
                     offline: model.friendState?.presence == .offline,
                     replyTo: replyTo,
-                    emojiPanelOpen: $emojiPanelOpen,
+                    emojiPanel: $emojiPanel,
                     keyboardHeight: keyboardHeight,
                     onShowReply: { if let seq = replyTo?.seq { jumpTo(seq) } }
                 )
             }
-            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { trackKeyboard($0) }
+            // While the emoji panel is up it holds the keyboard's space, so the list and the
+            // composer stay put as one replaces the other.
+            .ignoresSafeArea(emojiPanel.holdsSpace ? .keyboard : [], edges: .bottom)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                keyboardWillChange(note)
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .toolbarVisibility(.hidden, for: .tabBar)
@@ -99,42 +98,17 @@ struct ConversationContent: View {
             .onChange(of: scenePhase) { _, phase in
                 if appeared { model.onVisible(phase == .active) }
             }
-            .onChange(of: thread.load, initial: true) { _, load in
-                if !dividerPlaced && load == .loaded {
-                    dividerPlaced = true
-                    dividerSeq = firstUnreadSeq(thread, friendOnly: true)
+            .onChange(of: edges.end, initial: true) { _, end in model.listMoved(to: end) }
+            .onChange(of: model.scrollToBottomRequests) { scrollToBottom() }
+            .task {
+                for await event in model.events.stream() {
+                    switch event {
+                    case let .friendAction(done):
+                        if done { dismiss() } else { toast(Toast("That didn't go through. Try again.", style: .failure)) }
+                    case .reportSent:
+                        toast(Toast("Report sent. Thanks, moderators will review it.", style: .success))
+                    }
                 }
-            }
-            .onChange(of: latestFriendSeq) { previous, latest in
-                guard let previous, let latest, latest > previous else { return }
-                if edges.end != .far {
-                    scrollToBottom()
-                } else {
-                    let first = thread.messages.first { !$0.fromMe && ($0.seq ?? 0) > previous }?.seq
-                    if unseenFrom == nil { unseenFrom = first }
-                    if dividerSeq == nil { dividerSeq = first }
-                }
-            }
-            .onChange(of: ReadTrigger(atBottom: edges.atBottom, latestSeq: thread.latestSeq, load: thread.load), initial: true) { _, trigger in
-                if trigger.atBottom && trigger.load == .loaded {
-                    unseenFrom = nil
-                    model.markRead()
-                }
-            }
-            .onChange(of: thread.messages.last?.id) { previous, _ in
-                // Your own new message (from here or another device): back to the bottom, and the
-                // "New messages" line has done its job. The first load isn't new.
-                guard previous != nil, let newest = model.thread.messages.last, newest.fromMe else { return }
-                dividerSeq = nil
-                unseenFrom = nil
-                scrollToBottom()
-            }
-            .onChange(of: model.friendActionOutcome) { _, outcome in
-                guard let outcome else { return }
-                if outcome.done { dismiss() } else { toast(Toast("That didn't go through. Try again.", style: .failure)) }
-            }
-            .onChange(of: model.reportsSent) { _, _ in
-                toast(Toast("Report sent. Thanks, moderators will review it.", style: .success))
             }
             .sheet(isPresented: $friendOptions, onDismiss: runAfterOptions) { friendOptionsSheet }
             .alert(
@@ -295,16 +269,10 @@ struct ConversationContent: View {
         }
     }
 
-    private func trackKeyboard(_ inset: CGFloat) {
-        guard let base = baseInset else {
-            baseInset = inset
-            return
-        }
-        if inset < base {
-            baseInset = inset
-        } else if inset - base > 100 {
-            keyboardHeight = inset - base
-        }
+    /// Remembers how far the keyboard rises above the home indicator, so the emoji panel takes
+    /// exactly its place (Android's saved IME height).
+    private func keyboardWillChange(_ note: Notification) {
+        if let height = KeyboardChange(note)?.height { keyboardHeight = height }
     }
 
     // MARK: Top bar
@@ -374,7 +342,9 @@ struct ConversationContent: View {
     #if DEBUG
     /// `-HydraOpen chat.<state>`: the states listed at the top of ConversationScreen.swift.
     private func openDebugState() async {
-        guard let state = UserDefaults.standard.string(forKey: "HydraOpen"), state.hasPrefix("chat.") else { return }
+        // Once: the task runs again each time the screen comes back from a push or the viewer.
+        guard !debugStateOpened, let state = UserDefaults.standard.string(forKey: "HydraOpen"), state.hasPrefix("chat.") else { return }
+        debugStateOpened = true
         // Let the thread load and the list settle first.
         try? await Task.sleep(for: .milliseconds(600))
         let messages = model.thread.messages
@@ -385,7 +355,21 @@ struct ConversationContent: View {
         case "chat.block": confirmation = FriendConfirmation(type: .block, user: friend)
         case "chat.report": if let seq = friendMessage?.seq { model.startReport(seq: seq) }
         case "chat.picker": pickerFor = friendMessage?.seq
-        case "chat.emoji": emojiPanelOpen = true
+        case "chat.emoji": emojiPanel = .open
+        // The keyboard first, so the panel takes its measured height.
+        case "chat.emojiAfterKeyboard":
+            if let seq = friendMessage?.seq { model.replyTo(seq: seq) }
+            try? await Task.sleep(for: .milliseconds(1_500))
+            emojiPanel = .open
+        // Keyboard, panel, then keyboard again: a new reply focuses the field.
+        case "chat.keyboardAfterEmoji":
+            let friendSeqs = messages.filter { !$0.fromMe }.compactMap(\.seq)
+            guard friendSeqs.count > 1 else { break }
+            model.replyTo(seq: friendSeqs[friendSeqs.count - 1])
+            try? await Task.sleep(for: .milliseconds(1_500))
+            emojiPanel = .open
+            try? await Task.sleep(for: .milliseconds(1_500))
+            model.replyTo(seq: friendSeqs[friendSeqs.count - 2])
         case "chat.reply": if let seq = friendMessage?.seq { model.replyTo(seq: seq) }
         case "chat.leaving": leaving = LeavingLink(url: "https://eldenring.wiki.fextralife.com/Builds")
         case "chat.leavingInsecure": leaving = LeavingLink(url: "http://example.com/a-long/path?with=query&and=more")
@@ -408,12 +392,6 @@ struct ConversationContent: View {
         }
     }
     #endif
-}
-
-private struct ReadTrigger: Equatable {
-    let atBottom: Bool
-    let latestSeq: Int
-    let load: ChatThread.Load
 }
 
 /// The friend in the top bar: avatar, name, and what they're up to. Tapping opens their profile;

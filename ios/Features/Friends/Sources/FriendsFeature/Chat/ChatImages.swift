@@ -464,12 +464,22 @@ struct PickedImageFile: Transferable {
     }
 }
 
-/// Copies the picked photos to files, in the order they were picked; ones that can't be read are left out.
+/// Picked photos copied to files, in the order they were picked, and how many couldn't be read
+/// (one still in iCloud that won't download, say).
+struct PickedImages: Sendable, Equatable {
+    var files: [URL]
+    var unreadable = 0
+}
+
 @MainActor
-func loadPickedImages(_ items: [PhotosPickerItem]) async -> [URL] {
-    var files: [URL] = []
+func loadPickedImages(_ items: [PhotosPickerItem]) async -> PickedImages {
+    var picked = PickedImages(files: [])
     for item in items {
-        if let file = try? await item.loadTransferable(type: PickedImageFile.self) { files.append(file.url) }
+        if let file = try? await item.loadTransferable(type: PickedImageFile.self) {
+            picked.files.append(file.url)
+        } else {
+            picked.unreadable += 1
+        }
     }
-    return files
+    return picked
 }

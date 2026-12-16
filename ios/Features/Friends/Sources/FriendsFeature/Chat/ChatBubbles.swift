@@ -47,6 +47,7 @@ struct MessageRow: View {
         // Replies keep their bubble to hold the quote, and captions sit under their images.
         let hasBubble = !message.text.isEmpty || message.isReply || (message.hidden && !message.hasImages)
         let longPress = delivered && !message.hidden ? actions : nil
+        let bubbled = hasBubble && !(message.hidden && message.hasImages)
         VStack(alignment: mine ? .trailing : .leading, spacing: 0) {
             VStack(alignment: mine ? .trailing : .leading, spacing: 2) {
                 if message.hasImages {
@@ -61,7 +62,7 @@ struct MessageRow: View {
                         onRetry: onRetry
                     )
                 }
-                if hasBubble && !(message.hidden && message.hasImages) {
+                if bubbled {
                     Bubble(
                         message: message,
                         friendName: friendName,
@@ -99,6 +100,8 @@ struct MessageRow: View {
                     .foregroundStyle(ChatColors.metaText)
                     .padding(.top, 4)
                     .padding(.horizontal, 4)
+                    // The bubble already says when it was sent.
+                    .accessibilityHidden(bubbled)
             }
         }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
@@ -128,8 +131,6 @@ private struct Bubble: View {
         let emojiOnly = emojiCount > 0
         let shape = BubbleShape(mine: mine, first: first, last: last)
         let failed = message.status == .failed && !message.hasImages
-        let shownText = message.hidden ? Self.removed : message.text
-        let description = mine ? "You: \(shownText)" : "\(friendName): \(shownText)"
         VStack(alignment: .leading, spacing: 0) {
             if message.hidden {
                 HStack(spacing: 6) {
@@ -165,10 +166,18 @@ private struct Bubble: View {
         .ring(highlight, radius: BubbleShape.large)
         .opacity(message.status == .sent ? 1 : 0.6)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(description)
+        .accessibilityLabel(messageAccessibilityLabel(message, friendName: friendName))
         .modifier(MessageActionsMenu(message: message, actions: actions))
         .frame(maxWidth: maxWidth, alignment: mine ? .trailing : .leading)
     }
+}
+
+/// What VoiceOver reads for a bubble: who sent it, what it says (Android's `chat_message_cd_mine` /
+/// `chat_message_cd_friend`), then when.
+func messageAccessibilityLabel(_ message: ChatMessage, friendName: String) -> String {
+    let text = message.hidden ? "Message removed for breaking chat rules" : message.text
+    let said = message.fromMe ? "You: \(text)" : "\(friendName): \(text)"
+    return "\(said), \(formatTime(message.createdAt))"
 }
 
 /// The message's text with its http(s) links tappable, in the bubble's link colour.
@@ -180,7 +189,7 @@ private struct LinkedText: View {
     var body: some View {
         let (attributed, links) = Self.attributed(text)
         Text(attributed)
-            .tint(mine ? ChatColors.ownLink : ChatColors.friendLink)
+            .tint(mine ? HydraColors.chatLinkOnMine : HydraColors.chatLinkOnFriend)
             .environment(\.openURL, OpenURLAction { url in
                 onLinkClick(links[url.absoluteString] ?? url.absoluteString)
                 return .handled
@@ -510,7 +519,4 @@ func formatTime(_ millis: Int64) -> String {
 enum ChatColors {
     /// Kotlin's `MetaText`: times and status lines.
     static let metaText = HydraColors.body.opacity(0.6)
-    // TODO(shared): HydraColors.chatLinkOnFriend / chatLinkOnMine (Android's FriendLink / OwnLink).
-    static let friendLink = Color(hex: 0x7AA2FF)
-    static let ownLink = Color(hex: 0x2350C8)
 }
