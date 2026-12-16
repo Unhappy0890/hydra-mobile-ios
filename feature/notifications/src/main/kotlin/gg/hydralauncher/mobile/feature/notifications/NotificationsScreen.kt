@@ -57,6 +57,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -117,39 +118,27 @@ internal fun NotificationsScreen(
         HydraTopAppBar(
             title = stringResource(R.string.notifications_title),
             navigationIcon = {
-                HydraIconButton(
+                HydraTopBarButton(
                     icon = HydraIcons.ArrowBack,
                     contentDescription = stringResource(R.string.notifications_back),
                     onClick = onBack,
-                    style = HydraIconButtonStyle.Plain,
-                    size = 48.dp,
-                    iconSize = 22.dp,
-                    tint = HydraColors.Muted,
                 )
             },
             actions = {
                 if (uiState.hasUnread || uiState.unreadCount > 0) {
-                    HydraIconButton(
+                    HydraTopBarButton(
                         icon = HydraIcons.CheckCircle,
                         contentDescription = stringResource(R.string.notifications_mark_all_read),
                         onClick = viewModel::markAllRead,
-                        style = HydraIconButtonStyle.Plain,
-                        size = 48.dp,
-                        iconSize = 22.dp,
-                        tint = HydraColors.Muted,
                     )
                 }
                 if (uiState.notifications.isNotEmpty()) {
                     var menuOpen by remember { mutableStateOf(false) }
                     Box {
-                        HydraIconButton(
+                        HydraTopBarButton(
                             icon = HydraIcons.MoreVertical,
                             contentDescription = stringResource(R.string.notifications_more),
                             onClick = { menuOpen = true },
-                            style = HydraIconButtonStyle.Plain,
-                            size = 48.dp,
-                            iconSize = 22.dp,
-                            tint = HydraColors.Muted,
                         )
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = HydraColors.SurfaceHigh) {
                             DropdownMenuItem(

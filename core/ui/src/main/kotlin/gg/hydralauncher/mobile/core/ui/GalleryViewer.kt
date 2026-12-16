@@ -77,8 +77,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import gg.hydralauncher.mobile.core.designsystem.component.DrawDialogUnderDisplayCutout
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarRow
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -344,53 +345,37 @@ private fun ViewerTopBar(
     onDismiss: () -> Unit,
     actions: GalleryViewerActions,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(64.dp)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        HydraIconButton(
+    HydraTopBarRow {
+        HydraTopBarButton(
             icon = HydraIcons.Close,
             contentDescription = stringResource(R.string.core_ui_close),
             onClick = onDismiss,
-            style = HydraIconButtonStyle.Plain,
-            size = 48.dp,
-            tint = HydraColors.Muted,
         )
         Text(
             text = if (count > 1) stringResource(R.string.core_ui_souvenir_counter, position, count) else "",
             style = MaterialTheme.typography.titleSmall,
             color = HydraColors.Muted,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).padding(horizontal = HydraTopBar.TitlePadding),
         )
         val onScreenshotDetails = actions.onScreenshotDetails
         if (screenshot != null && onScreenshotDetails != null) {
-            HydraIconButton(
+            HydraTopBarButton(
                 icon = HydraIcons.Info,
                 contentDescription = stringResource(R.string.core_ui_screenshot_details),
                 onClick = { onScreenshotDetails(screenshot) },
-                style = HydraIconButtonStyle.Plain,
-                size = 48.dp,
-                tint = HydraColors.Muted,
             )
         }
-        if (souvenir == null) return@Row
+        if (souvenir == null) return@HydraTopBarRow
         val onReportClick = actions.onReportClick
         val onVisibilityClick = actions.onVisibilityClick
         val onDeleteClick = actions.onDeleteClick
-        if (onReportClick == null && onVisibilityClick == null && onDeleteClick == null) return@Row
+        if (onReportClick == null && onVisibilityClick == null && onDeleteClick == null) return@HydraTopBarRow
         var menuOpen by remember { mutableStateOf(false) }
         Box {
-            HydraIconButton(
+            HydraTopBarButton(
                 icon = HydraIcons.MoreVertical,
                 contentDescription = stringResource(R.string.core_ui_souvenir_more),
                 onClick = { menuOpen = true },
-                style = HydraIconButtonStyle.Plain,
-                size = 48.dp,
-                tint = HydraColors.Muted,
             )
             DropdownMenu(
                 expanded = menuOpen,

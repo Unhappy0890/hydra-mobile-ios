@@ -31,9 +31,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.AccountPage
@@ -106,14 +105,10 @@ internal fun SettingsSectionScreen(
         HydraTopAppBar(
             title = stringResource(section.titleRes),
             navigationIcon = {
-                HydraIconButton(
+                HydraTopBarButton(
                     icon = HydraIcons.ArrowBack,
                     contentDescription = stringResource(R.string.settings_back),
                     onClick = onBack,
-                    style = HydraIconButtonStyle.Plain,
-                    size = 48.dp,
-                    iconSize = 22.dp,
-                    tint = HydraColors.Muted,
                 )
             },
         )

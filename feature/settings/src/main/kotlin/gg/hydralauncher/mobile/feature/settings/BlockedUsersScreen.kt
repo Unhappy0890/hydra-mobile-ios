@@ -32,9 +32,8 @@ import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.BlockedUser
@@ -67,14 +66,10 @@ internal fun BlockedUsersScreen(
         HydraTopAppBar(
             title = stringResource(R.string.settings_blocked_users),
             navigationIcon = {
-                HydraIconButton(
+                HydraTopBarButton(
                     icon = HydraIcons.ArrowBack,
                     contentDescription = stringResource(R.string.settings_back),
                     onClick = onBack,
-                    style = HydraIconButtonStyle.Plain,
-                    size = 48.dp,
-                    iconSize = 22.dp,
-                    tint = HydraColors.Muted,
                 )
             },
         )

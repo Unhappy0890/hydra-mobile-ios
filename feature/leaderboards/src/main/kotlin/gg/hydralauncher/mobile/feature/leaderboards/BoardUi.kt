@@ -2,12 +2,9 @@ package gg.hydralauncher.mobile.feature.leaderboards
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,7 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -28,11 +24,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import gg.hydralauncher.mobile.core.designsystem.component.CountBadge
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarRow
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.LeaderboardMetric
@@ -49,10 +44,8 @@ internal val RowSurface = Color(0x08FFFFFF)
 internal val RowHighlight = Color(0x1AFFFFFF)
 internal val RowOutline = Color(0x0FFFFFFF)
 internal val Dimmed = Color(0xFF8E919B)
-private val IconColumn = 48.dp
 private val ShinePositions = listOf(0f, 0.11f, 0.16f, 0.34f, 0.45f, 0.56f, 0.82f, 0.97f)
 private const val LARGE_TEXT_SCALE = 1.3f
-private const val COUNT_BADGE_MAX = 99
 private const val MINUTES_PER_HOUR = 60
 private const val COUNTDOWN_TICK_MILLIS = 30_000L
 private const val FIRST_ROLLOVER_RETRY_MILLIS = 30_000L
@@ -146,57 +139,36 @@ internal fun LeaderboardsTopBar(
     sharesSearchHeader: Boolean = false,
     navigation: @Composable () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(HydraColors.Background)
-            .statusBarsPadding()
-            .height(56.dp)
-            .padding(start = 4.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    HydraTopBarRow(Modifier.background(HydraColors.Background)) {
         navigation()
         Spacer(Modifier.weight(1f))
-        HydraIconButton(
+        HydraTopBarButton(
             icon = HydraIcons.Search,
             contentDescription = stringResource(R.string.leaderboards_search),
             onClick = onSearchClick,
             modifier = if (sharesSearchHeader) Modifier.sharedSearchHeader() else Modifier,
-            style = HydraIconButtonStyle.Plain,
-            size = IconColumn,
-            tint = HydraColors.Muted,
         )
         if (signedIn) {
-            Box(contentAlignment = Alignment.TopEnd) {
-                HydraIconButton(
-                    icon = HydraIcons.Bell,
-                    contentDescription = if (notificationsBadge > 0) {
-                        pluralStringResource(R.plurals.leaderboards_notifications_unread, notificationsBadge, notificationsBadge)
-                    } else {
-                        stringResource(R.string.leaderboards_notifications)
-                    },
-                    onClick = onNotificationsClick,
-                    style = HydraIconButtonStyle.Plain,
-                    size = IconColumn,
-                    tint = HydraColors.Muted,
-                )
-                if (notificationsBadge > 0) {
-                    CountBadge(count = notificationsBadge.coerceAtMost(COUNT_BADGE_MAX), modifier = Modifier.padding(top = 6.dp, end = 6.dp))
-                }
-            }
+            HydraTopBarButton(
+                icon = HydraIcons.Bell,
+                contentDescription = if (notificationsBadge > 0) {
+                    pluralStringResource(R.plurals.leaderboards_notifications_unread, notificationsBadge, notificationsBadge)
+                } else {
+                    stringResource(R.string.leaderboards_notifications)
+                },
+                onClick = onNotificationsClick,
+                badge = notificationsBadge,
+            )
         }
     }
 }
 
 @Composable
 internal fun BackButton(onBack: () -> Unit) {
-    HydraIconButton(
+    HydraTopBarButton(
         icon = HydraIcons.ArrowBack,
         contentDescription = stringResource(R.string.leaderboards_back),
         onClick = onBack,
-        style = HydraIconButtonStyle.Plain,
-        size = IconColumn,
-        tint = HydraColors.Muted,
     )
 }
 

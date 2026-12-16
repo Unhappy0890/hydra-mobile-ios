@@ -75,6 +75,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraPullToRefreshBox
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.SheetActionItem
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
@@ -110,14 +111,10 @@ private fun BackTopBar(title: String, subtitle: String?, onBack: () -> Unit) {
         title = title,
         subtitle = subtitle,
         navigationIcon = {
-            HydraIconButton(
+            HydraTopBarButton(
                 icon = HydraIcons.ArrowBack,
                 contentDescription = stringResource(R.string.cloud_back),
                 onClick = onBack,
-                style = HydraIconButtonStyle.Plain,
-                size = 48.dp,
-                iconSize = 22.dp,
-                tint = HydraColors.Muted,
             )
         },
     )

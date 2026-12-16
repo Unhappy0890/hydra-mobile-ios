@@ -1,7 +1,6 @@
 package gg.hydralauncher.mobile.feature.onboarding
 
 import androidx.activity.compose.BackHandler
-import java.net.URI
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -29,7 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -68,13 +66,15 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarLogo
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarRow
 import gg.hydralauncher.mobile.core.designsystem.component.rememberAnimationsEnabled
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.ui.LegalLinks
+import java.net.URI
 import kotlin.math.min
 import kotlinx.coroutines.launch
 
@@ -351,28 +351,16 @@ private fun OnboardingHeader(
                 .height(statusBar + 96.dp)
                 .background(Brush.verticalGradient(listOf(HydraColors.Background.copy(alpha = 0.8f), HydraColors.Background.copy(alpha = 0f)))),
         )
-        Row(
-            Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        HydraTopBarRow {
             Box(Modifier.width(96.dp), contentAlignment = Alignment.CenterStart) {
                 if (page > 0) {
-                    HydraIconButton(
+                    HydraTopBarButton(
                         icon = HydraIcons.ArrowBack,
                         contentDescription = stringResource(R.string.onboarding_back),
                         onClick = onBack,
-                        style = HydraIconButtonStyle.Plain,
-                        size = 48.dp,
-                        iconSize = 24.dp,
-                        tint = HydraColors.Muted,
                     )
                 } else {
-                    Icon(
-                        HydraIcons.HydraLogo,
-                        contentDescription = stringResource(R.string.onboarding_hydra),
-                        tint = HydraColors.Muted,
-                        modifier = Modifier.padding(start = 10.dp).size(30.dp, 27.dp),
-                    )
+                    HydraTopBarLogo(stringResource(R.string.onboarding_hydra))
                 }
             }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center) {

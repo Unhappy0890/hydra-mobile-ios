@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarLogo
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.LeaderboardBundle
@@ -114,12 +115,7 @@ internal fun LeaderboardsScreen(
             onNotificationsClick = onNotificationsClick,
             sharesSearchHeader = true,
         ) {
-            Icon(
-                HydraIcons.HydraLogo,
-                contentDescription = null,
-                tint = HydraColors.Muted,
-                modifier = Modifier.padding(start = 12.dp).size(width = 34.dp, height = 30.dp),
-            )
+            HydraTopBarLogo(contentDescription = null)
         }
         RankingsHeader(
             period = filters.period,

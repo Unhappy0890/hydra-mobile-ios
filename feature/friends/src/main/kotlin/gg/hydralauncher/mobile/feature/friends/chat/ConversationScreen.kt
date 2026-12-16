@@ -51,7 +51,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
@@ -121,6 +120,9 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarRow
 import gg.hydralauncher.mobile.core.designsystem.component.rememberAnimationsEnabled
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -572,23 +574,12 @@ private fun ConversationTopBar(
     onGameClick: (String) -> Unit,
     onOptionsClick: () -> Unit,
 ) {
-    Column(Modifier.background(HydraColors.Background).statusBarsPadding()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .padding(start = 4.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            HydraIconButton(
+    Column(Modifier.background(HydraColors.Background)) {
+        HydraTopBarRow {
+            HydraTopBarButton(
                 icon = HydraIcons.ArrowBack,
                 contentDescription = stringResource(R.string.chat_back),
                 onClick = onBack,
-                style = HydraIconButtonStyle.Plain,
-                size = 48.dp,
-                iconSize = 24.dp,
-                tint = HydraColors.Muted,
             )
             Row(
                 modifier = Modifier
@@ -596,7 +587,7 @@ private fun ConversationTopBar(
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(onClickLabel = stringResource(R.string.chat_view_profile_of, friend.displayName), onClick = onProfileClick)
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = HydraTopBar.TitlePadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -635,14 +626,10 @@ private fun ConversationTopBar(
                 }
             }
             if (friendState != null) {
-                HydraIconButton(
+                HydraTopBarButton(
                     icon = HydraIcons.MoreVertical,
                     contentDescription = stringResource(R.string.chat_friend_options, friend.displayName),
                     onClick = onOptionsClick,
-                    style = HydraIconButtonStyle.Plain,
-                    size = 48.dp,
-                    iconSize = 22.dp,
-                    tint = HydraColors.Muted,
                 )
             }
         }

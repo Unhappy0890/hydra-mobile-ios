@@ -93,12 +93,14 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraFavoriteButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraProgressBar
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSegmented
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTag
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarRow
 import gg.hydralauncher.mobile.core.designsystem.component.MinCoverWidth
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.SectionHeader
@@ -162,8 +164,6 @@ private val HeroLogoTop = HeroHeight - 8.dp - HeroLogoHeight
 /** Where the title starts in the list: below the hero and [GameTitle]'s top padding. */
 private val TitleTop = HeroHeight + 12.dp
 
-/** Height of [GameTopBar] below the status bar. */
-internal val GameTopBarHeight = 64.dp
 private val TitleRise = 8.dp
 private val LibraryLineHeight = 48.dp
 private val ManualPillFill = Color(0xFF1F1F1F)
@@ -384,7 +384,7 @@ internal fun GameContent(
             }
 
             GameUiState.NotFound -> {
-                Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 64.dp)) {
+                Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = HydraTopBar.Height)) {
                     EmptyState(
                         icon = HydraIcons.Search,
                         title = stringResource(R.string.game_not_found),
@@ -398,7 +398,7 @@ internal fun GameContent(
             }
 
             GameUiState.Error -> {
-                Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 64.dp)) {
+                Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = HydraTopBar.Height)) {
                     EmptyState(
                         icon = HydraIcons.Info,
                         title = stringResource(R.string.game_error),
@@ -411,7 +411,7 @@ internal fun GameContent(
 
             is GameUiState.Success -> {
                 val listState = rememberLazyListState()
-                val bar = rememberHeroBarState(listState, GameTopBarHeight)
+                val bar = rememberHeroBarState(listState, HydraTopBar.Height)
                 var ratingOpen by rememberSaveable { mutableStateOf(false) }
                 val display = LocalDisplayPreferences.current
                 var matureRevealed by rememberSaveable(uiState.details.game.id) { mutableStateOf(false) }
@@ -461,18 +461,18 @@ internal fun GameContent(
                                 if (details.isFavorite) R.string.game_favorite_remove else R.string.game_favorite_add,
                             ),
                             onClick = if (details.inLibrary) onToggleFavorite else onAddAsFavorite,
+                            modifier = Modifier.padding(HydraTopBar.ButtonPadding),
                             enabled = signedIn,
+                            size = HydraTopBar.ButtonSize,
+                            iconSize = HydraTopBar.IconSize,
                             scrimAlpha = scrimAlpha,
                         )
                         if (details.inLibrary) {
-                            HydraIconButton(
+                            HydraTopBarButton(
                                 icon = HydraIcons.MoreVertical,
                                 contentDescription = stringResource(R.string.game_options),
                                 onClick = onOptionsClick,
                                 style = HydraIconButtonStyle.Scrim,
-                                size = 40.dp,
-                                iconSize = 22.dp,
-                                tint = HydraColors.Muted,
                                 scrimAlpha = scrimAlpha,
                             )
                         }
@@ -674,24 +674,12 @@ internal fun GameTopBar(
 ) {
     val buttonScrim = { 1f - fill() }
     Column(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .drawBehind { drawRect(HydraColors.Background, alpha = fill()) }
-                .statusBarsPadding()
-                .height(GameTopBarHeight)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            HydraIconButton(
+        HydraTopBarRow(Modifier.drawBehind { drawRect(HydraColors.Background, alpha = fill()) }) {
+            HydraTopBarButton(
                 icon = HydraIcons.ArrowBack,
                 contentDescription = stringResource(R.string.game_back),
                 onClick = onBack,
                 style = HydraIconButtonStyle.Scrim,
-                size = 40.dp,
-                iconSize = 22.dp,
-                tint = HydraColors.Muted,
                 scrimAlpha = buttonScrim,
             )
             Text(
@@ -701,6 +689,7 @@ internal fun GameTopBar(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
+                    .padding(horizontal = HydraTopBar.TitlePadding)
                     // Rises into place as the page's own title slides under the bar.
                     .graphicsLayer {
                         val shown = titleShown()
