@@ -1,5 +1,6 @@
 import SwiftUI
 import HydraData
+import HydraDesign
 import HydraUI
 
 /// Entry point the app target routes to. Keep this initializer's signature: `ios/App` calls it.
@@ -40,6 +41,7 @@ public struct AchievementsScreen: View {
     private func addToLibrary() {
         guard account.signedIn else { return promptSignIn("Sign in to add games to your library") }
         model.addToLibrary()
+        HydraHaptics.success()
         let model = model
         toast(Toast("Added to your library", style: .success, action: Toast.Action("Undo") { model.removeFromLibrary() }))
     }

@@ -47,6 +47,9 @@ private struct HydraButtonModifier: ViewModifier {
         case let .primary(accent):
             if isEnabled {
                 base.buttonStyle(.glassProminent)
+                    // Main actions tap back; outlined and destructive ones stay quiet. The button
+                    // keeps its own action: this only listens for the same tap.
+                    .simultaneousGesture(TapGesture().onEnded { HydraHaptics.tap() })
                     .tint(accent ?? HydraColors.muted)
                     .foregroundStyle(accent.map(ColorMath.content(on:)) ?? HydraColors.background)
             } else {

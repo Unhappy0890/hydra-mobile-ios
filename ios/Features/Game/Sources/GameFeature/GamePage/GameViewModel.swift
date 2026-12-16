@@ -31,7 +31,6 @@ final class GameViewModel {
     let gameId: String
     let fromSurprise: Bool
 
-    private(set) var cloudActive = false
     private(set) var unmetered: Bool
     private(set) var screenshots: GameScreenshotPreview?
     private(set) var hasReviewed: Bool?
@@ -53,7 +52,6 @@ final class GameViewModel {
     @ObservationIgnored private let library: any LibraryRepository
     @ObservationIgnored private let networkMonitor: any NetworkMonitor
     @ObservationIgnored private let screenshotsRepository: any ScreenshotsRepository
-    @ObservationIgnored private let cloud: any CloudRepository
     @ObservationIgnored private let displayPreferences: any DisplayPreferencesRepository
     @ObservationIgnored let tasks = ViewModelTasks()
     @ObservationIgnored private var started = false
@@ -74,7 +72,6 @@ final class GameViewModel {
         library: any LibraryRepository,
         networkMonitor: any NetworkMonitor,
         screenshots: any ScreenshotsRepository,
-        cloud: any CloudRepository,
         displayPreferences: any DisplayPreferencesRepository
     ) {
         self.gameId = gameId
@@ -83,7 +80,6 @@ final class GameViewModel {
         self.library = library
         self.networkMonitor = networkMonitor
         screenshotsRepository = screenshots
-        self.cloud = cloud
         self.displayPreferences = displayPreferences
         unmetered = networkMonitor.isUnmetered()
     }
@@ -96,7 +92,6 @@ final class GameViewModel {
             library: dependencies.library,
             networkMonitor: dependencies.networkMonitor,
             screenshots: dependencies.screenshots,
-            cloud: dependencies.cloud,
             displayPreferences: dependencies.displayPreferences
         )
     }
@@ -113,7 +108,6 @@ final class GameViewModel {
                 self.prefetchedSuggestion = next
             })
         }
-        observe(cloud.cloudActive) { $0.cloudActive = $1 }
         observe(networkMonitor.unmetered) { $0.unmetered = $1 }
         observeDeletedReviews()
         observe(screenshotsRepository.features) { model, features in

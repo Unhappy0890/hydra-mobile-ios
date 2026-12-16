@@ -26,8 +26,13 @@ public struct HydraChip: View {
     }
 
     public var body: some View {
-        Button(action: action) { label }
-            .buttonStyle(.hydraChip(isSelected: isSelected))
+        Button {
+            HydraHaptics.toggle(on: !isSelected)
+            action()
+        } label: {
+            label
+        }
+        .buttonStyle(.hydraChip(isSelected: isSelected))
             .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

@@ -166,12 +166,17 @@ public struct SheetChip: View {
         .background(selected ? HydraColors.muted : .clear, in: shape)
         .overlay(shape.strokeBorder(selected ? HydraColors.muted : HydraColors.borderStrong, lineWidth: 1))
         .padding(.vertical, 4)
-        .combinedClickable(shape: shape, highlightInsets: EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0), onClick: onClick, onLongClick: onLongClick, onLongClickLabel: onLongClickLabel)
+        .combinedClickable(shape: shape, highlightInsets: EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0), onClick: { click() }, onLongClick: onLongClick, onLongClickLabel: onLongClickLabel)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenLabel ?? label)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .accessibilityAddTraits(role == .checkbox ? [.isToggle] : [])
         .hydraAnimation(HydraMotion.quick, value: selected)
+    }
+
+    private func click() {
+        HydraHaptics.toggle(on: !selected)
+        onClick()
     }
 }
 

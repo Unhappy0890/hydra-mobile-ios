@@ -141,6 +141,7 @@ public struct ScreenshotStats: View {
     private let screenshot: Screenshot
     private let showComments: Bool
     private let onLike: (@MainActor () -> Void)?
+    @Environment(\.account) private var account
 
     public init(screenshot: Screenshot, showComments: Bool, onLike: (@MainActor () -> Void)?) {
         self.screenshot = screenshot
@@ -157,13 +158,17 @@ public struct ScreenshotStats: View {
                 highlighted: screenshot.likedByMe
             )
             if let onLike, screenshot.isApproved {
-                Button(action: onLike) { chip.expandedHitArea() }
+                Button {
+                    HydraHaptics.vote(wasOn: screenshot.likedByMe, signedIn: account.signedIn)
+                    onLike()
+                } label: {
+                    chip.expandedHitArea()
+                }
                     .buttonStyle(PressHighlightStyle(shape: ScreenshotStyle.chipShape, insets: EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10)))
                     .padding(-10)
                     .accessibilityLabel("\(screenshot.likedByMe ? "Unlike" : "Like"), \(likes)")
                     .accessibilityAddTraits(.isToggle)
                     .accessibilityAddTraits(screenshot.likedByMe ? .isSelected : [])
-                    .sensoryFeedback(.selection, trigger: screenshot.likedByMe)
             } else {
                 chip.accessibilityElement(children: .ignore).accessibilityLabel(likes)
             }

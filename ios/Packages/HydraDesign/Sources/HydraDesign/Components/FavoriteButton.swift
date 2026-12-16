@@ -16,8 +16,6 @@ public struct HydraFavoriteButton: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var burst: LikeBurst?
     @State private var pops = 0
-    @State private var likes = 0
-    @State private var unlikes = 0
 
     public init(
         favorite: Bool,
@@ -64,8 +62,6 @@ public struct HydraFavoriteButton: View {
                     }
             }
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: likes)
-        .sensoryFeedback(.impact(weight: .light), trigger: unlikes)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(favorite ? [.isButton, .isToggle, .isSelected] : [.isButton, .isToggle])
@@ -74,11 +70,10 @@ public struct HydraFavoriteButton: View {
 
     private func tap() {
         if isEnabled {
+            HydraHaptics.toggle(on: !favorite)
             if favorite {
-                unlikes += 1
                 burst = nil
             } else {
-                likes += 1
                 if !reduceMotion {
                     var generator = SystemRandomNumberGenerator()
                     burst = LikeBurst(id: (burst?.id ?? 0) + 1, start: .now, particles: LikeBurst.roll(using: &generator))

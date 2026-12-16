@@ -246,7 +246,8 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [x] Hero scroll fade: hero stays pinned, fades into background over fade distance with parallax; top-bar fill over 48 dp and title fade over 24 dp — `HeroScroll.kt:22`, `HeroScroll.kt:44`
 - [ ] Pull-to-refresh box styled `SurfaceHighest` container, `Muted` indicator — `PullToRefresh.kt:29`
   ↳ iOS: native `.refreshable` refresh control; no Material container to style (tint would have to come from the app)
-- [x] No haptic feedback anywhere in Android (`HapticFeedback` not used); any iOS haptics are additive
+- [x] ⚠︎ `HydraHaptics`: haptics named by outcome (tap, tick, toggle on/off, threshold, success, error, celebrate), one shared 60 ms throttle that outcomes override and hold for 180 ms (celebrate 450 ms); main buttons, tabs, segments, chips, sheet chips, favorites, votes and likes (signed in, switching on only), reactions, review stars (tap and slide), swipe-to-reply, media thumbnails, onboarding dots, timeline notches; success/error on library adds, review posts, friend and profile results, friend code copies; celebrate on a new friend and on finishing onboarding — `Haptics.kt`, `VoteHaptics.kt`
+  ↳ iOS: `HydraHaptics` (HydraDesign) queues cues that `hydraHapticsHost()` on the root view plays with `sensoryFeedback`, so the System Haptics setting governs them as Android's touch feedback setting does. Android's composed patterns map to the system impacts, `.selection`, `.success` and `.error`; celebrate plays three rising impacts. Pull-to-refresh keeps the system refresh control's own haptic instead of Android's threshold tick. Radio rows, the composer shake, long presses and the gallery's like keep their local `sensoryFeedback`.
 - [ ] `HydraTabRow` labels (`titleSmall`, in sp) grow with the font scale, on one line — `Tabs.kt:136`, `Tabs.kt:170`
   ↳ iOS: the system segmented control's titles keep one size, so up to the largest standard size (`HydraTabRowLayout.segmentedLargestSize`, xxxLarge) the native control stays, and at the accessibility sizes the row draws as capsule tabs, whose labels grow and scroll sideways rather than truncate
 - [x] `FlowRow` measures each child with the row's width, so a long label wraps and its row grows (sort & filter chips, game tags) — `SortFilter.kt:108`
@@ -318,12 +319,16 @@ Hero & header
   ↳ iOS: `ArtworkPalette` ports `ColorCutQuantizer` and the vibrant targets in Android's order (golden values from a Java port in the tests), sampling as Coil's 256 decode plus `scaleBitmapDown` do. The label takes the accent's WCAG ink, not the button's luminance rule.
 Classics (shop == classics shop)
 - [x] ⚠︎ Classics hero layout (unless display pref `classicsUseHeroLayout`): blurred cover (24dp blur, 1.1x scale, dark overlay .48, .72 w/o blur support), 110x132 cover with border, 2-line title, platform badge (`classicsBadgeLabel(platform) ?: platform`) — `GameScreen.kt:786`, `GameScreen.kt:537`
-- [x] ⚠︎ Classics bookmark: 5 diagonal colour bands (F8C802, FC5812, FB0026, C80078, 7300A4), staggered 120ms, 320ms each, easing (0.33,1,0.68,1); alternate band direction; plays once per game (`bookmarkPlayed` saved); hidden by pref `hideClassicsBookmark` — `GameScreen.kt:866`
+- [x] ⚠︎ Classics bookmark: 5 diagonal colour bands (F8C802, FC5812, FB0026, C80078, 7300A4) from the screen's own corner, under the status bar, staggered 120ms, 320ms each, easing (0.33,1,0.68,1); alternate band direction; plays once per game (`bookmarkPlayed` saved); hidden by pref `hideClassicsBookmark`. Each band plays the desktop's tv-effect clip (`classics_tv_effect.webp`, 160dp of it centred on the band) blended `overlay` at 0.3, has a 1.5dp white 25% highlight on its inner edge, and a black 42% shade fades from the top of the screen to 16dp below the status bar over the bands — `ClassicsBookmark.kt`
+  ↳ iOS: Canvas in a TimelineView; the clip's frames are decoded once with ImageIO and keep their own delays. The clip pauses once the hero has faded out, and holds one frame with Reduce Motion.
+- [x] ⚠︎ Classics strip: the same 5 bands, 1dp each, along the bottom of the top bar once it is solid (`fill` reaches 1): they draw in from alternating ends with the bookmark's timing and play the same clip, tiled every 160dp; they fade with `fill`, a band cut short carries on from where it was without its delay, and at `fill` 0 they reset. Shown when the bookmark would be — `ClassicsBookmark.kt`, `GameScreen.kt` (`GameTopBar(classic)`)
+  ↳ iOS: under the glass bar, at the top of the safe area, driven by `HeroBarState.fill`.
 Mature content
 - [x] ⚠︎ `isAdultOnly` && !pref `disableMatureContentAlert` && not yet revealed: content covered (blur/dim .3, radius 20) + `MatureGameDialog(title, Continue, Go back->onBack)`; autoplayTrailers forced Off while blocked; reveal saved per game id — `GameScreen.kt:415`, `GameScreen.kt:445`
 Sections (order, each conditional)
 - [x] 1 media carousel if `media` non-empty — `GameScreen.kt:571`
-- [x] 2 review prompt card if `reviewGate.showPrompt` and no own review — `GameScreen.kt:574`
+- [x] ⚠︎ Review prompt balloon if `reviewGate.showPrompt` and no own review: floats over the bottom of the page (12dp sides, 16dp above the navigation bar, max 560dp wide, fades in and out), "Maybe later" borderless and "Yes" (min 72dp) at the end; the list's end scrolls clear of it; "Next suggestion" hides while it shows — `GameReviews.kt` (`ReviewPromptBalloon`), `GameScreen.kt`
+  ↳ iOS: a glass balloon in the scroll view's bottom `safeAreaInset`.
 - [x] 3 achievements preview if `achievementsTotal > 0` — `GameScreen.kt:583`
 - [x] 4 About if description non-blank or genres non-empty — `GameScreen.kt:593`
 - [x] 5 PC versions (recompilations) if any — `GameScreen.kt:597`
@@ -355,7 +360,7 @@ Ranking section ("Ranking", `game_ranking_title`)
 - [x] After rows: Friends scope and nobody else -> empty_friends; else nobody else -> "Only you so far." (`game_ranking_solo`) — `GameRanking.kt:160`
 - [x] "View full ranking" (`game_ranking_view_full`) -> `AppRoute.leaderboard(period:scope:metricId:gameId:title:coverURL:)` with current period/scope/metric, game title+cover — `GameRanking.kt:114`, `GameScreen.kt:275`
 Cloud entry
-- [x] Shown only if `cloudRepository.cloudActive`; card "Cloud saves" (`game_cloud_title`) / "This game's saves and backups in Hydra Cloud" (`game_cloud_subtitle`), cloud logo tile (subscribed), chevron; tap -> `AppRoute.gameCloud(gameId:title:recompilationSlug:nil)` — `GameCloudEntry.kt:25`, `GameScreen.kt:262`
+- [x] Removed: the game page no longer links to its cloud saves — `GameScreen.kt`
 Screenshots preview
 - [x] ⚠︎ Preview loads only if screenshots `features.enabled` (re-collected on feature change/reload): first `myGameScreenshots(gameId)`; if mine non-empty show up to 4 as "My Screenshots" (`game_screenshots_mine`); else community `gameScreenshots(gameId, Top)` up to 4 as "Community Screenshots" (`game_screenshots_community`); on community failure section hidden; errors swallowed — `GameViewModel.kt:141`, `GameViewModel.kt:153`
 - [x] ⚠︎ Live changes (`screenshotsRepository.changes`) applied to preview; if "mine" preview becomes empty, reload preview (falls to community) — `GameViewModel.kt:145`
@@ -1563,7 +1568,7 @@ Analytics: none fired. Header strings: `home_title` "Hydra".
   ↳ iOS: same text, 3 lines, 18 pt above, but `HydraFont.bodyLarge` (Dynamic Type) and `HydraColors.body` (D0D1D7, the design canvas's caption colour; there's no E2E3E9 token)
 - [x] Padding 20 start/end, 16 bottom — `FeaturedHero.kt:146`
 - [x] Scroll: artwork parallax at 0.45x scroll and fades out so it is gone when bar turns solid; caption fades from 160dp over 260dp of scroll — `FeaturedHero.kt:73`, `FeaturedHero.kt:147`
-- [ ] ⚠︎ Camera move: 120,000 ms per leg, cubic-bezier(0.42,0,0.58,1), there-and-back loop; focus 0.68 -> 0.42, scale 1.08 -> 1.16, Y-rotation -2.5 -> +2.5 deg, rise 12dp; scale also forced up so art always covers width + tilt margin — `FeaturedHero.kt:62`, `FeaturedHero.kt:219`
+- [ ] ⚠︎ Camera move: 120,000 ms per leg, cubic-bezier(0.42,0,0.58,1), there-and-back loop; focus held at the artwork's middle (0.5), scale 1.08 -> 1.16, Y-rotation -2.5 -> +2.5 deg, rise 12dp; scale also forced up so art always covers width + tilt margin — `FeaturedHero.kt:62`, `FeaturedHero.kt:219`
   ↳ unverified: the swing direction wasn't compared on screen; constants match the Kotlin.
   ↳ iOS: the swing's direction (-2.5 -> +2.5 deg) wasn't compared on screen
 - [ ] ⚠︎ Motion pauses when "remove animations" is on or app not RESUMED (iOS: respect `accessibilityReduceMotion`, pause in background) — `FeaturedHero.kt:106`
@@ -1634,6 +1639,7 @@ No analytics events are fired anywhere in this module (grep for analytics/postho
 - [x] ⚠︎ setScope is ignored when signed out — `LeaderboardsViewModel.kt:110`
 - [x] ⚠︎ Session change (sign in/out) resets scope to saved scope (signed in) or Global, clears `me`, and fetches viewer (`repository.viewer()`) when signed in — `LeaderboardsViewModel.kt:69-76`
 - [x] ⚠︎ Reload key = (features.enabled, signedIn, filters) distinct + manual retry counter; collectLatest cancels in-flight loads; each reload sets boards+games to Loading — `LeaderboardsViewModel.kt:77-101`
+- [x] ⚠︎ Snapshots: the last good load (boards ready, and games ready when signed in) of each (signedIn, filters) pair shows again at once when switching back; under 5 minutes old it isn't reloaded, older it refreshes behind it and stays if the refresh fails; a retry skips snapshots — `LeaderboardsViewModel.kt`
 - [x] Feature disabled (`features.enabled == false`) -> boards and games = Unavailable — `LeaderboardsViewModel.kt:83-86`
 - [x] Load result mapping: success Ready, `LeaderboardUnavailableException` -> Unavailable, any other exception -> Failed, cancellation rethrown — `LeaderboardsViewModel.kt:130-138`
 - [x] Loading: section title `leaderboards_overall` "Overall" + 4 skeleton rows (92dp, RowSurface) — `LeaderboardsScreen.kt:149-152`

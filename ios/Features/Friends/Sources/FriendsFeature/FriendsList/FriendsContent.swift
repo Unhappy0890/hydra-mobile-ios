@@ -112,7 +112,10 @@ struct FriendsContent: View {
             if !signedIn { sheet = nil }
         }
         .task {
-            for await event in model.events.stream() { toast(event.toast) }
+            for await event in model.events.stream() {
+                event.playHaptic()
+                toast(event.toast)
+            }
         }
         #if DEBUG
         .task { await openDebugState() }
@@ -261,6 +264,15 @@ extension FriendsEvent {
         case .blocked: Toast("User blocked successfully", style: .success)
         case .failed: Toast("That didn't go through. Try again.", style: .failure)
         case .offline: Toast("You're offline. Try again once you're connected.", style: .failure)
+        }
+    }
+
+    /// A new friend celebrates; a request the server turned down knocks.
+    @MainActor func playHaptic() {
+        switch self {
+        case .accepted: HydraHaptics.celebrate()
+        case .failed, .offline: HydraHaptics.error()
+        case .refused, .cancelled, .removed, .blocked: break
         }
     }
 }

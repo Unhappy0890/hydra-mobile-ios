@@ -1,3 +1,4 @@
+import HydraDesign
 import HydraUI
 
 /// The page's library and favourite taps, Android's lambdas in `GameScreen`: a guest is asked to
@@ -17,6 +18,7 @@ struct GameLibraryActions {
         } else if model.isOffline {
             showOffline()
         } else if model.addToLibrary() {
+            HydraHaptics.success()
             showAdded()
         }
     }

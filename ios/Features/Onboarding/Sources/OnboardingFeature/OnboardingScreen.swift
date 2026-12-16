@@ -510,7 +510,10 @@ private struct StepDot: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            if !selected { HydraHaptics.tap() }
+            action()
+        } label: {
             Capsule()
                 .fill(selected ? HydraColors.muted : HydraColors.muted.opacity(0.3))
                 .frame(width: selected ? 22 : 8, height: 6)

@@ -41,7 +41,6 @@ public struct GameScreen: View {
             library: dependencies.library,
             networkMonitor: dependencies.networkMonitor,
             screenshots: dependencies.screenshots,
-            cloud: dependencies.cloud,
             displayPreferences: dependencies.displayPreferences
         )
         _model = State(initialValue: model)

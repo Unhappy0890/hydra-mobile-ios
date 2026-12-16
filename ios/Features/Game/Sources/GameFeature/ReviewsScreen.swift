@@ -1,5 +1,6 @@
 import SwiftUI
 import HydraData
+import HydraDesign
 import HydraModel
 import HydraUI
 
@@ -69,6 +70,7 @@ public struct ReviewsScreen: View {
         let toast = toast
         Task {
             guard let posted = await model.submitReview() else { return }
+            if posted { HydraHaptics.success() } else { HydraHaptics.error() }
             toast(posted ? Toast("Review submitted", style: .success) : Toast("Couldn't post your review. Try again.", style: .failure))
         }
     }

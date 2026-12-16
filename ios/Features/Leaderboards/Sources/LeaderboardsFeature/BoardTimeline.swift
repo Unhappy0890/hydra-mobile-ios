@@ -30,6 +30,8 @@ struct BoardTimeline: View {
 
     @ScaledMetric(relativeTo: .subheadline) private var stretch: CGFloat = 1
     @State private var width: CGFloat = 0
+    /// The finger is moving the row, or it's coasting after one: centring on the viewer stays quiet.
+    @State private var scrolling = false
 
     var body: some View {
         let playerWidth = 96 * stretch
@@ -40,6 +42,12 @@ struct BoardTimeline: View {
         let before = step * CGFloat(timeline.ahead.count) + (timeline.aheadCount > 0 ? edgeSpan : 0)
         let after = step * CGFloat(timeline.behind.count) + (timeline.behindCount > 0 ? edgeSpan : 0)
         let centered = (width - playerWidth) / 2
+        let startPadding = max(centered - before, sidePadding)
+        let notches = Self.notches(
+            timeline: timeline, startPadding: startPadding, playerWidth: playerWidth,
+            linkWidth: linkWidth, edgeWidth: edgeWidth
+        )
+        let viewerNotch = timeline.ahead.count + (timeline.aheadCount > 0 ? 1 : 0)
         // A horizontal scroll view takes its content's height, so names, values and ranks keep
         // their lines at every text size; only the width is read from the container.
         ScrollViewReader { reader in
@@ -47,11 +55,22 @@ struct BoardTimeline: View {
                 HStack(alignment: .top, spacing: 0) {
                     nodes(playerWidth: playerWidth, linkWidth: linkWidth, edgeWidth: edgeWidth)
                 }
-                .padding(.leading, max(centered - before, sidePadding))
+                .padding(.leading, startPadding)
                 .padding(.trailing, max(centered - after, sidePadding))
                 .padding(.vertical, 8)
             }
             .scrollIndicators(.hidden)
+            // Scrolling steps through the nodes like notches: a tick as each one reaches the
+            // middle, a tap for yours.
+            .onScrollGeometryChange(for: Int.self) { geometry in
+                Self.notch(at: geometry.contentOffset.x + geometry.containerSize.width / 2, in: notches)
+            } action: { _, notch in
+                guard scrolling else { return }
+                if notch == viewerNotch { HydraHaptics.tap() } else { HydraHaptics.tick() }
+            }
+            .onScrollPhaseChange { _, phase in
+                scrolling = phase == .tracking || phase == .interacting || phase == .decelerating
+            }
             .onChange(of: width) { reader.scrollTo("viewer", anchor: .center) }
         }
         .mask {
@@ -95,6 +114,25 @@ struct BoardTimeline: View {
             Color.clear.frame(width: linkWidth, height: avatarArea).nodeLines(left: .dashed, right: .dashed)
             EdgeNode(count: timeline.behindCount, label: "people behind", faces: timeline.behindFaces, width: edgeWidth, left: .dashed, right: nil)
         }
+    }
+
+    /// Where each node's middle sits in the scrolled row, the edges included.
+    nonisolated static func notches(timeline: Timeline, startPadding: CGFloat, playerWidth: CGFloat, linkWidth: CGFloat, edgeWidth: CGFloat) -> [CGFloat] {
+        let step = playerWidth + linkWidth
+        let players = timeline.ahead.count + 1 + timeline.behind.count
+        let first = startPadding + (timeline.aheadCount > 0 ? edgeWidth + linkWidth : 0)
+        var notches: [CGFloat] = []
+        if timeline.aheadCount > 0 { notches.append(startPadding + edgeWidth / 2) }
+        for index in 0..<players { notches.append(first + step * CGFloat(index) + playerWidth / 2) }
+        if timeline.behindCount > 0 {
+            notches.append(first + step * CGFloat(players - 1) + playerWidth + linkWidth + edgeWidth / 2)
+        }
+        return notches
+    }
+
+    /// The notch nearest `x`.
+    nonisolated static func notch(at x: CGFloat, in notches: [CGFloat]) -> Int {
+        notches.indices.min { abs(notches[$0] - x) < abs(notches[$1] - x) } ?? 0
     }
 
     private func gap(_ player: LeaderboardEntry) -> Int64 {

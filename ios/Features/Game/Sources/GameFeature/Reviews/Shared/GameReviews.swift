@@ -90,12 +90,15 @@ struct ReviewLockedNotice: View {
     }
 }
 
-struct ReviewPromptCard: View {
+/// Floats over the bottom of the game page until the player answers it.
+struct ReviewPromptBalloon: View {
+    static let maxWidth: CGFloat = 560
+
     let onLater: @MainActor () -> Void
     let onYes: @MainActor () -> Void
 
     var body: some View {
-        HydraCard(padding: 16) {
+        VStack(alignment: .leading, spacing: 0) {
             Text("You seem to have enjoyed this game")
                 .font(HydraFont.titleSmall)
                 .foregroundStyle(HydraColors.muted)
@@ -104,14 +107,18 @@ struct ReviewPromptCard: View {
                 .foregroundStyle(HydraColors.secondary)
                 .padding(.top, 2)
             HStack(spacing: 8) {
-                Button(action: onLater) { Text("Maybe later").frame(maxWidth: .infinity) }
-                    .hydraButton(.outline, size: .regular)
-                Button(action: onYes) { Text("Yes").frame(maxWidth: .infinity) }
+                Button("Maybe later", action: onLater)
+                    .hydraButton(.text, size: .regular)
+                Button(action: onYes) { Text("Yes").frame(minWidth: 72) }
                     .hydraButton(.primary, size: .regular)
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.top, 12)
         }
-        .frame(maxWidth: .infinity)
+        .padding(.leading, 16)
+        .padding([.top, .trailing, .bottom], 14)
+        .frame(maxWidth: Self.maxWidth, alignment: .leading)
+        .hydraGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: false)
     }
 }
 
@@ -260,7 +267,10 @@ struct RatePrompt: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(1...5, id: \.self) { score in
-                Button { onRate(score) } label: {
+                Button {
+                    HydraHaptics.tick()
+                    onRate(score)
+                } label: {
                     Image(systemName: "star")
                         .resizable()
                         .scaledToFit()
@@ -320,21 +330,30 @@ struct ReviewSheet: View {
 
     private var stars: some View {
         HStack(spacing: 0) {
-            ForEach(1...5, id: \.self) { score in
-                let selected = score <= draft.score
-                Button { onScoreChange(score) } label: {
-                    Image(systemName: selected ? "star.fill" : "star")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 28, height: 28)
-                        .foregroundStyle(selected ? HydraColors.muted : HydraColors.disabled)
-                        .frame(width: 48, height: 48)
-                        .contentShape(.rect)
+            HStack(spacing: 0) {
+                ForEach(1...5, id: \.self) { score in
+                    let selected = score <= draft.score
+                    Button { pick(score) } label: {
+                        Image(systemName: selected ? "star.fill" : "star")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 28, height: 28)
+                            .foregroundStyle(selected ? HydraColors.muted : HydraColors.disabled)
+                            .frame(width: Self.starTarget, height: 48)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(rateStars(score)), \(scoreLabel(score))")
+                    .accessibilityAddTraits(score == draft.score ? .isSelected : [])
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(rateStars(score)), \(scoreLabel(score))")
-                .accessibilityAddTraits(score == draft.score ? .isSelected : [])
             }
+            // Sliding a finger along the stars picks whichever one it's over.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 10).onChanged { drag in
+                    let score = Self.score(at: drag.location.x)
+                    if score != draft.score { pick(score) }
+                }
+            )
             if (1...5).contains(draft.score) {
                 Text(scoreLabel(draft.score))
                     .font(HydraFont.labelLarge)
@@ -343,7 +362,19 @@ struct ReviewSheet: View {
             }
         }
         .padding(.horizontal, -12)
-        .sensoryFeedback(.selection, trigger: draft.score)
+    }
+
+    private static let starTarget: CGFloat = 48
+
+    /// The star under `x`, along the row of star targets.
+    static func score(at x: CGFloat) -> Int {
+        min(max(Int((x / starTarget).rounded(.down)), 0), 4) + 1
+    }
+
+    private func pick(_ score: Int) {
+        // Each star the score lands on ticks, so sliding across them clicks like a dial.
+        if score != draft.score { HydraHaptics.tick() }
+        onScoreChange(score)
     }
 
     private var field: some View {
@@ -440,7 +471,7 @@ func rateStars(_ score: Int) -> String { score == 1 ? "Rate 1 star" : "Rate \(sc
             ReviewsHeader(summary: ReviewSummary(average: 4.3, count: 1_284, distribution: [5: 800, 4: 300, 3: 120, 2: 40, 1: 24]), onRate: { _ in })
             ReviewsHeader(summary: ReviewSummary(average: 3.5, count: 2), onRate: nil, locked: true)
             ReviewsHeader(summary: ReviewSummary(average: nil, count: 0), onRate: { _ in })
-            ReviewPromptCard(onLater: {}, onYes: {}).padding(.horizontal, 16)
+            ReviewPromptBalloon(onLater: {}, onYes: {}).padding(.horizontal, 12)
             SummaryCard(summary: ReviewSummary(average: 4.5, count: 2, distribution: [5: 1, 4: 1]), framed: false)
                 .padding(.horizontal, 16)
         }

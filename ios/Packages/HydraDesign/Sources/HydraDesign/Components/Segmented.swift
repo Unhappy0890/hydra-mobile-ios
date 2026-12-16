@@ -33,7 +33,11 @@ public struct HydraSegmented<Option: Hashable>: View {
                     .foregroundStyle(HydraColors.body)
                     .accessibilityHidden(true)
             }
-            Picker(title ?? "", selection: $selection) {
+            // A segment that changes the selection taps back.
+            Picker(title ?? "", selection: Binding(get: { selection }, set: { next in
+                if next != selection { HydraHaptics.tap() }
+                selection = next
+            })) {
                 ForEach(options, id: \.self) { option in
                     if let image = systemImage(option) {
                         Label(label(option), systemImage: image).tag(option)

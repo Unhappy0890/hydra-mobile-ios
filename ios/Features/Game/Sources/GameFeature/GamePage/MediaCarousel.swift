@@ -100,6 +100,7 @@ struct MediaCarousel: View {
         let active = currentPage == index
         let shape = RoundedRectangle(cornerRadius: HydraRadius.extraSmall, style: .continuous)
         return Button {
+            if !active { HydraHaptics.tap() }
             show(index)
         } label: {
             RemoteImage(item.thumbnailUrl, placeholderColor: HydraColors.surfaceLowest)

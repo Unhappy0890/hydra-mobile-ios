@@ -279,6 +279,7 @@ struct SearchContent: View {
         guard account.signedIn else { return promptSignIn("Sign in to add games to your library") }
         Task {
             let added = await model.addToLibrary(entry.game)
+            if added { HydraHaptics.success() } else { HydraHaptics.error() }
             toast(Toast(added ? "Added \(entry.game.title) to your library" : "Couldn't add \(entry.game.title) to your library. Try again."))
         }
     }

@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import Synchronization
 import HydraData
+import HydraDesign
 import HydraModel
 
 /// Android's `ProfileUiState`.
@@ -104,6 +105,16 @@ enum ProfileEvent: CaseIterable, Sendable {
         case .imageTooLarge: "That image is too large"
         case .imageUnsupported: "Use a PNG, JPEG, WebP or GIF image"
         case .imageUnreadable: "Couldn't read that image. Try another one."
+        }
+    }
+
+    /// Android's haptics for each: a new friend celebrates, what the user sent answers yes or no.
+    @MainActor func playHaptic() {
+        switch self {
+        case .requestAccepted: HydraHaptics.celebrate()
+        case .requestSent, .profileSaved: HydraHaptics.success()
+        case .offline, .friendActionFailed, .profileSaveFailed, .reportFailed: HydraHaptics.error()
+        default: break
         }
     }
 

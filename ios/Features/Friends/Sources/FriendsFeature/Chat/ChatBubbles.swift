@@ -415,14 +415,15 @@ private struct SwipeToReply: ViewModifier {
                 HorizontalSwipe(enabled: enabled, towardsStart: towardsStart) { translation in
                     let clamped = min(max(translation * direction, 0), Self.limit) * direction
                     offset = clamped
+                    let wasArmed = armed
                     armed = abs(clamped) >= Self.threshold
+                    if armed && !wasArmed { HydraHaptics.threshold() }
                 } onEnd: { cancelled in
                     if armed && !cancelled { onReply() }
                     armed = false
                     withAnimation(HydraMotion.animation(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion)) { offset = 0 }
                 }
             )
-            .sensoryFeedback(.impact(weight: .medium), trigger: armed) { _, now in now }
     }
 }
 

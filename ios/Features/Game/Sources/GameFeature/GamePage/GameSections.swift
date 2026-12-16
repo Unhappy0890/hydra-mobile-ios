@@ -318,7 +318,9 @@ struct RequirementsSection: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
+                // Clear of the header's press highlight.
                 .padding(.horizontal, 16)
+                .padding(.top, 8)
             }
         }
         .padding(.top, GameLayout.sectionGap)

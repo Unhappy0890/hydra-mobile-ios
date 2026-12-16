@@ -57,7 +57,13 @@ struct GamePage: View {
             case let .success(details, _):
                 content(details)
             }
-            if model.fromSurprise {
+            if let details, details.game.shop == LibraryGame.classicsShop, !display.hideClassicsBookmark {
+                // Along the bar's bottom edge, the top of the safe area.
+                ClassicsStrip(fill: bar.fill(heroHeight: GameLayout.heroHeight))
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
+            // The review balloon takes the bottom while it shows.
+            if model.fromSurprise && !(details.map { showsReviewPrompt($0) } ?? false) {
                 Button {
                     model.rollSuggestion(on: stack)
                 } label: {
@@ -109,8 +115,9 @@ struct GamePage: View {
         let blocked = isMatureContentBlocked(adultOnly: details.game.isAdultOnly, preferences: display, revealed: matureRevealed)
         let classic = details.game.shop == LibraryGame.classicsShop
         let classicsLayout = classic && !display.classicsUseHeroLayout
-        let gate = reviewGateOf(details: details, signedIn: account.signedIn, hasReviewed: model.hasReviewed, promptDismissedAt: display.reviewPromptDismissedAt)
+        let gate = reviewGate(details)
         let ownReview = details.reviews.contains { $0.isOwn }
+        let showPrompt = showsReviewPrompt(details)
         let description = details.game.description.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -135,11 +142,6 @@ struct GamePage: View {
                     )
                     .padding(.top, GameLayout.sectionGap)
                 }
-                if gate.showPrompt && !ownReview {
-                    ReviewPromptCard(onLater: model.dismissReviewPrompt, onYes: { rate(0) })
-                        .padding(.horizontal, 16)
-                        .padding(.top, GameLayout.sectionGap)
-                }
                 if details.achievementsTotal > 0 {
                     AchievementsSection(
                         achievements: details.achievements,
@@ -158,9 +160,6 @@ struct GamePage: View {
                 }
                 if ranking.uiState.visible {
                     rankingSection(details.game)
-                }
-                if model.cloudActive {
-                    GameCloudEntry { navigate(.gameCloud(gameId: model.gameId, title: details.game.title)) }
                 }
                 if let preview = model.screenshots {
                     GameScreenshotsSection(
@@ -183,6 +182,19 @@ struct GamePage: View {
             }
             .padding(.bottom, 24)
         }
+        // Floats over the page's bottom until answered; the page scrolls its end clear of it.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                if showPrompt {
+                    ReviewPromptBalloon(onLater: model.dismissReviewPrompt, onYes: { rate(0) })
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 16)
+                        .transition(.opacity)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .animation(.default, value: showPrompt)
+        }
         .scrollPosition($scroll)
         .trackHeroBar($bar, barBottom: topInset)
         .ignoresSafeArea(edges: .top)
@@ -198,8 +210,12 @@ struct GamePage: View {
     private func hero(_ game: Game, classic: Bool, classicsLayout: Bool) -> some View {
         let bookmark = Group {
             if classic && !display.hideClassicsBookmark {
-                ClassicsBookmark(played: bookmarkPlayed) { bookmarkPlayed = true }
-                    .padding(.top, statusBarHeight)
+                // From the screen's own corner: the bands run under the status bar.
+                ClassicsBookmark(
+                    played: bookmarkPlayed,
+                    statusBar: statusBarHeight,
+                    visible: bar.scrolled < GameLayout.heroCollapse
+                ) { bookmarkPlayed = true }
             }
         }
         if classicsLayout {
@@ -313,6 +329,15 @@ struct GamePage: View {
         GameLibraryActions(model: model, signedIn: account.signedIn, toast: toast, promptSignIn: promptSignIn)
     }
 
+    private func reviewGate(_ details: GameDetails) -> ReviewGate {
+        reviewGateOf(details: details, signedIn: account.signedIn, hasReviewed: model.hasReviewed, promptDismissedAt: display.reviewPromptDismissedAt)
+    }
+
+    /// Android's `showReviewPrompt`: the gate allows it and the player hasn't reviewed it yet.
+    private func showsReviewPrompt(_ details: GameDetails) -> Bool {
+        reviewGate(details).showPrompt && !details.reviews.contains { $0.isOwn }
+    }
+
     private func rate(_ score: Int) {
         if account.signedIn { model.openReview(score: score) } else { promptSignIn("Sign in to review games") }
     }
@@ -320,6 +345,7 @@ struct GamePage: View {
     private func submitReview() {
         Task {
             guard let posted = await model.submitReview() else { return }
+            if posted { HydraHaptics.success() } else { HydraHaptics.error() }
             toast(posted ? Toast("Review submitted", style: .success) : Toast("Couldn't post your review. Try again.", style: .failure))
         }
     }
@@ -388,7 +414,7 @@ private struct GamePreviewScreen: View {
         let model = GameViewModel(
             gameId: gameId, fromSurprise: false, catalogue: catalogue, library: dependencies.library,
             networkMonitor: dependencies.networkMonitor, screenshots: dependencies.screenshots,
-            cloud: dependencies.cloud, displayPreferences: dependencies.displayPreferences
+            displayPreferences: dependencies.displayPreferences
         )
         _model = State(initialValue: model)
         _ranking = State(initialValue: GameRankingViewModel(gameId: gameId, dependencies: dependencies))

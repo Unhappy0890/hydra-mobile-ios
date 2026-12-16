@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import HydraData
+import HydraDesign
 import HydraModel
 import HydraUI
 
@@ -329,11 +330,12 @@ final class ConversationViewModel {
 
     // MARK: Reactions and emoji
 
-    /// Picking your current reaction takes it back; any other replaces it.
+    /// Picking your current reaction takes it back, silently; any other replaces it, with a toggle.
     func react(seq: Int, emoji: String) {
         guard reacting.insert(seq).inserted else { return }
         rememberEmoji(emoji)
         let mine = thread.messages.first { $0.seq == seq }?.reactions.first { $0.fromMe }?.emoji
+        if emoji != mine { HydraHaptics.toggle(on: true) }
         launch { [chat, friend] in
             defer { self.reacting.remove(seq) }
             let result: ChatReactResult

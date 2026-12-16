@@ -330,7 +330,10 @@ private struct EmojiPicker: View {
             if search.isEmpty {
                 HStack(spacing: 0) {
                     ForEach(EmojiCategory.allCases, id: \.self) { entry in
-                        CategoryTab(category: entry, active: entry == category) { category = entry }
+                        CategoryTab(category: entry, active: entry == category) {
+                            if entry != category { HydraHaptics.tap() }
+                            category = entry
+                        }
                     }
                 }
                 .padding(.horizontal, 8)

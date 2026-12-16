@@ -363,6 +363,7 @@ private struct VotePill: View {
     let count: Int
     let selected: Bool
     let action: @MainActor () -> Void
+    @Environment(\.account) private var account
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: HydraRadius.medium, style: .continuous)
@@ -370,7 +371,10 @@ private struct VotePill: View {
         case .up: selected ? .thumbsUpFilled : .thumbsUp
         case .down: selected ? .thumbsDownFilled : .thumbsDown
         }
-        Button(action: action) {
+        Button {
+            HydraHaptics.vote(wasOn: selected, signedIn: account.signedIn)
+            action()
+        } label: {
             HStack(spacing: 6) {
                 HydraIconImage(icon).font(.system(size: 14, weight: .medium))
                 Text("\(count)").font(HydraFont.labelLarge)
@@ -386,7 +390,6 @@ private struct VotePill: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(voteLabel)
         .accessibilityValue(selected ? "Voted" : "Not voted")
-        .sensoryFeedback(.selection, trigger: selected)
     }
 
     private var voteLabel: String {

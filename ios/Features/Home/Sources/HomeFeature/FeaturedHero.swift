@@ -162,15 +162,14 @@ private struct HeroArtwork: View {
     }
 }
 
-/// The hero's camera move: one leg glides from the right of the artwork to its middle while
-/// zooming in and swinging slightly; the next leg eases back. It runs on its own, like a screensaver.
+/// The hero's camera move: one leg zooms in on the middle of the artwork while swinging slightly;
+/// the next leg eases back. It runs on its own, like a screensaver.
 enum HeroCamera {
     static let legSeconds: TimeInterval = 120
     static let easing = CubicBezierEasing(0.42, 0, 0.58, 1)
 
-    /// Artwork point held at the centre of the screen, 0 = left edge, 1 = right edge.
-    static let focusStart = 0.68
-    static let focusEnd = 0.42
+    /// Artwork point held at the centre of the screen, 0 = left edge, 1 = right edge: its middle.
+    static let focus: CGFloat = 0.5
     static let scaleStart = 1.08
     static let scaleEnd = 1.16
     static let swingDegrees = 2.5
@@ -209,7 +208,7 @@ enum HeroCamera {
         // Narrow artwork is scaled up until it still covers the screen with room to tilt.
         let scale = max(lerp(scaleStart, scaleEnd, p), (viewportWidth + artworkTiltX * 2) / imageWidth)
         let halfVisible = min((viewportWidth / 2 + artworkTiltX) / (imageWidth * scale), 0.5)
-        let focus = min(max(lerp(focusStart, focusEnd, p), halfVisible), 1 - halfVisible)
+        let focus = min(max(Self.focus, halfVisible), 1 - halfVisible)
         return Artwork(
             scale: scale,
             rotationY: Double(lerp(-swingDegrees, swingDegrees, p)),

@@ -80,11 +80,11 @@ import HydraModel
         #expect(HeroCamera.progress(elapsed: 12) < 0.1)
     }
 
-    @Test func atRestTheArtworkHoldsItsRightSideInTheMiddle() {
+    @Test func atRestTheArtworkHoldsItsMiddleInTheMiddle() {
         let camera = HeroCamera.artwork(progress: 0, tilt: .zero, viewportWidth: 400, imageWidth: 1600)
         #expect(camera.scale == 1.08)
         #expect(camera.rotationY == -2.5)
-        #expect(abs(camera.translationX - -(0.68 - 0.5) * 1600 * 1.08) < 1e-9)
+        #expect(abs(camera.translationX) < 1e-9)
         #expect(camera.translationY == 0)
     }
 
@@ -92,7 +92,7 @@ import HydraModel
         let camera = HeroCamera.artwork(progress: 1, tilt: .zero, viewportWidth: 400, imageWidth: 1600)
         #expect(abs(camera.scale - 1.16) < 1e-9)
         #expect(camera.rotationY == 2.5)
-        #expect(abs(camera.translationX - -(0.42 - 0.5) * 1600 * 1.16) < 1e-9)
+        #expect(abs(camera.translationX) < 1e-9)
         #expect(camera.translationY == -12)
     }
 

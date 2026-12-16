@@ -243,6 +243,7 @@ private struct ReviewCount: View {
     let description: String
     var highlighted = false
     var onClick: (@MainActor () -> Void)?
+    @Environment(\.account) private var account
 
     var body: some View {
         let color = highlighted ? Color.white : onClick != nil ? HydraColors.body : HydraColors.secondary
@@ -253,7 +254,10 @@ private struct ReviewCount: View {
         .foregroundStyle(color)
         if let onClick {
             let shape = RoundedRectangle(cornerRadius: HydraRadius.medium, style: .continuous)
-            Button(action: onClick) {
+            Button {
+                HydraHaptics.vote(wasOn: highlighted, signedIn: account.signedIn)
+                onClick()
+            } label: {
                 label
                     .padding(.horizontal, 12)
                     .frame(minHeight: 36)
@@ -267,7 +271,6 @@ private struct ReviewCount: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(description)
             .accessibilityAddTraits(highlighted ? [.isToggle, .isSelected] : [.isToggle])
-            .sensoryFeedback(.selection, trigger: highlighted)
             .hydraAnimation(HydraMotion.quick, value: highlighted)
         } else {
             label

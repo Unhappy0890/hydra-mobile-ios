@@ -292,6 +292,7 @@ private struct FriendCodeLine: View {
     var body: some View {
         Button {
             UIPasteboard.general.string = code
+            HydraHaptics.success()
             toast(Toast("Friend code copied", style: .success))
         } label: {
             HStack(spacing: 6) {

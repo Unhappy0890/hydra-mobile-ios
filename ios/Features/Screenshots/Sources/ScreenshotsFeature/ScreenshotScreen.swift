@@ -447,7 +447,6 @@ private struct ScreenshotDetails: View {
                 action: onLike
             )
             .disabled(!screenshot.isApproved)
-            .sensoryFeedback(.impact(weight: .light), trigger: screenshot.likedByMe)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
@@ -498,10 +497,14 @@ private struct PillButton: View {
     let accessibilityLabel: String
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.account) private var account
     private let shape = RoundedRectangle(cornerRadius: HydraRadius.medium, style: .continuous)
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            HydraHaptics.vote(wasOn: selected, signedIn: account.signedIn)
+            action()
+        } label: {
             HStack(spacing: 6) {
                 HydraIconImage(icon).font(.footnote)
                 Text(text).font(HydraFont.labelLarge)

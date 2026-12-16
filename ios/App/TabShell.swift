@@ -240,7 +240,11 @@ struct TabShell: View {
     }
 
     private var selection: Binding<AppTab> {
-        Binding(get: { navigation.tab }, set: { navigation.tapTab($0) })
+        // Reselecting taps too: it scrolls the tab back to the top.
+        Binding(get: { navigation.tab }, set: { tab in
+            HydraHaptics.tap()
+            navigation.tapTab(tab)
+        })
     }
 
     private func stack(_ tab: AppTab, @ViewBuilder root: () -> some View) -> some View {

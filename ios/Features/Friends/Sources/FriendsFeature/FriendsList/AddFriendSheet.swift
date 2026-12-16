@@ -68,6 +68,7 @@ struct AddFriendSheet: View {
                     Spacer(minLength: 0)
                     Button {
                         onCopyCode()
+                        HydraHaptics.success()
                         copies += 1
                     } label: {
                         Label(showCopied ? "Friend code copied" : "Copy friend code", hydraIcon: showCopied ? .check : .copy)
@@ -75,7 +76,6 @@ struct AddFriendSheet: View {
                     }
                     .labelStyle(.iconOnly)
                     .hydraIconButton(.glass)
-                    .sensoryFeedback(.success, trigger: copies)
                     .task(id: copies) {
                         guard copies > 0 else { return }
                         showCopied = true
@@ -96,6 +96,14 @@ struct AddFriendSheet: View {
             .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
+        // A full code that matches nobody answers no, like a wrong answer; a sent request answers
+        // yes. Only changes count, so coming back to a sheet that already shows a result stays quiet.
+        .onChange(of: state.lookup == .notFound) { _, notFound in
+            if notFound { HydraHaptics.error() }
+        }
+        .onChange(of: state.requestSent) { _, sent in
+            if sent { HydraHaptics.success() }
+        }
     }
 
     /// The button under a found user, by Android's precedence: a request just sent, then the relation.

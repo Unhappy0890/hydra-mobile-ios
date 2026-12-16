@@ -46,6 +46,11 @@ struct RootView: View {
             }
         }
         .animation(.default, value: model.launch)
+        // Onboarding only gives way to the app once sign-in completes: welcome them in.
+        .onChange(of: model.launch) { previous, launch in
+            if previous == .onboarding && launch == .main { HydraHaptics.celebrate() }
+        }
+        .hydraHapticsHost()
         // Onboarding and Settings present the hosted sign-in and account pages through this.
         .environment(\.signInPresenter, model.signInPresenter)
         .task { await model.start() }

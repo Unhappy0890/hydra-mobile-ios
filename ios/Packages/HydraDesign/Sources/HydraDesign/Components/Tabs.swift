@@ -66,15 +66,21 @@ public struct HydraTabRow: View {
         if HydraTabRowLayout.prefersSegmented(tabs, scrollable: scrollable, typeSize: typeSize) {
             ViewThatFits(in: .horizontal) {
                 segmented
-                CapsuleTabRow(tabs: tabs, selectedIndex: selectedIndex, onSelect: onSelect)
+                CapsuleTabRow(tabs: tabs, selectedIndex: selectedIndex) { select($0) }
             }
         } else {
-            CapsuleTabRow(tabs: tabs, selectedIndex: selectedIndex, onSelect: onSelect)
+            CapsuleTabRow(tabs: tabs, selectedIndex: selectedIndex) { select($0) }
         }
     }
 
+    /// Taps on every press: picking the open tab again can act too, like flipping a sort direction.
+    private func select(_ index: Int) {
+        HydraHaptics.tap()
+        onSelect(index)
+    }
+
     private var segmented: some View {
-        Picker("", selection: Binding(get: { selectedIndex }, set: { onSelect($0) })) {
+        Picker("", selection: Binding(get: { selectedIndex }, set: { select($0) })) {
             ForEach(tabs.indices, id: \.self) { index in
                 Text(tabs[index].segmentTitle)
                     .accessibilityLabel(tabs[index].spokenLabel)

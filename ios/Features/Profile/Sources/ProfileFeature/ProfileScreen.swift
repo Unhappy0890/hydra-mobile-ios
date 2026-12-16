@@ -153,6 +153,7 @@ struct ProfileContent: View {
             }
             .onChange(of: model.events, initial: true) {
                 for event in model.takeEvents() {
+                    event.playHaptic()
                     toast(Toast(event.message, style: event.isFailure ? .failure : .success))
                 }
             }
@@ -239,6 +240,7 @@ struct ProfileContent: View {
     /// Copies a friend code (a user's id, as on desktop) and says so.
     private func copyFriendCode(_ code: String) {
         UIPasteboard.general.string = code
+        HydraHaptics.success()
         toast(Toast("Friend code copied", style: .success))
     }
 

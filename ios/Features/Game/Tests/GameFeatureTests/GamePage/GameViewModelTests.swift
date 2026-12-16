@@ -34,7 +34,6 @@ private func makeModel(
         library: library,
         networkMonitor: network,
         screenshots: screenshots,
-        cloud: FakeCloudRepository(),
         displayPreferences: PreferencesDisplayRepository(store: preferences)
     )
 }
