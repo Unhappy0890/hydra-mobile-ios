@@ -551,7 +551,7 @@ public struct MetaItem: View {
 
 // MARK: - Previews
 
-private enum GamePreviews {
+enum GamePreviews {
     static let hades = FakeData.libraryGame(FakeData.hades, minutes: 1_480, unlocked: 30, total: 49)
     static let celeste = FakeData.libraryGame(FakeData.celeste, minutes: 75, unlocked: 32, total: 32)
     static let witcher: LibraryGame = {
