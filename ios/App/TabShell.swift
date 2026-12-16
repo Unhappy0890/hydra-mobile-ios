@@ -75,6 +75,7 @@ struct TabShell: View {
         .environment(\.account, AccountAccess(signedIn: model.signedIn, requestSignIn: { model.requestSignIn() }))
         .environment(\.toast, ToastAction { toast = $0 })
         .environment(\.isOffline, model.offline)
+        .environment(\.notificationsBadge, model.notificationsBadge)
         .environment(\.displayPreferences, model.displayPreferences)
         .environment(\.hydraAPIURL, dependencies.environment.apiURL)
         // Android reports the shown back-stack entry: the tab on the tabs, else the route on top.

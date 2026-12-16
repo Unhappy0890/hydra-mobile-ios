@@ -18,6 +18,9 @@ public final class AppShellModel {
     public private(set) var signedIn = false
     /// Received friend requests plus unread messages, the Friends tab badge.
     public private(set) var friendsBadge = 0
+    /// Unread notifications, for the bell on Home and Ranking (and the leaderboard screens).
+    /// Android's `notificationsBadge`; the shell provides it as `@Environment(\.notificationsBadge)`.
+    public private(set) var notificationsBadge: Int
     /// Drives the offline banner; a blip while switching networks doesn't show it.
     public private(set) var offline = false
     /// Android provides these app-wide (`LocalDisplayPreferences`).
@@ -54,6 +57,7 @@ public final class AppShellModel {
         self.onLaunchChange = onLaunchChange
         self.signInPresenter = signInPresenter ?? SignInPresenter(session: dependencies.session)
         displayPreferences = dependencies.displayPreferences.currentPreferences
+        notificationsBadge = dependencies.notifications.currentUnreadCount
         let features = dependencies.leaderboards.currentFeatures
         tabs = Self.tabs(rankingEnabled: features.enabled)
         tabsKnown = features.known
@@ -71,6 +75,7 @@ public final class AppShellModel {
             group.addTask { await self.observeFriendRequests() }
             group.addTask { await self.observeChatUnread() }
             group.addTask { await self.observeOfficialUnread() }
+            group.addTask { await self.observeNotificationsUnread() }
         }
     }
 
@@ -204,6 +209,12 @@ public final class AppShellModel {
         for await unread in dependencies.officialChat.unreadCount {
             badgeParts.officialUnread = unread
             updateFriendsBadge()
+        }
+    }
+
+    private func observeNotificationsUnread() async {
+        for await unread in dependencies.notifications.unreadCount where unread != notificationsBadge {
+            notificationsBadge = unread
         }
     }
 

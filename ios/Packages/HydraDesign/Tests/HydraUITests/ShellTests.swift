@@ -131,6 +131,18 @@ private final class ForegroundOfficialChat: OfficialChatRepository, @unchecked S
         #expect(await eventually { model.friendsBadge == 2 + 4 + 2 })
     }
 
+    /// Android's `notificationsBadge = notificationsRepository.unreadCount`, for the bells.
+    @Test func notificationsBadgeFollowsTheUnreadCount() async throws {
+        let notifications = FakeNotificationsRepository()
+        let model = AppShellModel(dependencies: dependencies(notifications: notifications))
+        let unread = notifications.currentUnreadCount
+        #expect(model.notificationsBadge == unread)
+        let running = Task { await model.start() }
+        defer { running.cancel() }
+        _ = try await notifications.markAllRead()
+        #expect(await eventually { model.notificationsBadge == 0 })
+    }
+
     @Test func badgeTextCapsAt99AndHidesAtZero() {
         #expect(AppShellModel.badgeText(0) == nil)
         #expect(AppShellModel.badgeText(7) == "7")

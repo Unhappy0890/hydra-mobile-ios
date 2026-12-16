@@ -120,4 +120,7 @@ extension EnvironmentValues {
     @Entry public var toast = ToastAction { _ in }
     /// True while the device is offline (drives `OfflineBanner` and offline-aware actions).
     @Entry public var isOffline = false
+    /// Unread notifications, for the bell's badge on Home, Ranking and the leaderboard screens.
+    /// Android's `notificationsBadge`, which the app passes down; the app shell provides it.
+    @Entry public var notificationsBadge = 0
 }

@@ -65,10 +65,15 @@ final class AppServices {
     private static func graph() -> HydraDependencies {
         #if DEBUG
         // `-HydraFakes YES` (Debug only) runs on in-memory fakes, to see every screen without a server;
-        // add `-HydraSignedOut YES` for a guest, `-HydraOffline YES` for no network.
+        // add `-HydraSignedOut YES` for a guest, `-HydraOffline YES` for no network,
+        // `-HydraOnboarded NO` for onboarding.
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: "HydraFakes") {
-            return .fake(signedIn: !defaults.bool(forKey: "HydraSignedOut"), online: !defaults.bool(forKey: "HydraOffline"))
+            return .fake(
+                signedIn: !defaults.bool(forKey: "HydraSignedOut"),
+                online: !defaults.bool(forKey: "HydraOffline"),
+                onboarded: defaults.object(forKey: "HydraOnboarded") == nil || defaults.bool(forKey: "HydraOnboarded")
+            )
         }
         #endif
         return .live(environment: .current, apnsEnvironment: .current)

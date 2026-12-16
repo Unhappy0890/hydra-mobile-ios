@@ -184,7 +184,8 @@ Add `-HydraRoute <case>` to open a pushed screen directly (`achievements`, `lead
 `settings.privacy`, …; the list is in `ios/App/DebugRoutes.swift`), or `-HydraRoute tab.settings`
 (`home`, `library`, `friends`, `ranking`, `settings`) to open a tab root.
 
-Add `-HydraSignedOut YES` to see a guest, `-HydraOffline YES` to see no network.
+Add `-HydraSignedOut YES` to see a guest, `-HydraOffline YES` to see no network, `-HydraOnboarded NO`
+to see onboarding.
 
 Nothing can tap the simulator, so a state behind a tap (a sheet, a dialog, a menu, a selected tab
 or segment) is opened with `-HydraOpen <feature>.<state>`, for example `-HydraOpen search.filter`.
