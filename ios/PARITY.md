@@ -141,7 +141,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 ## core/ui
 
 ### Account gating and toasts
-- [ ] `AccountAccess(signedIn, signIn)` environment; default signed-in (previews) — `Account.kt:18`
+- [x] `AccountAccess(signedIn, signIn)` environment; default signed-in (previews) — `Account.kt:18`
 - [x] `SignInPrompt(icon,title,message)`: empty state with "Sign in" (`core_ui_sign_in`) button + log-in icon calling `signIn` — `Account.kt:25`
 - [x] ⚠︎ `rememberSignInSnackbar`: toast with message and action "Sign in"; tapping the action performs signIn; scoped to caller's scope — `Account.kt:49`
 - [x] Snackbar host + app coroutine scope are app-wide (toasts survive screen exit) — `UserUi.kt:33`, `UserUi.kt:35`
