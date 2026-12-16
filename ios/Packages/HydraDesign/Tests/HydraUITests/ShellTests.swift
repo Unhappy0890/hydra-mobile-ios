@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import HydraData
 import HydraModel
@@ -391,5 +392,12 @@ private final class ForegroundOfficialChat: OfficialChatRepository, @unchecked S
         // iPad's tab bar sits at the top: nothing at the bottom to rest on.
         #expect(ShellInsets.resting(contentBottom: 20, windowBottom: 20) == .onSafeArea)
         #expect(ShellInsets.onTabBar.banner > ShellInsets.onSafeArea.banner)
+    }
+}
+
+@Suite struct AccountDefaultTests {
+    /// Android's `compositionLocalOf { AccountAccess(signedIn = true, signIn = {}) }`.
+    @Test func outsideTheShellTheAccountIsSignedIn() {
+        #expect(EnvironmentValues().account.signedIn)
     }
 }

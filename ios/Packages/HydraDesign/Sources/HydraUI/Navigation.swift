@@ -116,7 +116,8 @@ extension EnvironmentValues {
     @Entry public var navigate = NavigateAction { _ in }
     @Entry public var stack = StackAction.none
     @Entry public var selectTab = SelectTabAction { _ in }
-    @Entry public var account = AccountAccess.signedOut
+    /// Signed in outside the app shell (previews), as Android's `LocalAccountAccess` default.
+    @Entry public var account = AccountAccess(signedIn: true, requestSignIn: {})
     @Entry public var toast = ToastAction { _ in }
     /// True while the device is offline (drives `OfflineBanner` and offline-aware actions).
     @Entry public var isOffline = false
