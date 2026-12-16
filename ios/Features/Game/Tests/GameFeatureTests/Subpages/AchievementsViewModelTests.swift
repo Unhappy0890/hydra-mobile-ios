@@ -113,3 +113,52 @@ import HydraModel
         #expect(model.uiState == .error)
     }
 }
+
+/// Android keeps the filter, each section's sort, the reveals and the query in `SavedStateHandle`
+/// (`AchievementsViewModel.kt:119-129`); iOS keeps them with the screen's place in the restored stack.
+@MainActor
+@Suite struct AchievementsRestoreTests {
+    private func model() -> AchievementsViewModel {
+        AchievementsViewModel(
+            gameId: SubpageFixtures.game.id,
+            catalogue: FixtureCatalogueRepository(details: .value(SubpageFixtures.details(inLibrary: true))),
+            library: FakeLibraryRepository(),
+            displayPreferences: HydraDependencies.fake().displayPreferences
+        )
+    }
+
+    @Test func savedStateFollowsEveryChoice() {
+        let model = model()
+        #expect(model.savedState == AchievementsSavedState())
+        model.setFilter(.locked)
+        model.setSort(.locked, .mostRare)
+        model.reveal("a-wild")
+        model.setQuery("kaer")
+        #expect(model.savedState == AchievementsSavedState(
+            filter: "locked", sorts: ["locked": "mostRare"], revealed: ["a-wild"], query: "kaer"
+        ))
+    }
+
+    @Test func aRestoredPageShowsTheSameChoices() async throws {
+        let model = model()
+        model.restore(AchievementsSavedState(filter: "locked", sorts: ["locked": "mostRare", "unlocked": "gameOrder"], revealed: ["a-wild"], query: "kaer"))
+        await model.loadDetails()
+        guard case let .success(page) = model.uiState else { Issue.record("not loaded"); return }
+        let wild = try #require(SubpageFixtures.achievements.first { $0.id == "a-wild" })
+        #expect(page.filter == .locked)
+        #expect(page.sections.map(\.kind) == [.locked])
+        #expect(page.sections.first?.sort == .mostRare)
+        #expect(page.query == "kaer")
+        #expect(!page.covered(wild))
+        #expect(page.sections.flatMap(\.achievements).map(\.id) == [wild.id])
+    }
+
+    @Test func unknownValuesKeepTheirDefaultsAndOnlyTheFirstRestoreCounts() async {
+        let model = model()
+        model.restore(AchievementsSavedState(filter: "favourites", sorts: ["locked": "alphabetical", "trophies": "recent"]))
+        #expect(model.savedState == AchievementsSavedState())
+        model.setFilter(.unlocked)
+        model.restore(AchievementsSavedState(filter: "locked"))
+        #expect(model.savedState.filter == "unlocked")
+    }
+}

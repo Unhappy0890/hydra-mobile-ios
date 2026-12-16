@@ -9,6 +9,8 @@ import HydraUI
 /// `subpages.fixtures,` in front for richer sample data (sets, spoilers, souvenirs).
 public struct AchievementsScreen: View {
     @State private var model: AchievementsViewModel
+    /// The filter, sorts, reveals and query, kept when iOS ends the app (Android's `SavedStateHandle`).
+    @RouteSaved("achievements") private var saved: AchievementsSavedState?
     @Environment(\.account) private var account
     @Environment(\.toast) private var toast
     @Environment(\.signInSnackbar) private var promptSignIn
@@ -27,8 +29,12 @@ public struct AchievementsScreen: View {
 
     public var body: some View {
         AchievementsContent(model: model, onAddToLibrary: addToLibrary)
-            .task(id: model.attempt) { await model.loadDetails() }
+            .task(id: model.attempt) {
+                model.restore(saved)
+                await model.loadDetails()
+            }
             .task { await model.observePreferences() }
+            .onChange(of: model.savedState) { _, state in saved = state }
     }
 
     private func addToLibrary() {

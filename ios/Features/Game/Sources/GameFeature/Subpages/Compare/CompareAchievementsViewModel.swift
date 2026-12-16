@@ -5,12 +5,24 @@ import HydraModel
 
 // Android's CompareAchievementsViewModel.kt.
 
-enum CompareFilter: CaseIterable, Sendable, Hashable {
+enum CompareFilter: String, CaseIterable, Sendable, Hashable {
     case all, both, neither, mine, theirs
 }
 
-enum CompareSort: CaseIterable, Sendable, Hashable {
+enum CompareSort: String, CaseIterable, Sendable, Hashable {
     case mostCommon, mostRare, recent
+}
+
+/// What Android keeps in the screen's `SavedStateHandle` under `comparing`, `filter`, `sort`,
+/// `query` and `revealed` (`CompareAchievementsViewModel.kt:103-121`), so it comes back with the
+/// screen when iOS ends the app in the background (`@RouteSaved`). Raw values, so a renamed case
+/// keeps its default.
+struct CompareSavedState: Codable, Equatable, Sendable {
+    var comparing = false
+    var filter = CompareFilter.all.rawValue
+    var sort = CompareSort.mostCommon.rawValue
+    var query = ""
+    var revealed: [String] = []
 }
 
 enum CompareEntry: Sendable, Hashable, Identifiable {
@@ -81,6 +93,7 @@ final class CompareAchievementsViewModel {
     @ObservationIgnored private let displayPreferences: any DisplayPreferencesRepository
     /// The attempt whose comparison is in, so coming back to the screen doesn't ask again.
     @ObservationIgnored private var resolvedAttempt: Int?
+    @ObservationIgnored private var restored = false
 
     init(gameId: String, userId: String, catalogue: any CatalogueRepository, displayPreferences: any DisplayPreferencesRepository) {
         self.gameId = gameId
@@ -139,6 +152,25 @@ final class CompareAchievementsViewModel {
 
     func retry() {
         attempt += 1
+    }
+
+    /// What the screen saves on every change.
+    var savedState: CompareSavedState {
+        CompareSavedState(comparing: comparing, filter: filter.rawValue, sort: sort.rawValue, query: query, revealed: revealed)
+    }
+
+    /// Puts back what `savedState` held when iOS ended the app. Only the first call counts, so
+    /// coming back to the screen doesn't undo later changes. A filter that needs your own progress
+    /// shows as All until comparing is on, as when it's picked.
+    func restore(_ saved: CompareSavedState?) {
+        guard !restored else { return }
+        restored = true
+        guard let saved else { return }
+        comparing = saved.comparing
+        filter = CompareFilter(rawValue: saved.filter) ?? .all
+        sort = CompareSort(rawValue: saved.sort) ?? .mostCommon
+        query = saved.query
+        revealed = saved.revealed
     }
 
     func setComparing(_ value: Bool) {

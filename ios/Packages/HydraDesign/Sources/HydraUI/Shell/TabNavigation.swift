@@ -19,12 +19,18 @@ public struct TabNavigation: Sendable {
     private var reselects: [AppTab: TabReselect] = [:]
     private var settle: NavigationSettleGate
 
-    public init(tab: AppTab = .home, settle: NavigationSettleGate = NavigationSettleGate()) {
+    /// `paths`: each tab's pushed screens as saved when iOS last ended the app in the background
+    /// (`SavedNavigation`), so the first frame already shows them. Android rebuilds its back stack.
+    public init(tab: AppTab = .home, paths: [AppTab: [AppRoute]] = [:], settle: NavigationSettleGate = NavigationSettleGate()) {
         self.tab = tab
+        self.paths = paths.filter { !$0.value.isEmpty }
         self.settle = settle
     }
 
     public func path(_ tab: AppTab) -> [AppRoute] { paths[tab] ?? [] }
+
+    /// Every tab's pushed screens, for `SavedNavigation`; tabs at their root are left out.
+    public var savedPaths: [AppTab: [AppRoute]] { paths.filter { !$0.value.isEmpty } }
 
     public func reselect(_ tab: AppTab) -> TabReselect { reselects[tab] ?? TabReselect() }
 

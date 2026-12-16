@@ -14,6 +14,8 @@ import HydraUI
 /// browsing without a query).
 public struct SearchScreen: View {
     @State private var model: SearchViewModel
+    /// The query, its submit and the mode, kept when iOS ends the app (Android's `SavedStateHandle`).
+    @RouteSaved("search") private var saved: SearchSavedState?
 
     public init(dependencies: HydraDependencies) {
         #if DEBUG
@@ -31,8 +33,10 @@ public struct SearchScreen: View {
     public var body: some View {
         SearchContent(model: model)
             .task {
+                model.restore(saved)
                 await model.start()
             }
+            .onChange(of: model.savedState) { _, state in saved = state }
             // Android's shared search header (`SearchScreen.kt:438`): the screen grows out of the
             // search button that opened it (Home's top bar) and shrinks back into it on return.
             .sharedSearchHeaderDestination()

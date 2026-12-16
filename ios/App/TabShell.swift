@@ -16,14 +16,24 @@ import SettingsFeature
 /// no "back returns to Home", and tapping the selected tab pops it to its root. See the "Tab bar
 /// spec" artboard. Android's `HydraMainContent` + `HydraTabsShell`.
 ///
+/// Each tab's stack, and each pushed screen's own state (`@RouteSaved`), comes back when iOS ends
+/// the app in the background, as Android rebuilds its back stack: `RootView` restores the save
+/// (`SavedNavigation`) and this writes it on every push and pop and as the app leaves the screen.
+///
 /// Debug states (`-HydraOpen`): `shell.toast` shows a toast with an action; `shell.toastOverSheet`
 /// opens a sheet, then shows that toast over it; `shell.scrollToEnd` scrolls the screen to its end
 /// (with `-HydraOffline YES`, to see the last row rest on the banner).
 struct TabShell: View {
     let dependencies: HydraDependencies
     let model: AppShellModel
+    /// Writes `SavedNavigation` to the scene storage `RootView` restored it from.
+    let save: @MainActor (Data) -> Void
 
-    @State private var navigation = TabNavigation()
+    @State private var navigation: TabNavigation
+    /// The pushed screens' own saved state (`@RouteSaved`), saved with the paths.
+    @State private var routeStates: RouteStateStore
+    /// Whose navigation this is; nil until known, and nothing is saved until then.
+    @State private var owner: NavigationOwner?
     /// The selected tab, kept when iOS ends the app in the background (Android's `rememberSaveable`).
     @SceneStorage("hydra.tab") private var savedTab = AppTab.home.rawValue
     @State private var toasts = ToastCenter()
@@ -40,6 +50,18 @@ struct TabShell: View {
     #if DEBUG
     @State private var debugSheet = false
     #endif
+
+    /// `restored`: the stacks iOS ended the app with, already checked by `RootView`, so the first
+    /// frame shows them (Android rebuilds its back stack).
+    init(dependencies: HydraDependencies, model: AppShellModel, restored: SavedNavigation?, save: @escaping @MainActor (Data) -> Void) {
+        self.dependencies = dependencies
+        self.model = model
+        self.save = save
+        let paths = restored?.paths ?? [:]
+        _navigation = State(initialValue: TabNavigation(paths: paths))
+        _routeStates = State(initialValue: RouteStateStore(paths: paths, states: restored?.states ?? [:]))
+        _owner = State(initialValue: restored?.owner)
+    }
 
     var body: some View {
         TabView(selection: selection) {
@@ -100,13 +122,33 @@ struct TabShell: View {
         // Android reports the shown back-stack entry: the tab on the tabs, else the route on top.
         .onChange(of: navigation.shown, initial: true) { screen(Self.screenName(navigation.shown)) }
         .onChange(of: navigation.tab) { savedTab = navigation.tab.rawValue }
+        .onChange(of: navigation.savedPaths, initial: true) { _, paths in
+            routeStates.update(paths: paths)
+            saveNavigation()
+        }
+        // The screens' own state changes without a push or pop: saved as the app leaves the
+        // screen, before iOS takes the scene's snapshot in the background.
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { saveNavigation() }
+        }
+        // Whose stacks these are, for the next launch to check (`SavedNavigation.restoring`). An
+        // owner that can't be found now (no saved account, offline) keeps the last one known.
+        .task(id: model.signedIn) {
+            let current = await NavigationOwner.current(session: dependencies.session, push: dependencies.push, expecting: owner)
+            if let current, current != owner {
+                owner = current
+                saveNavigation()
+            }
+        }
         .onChange(of: push?.pending, initial: true) {
             if let pending = push?.pending { open(pending) }
         }
         .onAppear {
             #if DEBUG
-            // Fake runs are for screenshots: each launch starts where its arguments say.
-            if UserDefaults.standard.bool(forKey: "HydraFakes") { return }
+            // Fake runs are for screenshots: each launch starts where its arguments say, unless
+            // `-HydraRestore YES` asks to test restoring.
+            let defaults = UserDefaults.standard
+            if defaults.bool(forKey: "HydraFakes"), !defaults.bool(forKey: "HydraRestore") { return }
             #endif
             if let saved = AppTab(rawValue: savedTab) { navigation.restore(saved, in: model.tabs) }
         }
@@ -180,6 +222,12 @@ struct TabShell: View {
         shown.route.map(RouteDestination.screenName(for:)) ?? shown.tab.rawValue
     }
 
+    /// Every tab's pushed screens and their saved state, for `RootView`'s scene storage.
+    private func saveNavigation() {
+        guard let owner else { return }
+        save(SavedNavigation(owner: owner, paths: navigation.savedPaths, states: routeStates.states).encoded)
+    }
+
     private func keepSelection() {
         navigation.keepSelection(in: model.tabs, known: model.tabsKnown)
     }
@@ -202,6 +250,7 @@ struct TabShell: View {
                     .navigationDestination(for: AppRoute.self) { route in
                         RouteDestination(route: route, dependencies: dependencies)
                             .modifier(BannerClearance())
+                            .routeState(routeStates, tab: tab, route: route)
                     }
             }
         }

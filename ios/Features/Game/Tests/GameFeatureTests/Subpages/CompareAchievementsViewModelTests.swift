@@ -182,3 +182,64 @@ private func compared(
         #expect(model.uiState == .error)
     }
 }
+
+/// Android keeps comparing, the filter, sort, query and reveals in `SavedStateHandle`
+/// (`CompareAchievementsViewModel.kt:103-121`); iOS keeps them with the screen's place in the
+/// restored stack.
+@MainActor
+@Suite struct CompareAchievementsRestoreTests {
+    private func model(_ comparison: AchievementComparison = SubpageFixtures.comparison) -> CompareAchievementsViewModel {
+        CompareAchievementsViewModel(
+            gameId: SubpageFixtures.game.id,
+            userId: FakeData.ana.id,
+            catalogue: FixtureCatalogueRepository(comparison: .value(.ready(comparison: comparison))),
+            displayPreferences: HydraDependencies.fake().displayPreferences
+        )
+    }
+
+    @Test func savedStateFollowsEveryChoice() {
+        let model = model()
+        #expect(model.savedState == CompareSavedState())
+        model.setComparing(true)
+        model.setFilter(.mine)
+        model.setSort(.recent)
+        model.setQuery("gaunter")
+        model.reveal("a-mirror")
+        #expect(model.savedState == CompareSavedState(comparing: true, filter: "mine", sort: "recent", query: "gaunter", revealed: ["a-mirror"]))
+    }
+
+    @Test func aRestoredComparisonShowsTheSameChoices() async throws {
+        let model = model()
+        model.restore(CompareSavedState(comparing: true, filter: "mine", sort: "mostRare", query: "gaunter", revealed: ["a-mirror"]))
+        await model.loadComparison()
+        guard case let .ready(ready) = model.uiState else { Issue.record("not ready"); return }
+        #expect(ready.comparing && ready.filter == .mine && ready.sort == .mostRare && ready.query == "gaunter")
+
+        // The revealed spoiler matches the restored search.
+        let all = self.model()
+        all.restore(CompareSavedState(query: "gaunter", revealed: ["a-mirror"]))
+        await all.loadComparison()
+        guard case let .ready(shown) = all.uiState else { Issue.record("not ready"); return }
+        #expect(shown.entries.map(\.id) == ["set-2", "a-mirror"])
+    }
+
+    /// A restored "Mine" filter for someone without a Hydra Cloud of their own shows as All.
+    @Test func yourFiltersNeedYourCloud() async throws {
+        var comparison = SubpageFixtures.comparison
+        comparison.owner = nil
+        let model = model(comparison)
+        model.restore(CompareSavedState(comparing: true, filter: "mine"))
+        await model.loadComparison()
+        guard case let .ready(ready) = model.uiState else { Issue.record("not ready"); return }
+        #expect(!ready.comparing && ready.filter == .all)
+    }
+
+    @Test func unknownValuesKeepTheirDefaultsAndOnlyTheFirstRestoreCounts() {
+        let model = model()
+        model.restore(CompareSavedState(filter: "friends", sort: "alphabetical"))
+        #expect(model.savedState == CompareSavedState())
+        model.setSort(.recent)
+        model.restore(CompareSavedState(sort: "mostRare"))
+        #expect(model.savedState.sort == "recent")
+    }
+}

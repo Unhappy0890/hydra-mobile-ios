@@ -187,6 +187,9 @@ Add `-HydraRoute <case>` to open a pushed screen directly (`achievements`, `lead
 Add `-HydraSignedOut YES` to see a guest, `-HydraOffline YES` to see no network, `-HydraOnboarded NO`
 to see onboarding.
 
+Fake runs start fresh; add `-HydraRestore YES` to let them restore the tab stacks saved when iOS
+last ended the app (`SavedNavigation`), and `-HydraRoute` always wins over a saved stack.
+
 Add `-HydraFail <area>[,<area>]` to make those fake repositories throw (a "no connection" error; streams of
 data finish without a value), or `-HydraHang <area>[,<area>]` to make them never answer, to reach error and
 loading states: `-HydraFail library,friends`, `-HydraHang notifications`. Areas: `library`, `hiddenGames` (only the

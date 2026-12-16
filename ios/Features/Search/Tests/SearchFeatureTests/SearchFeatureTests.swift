@@ -288,3 +288,62 @@ private final class StubHistory: SearchHistoryRepository {
         #expect(SearchSheet.sort.exists(in: .classics))
     }
 }
+
+/// Android keeps the query, its submit and the mode in `SavedStateHandle`
+/// (`SearchViewModel.kt:105-107`); iOS keeps them with the screen's place in the restored stack.
+@MainActor @Suite struct SearchRestoreTests {
+    private func model(_ catalogue: StubCatalogue) -> SearchViewModel {
+        SearchViewModel(
+            catalogue: catalogue, searchHistory: StubHistory(),
+            library: FakeLibraryRepository(games: []),
+            recompilations: FakeRecompilationsRepository(enabled: false),
+            debounce: .milliseconds(20)
+        )
+    }
+
+    @Test func savedStateFollowsQuerySubmitAndMode() {
+        let model = model(StubCatalogue(games: []))
+        #expect(model.savedState == SearchSavedState())
+        model.onQueryChange("witcher")
+        model.onModeChange(.classics)
+        model.onSubmit()
+        #expect(model.savedState == SearchSavedState(query: "witcher", submitted: true, mode: "classics"))
+        model.onQueryChange("witcher 3")
+        #expect(model.savedState.submitted == false)
+    }
+
+    /// The restored search runs at once for its query and mode: no empty search first, no debounce.
+    @Test func aRestoredSearchComesBackSubmitted() async {
+        let catalogue = StubCatalogue(games: [game("1", "The Witcher 3")])
+        let model = model(catalogue)
+        model.restore(SearchSavedState(query: " witcher ", submitted: true, mode: "classics"))
+        let task = Task { await model.start() }
+        defer { task.cancel() }
+        await eventually { if case .success = model.results { true } else { false } }
+        #expect(catalogue.calls.first == .init(query: "witcher", mode: .classics, skip: 0))
+        #expect(model.query == " witcher " && model.submitted && model.mode == .classics)
+        #expect(!model.suggesting)
+        guard case let .success(entries, _, _, _) = model.results else { Issue.record("not loaded"); return }
+        #expect(entries.map(\.game.id) == ["1"])
+    }
+
+    @Test func onlyTheFirstRestoreCountsAndAnUnknownModeIsModern() {
+        let model = model(StubCatalogue(games: []))
+        model.restore(SearchSavedState(query: "hades", submitted: false, mode: "arcade"))
+        #expect(model.mode == .modern && model.query == "hades" && model.suggesting)
+        model.onQueryChange("celeste")
+        model.restore(SearchSavedState(query: "hades", submitted: true, mode: "classics"))
+        #expect(model.query == "celeste")
+    }
+
+    @Test func nothingSavedStartsEmpty() async {
+        let catalogue = StubCatalogue(games: [game("1")])
+        let model = model(catalogue)
+        model.restore(nil)
+        let task = Task { await model.start() }
+        defer { task.cancel() }
+        await eventually { !catalogue.calls.isEmpty }
+        #expect(catalogue.calls.first == .init(query: "", mode: .modern, skip: 0))
+        #expect(model.browsing)
+    }
+}

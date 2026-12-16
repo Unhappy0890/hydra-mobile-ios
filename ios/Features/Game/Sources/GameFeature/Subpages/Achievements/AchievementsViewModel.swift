@@ -84,6 +84,17 @@ struct AchievementsPage: Sendable, Hashable {
     }
 }
 
+/// What Android keeps in the screen's `SavedStateHandle` under `filter`, `sort_<Kind>`, `revealed`
+/// and `query` (`AchievementsViewModel.kt:119-129`), so it comes back with the screen when iOS
+/// ends the app in the background (`@RouteSaved`). Raw values, so a renamed case keeps its default.
+struct AchievementsSavedState: Codable, Equatable, Sendable {
+    var filter = AchievementFilter.all.rawValue
+    /// Section kind → sort.
+    var sorts: [String: String] = [:]
+    var revealed: [String] = []
+    var query = ""
+}
+
 @MainActor @Observable
 final class AchievementsViewModel {
     let gameId: String
@@ -103,6 +114,7 @@ final class AchievementsViewModel {
     /// The attempt `loadDetails` last started, so coming back to the screen follows the details
     /// again without blanking the page.
     @ObservationIgnored private var collectedAttempt: Int?
+    @ObservationIgnored private var restored = false
 
     init(
         gameId: String,
@@ -169,6 +181,32 @@ final class AchievementsViewModel {
 
     func retry() {
         attempt += 1
+    }
+
+    /// What the screen saves on every change.
+    var savedState: AchievementsSavedState {
+        AchievementsSavedState(
+            filter: filter.rawValue,
+            sorts: Dictionary(uniqueKeysWithValues: sorts.map { ($0.key.rawValue, $0.value.rawValue) }),
+            revealed: revealed,
+            query: query
+        )
+    }
+
+    /// Puts back what `savedState` held when iOS ended the app. Only the first call counts, so
+    /// coming back to the screen doesn't undo later changes. A sort a section no longer offers
+    /// falls back to its default when the sections are built.
+    func restore(_ saved: AchievementsSavedState?) {
+        guard !restored else { return }
+        restored = true
+        guard let saved else { return }
+        filter = AchievementFilter(rawValue: saved.filter) ?? .all
+        sorts = [:]
+        for (kind, sort) in saved.sorts {
+            if let kind = AchievementSectionKind(rawValue: kind), let sort = AchievementSort(rawValue: sort) { sorts[kind] = sort }
+        }
+        revealed = saved.revealed
+        query = saved.query
     }
 
     func setQuery(_ value: String) {

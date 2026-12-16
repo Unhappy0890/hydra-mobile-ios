@@ -14,6 +14,9 @@ struct AchievementsContent: View {
     @State private var position = ScrollPosition()
     @State private var souvenir: String?
     @State private var searchOpen = false
+    /// Whether the search was open, kept when iOS ends the app (Android's `rememberSaveable`), so a
+    /// restored query shows in its field.
+    @RouteSaved("searchOpen") private var savedSearchOpen: Bool?
     /// The system search field is active (focused, with its ✕).
     @State private var searchActive = false
 
@@ -37,6 +40,8 @@ struct AchievementsContent: View {
             images: souvenir.map { [FullscreenImage(url: $0, accessibilityLabel: "View souvenir")] } ?? [],
             selection: $souvenir
         )
+        .onAppear { if savedSearchOpen == true { searchOpen = true } }
+        .onChange(of: searchOpen) { _, open in savedSearchOpen = open ? true : nil }
     }
 
     @ViewBuilder

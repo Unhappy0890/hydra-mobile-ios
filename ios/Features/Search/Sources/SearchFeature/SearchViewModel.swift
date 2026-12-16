@@ -56,6 +56,16 @@ private struct Answer {
     var pages: Pages
 }
 
+/// What Android keeps in the search's `SavedStateHandle` (`SearchViewModel.kt:105-107`), so it
+/// comes back with the screen when iOS ends the app in the background (`@RouteSaved`): the query,
+/// whether it was submitted, and the mode. Each mode's filters stay in memory, as on Android.
+struct SearchSavedState: Codable, Equatable, Sendable {
+    var query = ""
+    var submitted = false
+    /// `CatalogueMode`'s raw value, so an unknown one falls back to Modern.
+    var mode = CatalogueMode.modern.rawValue
+}
+
 /// Android's `SearchViewModel` and `SearchUiState` in one: the same state, the same intents.
 @MainActor @Observable
 final class SearchViewModel {
@@ -97,6 +107,7 @@ final class SearchViewModel {
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var optionsTask: Task<Void, Never>?
     @ObservationIgnored private var started = false
+    @ObservationIgnored private var restored = false
 
     init(
         catalogue: any CatalogueSearching,
@@ -171,6 +182,25 @@ final class SearchViewModel {
 
     /// The query `results` belong to; used to highlight matches.
     var resultsQuery: String { answer?.key.query ?? "" }
+
+    // MARK: Saved state
+
+    /// What the screen saves on every change.
+    var savedState: SearchSavedState {
+        SearchSavedState(query: query, submitted: submitted, mode: mode.rawValue)
+    }
+
+    /// Puts back what `savedState` held when iOS ended the app, before `start` runs the first
+    /// search, which then searches for the restored query at once. Only the first call counts.
+    func restore(_ saved: SearchSavedState?) {
+        guard !restored else { return }
+        restored = true
+        guard let saved, !started else { return }
+        query = saved.query
+        submitted = saved.submitted
+        mode = CatalogueMode(rawValue: saved.mode) ?? .modern
+        debouncedQuery = saved.query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     // MARK: Observation
 
