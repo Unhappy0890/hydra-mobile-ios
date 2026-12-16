@@ -44,9 +44,10 @@ public struct HydraFavoriteButton: View {
             .keyframeAnimator(initialValue: 1.0, trigger: pops) { heart, scale in
                 heart.scaleEffect(scale)
             } keyframes: { _ in
-                // Each segment overshoots, so the dip and the release both spring (PopEasing on Android).
-                SpringKeyframe(LikeBurst.popScale, duration: LikeBurst.popDuration * 0.3, spring: .init(duration: 0.12, bounce: 0.5))
-                SpringKeyframe(1, duration: LikeBurst.popDuration * 0.7, spring: .init(duration: 0.3, bounce: 0.55))
+                // Android's two tweens (30% then 70% of the pop), each on PopEasing, which
+                // overshoots: the dip and the release both spring past their targets.
+                LinearKeyframe(LikeBurst.popScale, duration: LikeBurst.popDuration * 0.3, timingCurve: HydraMotion.popCurve)
+                LinearKeyframe(1, duration: LikeBurst.popDuration * 0.7, timingCurve: HydraMotion.popCurve)
             }
             .accessibilityHidden(true)
         }

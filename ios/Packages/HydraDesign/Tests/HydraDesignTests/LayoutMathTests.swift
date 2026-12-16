@@ -157,6 +157,15 @@ private struct SeededGenerator: RandomNumberGenerator {
         #expect(LikeBurst.duration * 1000 >= particles.map { $0.delay + $0.duration }.max()!)
     }
 
+    @Test func thePopEasesOnAndroidsOvershootingCurve() {
+        // PopEasing, cubic-bezier(0.34, 1.96, 0.64, 1): about 1.235 at the curve's midpoint, so
+        // each segment of the pop springs past its target before settling on it.
+        #expect(LikeBurst.popScale == 0.82 && LikeBurst.popDuration == 0.35)
+        #expect(HydraMotion.popCurve.value(at: 0) == 0)
+        #expect(abs(HydraMotion.popCurve.value(at: 1) - 1) < 1e-9)
+        #expect(HydraMotion.popCurve.value(at: 0.4925) > 1.2)
+    }
+
     @Test func dotsPopInThenFlyOutAndFade() {
         let dot = LikeBurst.Particle(x: 1, y: 0, delay: 10, duration: 100, endScale: 0.5, size: 1)
         #expect(LikeBurst.frame(of: dot, elapsedMillis: 10) == nil)
