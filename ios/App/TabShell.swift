@@ -20,6 +20,8 @@ struct TabShell: View {
     @State private var tab: AppTab = .home
     @State private var paths: [AppTab: [AppRoute]] = [:]
     @State private var toast: Toast?
+    @State private var reselects: [AppTab: TabReselect] = [:]
+    @State private var settle = NavigationSettleGate()
     @Environment(\.screen) private var screen
     @Environment(PushCenter.self) private var push: PushCenter?
 
@@ -48,10 +50,12 @@ struct TabShell: View {
         .cloudGiftPrompt(dependencies: dependencies)
         .overlay(alignment: .bottom) { ToastHost(toast: $toast) }
         .environment(\.selectTab, SelectTabAction { tab = $0 })
-        .environment(\.navigate, NavigateAction { route in paths[tab, default: []].append(route) })
+        .environment(\.navigate, NavigateAction { route in push(route, on: tab) })
         .environment(\.account, AccountAccess(signedIn: model.signedIn, requestSignIn: { model.requestSignIn() }))
         .environment(\.toast, ToastAction { toast = $0 })
         .environment(\.isOffline, model.offline)
+        .environment(\.displayPreferences, model.displayPreferences)
+        .environment(\.hydraAPIURL, dependencies.environment.apiURL)
         // Android reports the shown back-stack entry: the tab on the tabs, else the route on top.
         .onChange(of: shownScreen, initial: true) { screen(shownScreen.name) }
         .onChange(of: push?.pending, initial: true) {
@@ -99,27 +103,53 @@ struct TabShell: View {
         push?.consume(pending)
     }
 
-    /// Reselecting the current tab pops it to its root.
+    /// Reselecting the current tab pops it to its root; reselecting a tab already at its root
+    /// scrolls it to the top (Android's `LocalTabReselects`).
     private var selection: Binding<AppTab> {
         Binding(
             get: { tab },
             set: { newValue in
-                if newValue == tab { paths[newValue] = [] } else { tab = newValue }
+                guard newValue == tab else { tab = newValue; return }
+                if paths[newValue, default: []].isEmpty {
+                    reselects[newValue] = (reselects[newValue] ?? TabReselect()).next()
+                } else {
+                    paths[newValue] = []
+                }
             }
         )
     }
 
-    private func stack(_ tab: AppTab, @ViewBuilder root: () -> some View) -> some View {
-        NavigationStack(path: path(for: tab)) {
-            root()
-                .navigationDestination(for: AppRoute.self) { route in
-                    RouteDestination(route: route, dependencies: dependencies)
-                }
-        }
-        .environment(\.navigate, NavigateAction { route in paths[tab, default: []].append(route) })
+    /// A push, unless one just happened: a double tap opens one screen, as Android's `navigateOnce`.
+    private func push(_ route: AppRoute, on tab: AppTab) {
+        guard settle.shouldPush() else { return }
+        paths[tab, default: []].append(route)
     }
 
-    private func path(for tab: AppTab) -> Binding<[AppRoute]> {
-        Binding(get: { paths[tab] ?? [] }, set: { paths[tab] = $0 })
+    private func stack(_ tab: AppTab, @ViewBuilder root: () -> some View) -> some View {
+        TransitionScope {
+            NavigationStack(path: path(for: tab)) {
+                root()
+                    .navigationDestination(for: AppRoute.self) { route in
+                        RouteDestination(route: route, dependencies: dependencies)
+                    }
+            }
+        }
+        .environment(\.navigate, NavigateAction { route in push(route, on: tab) })
+        .environment(\.tabReselect, reselects[tab] ?? TabReselect())
     }
+
+    /// A `NavigationLink(value:)` push goes through the same settle gate as `navigate`.
+    private func path(for tab: AppTab) -> Binding<[AppRoute]> {
+        Binding(get: { paths[tab] ?? [] }, set: { new in
+            if NavigationSettleGate.isPush(from: paths[tab] ?? [], to: new), !settle.shouldPush() { return }
+            paths[tab] = new
+        })
+    }
+}
+
+/// One shared-transition namespace per tab stack, for the avatar and search-header zooms.
+private struct TransitionScope<Content: View>: View {
+    @Namespace private var namespace
+    @ViewBuilder let content: Content
+    var body: some View { content.environment(\.sharedTransitionNamespace, namespace) }
 }
