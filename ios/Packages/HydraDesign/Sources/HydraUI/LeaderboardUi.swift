@@ -51,8 +51,9 @@ private enum LeaderboardStyle {
 
 /// A leaderboard value as the row shows it: playtime in minutes under two hours, then hours (one
 /// decimal under ten); days; or a count. Numbers group and round as Android's `NumberFormat`
-/// does (half even) in `locale`.
-public func leaderboardValue(_ kind: LeaderboardValueKind, _ value: Double, locale: Locale = .current) -> String {
+/// does (half even) in `locale`, by default the device's language as `NumberFormat`'s default
+/// locale is on Android ("2,5 h" on a Portuguese phone), not the app's English.
+public func leaderboardValue(_ kind: LeaderboardValueKind, _ value: Double, locale: Locale = DeviceLocale.current) -> String {
     switch kind {
     case .duration:
         let minutes = value / 60

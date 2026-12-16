@@ -16,12 +16,13 @@ public func formatPlaytime(_ minutes: Int) -> String {
 ///
 /// Android's `DateUtils.getRelativeTimeSpanString(time, now, MINUTE_IN_MILLIS)` behind a "Now"
 /// for anything under a minute old (or in the future): minutes and hours count elapsed time, days
-/// count calendar days in `timeZone`, and a week or more shows the date with its year.
+/// count calendar days in `timeZone`, and a week or more shows the date with its year, formatted
+/// in the device's language as `DateUtils` does (`Locale.getDefault()`), not the app's English.
 public func formatRelativeTime(
     _ epochMillis: Int64,
     now: Int64 = currentEpochMillis(),
     timeZone: TimeZone = .current,
-    locale: Locale = .current
+    locale: Locale = DeviceLocale.current
 ) -> String {
     let elapsed = now - epochMillis
     if elapsed < RelativeTime.minute { return "Now" }

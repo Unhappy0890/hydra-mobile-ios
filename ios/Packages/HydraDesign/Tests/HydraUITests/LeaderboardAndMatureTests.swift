@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import HydraModel
+import HydraData
 @testable import HydraUI
 
 @Suite struct LeaderboardTests {
@@ -17,6 +18,8 @@ import HydraModel
 
     @Test func durationsFollowTheLocale() {
         #expect(leaderboardValue(.duration, 9_000, locale: Locale(identifier: "pt_BR")) == "2,5 h")
+        // Android's `NumberFormat` default is the device's language.
+        #expect(leaderboardValue(.duration, 9_000) == leaderboardValue(.duration, 9_000, locale: DeviceLocale.current))
     }
 
     @Test(arguments: [(1.0, "1 day"), (0.0, "0 days"), (1.5, "2 days"), (2.4, "2 days"), (30.0, "30 days")])
