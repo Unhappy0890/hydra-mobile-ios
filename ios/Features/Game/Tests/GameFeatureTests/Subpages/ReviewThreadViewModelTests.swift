@@ -92,7 +92,7 @@ private func reply(_ id: String, at createdAt: Int64) -> ReviewReply {
     @Test func aPostedReplyShowsAtOnce() async throws {
         let model = model()
         _ = try await loaded(model)
-        var events = model.events.makeAsyncIterator()
+        var events = model.events.stream().makeAsyncIterator()
 
         model.setReplyText("  Nice one  ")
         model.submitReply()
@@ -118,12 +118,51 @@ private func reply(_ id: String, at createdAt: Int64) -> ReviewReply {
     @Test func deletingAReplyTakesItOut() async throws {
         let model = model()
         let own = try #require(try await loaded(model).feed.replies.first(where: \.isOwn))
-        var events = model.events.makeAsyncIterator()
+        var events = model.events.stream().makeAsyncIterator()
 
         model.deleteReply(own.id)
 
         #expect(await events.next() == .replyDeleted)
         #expect(try page(model).feed.replies.contains { $0.id == own.id } == false)
         #expect(try page(model).feed.totalCount == SubpageFixtures.replies.count - 1)
+    }
+
+    @Test func comingBackDoesNotLoadTheReviewAgain() async throws {
+        let catalogue = FixtureCatalogueRepository()
+        let model = model(catalogue)
+        _ = try await loaded(model)
+
+        // SwiftUI runs the screen's `.task(id:)` again when a pushed profile is popped.
+        await model.loadReview()
+
+        #expect(catalogue.count(.review) == 1)
+        #expect(try page(model).review.id == "rv-1")
+
+        model.retry()
+        await model.loadReview()
+        #expect(catalogue.count(.review) == 2)
+    }
+
+    @Test func eventsReachTheScreenAfterItComesBack() async throws {
+        let model = model()
+        _ = try await loaded(model)
+
+        // The screen listens, then a pushed profile covers it and SwiftUI cancels the listener.
+        let first = Task { for await _ in model.events.stream() {} }
+        await Task.yield()
+        first.cancel()
+        await first.value
+
+        let own = try #require(try page(model).feed.replies.first(where: \.isOwn))
+        model.deleteReply(own.id)
+        #expect(await eventually { model.events.hasPending })
+
+        // Back on the thread: the event sent in between still arrives.
+        var events = model.events.stream().makeAsyncIterator()
+        #expect(await events.next() == .replyDeleted)
+
+        model.setReplyText("Back again")
+        model.submitReply()
+        #expect(await events.next() == .replyPosted)
     }
 }

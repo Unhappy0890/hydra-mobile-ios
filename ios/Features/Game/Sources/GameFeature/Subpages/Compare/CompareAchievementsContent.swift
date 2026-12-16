@@ -161,9 +161,15 @@ private func filterLabel(_ filter: CompareFilter, friend: String, comparing: Boo
     }
 }
 
-/// "13/12/25": the short date that fits a status column.
-private func shortDate(_ millis: Int64) -> String {
-    Date(epochMillis: millis).formatted(.dateTime.day(.twoDigits).month(.twoDigits).year(.twoDigits))
+/// Java's `DateFormat.SHORT` in the device's locale ("12/13/25" in the US), as Android's status
+/// columns show it.
+func compareShortDate(_ millis: Int64, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+    let formatter = DateFormatter()
+    formatter.locale = locale
+    formatter.timeZone = timeZone
+    formatter.dateStyle = .short
+    formatter.timeStyle = .none
+    return formatter.string(from: Date(epochMillis: millis))
 }
 
 // MARK: - Header
@@ -395,10 +401,10 @@ private struct StatusCell: View {
         let unlocked = unlock?.unlocked == true
         VStack(spacing: 2) {
             HydraIconImage(unlocked ? .checkCircle : .lock)
-                .font(.system(size: 16, weight: .medium))
+                .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(unlocked ? HydraColors.muted : HydraColors.placeholder)
             if let at = unlock?.at {
-                Text(shortDate(at))
+                Text(compareShortDate(at))
                     .font(HydraFont.labelSmall.weight(.regular))
                     .foregroundStyle(HydraColors.secondary)
                     .lineLimit(1)

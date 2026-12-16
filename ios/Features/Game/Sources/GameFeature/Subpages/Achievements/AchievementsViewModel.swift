@@ -100,6 +100,9 @@ final class AchievementsViewModel {
     @ObservationIgnored private let catalogue: any CatalogueRepository
     @ObservationIgnored private let library: any LibraryRepository
     @ObservationIgnored private let displayPreferences: any DisplayPreferencesRepository
+    /// The attempt `loadDetails` last started, so coming back to the screen follows the details
+    /// again without blanking the page.
+    @ObservationIgnored private var collectedAttempt: Int?
 
     init(
         gameId: String,
@@ -140,9 +143,13 @@ final class AchievementsViewModel {
         }
     }
 
-    /// The game's details, until the screen goes away or `retry()` asks again.
+    /// The game's details, until the screen goes away or `retry()` asks again. SwiftUI cancels this
+    /// when another screen covers this one (Android's view model keeps collecting), so on the way
+    /// back it picks the stream up again quietly: what's shown stays, with its scroll position.
     func loadDetails() async {
-        details = .loading
+        let fresh = collectedAttempt != attempt
+        collectedAttempt = attempt
+        if fresh { details = .loading }
         do {
             for try await value in catalogue.gameDetails(gameId: gameId) {
                 details = .loaded(value)
@@ -150,7 +157,7 @@ final class AchievementsViewModel {
         } catch is CancellationError {
             return
         } catch {
-            if !Task.isCancelled { details = .failed(error) }
+            if !Task.isCancelled, fresh || details.value == nil { details = .failed(error) }
         }
     }
 

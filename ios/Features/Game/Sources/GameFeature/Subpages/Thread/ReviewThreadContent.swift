@@ -205,19 +205,15 @@ private struct ThreadReview: View {
                         Button(action: onReply) { Label("Reply", hydraIcon: .reply) }
                             .hydraButton(.text(color: HydraColors.muted), size: .regular)
                     }
-                    if onDelete != nil || onReport != nil {
-                        Menu {
-                            if let onReport {
-                                Button(action: onReport) { Label("Report review", hydraIcon: .flag) }
-                            }
-                            if let onDelete {
-                                Button(role: .destructive, action: onDelete) { Label("Delete your review", hydraIcon: .trash) }
-                            }
-                        } label: {
-                            Label("Review options", hydraIcon: .moreVertical)
-                        }
-                        .menuStyle(.button)
-                        .hydraIconButton(.plain)
+                    // One action at a time, as on Android: your review can only be deleted, someone
+                    // else's only reported, so each is its own button rather than a one-item menu.
+                    if let onDelete {
+                        Button(action: onDelete) { Label("Delete your review", hydraIcon: .trash) }
+                            .hydraIconButton(.plain, tint: HydraColors.secondary)
+                    }
+                    if let onReport {
+                        Button(action: onReport) { Label("Report review", hydraIcon: .flag) }
+                            .hydraIconButton(.plain, tint: HydraColors.secondary)
                     }
                 }
                 .padding(.top, 10)

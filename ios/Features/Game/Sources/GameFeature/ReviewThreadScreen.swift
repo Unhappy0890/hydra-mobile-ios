@@ -63,7 +63,7 @@ public struct ReviewThreadScreen: View {
     }
 
     private func handleEvents() async {
-        for await event in model.events {
+        for await event in model.events.stream() {
             if event == .reviewDeleted { dismiss() }
             toast(Toast(event.message, style: event.isFailure ? .failure : .success))
         }

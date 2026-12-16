@@ -111,4 +111,67 @@ func eventually(_ condition: () -> Bool) async -> Bool {
 
         #expect(await model.submitReview() == nil)
     }
+
+    @Test func comingBackKeepsTheFeedAndTheDetails() async throws {
+        let catalogue = FixtureCatalogueRepository()
+        let model = model(catalogue)
+        model.start()
+        await model.loadDetails()
+        await model.settle()
+
+        // SwiftUI runs the screen's tasks again each time it comes back from a pushed thread.
+        catalogue.answerDetails(.failure(URLError(.timedOut)))
+        model.start()
+        await model.loadDetails()
+        await model.settle()
+
+        #expect(catalogue.count(.reviewPage) == 1)
+        #expect(try page(model).feed.reviews.count == 4)
+    }
+
+    @Test func aDeletionWhileAwayStillCountsOnTheWayBack() async throws {
+        let catalogue = FixtureCatalogueRepository()
+        let model = model(catalogue)
+        model.start()
+        await model.loadDetails()
+        await model.loadReviewed(signedIn: true)
+        await model.settle()
+        #expect(try page(model).hasReviewed == true)
+
+        let first = Task { await model.observeDeletions() }
+        try await Task.sleep(for: .milliseconds(50))
+        first.cancel()
+        await first.value
+
+        // Your review is deleted from its thread while this screen is covered.
+        _ = try await catalogue.deleteReview(gameId: SubpageFixtures.game.id, reviewId: "rv-mine")
+
+        let again = Task { await model.observeDeletions() }
+        defer { again.cancel() }
+        #expect(await eventually { (try? page(model).hasReviewed) == false })
+        #expect(try page(model).feed.reviews.contains { $0.id == "rv-mine" } == false)
+    }
+
+    @Test func portsAreAskedByTheIdAfterTheShop() {
+        #expect(recompilationObjectId("steam:292030") == "292030")
+        #expect(recompilationObjectId("classics:a:b") == "a:b")
+        #expect(recompilationObjectId("292030") == "292030")
+        #expect(recompilationObjectId("steam:") == "")
+    }
+
+    @Test func aPortShowsItsOwnSummary() async throws {
+        let model = ReviewsViewModel(
+            gameId: SubpageFixtures.game.id,
+            recompilationSlug: FakeRecompilationsRepository.sample.slug,
+            recompilationName: FakeRecompilationsRepository.sample.name,
+            catalogue: FixtureCatalogueRepository(),
+            recompilations: FakeRecompilationsRepository()
+        )
+        model.start()
+        await model.loadDetails()
+        await model.settle()
+
+        // The port's own score (the game's isn't used); the count follows the live feed.
+        #expect(await eventually { (try? page(model).summary.average) == 4.5 })
+    }
 }

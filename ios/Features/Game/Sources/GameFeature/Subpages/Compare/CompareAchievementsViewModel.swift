@@ -79,6 +79,8 @@ final class CompareAchievementsViewModel {
 
     @ObservationIgnored private let catalogue: any CatalogueRepository
     @ObservationIgnored private let displayPreferences: any DisplayPreferencesRepository
+    /// The attempt whose comparison is in, so coming back to the screen doesn't ask again.
+    @ObservationIgnored private var resolvedAttempt: Int?
 
     init(gameId: String, userId: String, catalogue: any CatalogueRepository, displayPreferences: any DisplayPreferencesRepository) {
         self.gameId = gameId
@@ -101,14 +103,20 @@ final class CompareAchievementsViewModel {
         }
     }
 
-    /// The comparison, again on each `retry()`.
+    /// The comparison, once per `retry()` like Android's view model. SwiftUI runs this again when
+    /// the screen comes back from one it pushed (the game page); that keeps what's shown.
     func loadComparison() async {
+        let attempt = attempt
+        guard resolvedAttempt != attempt else { return }
         load = .loading
         do {
             let result = try await catalogue.compareAchievements(gameId: gameId, userId: userId)
             load = .done(result)
+            resolvedAttempt = attempt
         } catch {
-            if !Task.isCancelled { load = .failed }
+            guard !Task.isCancelled else { return }
+            load = .failed
+            resolvedAttempt = attempt
         }
     }
 

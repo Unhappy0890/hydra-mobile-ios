@@ -56,6 +56,13 @@ final class ReviewsViewModel {
     @ObservationIgnored private let recompilations: any RecompilationsRepository
     @ObservationIgnored private var pageTask: Task<Void, Never>?
     @ObservationIgnored private var feedGeneration = 0
+    @ObservationIgnored private var started = false
+    /// The details attempt `loadDetails` last started, so coming back to the screen follows the
+    /// details again without blanking the page.
+    @ObservationIgnored private var collectedAttempt: Int?
+    /// The deleted reviews last seen, so a deletion made while another screen covered this one
+    /// still counts as one (Android's `deletedReviews.drop(1)` runs for the view model's lifetime).
+    @ObservationIgnored private var seenDeletions: Set<String>?
 
     struct DetailsAttempt: Hashable {
         var number: Int
@@ -104,22 +111,29 @@ final class ReviewsViewModel {
 
     // MARK: Loading
 
-    /// Starts the first page and the port's summary; call once, on appear.
+    /// Starts the first page and the port's summary, once: Android does it in the view model's
+    /// init, and SwiftUI calls this again each time the screen comes back.
     func start() {
-        if feed.reviews.isEmpty, pageTask == nil { loadNextPage() }
+        guard !started else { return }
+        started = true
+        loadNextPage()
         loadPortSummary()
     }
 
-    /// The game's details; a quiet attempt keeps what's shown until fresh details arrive.
+    /// The game's details; a quiet attempt keeps what's shown until fresh details arrive. SwiftUI
+    /// cancels this when another screen covers this one, and on the way back it follows the stream
+    /// again just as quietly.
     func loadDetails() async {
-        let quiet = detailsAttempt.quiet
-        if !quiet { details = .loading }
+        let attempt = detailsAttempt
+        let fresh = !attempt.quiet && collectedAttempt != attempt.number
+        collectedAttempt = attempt.number
+        if fresh { details = .loading }
         do {
             for try await value in catalogue.gameDetails(gameId: gameId) {
                 details = .loaded(value)
             }
         } catch {
-            if !Task.isCancelled, !quiet { details = .failed(error) }
+            if !Task.isCancelled, fresh || details.value == nil { details = .failed(error) }
         }
     }
 
@@ -133,11 +147,13 @@ final class ReviewsViewModel {
 
     /// Reviews deleted anywhere leave the feed; deleting your own lets you review again.
     func observeDeletions() async {
-        var first = true
         for await removed in catalogue.deletedReviews {
             removeFromFeed(removed)
-            if !first, reviewed == true { reviewed = (try? await catalogue.hasReviewed(gameId: gameId, recompilationSlug: recompilationSlug)) ?? reviewed }
-            first = false
+            let changed = seenDeletions.map { $0 != removed } ?? false
+            seenDeletions = removed
+            if changed, reviewed == true {
+                reviewed = (try? await catalogue.hasReviewed(gameId: gameId, recompilationSlug: recompilationSlug)) ?? reviewed
+            }
         }
     }
 
@@ -160,7 +176,7 @@ final class ReviewsViewModel {
 
     private func loadPortSummary() {
         guard let slug = recompilationSlug else { return }
-        let objectId = gameId.split(separator: ":", maxSplits: 1).last.map(String.init) ?? gameId
+        let objectId = recompilationObjectId(gameId)
         Task {
             guard let details = try? await recompilations.details(objectId: objectId, slug: slug) else { return }
             portSummary = ReviewSummary(average: details.averageScore, count: details.reviewCount)
@@ -284,4 +300,11 @@ final class ReviewsViewModel {
         loadNextPage()
         return true
     }
+}
+
+/// The object id a port's details are asked by: everything after the shop prefix ("steam:292030"
+/// → "292030"), or the whole id when there's none. Kotlin's `substringAfter(':')`.
+func recompilationObjectId(_ gameId: String) -> String {
+    guard let colon = gameId.firstIndex(of: ":") else { return gameId }
+    return String(gameId[gameId.index(after: colon)...])
 }

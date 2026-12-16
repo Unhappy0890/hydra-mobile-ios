@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import HydraData
 import HydraModel
+import HydraUI
 
 // Android's ReviewThreadViewModel.kt.
 
@@ -79,9 +80,11 @@ final class ReviewThreadViewModel {
     private var draft = ReplyDraft()
     private var playtimeMinutes = 0
 
-    /// Toasts and navigation the screen acts on, one at a time.
-    @ObservationIgnored private(set) var events: AsyncStream<ReviewThreadEvent>
-    @ObservationIgnored private let eventSink: AsyncStream<ReviewThreadEvent>.Continuation
+    /// Toasts and navigation the screen acts on, one at a time: `events.stream()` in `.task`.
+    /// Events sent while another screen covers this one wait for it to come back.
+    @ObservationIgnored let events = EventQueue<ReviewThreadEvent>()
+    /// The attempt whose review is in, so coming back to the screen doesn't load it again.
+    @ObservationIgnored private var resolvedAttempt: Int?
     @ObservationIgnored private let catalogue: any CatalogueRepository
     @ObservationIgnored private let library: any LibraryRepository
     @ObservationIgnored private var votingReview = false
@@ -100,7 +103,6 @@ final class ReviewThreadViewModel {
         self.recompilationSlug = recompilationSlug
         self.catalogue = catalogue
         self.library = library
-        (events, eventSink) = AsyncStream.makeStream()
     }
 
     var uiState: ReviewThreadUiState {
@@ -124,12 +126,19 @@ final class ReviewThreadViewModel {
 
     // MARK: Loading
 
+    /// The review, once per `retry()` like Android's view model. SwiftUI runs this again when the
+    /// screen comes back from one it pushed (a profile); that keeps what's shown.
     func loadReview() async {
+        let attempt = attempt
+        guard resolvedAttempt != attempt else { return }
         review = .loading
         do {
             review = .loaded(try await catalogue.review(gameId: gameId, reviewId: reviewId, recompilationSlug: recompilationSlug))
+            resolvedAttempt = attempt
         } catch {
-            if !Task.isCancelled { review = .failed(error) }
+            guard !Task.isCancelled else { return }
+            review = .failed(error)
+            resolvedAttempt = attempt
         }
     }
 
@@ -219,7 +228,7 @@ final class ReviewThreadViewModel {
         Task {
             defer { votingReview = false }
             let voted = (try? await catalogue.voteReview(gameId: gameId, reviewId: reviewId, vote: vote)) ?? false
-            if !voted { eventSink.yield(.voteFailed) }
+            if !voted { events.send(.voteFailed) }
         }
     }
 
@@ -232,7 +241,7 @@ final class ReviewThreadViewModel {
             defer { votingReplies.remove(replyId) }
             let voted = try? await catalogue.voteReply(gameId: gameId, reviewId: reviewId, reply: original, vote: vote)
             replaceReply(voted ?? original)
-            if voted == nil { eventSink.yield(.voteFailed) }
+            if voted == nil { events.send(.voteFailed) }
         }
     }
 
@@ -256,7 +265,7 @@ final class ReviewThreadViewModel {
             let reply = try? await catalogue.postReply(gameId: gameId, reviewId: reviewId, text: current.text.trimmingCharacters(in: .whitespacesAndNewlines))
             guard let reply else {
                 draft.isSubmitting = false
-                eventSink.yield(.replyFailed)
+                events.send(.replyFailed)
                 return
             }
             draft = ReplyDraft()
@@ -264,7 +273,7 @@ final class ReviewThreadViewModel {
             // merging by id keeps a single copy, so the offset stays as it is.
             feed.replies = mergeReplies(feed.replies, [reply])
             feed.totalCount += 1
-            eventSink.yield(.replyPosted)
+            events.send(.replyPosted)
         }
     }
 
@@ -273,20 +282,20 @@ final class ReviewThreadViewModel {
     func deleteReview() {
         Task {
             let deleted = (try? await catalogue.deleteReview(gameId: gameId, reviewId: reviewId)) ?? false
-            eventSink.yield(deleted ? .reviewDeleted : .reviewDeleteFailed)
+            events.send(deleted ? .reviewDeleted : .reviewDeleteFailed)
         }
     }
 
     func deleteReply(_ replyId: String) {
         Task {
             guard (try? await catalogue.deleteReply(gameId: gameId, reviewId: reviewId, replyId: replyId)) == true else {
-                eventSink.yield(.deleteFailed)
+                events.send(.deleteFailed)
                 return
             }
             feed.replies.removeAll { $0.id == replyId }
             feed.totalCount = max(feed.totalCount - 1, 0)
             feed.nextSkip = feed.nextSkip.map { max($0 - 1, 0) }
-            eventSink.yield(.replyDeleted)
+            events.send(.replyDeleted)
         }
     }
 

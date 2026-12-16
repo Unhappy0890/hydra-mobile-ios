@@ -23,6 +23,15 @@ private func compared(
 }
 
 @Suite struct CompareSortingTests {
+    @Test func unlockDatesAreTheShortDateOfTheLocale() {
+        let utc = TimeZone(identifier: "UTC")!
+        let december13 = Int64(1_765_584_000_000)  // 2025-12-13T00:00:00Z
+
+        #expect(compareShortDate(december13, locale: Locale(identifier: "en_US"), timeZone: utc) == "12/13/25")
+        #expect(compareShortDate(december13, locale: Locale(identifier: "en_GB"), timeZone: utc) == "13/12/2025")
+        #expect(compareShortDate(december13, locale: Locale(identifier: "pt_BR"), timeZone: utc) == "13/12/2025")
+    }
+
     @Test func filtersCountYoursOnlyWhileComparing() {
         let both = compared("both", mine: true, theirs: true)
         let mineOnly = compared("mine", mine: true, theirs: false)
@@ -149,5 +158,27 @@ private func compared(
 
         model.reveal("a-mirror")
         #expect(try ready(model).entries.map(\.id) == ["set-2", "a-mirror"])
+    }
+
+    @Test func comingBackKeepsTheComparisonWithoutAskingAgain() async throws {
+        let catalogue = FixtureCatalogueRepository()
+        let model = CompareAchievementsViewModel(
+            gameId: SubpageFixtures.game.id, userId: FakeData.ana.id, catalogue: catalogue,
+            displayPreferences: HydraDependencies.fake().displayPreferences
+        )
+        await model.loadComparison()
+        model.setComparing(false)
+
+        // Back from the game page it pushed: SwiftUI runs the screen's `.task(id:)` again.
+        catalogue.answerComparison(.failure(URLError(.timedOut)))
+        await model.loadComparison()
+
+        #expect(catalogue.count(.compareAchievements) == 1)
+        #expect(try ready(model).comparing == false)
+
+        model.retry()
+        await model.loadComparison()
+        #expect(catalogue.count(.compareAchievements) == 2)
+        #expect(model.uiState == .error)
     }
 }

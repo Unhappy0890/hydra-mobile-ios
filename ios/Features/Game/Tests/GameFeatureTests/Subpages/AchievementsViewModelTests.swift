@@ -84,4 +84,32 @@ import HydraModel
         #expect(page.sections.map(\.sort) == [.recent, .mostPoints])
         #expect(page.sections[1].achievements.first?.id == "a-gwent")
     }
+
+    @Test func comingBackKeepsThePageWhileTheDetailsComeAgain() async throws {
+        let catalogue = FixtureCatalogueRepository()
+        let model = AchievementsViewModel(
+            gameId: SubpageFixtures.game.id, catalogue: catalogue, library: FakeLibraryRepository(),
+            displayPreferences: HydraDependencies.fake().displayPreferences
+        )
+        await model.loadDetails()
+        _ = try page(model)
+
+        // Back from a pushed screen: the details are followed again, and the page stays meanwhile.
+        catalogue.answerDetails(.never)
+        let again = Task { await model.loadDetails() }
+        #expect(await eventually { catalogue.count(.gameDetails) == 2 })
+        _ = try page(model)
+        again.cancel()
+        await again.value
+
+        // A failure on the way back doesn't replace what's shown either.
+        catalogue.answerDetails(.failure(URLError(.timedOut)))
+        await model.loadDetails()
+        _ = try page(model)
+
+        // Retry is a fresh start: loading, then the error.
+        model.retry()
+        await model.loadDetails()
+        #expect(model.uiState == .error)
+    }
 }

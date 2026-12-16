@@ -538,7 +538,7 @@ struct AchievementIcon: View {
                     .blur(radius: 7)
                     .opacity(0.55)
                 HydraIconImage(.eyeOff)
-                    .font(.system(size: 18, weight: .medium))
+                    .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(HydraColors.body)
             } else if locked {
                 image(achievement.lockedIconUrl ?? achievement.iconUrl)
@@ -553,7 +553,7 @@ struct AchievementIcon: View {
         .overlay(alignment: .bottomTrailing) {
             if (locked || unlocked) && !covered {
                 HydraIconImage(locked ? .lock : .check)
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(locked ? HydraColors.secondary : HydraColors.muted)
                     .frame(width: 20, height: 20)
                     .background(HydraColors.surfaceLow, in: shape)
