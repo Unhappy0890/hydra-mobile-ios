@@ -1,0 +1,2073 @@
+# Hydra iOS parity checklist
+
+Acceptance checklist for the iOS port (`ios/`) against the Android app (`app/`, `core/`, `feature/*`). Android is the spec (see `ios/AGENTS.md`). One section per module; each line is a user-visible behaviour a reviewer can verify on the simulator or in code. Citations are `File.kt:line` in the Android tree. `⚠︎` marks easy-to-miss behaviour (subtle state rules, race guards, special cases). Each section or screen ends with a **Possible gaps** list: Android behaviours with no iOS equivalent evident in `ios/AGENTS.md` or `AppRoute.swift`.
+
+Reviewer tip: run the simulator with `-HydraFakes YES` and `-HydraRoute <case>` (see `ios/AGENTS.md`) to reach a screen directly.
+
+## Platform mapping
+
+| Android mechanism | iOS equivalent the port uses | Source |
+|---|---|---|
+| Snackbar | `@Environment(\.toast)` toast (glass) | AGENTS.md "UI layer" |
+| ModalBottomSheet | `.sheet` with `.presentationDetents` | AGENTS.md |
+| AlertDialog | `.alert` / `.confirmationDialog` | AGENTS.md |
+| DropdownMenu | `Menu` | AGENTS.md |
+| Bottom bar hidden on full-screen screens | `.toolbarVisibility(.hidden, for: .tabBar)` | AGENTS.md |
+| Top bar (fills on scroll) | `.navigationTitle`/`.navigationSubtitle` + `.toolbar`; fill-on-scroll becomes `.scrollEdgeEffectStyle(.soft, for: .top)`; no bar backgrounds | AGENTS.md |
+| Navigation routes (`@Serializable` routes) | `AppRoute` + `NavigationLink(value:)` / `@Environment(\.navigate)`; mapped in `App/RouteDestination.swift` | AGENTS.md, AppRoute.swift |
+| Tab switching | `@Environment(\.selectTab)` with `AppTab` (home, library, friends, ranking, settings) | AGENTS.md, AppRoute.swift |
+| Sign-in gating | `@Environment(\.account)` (`signedIn`, `requestSignIn()`) | AGENTS.md |
+| Back-to-Home on system back from non-Home tab | dropped: iOS has no system back (task brief; not stated in AGENTS.md) | task brief |
+| FCM push | APNs directly (no Firebase) | AGENTS.md |
+| Firebase Crashlytics | MetricKit | AGENTS.md |
+| posthog-android | `posthog-ios` | AGENTS.md |
+| DataStore preferences | `UserDefaults(suiteName: "gg.hydralauncher.mobile")` behind a protocol | AGENTS.md |
+| Keystore-encrypted session | Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`) | AGENTS.md |
+| ConnectivityManager | `NWPathMonitor` | AGENTS.md |
+| OkHttp WebSocket | `URLSessionWebSocketTask` | AGENTS.md |
+| Coil `AsyncImage` | `RemoteImage` (HydraDesign) | AGENTS.md |
+| `stringResource` / `pluralStringResource` | English literals verbatim / `^[\(n) game](inflect: true)` or explicit branches | AGENTS.md |
+| `contentDescription` | `.accessibilityLabel` with the same words | AGENTS.md |
+| Add-to-library morph, favourite burst, hero parallax | SwiftUI springs; respect `accessibilityReduceMotion` | AGENTS.md |
+| Material buttons / chips | `.hydraButton(.primary/.outline/.danger/.cloud)`, `.hydraIconButton()`, `hydraGlass()` (navigation layer only) | AGENTS.md |
+| Material toggles / tint | tint `HydraColors.muted`, toggles `brandTeal`; no system blue | AGENTS.md |
+| Theme (dark only), locale (en only) | dark only, English only | AGENTS.md |
+
+Not covered by AGENTS.md (reviewers should treat as open decisions; see each section's gaps): predictive-back motion, shared-element avatar transitions, notification channels, chat sound, photo pickers, share sheet, keyboard-height emoji panel, orientation policy, AVPlayer trailers, HTML rendering, WebView sign-in callback interception.
+
+## app (shell)
+
+### Launch and root state
+- [ ] Launch state machine: `Loading` until session restored; then `Main` if onboarding completed else `Onboarding` — `HydraAppViewModel.kt:93`
+- [ ] ⚠︎ `Loading` shows only a `SurfaceLowest` blank (system splash covers it); iOS must hold launch screen until `sessionRepository.restored` — `HydraApp.kt:128`, `MainActivity.kt:25`
+- [ ] Launch-state change cross-fades: fadeIn 400 ms togetherWith fadeOut 300 ms — `HydraApp.kt:123`
+- [ ] Onboarding replaces whole app (no tabs); onboarding owns the first-entrance animated splash (the system splash is a blank #0D0D0D) — `HydraApp.kt:129`, `MainActivity.kt:23`
+- [ ] ⚠︎ Guest "Sign in" = `onboardingRepository.reset()` which sends app back to Onboarding (state `Onboarding` again) — `HydraAppViewModel.kt:170`
+- [ ] Dark-only, light status/nav bar icons, edge-to-edge transparent bars — `MainActivity.kt:26`
+- [ ] Portrait only (`screenOrientation=portrait`); soft input adjustResize — `AndroidManifest.xml:24`
+- [ ] Android declares no deep links / URL intent filters (only MAIN/LAUNCHER); only push-intent opening — `AndroidManifest.xml:27`
+- [ ] Permissions: INTERNET, ACCESS_NETWORK_STATE, POST_NOTIFICATIONS — `AndroidManifest.xml:5`
+
+### Tab shell
+- [ ] Five tabs in order Home, Library, Friends, Ranking, Settings; labels `nav_home` "Home", `nav_library` "Library", `nav_friends` "Friends", `nav_ranking` "Ranking", `nav_settings` "Settings" — `HydraNavigationBar.kt:29`
+- [ ] ⚠︎ Ranking tab only present when `leaderboardsRepository.features.enabled`; initial value computed from current features — `HydraAppViewModel.kt:62`
+- [ ] ⚠︎ If features become `known` and the selected tab is no longer in destinations (Ranking removed while selected) reset selection to Home — `HydraApp.kt:156`
+- [ ] Selected tab survives rotation/process (rememberSaveable); tabs are sections, not stacks: switching keeps each tab's scroll/filter state (saveable state per tab) — `HydraApp.kt:155`, `HydraTabsShell.kt:66`
+- [ ] Detail screens sit above the shell (bar hidden, tab selection untouched) — `HydraTabsShell.kt:22`
+- [ ] ⚠︎ Tapping the already-selected tab emits a "reselect" for that tab only → screen scrolls to top (see `ScrollToTopOnTabReselect`) — `HydraTabsShell.kt:54`
+- [ ] ⚠︎ Back on a non-Home tab returns to Home (tab's own back handlers win, e.g. search/overlays) — `HydraTabsShell.kt:43`
+- [ ] Friends tab badge = received friend requests + chat `totalUnread` + official chat unread; red badge, shows "99+" above 99; a11y `nav_friends_badge` "%1$d new"; hidden at 0 — `HydraAppViewModel.kt:77`, `HydraNavigationBar.kt:56`
+- [ ] Selected label bold, unselected medium; 1 dp top divider on bar — `HydraNavigationBar.kt:48`
+- [ ] Notifications badge (unread count) is passed to Home and Ranking top bars (not a tab badge); also to leaderboard sub-screens — `HydraApp.kt:258`, `HydraApp.kt:279`, `HydraApp.kt:312`
+- [ ] Tab-switch shortcuts from content: Home "see library" → Library tab, "see friends" → Friends tab — `HydraApp.kt:256`
+- [ ] ⚠︎ `onFindFriends` (leaderboards), `onLibraryClick` (leaderboards), profile `onFriendsClick`, profile `onSettingsClick`: pop back to the tab shell root (only if pop succeeded) THEN select Friends/Library/Friends/Settings tab — `HydraApp.kt:304`, `HydraApp.kt:307`, `HydraApp.kt:336`, `HydraApp.kt:346`
+
+### Foreground, offline, badges
+- [ ] Foreground lifecycle (start/stop): chat + official chat sockets live only while on screen (`setForeground`); on foreground also `notificationsRepository.refreshCount()` — `HydraAppViewModel.kt:86`, `HydraApp.kt:173`
+- [ ] Offline banner shows `offline_banner` "You're offline · showing saved data" with wifi-off icon (16 dp) on `SurfaceHigh` strip; fade + expand/shrink from bottom — `OfflineBanner.kt:28`
+- [ ] ⚠︎ Offline is debounced: goes offline only after 1500 ms (`OFFLINE_GRACE_MILLIS`); coming online hides immediately (0 ms); hides while no subscribers 5 s — `HydraAppViewModel.kt:113`
+- [ ] Banner sits at bottom above tab bar (on tabs) or above system nav bar (detail screens), inset animates between the two — `HydraApp.kt:164`, `HydraApp.kt:385`
+- [ ] Snackbar/toast host sits above bar and stacks above banner height while banner shows — `HydraApp.kt:187`
+- [ ] Toast look: black `Background` card, 4 px radius, 1 dp `BorderStrong` hairline, `Muted` text, action label in `Muted` text button — `HydraApp.kt:188`
+- [ ] App-wide environment provided: snackbar host, app-lifetime coroutine scope (toasts/actions outlive screens), account access, display preferences, shared-transition scope — `HydraApp.kt:211`
+
+### Chat sound
+- [ ] ⚠︎ Any incoming chat message (`chatRepository.incomingMessages`) plays a short sound at volume 0.35, 1 stream max, notification-communication usage (respects silent mode); runs app-wide while VM alive, regardless of screen — `HydraAppViewModel.kt:57`, `ChatMessageSound.kt:13`, `ChatMessageSound.kt:29`
+
+### Navigation graph and transitions
+- [ ] Motion: every push slides new screen in from right over old; old drifts 1/4 left and fades to alpha 0.6; pop is the mirror; 400 ms emphasized-decelerate (0.2,0,0,1); predictive-back uses linear so screen follows finger — `NavMotion.kt:22`
+- [ ] ⚠︎ Tabs ⇄ Search uses fade (SearchFadeIn/Out) instead of slide — `HydraApp.kt:235`
+- [ ] Avatars fly between destinations (shared element) and search header shared bounds (400 ms emphasized) — `HydraApp.kt:210`, `SharedAvatar.kt:39`, `SharedAvatar.kt:53`
+- [ ] ⚠︎ All navigate/pop go through `navigateOnce/popOnce/popToOnce`: ignored while current entry not RESUMED (blocks double-tap double-push and mid-transition pops) — `SettledNavigation.kt:7`
+- [ ] Route table (Android destination → iOS): Tabs(root); recompilation → `AppRoute.recompilation`; cloud → `.cloudSaves/.gameCloud/.cloudGift`; leaderboards → `.leaderboard/.leaderboardStats`; search → `.search`; game → `.game/.achievements/.compareAchievements/.reviews/.reviewThread`; profile → `.profile/.profileFriends`; conversation → `.conversation/.officialChat`; notifications → `.notifications`; screenshots → `.gameScreenshots/.screenshot`; hiddenGames → `.hiddenGames`; settings section → `.settingsSection`; blockedUsers → `.blockedUsers` — `HydraApp.kt:224`
+- [ ] Cross-screen edges wired in shell (verify each pushes the right `AppRoute`): game→achievements/reviews/review thread/screenshot/game screenshots/game leaderboard/game cloud/recompilation/next suggestion; recompilation→game (`navigateBackToGame`)/recompilation reviews; leaderboards→profile/game(back-to)/search/notifications; search→game/surprise game; profile→game/review thread/conversation/screenshot/compare/profile friends/profile; notifications→profile/my profile/game/review/screenshot/cloud gift/souvenir; settings section→blocked users; blocked users→profile; cloud→game cloud/profile — `HydraApp.kt:290`
+- [ ] ⚠︎ `navigateBackToGame` (recompilation/leaderboard game taps) is back-to-existing-game, not a new push — `HydraApp.kt:292`, `HydraApp.kt:303`
+- [ ] ⚠︎ `replaceWithSurpriseGame` (game "next suggestion") replaces current game in the stack; `navigateToSurpriseGame` from search pushes `.game(fromSurprise: true)`; `replaceScreenshot` (screenshot browse) replaces instead of pushing — `HydraApp.kt:317`, `HydraApp.kt:331`, `HydraApp.kt:370`
+- [ ] ⚠︎ My profile = `ProfileRoute(ProfileRepository.SELF)`; souvenir = profile route with `souvenirId` — `HydraApp.kt:178`
+- [ ] `CloudGiftPrompt` overlay rendered over whole app (always mounted); its profile tap pushes profile — `HydraApp.kt:392`
+- [ ] Back handling: system/gesture back pops one screen (predictive back enabled); no custom exit confirmations — `AndroidManifest.xml:14`
+
+### Analytics screen names
+- [ ] ⚠︎ Screen event fired when back-stack entry or name changes (not on every recomposition); on tabs the name is the lowercased tab (`home`,`library`,`friends`,`ranking`,`settings`); otherwise derived from route class name — `HydraApp.kt:160`
+- [ ] Route→name: strip package, `/`/`?` params, `Route` suffix, camelCase→snake_case lowercase, must match `^[a-z0-9_]{1,64}$` else `other` (e.g. `ProfileRoute`→`profile`, `HiddenGamesRoute`→`hidden_games`) — `AnalyticsRules.kt:29`
+- [ ] Onboarding fires `screen("onboarding")` and `app_start` once when launchState leaves Loading — `HydraAppViewModel.kt:101`
+- [ ] `app_start` event with `start_ms` (process start→now) only if ≤ 60 000 ms; once per process; then update check — `Analytics.kt:68`, `Analytics.kt:246`
+- [ ] `update_installed` {from,to} when stored app version differs and previous existed; version must match `^[0-9][A-Za-z0-9.+-]{0,31}$` else `other` — `Analytics.kt:211`, `AnalyticsRules.kt:42`
+- [ ] `push_open` {kind} for kinds chat_message / official_message / notification — `HydraAppViewModel.kt:130`, `Analytics.kt:80`
+- [ ] `sign_in` / `sign_out` events on user change; sign_out sends summary first; identify with public id only if matches `^[A-Za-z0-9_-]{1,200}$` — `Analytics.kt:162`
+- [ ] `ui_summary` {screens: counts, screen_seconds, duration_s} sent 2 s after backgrounding; skipped if empty (no screens and < 1 s); seconds rounded to 0.1 — `Analytics.kt:192`, `AnalyticsRules.kt:54`
+- [ ] ⚠︎ Sampling: remote settings JSON (version must be 1, `enabled`, `mobile.percent`/`detailPercent` in 0..100), per-install random bucket 0..9999 persisted; usage on if bucket < percent*100; detail (screens) on if < detailPercent*100; fetch timeout 15 s; any failure = off — `AnalyticsRules.kt:21`, `Analytics.kt:135`
+- [ ] ⚠︎ Daily cap (UTC day): 60 events/day, 40 for `$screen` events; `$identify` exempt — `AnalyticsRules.kt:46`, `Analytics.kt:155`
+- [ ] Opt-out via `DisplayPreferences.usageAnalytics` (default true): optOut + reset + clear queue + clear identified id; disabled in debug/no token — `Analytics.kt:50`, `Analytics.kt:82`
+- [ ] Common props `app=mobile`, `environment=production`, `platform=android` (→ ios), `locale` (2-3 letter, default `en`), `app_version`; device/network detail props stripped; autocapture, replay, surveys, flags all off; identified-only person profiles — `Analytics.kt:104`, `Analytics.kt:111`, `Analytics.kt:247`
+
+### Push handling
+- [ ] Push payload kinds: `chat_message` (senderId, senderDisplayName, title, body, hasAttachments), `official_message` (messageId, title, body, preview), `notification` (notificationId, type, variables, url, pictureUrl, title, body); all carry `recipientId` — `PushMessage.kt:3`
+- [ ] ⚠︎ Foreground app: push is NOT shown (live data covers it) — `HydraMessagingService.kt:23`
+- [ ] ⚠︎ Only shown if payload `recipientId` == signed-in user id (checked before render and again under lock at post time, so sign-out/switch never leaks) — `HydraMessagingService.kt:27`, `PushNotifier.kt:69`
+- [ ] Render budget 8 s (`RENDER_TIMEOUT_MILLIS`) — `HydraMessagingService.kt:33`
+- [ ] Notification not posted without notification permission — `PushNotifier.kt:63`
+- [ ] Chat push: title = `title` ?: senderDisplayName (none → drop); body = `body` else `push_chat_image` "Sent you an image" (hasAttachments=="true") else `push_chat_message` "Sent you a message"; private on lock screen; channel Messages — `PushNotifier.kt:77`
+- [ ] Notification push: body = server `body` (+ `title` only then) else locally rendered text from `fromPush(...)`/`notificationText(kind)`; big-text style; channel Activity — `PushNotifier.kt:89`
+- [ ] Official push: body = `body` ?: `preview` ?: `push_official_message` "You have a new message from Hydra"; title = `title` ?: `push_official_sender` "Hydra"; channel Hydra announcements — `PushNotifier.kt:107`
+- [ ] ⚠︎ Replace-by-tag: chat per `chat:<senderId>`, notification per `notification:<id>`, official per `official:<messageId>` (same tag replaces; separate id per conversation) — `PushNotifier.kt:47`
+- [ ] Channels (Android-only concept; iOS = categories/none): `push_channel_chat` "Messages" (high), `push_channel_activity` "Activity" + desc "Friend requests, likes, replies and other notifications" (default), `push_channel_hydra` "Hydra announcements" — `PushNotifier.kt:28`
+- [ ] `clearAll()` on push unavailable/sign-out removes every delivered notification — `PushRegistrar.kt:62`
+- [ ] Registration: when `push.availability` is true → register token/installation id, retry with exponential backoff 5 s ×2 up to 5 min; when false → unregister, mark preference `registered` false — `PushRegistrar.kt:35`, `PushRegistrar.kt:77`, `PushRegistrar.kt:94`
+- [ ] Tap handling `openPush(data)`: parse kind → set `PushTarget`: chat → friend lookup (500 ms timeout on `friendsRepository.friends`) else fallback `UserSummary(senderId, senderDisplayName, no avatar, not subscriber)`; official → official chat; notification → `fromPush` + **markRead(id)** then target by kind; unknown kind/missing ids ignored — `HydraAppViewModel.kt:129`, `HydraAppViewModel.kt:176`
+- [ ] ⚠︎ Navigation runs only after nav is settled (waits frames); chat → `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)`, official → `.officialChat`, notification → same target as tapping it in the list via `openNotificationTarget`, falling back to `.notifications` when it has no target; then target consumed — `PushEffects.kt:43`
+- [ ] ⚠︎ Intent ignored when re-launched from history (don't replay old push); handled on cold start only when no saved state, and on `onNewIntent` — `MainActivity.kt:32`, `MainActivity.kt:45`
+- [ ] Push pushes on top of current stack (no reset to tabs) — `PushEffects.kt:47`
+- [ ] Notification permission prompt: asked at most once ever (`permissionAsked` pref), only when push is available and not already granted, API 33+ — `PushEffects.kt:68`, `HydraAppViewModel.kt:163`
+
+### Image cache / prefetch
+- [ ] Disk image cache 250 MB at `image_cache`; images served from disk offline — `HydraApplication.kt:43`, `HydraApplication.kt:55`
+- [ ] ⚠︎ Prefetch only when online AND unmetered (Wi-Fi), re-checked per image; debounce 3 s after library burst; order: own avatar + banner (only if profile has friendCode), all covers, then heroes+logos; dedupe, skip blank; stops at 70% of cache; decode size 64 px; skips ones already on disk — `ImagePrefetcher.kt:40`, `ImagePrefetcher.kt:49`, `ImagePrefetcher.kt:89`
+
+## core/ui
+
+### Account gating and toasts
+- [ ] `AccountAccess(signedIn, signIn)` environment; default signed-in (previews) — `Account.kt:18`
+- [ ] `SignInPrompt(icon,title,message)`: empty state with "Sign in" (`core_ui_sign_in`) button + log-in icon calling `signIn` — `Account.kt:25`
+- [ ] ⚠︎ `rememberSignInSnackbar`: toast with message and action "Sign in"; tapping the action performs signIn; scoped to caller's scope — `Account.kt:49`
+- [ ] Snackbar host + app coroutine scope are app-wide (toasts survive screen exit) — `UserUi.kt:33`, `UserUi.kt:35`
+
+### Navigation helpers
+- [ ] Settled-navigation guard (see shell) — `SettledNavigation.kt:7`
+- [ ] `ScrollToTopOnTabReselect`: no-op if list empty; if first visible index > 6 jump to item 6 first, then animate to 0 — `TabReselect.kt:14`, `TabReselect.kt:19`
+- [ ] Shared avatar (flies between destinations, key `avatar-<userId>`, once per user per screen, never inside sheet/dialog) and `search-header` shared bounds, 400 ms emphasized — `SharedAvatar.kt:39`, `SharedAvatar.kt:26`
+
+### LaunchGuard (external launches)
+- [ ] ⚠︎ `launch(key)` ignored while one pending; pending released when app resumes after leaving it, or after 2000 ms if the app never paused; exception releases immediately — `LaunchGuard.kt:25`, `LaunchGuard.kt:79`
+
+### Mature content
+- [ ] Mature dialog: title/message, "Continue" (`core_ui_mature_continue`) / "Go back" (`core_ui_mature_go_back`); outside-tap does NOT dismiss, back = go back — `MatureContent.kt:17`
+- [ ] Game variant: title `core_ui_mature_game_title` "This game contains inappropriate content", message `core_ui_mature_game_message` "%1$s contains content that may not be suitable for all ages. Are you sure you want to continue?" — `MatureContent.kt:46`
+- [ ] ⚠︎ Mature cover: blur(radius) + black scrim of `dim`; on Android < 12 (no blur) opaque-ish 0.92 scrim instead — `MatureContent.kt:55`
+- [ ] Respect `DisplayPreferences.disableMatureContentAlert` (when true no alert/cover) — `GalleryViewer.kt:151`
+
+### Gallery viewer (souvenirs + screenshots)
+- [ ] Full-screen black dialog, horizontal pager (keyed by item key), starts at `initialIndex` clamped — `GalleryViewer.kt:147`, `GalleryViewer.kt:179`
+- [ ] ⚠︎ Item types: souvenir (full = `screenshotUrl`) / screenshot (full = `imageUrl`→`thumbnailUrl`; filmstrip thumb = `thumbnailUrl`→`imageUrl`) — `GalleryViewer.kt:96`, `GalleryViewer.kt:111`
+- [ ] ⚠︎ Zoom: pinch 1×–5×, double-tap toggles 2.5× zooming toward finger, reset to 1× on every page change; pan clamped to frame; pager swipe disabled while zoomed (>1.01×); single finger only pans when zoomed — `GalleryViewer.kt:89`, `GalleryViewer.kt:161`, `GalleryViewer.kt:182`, `GalleryViewer.kt:281`, `GalleryViewer.kt:304`
+- [ ] Single tap toggles chrome (top bar, dots, filmstrip, info) with fade; a11y action label `core_ui_souvenir_hide_details` "Hide details"/`core_ui_souvenir_show_details` "Show details"; chrome state saved across rotation — `GalleryViewer.kt:148`, `GalleryViewer.kt:199`
+- [ ] Zoom pill while zoomed: `core_ui_souvenir_zoom` "%1$s×" (1 decimal) + `core_ui_souvenir_zoom_reset` "Double-tap to reset" — `GalleryViewer.kt:232`, `GalleryViewer.kt:646`
+- [ ] ⚠︎ Load more: when current page ≥ size − 3 call `onLoadMore` (fires on every page/size change in that window) — `GalleryViewer.kt:94`, `GalleryViewer.kt:164`
+- [ ] Top bar: close (`core_ui_close` "Close"); counter `core_ui_souvenir_counter` "%1$d of %2$d" only when >1 item; screenshot Info button (`core_ui_screenshot_details` "Screenshot details") if handler given; souvenir "More options" menu (`core_ui_souvenir_more`) only if any of visibility/delete/report handlers exist — `GalleryViewer.kt:339`
+- [ ] Souvenir menu order: "Change visibility" (`core_ui_souvenir_visibility`, lock icon), "Delete souvenir" (`core_ui_souvenir_delete`, red), "Report souvenir" (`core_ui_souvenir_report`); each shown only if its handler is provided; menu closes before invoking — `GalleryViewer.kt:400`
+- [ ] Page dots: max 5 window centred on current, selected dot wide (18×6), others 6×6 at 0.35 alpha; hidden when <2 items — `GalleryViewer.kt:91`, `GalleryViewer.kt:436`
+- [ ] Filmstrip: 72×41 thumbs, current at full alpha with 2 dp border, others 0.6; auto-scrolls so selected sits 3rd; tap animates pager to page; a11y label counter; hidden when <2 items — `GalleryViewer.kt:457`
+- [ ] Info panel: icon (souvenir achievement icon / screenshot game icon), title (achievement name / `screenshotGameTitle`), line `"<game title> · <relative time of unlockedAt>"` for souvenir or `core_ui_gallery_screenshot_line` "Screenshot · %1$s" (relative capturedAt) for screenshot; tapping line opens game via `onGameClick(gameId)` only when both id and handler exist; souvenir tier pill; souvenir description up to 2 lines if not blank — `GalleryViewer.kt:496`
+- [ ] Like buttons: souvenir (`core_ui_souvenir_like` "Like souvenir"/`core_ui_souvenir_unlike` "Unlike souvenir", plural `core_ui_souvenir_likes`); screenshot (`core_ui_screenshot_like`/`unlike`, plural `core_ui_screenshot_likes`); heart filled in `Favorite` colour when liked; ⚠︎ no handler (or screenshot not approved) = static non-interactive pill — `GalleryViewer.kt:571`, `GalleryViewer.kt:580`, `GalleryViewer.kt:609`
+- [ ] Screenshot comments pill (message icon + count, a11y plural `core_ui_screenshot_comments`) only if `onScreenshotComments` given — `GalleryViewer.kt:587`
+- [ ] ⚠︎ Mature souvenir (adult-only, alert enabled, not yet revealed): page covered (blur 24 dp, dim 0.45); filmstrip thumb covered (blur 6 dp); dialog `core_ui_mature_souvenir_title` "This souvenir may contain inappropriate content" / `core_ui_mature_souvenir_message` "%1$s may contain content that is not suitable for all ages. Are you sure you want to view this souvenir?" (game title, blank → `core_ui_mature_unknown_game` "Unknown game"); Continue reveals (per-item, session only); Go back scrolls to last uncovered page, or dismisses viewer if none — `GalleryViewer.kt:153`, `GalleryViewer.kt:256`
+- [ ] ⚠︎ Spoiler screenshot (`isSpoiler`, not revealed): covered, label "Spoiler, tap to reveal" (`core_ui_screenshot_spoiler`) with eye-off icon; tap reveals — `GalleryViewer.kt:154`, `GalleryViewer.kt:200`, `ScreenshotUi.kt:121`
+- [ ] Image a11y: souvenir `core_ui_souvenir_screenshot` "Screenshot for %1$s" (achievement name); screenshot uses its description — `GalleryViewer.kt:275`
+- [ ] Viewer draws under display cutout; back/outside dismisses — `GalleryViewer.kt:142`
+
+### Screenshot components
+- [ ] Spoiler reveal state saved per screenshot id — `ScreenshotUi.kt:53`
+- [ ] Media 16:9; tap on covered = reveal, else open (a11y `core_ui_screenshot_open` "Open screenshot"); mature-style cover blur 18 dp dim 0.55; large uses `imageUrl`→thumb with thumbnail preview until full loads; no url → image icon placeholder; cache key = url without query — `ScreenshotUi.kt:61`, `ScreenshotUi.kt:118`
+- [ ] Stats chips: like chip (heart, filled+white when liked) toggleable only if `onLike` given AND `isApproved`; else static; comments chip only when `showComments` — `ScreenshotUi.kt:164`
+- [ ] Visibility badge only for own screenshots: Private → lock `core_ui_screenshot_only_me` "Only me"; FriendsOnly → friends icon `core_ui_screenshot_friends_only` "Friends only"; public no badge — `ScreenshotUi.kt:202`
+- [ ] ScreenshotCard: with `showAuthor` shows author avatar+name and relative createdAt chip over image; otherwise a game row below (icon, title, relative capturedAt) that opens the screenshot — `ScreenshotUi.kt:223`
+- [ ] Game title fallback: title ?: "Custom game" (`core_ui_screenshot_custom_game`) if custom else "Unknown game" (`core_ui_screenshot_unknown_game`) — `ScreenshotUi.kt:308`
+
+### Review components
+- [ ] ReviewCard: header author (avatar shared-element) or game (cover); score tag "N/5"; "Played for %1$s" (`core_ui_review_played_for`, hidden when 0 min); "Played with %1$s" (`core_ui_review_played_with`) when recompilation; date medium locale format — `SocialUi.kt:63`, `SocialUi.kt:137`, `SocialUi.kt:143`, `SocialUi.kt:251`
+- [ ] Body is HTML, trimmed, collapsed to 3 lines on card; if machine translated: toggle "Show original (translated from %1$s)" / "Hide original" (language name from code); original shown beneath in secondary colour tagged with its language and lifts line limit; toggle state saved per review id — `ReviewText.kt:51`, `ReviewText.kt:101`, `SocialUi.kt:146`
+- [ ] Card tap (when `onClick`) opens thread, a11y `core_ui_review_open` "Open review"; header tap opens author/game — `SocialUi.kt:100`
+- [ ] Votes: thumbs up/down counts with plurals (`core_ui_upvotes`/`downvotes`), highlighted when `myVote` matches; interactive only if `onVote` given; tapping own current vote still sends (view model decides toggle) — `SocialUi.kt:161`
+- [ ] "Reply"/"%d reply|replies" text button shown only for author header with `onClick` — `SocialUi.kt:179`
+- [ ] ⚠︎ Blocked author: card replaced by notice `core_ui_review_blocked` "Review from blocked user" (reply variant `core_ui_reply_blocked`) with "Show"; once shown a "Hide" button appears; state saved per review — `SocialUi.kt:73`, `SocialUi.kt:176`, `SocialUi.kt:254`
+- [ ] Options menu (`core_ui_review_options`) only if report or delete handler: "Report review" (flag) then "Delete review" (red); delete asks dialog `core_ui_review_delete_title` "Delete your review?" / `core_ui_review_delete_text` "Your review and every reply to it will be removed. This can't be undone." with "Delete review" (red) / "Cancel" — `SocialUi.kt:79`, `SocialUi.kt:191`
+- [ ] ReviewActions: ⚠︎ vote gated on signed in — guests get toast `core_ui_review_sign_in_to_vote` "Sign in to vote on reviews" + Sign in action — `ReviewActions.kt:33`, `ReviewActions.kt:103`
+- [ ] ⚠︎ One in-flight vote per review id (second tap ignored until finished); failure toast `core_ui_review_vote_failed` "Couldn't save your vote. Try again." — `ReviewActions.kt:86`
+- [ ] Delete: only if `canDelete` (default own review); toast `core_ui_review_deleted` "Review deleted" or `core_ui_review_delete_failed` "Couldn't delete your review. Try again." (Short duration) — `ReviewActions.kt:97`
+- [ ] ⚠︎ Report available only when signed in AND not own AND not deletable by you; opens report sheet; result toast from `ReviewReportResult` — `ReviewActions.kt:38`
+- [ ] Report sheet: title `core_ui_report_review` "Report review" / `core_ui_report_reply` "Report reply"; subtitle `core_ui_report_review_reason` "Why are you reporting this review?" / `core_ui_report_reply_reason`; radio reasons in order Hate speech, Sexual content, Violence, Spam, Personal information, Other (default Hate speech selected); details field placeholder "Details (optional)" (3–6 lines, sentence caps), hard cap 255 chars with counter "%1$d/%2$d"; "Report" button (flag icon); reason+text saved across rotation; submit closes sheet, then toast — `ReviewReport.kt:45`, `ReviewReport.kt:53`
+- [ ] Report toasts: Sent "Report sent. Thanks, moderators will review it."; AlreadyReported "You already reported this"; RateLimited "You've sent too many reports. Try again later."; Gone "This is no longer available"; Failed "Couldn't send the report. Try again." — `ReviewReport.kt:104`
+- [ ] Score tag, tier pill: Platinum (cyan gradient) / Rare (amber) / none — `SocialUi.kt:236`, `SocialUi.kt:307`
+
+### Sort & filter helpers
+- [ ] `SortFilterAction` icon button "Sort & filter" (`core_ui_sort_and_filter`); when filters active shows 10 dp dot and state description "Filters on" — `SortFilter.kt:48`
+- [ ] Sheet title/subtitle, section (overline + optional action/footer + wrapping chips), chip: selected = white fill + check (or custom icon), unselected outlined; optional long-press (collection options) with a11y label; radio role by default — `SortFilter.kt:74`, `SortFilter.kt:97`, `SortFilter.kt:119`
+
+### Game cards
+- [ ] LibraryGameCard (2:3): cover with Steam cover fallbacks (`library_600x900_2x.jpg` → `library_600x900.jpg` → `header.jpg`, small first on cards, large first on `GameCover`) — `GameUi.kt:96`
+- [ ] ⚠︎ Classic games with no custom cover use ClassicsCover: blurred backdrop (Android 12+ only), art fit at 80% with 4 dp corner, aspect from loaded image — `GameUi.kt:182`, `GameUi.kt:113`
+- [ ] Top-left: green "Playing" pill (`core_ui_library_playing`) when `playingNow`, else playtime pill; playtime short form when card < 200 dp wide; ⚠︎ manual-playtime shows warning triangle with a11y `core_ui_library_manual_playtime` "This playtime has been manually updated" instead of clock — `GameUi.kt:198`, `GameUi.kt:319`
+- [ ] Playtime text: <120 min → "N minute(s)" (short "Nm"); ≥120 → "N hour(s)" floored (short "Nh") — `GameUi.kt:465`
+- [ ] Top-right badges: store badge (Steam logo / Epic logo, "+" when both; a11y `core_ui_library_steam_badge`/`epic_badge`/`steam_and_epic_badge`) then console badge from `classicsBadgeLabel` (PS, PS2, PS3, PSP, GC, Wii, GB, GBC, GBA, N64, SNES, NES via regexes) only for classics — `GameUi.kt:350`, `GameUi.kt:481`
+- [ ] Achievement strip when total > 0: trophy, "X / Y", "NN%" (truncated), or trophy icon once complete (gold; platinum cyan on profiles with `showPlatinum`/`isPlatinum` = total>0 and unlocked ≥ total); progress bar (platinum gradient when platinum) — `GameUi.kt:413`, `GameUi.kt:217`
+- [ ] Card a11y: "%1$s, %2$s played" + ", X of Y achievements" + ", Platinum"; long-press (when provided) labelled `core_ui_library_card_actions` "Game actions" — `GameUi.kt:283`
+- [ ] LibraryGameLargeCard: hero (→cover) art, centred logo (60% width, 45% height) or 2-line bold title when no logo; store, playtime, console badges top-right; default height 188 dp — `GameUi.kt:225`
+- [ ] 2:3 `GameCover` with gamepad placeholder icon — `GameUi.kt:63`
+
+### Users, leaderboards, misc
+- [ ] ⚠︎ Avatar: `avatarUrl` else generated pixel avatar `<API>avatars?seed=<urlencoded id>`; tile colour deterministic from id hash over 12-colour palette, `me` = BrandBlue; presence orb: null/Unknown none, Offline grey, InGame/Online green — `UserUi.kt:37`, `UserUi.kt:44`, `UserUi.kt:52`, `UserUi.kt:73`
+- [ ] `GameActivityLine`: game icon (→cover), title, " · <formatPlaytime(sessionMinutes)>" — `UserUi.kt:93`
+- [ ] Leaderboard values: Duration < 120 min → "N min" (≥1 if >0, 0 if 0) else "N h" with 1 decimal when <10 h else 0 decimals; Days plural `core_ui_leaderboard_days`; Count locale integer — `LeaderboardUi.kt:74`, `LeaderboardUi.kt:81`
+- [ ] LeaderboardRow 56 dp: rank strip (gold/silver/bronze gradient for ranks 1–3 when `medal`), banner background, avatar, name bold, "You" chip (`core_ui_you`) for viewer, trend subtitle, value right; viewer row has distinct surface — `LeaderboardUi.kt:93`, `LeaderboardUi.kt:176`
+- [ ] `RankGapMarker`: three dots between non-adjacent ranks — `LeaderboardUi.kt:191`
+- [ ] Tested medal (Platinum/Gold/Silver/Bronze/Untested) labels `core_ui_tested_*`; Untested uses dash mark — `RecompilationUi.kt:34`, `RecompilationUi.kt:61`
+- [ ] RowPageButtons: prev/next chevrons ("Show previous" / "Show more") page a horizontal row by items fully in view; hidden when row fits; each disabled at its edge — `RowPageButtons.kt:25`, `RowPageButtons.kt:58`
+- [ ] Formatters: `formatPlaytime` ("8m", "1h 12m" only when hours<10 and minutes≠0, else "18h"); `formatRelativeTime` ("Now" under 1 min, else system relative span); `formatCompact` (K/M, M from 999 950, trailing ".0" dropped); rating 1 decimal; percent integer ≥10 else 1 decimal; `languageName` title-cased display name, unknown → upper-cased code — `Formatters.kt:8`, `Formatters.kt:16`, `Formatters.kt:22`, `Formatters.kt:30`, `Formatters.kt:32`, `Formatters.kt:39`
+- [ ] Legal links: `https://legal.hydralauncher.gg/{privacy-policy,terms-of-use}.html`, with `/pt-BR` prefix when device language is `pt` — `LegalLinks.kt:5`
+- [ ] Display preferences environment (`LocalDisplayPreferences`) provided from `displayPreferencesRepository.preferences` — `DisplayPreferencesUi.kt:6`, `HydraApp.kt:215`
+
+### core/designsystem behaviours worth checking
+- [ ] ⚠︎ `rememberAnimationsEnabled`: false when system animation scale is 0 ("Remove animations") — decorative motion must stay still (iOS: `accessibilityReduceMotion`) — `Motion.kt:10`
+- [ ] Favorite heart: fill 150 ms, pop (scale 0.82, 350 ms spring-ish), 8-dot burst (25 dp reach, ±16° jitter, up to 70 ms delay, 600 ms); animates on taps only, not on initial favorited state; `enabled=false` dims but stays tappable to explain why — `FavoriteButton.kt:46`, `FavoriteButton.kt:110`
+- [ ] Fullscreen image viewer: pinch 1–5×, double-tap 2.5× toward tap, pan while zoomed, vertical drag at 1× to dismiss (threshold 280 px, backdrop fades while dragging, snaps back otherwise), close button, draws under cutout — `FullscreenImageViewer.kt:36`, `FullscreenImageViewer.kt:62`, `FullscreenImageViewer.kt:104`
+- [ ] Hero scroll fade: hero stays pinned, fades into background over fade distance with parallax; top-bar fill over 48 dp and title fade over 24 dp — `HeroScroll.kt:22`, `HeroScroll.kt:44`
+- [ ] Pull-to-refresh box styled `SurfaceHighest` container, `Muted` indicator — `PullToRefresh.kt:29`
+- [ ] No haptic feedback anywhere in Android (`HapticFeedback` not used); any iOS haptics are additive
+
+### Possible gaps (no iOS equivalent planned)
+- Chat message sound (`SoundPool`, 0.35 volume, plays on every incoming chat message app-wide): no AVAudio/AudioToolbox usage found in `ios/` — `ChatMessageSound.kt:12`, `HydraAppViewModel.kt:57`
+- Android back handling: tab "back goes to Home" (`BackHandler`) has no iOS equivalent (no system back); decide whether to keep or drop — `HydraTabsShell.kt:43`
+- Predictive back / `enableOnBackInvokedCallback`: iOS interactive pop gesture only; confirm custom slide-over motion is dropped in favour of the native push — `NavMotion.kt:22`, `AndroidManifest.xml:14`
+- Notification channels (Messages / Activity / Hydra announcements) with importance levels: iOS has no channels; confirm whether categories/thread identifiers are needed — `PushNotifier.kt:28`
+- Android 12- blur fallback scrim (0.92) for mature covers: iOS always blurs, fine unless min target differs — `MatureContent.kt:55`
+- Image prefetch gated on "unmetered" network (Wi-Fi): iOS has `RemoteImagePrefetcher`/`NetworkPath`, verify it uses `isConstrained/isExpensive` and the 3 s settle, 70% share, 64 px decode — `ImagePrefetcher.kt:40`
+- `FileProvider` / `shared_files` XML paths (file sharing) and `allowBackup`/`dataExtractionRules` backup configuration have no iOS counterpart declared — `AndroidManifest.xml:12`, `AndroidManifest.xml:32`
+- Firebase installation-id registration, `FirebaseApp` guard and `awaitResult` bridging: replaced by APNs token flow; verify the iOS registrar still posts an installation id/token through `push.register` with same 5 s→5 min backoff — `PushRegistrar.kt:35`, `PushRegistrar.kt:49`
+- Push `ACTION_OPEN` single-top intents and "launched from history" guard: iOS needs an equivalent to avoid replaying a stale push on relaunch — `PushIntents.kt:9`, `MainActivity.kt:45`
+- Portrait lock (`screenOrientation=portrait`): confirm iOS Info.plist restricts orientation — `AndroidManifest.xml:24`
+- Remove-animations (`ANIMATOR_DURATION_SCALE`) honouring: map to `accessibilityReduceMotion` everywhere motion is decorative — `Motion.kt:10`
+## game (`feature/game`)
+
+Scope: everything except Achievements*/CompareAchievements*. Strings in `feature/game/src/main/res/values/strings.xml`. No analytics calls exist anywhere in this module (grep: none). Routes in `GameNavigation.kt`.
+
+### Navigation / routes (GameNavigation.kt)
+- [ ] `GameRoute(gameId, fromSurprise=false)` -> `AppRoute.game(gameId:fromSurprise:)`; `ReviewsRoute(gameId, recompilationSlug?, recompilationName?)` -> `AppRoute.reviews`; `ReviewThreadRoute(gameId, reviewId, recompilationSlug?)` -> `AppRoute.reviewThread` — `GameNavigation.kt:23`
+- [ ] Recompilation reviews open `ReviewsRoute("classics:<objectId>", slug, name)` (gameId prefixed with `LibraryGame.CLASSICS_SHOP`) — `GameNavigation.kt:65`
+- [ ] Game page's review tap passes slug=null; Reviews page's review tap passes its own `recompilationSlug` on to the thread — `GameNavigation.kt:94`, `GameNavigation.kt:120`
+- [ ] ⚠︎ "Next suggestion" REPLACES the current game (pops it inclusive, pushes `game(fromSurprise:true)`), not a plain push — `GameNavigation.kt:42`
+- [ ] ⚠︎ `navigateBackToGame`: pops if previous entry is the same game, else pushes `game` (used by sibling screens) — `GameNavigation.kt:49`
+- [ ] Every destination wrapped in `ProvideNavTransition` (shared-avatar transitions) — `GameNavigation.kt:87`
+
+### Game page (GameScreen / GameViewModel)
+States
+- [ ] Loading: skeleton (hero block 280dp, title/byline/button/16:9 media/72dp blocks, no shimmer) + top bar with back, empty title — `GameScreen.kt:378`, `GameScreen.kt:1390`
+- [ ] NotFound (details load returned not-found): `EmptyState` search icon, "Game not found" (`game_not_found`) / "This game isn't in the catalogue." (`game_not_found_message`), Outline button "Back" (`game_back`) = onBack — `GameScreen.kt:383`, `GameViewModel.kt:124`
+- [ ] Error: info icon, "Couldn't load this game" (`game_error`) / "Check your connection and try again." (`game_error_message`), button "Retry" (`game_retry`) -> `viewModel.retry()` AND `recompilationsViewModel.retry()` — `GameScreen.kt:397`, `GameScreen.kt:282`
+- [ ] Success: scrolling page with hero, fading transparent top bar that fills solid as hero scrolls under it — `GameScreen.kt:409`
+- [ ] Details load via `catalogueRepository.gameDetails(gameId)` with retry + quiet refresh (`LoadAttempts`) — `GameViewModel.kt:119`
+Top bar (`GameTopBar`)
+- [ ] 64dp bar: back button (a11y `game_back`), title = game title fades in+rises 8dp as page title slides under bar; scrim behind buttons fades out as bar fills — `GameScreen.kt:676`, `GameScreen.kt:170`
+- [ ] Heart button: label `game_favorite_add` "Add to favorites" / `game_favorite_remove` "Remove from favorites"; disabled when signed out; tap = `toggleFavorite` if in library else `onAddAsFavorite` — `GameScreen.kt:456`
+- [ ] "More" (`game_options` "Game options") button shown only when `inLibrary`; opens options sheet — `GameScreen.kt:465`
+- [ ] Options sheet: title = game title, one destructive row "Remove from library" (`game_remove_from_library`) — `GameScreen.kt:1050`
+Library actions
+- [ ] Add (button or heart-when-not-in-library): signed out -> sign-in snackbar `game_sign_in_to_add` "Sign in to add games to your library" (heart: `game_sign_in_to_favorite` "Sign in to favorite games"), snackbar has "Sign in" action that triggers sign-in — `GameScreen.kt:287`, `GameScreen.kt:305`, `Account.kt:49`
+- [ ] ⚠︎ Offline guard: offline -> snackbar `game_offline` "You're offline. Try again once you're connected." and NO action; applies to add, remove, favorite toggle — `GameScreen.kt:290`, `GameViewModel.kt:169`
+- [ ] Add success -> snackbar `game_added_snackbar` "Added to your library" with action "Undo" (`game_undo`) -> `undoAdd` (remove). Snackbar duration Short — `GameScreen.kt:293`, `GameScreen.kt:225`
+- [ ] Remove success -> snackbar `game_removed_snackbar` "Removed from your library" + "Undo" -> `undoRemove` (re-add) — `GameScreen.kt:299`
+- [ ] ⚠︎ Heart on a game not in library = `addToLibrary(favorite=true)`: add, then toggle favorite only if add returned true; shows added snackbar+undo — `GameViewModel.kt:176`
+- [ ] ⚠︎ Library ops are serialised by an atomic busy flag: a 2nd tap while busy returns false (no snackbar); Undo taps while busy are QUEUED (last wins) and run after the current op — `GameViewModel.kt:196`
+- [ ] Favorite toggle has no snackbar — `GameScreen.kt:303`
+Hero & header
+- [ ] Hero 280dp: artwork (`heroUrl`) pinned and fades out on scroll (collapse at 280-96dp), top scrim gradient, bottom fade into background, logo (200x96, bottom-start, fades as it slides under bar) — `GameScreen.kt:740`, `GameScreen.kt:152`
+- [ ] ⚠︎ Text title shown only when no logo URL or logo failed to load (`onLogoError`) or non-classics layout rule — `GameScreen.kt:558`
+- [ ] Byline (1 line, secondary) if non-empty — `GameScreen.kt:928`
+- [ ] Stats line (if stats != null): people icon + "`%s` playing" (`game_stat_players_inline`, `formatCompact(activePlayers)`), then if rating != null star + "`%s` rating" (`game_stat_rating_inline`, `formatRating` 1 decimal) — `GameScreen.kt:949`
+- [ ] ⚠︎ Library line crossfades: not owned -> "Add to library" button (`game_add_to_library`, plus icon) tinted with ARTWORK ACCENT; owned -> playtime line; both min 48dp so nothing jumps — `GameScreen.kt:938`
+- [ ] Playtime line: clock icon + "Played for `%s`" (`game_played_for`, `formatPlaytime`) or "You haven't played this yet" (`game_not_played_yet`) when 0 min; second line "Last played `%s`" (`game_last_played`, relative day string) only if played and lastPlayedAt set; "Set manually" pill (`game_playtime_manual`) when manualPlaytime && played — `GameScreen.kt:975`
+- [ ] ⚠︎ Artwork accent: Palette vibrant -> darkVibrant -> dominant of hero (256px), HSL: skip if sat<0.2; sat>=0.45, light clamp 0.40-0.55, text white vs #151515 by contrast>=4.5, darken 0.03 up to 8 steps, else fallback white button; animates 450ms — `ArtworkAccent.kt:41`, `ArtworkAccent.kt:74`
+Classics (shop == classics shop)
+- [ ] ⚠︎ Classics hero layout (unless display pref `classicsUseHeroLayout`): blurred cover (24dp blur, 1.1x scale, dark overlay .48, .72 w/o blur support), 110x132 cover with border, 2-line title, platform badge (`classicsBadgeLabel(platform) ?: platform`) — `GameScreen.kt:786`, `GameScreen.kt:537`
+- [ ] ⚠︎ Classics bookmark: 5 diagonal colour bands (F8C802, FC5812, FB0026, C80078, 7300A4), staggered 120ms, 320ms each, easing (0.33,1,0.68,1); alternate band direction; plays once per game (`bookmarkPlayed` saved); hidden by pref `hideClassicsBookmark` — `GameScreen.kt:866`
+Mature content
+- [ ] ⚠︎ `isAdultOnly` && !pref `disableMatureContentAlert` && not yet revealed: content covered (blur/dim .3, radius 20) + `MatureGameDialog(title, Continue, Go back->onBack)`; autoplayTrailers forced Off while blocked; reveal saved per game id — `GameScreen.kt:415`, `GameScreen.kt:445`
+Sections (order, each conditional)
+- [ ] 1 media carousel if `media` non-empty — `GameScreen.kt:571`
+- [ ] 2 review prompt card if `reviewGate.showPrompt` and no own review — `GameScreen.kt:574`
+- [ ] 3 achievements preview if `achievementsTotal > 0` — `GameScreen.kt:583`
+- [ ] 4 About if description non-blank or genres non-empty — `GameScreen.kt:593`
+- [ ] 5 PC versions (recompilations) if any — `GameScreen.kt:597`
+- [ ] 6 Ranking if `ranking.visible` — `GameScreen.kt:600`
+- [ ] 7 Cloud entry if `cloudActive` — `GameScreen.kt:603`
+- [ ] 8 Screenshots if preview != null — `GameScreen.kt:606`
+- [ ] 9 Reviews header + up to 3 review cards + "See all" — `GameScreen.kt:615`
+- [ ] 10 Similar games if non-empty; 11 Languages if non-empty; 12 System requirements if present; 13 Details (always evaluated, hidden if no rows and no pegi) — `GameScreen.kt:656`
+- [ ] Bottom padding 24dp + nav bar inset; section gap 24dp — `GameScreen.kt:549`, `GameScreen.kt:177`
+About
+- [ ] "About" header; genre tags (flow, 8/6 gaps); description 5 lines collapsed with 24dp bottom fade when overflowing; "Read more" (`game_read_more`, chevron down) / "Show less" (`game_show_less`, chevron up) only if overflowing or expanded; expanded state saved — `GameScreen.kt:1066`, `GameScreen.kt:731`
+Achievements preview (tap "See all achievements" `game_see_all_achievements` -> `AppRoute.achievements(gameId:)`)
+- [ ] Header "Achievements" + count plural `game_achievements_count` ("1 achievement"/"N achievements") — `GameScreen.kt:1126`
+- [ ] Progress bar = unlocked/total (0 if not in library); label: in library -> plural `achievements_unlocked_of` "N of M unlocked"; signed in but not in library -> `game_achievements_track_hint` "Add to library to track progress"; signed out -> `game_achievements_sign_in_hint` "Sign in to track progress" — `GameScreen.kt:1138`
+- [ ] ⚠︎ Preview rows: drop hidden && locked achievements unless pref `showHiddenAchievementDescriptions`; if in library sort by unlockedAt desc (nil last); take 4 — `GameScreen.kt:1156`, `GameScreen.kt:175`
+- [ ] Row (64dp): 44dp icon (locked: 0.2 saturation, 0.6 alpha, lock badge "Locked"; unlocked in library: check badge "Unlocked" — a11y `game_achievement_locked/unlocked`), name, secondary = "`%s` of players" (`game_achievement_rarity`, `formatPercent`: >=10 integer% else 1 decimal) else description; trailing badge "Rare" (`game_achievement_rare`, warning tone) if `isRare`, else if rarity nil and points != nil "`N` pts" (`game_achievement_points`) — `GameScreen.kt:1182`
+Recompilations ("PC versions", `game_pc_versions`)
+- [ ] Card per recompilation: 44dp icon, name, tested medal + "`<tested level label>` · `<author>`", chevron; tap -> `AppRoute.recompilation(objectId:slug:)` — `GameRecompilations.kt:83`
+- [ ] ⚠︎ Loads `repository.forGame(gameId)` only if recompilations feature `enabled`; reloads when enabled/online/retry changes; failures swallowed silently; empty list when disabled — `GameRecompilations.kt:62`
+Ranking section ("Ranking", `game_ranking_title`)
+- [ ] ⚠︎ Visible only if leaderboards features.enabled AND `hasBoard(gameId)` (shop in steam/epic/launchbox and non-blank object id) AND a board resolved (if no metric/board, section hides) — `GameRankingViewModel.kt:65`, `GameRankingViewModel.kt:102`
+- [ ] Segmented Global/Friends (`game_ranking_global`/`game_ranking_friends`) only if `features.extended && signedIn`; scope forced Global otherwise; segmented This week/All time (`game_ranking_week`/`game_ranking_all_time`), default Week+Global — `GameRanking.kt:60`, `GameRankingViewModel.kt:69`
+- [ ] Metric chips (scroll row) only if >1 metric and extended; titles "Playtime" (`game_ranking_metric_playtime`) / "Play streak" (`game_ranking_metric_streak`) else metric.label; selecting uses cached boards (no refetch), remembered in `metricId`; falls back to playtime then first metric — `GameRanking.kt:80`, `GameRankingViewModel.kt:122`
+- [ ] Board fetch `gameBoards(gameId, period, scope, CARD_BOARD_SIZE=10)`; viewer fetched first if signed in (errors -> nil); any filter/retry change resets to Loading — `GameRankingViewModel.kt:85`
+- [ ] Loading: 3 skeleton rows 56dp; Failed: "Couldn't load the ranking." (`game_ranking_error`) + outline "Try again" (`game_ranking_retry`) — `GameRanking.kt:92`
+- [ ] Rows: top 5 entries (`CARD_ROWS`), medals+tinted; viewer row appended if not in top 5 (from entries or `board.viewer` standing with rank); gap marker if viewer rank > last top rank + 1; row tap -> `AppRoute.profile` for that user — `GameRanking.kt:148`
+- [ ] ⚠︎ Viewer nudge subtitle: rank 1 -> "You lead this ranking" (`game_ranking_leading`); gap to rank above >0 -> "`%1$s` to reach #`%2$d`" (`game_ranking_to_rank`); else (global only) gap to `viewer.toTop` -> "`%1$s` to reach the top `%2$d`" (`game_ranking_to_top`); values formatted by metric kind — `GameRanking.kt:187`
+- [ ] Empty (no entries and viewer has no rank): Friends -> "None of your friends are on this ranking yet." (`game_ranking_empty_friends`); Week -> "No one played this week." (`game_ranking_empty_week`) + button "View all-time ranking" (`game_ranking_see_all_time`) switching period to AllTime; else "No one on this ranking yet." (`game_ranking_empty_all`) — `GameRanking.kt:136`
+- [ ] After rows: Friends scope and nobody else -> empty_friends; else nobody else -> "Only you so far." (`game_ranking_solo`) — `GameRanking.kt:160`
+- [ ] "View full ranking" (`game_ranking_view_full`) -> `AppRoute.leaderboard(period:scope:metricId:gameId:title:coverURL:)` with current period/scope/metric, game title+cover — `GameRanking.kt:114`, `GameScreen.kt:275`
+Cloud entry
+- [ ] Shown only if `cloudRepository.cloudActive`; card "Cloud saves" (`game_cloud_title`) / "This game's saves and backups in Hydra Cloud" (`game_cloud_subtitle`), cloud logo tile (subscribed), chevron; tap -> `AppRoute.gameCloud(gameId:title:recompilationSlug:nil)` — `GameCloudEntry.kt:25`, `GameScreen.kt:262`
+Screenshots preview
+- [ ] ⚠︎ Preview loads only if screenshots `features.enabled` (re-collected on feature change/reload): first `myGameScreenshots(gameId)`; if mine non-empty show up to 4 as "My Screenshots" (`game_screenshots_mine`); else community `gameScreenshots(gameId, Top)` up to 4 as "Community Screenshots" (`game_screenshots_community`); on community failure section hidden; errors swallowed — `GameViewModel.kt:141`, `GameViewModel.kt:153`
+- [ ] ⚠︎ Live changes (`screenshotsRepository.changes`) applied to preview; if "mine" preview becomes empty, reload preview (falls to community) — `GameViewModel.kt:145`
+- [ ] ⚠︎ Pref `hideCommunityScreenshots` + community preview: heading flips to "My Screenshots", body shows "No screenshots for this game yet." (`game_screenshots_empty`) — `GameScreenshots.kt:36`
+- [ ] 2-column grid; thumbnails with reveal (mature/hidden) + stats overlay (likes read-only, comments count if `showComments`); tap -> `AppRoute.screenshot(ownerId:screenshotId:browse:)` with browse = all shown refs; "View all" (`game_screenshots_view_all`) shown if preview non-empty -> `AppRoute.gameScreenshots(gameId:title:mine:)` — `GameScreenshots.kt:50`, `GameScreenshots.kt:65`
+Similar games / Languages / Requirements / Details
+- [ ] "Similar games" (`game_similar`): horizontal row of 2:3 covers (112dp, 12 gap) + 1-line title; tap -> `AppRoute.game(gameId:)`; wide layouts size covers from width and show paging chevrons — `GameScreen.kt:1345`
+- [ ] "Languages" table (`game_languages`): header Language / Captions / Audio; each row has captions check always, audio check or X (a11y `game_languages_audio`/`game_languages_no_audio`); first 6 rows, "Show more" (`game_languages_show_more`) / "Show less" toggles when >6 — `GameCompatibility.kt:35`, `GameCompatibility.kt:62`
+- [ ] "System requirements" (`game_requirements`): collapsed by default; header row tappable (chevron; a11y `game_requirements_show` / `game_show_less`); expanded: segmented Minimum/Recommended (`game_requirements_minimum`/`_recommended`) only if both exist, default first available; body = HTML rendered as styled text in a card — `GameScreen.kt:1300`
+- [ ] "Details" card rows (omit blank): Platform, Regions (comma-joined: USA/Europe/Japan/Korea/Asia), Developer, Publisher, Release date; last row Age rating if pegi; whole section hidden if no rows and no pegi — `GameScreen.kt:1251`
+Review prompt / gate (GameReviews.kt, GameViewModel)
+- [ ] ⚠︎ `reviewGate`: reviewed = `hasReviewed == true` || any own review in details; enoughPlaytime = playtime >= 60 min; `canRate = !reviewed && (!signedIn || enoughPlaytime)`; `locked = signedIn && !reviewed && !enoughPlaytime`; `showPrompt = signedIn && inLibrary && enoughPlaytime && hasReviewed == false && now - dismissedAt < 7 days is false` — `GameReviews.kt:91`, `GameReviews.kt:104`
+- [ ] ⚠︎ `hasReviewed` re-fetched on every resume and on sign-in change (nil when signed out; failure keeps previous); re-fetched when a review is deleted elsewhere (`deletedReviews.drop(1)`) if currently true — `GameScreen.kt:239`, `GameViewModel.kt:90`, `GameViewModel.kt:136`
+- [ ] Prompt card: "You seem to have enjoyed this game" (`game_review_prompt_title`) / "Would you like to leave a review for this game?" (`game_review_prompt_message`); buttons "Maybe later" (outline, `game_review_prompt_later`) -> `dismissReviewPrompt` (stores now millis in display prefs `reviewPromptDismissedAt`), "Yes" (`game_review_prompt_yes`) -> opens composer with score 0 — `GameReviews.kt:125`, `GameViewModel.kt:98`, `GameScreen.kt:578`
+Reviews header on game page
+- [ ] "Reviews" header with compact count (only if count>0) — `GameReviews.kt:71`
+- [ ] Summary card when count>0 (see Summary card below); if `locked` -> lock notice; else if `onRate` allowed (canRate && no own review) -> rate prompt — `GameReviews.kt:73`, `GameScreen.kt:618`
+- [ ] Locked notice: lock icon, "Review locked" (`game_review_locked`) / plural "Play for 1 hour to leave a review for this game" (`game_review_locked_message`, always count 1) — `GameReviews.kt:108`
+- [ ] Rate prompt: "Leave a review" (`game_leave_review`) / "Tap a star to rate" (`game_tap_star`) + 5 stars (36x48 hit), a11y plural `game_rate_stars` ("Rate 1 star"/"Rate N stars"); tap = onRate(score) -> signed in: open composer with that score; signed out: snackbar "Sign in to review games" (`game_sign_in_to_review`) with Sign in action — `GameReviews.kt:295`, `GameScreen.kt:318`
+- [ ] Empty: message icon "No reviews yet" (`game_no_reviews`) / "Be the first to review this game." (`game_no_reviews_message`) — `GameScreen.kt:623`
+- [ ] Else first 3 reviews (`PREVIEW_REVIEWS`) as `ReviewCard` (author header; header tap -> `AppRoute.profile`; card tap -> `AppRoute.reviewThread(gameId:reviewId:recompilationSlug:nil)`; vote/delete/report via shared review actions) then outline button plural `game_see_all_reviews` ("See 1 review" / "See all N reviews", N = max(summary.count, reviews.size)) -> `AppRoute.reviews(gameId:)` — `GameScreen.kt:632`, `GameScreen.kt:644`
+- [ ] Vote/delete/report go through `catalogueRepository.voteReview/deleteReview/reportReview(gameId, review.id, ...)` via `ReviewActionsHost` — `GameViewModel.kt:240`, `GameScreen.kt:236`
+Summary card
+- [ ] Average big text `formatRating` or "—" (`game_no_value`) if nil; star row (fractional fill of last star); count plural `game_reviews_count` ("1 review"/"N reviews"); a11y "Rated `%s` out of 5, N reviews" (`game_rating_description`) — `GameReviews.kt:153`
+- [ ] If distribution empty: compact card (avg + 16dp stars + count); else avg column (min 96dp, 14dp stars) + 5..1 score bars: score, star, bar width = count/total (min 3dp sliver when count>0), count (tabular); a11y "`N star(s)`, `M review(s)`" (`game_score_stars`+`game_reviews_count`) — `GameReviews.kt:160`, `GameReviews.kt:215`
+Review composer sheet (shared with Reviews page)
+- [ ] Sheet: "Leave a review" title + game title; 5 star buttons (48dp, 28dp icon) filled up to score; a11y "`Rate N stars`, `<label>`" (`game_rate_star_with_label`); selected label beside stars: 1 "Very negative", 2 "Negative", 3 "Neutral", 4 "Positive", 5 "Very positive" — `GameReviews.kt:331`, `GameReviews.kt:413`
+- [ ] Text field min 140dp, placeholder "What did you think of the game?" (`game_review_placeholder`), counter "`N`/1000" (`game_review_counter`, right aligned) — `GameReviews.kt:376`
+- [ ] ⚠︎ Text hard-capped at 1000 chars via `take(1000)`; Submit enabled only if score in 1..5 && text non-blank && !submitting; posts `text.trim()` — `ReviewComposer.kt:15`, `ReviewComposer.kt:32`, `ReviewComposer.kt:45`
+- [ ] ⚠︎ Submit result: success clears draft (`ReviewDraft()`), failure keeps draft for retry; dismissing keeps text/score (only `isOpen=false`); `open(score)` sets score but keeps old text — `ReviewComposer.kt:35`, `ReviewComposer.kt:49`
+- [ ] Game page submit: success -> `reviewed = true`, quiet refresh of details (so review shows), snackbar "Review submitted" (`game_review_submitted`); failure snackbar "Couldn't post your review. Try again." (`game_review_submit_failed`). Submit posts `catalogueRepository.submitReview(gameId, score, text)` — `GameViewModel.kt:226`, `GameScreen.kt:213`
+Surprise mode
+- [ ] If `fromSurprise`: bottom-end floating Outline button "Next suggestion" (`game_next_suggestion`, shuffle icon, 44dp, background-filled) -> `takeSuggestion` -> `replaceWithSurpriseGame`; hidden otherwise — `GameScreen.kt:326`
+- [ ] ⚠︎ Next suggestion prefetched on entry; `surpriseGameId()` tried up to 3 times, rejecting the current game id; tap uses prefetched value immediately, else fetches (ignored if a fetch is already in flight); null result = nothing happens — `GameViewModel.kt:100`, `GameViewModel.kt:110`, `GameViewModel.kt:134`
+
+### Media carousel (MediaCarousel.kt, TrailerPlayer.kt)
+- [ ] Trailer-first pager, 16:9 pages, 8dp radius, page spacing 8dp, peek (start pad 16, end pad 40) — `MediaCarousel.kt:97`
+- [ ] Each page: image (`imageUrl` = thumbnail for videos, full for images); video pages get dimmed overlay + 56dp round play button (a11y `game_play_trailer`) + title pill bottom-start; top-start pill "`n` / `N`" (`game_media_counter`); top-end fullscreen button (a11y `game_fullscreen` "Fullscreen"); whole page tappable (a11y label `game_media_open` "Open fullscreen") — `MediaCarousel.kt:104`
+- [ ] ⚠︎ Inline autoplay: only if pref autoplayTrailers == Always, or WifiOnly && network `unmetered`; only the SETTLED page, only when no fullscreen is open, and not previously failed; muted, looping, no controller; thumbnail stays until first frame renders, then video; error -> page added to failed set (falls back to poster) — `MediaCarousel.kt:92`, `MediaCarousel.kt:112`, `TrailerPlayer.kt:42`
+- [ ] Mature-blocked game forces autoplay Off — `GameScreen.kt:418`
+- [ ] ⚠︎ Player pauses on app stop; inline+autoplay resumes on start — `TrailerPlayer.kt:55`
+- [ ] Thumbnail strip (only if >1 item): 72x48 thumbs, 6 gap, selected has 2dp muted border and full alpha (others 0.35, 1dp border); video thumbs show play glyph; tap scrolls pager (jump if >1 page away, else animate); strip auto-centres on current page (first position without animation) — `MediaCarousel.kt:179`, `MediaCarousel.kt:302`
+- [ ] Fullscreen viewer: black dialog, close button (`game_close`) + "n / N" counter, horizontal pager from tapped page, images fit; only settled video page holds a player (stops on swipe), autoplay = pref != Off, with stock controls (not inline) — `MediaCarousel.kt:238`, `MediaCarousel.kt:266`
+- [ ] ⚠︎ Fullscreen unlocks orientation (`SCREEN_ORIENTATION_FULL_USER`) and restores previous on close; draws under display cutout; fullscreen index saved across rotation — `MediaCarousel.kt:244`, `MediaCarousel.kt:91`
+
+### PEGI rating (PegiRating.kt)
+- [ ] Details card last row "Age rating" (`game_age_rating`) + descriptors joined ", " (1 line) + chip + chevron; tap opens sheet (a11y `game_age_rating_show` "Show age rating") — `PegiRating.kt:108`
+- [ ] Chip "PEGI" + coloured age box; tone: age>=18 red E2001A, >=12 amber F39200, else green 57A639; 20dp tall, 50% border — `PegiRating.kt:54`, `PegiRating.kt:66`
+- [ ] Sheet: 56dp badge (age over small "PEGI", decorative), heading "PEGI `N`" (`game_pegi_rating`), "Suitable for ages `N` and over" (`game_pegi_suitability`); if descriptors: overline "CONTENT" (`game_pegi_content` uppercased) + tags; divider; note "PEGI rates games for Europe. Ratings in other regions can differ." (`game_pegi_region_note`); outline button "What PEGI ratings mean" (`game_pegi_learn_more`, external-link icon) opens `https://pegi.info/what-do-the-labels-mean` in the system browser — `PegiRating.kt:137`, `PegiRating.kt:51`, `PegiRating.kt:185`
+
+### Reviews (ReviewsScreen / ReviewsViewModel)
+- [ ] Route: `AppRoute.reviews(gameId:recompilationSlug:recompilationName:)`; loads game details (for hero/title/playtime) + first review page at init — `ReviewsViewModel.kt:71`, `ReviewsViewModel.kt:141`
+- [ ] Loading: `SubpageLoading` skeleton + top bar; NotFound: search icon `game_not_found`/`game_not_found_message` (no button); Error: `game_error`/`game_error_message` + "Retry" -> `retry()` (also re-loads the page feed if it was in Error) — `ReviewsScreen.kt:156`, `ReviewsScreen.kt:161`, `ReviewsViewModel.kt:166`
+- [ ] Hero (232dp): artwork (`heroUrl ?: coverUrl`), uppercase overline = "Reviews" or "Reviews · `<recompilationName>`", logo 176x72 or 2-line title; top bar title "Reviews" fades in when hero scrolls under — `SubpageUi.kt:68`, `ReviewsScreen.kt:215`, `SubpageUi.kt:190`
+- [ ] Summary card (unframed) shown if summary.count>0; ⚠︎ summary = details.reviewSummary, or for recompilation reviews the port summary (`recompilationsRepository.details(objectId, slug)` -> averageScore/reviewCount, default avg nil count 0); count = max(summary.count, feed.totalCount) — `ReviewsViewModel.kt:96`, `ReviewsViewModel.kt:100`, `ReviewsViewModel.kt:153`
+- [ ] ⚠︎ Write gate: `reviewKnown = !signedIn || hasReviewed != null`; `canWrite = reviewKnown && hasReviewed != true && no own review in feed`; `locked = canWrite && signedIn && playtime < 60min`; show RatePrompt if canWrite && !locked; show locked notice if locked — `ReviewsScreen.kt:217`
+- [ ] Rate prompt star tap: signed in -> open composer + set score; signed out -> snackbar `game_sign_in_to_review` with Sign in action — `ReviewsScreen.kt:113`
+- [ ] `hasReviewed(gameId, slug)` loaded on sign-in change; refreshed after delete elsewhere and on pull-to-refresh — `ReviewsScreen.kt:100`, `ReviewsViewModel.kt:145`
+- [ ] Sort tabs: "Most voted" (`game_sort_most_voted`), date tab "Newest"/"Oldest" with down arrow (rotated 180 when Oldest), "Score" (`reviews_sort_score`) arrow (rotated when Lowest score) — `ReviewsScreen.kt:303`
+- [ ] ⚠︎ Tapping the already-selected date tab flips Newest<->Oldest; tapping selected score tab flips HighestScore<->LowestScore; tapping the tab from another group selects Newest / HighestScore; default MostVoted — `ReviewsScreen.kt:344`
+- [ ] A11y: selected date/score tabs describe "`<current>`. Tap again for `<other>`" (`reviews_sort_flip`); unselected score tab described "Highest score" (`game_sort_highest`); other labels `game_sort_newest/oldest/lowest` — `ReviewsScreen.kt:316`
+- [ ] ⚠︎ Changing sort: cancel in-flight page, reset feed (skip 0, Loading), reload; when sort changes and list scrolled past index 2, scroll back to tabs (item index 1) — `ReviewsViewModel.kt:171`, `ReviewsScreen.kt:194`
+- [ ] Paging: 20 per page (`REVIEW_PAGE_SIZE`), `reviewPage(gameId, sort, skip, recompilationSlug)`; prefetch when last visible index >= total - 4 (`PREFETCH_DISTANCE`); `loadMore` ignored unless status Idle and nextSkip != nil — `ReviewsScreen.kt:68`, `ReviewsScreen.kt:186`, `ReviewsViewModel.kt:179`
+- [ ] First page states: Loading -> 64dp spinner; Error -> info icon "Couldn't load reviews" (`game_reviews_failed`) / `game_error_message` + "Retry" (`game_retry`) -> `retryPage`; Empty -> message icon `game_no_reviews`/`game_no_reviews_message` — `ReviewsScreen.kt:239`
+- [ ] Next page footer: Loading -> spinner; Error -> "Couldn't load more reviews" (`reviews_page_failed`) + text button Retry — `ReviewsScreen.kt:273`, `ReviewsScreen.kt:374`
+- [ ] ⚠︎ Page merge: drop reviews whose ids are in `deletedReviews`, subtract dropped from totalCount and adjust nextSkip; skip 0 replaces list, later pages appended deduped by id; stale responses for a previous sort ignored — `ReviewsViewModel.kt:203`
+- [ ] ⚠︎ Deleted reviews (from anywhere) removed from the feed live, decrementing totalCount and nextSkip (min 0) — `ReviewsViewModel.kt:119`
+- [ ] ⚠︎ `reviewUpdates` (votes/reply counts from a thread) overlay feed items by id — `ReviewsViewModel.kt:102`
+- [ ] Pull to refresh: ignored if already refreshing or page loading; quiet refresh of details + port summary + hasReviewed (if known), feed nextSkip reset to 0 and reloaded; on failure snackbar "Couldn't load reviews" (`game_reviews_failed`) — `ReviewsViewModel.kt:185`, `ReviewsScreen.kt:91`
+- [ ] Review card: author header tap -> `AppRoute.profile` (UserSummary), card tap -> `AppRoute.reviewThread(gameId:reviewId:recompilationSlug:)`; vote/delete/report via shared actions — `ReviewsScreen.kt:261`
+- [ ] Composer: same sheet/rules as game page, submit uses `submitReview(gameId, score, text, slug)`; result snackbar `game_review_submitted` / `game_review_submit_failed`; on success: reviewed=true, reload port summary, quiet refresh details, reset feed to page 0 of current sort — `ReviewsViewModel.kt:245`, `ReviewsScreen.kt:86`
+
+### Review thread (ReviewThreadScreen / ReviewThreadViewModel)
+- [ ] Route `AppRoute.reviewThread(gameId:reviewId:recompilationSlug:)`; fetch `catalogueRepository.review(gameId, reviewId, slug)` + first reply page at init — `ReviewThreadViewModel.kt:102`, `ReviewThreadViewModel.kt:126`
+- [ ] Standard top bar (not hero): back, title = game title with overline "Review" (`thread_title`); before load / no game title: title "Review" — `ReviewThreadScreen.kt:209`
+- [ ] Loading: spinner; NotFound: message icon "Review not found" (`thread_not_found`) / "It may have been deleted." (`thread_not_found_message`); Error: `game_error`/`game_error_message` + Retry (bumps review reload; reloads replies if their status was Error) — `ReviewThreadScreen.kt:227`, `ReviewThreadViewModel.kt:130`
+- [ ] ⚠︎ Review overlays `reviewUpdates[reviewId]` so votes stay fresh — `ReviewThreadViewModel.kt:104`
+- [ ] ⚠︎ `canReply = libraryPlaytime(game) >= 60 min || review.isOwn`; playtime from library entry matching `includes(gameId)` — `ReviewThreadViewModel.kt:108`, `ReviewThreadViewModel.kt:121`
+- [ ] Review block: 48dp avatar (shared-transition), name, date `formatReviewDate` (medium date), score tag "`n`/5", playtime chip (clock + `formatPlaytime`) if >0, translatable body (shared translatable text component), divider; header tap -> `AppRoute.profile` — `ReviewThreadScreen.kt:342`
+- [ ] ⚠︎ Blocked author review: replaced with BlockedNotice "Review from blocked user" (`game_review_blocked`) + "Show" (reveal saved per review id) — `ReviewThreadScreen.kt:327`
+- [ ] Vote pills Up/Down with counts; selected = filled + white border; a11y plural `thread_upvotes`/`thread_downvotes` ("Upvote, N votes") and state "Voted"/"Not voted" — `ReviewThreadScreen.kt:594`
+- [ ] Review vote: signed out -> snackbar "Sign in to vote on reviews" (`thread_sign_in_to_vote`) + Sign in action; signed in -> `voteReview` (single-flight `votingReview`; failure event "Couldn't save your vote" `thread_vote_failed`); no optimistic update (relies on repository updates) — `ReviewThreadScreen.kt:161`, `ReviewThreadViewModel.kt:179`
+- [ ] Reply action (text button "Reply", reply icon) only if signedIn && canReply -> focuses reply field — `ReviewThreadScreen.kt:260`, `ReviewThreadScreen.kt:397`
+- [ ] Own review: trash icon (a11y "Delete your review" `thread_delete_review`) -> confirm AlertDialog "Delete your review?" (`thread_delete_review_title`) / "Your review and every reply to it will be removed. This can't be undone." (`thread_delete_review_text`), buttons "Delete" (error colour, `thread_delete`) / "Cancel" (`thread_cancel`) — `ReviewThreadScreen.kt:405`, `ReviewThreadScreen.kt:772`
+- [ ] ⚠︎ Delete review success: pop back FIRST, then snackbar "Review deleted" (`thread_review_deleted`) on app-scope; failure snackbar "Couldn't delete your review. Try again." (`thread_review_delete_failed`) — `ReviewThreadScreen.kt:142`
+- [ ] Others' review (signed in): flag icon (a11y "Report review" `thread_report_review`) -> report sheet (core/ui `ReviewReportSheet`, forReply=false) -> `reportReview(reason, description)` -> snackbar with result message; sheet closes immediately on submit — `ReviewThreadScreen.kt:262`, `ReviewThreadScreen.kt:112`
+- [ ] Replies header "Replies" (`thread_replies`) + count = max(feed.totalCount, review.replyCount, replies.size) shown if >0 — `ReviewThreadScreen.kt:268`, `ReviewThreadScreen.kt:432`
+- [ ] Reply row: 32dp avatar (tap -> profile), name (tap -> profile), "You" tag (`thread_you`) if own, relative time (`formatRelativeTime`; "Now" under 1 min), translatable body, vote pills — `ReviewThreadScreen.kt:446`, `ReviewThreadScreen.kt:512`
+- [ ] ⚠︎ One flying (shared-transition) avatar per person: the review author, then each replier's first reply only — `ReviewThreadScreen.kt:242`
+- [ ] Blocked reply: row "Reply from blocked user" (`game_reply_blocked`) + "Show" (`game_reply_blocked_show`), reveal saved per reply id — `ReviewThreadScreen.kt:454`
+- [ ] Reply menu (more icon, a11y "Reply options" `thread_reply_options`) shown if own or (signedIn && !own): "Report reply" (`thread_report_reply`, flag) and/or "Delete reply" (`thread_delete_reply`, trash, error colour) — `ReviewThreadScreen.kt:536`
+- [ ] Delete reply confirm: "Delete this reply?" (`thread_delete_reply_title`) / "It will be removed for everyone." (`thread_delete_reply_text`), Delete/Cancel; success removes it, totalCount-1, nextSkip-1 (min 0), snackbar "Reply deleted" (`thread_reply_deleted`); failure "Couldn't delete your reply" (`thread_delete_failed`) — `ReviewThreadScreen.kt:796`, `ReviewThreadViewModel.kt:242`
+- [ ] Report reply -> report sheet forReply=true -> `reportReply(replyId, reason, description)` -> result snackbar — `ReviewThreadScreen.kt:122`
+- [ ] ⚠︎ Reply vote is OPTIMISTIC: tally toggled instantly, rolled back to original if `voteReply` returns null (+ "Couldn't save your vote"); per-reply single-flight guard; signed-out -> sign-in snackbar `thread_sign_in_to_vote` — `ReviewThreadViewModel.kt:192`, `ReviewThreadScreen.kt:162`
+- [ ] Replies footer priority: Loading -> spinner; Error -> "Couldn't load replies" (`thread_replies_failed`) + Retry; nextSkip != nil -> outline "Load more replies" (`thread_load_more`, 40dp); empty -> "No replies yet" (`thread_no_replies`) / "Be the first to answer `<author displayName>`." (`thread_no_replies_message`) — `ReviewThreadScreen.kt:281`
+- [ ] Paging: 20 per page (`REPLY_PAGE_SIZE`); NO auto-prefetch (button-driven); `loadMore` ignored if Loading or nextSkip nil; note the footer Retry also calls loadMore — `ReviewThreadViewModel.kt:135`, `ReviewThreadScreen.kt:284`
+- [ ] ⚠︎ Replies sorted oldest first, one copy per id (first copy wins), merged via `(existing+incoming).distinctBy(id).sortedBy(createdAt)` — `ReviewThreadViewModel.kt:270`
+- [ ] ⚠︎ Pull-to-refresh: guarded; re-fetches page 0 and merges; keeps already-shown replies only if not in shown set or newer than the page's last when more pages remain; nextSkip = max(page.nextSkip, replies.size) only if < totalCount — `ReviewThreadViewModel.kt:141`, `ReviewThreadViewModel.kt:162`, `ReviewThreadViewModel.kt:273`
+- [ ] Reply bar (docked above keyboard/nav bar, divider on top, nav-bar background): signed out -> "Sign in to reply" (`thread_sign_in_to_reply`) + text button "Sign in" (`thread_sign_in`) -> `account.requestSignIn()`; signed in && !canReply -> clock icon + plural "Play for 1 hour to add a comment on a review for this game" (`thread_reply_requires_playtime`, hours = 60/60 = 1); else composer — `ReviewThreadScreen.kt:653`, `ReviewThreadScreen.kt:676`
+- [ ] Composer: text field (placeholder "Write a reply…" `thread_reply_placeholder`, sentence caps, 1-5 lines, disabled while submitting) with trailing clear X (a11y "Cancel" `thread_cancel`) when text non-empty and not submitting, send button 48dp (a11y "Reply" `thread_post_reply`) enabled when text non-blank && !submitting — `ReviewThreadScreen.kt:706`, `ReviewThreadScreen.kt:756`
+- [ ] ⚠︎ Reply text capped at 1000 chars (`MAX_REPLY_LENGTH`); posts `text.trim()`; success clears draft, appends reply immediately (merge by id), totalCount+1 WITHOUT touching nextSkip, snackbar "Reply posted" (`thread_reply_posted`); failure keeps text, snackbar "Couldn't post your reply" (`thread_reply_failed`) — `ReviewThreadViewModel.kt:207`, `ReviewThreadViewModel.kt:215`
+- [ ] Snackbars all Short duration; report results use `ReviewReportResult.messageRes` (core/ui strings) — `ReviewThreadScreen.kt:124`
+
+### Possible gaps (no iOS equivalent planned)
+- `ArtworkAccent.kt:41` Palette-based accent colouring of the "Add to library" button: nothing in ios/AGENTS.md or AppRoute covers colour extraction (iOS would need own k-means/average colour code plus the same HSL/contrast rules).
+- `MediaCarousel.kt:244` Fullscreen media forces `SCREEN_ORIENTATION_FULL_USER` and restores it: AGENTS.md says nothing about orientation unlocking on iOS (app orientation policy needed).
+- `TrailerPlayer.kt:42` Media3/ExoPlayer HLS+MP4 trailer playback with inline muted loop and stock controls: no mention of an AVPlayer plan or inline autoplay rules (pref `autoplayTrailers`, `unmetered` network check needs `NWPath.isConstrained/isExpensive`).
+- `GameNavigation.kt:42` `replaceWithSurpriseGame` (pop current then push): AppRoute has `game(fromSurprise:)` but no documented "replace top route" navigation action in `@Environment(\.navigate)`.
+- `GameNavigation.kt:49` `navigateBackToGame` (pop if previous is same game else push): needs back-stack inspection, not documented for iOS NavigationPath.
+- `GameNavigation.kt:87` `ProvideNavTransition` / shared-avatar flying transitions (`UserAvatar shared=`): no iOS transition plan in AGENTS.md (matchedTransitionSource/zoom would be needed).
+- `GameScreen.kt:804` `Build.VERSION.SDK_INT >= S` blur fallback for classics hero: Android-only, iOS always blurs (no gap, just drop the 0.72 branch).
+- `PegiRating.kt:187` Opens `https://pegi.info/...` via `LocalUriHandler`: iOS needs openURL/SFSafariViewController, not mentioned in AGENTS.md.
+- `GameScreen.kt:1308` `AnnotatedString.fromHtml` for system requirements (also `TranslatableBody` HTML): iOS needs an HTML-to-AttributedString path (a "HTML reader" was recently added in core/ui per git log, so likely covered).
+### AchievementsScreen (`AppRoute.achievements(gameId:)`)
+Opened from the game page "See all" (`GameNavigation.kt:104`, `HydraApp.kt:323`). No analytics events fire on this screen (none in either file).
+- [ ] Route arg `gameId`; data = `catalogueRepository.gameDetails(gameId)` as LoadState, re-collected on every retry bump — `AchievementsViewModel.kt:116,132`
+- [ ] Loading: full-screen `SubpageLoading` + empty-title top bar with back — `AchievementsScreen.kt:174`
+- [ ] Not found (error with `isNotFound`): search icon, "Game not found" (`game_not_found`), "This game isn't in the catalogue." (`game_not_found_message`), no button — `AchievementsScreen.kt:181`, `AchievementsViewModel.kt:138`
+- [ ] Other error: info icon, "Couldn't load this game" (`game_error`), "Check your connection and try again." (`game_error_message`), button "Retry" (`game_retry`) -> re-fetch — `AchievementsScreen.kt:188`, `AchievementsViewModel.kt:157`
+- [ ] Success: hero (`SubpageHero`, game cover/title, overline "Achievements" `game_achievements`) in a scrolling list with collapsing top bar titled "Achievements" + back — `AchievementsScreen.kt:162,255,286`
+- [ ] No achievements (`progress.total == 0`): trophy icon, "No achievements" (`achievements_none`), "This game doesn't have achievements." (`achievements_none_message`); nothing else below hero — `AchievementsScreen.kt:258`
+- [ ] Owned game (`inLibrary`): progress summary + filter tabs; unowned: catalogue stats card + "Track your progress" card — `AchievementsScreen.kt:268-276`
+- [ ] Progress ring with `percentOf`; label "N%" (`achievements_percent`) over "complete" (`achievements_complete`); a11y label "N% complete" — `AchievementsScreen.kt:338-348`
+- [ ] ⚠︎ Percent rule: 0 if none unlocked, 100 only if all unlocked, otherwise rounded and clamped 1...99 (9.6% -> 10%, never 0/100 for partial) — `AchievementsScreen.kt:404-412`
+- [ ] Ring fraction = unlocked/total (0 when total 0) — `AchievementsViewModel.kt:85`
+- [ ] "X of Y unlocked" plural (`achievements_unlocked_of`, one and other identical), plural count = total — `AchievementsScreen.kt:362`
+- [ ] Points line only if `maxPoints > 0`: "{points} of {max} points" (`achievements_points_of`), earned number emphasized (semibold, muted); numbers locale-formatted with grouping — `AchievementsScreen.kt:365-371`
+- [ ] "Latest: {name} · {relative time}" (`achievements_latest`), 22pt rounded-4 icon, name emphasized, one line truncated; `latest` = unlocked with non-null `unlockedAt`, max `unlockedAt`; time via `formatRelativeTime` — `AchievementsScreen.kt:373-396`, `AchievementsViewModel.kt:204`
+- [ ] Progress math: total=count, unlocked=isUnlocked count, hidden=count of `hidden`, points=sum unlocked points (null->0), maxPoints=sum all points — `AchievementsViewModel.kt:196-206`
+- [ ] Filter tabs All / Unlocked / Locked (`achievements_filter_all|unlocked|locked`) with counts total / unlocked / total-unlocked; only shown when inLibrary — `AchievementsScreen.kt:421-433`
+- [ ] ⚠︎ Filter is forced to All when game not in library (even if a stored filter exists) — `AchievementsViewModel.kt:141`
+- [ ] Filter, per-section sorts, revealed ids and query persist in saved state (survive process/config recreation) under keys `filter`, `sort_<Kind>`, `revealed`, `query` — `AchievementsViewModel.kt:119-129,188-192`
+- [ ] Catalogue summary (unowned) stat card: "Achievements" (`game_achievements`) = total, "Points" (`achievements_points`) = maxPoints only if > 0, "Hidden" (`achievements_hidden`) = hidden count — `AchievementsScreen.kt:438-443`
+- [ ] Track card (unowned): trophy tile, "Track your progress" (`achievements_track_title`), "Add it to your library to see what you unlock" (`achievements_track_message`), button "Add" (`achievements_track_add`) with plus icon, 40pt — `AchievementsScreen.kt:447-481`
+- [ ] "Add" while signed in: `libraryRepository.addToLibrary(game)` then snackbar "Added to your library" (`game_added_snackbar`), action "Undo" (`game_undo`), Short duration; Undo -> `removeFromLibrary(gameId)` — `AchievementsScreen.kt:136-142`, `AchievementsViewModel.kt:178-185`
+- [ ] ⚠︎ "Add" while signed out: sign-in snackbar "Sign in to add games to your library" (`game_sign_in_to_add`) with Sign in action (`core_ui_sign_in`) that triggers `account.signIn()`; no library write — `AchievementsScreen.kt:143`, `Account.kt:49-60`
+- [ ] After add, the screen flips to owned layout (progress, tabs, Unlocked/Locked sections) reactively from `inLibrary` — `AchievementsViewModel.kt:141-148`
+- [ ] Search launcher row (placeholder "Search achievements" `achievements_search`) below summary; tap opens full-screen search mode (`searchOpen`, saved across recreation) — `AchievementsScreen.kt:277-283,164`
+- [ ] Search mode: top row = back arrow (a11y "Close search" `achievements_close_search`) + search field, filter tabs (owned only) under it, results list; hero/summary hidden — `AchievementsScreen.kt:235-246,308-332`
+- [ ] ⚠︎ Search field auto-focuses only if it opened with an empty query; keyboard Search action just dismisses focus — `AchievementsScreen.kt:303-305,327`
+- [ ] ⚠︎ Closing search (arrow or system back via BackHandler) clears the query and exits search mode — `AchievementsScreen.kt:239-242,307`
+- [ ] Search matching: trimmed query folded (NFD, diacritics stripped, lowercase); empty needle matches all; substring of name or description — `AchievementsViewModel.kt:208-220`
+- [ ] ⚠︎ Concealed (hidden, locked, not revealed, "show hidden descriptions" off) achievements never match a non-empty query (no spoiler via search) — `AchievementsViewModel.kt:142,218`
+- [ ] Searching with no match in any section: search icon, "No achievements match your search" (`achievements_no_matches`), "Try a different name or description." (`achievements_no_matches_message`) — `AchievementsScreen.kt:209-216`
+- [ ] While searching, sections with no matches are omitted entirely (no header, no empty state) — `AchievementsScreen.kt:498`
+- [ ] Sections (owned): "Unlocked" then "Locked" (`achievements_filter_unlocked|locked` as titles); filter Unlocked hides Locked and vice versa; unowned: one "All achievements" (`achievements_all`) section — `AchievementsViewModel.kt:238-243`, `AchievementsScreen.kt:571-578`
+- [ ] ⚠︎ Empty sections are dropped only when filter == All; with filter Unlocked/Locked an empty section still shows its empty state — `AchievementsViewModel.kt:243`
+- [ ] Section header: title + count (items in section), sort menu button on the right only when section has > 1 item — `AchievementsScreen.kt:582-592`
+- [ ] Empty Locked section: check-circle, "All unlocked" (`achievements_all_unlocked`), "You've unlocked every achievement in this game." (`achievements_all_unlocked_message`) — `AchievementsScreen.kt:504-509`
+- [ ] Empty Unlocked section: trophy, "Nothing unlocked yet" (`achievements_none_unlocked`), "Play the game to start unlocking achievements." (`achievements_none_unlocked_message`) — `AchievementsScreen.kt:511-515`
+- [ ] Sort menu: button shows sort icon + current label, a11y "Sort: {label}" (`achievements_sort_description`); dropdown lists options with check on the selected — `AchievementsScreen.kt:597-641`
+- [ ] Sort labels: Recent, Game order, Most points, Fewest points, Most common, Most rare (`achievements_sort_recent|game_order|most_points|fewest_points|most_common|most_rare`) — `AchievementsScreen.kt:644-653`
+- [ ] ⚠︎ Sort options and DEFAULT (first) differ per section: Unlocked = Recent, Most rare, Most common, Most points, Fewest points, Game order; Locked = Fewest points, Most common, Most rare, Most points, Game order; All = Game order, Most common, Most rare, Most points, Fewest points — `AchievementsViewModel.kt:34-67`
+- [ ] Sort state is stored per section kind; a stored sort not valid for the kind falls back to the kind's first — `AchievementsViewModel.kt:121-127,235`
+- [ ] ⚠︎ Comparators: all ties break by the game's original order (index in unfiltered list, missing -> last) — `AchievementsViewModel.kt:246-249`
+- [ ] Recent = `unlockedAt` desc (nil last); MostPoints = points desc (nil last); FewestPoints = points asc (nil last) — `AchievementsViewModel.kt:252-254`
+- [ ] ⚠︎ MostCommon/MostRare: if ANY achievement in the game has `rarityPercent`, score = 100 - rarity; otherwise score = points. Null scores always last. MostRare reverses order (and the points tiebreak), MostCommon ascending — `AchievementsViewModel.kt:255-264`
+- [ ] Set grouping: `grouped` only if >= 2 distinct non-nil sets; then each section is split under set headers (set name, or "Base game" `achievements_set_base` when set name nil, or "Other" `achievements_set_other` when no set) with "unlocked / total" (counts across the whole game, not the section); sets ordered nil-last, then `order`, then `id`; empty groups skipped — `AchievementsViewModel.kt:103,222-225`, `AchievementsScreen.kt:520-530,548-561`
+- [ ] Rows are cards segmented first/middle/last with divider inset 80pt; item keys `<kind>-<id>` so the same achievement in two sections is distinct — `AchievementsScreen.kt:531-542,679`
+- [ ] Row: 52pt icon (radius 6, strong border), name (15pt), points "N pts" (`achievements_points_unit` "pts"; number bold+muted if unlocked, semibold+body if locked), description (max 3 lines, hidden when null/blank) — `AchievementsScreen.kt:690-725`
+- [ ] Row meta line: "Unlocked {medium-style locale date}" (`achievements_unlocked_on`) if `unlockedAt`; "·" separator when both; players icon + "{pct} of players" (`game_achievement_rarity`, `formatPercent`) if `rarityPercent`; "Rare" badge (`game_achievement_rare`, warning tone) when `isRare` (rarity < 10.0) — `AchievementsScreen.kt:726-760`, `GameDetails.kt:90`
+- [ ] `isUnlocked` = `unlockedAt != nil || unlockedWithoutDate` (unlocked with no date shows no date line) — `GameDetails.kt:91`
+- [ ] Icon states: owned+locked -> `lockedIconUrl ?: iconUrl`, greyscaled only when no `lockedIconUrl`, lock badge (a11y "Locked" `game_achievement_locked`); owned+unlocked -> normal icon + check badge (a11y "Unlocked" `game_achievement_unlocked`); unowned -> plain icon, no badge — `AchievementsScreen.kt:808-840`
+- [ ] Badge 20pt bottom-trailing offset (4,4), radius 6; not shown when covered — `AchievementsScreen.kt:824-833`
+- [ ] ⚠︎ Covered (spoiler) = `hidden && !isUnlocked && !showHiddenAchievementDescriptions pref && id not revealed`: blurred (7pt) greyscale icon at 0.55 alpha with eye-off glyph, title "Hidden achievement" (`achievements_hidden_title`), description "Contains spoilers · tap to reveal" (`achievements_hidden_message`), rarity % hidden — `AchievementsScreen.kt:535,693,716,727,791-806`
+- [ ] Tap on a covered row (a11y action "Reveal" `achievements_reveal`) reveals that id permanently (saved state); uncovered rows are not tappable — `AchievementsScreen.kt:683`, `AchievementsViewModel.kt:173-176`
+- [ ] Pref `showHiddenAchievementDescriptions` (display preferences) live-updates covering across the list — `AchievementsViewModel.kt:130`, `AchievementsScreen.kt:205`
+- [ ] Android < 12 shows a plain placeholder instead of blurred icon (no leak) — Android-only; iOS must always blur/hide — `AchievementsScreen.kt:793`
+- [ ] Souvenir: unlocked achievement with `souvenirUrl` shows a 56x36 thumbnail (radius 4, strong border, a11y "Screenshot taken when {name} was unlocked" `achievements_souvenir_alt`); tap (a11y "View souvenir" `achievements_view_souvenir`) opens fullscreen image viewer (not a route; local state, `rememberSaveable`) — `AchievementsScreen.kt:763-772,163-167`
+- [ ] Section/set headers are a11y headings; each row is one merged a11y element — `AchievementsScreen.kt:558,580,684`
+
+### CompareAchievementsScreen (`AppRoute.compareAchievements(gameId:userId:)`)
+Opened from a profile's game list when the viewer can compare, else that tap opens the game (`ProfileScreen.kt:321`, `HydraApp.kt:344`). No analytics events fire here.
+- [ ] Loads `compareAchievements(gameId, userId)` once per retry bump; any non-cancellation exception -> Error state — `CompareAchievementsViewModel.kt:87-99`
+- [ ] Game info for hero loaded separately via `gameDetails`; failure just leaves `game == nil` (no error) — `CompareAchievementsViewModel.kt:101`
+- [ ] Loading: `SubpageLoading` + empty-title top bar with back — `CompareAchievementsScreen.kt:124`
+- [ ] Error: info icon, "Couldn't load this game" (`game_error`), "Check your connection and try again." (`game_error_message`), button "Retry" (`game_retry`) — `CompareAchievementsScreen.kt:144-149`
+- [ ] NeedsCloud: cloud icon, "Comparison unavailable" (`compare_needs_cloud`), "Comparing achievements needs Hydra Cloud on their account." (`compare_needs_cloud_message`), outline button "Open game page" (`compare_open_game`) -> `AppRoute.game(gameId:)` — `CompareAchievementsScreen.kt:132-137`
+- [ ] ProfileHidden and GameHidden share one state: eye-off, "Achievements hidden" (`compare_hidden`), "This player keeps this game or their profile private." (`compare_hidden_message`), outline "Open game page" — `CompareAchievementsScreen.kt:138-143`
+- [ ] ⚠︎ Mapping: HTTP error body containing `SUBSCRIPTION_REQUIRED` -> NeedsCloud; containing `PROFILE_NOT_VISIBLE` -> ProfileHidden; other HTTP errors -> Error; 2xx body that is not a JSON object -> GameHidden — `NetworkCatalogueRepository.kt:560-573`
+- [ ] Achievement definitions for names/icons come from the cached game details if present, otherwise a fresh `achievements` fetch (failures -> empty list); "you" name/avatar from the current account — `NetworkCatalogueRepository.kt:574-577`
+- [ ] Ready: title "Compare achievements" (`compare_title`) in collapsing top bar; hero overline "Achievements · {friend name}" (`compare_overline`) — `CompareAchievementsScreen.kt:121,189`
+- [ ] Hero is tappable (a11y "Open game page") -> `AppRoute.game(gameId:)`; if `game == nil` shows only the overline text, no tap — `CompareAchievementsScreen.kt:196-207`
+- [ ] Player cards side by side: "You" card (only when comparing AND owner exists) + friend card; avatar 32pt, name (1 line), "{unlocked} / {total}" (`compare_progress`), "N%" (truncating `toInt`, not rounded), progress bar — `CompareAchievementsScreen.kt:209-218,326-343`
+- [ ] ⚠︎ Player percent = `(unlocked/total*100).toInt()` (truncation; differs from AchievementsScreen's rounding rule); 0 when total 0 — `CompareAchievementsScreen.kt:327,339`
+- [ ] Toggle row: outline button "Compare with me" (`compare_with_me`, players icon) / "Stop comparing" (`compare_stop`, close icon) only if `canCompare` (= `comparison.owner != nil`); "Game page" (`compare_game_page`, gamepad icon) always -> `AppRoute.game(gameId:)`; full-width when no compare button — `CompareAchievementsScreen.kt:220-241`
+- [ ] When `!canCompare`: caption "Comparing with your own progress needs your Hydra Cloud." (`compare_own_cloud`) under the buttons — `CompareAchievementsScreen.kt:242-248`
+- [ ] ⚠︎ Comparing is off by default and a user choice (saved state `comparing`); effective `comparing = choice && owner != nil` — `CompareAchievementsViewModel.kt:169`
+- [ ] Points card only if `pointsTotal > 0`: Hydra logo, "Hydra points" (`compare_points`), "{n} available" (`compare_points_available`), per-player cells (You if comparing, friend) with points or "—" (`game_no_value`) when nil, name caption under — `CompareAchievementsScreen.kt:251-253,346-370`
+- [ ] Search field (no launcher/mode, always inline) placeholder "Search achievements" (`achievements_search`) — `CompareAchievementsScreen.kt:254-261`
+- [ ] Same fold/substring search and concealed-never-matches rule as AchievementsScreen — `CompareAchievementsViewModel.kt:177,212`
+- [ ] Filter chips (horizontal scroll) "{label} {count}" with locale-formatted count; selected chip highlighted — `CompareAchievementsScreen.kt:262-275`
+- [ ] ⚠︎ Chip set depends on comparing: comparing -> All, Both, Neither, You, {friend name}; not comparing -> All, {friend name}, Neither only — `CompareAchievementsViewModel.kt:170`
+- [ ] Chip labels: All "All" (`compare_filter_all`), Both "Both" (`compare_filter_both`), Neither "Neither" (`compare_filter_neither`) when comparing else "Locked" (`compare_filter_locked`), Mine "You" (`compare_you`), Theirs = friend's display name — `CompareAchievementsScreen.kt:436-442`
+- [ ] ⚠︎ Chip counts are computed over ALL achievements (ignoring search) with the same predicate as the filter — `CompareAchievementsViewModel.kt:186`
+- [ ] Filter predicates: Both = mine&&theirs unlocked (mine counts only while comparing); Neither = neither; Mine; Theirs; All — `CompareAchievementsViewModel.kt:201-210`
+- [ ] ⚠︎ If the stored filter isn't available in the current mode it falls back to All; `setComparing(false)` also resets a stored Both/Mine filter to All — `CompareAchievementsViewModel.kt:140,171`
+- [ ] Sort menu (3 options): "Most common" (`achievements_sort_most_common`, default), "Most rare" (`achievements_sort_most_rare`), "Recently unlocked" (`compare_sort_recent`); a11y "Sort: {label}"; check on selected — `CompareAchievementsScreen.kt:385-433`, `CompareAchievementsViewModel.kt:33,106`
+- [ ] Comparators: MostCommon = rarity desc, nil rarity last, then points asc (nil last); MostRare = rarity asc, nil last, then points desc (nil last); Recent = latest of friend's `at` and (if comparing) my `at`, desc, nil last — `CompareAchievementsViewModel.kt:214-225`
+- [ ] Column headers right of sort menu: "You" (if comparing) and friend name, each 60pt wide, 1 line truncated, centered — `CompareAchievementsScreen.kt:283-284,373-383`
+- [ ] Empty (after filter+search): search icon, "No achievements match your search" (`achievements_no_matches`), "Try a different name or description." — `CompareAchievementsScreen.kt:287-294`
+- [ ] Set headers appear only if >= 2 distinct non-nil sets among ALL achievements; ordering nil-last, `order`, `id`; a set with no visible rows gets no header — `CompareAchievementsViewModel.kt:234-249`
+- [ ] Set header: name ("Base game" when name nil, "Other" when no set); counts "{unlocked} / {total}" friend-only when not comparing, else two 60pt cells (mine first, then friend's) — `CompareAchievementsScreen.kt:445-473`, `CompareAchievementsViewModel.kt:246-248`
+- [ ] Set counts use all members of the set, not only the filtered rows — `CompareAchievementsViewModel.kt:245-247`
+- [ ] Rows grouped into card segments by consecutive runs of rows (headers break a run), divider inset 70pt — `CompareAchievementsScreen.kt:296-312,319-323,489`
+- [ ] Row: 44pt icon (radius 6), name (14pt), description (max 3 lines), meta "{pct} of players" (`game_achievement_rarity`, hidden when concealed) · "{n} pts" (`compare_row_points`) joined by " · " — `CompareAchievementsScreen.kt:499-527`
+- [ ] Row icon: concealed -> blurred greyscale + eye-off; else icon, greyscale unless unlocked by either player — `CompareAchievementsScreen.kt:499,556-586`
+- [ ] ⚠︎ Concealed = `hidden && mine?.unlocked != true && !showHidden pref && key !in revealed` (note: only MY unlock un-conceals, not the friend's; revealed keyed by `achievement.key`); tap on concealed row (a11y "Reveal") reveals — `CompareAchievementsViewModel.kt:172-173,155-158`, `CompareAchievementsScreen.kt:493`
+- [ ] Concealed row text: "Hidden achievement" / "Contains spoilers · tap to reveal" — `CompareAchievementsScreen.kt:502,505`
+- [ ] Status cells (60pt) per player (mine only when comparing): check-circle (muted) if unlocked else lock (placeholder color), date (short locale style) when `at` present, "HC" tag (`compare_hardcore`) when `hardcoreAt != nil`; a11y "{who}: Unlocked|Locked" (`compare_status_unlocked|locked`) — `CompareAchievementsScreen.kt:536-553`
+- [ ] Persisted in saved state: comparing, filter, sort, query, revealed keys — `CompareAchievementsViewModel.kt:103-121,192-197`
+
+### Possible gaps (no iOS equivalent planned)
+- Android < 12 fallback that omits the blurred icon (`AchievementsScreen.kt:793`, `CompareAchievementsScreen.kt:567`): Android-only; iOS has min iOS 26, always blur.
+- Fullscreen souvenir viewer is opened as local state, not a route (`AchievementsScreen.kt:165`): no AppRoute case needed, but iOS must use the ported core/ui `FullscreenImageViewer` equivalent (gallery viewer) as an in-screen cover.
+- System back closes search mode via `BackHandler` (`AchievementsScreen.kt:307`): iOS has no system back; needs an explicit close/back button and swipe-back handling (swipe-back would pop the screen rather than close search).
+- Open-game from the compare screen (`CompareAchievementsScreen.kt:100`, `GameNavigation.kt:111`) pops/pushes via `onGameClick`: maps to `AppRoute.game(gameId:)`; confirm it pushes (Android passes the same `onGameClick` as elsewhere) rather than popping back to an existing game screen.
+## friends (`feature/friends`)
+Part A: everything except `chat/` (conversation row/list items, MessagesViewModel, ConversationScreen, OfficialChatScreen are Part B). Files: FriendsScreen.kt (FS), FriendsViewModel.kt (VM), AddFriendSheet.kt (AF), FriendActionsSheet.kt (FA), navigation/FriendsNavigation.kt (FN), navigation/ConversationNavigation.kt (CN). No analytics events, no haptics anywhere in Part A.
+
+### Friends tab (root, FriendsScreen)
+- [ ] Tab root is hosted by the tab shell, not a nav destination; callbacks: profile, my profile, game, message, official chat — `FriendsNavigation.kt:9`
+- [ ] Top bar title "Friends" (`friends_title`) — `FriendsScreen.kt:285`
+- [ ] ⚠︎ Signed out (`LocalAccountAccess.signedIn == false`): no top-bar actions; centered SignInPrompt, icon friends, title "Sign in to add friends" (`friends_sign_in_title`), message "See what your friends are playing and share your friend code." (`friends_sign_in_message`) — `FriendsScreen.kt:315`
+- [ ] ⚠︎ Signed-out check wins over uiState; Success is ignored when signed out (`takeIf { signedIn }`), so sheets/actions never show — `FriendsScreen.kt:257`
+- [ ] Loading (`FriendsUiState.Loading`, initial value of the combined flow): centered spinner tinted Muted, no top-bar actions — `FriendsScreen.kt:322`
+- [ ] Success: pull-to-refresh list; refresh calls `friendsRepository.refresh()`; re-entrant pulls ignored while one is running (compareAndSet) — `FriendsViewModel.kt:134`
+- [ ] Refresh indicator offset by top padding of the scaffold — `FriendsScreen.kt:329`
+- [ ] Tab reselect scrolls list to top (`ScrollToTopOnTabReselect`) — `FriendsScreen.kt:248`
+- [ ] Top bar actions only when Success+signed in: Search toggle, "New conversation" pencil (`messages_new_conversation`), my-avatar button — `FriendsScreen.kt:287`
+- [ ] Search icon a11y label toggles "Search friends" (`friends_search_placeholder`) / "Close search" (`friends_close_search`) — `FriendsScreen.kt:290`
+- [ ] Pencil is disabled when there are no friends (`allFriends.isEmpty()`; allFriends = online + offline AFTER the search filter) — `FriendsScreen.kt:305`
+- [ ] ⚠︎ Pencil enabled state follows the active search filter (filtering to zero matches disables it) — `FriendsScreen.kt:258`
+- [ ] Pencil opens the friend picker sheet (see below) — `FriendsScreen.kt:301`
+- [ ] My-avatar button (a11y "Your profile", `friends_your_profile_cd`): 48 box, 12 radius, avatar 40 with corner radius 8, shared-element avatar; opens `AppRoute.profile(userId: me.id, displayName: me.displayName, avatarURL: me.avatarUrl, isCloudSubscriber: me.isCloudSubscriber)` — `FriendsScreen.kt:726`
+- [ ] Search: top-bar toggle opens an inline search field as first list item ("Search friends" placeholder), auto-focuses + raises keyboard, list scrolls to item 0 when opened — `FriendsScreen.kt:467`
+- [ ] ⚠︎ Search open state is restored open while a query exists (initial `searchOpen = query.isNotEmpty()`) — `FriendsScreen.kt:261`
+- [ ] Closing search (icon or system back while open and Success) clears focus, hides keyboard, resets query to "" — `FriendsScreen.kt:270`, `FriendsScreen.kt:277`
+- [ ] ⚠︎ Back handler is only active while search is open and state is Success — `FriendsScreen.kt:277`
+- [ ] Search filter: trimmed query, case-insensitive substring match on displayName; applied to friends AND requests (VM) and to conversations (Recent) and official chat name "Hydra" — `FriendsViewModel.kt:96`, `FriendsScreen.kt:469`
+- [ ] `isFiltering` = trimmed query non-empty; hides the Requests/Add-friend bar while filtering — `FriendsScreen.kt:513`
+- [ ] Query state is held immediately (no debounce) — `FriendsViewModel.kt:82`
+- [ ] Lists: Requests bar, Recent section, Online section, Offline section, 16dp bottom spacer — `FriendsScreen.kt:487`
+
+#### Requests / Add friend bar
+- [ ] Rounded (8) 52dp bar, SurfaceLow, 1dp border, split by 1x24 divider; left half "Requests" (`friends_section_requests`) with user-plus icon, right half "+ Add friend" (`friends_add_friend`) — `FriendsScreen.kt:625`
+- [ ] ⚠︎ Count badge on Requests = number of RECEIVED requests only (sent not counted), capped via `coerceAtMost(99)`, hidden at 0; a11y label "Requests, N" (or "Requests") — `FriendsScreen.kt:515`, `FriendsScreen.kt:644`, `FriendsScreen.kt:653`
+- [ ] Requests half opens Requests sheet; Add friend half opens Add friend sheet — `FriendsScreen.kt:348`
+
+#### Sections, ordering, empty states
+- [ ] ⚠︎ Friends who already have a conversation are removed from Online/Offline (shown only under Recent) — `FriendsScreen.kt:473`
+- [ ] Recent section (header "Recent", `friends_section_recent`, expandable, default expanded): official Hydra conversation row first (if present and matches search), then conversation rows (rows are Part B); tapping a conversation row = message click `AppRoute.conversation(...)`; tapping official row = `AppRoute.officialChat` — `FriendsScreen.kt:547`
+- [ ] Recent header shown only when there is the official row or any conversation after filtering — `FriendsScreen.kt:476`
+- [ ] ⚠︎ Conversation paging: `RECENT_END_KEY` sentinel item; when it becomes visible AND recent expanded AND firstPageLoaded AND !olderFailed AND rowCount>0, calls `loadMore` (re-fires when rowCount changes) — `FriendsScreen.kt:478`
+- [ ] Sentinel shows: loadingOlder -> OlderLoading; olderFailed -> OlderFailed(retry = loadMore) (copy "Couldn't load older conversations" `messages_older_failed`, Part B component); firstPageFailed -> OlderFailed with "Couldn't load conversations" (`messages_load_failed`) and retry = loadMore — `FriendsScreen.kt:566`
+- [ ] Online section: header "Online" (`friends_section_online`), green StatusDot leading, count at trailing (titleSmall, Secondary), expandable, default expanded; hidden when empty — `FriendsScreen.kt:574`
+- [ ] Offline section: header "Offline" (`friends_section_offline`), Offline-colour StatusDot, count, expandable default expanded; hidden when empty — `FriendsScreen.kt:596`
+- [ ] Section expand/collapse state per section (Recent/Online/Offline) survives rotation (rememberSaveable) — `FriendsScreen.kt:464`
+- [ ] ⚠︎ Online = presence Online or InGame; Offline = everything else INCLUDING unknown presence (offline-copy list) — `FriendsViewModel.kt:106`, `FriendsViewModel.kt:238`
+- [ ] ⚠︎ Online sort: friends with unread messages first (ordered by that conversation's lastMessageAt desc), then InGame before Online (stable) — `FriendsViewModel.kt:94`, `FriendsViewModel.kt:108`
+- [ ] ⚠︎ Offline sort: unread first (by lastMessageAt desc), then displayName lowercased ascending — `FriendsViewModel.kt:112`
+- [ ] ⚠︎ Unread map = conversations with unreadCount>0 keyed by friend id; `totalFriends` = unfiltered friends count — `FriendsViewModel.kt:92`, `FriendsViewModel.kt:103`
+- [ ] Empty (filtering, nothing in recent/online/offline, not still loading): EmptyState search icon, "No friends found" (`friends_no_results`), "Try a different name." (`friends_no_results_text`) — `FriendsScreen.kt:524`
+- [ ] Empty (no filter, no requests of any kind): EmptyState friends icon, "No friends yet" (`friends_empty_title`), "You haven't added any friends yet. Share your friend code to get started." (`friends_empty_text`), button "Add friend" with user-plus icon -> opens Add friend sheet — `FriendsScreen.kt:530`
+- [ ] ⚠︎ Empty-state is suppressed when requests exist (bar remains) and while `stillLoading`: loadingOlder || (first page not loaded and not failed) || (query non-empty and hasOlder and !olderFailed) — `FriendsScreen.kt:519`
+- [ ] ⚠︎ Empty-state also suppressed when filtering is false but only requests exist (no friends) — `FriendsScreen.kt:530`
+
+#### Friend row (FriendRow)
+- [ ] Inset card: 72dp tall, 8dp horizontal / 2dp vertical padding, 8 radius, tap = open profile `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:)` — `FriendsScreen.kt:834`, `FriendsScreen.kt:588`
+- [ ] Avatar 40 with presence orb, shared-element transition with the profile — `FriendsScreen.kt:849`
+- [ ] Name (bodyLarge, SemiBold, Muted; offline = Medium + Body colour, 1 line ellipsis) — `FriendsScreen.kt:927`
+- [ ] Status line only when presence InGame and currentGame != null: 16dp game icon (`iconUrl` else `game.coverUrl`, top-aligned crop, 3dp radius) + game title (bodySmall Medium, Body colour, 1 line) — `FriendsScreen.kt:945`, `FriendsScreen.kt:951`
+- [ ] Offline/online text labels (`friends_online`, `friends_offline`) are defined but not rendered in Part A
+- [ ] ⚠︎ Cloud banner: when `friend.bannerUrl != null` render image behind row (crop, still frame decode so animated banners do not animate, cache key `url#still`) with horizontal scrim SurfaceLowest alpha 0.78 -> 0.45 (at 55%) -> 0.40; name white, text shadow (black 0.5, 1dp y, 2dp blur); offline name on banner = Body colour — `FriendsScreen.kt:891`, `FriendsScreen.kt:915`, `FriendsScreen.kt:933`
+- [ ] Trailing icon buttons (48dp, 20 icons): Message (a11y "Message %1$s", `friends_message_cd`) -> `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)`; More vertical (a11y "More options for %1$s", `friends_more_cd`) -> friend actions sheet — `FriendsScreen.kt:864`, `FriendsScreen.kt:873`
+- [ ] Action icon tint: on banner white 0.72 (offline) / 0.88; else offline Placeholder, online Secondary — `FriendsScreen.kt:859`
+
+#### Friend picker sheet ("New conversation")
+- [ ] Bottom sheet title "New conversation" (`messages_new_conversation`, titleLarge 20sp); scrollable list max 480dp — `FriendsScreen.kt:977`
+- [ ] Lists the (search-filtered) online+offline friends, key = user id; row min 64dp: avatar 40 w/ presence, name, game line if InGame, message icon trailing — `FriendsScreen.kt:985`
+- [ ] Pick: closes sheet, opens `AppRoute.conversation(...)` for that friend — `FriendsScreen.kt:372`
+- [ ] ⚠︎ Picker ordering = online (sorted) then offline (sorted), not alphabetical — `FriendsScreen.kt:258`
+
+#### Friend actions sheet (FriendActionsSheet, opened by More)
+- [ ] ⚠︎ Sheet looks up the friend by id from the live list; disappears if friend no longer in the (filtered) list — `FriendsScreen.kt:380`
+- [ ] Header: avatar 48 w/ presence orb (ring SurfaceLow, orb 14), name (titleMedium, 1 line), game line when InGame — `FriendActionsSheet.kt:70`
+- [ ] Skip-partially-expanded sheet; every action first animates the sheet hidden, THEN dismisses and runs the action — `FriendActionsSheet.kt:51`, `FriendActionsSheet.kt:55`
+- [ ] "Send message" (`friends_send_message`, message icon; `showSendMessage` default true) -> `AppRoute.conversation(...)` — `FriendActionsSheet.kt:90`
+- [ ] "View profile" (`friends_view_profile`) -> `AppRoute.profile(...)` — `FriendActionsSheet.kt:97`
+- [ ] ⚠︎ "Open %1$s" with game title (`friends_open_game`) only when presence InGame and currentGame != null; -> `AppRoute.game(gameId: currentGame.game.id)` — `FriendActionsSheet.kt:102`
+- [ ] Divider, then destructive items: "Undo friendship" (`friends_undo_friendship`, user-minus), "Block user" (`friends_block_user`, ban) — `FriendActionsSheet.kt:113`
+- [ ] Undo/Block do not act directly; they set confirmation type + user id (rememberSaveable) after the sheet hides — `FriendsScreen.kt:388`
+
+#### Confirmation dialogs (ConfirmationDialog)
+- [ ] Alert with centered 56dp avatar icon, centered title and body, destructive-colour confirm button, muted "Cancel" (`friends_cancel`) — `FriendActionsSheet.kt:149`
+- [ ] Undo friendship: title "Undo friendship?" (`friends_undo_friendship_title`); body "This will undo your friendship with %1$s. You can send a new request later." (`friends_undo_friendship_text`); confirm "Undo friendship" — `FriendActionsSheet.kt:138`
+- [ ] Block: title "Block %1$s?" (`friends_block_title`); body "This will block %1$s. They won't be able to see your profile or send you friend requests." (`friends_block_text`); confirm "Block" (`friends_block`) — `FriendActionsSheet.kt:143`
+- [ ] Dialog shows only while the target user still exists in the friends list — `FriendsScreen.kt:400`
+- [ ] Confirm clears dialog state, then calls `undoFriendship(userId)` / `blockUser(userId)`; dismiss clears state — `FriendsScreen.kt:409`
+
+#### Requests sheet
+- [ ] Bottom sheet title "Requests" (`friends_section_requests`, titleLarge 20sp); only openable when Success — `FriendsScreen.kt:355`, `FriendsScreen.kt:681`
+- [ ] Empty (no received and no sent): "No pending requests" (`friends_requests_empty`, Secondary) — `FriendsScreen.kt:687`
+- [ ] List (max 480dp): all RECEIVED rows first, then SENT rows — `FriendsScreen.kt:695`
+- [ ] ⚠︎ Requests list respects the search filter (VM filters requests) — `FriendsViewModel.kt:98`
+- [ ] Received row (72dp): avatar 40, name, "Wants to be your friend · %1$s" (`friends_request_received`) with `formatRelativeTime(createdAt)` first letter lowercased; Refuse (X icon button, a11y "Refuse request from %1$s", `friends_refuse_cd`), Accept button "Accept" (`friends_accept`, 40dp) — `FriendsScreen.kt:741`, `FriendsScreen.kt:766`
+- [ ] Sent row: avatar, name, "Request sent" (`friends_request_sent`), text button "Cancel" (`friends_cancel`) — `FriendsScreen.kt:790`
+- [ ] Tapping the left part of a row closes the sheet and opens `AppRoute.profile(...)` for that user — `FriendsScreen.kt:359`
+- [ ] Accept/Refuse/Cancel do NOT close the sheet; row disappears via live list — `FriendsScreen.kt:363`
+
+#### Actions, offline guard, snackbars (FriendsViewModel.act)
+- [ ] ⚠︎ Every action (accept, refuse, cancel, undo friendship, block) first checks `networkMonitor.isOnline`; if offline emits Offline event WITHOUT trying — `FriendsViewModel.kt:223`
+- [ ] ⚠︎ Single-flight guard (`actionRunning` compareAndSet): second action while one runs is silently dropped — `FriendsViewModel.kt:227`
+- [ ] Repo returns Bool; true -> success event, false -> Failed event; flag released in finally — `FriendsViewModel.kt:230`
+- [ ] Snackbar copy: Accepted "Friend request accepted" (`friends_request_accepted`), Refused "Friend request refused" (`friends_request_refused`), Cancelled "Request cancelled" (`friends_request_cancelled`), Removed "Friend removed" (`friends_friendship_removed`), Blocked "User blocked successfully" (`friends_user_blocked`), Failed "That didn't go through. Try again." (`friends_action_failed`), Offline "You're offline. Try again once you're connected." (`friends_action_offline`) — `FriendsScreen.kt:150`
+- [ ] Events are one-shot (buffered channel); shown via the shared snackbar host, each queued — `FriendsViewModel.kt:127`
+- [ ] No optimistic updates; lists refresh from the repository flows after the action — `FriendsViewModel.kt:147`
+- [ ] Sheets/dialog state (add friend, requests, selected friend, confirmation, picker) is saved across rotation — `FriendsScreen.kt:249`
+
+### Add friend sheet (AddFriendSheet)
+- [ ] Opened from the bar's Add friend half or the empty-state button; requires Success (needs `myFriendCode`) — `FriendsScreen.kt:420`
+- [ ] Skip-partially-expanded sheet, content padded for keyboard (imePadding) — `AddFriendSheet.kt:77`, `AddFriendSheet.kt:82`
+- [ ] Title "Add friend" (`add_friend_title`, heading semantics); helper "Ask your friend for their 8-character friend code." (`add_friend_helper`); label "Friend code" (`add_friend_code_label`) — `AddFriendSheet.kt:85`
+- [ ] Code field: 48dp, mono (Noto Sans Mono) SemiBold 16sp, letterSpacing 2sp, placeholder "XXXXXXXX", single line, no autocap, autocorrect off, ASCII keyboard, return key = Search, focused border Muted else BorderStrong — `AddFriendSheet.kt:208`
+- [ ] Clipboard (paste) trailing button (a11y "Paste from clipboard", `add_friend_paste_cd`) — `AddFriendSheet.kt:261`
+- [ ] ⚠︎ Paste: reads first clipboard item as text; if non-blank feeds it through `onFriendCodeChange` (so it is sanitized/truncated/auto-looked-up); blank clipboard does nothing — `FriendsScreen.kt:191`
+- [ ] ⚠︎ Code sanitising: keep only letters/digits (`isLetterOrDigit`, Unicode letters included), max 8 (`FRIEND_CODE_LENGTH`), case preserved (ids are case-sensitive) — `FriendsViewModel.kt:157`, `FriendsViewModel.kt:71`
+- [ ] ⚠︎ Changing the code to a different value cancels in-flight lookup and resets state (lookup Idle, requestSent false); unchanged value is ignored — `FriendsViewModel.kt:160`
+- [ ] ⚠︎ Auto lookup fires as soon as the code reaches 8 chars; return/Search key calls `lookUpFriendCode` (no-op unless exactly 8) — `FriendsViewModel.kt:163`, `FriendsViewModel.kt:168`
+- [ ] Lookup states: Searching (16dp spinner + "Searching…", `add_friend_searching`), NotFound ("User not found", `add_friend_not_found`, error colour), Self ("That's your own friend code", `add_friend_self`, Secondary), Found card — `AddFriendSheet.kt:282`
+- [ ] ⚠︎ Lookup order: findByFriendCode -> null = NotFound; same id as `me` = Self; else relation = Friends if in friends list, else Pending if ANY request (sent or received) with that user, else None — `FriendsViewModel.kt:172`
+- [ ] ⚠︎ Lookup relation read from current repo snapshots (`first()`), not live — `FriendsViewModel.kt:178`
+- [ ] Found card (tap): avatar 40, displayName (bodyLarge SemiBold), "See profile" (`add_friend_see_profile`), chevron; tap closes sheet, resets add-friend state, opens `AppRoute.profile(...)` for that user — `AddFriendSheet.kt:318`, `FriendsScreen.kt:432`
+- [ ] Primary button below the card (full width) by state: requestSent -> outline "Friend request sent" with green check; Friends -> outline "Already friends" green check; Pending -> outline "Request pending" clock; None -> filled "Send request" with user-plus — `AddFriendSheet.kt:120`
+- [ ] Outline states are inert (empty onClick) — `AddFriendSheet.kt:122`
+- [ ] Send request: only when Found and relation None; offline -> Offline snackbar event ("You're offline…"); single-flight; success -> `requestSent = true` and relation becomes Pending; failure -> Failed snackbar ("That didn't go through. Try again.") — `FriendsViewModel.kt:194`
+- [ ] ⚠︎ Send request is a separate offline/single-flight path from `act` (shares `actionRunning`) — `FriendsViewModel.kt:201`
+- [ ] Divider with centered "or share yours" (`add_friend_or_share`) — `AddFriendSheet.kt:152`
+- [ ] Own code block: label "Your friend code" (`add_friend_your_code`), code in mono SemiBold 18sp, letterSpacing 2sp, Muted — `AddFriendSheet.kt:171`
+- [ ] Copy button (a11y "Copy friend code", `add_friend_copy_cd`): copies plain text (label "Hydra friend code") to clipboard then snackbar "Friend code copied" (`add_friend_code_copied`) — `FriendsScreen.kt:198`
+- [ ] Share button (a11y "Share friend code", `add_friend_share_cd`): system share sheet with text "Add me on Hydra! My friend code is %1$s" (`add_friend_share_text`) — `FriendsScreen.kt:204`
+- [ ] ⚠︎ Share launch guarded by `rememberLaunchGuard` (ignores re-taps until the app returns after leaving, or released) — `FriendsScreen.kt:135`, `LaunchGuard.kt:25`
+- [ ] ⚠︎ Dismissing the sheet (swipe/scrim/back) resets add-friend state (code, lookup, requestSent) and cancels lookup — `FriendsScreen.kt:424`, `FriendsViewModel.kt:217`
+
+### Navigation (FN / CN)
+- [ ] Profile (friend row, request rows, found user, action sheet): `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:)` — `FriendsNavigation.kt:10`
+- [ ] My profile: `AppRoute.profile(...)` with `me` summary — `FriendsNavigation.kt:11`
+- [ ] Open game from friend's actions: `AppRoute.game(gameId:)` — `FriendsNavigation.kt:12`
+- [ ] Message: `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)`; `navigateToConversation` uses launchSingleTop (reopening same conversation from its profile pops back to it) — `ConversationNavigation.kt:27`
+- [ ] Official chat: `AppRoute.officialChat`, launchSingleTop — `ConversationNavigation.kt:25`
+- [ ] `ConversationRoute(friendId, displayName, avatarUrl, isCloudSubscriber)` matches `AppRoute.conversation` params; `OfficialChatRoute` = `AppRoute.officialChat` — `ConversationNavigation.kt:14`
+- [ ] `navigateOnce` de-dupes rapid double navigations — `ConversationNavigation.kt:27`
+- [ ] Both routes wrapped in ProvideNavTransition (shared-element/nav transition for avatars) — `ConversationNavigation.kt:39`
+
+### Possible gaps (no iOS equivalent planned)
+- System back handler closing the search field (`BackHandler`): iOS has no hardware back; needs a Cancel / toggle-only equivalent — `FriendsScreen.kt:277`
+- Clipboard ClipData label "Hydra friend code": UIPasteboard has no label, drop silently — `FriendsScreen.kt:200`
+- Still-frame banner decode (`BitmapFactoryDecoder`, cache key `#still`, so animated banners do not animate): not mentioned in AGENTS.md; RemoteImage must show the first frame only — `FriendsScreen.kt:893`
+- (Equivalents exist in HydraUI: LaunchGuard.swift, TabReselect.swift, SharedAvatar.swift cover share guard, tab-reselect scroll, shared avatar transition; verify they are used.) — `FriendsScreen.kt:135`, `FriendsScreen.kt:248`, `FriendsScreen.kt:736`
+### Conversation (direct chat) — `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)`
+Paths: `chat/` = feature/friends/src/main/kotlin/.../friends/chat/. Entry: `ConversationNavigation.kt:15,27` (launchSingleTop: reopening same chat from a profile pops back to it).
+- [ ] Route params build a placeholder `UserSummary(friendId, displayName, avatarUrl, isCloudSubscriber)`; live friend (`friendState?.user`) overrides it once the friends list has them — `ConversationViewModel.kt:53`, `ConversationScreen.kt:174`
+- [ ] VM init calls `chat.open(friend)`; retry button calls it again — `ConversationViewModel.kt:142-148`
+- [ ] Top bar 64pt: back (`chat_back` "Back"), tappable avatar+name area (label `chat_view_profile_of` "View %1$s's profile") -> `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:)` — `ConversationScreen.kt:584-603`
+- [ ] Avatar 36 with presence orb (10) and shared transition `shared = true`; name titleMedium 1 line ellipsis — `ConversationScreen.kt:603-610`
+- [ ] Subtitle priority: typing (green dots + `chat_typing_short` "typing…") > in-game line (FriendGameLine, tappable label `chat_open_game` "Open %1$s" -> `AppRoute.game(gameId:)`) > Online/InGame-without-game `chat_online` "Online" (Secondary, medium) > Offline `chat_offline` "Offline" (Placeholder) — `ConversationScreen.kt:611-634`
+- [ ] ⚠︎ Options (more-vertical, label `chat_friend_options` "Options for %1$s") only shown when `friendState != null` (i.e. still friends) — `ConversationScreen.kt:637`
+- [ ] Options -> `FriendActionsSheet` (shared with friends list, `showSendMessage = false`, onSendMessage no-op): View profile -> `AppRoute.profile`, Open game -> `AppRoute.game`, Undo friendship / Block -> `ConfirmationDialog` — `ConversationScreen.kt:447-473`
+- [ ] Confirm undo/block: dialog dismiss clears; confirm -> `friends.undoFriendship(id)` / `friends.blockUser(id)`; result true -> pop back (`onBack`); false/exception -> snackbar `friends_action_failed` "That didn't go through. Try again." — `ConversationViewModel.kt:60-75`, `ConversationScreen.kt:204-209`
+- [ ] ⚠︎ Options sheet only shows if `friendState` non-null; dialog state survives rotation (rememberSaveable) — `ConversationScreen.kt:201-203`
+- [ ] Visibility: on resume `chat.setVisibleConversation(friendId)`, on pause/dispose null (suppresses unread/push for the open chat and auto-marks read); `onCleared` also nulls it and discards draft image temp files — `ConversationScreen.kt:196-199`, `ConversationViewModel.kt:325-332`
+- [ ] Body states: empty+Load.Error -> `chat_load_failed` "Couldn't load messages." + outline button `chat_retry` "Retry"; empty+not Loaded -> centered spinner (Muted); empty+Loaded -> NoMessages; else list — `ConversationScreen.kt:316-322,790-799`
+- [ ] NoMessages: 56 icon tile (message icon), title `chat_no_messages` "No messages yet", body `chat_empty_description` "Say hi to %1$s." — `ConversationScreen.kt:760-787`
+- [ ] Message list is reversed (newest at bottom, `reverseLayout`), padding 12/12/4/12; spinner row (20pt) appended at the older end while `loadingOlder` — `ConversationScreen.kt:322-365`
+- [ ] ⚠︎ Paging: when last visible item index >= rowCount-6 and `hasMoreBefore && !loadingOlder` -> `loadOlder()`; page size 50 (repo `PAGE_SIZE`) — `ConversationScreen.kt:271-275`, `NetworkChatRepository.kt:892`
+- [ ] Row grouping (`chatRows`): Day divider when day changes (and before first); new group when sender changes, day changes, gap > 5 min (`GROUP_GAP_MILLIS`), or message is the "New messages" seq; `last` = group's last message (shows time); `emojiCount` is 0 for replies/image messages/hidden — `ChatRows.kt:36-64`
+- [ ] Day divider label: "Today" `chat_today` / "Yesterday" `chat_yesterday` / `MMM d` same year / `MMM d, yyyy`; uppercased, bold 12, 0.5 letter-spacing, lines both sides — `ConversationScreen.kt:684-721`
+- [ ] "New messages" divider `chat_new_messages` "New messages" (Muted, no uppercase, line alpha .4) — `ConversationScreen.kt:697-699`
+- [ ] ⚠︎ Divider placement: computed ONCE after first `Load.Loaded` (`dividerPlaced`): seq of first message `!fromMe && seq > thread.lastReadSeq`; saved across rotation; while scrolled up and a friend message arrives and divider is null, it is set to the first new seq; cleared when you send (own newest message) — `ConversationScreen.kt:216-224,241-244,259-267`
+- [ ] ⚠︎ Auto-scroll: when latest friend seq increases (not first load) and list is within index<=1 -> animate to bottom; otherwise remember `unseenFrom` for the jump-button badge — `ConversationScreen.kt:231-246`
+- [ ] ⚠︎ Own newest message (sent here or from another device; not the first load) -> clear divider + unseen, animate scroll to bottom — `ConversationScreen.kt:257-267`
+- [ ] `atBottom` = first visible index 0 and scroll offset < 200px — `ConversationScreen.kt:228`
+- [ ] ⚠︎ Mark read: whenever atBottom and thread Loaded (re-runs on `latestSeq`/load change) -> clear unseen + `chat.markRead` (repo debounces 500ms `MARK_READ_DELAY_MILLIS`, posts latest seq, skips if already marked; updates `lastReadSeq` and unread count) — `ConversationScreen.kt:248-253`, `NetworkChatRepository.kt:545-556,893`
+- [ ] Jump-to-latest button (44 circle, arrow-down, bottom-end 16/12) when `!atBottom && messages nonEmpty`; a11y label `chat_jump_to_latest` "Jump to latest messages" or plural `chat_jump_to_new` "Jump to %d new message(s)"; badge shows count, "99+" over 99 — `ConversationScreen.kt:368-376,724-757`
+- [ ] `unseen` = count of friend messages with seq >= `unseenFrom` — `ConversationScreen.kt:246`
+- [ ] Tap quote -> `jumpTo(replyToSeq)`: scroll to row, flash ring for 1,600ms; no-op if the message isn't loaded — `ConversationScreen.kt:277-286`
+- [ ] Highlight rings: Flash (jumped-to, 2pt, alpha .9), Active (long-press target / reply target / reaction picker target, 1pt alpha .5) — `ConversationScreen.kt:338-343`, `ChatBubbles.kt:553-570`
+- [ ] Links: if `linkHost(url)` in trusted hosts open externally (Safari equivalent, errors swallowed) else show LeavingHydraSheet — `ConversationScreen.kt:288-290`
+- [ ] Selecting reply (swipe or sheet) focuses the composer — `ConversationScreen.kt:292-294`
+- [ ] Max bubble width = (width - 24) * 0.78 — `ConversationScreen.kt:315`
+
+### Conversation: message bubbles, quotes, reactions, images
+- [ ] Mine = Muted fill with Background text, friend = SurfaceLow + 1pt Border; link colors mine #2350C8 / friend #7AA2FF, underlined — `ChatBubbles.kt:218-227,256-258,594-595`
+- [ ] Bubble corner radii: 12 outer, 4 inner on the sender's side at group interior (`first`/`last`) — `ChatBubbles.kt:543-551`
+- [ ] Group spacing: 12pt above first of group, 2pt otherwise; time (`formatTime`, locale short time) under the group's last message, 12pt MetaText #99D0D1D7 — `ChatBubbles.kt:119-122,172-178`
+- [ ] Text 15/21; emoji-only messages (<=3 emoji: 40/48, else 28/36) drop the bubble; counted via pictograph ranges, ZWJ sequences count once, skin tones/VS16/tags/keycap ignored — `ChatBubbles.kt:275-283`, `ChatText.kt:57-88`
+- [ ] Links detected with `https?://[^\s<>"]+` (case-insens.); trailing `.,!?;:'"]}*` stripped; trailing `)` stripped only if unbalanced; URLs with length <= 8 ignored — `ChatText.kt:19-48`
+- [ ] `linkHost`: after `://`, before `/ ? #`, after `@`, lowercased — `ChatText.kt:50-51`
+- [ ] ⚠︎ Non-Sent messages (pending/failed) render at alpha 0.6; failed text message gets dashed Error border + "Not sent · Retry" line — `ChatBubbles.kt:200,213,223,464-490`
+- [ ] NotSentLine: alert icon, `chat_send_failed` "Not sent" + " ·", underlined bold `chat_retry` "Retry" (min 44 touch) -> `retry(messageId)` — `ChatBubbles.kt:464-490`, `ConversationViewModel.kt:191-196`
+- [ ] Retry result RateLimited sets `cooldownUntil` (no shake) — `ConversationViewModel.kt:194`
+- [ ] Hidden (moderated) message: ban icon + italic `chat_message_removed` "Message removed for breaking chat rules"; no actions, no reactions, no swipe — `ChatBubbles.kt:118,241-253`
+- [ ] Long-press bubble (only when delivered = status Sent && seq != null, and not hidden) -> MessageActionsSheet; haptic comes from the long-press — `ChatBubbles.kt:116,150,230-237`
+- [ ] A11y description: `chat_message_cd_mine` "You: %1$s" / `chat_message_cd_friend` "%1$s: %2$s"; long-click label `chat_message_actions` "Message actions" — `ChatBubbles.kt:203-208`
+- [ ] Quote block (reply): bg #14121212 (mine) / #0FFFFFFF; header = reply icon + "You" (`chat_you`) or friend name; body 1 line (`quotedText`: removed text / text / plural `chat_images` "Image" | "%1$d images") — `ChatBubbles.kt:293-358`
+- [ ] ⚠︎ Quote whose original is unavailable (`reply == null`): italic `chat_reply_unavailable` "The original message is no longer available", not tappable; otherwise tappable (label `chat_jump_to_original` "Go to the original message") — `ChatBubbles.kt:301-324`
+- [ ] Swipe-to-reply: horizontal drag toward the middle (left for mine, right for friend), threshold 64dp, max 96dp, reply icon fades in with progress, haptic LongPress once on crossing threshold, springs back; replies on release if armed. Enabled only when delivered && canSend && !hidden — `ChatBubbles.kt:125,491-541`
+- [ ] Reactions: one pill each for friend/mine, merged into one pill with "2" when both used the same emoji; pill 28 high, mine = #2D2D2D + Muted .6 border, friend = SurfaceLow + BorderStrong; pending own reaction alpha .6; overlaps bubble edge by 8 (non-emoji-only) — `ChatBubbles.kt:157-168,359-440`
+- [ ] Reaction pill tap: if `canSend && delivered` -> react(emoji) (toggle/switch semantic); else shows explanation popup; long-press always shows the popup; popup auto-dismisses after 2,500ms, centered above anchor (below if no room) — `ChatBubbles.kt:416-440,445-461`
+- [ ] Pill a11y/popup copy: `chat_reaction_mine` "You reacted with %1$s", `chat_reaction_friend` "%1$s reacted with %2$s", `chat_reaction_both` "You and %1$s reacted with %2$s"; hint (only if canSend): `chat_reaction_remove_yours` "Tap to remove yours" (both), `chat_reaction_remove` "Tap to remove" (mine), `chat_reaction_switch` "Tap to switch to %1$s" (you have another), `chat_reaction_add` "Tap to react too" — `ChatBubbles.kt:387-401`
+- [ ] ⚠︎ `react()`: one in-flight per seq (`reacting` set); remembers emoji in recents; picking your CURRENT reaction sends null (removes); result RateLimited -> hint `chat_reaction_rate_limited_hint` "You're reacting too fast. Wait a moment and try again."; Failed -> `chat_reaction_failed_hint` "Couldn't save your reaction. Try again." (hint shows 5,000ms) — `ConversationViewModel.kt:272-289,302-309`
+- [ ] Images grid: 1 image keeps aspect (max 280, min 96w/64h, default 16:9 when unknown, never upscaled); 2: 280w 2 cols 160h; 3: first 156h full-width, other two 104h; 4: 2x2 at 120h; cell gap 2; radius 12 — `ChatImages.kt:70-97,113,152-186`
+- [ ] Image cell tap: if status != Sent or url null -> inert; covered spoiler -> reveal (id stored in `revealed`, saved across rotation, per-screen); else open fullscreen viewer; long-press -> actions (when delivered) — `ChatImages.kt:175-181`, `ConversationScreen.kt:193-194,351-352`
+- [ ] Spoiler cover: blur 28 + centered pill `chat_spoiler` uppercased "SPOILER" (12 bold, .5 spacing); no cover when status Blocked (blocked shows blurred instead) — `ChatImages.kt:162,260-290`
+- [ ] A11y labels: `chat_open_image` "Open image", `chat_open_image_of` "Open image %1$d of %2$d", `chat_show_spoiler_image` "Show spoiler image", `chat_show_spoiler_image_of` "Show spoiler image %1$d of %2$d" — `ChatImages.kt:163-168`
+- [ ] Busy states: Pending shows determinate bottom bar (3pt, `uploadProgress`), Checking indeterminate; images dimmed .6 while busy/failed — `ChatImages.kt:141-145,188-201`
+- [ ] Blocked overlay (#99121212): eye-off + `chat_image_not_sent` "Not sent" — `ChatImages.kt:202-211`
+- [ ] Failed overlay: pill button sync icon + `chat_retry` "Retry" -> `retry(messageId)` — `ChatImages.kt:212-228`
+- [ ] Removed images placeholder: eye-off, plural `chat_image_removed` "Image removed" / "Images removed", `chat_image_removed_description` "It broke the chat rules."; min height max(first cell, 112) — `ChatImages.kt:115-139,232`
+- [ ] Status line under own image message until delivered: Pending `chat_sending_progress` "Sending %1$d%%"; Checking plural `chat_checking_images` "Checking image(s)"; Blocked plural `chat_images_blocked` "Not sent. It may break the chat rules." / "Not sent. They may break the chat rules." + Remove; Failed `chat_images_failed` "Couldn't send." (or `chat_images_daily_limit` "You've reached today's image limit. Try again tomorrow." when failure == DailyImageLimit) + Retry + Remove (underlined bold, min 44); errors red with alert icon — `ChatImages.kt:293-338`
+- [ ] Remove on a failed/blocked image message -> `dismiss(messageId)` (`chat.dismiss`) — `ConversationViewModel.kt:199-201`
+- [ ] Caption under images keeps its own bubble; replies keep bubble to hold the quote — `ChatBubbles.kt:117-118,141-154`
+- [ ] Fullscreen viewer (core/ui `FullscreenImageViewer`): close label `chat_close_image` "Close image", description `chat_image_from` "%1$s · %2$s" (sender "You" or friend name, time); null url closes — `ConversationScreen.kt:519-532`
+
+### Conversation: composer
+- [ ] Rounded bar (radius 24) SurfaceLow; border Error when over limit, BorderStrong when reply/draft/images present, else Border — `ConversationScreen.kt:861-866`
+- [ ] Placeholder `chat_message_placeholder` "Message %1$s"; 15/21; sentence capitalisation; multi-line up to 5 lines; disabled when `!thread.canSend` — `ConversationScreen.kt:916-950`
+- [ ] ⚠︎ Draft text is held in the VM (survives rotation); typing any non-blank text calls `chat.notifyTyping` (repo throttles to one ping per 3,000ms `TYPING_PING_MILLIS`; skipped if `!canSend`) — `ConversationViewModel.kt:150-153`, `NetworkChatRepository.kt:558-564,894`
+- [ ] Emoji button (smile / keyboard icon swap; labels `chat_add_emoji` "Add emoji" / `chat_show_keyboard` "Show keyboard"); toggles an in-composer emoji panel in place of the keyboard; disabled when `!canSend` (and closes panel) — `ConversationScreen.kt:868-870,894-915`
+- [ ] Emoji panel reserves last keyboard height (fallback 300 + nav inset), transitions Open/ToKeyboard/Closed with 600ms start / 1,000ms rise timeouts; Back closes it — `ConversationScreen.kt:154-160,871,1019-1065`
+- [ ] Emoji panel: category tab row (7 tabs: Recent, People, Nature, Activity, Travel, Objects, Symbols; icons clock/smile/globe/gamepad/pin/image/heart; active = Muted + 2pt underline), 8-column grid, 26pt glyphs, 44 cells; title row uppercased category label; panel has NO search; picking appends to draft + remembers recent — `ChatSheets.kt:356-418,419-462`, `ConversationViewModel.kt:291-294`
+- [ ] Recent emoji: session-only, newest first, max 16 (`RECENT_EMOJI`), seeded with `👍 ❤️ 😂 😮 😢 🔥 🎮 💀 😭 🙏 👀 ✨ 🤝 💯 😎 🥲` — `ConversationViewModel.kt:132,296-300,335`, `ChatText.kt:135`
+- [ ] Emoji catalog (People/Nature/Activity/Travel/Objects/Symbols) with search names: copy the exact lists — `ChatText.kt:96-132`
+- [ ] Category labels: `chat_emoji_category_recent` "Recent", `_people` "Smileys & people", `_nature` "Animals, nature & food", `_activity` "Activities & games", `_travel` "Travel & places", `_objects` "Objects", `_symbols` "Symbols" — `ChatSheets.kt:509-520`
+- [ ] Image button (only when `imagesEnabled`): enabled when canSend && !preparingImages && images < 4; spinner ring (30) while preparing; label `chat_add_images` "Add images" — `ConversationScreen.kt:951-967`
+- [ ] Picker: system multi-image picker limited to 4 (`IMAGES_PER_MESSAGE`); a launch guard prevents double-launch; result -> `addImages(uris)` — `ConversationScreen.kt:186-190,422`, `ChatImages.kt:447`
+- [ ] ⚠︎ Paste/keyboard-inserted images (IME content receiver) accepted only when imagesEnabled && canSend && !preparing && < 4; releases the IME permission when read — `ConversationScreen.kt:858-860,930-942`
+- [ ] ⚠︎ `addImages`: ignored while preparing; `chat.prepareImages(uris, existing)` scales/strips metadata; errors map to a hint for 5,000ms: `chat_image_error_too_many` plural "Up to %1$d image(s) per message.", `chat_image_error_unsupported` "Only images can be sent.", `chat_image_error_gif_too_large` "GIFs can be up to 8 MB.", `chat_image_error_too_large` "Too large to send. Images in one message can add up to 16 MB.", `chat_image_error_unreadable` "Couldn't read that image. Try another one." — `ConversationViewModel.kt:204-237`, `ChatImages.kt:438-444`
+- [ ] Draft images strip (88pt tiles, radius 8, horizontal scroll; label `chat_images_to_send` "Images to send", names `chat_image_number` "Image %1$d"): spoiler toggle (eye-off, `chat_mark_as_spoiler` "Mark %1$s as spoiler", switch semantics, selected = Muted fill) and remove (`chat_remove_image` "Remove %1$s"); spoiler tiles blur 12 + "SPOILER" label at bottom — `ChatImages.kt:341-436`, `ConversationViewModel.kt:219-228`
+- [ ] Reply strip above input (52 high): reply icon, heading `chat_replying_to` "Replying to <b>%1$s</b>" (name bold) or `chat_replying_to_self` "Replying to <b>yourself</b>", preview text (or plural images) 1 line; tap = `jumpTo` (label `chat_show_replied_message` "Show the message you're replying to"); close `chat_cancel_reply` "Cancel reply" — `ConversationScreen.kt:1067-1114`
+- [ ] Send button (48 circle) appears (expand+scale .4+fade) when draft non-empty OR images OR cooldown; label `chat_send` "Send message"; Muted fill + dark icon when sendable, else SurfaceLow + Secondary icon; enabled = canSend && (draft not blank || images) — `ConversationScreen.kt:970-984,1129-1158`
+- [ ] `sendable` = (trimmed length 1..2000 or images && length <= 2000) && !coolingDown && !preparing — `ConversationScreen.kt:427-428`
+- [ ] ⚠︎ `send()`: trims text; returns if empty&no images, preparing, or `!canSend`; if length > 2,000 (`MESSAGE_MAX_LENGTH`, UTF-16 units, after trim) or now < cooldownUntil -> shake only, draft kept; else clears draft/reply/images immediately then `chat.send(friend,text,reply,images)` — `ConversationViewModel.kt:155-178`
+- [ ] ⚠︎ Send result: RateLimited -> restore draft if `!result.kept`, set `cooldownUntil`, shake; NotFriends -> restore draft; Sent/Failed -> nothing (Failed shows as "Not sent" bubble). `restore` skips (and discards image files) if user already typed/attached something new — `ConversationViewModel.kt:168-189`
+- [ ] Shake animation on composer: x offsets 8,-8,6,-6,3,0 each 40ms — `ConversationScreen.kt:835-840`
+- [ ] Cooldown: now ticks every 100ms; send button shows red ring (30, `COOLDOWN_SPAN` 10,000ms drain) + whole seconds remaining (ceil) in ErrorText — `ConversationScreen.kt:379-387,429-430,562-563,1140-1148`
+- [ ] Counter shows from 1,800 chars (`MESSAGE_COUNTER_FROM`): `chat_counter` "%1$s / %2$s" with locale grouping ("1,850 / 2,000"); bold ErrorText when over — `ConversationScreen.kt:435-441`, `ChatText.kt:7`
+- [ ] Over-limit text beyond char 2,000 (offset by leading whitespace trimmed) is shaded Error@.35 — `ConversationScreen.kt:431,1160-1163`
+- [ ] ⚠︎ Hint line priority (single line under bar, error-tinted flag in parens): `!canSend` `chat_cannot_send_hint` "You can only message friends. Your history with %1$s stays here." (neutral) > cooling down `chat_rate_limited_hint` "You're sending messages too fast. Wait a moment before sending more." (err) > image error (err) > reaction rate-limit (err) > reaction failed (err) > too long plural `chat_message_too_long` "Too long to send. Remove %d character(s)." (err) > typing `chat_typing` "%1$s is typing…" (neutral, animated dots) > offline `chat_offline_hint` "%1$s is offline. They'll see your messages when they're back." (neutral, zzz icon) — `ConversationScreen.kt:394-405,986-1010`
+- [ ] Typing dots: 3 dots 4pt, 400ms reverse bounce, 150ms stagger, lift 3pt, alpha .4-1; static alphas 1/.7/.4 when animations disabled — `ConversationScreen.kt:653-681`
+- [ ] Typing indicator source: `chat.typing` set contains friend id; set by websocket `chatTyping` event, auto-clears after 5,000ms (`TYPING_SHOWN_MILLIS`) or when a message from them arrives — `ConversationViewModel.kt:82-84`, `NetworkChatRepository.kt:603,673-682,895`
+- [ ] Non-friend (`canSend == false`): composer disabled, emoji panel closed, reply/react/swipe hidden; Copy and Report still available (Report only for friend's messages) — `ConversationScreen.kt:868-870`, `ChatSheets.kt:119,160-165`
+
+### Conversation: message actions sheet
+- [ ] Opens on long-press of a delivered, non-hidden message; sheet is full-height (skipPartiallyExpanded) — `ChatSheets.kt:104`
+- [ ] Header: bold sender ("You"/friend name) " · " summary (text or plural images), 1 line — `ChatSheets.kt:102-118`
+- [ ] If `canSend`: quick reactions row `👍 ❤️ 😂 😮 😢 🔥` (44 circles, label `chat_react_with` "React with %1$s", current reaction highlighted/selected) + "more" button (label `chat_more_reactions` "More reactions") + divider + Reply (`chat_reply` "Reply") — `ChatSheets.kt:119-158`, `ChatText.kt:10`
+- [ ] Quick react: `react(seq, emoji)` (toggle off if same) then closes sheet — `ConversationScreen.kt:481-484`
+- [ ] More reactions -> EmojiPickerSheet (title `chat_choose_reaction` "Choose a reaction", close `chat_go_back` "Go back", search box `chat_emoji_search` "Search emoji", clear `chat_emoji_clear_search`, grid height 320, current reaction highlighted); pick reacts + closes — `ConversationScreen.kt:485-488,534-546`, `ChatSheets.kt:326-353,465-507`
+- [ ] Emoji search: trimmed lowercase substring over name; hides category tabs while searching; title `chat_emoji_search_results` "Search results"; empty -> `chat_emoji_no_results_title` "No emoji found" + `chat_emoji_no_results_description` "Nothing matches “%1$s”. Try a shorter word." — `ChatSheets.kt:372-377,427-445`
+- [ ] Reply: sets `replyToSeq`, closes sheet, focuses composer — `ConversationScreen.kt:489-492`
+- [ ] Copy text (`chat_copy_text` "Copy text", only if message.text non-empty): copies text to clipboard; snackbar `chat_copied` "Copied" only on Android < 13 (OS shows its own on 13+; iOS: decide, likely a toast/none) — `ConversationScreen.kt:493-500`
+- [ ] Report message (`chat_report_message` "Report message") only for friend's messages (also works after unfriend) -> `startReport(seq)` — `ChatSheets.kt:163-165`, `ConversationViewModel.kt:239-242`
+
+### Conversation: report sheet
+- [ ] Title `chat_report_message` "Report message", subtitle `chat_report_reason_label` "Why are you reporting this?" — `ChatSheets.kt:185-195`
+- [ ] Radio reasons in order: `chat_report_reason_harassment` "Harassment", `_scam` "Scam or phishing", `_sexual_content` "Sexual content", `_hate` "Hate speech", `_self_harm` "Self-harm", `_personal_information` "Personal information", `_other` "Other" (enum order of `ChatReportReason`) — `ChatSheets.kt:197-224,311-321`
+- [ ] Details field: label `chat_report_details` "Details (optional)", counter `chat_counter` "n / 500", placeholder `chat_report_details_placeholder` "Anything that helps moderators understand", 3-6 lines, hard-capped to 500 chars (also capped again in repo) — `ChatSheets.kt:232-268,308`, `NetworkChatRepository.kt:478,900`
+- [ ] Editing reason or details calls `clearReportError` (clears Failed but NOT RateLimited) — `ConversationViewModel.kt:266-269`
+- [ ] Error line (alert icon + red): RateLimited `chat_report_rate_limited` "You've reached the report limit. Try again in a little while." else `chat_report_failed` "Couldn't send the report. Try again." — `ChatSheets.kt:269-283`
+- [ ] Buttons: outline `chat_cancel` "Cancel" (disabled while sending), filled flag `chat_report_send` "Send report" (enabled only when reason picked && !sending && error != RateLimited) — `ChatSheets.kt:284-304`
+- [ ] ⚠︎ Sheet can't be dismissed (swipe/cancel) while a report is sending; swipe-dismiss disabled while sending; all fields disabled while sending — `ChatSheets.kt:183,206,247,294`, `ConversationViewModel.kt:244-247`
+- [ ] ⚠︎ `sendReport`: guards double-send; success closes sheet + snackbar `chat_report_sent` "Report sent. Thanks, moderators will review it."; failure keeps sheet open with error — `ConversationViewModel.kt:249-264`, `ConversationScreen.kt:182-184`
+
+### Conversation: leaving-Hydra link sheet
+- [ ] Shown for links whose host isn't trusted; logo tile + badge (alert triangle; Muted when https, Warning when http) — `ChatSheets.kt:549-570`
+- [ ] Copy: `chat_leaving_title` "You're leaving Hydra", `chat_leaving_description` "This link opens in your web browser."; card: lock + `chat_leaving_secure_connection` "Secure connection" (SuccessText) or unlock + `chat_leaving_not_secure` "Not secure" (Warning), host (bold 15), full URL (max 3 lines) — `ChatSheets.kt:573-607`
+- [ ] Warning: https `chat_leaving_warning` "Links from friends can lead anywhere. Only continue if you trust this site."; http `chat_leaving_insecure_warning` "This site doesn't use a secure connection. Anything you enter there can be seen by others on your network." — `ChatSheets.kt:609-614`
+- [ ] ⚠︎ "Don't ask again" checkbox (`chat_leaving_trust_host` "Don't ask again for <b>%1$s</b>", host bold) shown ONLY for https; http links can't be trusted — `ChatSheets.kt:616-640`
+- [ ] Buttons: outline `chat_go_back` "Go back"; primary with external-link icon: https `chat_open_link` "Open link", http `chat_open_anyway` "Open anyway"; open passes `secure && trust` -> `chat.trustLinkHost(host)` (persisted set `trustedLinkHosts`), closes, opens URL externally — `ChatSheets.kt:643-656`, `ConversationScreen.kt:548-559`, `ConversationViewModel.kt:327`
+
+### Official chat (Hydra account) — `AppRoute.officialChat`
+- [ ] Entry from Messages list row (`OfficialConversationRow`); `launchSingleTop` — `ConversationNavigation.kt:25`
+- [ ] VM: `officialChat.open()` on init and for Retry; `loadOlder`; `markRead` — `OfficialChat.kt:81-100`
+- [ ] Top bar: back (`chat_back`), 36 Hydra-logo avatar (#1C1C1C circle, white logo), name `chat_official_name` "Hydra" bold + check-circle badge (label `chat_official_account` "Official Hydra account", 14pt) as heading, subtitle `chat_official_subtitle` "Announcements from the Hydra team" — `OfficialChat.kt:226-265,288-322`
+- [ ] Same list as direct chat (reversed, grouping, day dividers, "New messages" line) but: no composer, no reactions/replies/long-press/retry, links open directly (no leaving sheet), images/spoiler reveal + fullscreen viewer (description uses name "Hydra") — `OfficialChat.kt:103-223`
+- [ ] ⚠︎ Divider seq = first message with `seq > lastReadSeq` (no `!fromMe` filter), computed once at first Loaded — `OfficialChat.kt:118-125`
+- [ ] ⚠︎ Mark read only when atBottom && screen resumed (`visible`) && Loaded — `OfficialChat.kt:112-131`
+- [ ] Paging same rule (index >= rowCount-6 && hasMoreBefore && !loadingOlder) — `OfficialChat.kt:132-138`
+- [ ] States: error+empty -> `LoadFailed` (retry = `open`); loading -> spinner; empty -> 56 avatar + `chat_no_messages` "No messages yet" + `chat_official_empty_description` "News and updates from Hydra will show up here." — `OfficialChat.kt:152-157,267-285`
+- [ ] Footer (below divider): `chat_official_read_only` "Only Hydra can send messages here." centered, bodySmall Secondary — `OfficialChat.kt:197-207`
+
+### Messages list rows (chat/MessagesList.kt, used by the Messages tab)
+- [ ] ConversationItem = conversation + friend presence from friends list (null if no longer friends) + typing flag; list is null until first emission so the empty state doesn't flash — `MessagesList.kt:61-79`
+- [ ] Official conversation row appears when official thread has a last message: shows last text first line, or plural images, or subtitle; time; unread badge — `MessagesList.kt:81-84`, `OfficialChat.kt:325-370`
+- [ ] Conversation paging via `chat.conversationPaging` / `loadMoreConversations()` (page size 50 `CONVERSATIONS_PAGE_SIZE`) — `MessagesList.kt:86-88`, `NetworkChatRepository.kt:723,743,896`
+- [ ] Older-loading row (48, spinner 20, a11y `messages_loading_older_cd` "Loading older conversations") and older-failed row (`messages_older_failed` "Couldn't load older conversations" + text button `chat_retry` "Retry") — `MessagesList.kt:91-127`
+- [ ] Row: avatar 48 (radius 6, presence), name (bold if unread else semibold), preview: typing -> green dots + "typing…"; last message: hidden -> `chat_message_removed`; text empty+images -> plural `chat_images`; else text; own prefixed `messages_you_prefix` "You: %1$s"; no last message -> plural `messages_new` "%d new message(s)" — `MessagesList.kt:130-188`
+- [ ] Right column: `listTime` (today = time; yesterday = `chat_yesterday`; within 7 days = short weekday; same year `MMM d`; else `MMM d, yyyy`; empty if millis<=0) + count badge capped at `CountBadgeMax` — `MessagesList.kt:190-222`
+- [ ] A11y: `messages_unread_cd` "%1$s, %2$d unread" when unread else name — `MessagesList.kt:147`
+- [ ] Row tap -> `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)` (Messages screen itself is covered by the other friends section; empty/error copy `messages_empty_title`, `messages_load_failed` etc. live there)
+
+### Realtime / repository behaviours the chat UI depends on (core/data, for the Swift port of ChatRepository)
+- [ ] Thread = `chat.thread(friendId)` StateFlow of `ChatThread` (messages, load state, canSend, lastReadSeq, latestSeq, hasMoreBefore, loadingOlder) — `ConversationViewModel.kt:55`
+- [ ] Incoming message on open conversation while app foreground -> `markRead`; otherwise unread + `incoming` event (drives notification/sound hook outside chat/) — `NetworkChatRepository.kt:626-638`
+- [ ] Websocket events handled: message, reaction, hidden/restored (re-fetch one message), rejected (Blocked vs Failed), typing; gap in seq triggers catch-up fetch; on socket open `catchUpAll` — `NetworkChatRepository.kt:603,620-690`
+- [ ] Pending image send lookup timeout 20,000ms (`PENDING_LOOKUP_MILLIS`); error codes ATTACHMENTS_DAILY_LIMIT / ATTACHMENTS_UNAVAILABLE (turns `imagesEnabled` off) / ATTACHMENT_NOT_FOUND — `NetworkChatRepository.kt:365-374,897`
+- [ ] No analytics events and no sound/haptic calls anywhere in `chat/` (only the swipe-reply LongPress haptic and the system long-press haptic) — grep of chat dir
+
+### Possible gaps (no iOS equivalent planned)
+- Keyboard/IME rich-content paste (GIFs, stickers from keyboard) via `contentReceiver` — `ConversationScreen.kt:930-942`: Android-only; iOS equivalent would be `PasteButton`/`onPasteCommand`, not mentioned in AGENTS.md or AppRoute.
+- Hardware/system Back handling for the emoji panel (`BackHandler`) — `ConversationScreen.kt:871`: no iOS analogue; panel must close via the keyboard toggle button or tapping the field.
+- Android 13+ clipboard confirmation gating (snackbar `chat_copied` only on < 13) — `ConversationScreen.kt:497-499`: iOS needs a decision (copy toast vs none); not in AGENTS.md.
+- Image blur fallback for Android < 12 (veil instead of blur) — `ChatImages.kt:271-274`: irrelevant on iOS 26.
+- IME-height-tracked emoji panel (`KeyboardArea`, 600/1,000ms timeouts, saved keyboard height) — `ConversationScreen.kt:1019-1065`: Android inset mechanics; needs a custom iOS keyboard-height approach, no plan stated.
+- Android photo picker `PickMultipleVisualMedia(4)` + launch guard — `ConversationScreen.kt:186-190`: iOS needs `PhotosPicker`; not mentioned.
+- Messages tab list screen/ViewModel (`MessagesScreen`) is outside `chat/` (belongs to the other friends section); `AppRoute` has no dedicated messages route (it is a tab/segment inside `AppTab.friends`).
+## profile (`feature/profile`)
+
+Part A: ProfileScreen, ProfileViewModel, ProfileSortSheet, ProfileFriends*, ProfileNavigation. Sheets/dialogs owned by Part B (EditProfileSheet, ImageCrop, ProfileSheets incl. ProfileMenuSheet/GameActionsSheet, ProfileBadges, ProfileGallery incl. GalleryViewer) are only listed as launch points. No analytics calls exist anywhere in feature/profile (grep clean). Files: PS=ProfileScreen.kt, VM=ProfileViewModel.kt, SS=ProfileSortSheet.kt, FS=ProfileFriendsScreen.kt, FVM=ProfileFriendsViewModel.kt, NAV=navigation/ProfileNavigation.kt.
+
+### Routes and entry (ProfileNavigation)
+- [ ] `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:souvenirId:)`; userId `"me"` or own id = own profile — `ProfileNavigation.kt:19`
+- [ ] `displayName` non-nil builds a `preview` UserSummary(userId, name, avatar, cloud) shown while loading — `ProfileViewModel.kt:192`
+- [ ] `souvenirId` (deep link) opens Gallery tab, Souvenirs filter, and auto-opens that souvenir in the viewer — `ProfileScreen.kt:416`, `ProfileScreen.kt:687`, `ProfileScreen.kt:706`
+- [ ] `AppRoute.profileFriends(userId:displayName:total:)` opens ProfileFriendsScreen — `ProfileNavigation.kt:31`, `ProfileNavigation.kt:64`
+- [ ] ⚠︎ Android has no separate blocked-profile state: a blocked/missing user is just NotFound (`isNotFound` from load error) — `ProfileViewModel.kt:218`
+
+### ProfileScreen: states
+- [ ] Loading with preview: hero + identity laid out from preview (placeholder relation Unknown, no action row) with centered spinner below — `ProfileScreen.kt:1023`, `ProfileScreen.kt:452`
+- [ ] Loading without preview: full-screen centered spinner (Muted) — `ProfileScreen.kt:455`
+- [ ] NotFound: icon User, "User not found" (`profile_not_found`), "This profile doesn't exist or is no longer available." (`profile_not_found_message`) — `ProfileScreen.kt:459`
+- [ ] Error: icon Globe, "Couldn't load this profile" (`profile_error_title`), "Check your connection and try again." (`profile_error_message`), outline button "Retry" (`profile_retry`, sync icon, 40pt) calls retry — `ProfileScreen.kt:466`, `ProfileViewModel.kt:283`
+- [ ] ⚠︎ Signed out AND relation Self: placeholder SignInPrompt (icon User) "Sign in to see your profile" (`profile_sign_in_title`) / "Your games, playtime, reviews and souvenirs show up here." (`profile_sign_in_message`); no hero, no pull to refresh — `ProfileScreen.kt:483`
+- [ ] ⚠︎ Signed out viewing someone else: full profile, relation Unknown, hero action row empty (only overflow menu) — `ProfileScreen.kt:1239`
+- [ ] Private profile (`isPrivate`): hero + identity only, then divider + EmptyState Lock "This profile is private" (`profile_locked`) / "Only friends can see this profile's library and activity." (`profile_locked_message`); no stats/strips/tabs, no tab swipe, no sticky tab bar — `ProfileScreen.kt:918`, `ProfileScreen.kt:1543`, `ProfileScreen.kt:904`, `ProfileScreen.kt:580`
+- [ ] ⚠︎ Reviews list is filtered live: ids in `deletedReviews` removed, `reviewUpdates` replace matching reviews (votes/replies from thread show here) — `ProfileViewModel.kt:212`
+- [ ] Success wrapped in pull-to-refresh; indicator padded below top bar — `ProfileScreen.kt:491`
+- [ ] Pull to refresh: ignored if already refreshing; quiet profile reload; if not private also reloads library (`keepShown`) and screenshots (only if screenshots feature enabled, `keepShown`); refreshing flag clears on first emission or error — `ProfileViewModel.kt:287`, `ProfileViewModel.kt:203`
+- [ ] Back button always present (Scrim style, 40pt) a11y "Back" (`profile_back`) — `ProfileScreen.kt:533`
+
+### Top bar (collapsing)
+- [ ] Bar background fades in as hero scrolls (fill over HeroHeight 176pt); back/share scrim fades out inversely — `ProfileScreen.kt:518`
+- [ ] Title (display name) fades in and rises 8pt as the in-list name scrolls under bar; maxLines 1 ellipsis — `ProfileScreen.kt:543`, `ProfileScreen.kt:181`
+- [ ] Banner fades out over `HeroHeight - 96` = 80pt of scroll — `ProfileScreen.kt:176`
+- [ ] Self: Share icon button in bar (a11y "Share profile" `profile_share`) — `ProfileScreen.kt:557`
+- [ ] Other (loaded): "More options" (`profile_more`) icon appears in bar only once collapsed (title alpha > 0.5), fades with title — `ProfileScreen.kt:568`, `ProfileScreen.kt:521`
+- [ ] ⚠︎ Sticky tab row hangs under the bar when list's own tab row has scrolled under it (offset + 24pt < bar height, or first visible index > tabsIndex); hidden for private profiles — `ProfileScreen.kt:424`, `ProfileScreen.kt:580`
+- [ ] ⚠︎ tabsIndex = 3 + (recentGames non-empty) + (friends strip shown) — `ProfileScreen.kt:422`
+
+### Hero, avatar, identity
+- [ ] Hero 176pt + avatar overlap 44pt; banner image with top 50% bg gradient, or no banner: avatar-colour tint gradient (alpha 0.28 to 0.08) over SurfaceLowest; bottom gradient melts into page — `ProfileScreen.kt:1060`
+- [ ] Avatar 88pt rounded 8, 4pt page-coloured border, inner 80pt radius 5 — `ProfileScreen.kt:1161`
+- [ ] Presence orb (18pt, ring page colour): hidden on Self and on Unknown; offline=false; InGame/Online=true — `ProfileScreen.kt:1138`
+- [ ] Tap avatar opens full-screen image viewer only if `avatarUrl != null` (a11y action "View profile picture" `profile_view_avatar`); viewer label "Profile picture of %1$s" (`profile_avatar_of`), close "Close" (`profile_close`) — `ProfileScreen.kt:1147`, `ProfileScreen.kt:732`
+- [ ] Identity: name titleLarge 1 line; Self + friendCode: tappable "Friend code" + mono code + copy icon, a11y "Copy friend code %1$s"; copies code to clipboard, snackbar "Friend code copied" — `ProfileScreen.kt:1288`, `ProfileScreen.kt:1555`, `ProfileScreen.kt:1584`
+- [ ] Non-self: current-game activity line (GameActivityLine) when `currentGame` set — `ProfileScreen.kt:1291`
+- [ ] Bio: shown if not blank, trimmed, bodySmall Secondary, max 3 lines ellipsis — `ProfileScreen.kt:1293`
+- [ ] Badge strip if badges non-empty; tap opens BadgesSheet (Part B) with `viewingBadge` selection reset on dismiss; only shown if badges non-empty — `ProfileScreen.kt:1302`, `ProfileScreen.kt:754`
+
+### Hero action row by relation (friend status actions)
+- [ ] Self: outline "Edit profile" (`profile_edit`, pencil) opens EditProfileSheet (own profile only) — `ProfileScreen.kt:1193`, `ProfileScreen.kt:361`
+- [ ] Friends: teal "Friends" status chip (check icon, bg BrandTeal 14%, text #3FD3B5) + icon button "Send message" (`profile_send_message`) -> `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)` — `ProfileScreen.kt:1201`, `ProfileScreen.kt:1256`
+- [ ] None: filled "Add friend" (`profile_add_friend`, user-plus) -> sendRequest — `ProfileScreen.kt:1211`
+- [ ] RequestSent: outline "Cancel request" (`profile_cancel_request`, clock) -> cancelRequest — `ProfileScreen.kt:1217`
+- [ ] RequestReceived: icon "Ignore request" (`profile_ignore_request`, X) -> refuseRequest, plus "Accept request" (`profile_accept_request`) -> acceptRequest — `ProfileScreen.kt:1225`
+- [ ] Unknown: no action button — `ProfileScreen.kt:1240`
+- [ ] Overflow icon (outline, "More options") on every non-Self relation, opens ProfileMenuSheet — `ProfileScreen.kt:1242`
+- [ ] ProfileMenuSheet (Part B file, launch rules here): Share, Copy friend code, Report (non-self), Undo friendship (only Friends, destructive), Block user (non-self and relation != Unknown, destructive) — `ProfileSheets.kt:64`
+- [ ] Menu Share: system share sheet text/plain; Self "Add me on Hydra! My friend code is %1$s" (`profile_share_text`); other "%1$s on Hydra. Friend code: %2$s" (name, user id) (`profile_share_other_text`) — `ProfileScreen.kt:1607`
+- [ ] Menu Copy friend code: copies `user.id`, snackbar "Friend code copied" — `ProfileScreen.kt:599`
+- [ ] Menu Report: signed in -> ReportSheet(Profile); signed out -> sign-in snackbar "Sign in to report this profile" (`profile_sign_in_to_report`) — `ProfileScreen.kt:603`
+- [ ] Undo friendship confirm dialog: title "Undo friendship?" (`profile_undo_friendship_title`), text "This will undo your friendship with %1$s" (`profile_undo_friendship_text`), destructive confirm "Undo friendship" (`profile_undo_friendship`), cancel "Cancel" (`profile_cancel`) — `ProfileScreen.kt:629`
+- [ ] Block confirm dialog: title "Block %1$s?" (`profile_block_title`), text "This will block %1$s" (`profile_block_text`), destructive confirm "Block user" (`profile_block_user`), cancel "Cancel" — `ProfileScreen.kt:629`
+- [ ] Report submit closes sheet then calls reportUser(reason, description) — `ProfileScreen.kt:622`
+
+### Friend actions (ViewModel)
+- [ ] ⚠︎ `friendAct`: single-flight (compare-and-set `friendActionRunning`); extra taps while running are dropped silently — `ProfileViewModel.kt:665`
+- [ ] ⚠︎ Offline check inside friendAct emits `Offline` ("You're offline. Try again once you're connected." `profile_offline`) and does nothing — `ProfileViewModel.kt:669`
+- [ ] Success event else `FriendActionFailed` "That didn't go through. Try again." (`profile_friend_action_failed`) — `ProfileViewModel.kt:673`
+- [ ] Send: `sendRequest(userId)` -> "Friend request sent" (`profile_friend_request_sent`) — `ProfileViewModel.kt:639`
+- [ ] Cancel: looks up the Sent request for this user in `friendsRepository.requests.first()`; missing => failure -> "Request cancelled" (`profile_request_cancelled`) — `ProfileViewModel.kt:643`, `ProfileViewModel.kt:680`
+- [ ] Accept: finds Received request; success -> "Friend request accepted" (`profile_request_accepted`); ⚠︎ if profile is private, quiet-refreshes so locked profile unlocks — `ProfileViewModel.kt:647`
+- [ ] Refuse: finds Received request -> "Friend request refused" (`profile_request_refused`) — `ProfileViewModel.kt:653`
+- [ ] Undo friendship -> "Friend removed" (`profile_friendship_removed`) — `ProfileViewModel.kt:657`
+- [ ] Block -> "User blocked successfully" (`profile_user_blocked`) — `ProfileViewModel.kt:661`
+- [ ] No local/optimistic relation change: relation updates come from the repository's profile flow — `ProfileViewModel.kt:203`
+
+### Stats card
+- [ ] Hidden for private; padding 16/24 — `ProfileScreen.kt:922`
+- [ ] Cells in 2-per-row grid with dividers: Playtime "%,dh" (locale grouping) + "Top X%" if `playtimeTopPercent`; Achievements (`profile_stat_achievements`) only if non-nil; Earned points (`profile_stat_points`) if non-nil, compact format when >= 100,000, else "%,d", with "Top X%"; Karma (`profile_stat_karma`) if non-nil — `ProfileScreen.kt:1312`
+- [ ] "Top %1$s" (`profile_top_percentile`); percentile: >=1 or 0 -> integer "3%", under 1 -> one decimal "0.5%" (US locale) — `ProfileScreen.kt:1392`
+- [ ] ⚠︎ Lone cell in last row keeps half width (spacer) when more than one cell — `ProfileScreen.kt:1335`
+- [ ] Cloud hint row "Hydra Cloud subscribers show their achievements and earned points here." (`profile_stats_cloud_hint`) only when Self and not cloud subscriber — `ProfileScreen.kt:925`, `ProfileScreen.kt:1338`
+
+### Recent activity and friends strips
+- [ ] "Recent activity" (`profile_recent_activity`) horizontal strip of 96pt covers when `recentGames` non-empty; badge: PlayingBadge if `isPlayingNow` else short PlaytimeBadge; title 1 line; tap -> `AppRoute.game(gameId:)` — `ProfileScreen.kt:929`, `ProfileScreen.kt:1449`
+- [ ] Friends strip shows when `friends` non-empty OR Self — `ProfileScreen.kt:1015`
+- [ ] Header "Friends" with count = `stats.friends` if > 0; "View all" action only when friends non-empty — `ProfileScreen.kt:1405`
+- [ ] View all: Self -> Friends tab (`onFriendsClick`, i.e. switch to the Friends tab root); other -> `AppRoute.profileFriends(userId:displayName:total: stats.friends)` — `ProfileScreen.kt:937`, `ProfileScreen.kt:340`
+- [ ] Empty: text "You haven't added any friends yet" (`profile_no_friends_yet`); Self also gets "Add" tile — `ProfileScreen.kt:1419`
+- [ ] Self: leading dashed "Add" tile (`profile_add_friends`, user-plus) -> Friends tab — `ProfileScreen.kt:1437`, `ProfileScreen.kt:944`
+- [ ] Friend tile 64pt avatar 56 + name 1 line; tap -> `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:)` — `ProfileScreen.kt:1520`
+
+### Tabs
+- [ ] Tabs Library / Reviews (count if reviews > 0) / Gallery (count = souvenirs.total + screenshots.total if screenshots enabled, shown if > 0); fit-content tab row, 24pt top padding — `ProfileScreen.kt:1624`, `ProfileScreen.kt:1620`
+- [ ] Default tab Library; Gallery when souvenirId given — `ProfileScreen.kt:416`
+- [ ] ⚠︎ Switching tab while tabs are stuck scrolls so list's tab row lands right under the bar (up to 3 attempts across frames) — `ProfileScreen.kt:431`, `ProfileScreen.kt:436`, `ProfileScreen.kt:186`
+- [ ] ⚠︎ Tabs filler item keeps content tall enough that the tab row can reach the bar — `ProfileScreen.kt:1007`, `ProfileScreen.kt:885`
+- [ ] Horizontal swipe on list switches tab: drag >= 72pt, direction RTL-aware, clamped at ends; disabled for private — `ProfileScreen.kt:990`, `ProfileScreen.kt:188`
+- [ ] Tab selection, sheets (`showSort`, `showBadges`, dialogs ids) saved across recreation — `ProfileScreen.kt:411`
+
+### Library tab
+- [ ] Sort header line: sort label, plus " · " + platform label when platform != All; trailing Sort/Filter action, active state when platform filtered (opens ProfileSortSheet) — `ProfileScreen.kt:1662`
+- [ ] Pinned section (pin icon, "Pinned" `profile_pinned`, count = pinned size) when pinned non-empty, cover grid — `ProfileScreen.kt:1677`
+- [ ] "Library" section title with count = `state.total ?: stats.games` (if > 0) — `ProfileScreen.kt:1687`
+- [ ] Grid: 3 columns on phones; wider windows `((width - 32 + 10) / (MinCoverWidth + 10))` min 3; spacing 10pt — `ProfileScreen.kt:892`
+- [ ] ⚠︎ Cards: Steam/Epic import badges only on Self; achievement totals only when owner is cloud subscriber (else 0); `playingNow` for game == currentGame — `ProfileScreen.kt:1726`
+- [ ] Card tap: if other user, viewer cloud active, owner cloud subscriber and game has achievements -> `AppRoute.compareAchievements(gameId:userId:)`; else `AppRoute.game(gameId:)` — `ProfileScreen.kt:317`
+- [ ] Long press (Self only) opens GameActionsSheet (Part B): Pin/Unpin, Favorite/Unfavorite, Game details -> game — `ProfileScreen.kt:1732`, `ProfileScreen.kt:840`
+- [ ] Loading: one skeleton row of `columns` 2:3 placeholders — `ProfileScreen.kt:1696`, `ProfileScreen.kt:1766`
+- [ ] Failed: "Couldn't load more" (`profile_load_more_failed`) + "Try again" (`profile_try_again`) -> loadMoreLibrary — `ProfileScreen.kt:1697`, `ProfileScreen.kt:1784`
+- [ ] Empty: Gamepad icon "Hmmm… nothing here" (`profile_no_recent_title`), message Self "You haven't played any games recently. It's time to change that!" (`profile_library_empty_self`) else "No games to show here." (`profile_library_empty`) — `ProfileScreen.kt:1698`
+- [ ] Library state: first load triggered when a profile loads and owner changes (`changedUser`); reset page skip 0 — `ProfileViewModel.kt:276`
+- [ ] ⚠︎ Reset without keepShown clears games and total but KEEPS pinned row until first page answers (no flicker) — `ProfileViewModel.kt:426`
+- [ ] ⚠︎ Page 0 replaces pinned+games; later pages append deduped by game id; `total` keeps old if page has none — `ProfileViewModel.kt:436`
+- [ ] ⚠︎ Failure sets `failed` only if not keepShown or games empty (pull-to-refresh failure with existing games stays silent) — `ProfileViewModel.kt:434`
+- [ ] loadMore ignored while loading or at end; new load cancels previous job; each fetch cancels `libraryJob` — `ProfileViewModel.kt:420`
+- [ ] Sort change / platform change (no-op if same) resets and reloads — `ProfileViewModel.kt:406`, `ProfileViewModel.kt:412`
+- [ ] Near-end paging: when last visible index >= total items - 4 (`LOAD_MORE_THRESHOLD`) and cursors changed -> Library: loadMoreLibrary; Gallery: loadMoreGallery; Reviews: none — `ProfileScreen.kt:863`, `ProfileScreen.kt:191`
+- [ ] ProfileLibrarySort: PlayedRecently "Played recently", Playtime "Playtime", Achievements "Achievements earned"; ProfileLibraryPlatform: All "All", Pc "PC", Classics "Classics" — `ProfileSortSheet.kt:102`, `ProfileSortSheet.kt:109`
+
+### Sort and filter sheet (ProfileSortSheet)
+- [ ] Sheet title `core_ui_sort_and_filter`, section titles `core_ui_sort_by` — `ProfileSortSheet.kt:38`
+- [ ] Library tab: "Sort by" chips (Achievements option only if owner is cloud subscriber) and "Platform" chips (`profile_platform`) — `ProfileSortSheet.kt:48`
+- [ ] Gallery + Souvenirs filter: "Sort by" Most recent / Oldest first / Rarest first (`profile_sort_recent/oldest/rarest`); "Grouping" (`profile_grouping`) chips "No grouping" / "Group by game" (`profile_no_grouping`, `profile_group_by_game`), local state `groupByGame` — `ProfileSortSheet.kt:59`
+- [ ] Gallery All/Screenshots filter: "Sort by" Recent / Top (`profile_screenshots_recent/top`); "Game" section (`profile_game`) only if screenshot games non-empty: "All games" then "<title> (<count>)" (`profile_screenshots_game_count`), custom games titled "Custom games" (`profile_screenshots_custom_games`) — `ProfileSortSheet.kt:69`, `ProfileSortSheet.kt:96`
+- [ ] Chips apply immediately (no Apply button); sheet stays open; selected chip highlighted — `ProfileSortSheet.kt:89`
+- [ ] Sheet scrollable, 24pt horizontal padding — `ProfileSortSheet.kt:43`
+
+### Reviews tab
+- [ ] Empty: Star icon "No reviews yet" (`profile_no_reviews`) / "Reviews will show up here once they are written." (`profile_no_reviews_message`) — `ProfileScreen.kt:1801`
+- [ ] ReviewCard per review (`ReviewHeader.Game`): header tap -> `AppRoute.game(gameId:)`; card tap -> `AppRoute.reviewThread(gameId:reviewId:)`; vote / delete / report via shared ReviewActions — `ProfileScreen.kt:1812`
+- [ ] ⚠︎ Delete allowed when `isOwnProfile` OR review `isOwn` — `ProfileScreen.kt:310`
+- [ ] No paging; count badge = reviews size — `ProfileScreen.kt:1634`
+- [ ] VM: voteReview / deleteReview / reportReview delegate to CatalogueRepository using review.game.id — `ProfileViewModel.kt:564`
+
+### Gallery tab (list/state logic here, rendering in ProfileGallery Part B)
+- [ ] Filter All / Souvenirs / Screenshots (`savedFilter`); if screenshots feature disabled forced to Souvenirs, filter chips hidden (`showFilters`) — `ProfileScreen.kt:687`, `ProfileScreen.kt:970`
+- [ ] ⚠︎ Selecting All resets souvenir sort to Recent, screenshot game to nil, screenshot sort to Recent — `ProfileScreen.kt:696`
+- [ ] Souvenir deep link: once souvenirs not loading, open if present; else page forward once per `nextSkip` (`linkedPageRequested`); stop if list exhausted/non-empty and not found (`linkedSouvenirOpened`) — `ProfileScreen.kt:706`
+- [ ] Item tap opens GalleryViewer at index (keyed by item key); viewer dismissed if item vanishes — `ProfileScreen.kt:765`, `ProfileScreen.kt:980`
+- [ ] Viewer actions: souvenir like (signed in else snackbar "Sign in to like this souvenir" `profile_sign_in_to_like`), screenshot like (same gating), screenshot comments button only if `features.comments` (closes viewer, opens screenshot), details -> screenshot, report (not self, signed in), visibility + delete (self only), game -> `AppRoute.game(gameId:)` — `ProfileScreen.kt:728`, `ProfileScreen.kt:772`
+- [ ] Screenshot open -> `AppRoute.screenshot(ownerId:screenshotId:browse:)` with browse = current screenshot list refs — `ProfileScreen.kt:355`
+- [ ] Souvenir visibility dialog (Self): title "Souvenir visibility" (`profile_souvenir_visibility`), radio rows for every ProfileVisibility, "Cancel" button; selecting closes then `setSouvenirVisibility`; auto-dismiss if souvenir gone — `ProfileScreen.kt:1827`, `ProfileScreen.kt:797`
+- [ ] Delete souvenir dialog: "Delete this souvenir?" / "The screenshot is removed from your profile. This can't be undone." (`profile_delete_souvenir_title/text`), destructive "Delete", "Cancel"; closes viewer if it was showing that souvenir — `ProfileScreen.kt:1860`, `ProfileScreen.kt:812`
+- [ ] Report souvenir: ReportSheet(Souvenir), only if souvenir still present — `ProfileScreen.kt:827`
+- [ ] Souvenir privacy notice banner (self + cloud + visibility != Public + not acknowledged for that visibility); dismiss "Dismiss privacy notice" persists acknowledgement per user id+visibility — `ProfileViewModel.kt:169`, `ProfileViewModel.kt:178`
+- [ ] Gallery empty copy / hidden copy / limit copy: see Part B (`profile_gallery_*`, `profile_souvenirs_*`, `profile_screenshots_*`, `profile_souvenir_limit_*`); state flags provided here: `hidden`, `limitReached`, `failed`, `loaded`
+
+### Souvenirs state (VM)
+- [ ] Reset from profile each time user/privacy/souvenirs list changes (`distinctUntilChangedBy` id, isPrivate, souvenirs+hidden): list, total, nextSkip = size if < total, hidden, limitReached — `ProfileViewModel.kt:255`, `ProfileViewModel.kt:269`
+- [ ] ⚠︎ Private profile: souvenirs and screenshots never loaded; `screenshotOwner` nil — `ProfileViewModel.kt:267`
+- [ ] Sort change: shows empty+loading; on failure restores pre-sort fallback (kept across rapid changes via `sortFallback`) and snackbar "Couldn't load souvenirs. Try again." (`profile_souvenirs_load_failed`) — `ProfileViewModel.kt:450`
+- [ ] loadMore: skip = nextSkip, no-op while loading; append deduped by id; failure just clears loading — `ProfileViewModel.kt:471`
+- [ ] ⚠︎ Like: offline -> "Offline" snackbar; per-souvenir in-flight guard; optimistic flip likedByMe and likes +/-1 (min 0); on API false -> rollback + "Could not update the souvenir like" (`profile_like_failed`) — `ProfileViewModel.kt:495`
+- [ ] ⚠︎ Visibility change: offline -> Offline snackbar; optimistic; success "Souvenir visibility updated"; failure rollback + "Couldn't change that souvenir. Try again." (`profile_souvenir_edit_failed`) — `ProfileViewModel.kt:517`
+- [ ] Delete: offline -> Offline; success removes item, `limitReached=false`, total-1, nextSkip-1 (min 0), "Souvenir deleted"; failure "Couldn't change that souvenir..." — `ProfileViewModel.kt:534`
+- [ ] Report souvenir: "Souvenir reported" (`profile_souvenir_reported`) or "Couldn't send the report. Try again." (`profile_report_failed`); offline -> Offline — `ProfileViewModel.kt:610`
+- [ ] Report user: "Profile reported" (`profile_reported`) or report-failed; uses real owner id (resolves "me") — `ProfileViewModel.kt:605`
+
+### Screenshots state (VM)
+- [ ] Owner/feature change (distinct) cancels job, resets state, then if owner non-nil and feature enabled loads page 1 and (parallel) the owner's game filter list — `ProfileViewModel.kt:299`
+- [ ] loadScreenshots(reset): keepShown preserves existing; reset clears list/cursor/loaded; cursor paging; page replaces on reset (total only updated when no game filter), appends deduped by id otherwise — `ProfileViewModel.kt:337`
+- [ ] Failure sets `failed` (when keepShown and list non-empty it stays silent); retry = reset if never loaded else next page — `ProfileViewModel.kt:348`, `ProfileViewModel.kt:335`
+- [ ] Sort / game filter change (no-op if same) reload from scratch — `ProfileViewModel.kt:317`, `ProfileViewModel.kt:323`
+- [ ] loadMore no-op while loading or no cursor — `ProfileViewModel.kt:329`
+- [ ] ⚠︎ Like: only approved screenshots; per-id in-flight guard; optimistic then reconcile with server `likedByMe`/`likes`; failure rollback to original + LikeFailed; also published to repository so other screens update — `ProfileViewModel.kt:368`, `ProfileViewModel.kt:385`
+- [ ] Repository change stream applied: updates/removals adjust total; `GameCleared` for this owner removes game from filter list and subtracts count — `ProfileViewModel.kt:313`, `ProfileViewModel.kt:390`
+
+### Own-profile edits (VM; sheet UI in Part B)
+- [ ] EditProfileSheet shown only while `editingProfile` and own profile; onPrivacyClick closes sheet and opens Settings (`AppRoute.settingsSection(.privacy)` equivalent: Android `onSettingsClick`) — `ProfileScreen.kt:361`, `ProfileScreen.kt:374`
+- [ ] saveDisplayName / uploadProfileImage(avatar|banner) / removeBanner via single-flight `saveProfile` (offline -> Offline snackbar) — `ProfileViewModel.kt:550`, `ProfileViewModel.kt:575`
+- [ ] Result -> snackbar: Saved "Profile updated", Failed "Couldn't update your profile. Try again.", NeedsCloud "Banners need an active Hydra Cloud subscription", TooLarge "That image is too large", Unsupported "Use a PNG, JPEG, WebP or GIF image", Unreadable "Couldn't read that image. Try another one." — `ProfileViewModel.kt:585`
+- [ ] ⚠︎ On Saved, profile quiet-refreshes — `ProfileViewModel.kt:595`
+- [ ] Pick failure from picker: TooLarge vs everything else -> Unreadable — `ProfileViewModel.kt:571`
+- [ ] Pin/unpin (Self long-press): offline -> Offline; success "Game added to pinned"/"Game removed from pinned" then library reload (reset); failure "Couldn't save that change. Try again." — `ProfileViewModel.kt:618`
+- [ ] Favorite toggle: success "Added to favorites"/"Removed from favorites" (direction decided from `favoriteIds`); failure "Couldn't save that change..." — `ProfileViewModel.kt:628`
+- [ ] Snackbars shown through shared snackbar host, one message per event, events buffered — `ProfileScreen.kt:270`, `ProfileViewModel.kt:244`
+
+### ProfileFriendsScreen (`AppRoute.profileFriends`)
+- [ ] Top bar title "Friends" (`profile_friends`), subtitle "%1$s · %2$d" (owner name, total) — `ProfileFriendsScreen.kt:92`
+- [ ] Search field placeholder plural "Search %1$d friend"/"friends" by total (`profile_search_friends`) — `ProfileFriendsScreen.kt:110`
+- [ ] Client-side filter: trimmed query, case-insensitive contains on displayName; empty query shows all — `ProfileFriendsViewModel.kt:39`
+- [ ] ⚠︎ List scrolls to top when result set changes while already at top — `ProfileFriendsScreen.kt:86`
+- [ ] Row (72pt): optional friend banner with left-to-right scrim, avatar 40, name SemiBold (white over banner), current game icon+title; tap -> `AppRoute.profile(...)` — `ProfileFriendsScreen.kt:155`
+- [ ] Add (user-plus, a11y "Add %1$s as a friend" `profile_add_friend_named`) shown only if signed in AND id not in unaddable set — `ProfileFriendsScreen.kt:89`, `ProfileFriendsScreen.kt:200`
+- [ ] ⚠︎ Unaddable = self id + my friends + my pending requests (both directions) + ids with send in flight/succeeded; null until lists refreshed (no add buttons until then); a failed send is removed from the set — `ProfileFriendsViewModel.kt:60`, `ProfileFriendsViewModel.kt:112`
+- [ ] Send: ignored if unaddable; snackbar "Friend request sent" or "That didn't go through. Try again." — `ProfileFriendsViewModel.kt:112`, `ProfileFriendsScreen.kt:77`
+- [ ] Loading: whole list fetched eagerly in 50-size pages in a loop (not on scroll), appended deduped by user id, total updated per page, spinner at bottom while loading — `ProfileFriendsViewModel.kt:92`, `ProfileFriendsViewModel.kt:124`, `ProfileFriendsScreen.kt:126`
+- [ ] Failure: outline "Retry" button; retry resumes from `friends.size`, ignored while a job is active — `ProfileFriendsViewModel.kt:89`, `ProfileFriendsScreen.kt:131`
+- [ ] Empty: Friends icon, title "No friends to show" (`profile_friends_empty`) or "No friends match your search" (`profile_friends_no_match`) when query not blank; empty message — `ProfileFriendsScreen.kt:142`
+
+### Possible gaps (no iOS equivalent planned)
+- Share profile via Android chooser (`Intent.ACTION_SEND`, `ProfileScreen.kt:1612`): iOS needs `ShareLink`/UIActivityViewController; not mentioned in AGENTS.md but standard, verify implemented.
+- Clipboard copy of friend code (`ClipboardManager`, `ProfileScreen.kt:1594`): iOS pasteboard; toast host exists, verify copy is wired.
+- `onSettingsClick` from EditProfileSheet privacy link (`ProfileScreen.kt:374`, `ProfileNavigation.kt:46`): AppRoute has `settingsSection(.privacy)`; sheet must dismiss then push it (no standalone case).
+- Friends tab root switch from "View all"/"Add" on own profile (`onFriendsClick`, `ProfileScreen.kt:937`, `ProfileScreen.kt:944`): AppRoute has no case; needs tab selection (`AppTab.friends`), not a push.
+- Shared-element avatar transition (`sharedAvatar`, `ProfileScreen.kt:1174`, `ProvideNavTransition` `ProfileNavigation.kt:49`): Android-only transition system; iOS needs `matchedTransitionSource`/zoom or accept a gap.
+- Edge-to-edge navigation-bar insets / `tabSwipe` custom gesture (`ProfileScreen.kt:990`): conflicts with iOS back-swipe and a TabView-style pager; likely differs (swipe from the left edge is system back).
+### Edit profile sheet (own profile only)
+Invoked from ProfileScreen.kt:361-377 only when `editingProfile && relation == Self`; props: displayName, hasBanner (`backgroundUrl != null`), isCloudSubscriber, saving (`profileSaving`), avatarUrl, bannerUrl.
+- [ ] Bottom sheet titled "Edit profile" (`profile_edit`, 20sp titleLarge); small 20dp spinner at the trailing edge while `saving` — `EditProfileSheet.kt:151-157`
+- [ ] Field label "Display name" (`profile_display_name`); single-line, words-capitalised, Done IME, 48dp tall, 8dp corners, border `Border` (turns `ErrorText` when invalid) — `EditProfileSheet.kt:159-163,266-295`
+- [ ] ⚠︎ Name state seeded from current displayName, input hard-capped at 50 chars (`take(50)` on every change, so paste truncates) — `EditProfileSheet.kt:68,111,162`
+- [ ] Live counter "N/50" on the right under the field (raw length, not trimmed) — `EditProfileSheet.kt:165,258-264`
+- [ ] ⚠︎ Validity uses the trimmed text: 3...50 chars. Error shows only when field is non-empty and invalid: "Use 3 to 50 characters" (`profile_display_name_length`, red `ErrorText`); error also sets accessibility error state — `EditProfileSheet.kt:142-145,166-171,276-279`
+- [ ] ⚠︎ When no error, the hint line reads "Who can see your profile is set in" + tappable bold "Settings" (`profile_privacy_hint`, `profile_privacy_hint_link`) — `EditProfileSheet.kt:172-173,297-308`
+- [ ] Tapping "Settings" closes the sheet then calls `onSettingsClick`; the app pops to the tab root and selects the Settings TAB (not a section push) — `ProfileScreen.kt:372-375`, `HydraApp.kt:346-348`
+- [ ] "Save" (`profile_save_details`) full-width button; enabled only if name valid AND trimmed != current displayName AND not saving; sends the TRIMMED name — `EditProfileSheet.kt:176-181,144`
+- [ ] Save -> `saveDisplayName` -> `updateProfileDetails(displayName, bio = null)`; sheet stays open (no auto-dismiss) — `ProfileViewModel.kt:553`, `ProfileScreen.kt:366`
+- [ ] Row "Change profile picture" (`profile_change_avatar`, user icon); trailing = spinner while its picker is pending, else 36dp current-avatar thumb (4dp corners, 1dp border) if `avatarUrl != null` — `EditProfileSheet.kt:183-202,315-323`
+- [ ] Row "Change banner" (`profile_change_banner`, image icon); trailing = spinner while picker pending, else for NON-subscribers the text "Hydra Cloud" (`profile_banner_cloud_only`, secondary), else 64x36 banner thumb if `bannerUrl != null` — `EditProfileSheet.kt:203-225`
+- [ ] ⚠︎ Banner row is tappable for non-subscribers too (no client gate); the server answers `NeedsCloud` -> toast "Banners need an active Hydra Cloud subscription" (`profile_banner_needs_cloud`) — `ProfileViewModel.kt:589`, `ProfileScreen.kt:296`
+- [ ] "Remove banner" (`profile_remove_banner`, trash icon, destructive) shown only if `hasBanner`; calls `removeBanner` immediately, no confirmation — `EditProfileSheet.kt:226-233`, `ProfileViewModel.kt:562`
+- [ ] ⚠︎ All three image/remove rows ignore taps while `saving` — `EditProfileSheet.kt:187,207,230`
+- [ ] ⚠︎ Launch guard: only one picker launch at a time (`launches.launch(key)`), pending key drives the spinner; released when the picker returns (even cancelled), when the app returns from background, or after a 2000 ms timeout if the app never left — `EditProfileSheet.kt:116-119,188-191`, `LaunchGuard.kt:21-33,79`
+- [ ] Picker is image-only (system photo picker). `target` (Avatar/Banner) is remembered across rotation — `EditProfileSheet.kt:112,190`
+- [ ] ⚠︎ Picked image pipeline: mime read from resolver; read at most `limit` bytes where limit = 10 MiB avatar / 20 MiB banner for GIF, or 40 MiB (`CROP_SOURCE_BYTES`) for anything else — `EditProfileSheet.kt:69,123-132`
+- [ ] ⚠︎ Failure mapping: null stream or null mime -> `Unreadable`; read longer than limit -> `TooLarge`; GIF -> uploaded as-is, NO crop; otherwise decode for crop, decode failure -> `Unreadable` — `EditProfileSheet.kt:133-139`
+- [ ] ⚠︎ `readAtMost` reads until size > limit (so over-limit is detectable with limit+1 bytes) — `EditProfileSheet.kt:76-85`
+- [ ] After crop, the cropped bytes are re-checked against the byte limit (10 MiB avatar / 20 MiB banner): over -> `TooLarge`, else `onPickImage(target, bytes, mime)` — `EditProfileSheet.kt:241-248`
+- [ ] Crop Apply failure -> `Unreadable`; dismiss just clears the pending crop — `EditProfileSheet.kt:249-253`
+- [ ] `onPickFailed` -> toast: TooLarge "That image is too large" (`profile_image_too_large`), anything else "Couldn't read that image. Try another one." (`profile_image_unreadable`) — `ProfileViewModel.kt:571-573`, `ProfileScreen.kt:297,299`
+- [ ] Upload result toasts: Saved "Profile updated" (`profile_saved`), Failed "Couldn't update your profile. Try again." (`profile_save_failed`), NeedsCloud (above), TooLarge, Unsupported "Use a PNG, JPEG, WebP or GIF image" (`profile_image_unsupported`), Unreadable — `ProfileViewModel.kt:585-593`, `ProfileScreen.kt:294-299`
+- [ ] ⚠︎ Save guard: ignored if a save is already in flight (checked twice, before and inside `act`); `saving` reset in `finally`; on `Saved` the profile refreshes quietly (`refreshQuietly`) — `ProfileViewModel.kt:575-596`
+- [ ] Applies to: display name save, avatar upload (`uploadProfileImage`), banner upload (`uploadBanner`), remove banner — `ProfileViewModel.kt:553-561`
+- [ ] No analytics events in this sheet or in ImageCrop (none fired in any of the five files)
+
+### Image crop dialog (avatar / banner)
+- [ ] Full-screen dialog (not a sheet), background `Background`, respects status/nav bars and draws under display cutout — `ImageCrop.kt:147-155`
+- [ ] Title "Adjust profile picture" (`profile_crop_avatar`) or "Adjust banner" (`profile_crop_banner`), then hint "Drag the image to reposition it, then pinch to resize it." (`profile_crop_hint`) — `ImageCrop.kt:156-167`, `EditProfileSheet.kt:240`
+- [ ] Output specs: avatar 512x512 (aspect 1:1), banner 1600x400 (aspect 4:1) — `ImageCrop.kt:67-73`
+- [ ] Frame = largest rect of the spec aspect that fits the stage with a 24dp margin on all sides, centred; 8dp rounded; area outside dimmed black 60%; 1dp white 80% outline — `ImageCrop.kt:207-213,243-245`
+- [ ] ⚠︎ Initial scale = "cover" (`max(frameW/imgW, frameH/imgH)`), image centred — `ImageCrop.kt:214-218`
+- [ ] ⚠︎ Gestures: one-finger pan + two-finger pinch zoom about the pinch centroid; scale clamped to [minScale, minScale*5]; offset clamped so the image always covers the frame (no empty edges) — `ImageCrop.kt:79,219-234`
+- [ ] No rotate (rotation component of the gesture is ignored) — `ImageCrop.kt:228`
+- [ ] Buttons: "Cancel" (outline, `profile_crop_cancel`) dismisses; "Apply" (primary, `profile_crop_apply`) — `ImageCrop.kt:173-198`
+- [ ] ⚠︎ Apply disabled until a crop area exists and while applying; applying is never reset (dialog closes on success/failure) — `ImageCrop.kt:182-195`
+- [ ] ⚠︎ Crop: source rect is the visible frame in bitmap pixels, rounded and clamped inside the bitmap, then scaled to the spec size with filtering — `ImageCrop.kt:122-128,223`
+- [ ] ⚠︎ Output format: PNG (`image/png`) if the scaled bitmap has alpha, else JPEG quality 90 (`image/jpeg`) — `ImageCrop.kt:80,129-132`
+- [ ] ⚠︎ Decode for crop: downsampled so the longest side <= 2048 px (power-of-two sample size); EXIF orientation honoured (all 8 orientations); decode runs off the main thread; failure -> null -> `Unreadable` — `ImageCrop.kt:78,82-120`
+- [ ] Back/outside dismiss closes the dialog without uploading — `ImageCrop.kt:147`
+
+### Profile menu sheet (overflow, any profile)
+Invoked ProfileScreen.kt:592-617 with `showMenu && profile != null`.
+- [ ] Header: 48dp avatar (presence dot shown unless self), display name (1 line), then current game line if playing, else "Friends" (`profile_friends`) when relation is Friends — `ProfileSheets.kt:79-95`
+- [ ] "Share profile" (`profile_share`): closes sheet, then `share(profile)` — `ProfileSheets.kt:98`, `ProfileScreen.kt:596-599`
+- [ ] "Copy friend code" (`profile_copy_friend_code_action`) with the friend code (user id) in mono semibold at the trailing edge: closes sheet, `copyFriendCode(id)` — `ProfileSheets.kt:99-112`, `ProfileScreen.kt:600-603`
+- [ ] Share text strings exist: self "Add me on Hydra! My friend code is %1$s" (`profile_share_text`), others "%1$s on Hydra. Friend code: %2$s" (`profile_share_other_text`); a11y "Copy friend code %1$s" (`profile_copy_friend_code`) — strings.xml
+- [ ] ⚠︎ If NOT self: divider, then "Report profile" (`profile_report`, flag icon) — `ProfileSheets.kt:113-115`
+- [ ] ⚠︎ "Undo friendship" (`profile_undo_friendship`, destructive) only when relation == Friends -> opens confirm dialog `ProfileDialog.UndoFriendship` — `ProfileSheets.kt:116-123`, `ProfileScreen.kt:608-611`
+- [ ] ⚠︎ "Block user" (`profile_block_user`, destructive) only when relation != Unknown (i.e. hidden for non-friends fetched remotely) -> `ProfileDialog.Block` — `ProfileSheets.kt:124-131`, `ProfileScreen.kt:612-615`
+- [ ] ⚠︎ Report tapped while signed out: sheet closes and shows the sign-in snackbar (`signInToReport`) instead of the report form — `ProfileScreen.kt:604-607`
+
+### Report sheet (profile or souvenir)
+Profile: ProfileScreen.kt:619-627. Souvenir: ProfileScreen.kt:827-838.
+- [ ] Title: profile "Report this profile" (`profile_report_title`) / souvenir "Report souvenir" (`profile_report_souvenir_title`) — `ProfileSheets.kt:162`
+- [ ] Subtitle: "Why are you reporting this profile?" (`profile_report_reason_label`) / "Why are you reporting this souvenir?" (`profile_report_souvenir_reason_label`) — `ProfileSheets.kt:165-166`
+- [ ] ⚠︎ Radio list of the 5 reasons in enum order, default selected = Hate speech: "Hate speech", "Sexual content", "Violence", "Spam", "Other" (`profile_report_reason_*`); rows min 48dp, whole row selectable — `ProfileSheets.kt:150,172-186,210-217`, `User.kt:157`
+- [ ] Multi-line description field (min 3, max 6 lines, sentence caps), placeholder "Additional information" (profile, required) or "Additional information (optional)" (souvenir) — `ProfileSheets.kt:189-192,231-232`
+- [ ] ⚠︎ Description hard-capped at 255 chars (`take(255)`); counter "N/255" (`profile_report_counter`) right-aligned — `ProfileSheets.kt:57,190,194`
+- [ ] ⚠︎ "Report" button (`profile_report_send`, flag icon) enabled when `!descriptionRequired || description.isNotBlank()`: profile needs non-blank text, souvenir does not — `ProfileSheets.kt:152-153,200-205`
+- [ ] ⚠︎ Description is submitted untrimmed as typed; reason + description state survive rotation (`rememberSaveable`) — `ProfileSheets.kt:150-151,201`
+- [ ] Submit closes the sheet first, then `onReportUser` / `onReportSouvenir`; result toasts "Profile reported" (`profile_reported`), "Souvenir reported" (`profile_souvenir_reported`), failure "Couldn't send the report. Try again." (`profile_report_failed`) — `ProfileScreen.kt:622-625`, `ProfileViewModel.kt:605-610`
+- [ ] Souvenir report sheet only shows if the souvenir is still in the loaded list — `ProfileScreen.kt:827-829`
+
+### Game actions sheet (long-press a library game on OWN profile)
+Invoked ProfileScreen.kt:840-863; opened via `onGameLongClick` (ProfileScreen.kt:964).
+- [ ] Header: 48dp cover (4dp corners), title (max 2 lines), long-form playtime (`libraryPlaytime(minutes, short=false)`) — `ProfileSheets.kt:266-275`
+- [ ] "Pin to profile" / "Unpin from profile" (`profile_pin` / `profile_unpin`) by `game.isPinned` — `ProfileSheets.kt:278-282`
+- [ ] "Add to favorites" / "Remove from favorites" (`profile_favorite` / `profile_unfavorite`), heart outline/filled by `isFavorite` (id in `favoriteIds`); toasts "Added to favorites" / "Removed from favorites" (`profile_favorite_added/removed`) — `ProfileSheets.kt:283-287`
+- [ ] "Game details" (`profile_game_details`) -> `AppRoute.game(gameId:)` — `ProfileSheets.kt:288`, `ProfileScreen.kt:855-858`
+- [ ] Every action closes the sheet first; sheet only shown if the game is found in pinned+games list — `ProfileScreen.kt:840-863`
+
+### Badges (strip + sheet)
+- [ ] Strip under the name shown only if `badges` non-empty: up to 6 badge images at 32dp, 6dp spacing, then "+N" (labelLarge) if more than 6, then a chevron; the whole row (44dp tall, 8dp-rounded ripple, nudged -6dp left) is one button -> opens sheet — `ProfileBadges.kt:87,100-137`, `ProfileScreen.kt:1302`
+- [ ] A11y label for the strip: "Badges, N. View all" (`profile_badges_view_all`), role button — `ProfileBadges.kt:101,106-110`
+- [ ] Sheet opens only if the profile has badges; dismiss clears the selected badge too — `ProfileScreen.kt:754-765`
+- [ ] List view: heading "Badges" (20sp) + count pill (`CountBadge`, Indicator bg) ; divider; scrolling list keyed by badge name — `ProfileBadges.kt:216-225`
+- [ ] Row: 48dp tile (Background fill, 1dp Divider border, 8dp corners) holding 36dp art; title (1 line, titleSmall); on the right "Unlocked MMM yyyy" (`profile_badge_unlocked_month`, secondary) only if `unlockedAt > 0`; description (bodySmall secondary) only if not blank; chevron — `ProfileBadges.kt:238-278`
+- [ ] ⚠︎ Row date uses the locale's best pattern for "MMMyyyy" (month-year) in the system time zone — `ProfileBadges.kt:207-209,228,364`
+- [ ] ⚠︎ Tap a row -> detail replaces the list inside the SAME sheet (not a push): shared-axis X slide (enter from the end / back from the start, mirrored in RTL), fade in 250ms after 100ms delay, fade out 100ms, 350 ms emphasized easing `(0.2,0,0,1)`, sheet height animates with it, badge art flies between row and detail (shared element) — `ProfileBadges.kt:92-93,140-196`
+- [ ] ⚠︎ List scroll position is retained when returning from a detail — `ProfileBadges.kt:149-150`
+- [ ] ⚠︎ System back (gesture/button) while a detail is shown returns to the list instead of closing the sheet — `ProfileBadges.kt:151`
+- [ ] Detail: back arrow (a11y "All badges", `profile_badges_back`) top-left; 176dp soft white radial glow (`#F0F1F7` at ~10% alpha) with 128dp art; centred title (titleLarge); centred description (bodyMedium, Body colour) if not blank; "Unlocked on <long date>" (`profile_badge_unlocked_on`, locale LONG date) in a bordered 6dp-corner chip, only if `unlockedAt > 0` — `ProfileBadges.kt:282-345`
+- [ ] ⚠︎ Badge art loaded at ORIGINAL size, aspect-fit, no placeholder tile (transparent self-framed art) — `ProfileBadges.kt:351-362`
+- [ ] Selected badge is tracked by NAME in ProfileScreen state (`viewingBadge`); if the name no longer exists, falls back to list — `ProfileBadges.kt:149`, `ProfileScreen.kt:758`
+
+### Gallery tab (souvenirs + screenshots grid)
+Hosted by `galleryTab` (ProfileScreen.kt:968-981); viewer/delete/report of items is ProfileScreen's (GalleryViewer, ProfileScreen.kt:766+).
+- [ ] Filter chips row (horizontally scrollable): "All" (`profile_gallery_all`), "Souvenirs" (`profile_tab_souvenirs`) with count chip = `souvenirs.total` when > 0, "Screenshots" (`profile_tab_screenshots`) with count = `screenshots.total` when > 0 — `ProfileGallery.kt:141-157`
+- [ ] ⚠︎ Chips shown only when `showFilters` = `screenshotFeatures.enabled` (feature flag); when off, only souvenirs are shown and no chip row — `ProfileGallery.kt:118,127,133`, `ProfileScreen.kt:970`
+- [ ] Sort/filter action button at the end of the row only when `canSort` = filter != All AND not hidden; shows active state only for Screenshots with a game filter set; opens the sort sheet (`showSort`) — `ProfileGallery.kt:126,162-164`, `ProfileScreen.kt:976`
+- [ ] Filter row min height 60dp, top padding 12dp; 12dp spacer above grid — `ProfileGallery.kt:130,180`
+- [ ] Grid: 3 columns, 3dp gap, square tiles, built as chunked rows (last row padded with spacers) — `ProfileGallery.kt:63-64,309-322`
+- [ ] Souvenir tile: thumbnail = `souvenir.screenshotUrl`; trophy badge top-left (22dp pill, `OverlayPill`, 1dp `BorderStrong`, 12dp icon); platinum -> 2dp `PlatinumBorder` frame + `Platinum` icon tint; else rare -> `RareBorder`/`Rare`; else plain `Muted` icon — `ProfileGallery.kt:344-362`
+- [ ] Screenshot tile: thumbnail = `thumbnailUrl ?: imageUrl`; visibility badge top-right (`ScreenshotVisibilityBadge`) — `ProfileGallery.kt:363`, `GalleryItem.kt:111-114`
+- [ ] ⚠︎ Mature cover: souvenir `isAdultOnly` AND user has NOT disabled the mature-content alert (`LocalDisplayPreferences.disableMatureContentAlert`), OR screenshot `isSpoiler` -> image covered/blurred (radius 12, dim 0.45) — `ProfileGallery.kt:326-342`
+- [ ] Tile a11y label = souvenir achievement name, or screenshot game title; role Button; tap -> opens viewer for that index (`viewingKey = item.key`) — `ProfileGallery.kt:330-335`, `ProfileScreen.kt:979`
+- [ ] Item keys: `souvenir-<id>`, `screenshot-<id>`; tile row keys `gallery-<firstKey>` — `GalleryItem.kt:101,106`, `ProfileGallery.kt:311`
+- [ ] ⚠︎ "Souvenirs" filter + `groupByGame` true: items grouped (stable by first appearance) by game id with a header per group: 20dp game icon (`gameIconUrl` or cover), game title (1 line, heading), count at the end; indices into the flat list preserved for the viewer — `ProfileGallery.kt:91,181,278-307`
+- [ ] Grouping applies only on the Souvenirs filter (All/Screenshots never grouped); `grouped` header row keys `gallery-group-<gameId>` — `ProfileGallery.kt:181`
+- [ ] ⚠︎ "All" merges souvenirs + screenshots sorted by `capturedAt` descending, ties by key ascending — `ProfileGallery.kt:78-80`
+- [ ] ⚠︎ "All" merge cutoff (keeps the timeline consistent while sources page independently): for each source that still has more pages (or is still loading and empty -> `Long.MAX_VALUE`), take its oldest loaded `capturedAt`; cutoff = the MAX of those; drop items older than the cutoff. No source with more -> nothing dropped — `ProfileGallery.kt:68-81`
+- [ ] ⚠︎ "All" only includes souvenirs when souvenir sort == Recent (other sorts excluded from All); "more souvenirs" = sort Recent AND (`nextSkip != null` OR loading with empty list); "more screenshots" = `nextCursor != null` OR loading with empty list — `ProfileGallery.kt:94-100`
+- [ ] ⚠︎ "Screenshots" filter lists `screenshots.screenshots` directly (respects game filter/sort held in state) — `ProfileGallery.kt:93`
+- [ ] ⚠︎ `showsScreenshots` = filter != Souvenirs AND `showFilters`: with the flag off, All shows souvenirs only — `ProfileGallery.kt:117-118`
+- [ ] Footer item (one slot): spinner (24dp) when loading (souvenirs for All/Souvenirs, screenshots for All/Screenshots); else screenshot load failure state; else empty state — `ProfileGallery.kt:182-205`
+- [ ] Load-failed state (screenshots): wifi-off icon, "Could not load screenshots" (`profile_screenshots_failed`), "Check your connection and try again." (`profile_error_message`), outline "Retry" button (`profile_retry`, sync icon, 40dp) -> `retryScreenshots` — `ProfileGallery.kt:189-202`
+- [ ] ⚠︎ Souvenir load failure is a toast, not an inline state: "Couldn't load souvenirs. Try again." (`profile_souvenirs_load_failed`) — strings.xml
+- [ ] ⚠︎ Empty only when `items.isEmpty() && !more` (nothing left to page) — `ProfileGallery.kt:203`
+- [ ] Paging: library/souvenir/screenshot pages load as the list nears its end (`loadMoreGallery` driven from ProfileScreen) — `ProfileScreen.kt:692,865`
+- [ ] Empty copy, Souvenirs filter (hidden entirely when souvenir sort != Recent): self "You don't have any souvenirs yet" / "Play games and unlock achievements..." (`profile_no_souvenirs`, `_message`); other user whose relation is Unknown (remote/non-friend) "No souvenirs to show" / "Souvenirs are only visible to friends or when shared publicly." (`profile_no_public_souvenirs`, `_message`); else "This user doesn't have any souvenirs yet" / "Their souvenirs will appear here after they unlock achievements." (`profile_no_user_souvenirs`, `_message`); icon trophy — `ProfileGallery.kt:236-253`
+- [ ] Empty copy, Screenshots filter (only after `screenshots.loaded`): with a game filter "No screenshots for this game" / "Pick another game or show all games." (`profile_screenshots_none_for_game`, `_message`); else "No screenshots yet" (`profile_screenshots_empty`) with self "Take screenshots while playing in Hydra on your PC. You can review each one before it's published." (`_empty_self`) / other "This user hasn't shared any screenshots yet." (`_empty_other`); icon image — `ProfileGallery.kt:254-265`
+- [ ] Empty copy, All (only after `screenshots.loaded`): "Nothing in the gallery yet" (`profile_gallery_empty`) + self "Your souvenirs and screenshots will show up here." / other "Their souvenirs and screenshots will show up here." (`_self` / `_other`); icon image — `ProfileGallery.kt:266-273`
+- [ ] ⚠︎ Hidden state (not self): souvenirs hidden for friends-only -> title "Only friends can see these souvenirs" (`profile_souvenirs_friends_only`), else "These souvenirs are private" (`profile_souvenirs_private`), message "The owner chose who can see their souvenirs." (`profile_souvenirs_hidden_message`); screenshots: "Only friends can see these screenshots" / "These screenshots are private", message "The owner chose who can see their screenshots." (`profile_screenshots_*`); lock icon; replaces grid and footer entirely (early return) — `ProfileGallery.kt:120-125,168-179,229-233`
+- [ ] ⚠︎ Which hidden state shows per filter: Souvenirs -> souvenir hidden; Screenshots -> screenshot hidden; All -> souvenir hidden, only if screenshots aren't shown or are also hidden (otherwise grid shows the screenshots alone). Message key follows the filter (Screenshots -> screenshots message, else souvenirs message). Souvenir hidden never applies to self — `ProfileGallery.kt:120-125,173-175`
+- [ ] ⚠︎ When hidden the sort button and chips follow `showFilters`/`canSort` (canSort false when hidden); chips remain tappable — `ProfileGallery.kt:126-127`
+- [ ] Self-only souvenir notices (when the filter shows souvenirs): "Souvenir limit reached" / "You have 1,000 souvenirs. Delete one to save new achievement moments." (alert icon, no dismiss) when `limitReached`; privacy notice when `visibilityNotice` set — friends icon "Friends only" / "Only you and your friends can see your souvenirs." or lock icon "Private" / "Only you can see your souvenirs." (`profile_souvenirs_visibility_*`); notice has a close X (a11y "Dismiss privacy notice", `profile_souvenirs_notice_dismiss`) -> `onDismissSouvenirNotice` — `ProfileGallery.kt:119,208-227,367-397`
+- [ ] Notice card: 8dp corners, `SurfaceLow` fill, 1dp `Border`, 18dp icon, titleSmall + secondary bodySmall; dismiss button 40dp, offset up 10dp — `ProfileGallery.kt:368-395`
+- [ ] Notices appear above the filter row — `ProfileGallery.kt:119-127`
+- [ ] Souvenir sort option strings: screenshots sort "Recent" / "Top" (`profile_screenshots_recent/top`), game filter "All games" / "Custom games" / "%1$s (%2$d)" — used by sort sheet, owned by ProfileSortSheet.kt
+
+### Possible gaps (no iOS equivalent planned)
+- Android photo picker `PickVisualMedia` (`EditProfileSheet.kt:117`) and the launch guard that guards double-launches/foreground return (`LaunchGuard.kt:21-79`): iOS needs `PhotosPicker`/PHPicker; the guard is Android-process-death specific, a simple "picker presented" flag is enough (no 2 s timeout needed). No AppRoute needed.
+- Settings link in the edit sheet pops to the tab root and switches to the Settings TAB (`HydraApp.kt:346-348`); AppRoute only has `settingsSection(SettingsSection)` and no "select tab" route, so iOS needs an environment action (e.g. select `AppTab.settings`) from ProfileScreen — confirm the app target exposes one.
+- Display-cutout dialog helper (`ImageCrop.kt:148`) and `BackHandler` inside BadgesSheet (`ProfileBadges.kt:151`): Android-only; iOS equivalents are full-screen cover + sheet navigation swipe-back, nothing to port beyond making the detail pop to the list on back.
+- Android `ImageDecoder` / EXIF rotation and Bitmap-based PNG/JPEG encode (`ImageCrop.kt:82-133`): iOS must reproduce the 2048 px downsample, orientation fix, alpha->PNG else JPEG q0.9 behaviour with ImageIO/UIGraphics, no AppRoute concern.
+## library (`feature/library`)
+Analytics: none fired anywhere in feature/library or feature/home (grep for analytics/track found nothing).
+
+### Library tab (root; `LibraryTab`, hosted by tab shell, not a route)
+- [ ] Top bar title "Library" (`library_title`); subtitle "<N games> · <sort label>" via plural `library_game_count` ("%d game"/"%d games") + `library_count_and_sort` ("%1$s · %2$s"); subtitle only when signed in and loaded — `LibraryScreen.kt:421`
+- [ ] Signed out: no actions, centered SignInPrompt (Library icon) "Sign in to see your library" / "Your games, favorites and collections from Hydra show up here." (`library_sign_in_title`, `library_sign_in_message`) — `LibraryScreen.kt:452`
+- [ ] Loading (`isLoading`): centered 28dp spinner, nothing else — `LibraryScreen.kt:463`
+- [ ] Top bar actions when ready: Search icon (a11y "Search library", `library_search_placeholder`; hidden while search is open), Sort & filter action (dot when `sheetFiltersActive`), then my avatar (a11y "Your profile", `library_your_profile`) only when signed in and `me` loaded — `LibraryScreen.kt:432`
+- [ ] Avatar tap opens `AppRoute.profile(userId: me.id, displayName:, avatarURL:, isCloudSubscriber:)` — `LibraryScreen.kt:447`
+- [ ] Category tabs (3): All, PC, Classics (`library_category_all/pc/classics`); icons Layers/Monitor/Gamepad, Classics icon has 5-stop gradient (F8C802, FC5812, FB0026, C80078, 7300A4); selected = SemiBold + underline indicator; 48dp tall — `LibraryScreen.kt:743`
+- [ ] ⚠︎ Strings `library_category_steam/epic` are used as SOURCE filter chips in the sheet, NOT as tabs — `LibrarySheets.kt:533`
+- [ ] Tabs fixed-width on phones, scrollable (natural widths, 16dp edge padding) when width >= WideLayoutMinWidth (iPad) — `LibraryScreen.kt:508`
+- [ ] Switching category scrolls grid to top (only when category actually changed) — `LibraryScreen.kt:497`
+- [ ] Category change rules: selecting PC clears the consoles filter (`!showsConsoles`); selecting Classics clears the sources filter (`!showsSources`) — `LibraryViewModel.kt:192`
+- [ ] ⚠︎ `showsConsoles` = category != PC; `showsSources` = category != Classics; consoles section also requires `availableConsoles` non-empty — `LibraryFilters.kt:21`, `LibraryViewModel.kt:59`
+- [ ] Pull to refresh runs `sync()`; refresh indicator tied to `isSyncing` — `LibraryScreen.kt:510`
+- [ ] Sync: ignored if already syncing; offline -> toast "You're offline. Try again once you're connected." (`library_offline`) and no request; else toast "Library synced" (`library_synced`) / "Failed to sync library" (`library_sync_failed`) — `LibraryViewModel.kt:246`
+- [ ] Each card exposes an a11y custom action "Sync library" (`library_sync`) since VoiceOver can't pull-to-refresh — `LibraryScreen.kt:489`
+- [ ] Tab reselect scrolls grid to top (`ScrollToTopOnTabReselect`) — `LibraryScreen.kt:496`
+- [ ] Grid padding 16/12/16/24; gap 10dp compact, 12dp otherwise — `LibraryScreen.kt:486`
+- [ ] Columns by width: Compact 14/12/9/7/5/3, Grid 12/8/6/5/4/2, tiers at >=3000/2600/2000/1300/900 else last; Large = 2 cols if width >= 900 else 1; phones: 3 compact, 2 grid, 1 large — `LibraryFilters.kt:130`
+- [ ] Large card height 188 (300 when width >= 900) — `LibraryScreen.kt:487`
+- [ ] Compact + Grid use `LibraryGameCard`; Large uses `LibraryGameLargeCard`; items animate placement only (no fade) — `LibraryScreen.kt:527`
+- [ ] Card tap -> `AppRoute.game(gameId:)`; long-press -> Game actions sheet — `LibraryScreen.kt:532`
+- [ ] Games keyed by game id; list excludes games in `pendingRemovals` (optimistic remove) — `LibraryViewModel.kt:122`
+- [ ] Android back closes search if open — `LibraryScreen.kt:418` (iOS: no back handler; search dismiss via close button/cancel)
+
+### Library search
+- [ ] Opens from top-bar Search button; stays open while query non-empty (also restored after process death); `showSearch = ready && (searchOpen || query not empty)` — `LibraryScreen.kt:413`
+- [ ] Search field placeholder "Search library"; max length 255 (`take(255)`); close X (a11y "Close search", `library_close_search`) clears query + unfocuses + closes — `LibraryScreen.kt:650`
+- [ ] ⚠︎ Auto-focus keyboard only if opened with empty query (not when restored with a query) — `LibraryScreen.kt:637`
+- [ ] Fuzzy match: fold NFD diacritics + lowercase; query chars must appear in title IN ORDER ("hk" finds "Hollow Knight"); blank query = no filter — `LibraryFilters.kt:89`
+- [ ] Dropdown shows only while field focused AND (recents or suggestions non-empty) — `LibraryScreen.kt:673`
+- [ ] Recents: up to 3, filtered by case-insensitive `contains(trimmedQuery)` (all when query empty); header "Recent searches" + "Clear" (`library_recent_searches`, `library_clear`) clears all history — `LibraryScreen.kt:629`
+- [ ] Recent row tap = submit that text (sets query, saves to history, unfocus); row X (a11y "Remove from history") forgets that one — `LibraryScreen.kt:687`
+- [ ] Suggestions: only when trimmed query >= 2 chars; up to 3 library games fuzzy-matching, sorted by CURRENT sort; section "Suggestions" (`library_suggestions`); row = 26dp cover + title (1 line) — `LibraryScreen.kt:630`
+- [ ] ⚠︎ Suggestion tap: saves current query to history, unfocuses, then opens `AppRoute.game(gameId:)` (does not set the query) — `LibraryScreen.kt:713`
+- [ ] Keyboard search/submit: sets query, saves to history, clears focus — `LibraryScreen.kt:642`
+- [ ] Search history is persisted (LibrarySearchHistoryRepository add/remove/clear) — `LibraryViewModel.kt:180`
+- [ ] Query is also live-filtered into the grid on every keystroke — `LibraryViewModel.kt:175`
+
+### Library filtering / sorting rules (data layer of the screen)
+- [ ] Pipeline order: category -> consoles -> sources -> collection -> query -> sort -> favoritesFirst partition — `LibraryFilters.kt:47`
+- [ ] Category: All = all, PC = !isClassic, Classics = isClassic — `LibraryFilters.kt:60`
+- [ ] ⚠︎ Consoles filter only narrows CLASSICS (PC games stay in All); empty set = no filter — `LibraryFilters.kt:72`
+- [ ] ⚠︎ Sources filter (Steam/Epic): empty = all; classics always pass; else needs `hasSteamImport`/`hasEpicImport`; ignored when category doesn't show sources — `LibraryFilters.kt:66`
+- [ ] Collection: All / Favorites (`isFavorite`) / Custom (id in `collectionIds`) — `LibraryFilters.kt:75`
+- [ ] Console list = distinct platforms of classics, collator-sorted (case-insensitive, SECONDARY strength) — `LibraryFilters.kt:82`
+- [ ] ⚠︎ Saved consoles are intersected with currently available consoles (stale ones dropped) — `LibraryViewModel.kt:144`
+- [ ] Sorts (ties fall back to A-Z by title): TitleAsc; TitleDesc; RecentlyPlayed (never-played last, newest first); MostPlayed (playtime desc); Achievements (no-achievements last, then progress desc, then unlocked desc); Custom (collection position asc, missing = last) — `LibraryFilters.kt:111`
+- [ ] ⚠︎ Sort Custom only valid when a custom collection selected; otherwise coerced to TitleAsc — `LibraryViewModel.kt:142`
+- [ ] ⚠︎ Favorites-first (default true) partitions favorites to top; disabled when sort == Custom — `LibraryViewModel.kt:153`, `LibraryFilters.kt:57`
+- [ ] ⚠︎ Collection selection falls back to All if that collection no longer exists — `LibraryViewModel.kt:435`
+- [ ] Persistence: query/category/consoles/sources/sort/collection/view held in saved state (survive recreation); sort (non-Custom), view mode and favoritesFirst also persisted in DisplayPreferences; initial sort/view come from prefs — `LibraryViewModel.kt:100`
+- [ ] `onSortSelect` stores to prefs only if sort != Custom; `onViewModeSelect` always stores — `LibraryViewModel.kt:206`
+- [ ] `hasActiveFilters` = query non-blank, category != All, consoles, sources or collection != All (NOT sort/view) — `LibraryViewModel.kt:55`
+- [ ] `sheetFiltersActive` (dot on Sort & filter button) = collection != All, consoles or sources non-empty — `LibraryViewModel.kt:66`
+
+### Library empty states
+- [ ] No games at all: Library icon, "Your library is empty" / "Add games from the catalogue to get started" — `LibraryScreen.kt:559`
+- [ ] Favorites filter and none favorited: Heart, "No favorite games" / "Mark games as favorites to keep them handy here." — `LibraryScreen.kt:561`
+- [ ] Custom collection with no members: Folder, "This collection is empty" / "Long-press any game, open Collection, and add it here." — `LibraryScreen.kt:563`
+- [ ] Otherwise: Search icon, "No results found" / "Try a different search or adjust your filters."; outline button "Clear filters" shown only if `hasActiveFilters` — `LibraryScreen.kt:565`
+- [ ] Clear filters resets query, category=All, consoles, sources, collection=All (sort/view/favoritesFirst untouched) — `LibraryViewModel.kt:238`
+
+### Game actions sheet (long-press a card)
+- [ ] Header row (tap opens game, a11y "Open game page for %1$s"): 44dp cover, title (2 lines), meta line, chevron -> dismiss sheet then `AppRoute.game(gameId:)` — `LibrarySheets.kt:123`
+- [ ] Meta: "Not played yet" if 0 min and never played; else "%1$s played" (+ " · Last played %1$s" with lowercased relative time) — `LibrarySheets.kt:258`
+- [ ] ⚠︎ If game in BOTH Steam and Epic: "IN YOUR STORES" overline + two tiles (Steam, Epic) showing each store's playtime — `LibrarySheets.kt:146`
+- [ ] Row "Collection" (Folder) with trailing summary of memberships ("Favorites, <names>" joined by ", ", max 160dp, 1 line) + chevron -> Game collection sheet — `LibrarySheets.kt:151`
+- [ ] Row "Pin game"/"Unpin game" -> `togglePin`; toast "Game added to pinned"/"Game removed from pinned"/"Failed to update pin" — `LibrarySheets.kt:172`, `LibraryViewModel.kt:285`
+- [ ] Row "Hide from others"/"Show to others" (EyeOff/Eye) -> `toggleHiddenFromOthers`; toast "Hidden from other people"/"Visible to other people again"/"Couldn't change that. Try again." — `LibrarySheets.kt:177`, `LibraryViewModel.kt:395`
+- [ ] Row "Move to Hidden games" (Lock) -> `moveToHiddenGames`; toast "Moved to Hidden games"/failure "Couldn't change that. Try again." — `LibrarySheets.kt:184`, `LibraryViewModel.kt:404`
+- [ ] Rows "Customize" (Palette) and "Properties" (Pencil, chevron) BOTH open the same Properties page — `LibrarySheets.kt:189`, `LibraryScreen.kt:222`
+- [ ] Destructive row "Remove from library" (Trash) -> Remove confirm dialog — `LibrarySheets.kt:203`
+- [ ] ⚠︎ Every action first animates the sheet away, THEN runs the follow-up (dismiss(then)); guarded against double-dismiss — `LibrarySheets.kt:89`
+- [ ] If the game disappears while a sheet is open the sheet closes itself — `LibraryScreen.kt:210`
+
+### Game collection sheet
+- [ ] Title "Collection", subtitle = game title; scrollable list — `LibrarySheets.kt:287`
+- [ ] First row "Favorites" (heart / filled heart in Favorite color) with checkbox -> `toggleFavorite`; toast "Game added to favorites"/"Game removed from favorites"/"Failed to update favorites" — `LibrarySheets.kt:289`, `LibraryViewModel.kt:263`
+- [ ] One checkbox row per collection (folder / filled folder) -> `toggleCollection`; toast "Collection updated"/"Failed to update collection" — `LibrarySheets.kt:296`, `LibraryViewModel.kt:272`
+- [ ] ⚠︎ Toggling keeps the sheet OPEN (no dismiss) — `LibrarySheets.kt:274`
+- [ ] "Create collection" (Plus) dismisses then opens Create dialog with `addGameId` = this game — `LibrarySheets.kt:308`
+- [ ] Full-width "Done" button dismisses — `LibrarySheets.kt:313`
+
+### Sort & filter sheet
+- [ ] Title = core `core_ui_sort_and_filter`; "Reset" text button only if `canReset` (sort != TitleAsc, favoritesFirst off, or sheetFiltersActive) — `LibrarySheets.kt:356`
+- [ ] Reset: sort=TitleAsc (also saved), favoritesFirst=true, collection=All, consoles/sources cleared; view mode kept; category + query kept — `LibraryViewModel.kt:229`
+- [ ] Section "Sort by" (`core_ui_sort_by`): chips Title (A-Z), Recently Played, Most played, Achievements, Title (Z-A), Custom (Custom chip only when a custom collection is selected); single select; applied immediately — `LibrarySheets.kt:372`
+- [ ] Footer switch "Favorites first" (shown unless sort == Custom) — `LibrarySheets.kt:374`, `LibrarySheets.kt:504`
+- [ ] When custom collection selected, extra chip "Reorder games" (grip icon, button role) -> dismiss, then Reorder sheet — `LibrarySheets.kt:388`
+- [ ] Section "View mode": segmented control Compact / Grid / Large (icons Square/Grid/Rows), saved to prefs — `LibrarySheets.kt:399`, `LibrarySheets.kt:622`
+- [ ] Section "Collections" with "New" text button (a11y "New collection", Plus) -> dismiss then Create dialog (no addGameId) — `LibrarySheets.kt:404`
+- [ ] Collection chips: "All games", "Favorites" (heart icon filled when on), each custom collection (folder icon, filled when selected); single select, applied immediately — `LibrarySheets.kt:416`
+- [ ] ⚠︎ Long-press a collection chip (a11y action "Options for %1$s") dismisses sheet then opens Collection options sheet — `LibrarySheets.kt:436`
+- [ ] Last chip "Hidden games" (Lock, button) dismisses then navigates `AppRoute.hiddenGames` — `LibrarySheets.kt:440`
+- [ ] Section "Libraries" (only when category != Classics): chips "All Libraries" (Layers, checkbox) + Steam, Epic multi-select; selecting none == all — `LibrarySheets.kt:449`
+- [ ] Section "Consoles" (only when classics exist and category != PC): "All Consoles" + each console (label via `classicsBadgeLabel(console)` ?: console, spoken = full name), multi-select; unticking last = all — `LibrarySheets.kt:471`
+- [ ] Footer button "Show N game(s)" (plural `library_show_games`, N = filtered count, live) dismisses — `LibrarySheets.kt:494`
+
+### Collection options sheet (long-press collection chip)
+- [ ] Header: 48dp folder tile, name (2 lines), "%d game(s)" (`library_collection_games`; count of ALL library games in it) — `LibrarySheets.kt:557`
+- [ ] "Rename collection" -> Rename dialog — `LibrarySheets.kt:583`
+- [ ] "Reorder games" only if gameCount > 1 -> Reorder sheet — `LibrarySheets.kt:588`
+- [ ] "Reset custom order" only if any game has a position for this collection -> Reset order confirm — `LibrarySheets.kt:595`
+- [ ] Destructive "Delete collection" -> Delete confirm — `LibrarySheets.kt:602`
+- [ ] Sheet closes itself if collection vanishes — `LibraryScreen.kt:262`
+
+### Collection reorder sheet
+- [ ] Title "Reorder games"; hint "Drag the handles to set the order of %1$s." (collection name) — `CollectionOrderSheet.kt:71`
+- [ ] Members listed in current custom order (Custom comparator: position, missing last, then title); each row 36x48 cover, title (2 lines), grip handle (a11y "Move %1$s") — `LibraryScreen.kt:282`, `CollectionOrderSheet.kt:105`
+- [ ] Drag a handle: row follows finger (elevated, SurfaceHigh), swaps with the row whose bounds contain its center, offset compensated — `CollectionOrderSheet.kt:125`
+- [ ] A11y custom actions per row "Move up"/"Move down" — `CollectionOrderSheet.kt:91`
+- [ ] List max height 480dp; buttons "Cancel" (outline) and "Save order" (enabled only if order differs from initial) — `CollectionOrderSheet.kt:84`, `CollectionOrderSheet.kt:171`
+- [ ] Save: closes sheet, `saveCollectionOrder`; ⚠︎ if the selected filter is this collection, ALSO selects sort Custom; toast "Order saved" / "Couldn't save the new order" — `LibraryViewModel.kt:345`
+- [ ] Reset custom order (after confirm): sends empty order; toast "Custom order reset" / "Couldn't save the new order" — `LibraryViewModel.kt:352`
+
+### Create / rename collection dialog
+- [ ] Create: title "Create collection", description "Create a new collection to organize your games", confirm "Create" (busy "Creating…"); Rename: title/confirm "Rename collection", description "Choose a new name for this collection.", busy "Renaming…" — `LibraryScreen.kt:301`, `LibraryScreen.kt:311`
+- [ ] Field label "Collection name", placeholder "Enter collection name", sentence-case keyboard, Done submits; auto-focus; rename pre-fills name with caret at end — `LibraryDialogs.kt:74`
+- [ ] Max 60 chars (hard truncation); counter "n/60" bottom-right (`library_counter`); typing clears the error — `LibraryDialogs.kt:113`, `LibraryFilters.kt:142`
+- [ ] Confirm disabled when text empty or busy; ⚠︎ whitespace-only passes enable but submit shows error — `LibraryDialogs.kt:104`
+- [ ] Submit validation order: trimmed empty -> "Collection name is required"; rename with unchanged name -> just dismiss; name equals another collection (case-insensitive, rename excludes itself) -> "Collection name already in use" (inline red, field border red); else submit — `LibraryDialogs.kt:85`
+- [ ] ⚠︎ Server `NameInUse` result also shows the inline "already in use" and keeps the dialog open; any other result dismisses — `LibraryDialogs.kt:93`
+- [ ] Create outcomes (toast): Saved "Collection created" (and if `addGameId`, the game is added to the new collection via `setCollections`); LimitReached "Collection limit reached"; Failed "Failed to create collection"; NameInUse no toast — `LibraryViewModel.kt:298`
+- [ ] Rename outcomes: Saved "Collection renamed"; NameInUse silent; else "Failed to rename collection" — `LibraryViewModel.kt:322`
+- [ ] ⚠︎ Offline create/rename: result Failed passed back (dialog closes) AND toast "You're offline…" — `LibraryViewModel.kt:300`, `LibraryViewModel.kt:324`
+
+### Confirm dialogs
+- [ ] Delete collection: Trash icon, "Delete collection?", "Are you sure you want to delete “%1$s”? Games will stay in your library and will only be removed from this collection.", red "Delete collection"; toast "Collection deleted"/"Failed to delete collection" — `LibraryScreen.kt:322`, `LibraryViewModel.kt:339`
+- [ ] Reset custom order: Sync icon, "Reset custom order?", "Your games will go back to alphabetical order. This can't be undone.", red "Reset" — `LibraryScreen.kt:335`
+- [ ] Remove game: Trash icon, "Are you sure?", "This will remove %1$s from your library", red "Remove" -> `removeWithUndo` — `LibraryScreen.kt:346`
+- [ ] All dialogs: Cancel (outline) + confirm (Danger style unless non-destructive), dismiss on outside tap — `LibraryDialogs.kt:335`
+- [ ] ⚠︎ Dialogs stack over any sheet or the Properties page; one at a time — `LibraryScreen.kt:113`
+
+### Remove with undo (optimistic)
+- [ ] On confirm: closes Properties page, hides game immediately (`pendingRemovals`), shows snackbar "Game removed from library" with action "Undo", Short duration — `LibraryScreen.kt:152`
+- [ ] Undo restores the game locally; otherwise `commitRemove` is called when snackbar times out (even if the screen leaves) — `LibraryScreen.kt:163`
+- [ ] ⚠︎ `commitRemove`: offline -> NOT removed, toast "You're offline…"; API fail -> toast "Failed to remove from library"; game un-hidden locally in all cases (success relies on repo list update) — `LibraryViewModel.kt:384`
+
+### Edit plumbing (all toggles)
+- [ ] ⚠︎ `launchEdit`: offline -> no request, toast "You're offline. Try again once you're connected."; success/failure toast per action — `LibraryViewModel.kt:411`
+- [ ] ⚠︎ Same (game, action) edit ignored while one is running (favorite/pin/hide/move-to-hidden/per-collection); edits per game serialized with a mutex — `LibraryViewModel.kt:412`, `LibraryViewModel.kt:427`
+- [ ] ⚠︎ `toggleCollection` computes next set from the LATEST game state inside the lock — `LibraryViewModel.kt:279`
+- [ ] Toasts delivered via a buffered channel to the snackbar host — `LibraryScreen.kt:144`
+
+### Game Properties page (full-screen overlay inside Library tab; no AppRoute case)
+- [ ] Opened from Customize/Properties; covers tab; own back arrow (a11y "Back", `library_back`) and Android back; header "Properties" + game title (1 line); max content width 720 — `GameProperties.kt:98`, `GameProperties.kt:103`
+- [ ] Auto-closes if game no longer in library — `LibraryScreen.kt:192`
+- [ ] Section "Artwork": kind chips Cover / Library Hero / Logo / Icon (horizontal scroll), default Cover — `GameProperties.kt:132`, `GameProperties.kt:184`
+- [ ] Preview card: Cover 98x147 side-by-side; Hero full width 1920:620; Logo 16:9 fit; Icon 72dp radius 16; spinner overlay while `busy`; shows custom artwork else default — `GameProperties.kt:198`, `GameProperties.kt:336`
+- [ ] Details: kind name + badge "Custom" (teal) / "Default"; resolution hint ("Recommended resolution: 600x900px", hero 1920x620px, logo 640x360px, icon 256x256px) — `GameProperties.kt:295`
+- [ ] "Browse" (Image icon): opens system image picker (images only), enabled only if canSave && !busy && no launch in flight — `GameProperties.kt:208`
+- [ ] "Use default": enabled only if custom artwork exists and can save/not busy -> `resetArtwork`; toast "Artwork reset to default" — `GameProperties.kt:324`
+- [ ] Picked image: read bytes + mime type; unreadable/IO/Security error -> toast "Failed to update assets"; else upload, toast "Artwork updated"/"Failed to update assets" — `GameProperties.kt:164`
+- [ ] ⚠︎ Custom artwork is Hydra Cloud only: `canSaveArtwork = me.isCloudSubscriber`; otherwise Browse/Use default/grid disabled and a cloud-tinted note "Custom artwork needs an active Hydra Cloud subscription." — `GamePropertiesViewModel.kt:46`, `GameProperties.kt:226`
+- [ ] ⚠︎ One artwork save at a time (`busy`); extra taps ignored — `GamePropertiesViewModel.kt:77`
+- [ ] SteamGridDB: overline "SteamGridDB", refresh icon (a11y "Refresh") reloads that kind; "See all"/"Show less" toggle only when loaded count > columns (Cover 3, Hero 2, Logo 2, Icon 4 columns; shows `columns` items until expanded; showAll resets on kind change) — `GameProperties.kt:243`, `GameProperties.kt:353`
+- [ ] States: loading spinner; failed "Failed to load SteamGridDB assets" (error color); loaded empty "No SteamGridDB assets found for this game."; loaded grid with thumbnails (a11y "Artwork option N", selected state, check badge, 2dp light border when option.url == custom artwork) — `GameProperties.kt:261`
+- [ ] ⚠︎ `load` skipped if that kind already Loaded or Loading unless refresh; loads on each kind switch — `GamePropertiesViewModel.kt:50`
+- [ ] Tap an option -> `setArtwork`; toast "Artwork updated"/"Failed to update assets" — `GamePropertiesViewModel.kt:60`
+- [ ] Section "Danger zone" + "Actions that delete or change this game's data."; four rows: — `GameProperties.kt:426`
+- [ ] Row "Playtime": "You played for %1$s. Adjust it if it's wrong." + "Change" (warning tone) -> Update playtime dialog — `GameProperties.kt:431`
+- [ ] Row "Reset playtime": "Sets Hydra's recorded playtime back to zero." + "Reset" -> Reset playtime dialog — `GameProperties.kt:439`
+- [ ] Row "Achievements": "Removes the achievements unlocked in this game." + "Reset" -> Reset achievements dialog — `GameProperties.kt:445`
+- [ ] Row "Library": "Removes the game from your library." + "Remove" -> Remove dialog — `GameProperties.kt:451`
+
+### Update playtime dialog
+- [ ] Title/confirm "Update playtime"; "Manually update the playtime for %1$s"; prefilled hours/minutes of HYDRA share (`hydraPlaytimeMinutes` = total - steam - epic, min 0), empty when 0 — `LibraryDialogs.kt:228`
+- [ ] Hours field: digits only, max 5 chars, clamped to 10000; Minutes: digits only, max 2 chars, clamped to 59; number keyboard — `LibraryDialogs.kt:253`, `LibraryDialogs.kt:484`
+- [ ] Confirm enabled when either field non-empty; total = h*60+m (blank = 0) -> `updatePlaytime`; toast "Playtime updated successfully"/"Failed to update playtime" — `LibraryDialogs.kt:240`, `LibraryViewModel.kt:358`
+- [ ] If store-imported playtime > 0: note "This changes Hydra playtime only. Steam and Epic keep the time they report." + breakdown card (Hydra = new total live, Steam/Epic rows only if > 0, divider, bold Total) with format "%1$dh %2$02dm" — `LibraryDialogs.kt:263`, `LibraryDialogs.kt:280`
+- [ ] Always: warning note (amber) "Your hours will be marked as manually updated. You can only remove this tag by resetting the game's playtime." — `LibraryDialogs.kt:271`
+
+### Reset playtime dialog
+- [ ] History icon; title/confirm "Reset playtime"; "Are you sure you want to reset the playtime for %1$s? This will set your playtime to zero and remove the manually updated tag. This action cannot be undone."; toast "Playtime reset successfully"/"Failed to reset playtime" — `LibraryDialogs.kt:206`, `LibraryViewModel.kt:364`
+- [ ] If imported playtime > 0: note "This resets Hydra playtime only (%1$s). Steam and Epic keep the time they report." (value "%1$d hours %2$d minutes") + breakdown with Hydra = 0 — `LibraryDialogs.kt:215`
+
+### Reset achievements dialog
+- [ ] Trophy icon; title "Are you sure?"; confirm "Reset achievements"; toast "Achievements successfully reset"/"Failed to reset achievements" — `LibraryDialogs.kt:176`, `LibraryViewModel.kt:370`
+- [ ] ⚠︎ Message: if any member id starts with `steam:` or Epic shop prefix -> "Only Hydra achievements for %1$s will be reset. Their associated souvenirs will also be permanently deleted."; else "Resetting all achievements for %1$s will also permanently delete all associated souvenirs." — `LibraryDialogs.kt:171`
+- [ ] Steam note box "Steam achievements are managed by Steam and cannot be deleted in Hydra. They will not be affected by this reset."; Epic note analogous — `LibraryDialogs.kt:200`
+- [ ] ⚠︎ If `usesRetroAchievements`: note "Reset the achievements on RetroAchievements first, otherwise they will sync back to Hydra.", link "Open RetroAchievements Website" (external, https://retroachievements.org/settings#resettable-game-select), checkbox "I have already reset the achievements for this game on RetroAchievements"; confirm DISABLED until checked — `LibraryDialogs.kt:185`, `LibraryDialogs.kt:486`
+
+### Hidden games (`AppRoute.hiddenGames`)
+- [ ] Top bar title "Hidden games" with back arrow (a11y "Back") + divider — `HiddenGamesScreen.kt:136`
+- [ ] Loads once on init via `hiddenGames()`, sorted by lowercase title; Loading: centered spinner — `HiddenGamesScreen.kt:84`, `HiddenGamesScreen.kt:152`
+- [ ] Error (any non-cancel exception): Info icon, "Couldn't load hidden games" / "Check your connection and try again." + outline "Retry" (Sync icon) reloads — `HiddenGamesScreen.kt:155`
+- [ ] Empty: Lock icon, "No hidden games" / "Games you move to Hidden games leave your library and show up here." — `HiddenGamesScreen.kt:169`
+- [ ] Row: 44dp cover (radius 6), title (2 lines), outline "Unhide" button (36dp); row tap -> `AppRoute.game(gameId:)` — `HiddenGamesScreen.kt:193`
+- [ ] ⚠︎ Unhide: per-game `restoring` set disables that button while in flight and ignores re-taps; on success the row is removed and toast "%1$s is back in your library"; failure toast "Couldn't change that. Try again." and row stays — `HiddenGamesScreen.kt:97`, `HiddenGamesScreen.kt:129`
+- [ ] Back handled by nav (`onBack`) — `LibraryNavigation.kt:29`
+
+### Possible gaps (no iOS equivalent planned)
+- Hardware back handler closing search (`LibraryScreen.kt:418`) and Properties (`GameProperties.kt:98`): Android-only; iOS equivalents are the close button / back button, no AppRoute needed.
+- Game Properties is an in-tab overlay, not a route (`LibraryScreen.kt:190`): no `AppRoute` case; iOS must present it as a full-screen cover/sheet inside the Library tab (or push) since AppRoute has none.
+- System photo picker for artwork upload (`GameProperties.kt:164`): no mention in AGENTS.md; needs PhotosPicker (mime type + bytes).
+- Opening RetroAchievements URL (`LibraryDialogs.kt:191`): external link; no AppRoute (use openURL).
+- TalkBack-only a11y custom actions (sync on cards `LibraryScreen.kt:489`, reorder move up/down `CollectionOrderSheet.kt:91`): need VoiceOver accessibilityAction equivalents.
+- Saved-state restoration of filters/search across process death (`LibraryViewModel.kt:100`): iOS needs scene storage or equivalent; not mentioned in AGENTS.md.
+- Shared-element avatar (`shared = true`, `LibraryScreen.kt:605`): Android shared transitions; iOS matched-geometry not specified.
+
+---
+
+## home (`feature/home`)
+Analytics: none fired. Header strings: `home_title` "Hydra".
+
+### Home tab (root; `HomeTab`, hosted by tab shell, not a route)
+- [ ] Layout order (LazyColumn, bottom padding 24): Featured hero / placeholder / spacer, "Recently played" row, "Friends playing now" row, "Catalogue" header + category chips + catalogue list + "End of Home" — `HomeScreen.kt:175`
+- [ ] Top bar floats over content: Hydra logo (34x30, a11y "Hydra", Muted tint) left; right: Search icon button (a11y "Search games"), Bell (only when `me != null` AND signed in), my avatar (when `me != null`, 48dp hit, 40dp avatar, a11y "Your profile") — `HomeScreen.kt:340`
+- [ ] ⚠︎ Top bar is transparent over hero art and fills (Background + 1dp Border line) with scroll until hero is under it; with no hero the bar is solid from the start. Icon buttons are glass-scrim over art, plain when solid (iOS: `.scrollEdgeEffectStyle(.soft, for: .top)` per AGENTS) — `HomeScreen.kt:162`, `HomeScreen.kt:165`
+- [ ] Search tap -> `AppRoute.search` (shared-element search header) — `HomeScreen.kt:356`
+- [ ] Bell tap -> `AppRoute.notifications`; a11y "Notifications" or plural "Notifications, %1$d unread" when badge > 0; count badge overlay (top 6, end 6) shows min(badge, 99) — `HomeScreen.kt:367`
+- [ ] Avatar tap -> `AppRoute.profile(userId: me.id, displayName:, avatarURL:, isCloudSubscriber:)` — `HomeScreen.kt:391`
+- [ ] Tab reselect scrolls to top (`ScrollToTopOnTabReselect`) — `HomeScreen.kt:160`
+
+### Featured hero
+- [ ] Data: `/catalogue/featured` (`featured()`); `featuredLoading` true until it answers; on error or null the hero is hidden — `HomeViewModel.kt:66`
+- [ ] Loading: 480dp placeholder gradient (SurfaceLow -> Background); error/empty: just a spacer of status bar + 64dp so content starts under the bar — `FeaturedHero.kt:266`, `HomeScreen.kt:189`
+- [ ] Hero 480dp full-bleed; whole area tappable (button role, click label "View game", `home_view_game`) -> `AppRoute.game(gameId: featured.id)` — `FeaturedHero.kt:115`
+- [ ] Artwork = `heroUrl ?: coverUrl`; ⚠︎ tries 2x variant first (`.../library_hero.jpg` -> `library_hero_2x.jpg`), falls back to API URL on error; aspect from loaded image, fallback 1920:620 — `FeaturedHero.kt:262`, `FeaturedHero.kt:203`
+- [ ] Overlay gradient stops: 0 B8151515, 0.24 clear, 0.4 clear, 0.58 B3151515, 0.8 F0151515, 1.0 Background — `FeaturedHero.kt:131`
+- [ ] Logo image (264x92, fit, bottom-start, a11y = title, heading) if `logoUrl`, else title text in headlineMedium — `FeaturedHero.kt:154`
+- [ ] Caption: `description` if non-blank, else "developer · first genre"; 15sp / 23 line height, color E2E3E9, max 3 lines, 18dp above — `FeaturedHero.kt:175`
+- [ ] Padding 20 start/end, 16 bottom — `FeaturedHero.kt:146`
+- [ ] Scroll: artwork parallax at 0.45x scroll and fades out so it is gone when bar turns solid; caption fades from 160dp over 260dp of scroll — `FeaturedHero.kt:73`, `FeaturedHero.kt:147`
+- [ ] ⚠︎ Camera move: 120,000 ms per leg, cubic-bezier(0.42,0,0.58,1), there-and-back loop; focus 0.68 -> 0.42, scale 1.08 -> 1.16, Y-rotation -2.5 -> +2.5 deg, rise 12dp; scale also forced up so art always covers width + tilt margin — `FeaturedHero.kt:62`, `FeaturedHero.kt:219`
+- [ ] ⚠︎ Motion pauses when "remove animations" is on or app not RESUMED (iOS: respect `accessibilityReduceMotion`, pause in background) — `FeaturedHero.kt:106`
+- [ ] Device tilt: artwork shifts against tilt (X 14dp, Y 10dp), logo with it (X 5dp, Y 4dp), logo also drifts +-4dp along camera progress; tilt = game rotation vector, full strength at 0.35 rad from a resting angle that follows the phone at 0.02/sample, output smoothing 0.15; zero when disabled/no sensor — `FeaturedHero.kt:77`, `DeviceTilt.kt:16`
+
+### Recently played row
+- [ ] Source: library games with `lastPlayedAt != null`, newest first, max 8; section hidden if empty — `HomeViewModel.kt:75`, `HomeViewModel.kt:116`
+- [ ] Header "Recently played" with text button "See library" + chevron -> switch to Library tab (`selectTab(.library)`) — `HomeScreen.kt:196`
+- [ ] Card: cover (112dp wide, radius 8) with short PlaytimeBadge top-start, title (1 line, semibold bodySmall); tap -> `AppRoute.game(gameId:)`; 12dp spacing, 16dp side padding — `HomeScreen.kt:463`
+- [ ] On tablets (>= WideLayoutMinWidth) item width computed from available width (min cover width) and header shows ‹ › paging buttons for the row — `HomeScreen.kt:172`, `HomeScreen.kt:455`
+
+### Friends playing now row
+- [ ] Source: friends with presence InGame and `currentGame != null`; section hidden if empty — `HomeViewModel.kt:81`
+- [ ] Header "Friends playing now" with "See all" -> switch to Friends tab (`selectTab(.friends)`) — `HomeScreen.kt:224`
+- [ ] Card 220dp x 64dp (HydraCard): 40dp avatar with presence ring, display name (1 line), `GameActivityLine` (icon 16dp); tap -> `AppRoute.profile(userId: friend.user.id, displayName:, avatarURL:, isCloudSubscriber:)`; 8dp spacing; tablet min width 260 with ‹ › paging — `HomeScreen.kt:486`, `HomeScreen.kt:451`
+
+### Catalogue section
+- [ ] Header "Catalogue"; chips (horizontal): "Hot now" (Flame icon), "Top of the week", "Games to beat" (`home_category_*`); default Hot now; tap switches category (single select) — `HomeScreen.kt:247`, `HomeViewModel.kt:61`
+- [ ] Fetches `catalogue(category, take = 12)`; ⚠︎ re-fetch on category change cancels previous (flatMapLatest) and state resets to Loading; result tagged with its category so chips match data — `HomeViewModel.kt:68`
+- [ ] Loading: 12 placeholder cards (150dp, SurfaceLow, border, two grey bars 160x16 and 110x10) — `HomeScreen.kt:266`, `HomeScreen.kt:603`
+- [ ] Error (catalogue only; rest of Home stays): Info icon, "Couldn't load the catalogue" / "Check your connection and try again." + outline "Retry" (Sync icon, 40dp) — `HomeScreen.kt:269`
+- [ ] ⚠︎ Retry bumps a counter that re-runs BOTH featured and catalogue requests — `HomeViewModel.kt:63`, `HomeViewModel.kt:107`
+- [ ] Empty: Search icon, "Nothing here yet" / "Check back soon for more games."; no "End of Home" — `HomeScreen.kt:285`
+- [ ] Non-empty: cards then centered footer "End of Home" (bodySmall, Placeholder color, top 16) — `HomeScreen.kt:294`, `HomeScreen.kt:303`
+- [ ] No paging: single page of 12 — `HomeViewModel.kt:32`
+- [ ] Card (150dp, radius 8, 1dp border, 16 side padding, 12 top): `heroUrl ?: coverUrl` image, vertical scrim (0.18 clear, 0.58 99000000, 1.0 D1000000); bottom-left title (titleMedium bold, 1 line), subtitle "genre1 · genre2 · year" (first 2 genres + release year; hidden if empty), stats row — `HomeScreen.kt:528`, `HomeScreen.kt:413`
+- [ ] Card stats: "Active players" (Friends icon, grouped integer) and "Rating" (filled star in Warning color, "%.1f", shown only if rating > 0); "…" while unknown/not loaded; a11y "<label> <value>"; stats fetched per row via `cardStats(gameId)` (key = game id) — `HomeScreen.kt:417`, `HomeScreen.kt:526`
+- [ ] Card tap -> `AppRoute.game(gameId:)` — `HomeScreen.kt:298`
+- [ ] "+" add button top-right (40dp circle, fill 99 0D0D0D, strong border, a11y "Add %1$s to library") shown only if `!entry.inLibrary` — `HomeScreen.kt:538`, `HomeScreen.kt:574`
+- [ ] Add flow: signed out -> sign-in snackbar "Sign in to add games to your library" (`rememberSignInSnackbar`, i.e. `account.requestSignIn()` path); signed in -> `addToLibrary(game)` then toast "Added %1$s to your library" or "Couldn't add %1$s to your library. Try again." — `HomeScreen.kt:131`
+- [ ] ⚠︎ No local optimistic update; button hides when repository's `inLibrary` flips (AGENTS mentions add-to-library morph animation) — `HomeScreen.kt:538`
+
+### Possible gaps (no iOS equivalent planned)
+- Gyroscope device-tilt parallax on the hero (`DeviceTilt.kt:32`, `FeaturedHero.kt:108`): AGENTS.md mentions "hero parallax" but not CoreMotion tilt specifically; confirm iOS ports it (CMMotionManager) or drops it.
+- Home top-bar fill-on-scroll (`HomeScreen.kt:164`): AGENTS.md says replace with `.scrollEdgeEffectStyle(.soft)`, i.e. intentionally different; reviewers should not expect a fill.
+- Shared-element search header and avatar transitions (`HomeScreen.kt:360`, `HomeScreen.kt:408`): Android-only shared transition; iOS equivalent not specified.
+- Tablet ‹ › row paging buttons (`HomeScreen.kt:455`, `RowPageButtons`) and wide-layout width math (`HomeScreen.kt:172`): not covered in AGENTS.md for iPad.
+- "Add to library" has no AppRoute need, but sign-in snackbar (`HomeScreen.kt:132`) maps to `account.requestSignIn()` + toast; confirm copy "Sign in to add games to your library" is preserved.
+## leaderboards (`feature/leaderboards`)
+
+No analytics events are fired anywhere in this module (grep for analytics/posthog: none).
+
+### Rankings tab (`LeaderboardsScreen`, tab `AppTab.ranking`)
+- [ ] Top bar (56dp): Hydra logo left (34x30, muted); right: Search icon (a11y `leaderboards_search` "Search") -> `AppRoute.search`; shares the search-header shared-element transition (`sharesSearchHeader = true`) — `LeaderboardsScreen.kt:109`, `BoardUi.kt:141`
+- [ ] Bell icon only when signed in (a11y `leaderboards_notifications` "Notifications"; with badge>0 a11y plural `leaderboards_notifications_unread` "Notifications, %d unread") -> `AppRoute.notifications`; CountBadge shows min(count, 99) — `BoardUi.kt:169-186`
+- [ ] Header: title `leaderboards_title` "Rankings" (bold headlineMedium, heading trait) + period menu button on the right (wraps below on narrow/large text via FlowRow) — `LeaderboardsScreen.kt:176`
+- [ ] Period menu button: Week -> title = UTC date range (`MMM d – d`, day only if same month; end = weekEnd minus 1ms), detail = `leaderboards_resets_in` "Resets in %1$s"; AllTime -> title `leaderboards_period_all` "All time", detail `leaderboards_all_time_subtitle` "Never resets"; chevron-down; a11y click label `leaderboards_change_period` "Change period" — `LeaderboardsScreen.kt:194-225`
+- [ ] Period dropdown lists Week ("This week" `leaderboards_period_week`) and AllTime ("All time"), checkmark on the current one; selecting closes menu and calls setPeriod — `LeaderboardsScreen.kt:226-246`
+- [ ] ⚠︎ Countdown format: days>0 -> `leaderboards_countdown_days` "%1$d d %2$d h"; else hours>0 -> `leaderboards_duration_hours_minutes` "%1$,d h %2$d min"; else `leaderboards_duration_minutes` "%1$d min"; negative clamps to 0 — `LeaderboardsScreen.kt:262-273`
+- [ ] ⚠︎ Week clock: ticks every 30s (`COUNTDOWN_TICK_MILLIS`); when now >= week end it calls retry (reload) with backoff 30s, doubling up to x16 capped 300s; backoff state resets when weekEnd changes — `BoardUi.kt:57-60,203-234`
+- [ ] ⚠︎ WeekRange: taken from the first board having weekStart+weekEnd; fallback = previous-or-same Monday 00:00 UTC + 7 days — `BoardLogic.kt:123-132`
+- [ ] Scope tab row (Friends / Global: `leaderboards_scope_friends` "Friends", `leaderboards_scope_global` "Global") only when signed in; signed out shows a divider only — `LeaderboardsScreen.kt:129-140`
+- [ ] ⚠︎ Filters persisted: setPeriod/setScope save (period, scope) via DisplayPreferences; initial period from prefs (default Week); scope from prefs when signed in, else forced Global; signed-out saving keeps the previously stored scope — `LeaderboardsViewModel.kt:51-60,104-124`
+- [ ] ⚠︎ setScope is ignored when signed out — `LeaderboardsViewModel.kt:110`
+- [ ] ⚠︎ Session change (sign in/out) resets scope to saved scope (signed in) or Global, clears `me`, and fetches viewer (`repository.viewer()`) when signed in — `LeaderboardsViewModel.kt:69-76`
+- [ ] ⚠︎ Reload key = (features.enabled, signedIn, filters) distinct + manual retry counter; collectLatest cancels in-flight loads; each reload sets boards+games to Loading — `LeaderboardsViewModel.kt:77-101`
+- [ ] Feature disabled (`features.enabled == false`) -> boards and games = Unavailable — `LeaderboardsViewModel.kt:83-86`
+- [ ] Load result mapping: success Ready, `LeaderboardUnavailableException` -> Unavailable, any other exception -> Failed, cancellation rethrown — `LeaderboardsViewModel.kt:130-138`
+- [ ] Loading: section title `leaderboards_overall` "Overall" + 4 skeleton rows (92dp, RowSurface) — `LeaderboardsScreen.kt:149-152`
+- [ ] Failed: empty state (trophy icon) `leaderboards_error_title` "Couldn't load this ranking" / `leaderboards_error_message` "Check your connection and try again." / button `leaderboards_retry` "Try again" -> reload — `BoardUi.kt:251-265`
+- [ ] Unavailable: empty state `leaderboards_unavailable_title` "Rankings aren't available" / `leaderboards_unavailable_message` "They're not turned on for your account right now." (no button) — `BoardUi.kt:252-257`
+- [ ] Overall section (Ready): rows for bundle.metrics that have a board (playtime, games, achievements, streak known ids; unknown ids use server label and no art) — `LeaderboardsScreen.kt:287`
+- [ ] Metric row: pixel icon 44dp (nearest-neighbour, `FilterQuality.None`) + diagonal dither background art per metric (angle -43deg, 2px/dp, 148dp length, left -7dp, rise 98dp, pivot 37.5/74dp) — `LeaderboardsScreen.kt:80-91,524-551`
+- [ ] Metric row title = `leaderboards_metric_playtime` "Playtime" / `_games` "Games played" / `_achievements` "Achievements" / `_streak` "Streak" / else server label; value text next to it = standing amount (achievements: `leaderboards_achievements_unlocked` "%1$s unlocked") — `BoardUi.kt:66-72`, `LeaderboardsScreen.kt:480-486`
+- [ ] Row right side: rank text (`#N` via locale integer format) or "–" when unranked, or `leaderboards_top_percent` "Top %1$d%%"; medal gradient text for ranks 1-3 (gold/silver/bronze shine stops); chevron-right — `LeaderboardsScreen.kt:431-444`, `BoardUi.kt:82,114-138`
+- [ ] ⚠︎ Top-percent shown only when scope=Global, standing is tied(gap==0 with rival), rank>3, total known and >= rank, and ceil(rank*100/total) <= 50 — `BoardLogic.kt:110-113`
+- [ ] Row tap -> `AppRoute.leaderboard(period:, scope:, metricId:)` (gameId nil) with the currently selected period/scope api values — `LeaderboardsNavigation.kt:31`
+- [ ] ⚠︎ Race line per row: rival avatars (rival + me, 16dp) and text: tied `leaderboards_race_tied` "Tied with %1$s"; leading `leaderboards_race_ahead` "Ahead of %1$s by %2$s"; behind `leaderboards_race_behind` "%1$s behind %2$s"; alone (total==1) `leaderboards_race_alone` "You're the only one here" — `LeaderboardsScreen.kt:448-468`
+- [ ] ⚠︎ Rival = player at rank-1, else rank+1 from {entries + me + viewer neighbors}; gap = abs of amounts; `leading` = rival is below me — `BoardLogic.kt:103-108`
+- [ ] ⚠︎ Gap units: achievements -> plural `leaderboards_achievements_count` "%1$s achievement(s)"; games -> plural `leaderboards_games_count`; duration -> hours/min; streak days -> plural `leaderboards_days` — `BoardUi.kt:88-101`
+- [ ] ⚠︎ "Closest race" row (smallest gap/amount ratio for metrics; smallest gap for games), excluding tied rows in Global scope, gets bold race text; row gets RowHighlight background only if closest AND tied — `LeaderboardsScreen.kt:289,301`, `BoardLogic.kt:115-121`
+- [ ] Unranked/signed-out text when no standing: signed in or no leader -> `unrankedText` ("Play a game to join this ranking" `leaderboards_unranked`; achievements "Unlock one to join this ranking" `leaderboards_unranked_achievements`; empty board "Nobody is here yet" `leaderboards_nobody_here` / "Nobody has one yet" `leaderboards_nobody_yet`); signed out with leader -> leader avatar + `leaderboards_race_leads` "%1$s leads" — `LeaderboardsScreen.kt:318-325,488-497`
+- [ ] Signed in and boards Ready: divider + section title `leaderboards_playtime_by_game` "Playtime by game"; Loading 2 skeleton rows (86dp); Failed/Unavailable -> same BoardFailure with retry — `LeaderboardsScreen.kt:337-346`
+- [ ] Games empty: `leaderboards_games_empty` "Play a game from your library for at least 5 minutes to join its ranking." — `LeaderboardsScreen.kt:347-355`
+- [ ] Game row: cover 44dp (coverUrl else heroUrl), title (max 2 lines), duration value, race line, rank/top%; tap -> `AppRoute.leaderboard(period:, scope:, metricId: "playtime", gameId:, title:, coverURL:)` (blank cover -> nil) — `LeaderboardsScreen.kt:359-374`, `LeaderboardsNavigation.kt:34-41`
+- [ ] "Your stats" row (signed in + boards Ready): divider, card `leaderboards_stats_title` "Your stats" / `leaderboards_stats_subtitle` "Streaks among friends and your activity" -> `AppRoute.leaderboardStats` — `LeaderboardsScreen.kt:155-160,499-522`
+- [ ] Signed out: footer text `leaderboards_signed_out_hint` "Sign in to see your position, your games and your friends' ranking." — `LeaderboardsScreen.kt:161-170`
+- [ ] List scrolls to top on re-tapping the Rankings tab (`ScrollToTopOnTabReselect`) — `LeaderboardsScreen.kt:106`
+- [ ] Duration text: <1h "N min", exact hours "N h", else "N h M min"; durations are minutes = round(seconds/60) with min 1 when value>0 — `BoardUi.kt:103-112`, `BoardLogic.kt:33-37`
+- [ ] Large text (fontScale > 1.3): period menu stacks left-aligned — `BoardUi.kt:125`, `LeaderboardsScreen.kt:196`
+
+### Board detail (`BoardScreen`, `AppRoute.leaderboard`)
+- [ ] Route params: period, scope (api strings; unknown -> Week/Global), metricId (default playtime), gameId?, title, coverUrl? — `LeaderboardsNavigation.kt:18-26`, `BoardViewModel.kt:55-57,189-199`
+- [ ] Top bar: back (a11y `leaderboards_back` "Back"), search -> `AppRoute.search`, bell+badge (signed in) -> `AppRoute.notifications` (no shared search header here) — `BoardScreen.kt:132-137`
+- [ ] ⚠︎ Signed-out forces scope to Global; period/scope changes here are NOT persisted (only changeable via empty-state buttons) — `BoardViewModel.kt:81-90,116-118`
+- [ ] ⚠︎ Reload on (enabled, signedIn, filters)/retry: extraRows reset to 0; global board -> `globalBoards(period, scope)`; game board -> `gameBoards(gameId, period, scope, 100)` (FULL_BOARD_SIZE=100) — `BoardViewModel.kt:93-110`, `Repositories.kt:473`
+- [ ] Week-period clock (30s tick / retry on rollover) runs when period==Week — `BoardScreen.kt:127-129`
+- [ ] Hero: game -> blurred cover backdrop (scale 1.12, saturation 1.15, alpha 0.9, blur 14dp, align y -0.4; vertical shading stops 0.25/0.45/0.8, top fade 120dp; dot grid 16dp spacing r=1.1dp alpha 0.08) else plain dot grid alpha 0.055 + elliptical glow — `BoardScreen.kt:85-105,276-332`
+- [ ] Hero text: title = game title or metric name; subtitle = span ("This week"/"All time"/"This week among friends" `leaderboards_week_friends`/"All time among friends" `leaderboards_all_friends`); for a game it is "<metricName> <span lowercased first char>" — `BoardScreen.kt:214-267`
+- [ ] Game hero is tappable (a11y click label `leaderboards_open_game` "Open game page") -> opens game via `navigateBackToGame` (pops if previous entry is the same game, else `AppRoute.game(gameId:)`) — `BoardScreen.kt:229-239`, `GameNavigation.kt:49-56`
+- [ ] Game hero shows 56dp cover with drop shadow — `BoardScreen.kt:243-253`
+- [ ] Hero timeline slot: Loading -> 202dp placeholder; no board/empty entries -> nothing; me ranked -> `BoardTimeline`; signed in but unranked -> `unrankedText(... oneGame = game != null)` ("Play this game to join its ranking" `leaderboards_unranked_game` for game boards) — `BoardScreen.kt:143-161`
+- [ ] Loading: 5 skeleton rows (56dp) — `BoardScreen.kt:163`
+- [ ] Failed/Unavailable -> same BoardFailure (retry) — `BoardScreen.kt:164`
+- [ ] Ready but metric/board missing -> `leaderboards_games_none_title` "No ranking for this game" / `leaderboards_games_none_message` "This game doesn't have a ranking yet." — `BoardScreen.kt:166-171`
+- [ ] ⚠︎ If requested metricId not in bundle, falls back to the first metric — `BoardScreen.kt:123`
+- [ ] ⚠︎ Empty board = entries empty OR (scope Friends and no entries other than me) — `BoardScreen.kt:172`
+- [ ] Empty variants (icon trophy): friends+game: "No friends in this ranking" `leaderboards_empty_game_friends_title` / "When a friend plays this game, they show up here so you can compare your ranks." + button `leaderboards_see_global` "See global ranking" -> setScope(Global) — `BoardScreen.kt:481-486`
+- [ ] friends (no game): "None of your friends are here yet" `leaderboards_empty_friends_title` / "Friends show up once they play through Hydra." + `leaderboards_find_friends` "Find friends" -> pop to tabs and select Friends tab (`AppTab.friends`) — `BoardScreen.kt:487-492`, `HydraApp.kt:304-306`
+- [ ] Week: "No one played this week yet" `leaderboards_empty_week_title` / "Rankings fill up as people play through Hydra." + `leaderboards_see_all_time` "See all time" -> setPeriod(AllTime) — `BoardScreen.kt:493-498`
+- [ ] All-time game: "No one on this ranking yet" `leaderboards_empty_all_title` / "Nobody has scored on this ranking so far. Open the game page and play to be the first." + `leaderboards_open_game` -> game — `BoardScreen.kt:499-504`
+- [ ] All-time metric: same title / "Nobody has scored on this metric so far. Open your library and start playing to be the first." + `leaderboards_go_to_library` "Go to library" -> pop to tabs and select Library (`AppTab.library`) — `BoardScreen.kt:505-510`, `HydraApp.kt:307-309`
+- [ ] Ranking list: heading `leaderboards_ranking` "Ranking"; `players` = entries + me (from viewer standing) + viewer neighbors, distinct by user id, sorted by rank — `BoardScreen.kt:345-353`, `BoardLogic.kt:39-46`
+- [ ] ⚠︎ Visible rows: first N (10 if unranked; 5 if my rank <=3; 3 otherwise) + extra, PLUS always rows within rank +-1 of mine; "Load more" (`leaderboards_load_more`, outline, 40dp) adds 10 (BOARD_STEP) each tap, shown while shown < players — `BoardLogic.kt:18-23,52-59`, `BoardScreen.kt:368-379`
+- [ ] ⚠︎ Rank gap marker (RankGapMarker) between rows when rank jumps by more than 1 — `BoardScreen.kt:357`
+- [ ] Player row: rank pill overlapping top-left (medal gradient for 1-3, `#N`), 32dp avatar, display name (1 line; 2 when large text), YouChip for viewer, 3dp share bar (value/best, clamped 0..1; viewer bar alpha .85 vs .45), value right-aligned (min 56dp; stacked under bar on large text); viewer row highlighted — `BoardScreen.kt:383-467`
+- [ ] Player row tap -> `AppRoute.profile(userId:, displayName:, avatarURL:)`; a11y state = rank text — `BoardScreen.kt:188,412-413`
+- [ ] ⚠︎ Long-press a row (not mine) opens report sheet only if `features.reports && signedIn && me != null` — `BoardScreen.kt:189-190,364`
+- [ ] Metric value text: duration / plural days (streak, `leaderboards_days`) / plural games / plain integer — `BoardUi.kt:84-93`
+- [ ] Board Reload on ranked user: me must come from `repository.viewer()`; without `me` the viewer is not highlighted/timeline absent — `BoardScreen.kt:125-126`
+
+### Board timeline (hero of Board detail)
+- [ ] Horizontal scrolling row: [edge "N people ahead"] -- up to 3 players ahead -- ME -- up to 3 behind -- [edge "N people behind"]; ahead = ranks mine-3..mine (excluding me), behind = mine+1..mine+3 — `BoardLogic.kt:61-86`, `BoardTimeline.kt:104-166`
+- [ ] Edge node counts: aheadCount = firstAhead.rank-1; behindCount = max(total - lastBehind.rank, 0) (total = global total, or entries.size for friends); shown only if >0; label `leaderboards_people_ahead` "people ahead" / `leaderboards_people_behind` "people behind"; up to 3 faces (19dp, alpha .55/.75/.55, overlapped -9dp) or friends icon if none; dashed outline 60dp box — `BoardTimeline.kt:224-262`, `BoardLogic.kt:48,83-84`
+- [ ] Gap chips between nodes: `abs(amount(player)-amount(me))` as metric amount, or `leaderboards_tied` "Tied" when 0; nearest neighbors emphasized (ahead red #FF6B81, behind green #4ADE80, 16% alpha bg vs 8%), shifted +-9dp — `BoardTimeline.kt:75-85,226-246`
+- [ ] Connector lines: quiet solid, dashed toward edges, tinted 50% near ahead/behind — `BoardTimeline.kt:80-85,264-290`
+- [ ] ⚠︎ Initial scroll offset centres ME; side padding >= 24dp; scroll position saved across config change; edge fade 28dp on both sides — `BoardTimeline.kt:104-125`
+- [ ] Node sizes: player 96dp, link 64dp, edge 104dp, avatar area 104dp; widths scale with font scale (14sp/14dp) — `BoardTimeline.kt:62-72,104-110`
+- [ ] Player node: 60dp avatar (viewer: 84dp avatar in 3dp muted ring + glow + "You" chip), name (15sp, 1 line), value, rank text (medal gradient for 1-3); tap -> `AppRoute.profile(...)` (includes me) — `BoardTimeline.kt:170-250`
+
+### Report cheater sheet (Board detail, long-press)
+- [ ] Bottom sheet title `leaderboards_report_title` "Report for cheating"; card with avatar 40dp, name, and `leaderboards_report_context` "%1$s · %2$s · #%3$d · %4$s" (metric, period label, rank, value) — `ReportSheet.kt:69-88`
+- [ ] Message `leaderboards_report_message` "%1$s will be reported for cheating on this ranking (#%2$d, %3$s). A moderator will review it." — `ReportSheet.kt:89-93`
+- [ ] Details field: label `leaderboards_report_details` "Details (optional)", placeholder `leaderboards_report_placeholder` "What looks wrong about this record?", sentence capitalization, 3-6 lines, hard cap 255 chars (`take(255)`), counter "n/255", text saved across rotation — `ReportSheet.kt:46,58,94-125`
+- [ ] Buttons: `leaderboards_report_cancel` "Cancel" (outline) -> dismiss; `leaderboards_report_submit` "Report" (flag icon) -> `report(entry, context(metricId, period, scope, gameId), details)` then closes the sheet immediately — `ReportSheet.kt:126-139`, `BoardScreen.kt:198-210`
+- [ ] ⚠︎ Result snackbar via global snackbar host: Sent `leaderboards_report_sent` "Report sent. Thanks for keeping rankings fair."; RateLimited `leaderboards_report_rate_limited` "You've sent too many reports. Try again later."; Failed `leaderboards_report_failed` "Couldn't send the report." (buffered channel; outcome delivered even if sheet closed) — `ReportSheet.kt:144-161`, `BoardViewModel.kt:71-72,124-128`
+
+### Your stats (`LeaderboardStatsScreen`, `AppRoute.leaderboardStats`)
+- [ ] Top app bar title `leaderboards_stats_title` "Your stats" with back (`leaderboards_back`) — `LeaderboardStats.kt:88`
+- [ ] Loads on init and on retry: viewer, playActivity, friendStreaks in parallel; retry cancels the previous job and resets states (keeps `me`) — `LeaderboardStatsViewModel.kt:34-52`
+- [ ] Streaks card: title `leaderboards_streaks_title` "Streaks among friends"; Loading 3 skeletons (72dp); Failed/Unavailable -> BoardFailure (retry reloads both cards) — `LeaderboardStats.kt:94-103`
+- [ ] ⚠︎ Streaks list excludes me (`user.id != me.id`) — `LeaderboardStats.kt:100`
+- [ ] Streaks empty: `leaderboards_streaks_empty` "No friend is on a streak right now. A day counts after 15 minutes of play." + outline button `leaderboards_find_friends` "Find friends" (full width) -> pop to tabs, select Friends (`AppTab.friends`) — `LeaderboardStats.kt:132-141`
+- [ ] Streak rows 72dp: banner background with horizontal black gradient, avatar 40dp with presence (online/offline, ring #121212), name, `leaderboards_online` "Online"/`leaderboards_offline` "Offline", plural days (`leaderboards_days` "%d day(s)"); tap -> `AppRoute.profile(...)` — `LeaderboardStats.kt:159-190`
+- [ ] ⚠︎ Paging: 5 shown (STREAKS_PAGE), "Show more" (`leaderboards_show_more`, outline, full width) adds 5; count saved across rotation — `LeaderboardStats.kt:67,143-155`
+- [ ] Activity card: Loading 180dp skeleton; failure -> BoardFailure; header `leaderboards_activity_title` "Activity" + "Current N day(s)" (`leaderboards_activity_current`, plural `leaderboards_days_word`) + "Best N days" (`leaderboards_activity_best`) — `LeaderboardStats.kt:104-111,193-199,239-246`
+- [ ] ⚠︎ Heatmap: columns = floor((width - 30dp label - 6dp)/(12+6dp)) clamped 1..53; weeks end at the current UTC week (Monday start), cells 12dp gap 6dp; future days not drawn; everything uses UTC "today" — `LeaderboardStats.kt:200-231,68,74-76`
+- [ ] Heat levels by seconds: 0 -> level0, <1h -> 1, <3h -> 2, else 3 (colors 0x0FFFFFFF, 0x4722C7EE, 0x9E6A8CFF, 0xFFC98DFF) — `LeaderboardStats.kt:77,357-362`
+- [ ] Month labels at the first column of each month, dropping labels closer than 3 columns to the next; day labels only for Mon, Wed, Fri (index 0,2,4) — `LeaderboardStats.kt:248-296`
+- [ ] Tap a cell selects that day (1dp muted border); default selected = today — `LeaderboardStats.kt:202,224-225`
+- [ ] Legend: total text (`leaderboards_activity_total` "%1$s in %2$s": minutes under 1h else whole hours, plus plural days played in the visible range) or `leaderboards_activity_empty` "No activity in this period"; "Less" `leaderboards_activity_less` + 4 swatches + "More" `leaderboards_activity_more` — `LeaderboardStats.kt:298-325`
+- [ ] Selected-day readout: date label "Today" `leaderboards_activity_today` / "Yesterday" `leaderboards_activity_yesterday` / `EEE, d MMM`; played text "Didn't play" `leaderboards_activity_no_play` or minutes (min 1)/hours/h+min; plus games list joined ", "; parts joined " · " — `LeaderboardStats.kt:327-354`
+
+### Possible gaps (no iOS equivalent planned)
+none found
+
+---
+
+## notifications (`feature/notifications`)
+
+No analytics events fired in this module. Page size `NOTIFICATION_PAGE_SIZE = 20` (`Repositories.kt:536`).
+
+### Notifications screen (`NotificationsScreen`, `AppRoute.notifications`)
+- [ ] Top app bar title `notifications_title` "Notifications" + back (a11y `notifications_back` "Back") — `NotificationsScreen.kt:117-129`
+- [ ] ⚠︎ "Mark all as read" action (check-circle, a11y `notifications_mark_all_read`) visible only if any loaded item is unread OR `unreadCount > 0` — `NotificationsScreen.kt:131-141`
+- [ ] "More options" (`notifications_more`) menu visible only when list non-empty; single item `notifications_clear_all` "Clear all" (trash icon, error colour) -> confirm dialog — `NotificationsScreen.kt:142-165`
+- [ ] Clear confirmation dialog: title `notifications_clear_title` "Clear all notifications?" / text `notifications_clear_text` "Every notification will be removed. This can't be undone." / confirm `notifications_clear_all` "Clear all" (error colour) / dismiss `notifications_cancel` "Cancel"; dialog state survives rotation — `NotificationsScreen.kt:87,244-263`
+- [ ] Tab row: `notifications_tab_all` "All" | `notifications_tab_unread` "Unread" with count badge when unreadCount > 0; selecting calls setUnreadOnly — `NotificationsScreen.kt:168-175`
+- [ ] ⚠︎ setUnreadOnly: no-op if unchanged; otherwise clears list, nextSkip=0, reloads (spinner) — `NotificationsViewModel.kt:88-92`
+- [ ] Loading (list empty + loading): centred spinner — `NotificationsScreen.kt:178-180`
+- [ ] Failed (list empty + failed): info icon, `notifications_error_title` "Couldn't load notifications" / `notifications_error_message` "Check your connection and try again." / outline button `notifications_retry` "Retry" (sync icon) -> reload — `NotificationsScreen.kt:181-194`
+- [ ] Empty: bell icon, `notifications_empty_title` "You're all caught up" + message `notifications_empty_message` "Friend requests, badges, review replies and likes show up here." (All tab) or `notifications_empty_unread` "No notifications match this filter." (Unread tab) — `NotificationsScreen.kt:195-199`
+- [ ] Pull to refresh on the list; ignored if already refreshing or loading; refreshing flag clears when the reload job completes — `NotificationsScreen.kt:200-203`, `NotificationsViewModel.kt:116-121`
+- [ ] ⚠︎ Reload keeps existing list on failure: if page fails and list non-empty -> keep list, snackbar `notifications_refresh_failed` "Couldn't refresh notifications" (event RefreshFailed); if list empty -> failed state — `NotificationsViewModel.kt:94-113`
+- [ ] After each successful reload/refreshTop: `notificationsRepository.refreshCount()` (updates unread badge); reload also calls `friendsRepository.refreshRequests()` — `NotificationsViewModel.kt:97,112,128,143`
+- [ ] ⚠︎ Live updates: on `notificationsRepository.changes` (push/websocket) -> `refreshTop`: if loaded <= 20 items do a full reload; else fetch page 0, prepend only new ids, update existing items in place, keep nextSkip + fresh.size, and ignore if unreadOnly changed meanwhile — `NotificationsViewModel.kt:85,123-145`
+- [ ] Infinite paging: footer shown while `nextSkip != null`; spinner footer triggers `loadMore()` (LaunchedEffect keyed on list size); skip guard: no-op if loading, list empty or nextSkip null; results appended with distinct-by-id — `NotificationsScreen.kt:215-237`, `NotificationsViewModel.kt:147-167`
+- [ ] Load-more failure: footer replaced by text `notifications_load_more_failed` "Couldn't load more notifications" + text button `notifications_retry` "Retry" -> loadMore — `NotificationsScreen.kt:217-229`
+- [ ] Row layout: 40dp picture, text (max 3 lines; read: normal weight + body colour, unread: semi-bold + muted colour), relative time (`formatRelativeTime`, shown only if createdAt > 0), trailing dismiss X (a11y `notifications_dismiss` "Dismiss") — `NotificationsScreen.kt:268-328`
+- [ ] Unread row: SurfaceLow background + 3dp brand-teal left edge bar; read row plain background — `NotificationsScreen.kt:281-282,331`
+- [ ] Picture: friend-request kinds -> user avatar; else `pictureUrl` image (8dp radius) if present; else tile with per-kind icon (UserPlus, Trophy, ThumbsUp, Message, Heart, Hydra logo (cloud gift), AlertTriangle (RA sync failed/credentials invalid), CheckCircle (RA restored), Bell (other)) — `NotificationsScreen.kt:333-371`
+- [ ] Row tap: `open(notification)` (mark read) then navigate to target; navigation fails silently (returns false) when no target data — `NotificationsScreen.kt:102-114`, `NotificationTargets.kt:32-67`
+- [ ] ⚠︎ Optimistic mark read: item flips to read immediately; on repo failure it reverts (and skip is restored); on success in Unread tab the item is removed, total-1, and if the list becomes empty while nextSkip != null -> reload; in Unread tab nextSkip shifts -1 immediately (rolled back +1 on failure only if still unreadOnly) — `NotificationsViewModel.kt:169-195`
+- [ ] Tapping an already-read notification does not call markRead — `NotificationsViewModel.kt:170`
+- [ ] ⚠︎ Mark all read: optimistic (all items read); on success in Unread tab removes the previously unread items and sets nextSkip=null; snackbar `notifications_all_read` "All notifications marked as read"; on failure revert only those ids and snackbar `notifications_action_failed` "Couldn't do that. Try again." — `NotificationsViewModel.kt:197-211`
+- [ ] ⚠︎ Delete (X): optimistic remove, total-1, nextSkip-1 (>=0); no confirmation; on failure re-insert at the original index (if not already present), total+1, nextSkip+1, snackbar `notifications_action_failed`; repo call passes `wasUnread` so the unread count adjusts — `NotificationsViewModel.kt:213-239`
+- [ ] ⚠︎ Clear all: cancels in-flight page job, optimistic empty list, nextSkip=null; success -> snackbar `notifications_cleared` "Notifications cleared"; failure -> reload + snackbar `notifications_action_failed` — `NotificationsViewModel.kt:241-252`
+- [ ] Snackbars shown through the global snackbar host (`LocalSnackbarHostState`) — `NotificationsScreen.kt:85-99`
+
+### Friend-request notifications (inline actions)
+- [ ] Status by `requestStatus`: answeredRequests[id] (true -> Accepted, false -> Refused) takes precedence; else sender id in pending received requests -> Pending (Accept/Refuse buttons); else sender in friends -> Accepted; else Answered — `NotificationsViewModel.kt:40-48`
+- [ ] Pending: buttons `notifications_accept` "Accept" (filled, 34dp) and `notifications_refuse` "Refuse" (outline, 34dp) — `NotificationsScreen.kt:300-312`
+- [ ] Status labels: `notifications_request_accepted` "Friend request accepted", `notifications_request_refused` "Friend request refused", `notifications_request_answered` "Friend request already answered" — `NotificationsScreen.kt:313-315`
+- [ ] ⚠︎ answerRequest: ignored if id already in answeredRequests; optimistic status; success -> `open(notification)` (marks read) + snackbar `notifications_request_accepted`/`notifications_request_refused` (same copy as status labels); failure -> removes optimistic status, snackbar `notifications_action_failed` — `NotificationsViewModel.kt:254-268`
+- [ ] Pending/friend sets combine live from `friendsRepository.requests` (direction Received) and `friends`; unread count from `notificationsRepository.unreadCount` — `NotificationsViewModel.kt:62-73`
+
+### Notification text and navigation targets (`NotificationTargets.kt`)
+- [ ] FriendRequestReceived `notifications_friend_request_received` "%1$s sent you a friend request" -> `AppRoute.profile(userId:...)` (sender) — `NotificationTargets.kt:10,48`
+- [ ] FriendRequestAccepted `notifications_friend_request_accepted` "%1$s accepted your friend request" -> `AppRoute.profile` (user) — `NotificationTargets.kt:11,49`
+- [ ] BadgeReceived `notifications_badge_received` "You earned a new badge: %1$s" -> my profile (`AppRoute.profile(userId: "self")`; Android passes `ProfileRepository.SELF`) — `NotificationTargets.kt:12,53`, `HydraApp.kt:178`
+- [ ] ReviewUpvoted plural `notifications_review_upvoted` ("Your review of %2$s got an upvote" / "...got %1$d upvotes") -> `AppRoute.reviewThread(gameId:, reviewId:)` — `NotificationTargets.kt:13,50`
+- [ ] ReviewReplied `notifications_review_replied` "%1$s replied to your review of %2$s" -> `AppRoute.reviewThread` — `NotificationTargets.kt:14,51`
+- [ ] ReplyUpvoted plural `notifications_reply_upvoted` ("Your reply on %2$s got an upvote" / "...got %1$d upvotes") -> `AppRoute.reviewThread` — `NotificationTargets.kt:15,52`
+- [ ] SouvenirLiked plural `notifications_souvenir_liked` ("Someone liked your souvenir of %2$s" / "%1$d people liked your souvenir of %2$s"; name = achievementName ?: gameTitle) -> `AppRoute.profile(userId: owner, souvenirId: souvenir)`; if owner or souvenir missing -> my profile — `NotificationTargets.kt:16-21,54-58`, `HydraApp.kt:179`
+- [ ] ScreenshotLiked plural `notifications_screenshot_liked` ("Someone liked your screenshot" / "%1$d people liked your screenshot") -> `AppRoute.screenshot(ownerId:, screenshotId:, browse: [])`; no target -> nothing happens — `NotificationTargets.kt:22,60`
+- [ ] ScreenshotCommented `notifications_screenshot_commented` "%1$s commented on your screenshot" -> `AppRoute.screenshot` (empty browse list) — `NotificationTargets.kt:23,61`
+- [ ] ScreenshotCommentUpvoted plural `notifications_screenshot_comment_upvoted` ("Your comment got an upvote" / "...%1$d upvotes") -> `AppRoute.screenshot` — `NotificationTargets.kt:24,62`
+- [ ] CloudGiftReceived plural `notifications_cloud_gift` ("%1$s gifted you %2$d month of Hydra Cloud" / "...months...") -> `AppRoute.cloudGift(giftId:)`; no giftId -> nothing — `NotificationTargets.kt:25,63`
+- [ ] RetroAchievementsSyncFailed `notifications_ra_sync_failed` "Couldn't sync RetroAchievements for %1$s" -> `AppRoute.game(gameId:)`; no gameId -> nothing — `NotificationTargets.kt:26,59`
+- [ ] RetroAchievementsCredentialsInvalid `notifications_ra_credentials_invalid` "Your RetroAchievements login stopped working. Reconnect it on desktop." (no target; still marks read) — `NotificationTargets.kt:27`
+- [ ] RetroAchievementsCredentialsRestored `notifications_ra_credentials_restored` "Your RetroAchievements connection works again" (no target) — `NotificationTargets.kt:28`
+- [ ] Other `notifications_other` "You have a new notification" (no target) — `NotificationTargets.kt:29`
+- [ ] ⚠︎ `openNotificationTarget` returns Boolean (handled or not) used by push-tap handling: if a push tap isn't handled it falls back to `AppRoute.notifications` — `NotificationTargets.kt:32-67`, `PushEffects.kt:60`
+
+### Possible gaps (no iOS equivalent planned)
+- Push notification tap routing (`PushNavigationEffect` opens target via `openNotificationTarget`, falls back to the notifications list) — `PushEffects.kt:60`. ios/AGENTS.md only says "Push goes through APNs directly"; no route/tap-handling spec; verify iOS wires push taps to the same targets.
+- Unread bell badge count in top bars of Rankings/Board (`notificationsBadge`) is an app-level value, not in this module — `LeaderboardsScreen.kt:100`, `HydraApp.kt:258,279,312`; verify AppModel supplies it.
+- `AppRoute.leaderboard` has `coverURL` but `title`/`coverURL` blank-to-nil normalisation (`coverUrl?.ifBlank { null }`) is only in Android's nav helper — `LeaderboardsNavigation.kt:41`; iOS callers must replicate.
+- Android-only: dynamic font-scale layouts (`isLargeText` > 1.3 stacking, pill overflow compensation) — `BoardUi.kt:125`, `BoardScreen.kt:391-392`; iOS would need Dynamic Type equivalents, none specified in AGENTS.md.
+- Android-only: blur backdrop gated to API >= 31 (`Build.VERSION_CODES.S`), no blur below — `BoardScreen.kt:278`; irrelevant on iOS 26 (always available).
+- Shared-element search header transition (`sharedSearchHeader`) on the Rankings tab — `BoardUi.kt:164`; no iOS equivalent specified (zoom transition optional).
+## screenshots (`feature/screenshots`)
+
+Files: `GameScreenshotsScreen.kt`, `GameScreenshotsViewModel.kt`, `ScreenshotScreen.kt`, `ScreenshotViewModel.kt`, `ScreenshotSheets.kt`, `ScreenshotExport.kt`, `navigation/ScreenshotsNavigation.kt`. No analytics events, no haptics in this module.
+
+### Routes and navigation
+- [ ] `AppRoute.gameScreenshots(gameId:title:mine:)` = `GameScreenshotsRoute`; `AppRoute.screenshot(ownerId:screenshotId:browse:)` = `ScreenshotRoute` — `ScreenshotsNavigation.kt:22-26`
+- [ ] ⚠︎ `browse` is a list of `"ownerId/screenshotId"` keys, trimmed to a window of ±50 around the opened item; if the opened item is not in the list, browse becomes empty (no prev/next) — `ScreenshotsNavigation.kt:28-42`
+- [ ] ⚠︎ Prev/next REPLACES the current screenshot entry (pop current inclusive, push new) so Back always returns to the list, not the previous screenshot — `ScreenshotsNavigation.kt:31-34`, `HydraApp.kt:370`
+- [ ] ⚠︎ Browse step transition: horizontal slide 400 ms, cubic-bezier(0.2,0,0,1), direction from index change (next slides in from the right, prev from the left); non-browse pushes use the normal transition — `ScreenshotsNavigation.kt:44-55,74-80`
+- [ ] Screenshot detail: owner row tap opens `AppRoute.profile(userId:...)` (owner UserSummary), commenter avatar/name opens `AppRoute.profile` of comment author — `ScreenshotScreen.kt:516,392,682`
+- [ ] Screenshot detail: game row tap opens `AppRoute.game(gameId:)` (plain push `navigateToGame`, not back-to-game) only when `game.gameId != null`; otherwise row is not clickable — `ScreenshotScreen.kt:524-528`, `HydraApp.kt:368`
+- [ ] Game screenshots list: card tap opens `AppRoute.screenshot(...)` with the browse list = currently shown items in display order (after spoiler filter / day grouping) — `GameScreenshotsScreen.kt:229-237`
+
+### Game screenshots list (`GameScreenshotsRoute`)
+- [ ] Top bar title "Screenshots" (`screenshots_title`), subtitle = game title from route, back arrow (a11y "Back" `screenshots_back`) — `GameScreenshotsScreen.kt:133-147`
+- [ ] Two tabs: "My Screenshots" (`screenshots_tab_mine`), "Community Screenshots" (`screenshots_tab_community`); default tab Community unless route `mine=true` — `GameScreenshotsScreen.kt:148-155`, `GameScreenshotsViewModel.kt:58-63`
+- [ ] ⚠︎ Initial load only for the starting tab; the other tab loads lazily on first select if `!loaded && !loading` — `GameScreenshotsViewModel.kt:92-106`
+- [ ] Pull to refresh on active tab; ignored if already refreshing or feed loading; keeps current items visible while reloading — `GameScreenshotsViewModel.kt:132-139`, `GameScreenshotsScreen.kt:156-160`
+- [ ] Infinite scroll: load more when last visible index >= totalItems - 3, not while hidden/loading/failed, only if `nextCursor != null` — `GameScreenshotsScreen.kt:121-130`, `GameScreenshotsViewModel.kt:116-122`
+- [ ] Community toolbar (hidden when community is hidden): chips "Recent" (clock/history icon) and "Top" (filled star) (`screenshots_sort_recent/top`), plus "Hide spoilers" checkbox (`screenshots_hide_spoilers`) — `GameScreenshotsScreen.kt:167-202`
+- [ ] ⚠︎ Changing sort refetches from the start (reset); selecting the already-selected sort is a no-op — `GameScreenshotsViewModel.kt:108-112`
+- [ ] ⚠︎ "Hide spoilers" defaults ON, applies only to Community tab, filters client-side (`isSpoiler`); Mine tab always shows spoilers — `GameScreenshotsViewModel.kt:43`, `GameScreenshotsScreen.kt:116-120`
+- [ ] All loaded items are spoilers + filter on: footer text "Every screenshot loaded so far is marked as a spoiler" (`screenshots_all_spoilers`) — `GameScreenshotsScreen.kt:283-287`
+- [ ] ⚠︎ Community hidden state when user pref `hideCommunityScreenshots` is on and not overridden: empty state (eye-off) "Community screenshots are hidden" / "You have disabled community screenshots in settings." (`screenshots_community_hidden[_message]`) with outline button "Proceed anyway" (`screenshots_community_show_anyway`); override is per-screen-instance (saveable), no toolbar, no paging while hidden — `GameScreenshotsScreen.kt:112-114,211-226`
+- [ ] Mine tab signed out: sign-in prompt (image icon) "Sign in to see your screenshots" / "Screenshots you publish from Hydra on your PC show up here." (`screenshots_mine_sign_in[_message]`) — `GameScreenshotsScreen.kt:203-210`
+- [ ] ⚠︎ Mine tab groups by capture day (sorted by `capturedAt` desc, device time zone) with headings "Today" / "Yesterday" (`screenshots_day_today/yesterday`) else full weekday+month+day (adds year when not current year), first letter capitalised; Community is a flat list — `GameScreenshotsScreen.kt:228-233,297-323`
+- [ ] Card: `ScreenshotCard` with comment count shown only if `features.comments`; author shown only on Community tab; like button — `GameScreenshotsScreen.kt:235-241`
+- [ ] Like from list: signed out -> sign-in snackbar "Sign in to like screenshots" (`screenshots_sign_in_to_like`); signed in -> optimistic toggle — `GameScreenshotsScreen.kt:240`
+- [ ] ⚠︎ Like rules: ignored when screenshot not approved (`isApproved`) or a like for that id is already in flight; likes floor at 0; on success server `likedByMe`/`likes` win (keep local likes when server omits); on failure roll back to pre-tap values and snackbar "Could not update your like" (`screenshots_like_failed`) — `GameScreenshotsViewModel.kt:141-156`, `GameScreenshotsScreen.kt:86-88`
+- [ ] Every like/edit is published to the shared repository (`repository.publish`) and incoming `repository.changes` are applied to both feeds (so edits/deletes/likes made on detail reflect in the list) — `GameScreenshotsViewModel.kt:94-96,182-192`
+- [ ] Footer states per feed: loading spinner (24 dp); failed -> empty state (wifi-off) "Could not load screenshots" / "Check your connection and try again." + "Try again" (`screenshots_list_failed`, `screenshots_load_failed_message`, `screenshots_retry`); loaded+empty -> (image) Mine: "No screenshots for this game yet" / "Take screenshots while playing in Hydra on your PC and publish them to see them here."; Community: "No community screenshots yet" / "No one has shared screenshots of this game yet." — `GameScreenshotsScreen.kt:257-290`
+- [ ] ⚠︎ Retry: reset only if never successfully loaded, otherwise just fetch next page and keep items shown — `GameScreenshotsViewModel.kt:124-130`
+- [ ] ⚠︎ Failed page does not clear existing items (`loaded` stays true unless it was a reset); duplicates across pages are removed by id — `GameScreenshotsViewModel.kt:202-214`
+- [ ] ⚠︎ Reset load cancels the in-flight job of that tab; each tab has its own job/cursor — `GameScreenshotsViewModel.kt:162-180`
+- [ ] Mine tab "Delete all published screenshots" danger button (trash icon, full width) shown only if `features.enabled && loaded && non-empty && !loading`; disabled while a delete runs (`deletingMine`) — `GameScreenshotsScreen.kt:244-256`
+- [ ] Delete-all confirm dialog: title "Delete published screenshots?", text "Your published screenshots of this game, with their likes and comments, will be deleted. This can't be undone.", confirm "Delete" (red), cancel "Cancel" (`screenshots_delete_all_title/text/confirm`, `screenshots_cancel`) — `GameScreenshotsScreen.kt:99-111`
+- [ ] ⚠︎ Delete-all result snackbars: Deleted -> plural "Deleted %d screenshot(s)" (`screenshots_deleted_count`) and Mine feed reloads from scratch; RateLimited -> "You've deleted screenshots too often, so nothing was deleted. Try again in a few minutes."; Failed -> "Your published screenshots weren't removed, so nothing was deleted. Try again." — `GameScreenshotsViewModel.kt:74-83`, `GameScreenshotsScreen.kt:89-98`
+- [ ] Screen shows feature flag gate: `features.enabled` (server feature) hides delete-all; `features.comments` gates comment UI everywhere — `GameScreenshotsScreen.kt:244`, `ScreenshotViewModel.kt:129`
+
+### Screenshot detail (`ScreenshotRoute`)
+- [ ] Top bar: back arrow ("Back"); title = game title of the screenshot once loaded, empty while Loading, else "Screenshots" — `ScreenshotScreen.kt:167-183`
+- [ ] ⚠︎ Opens instantly from the repository cache if present (state Ready), then refreshes quietly in the background; a quiet refresh that errors keeps the cached content; a quiet result is dropped if state changed meanwhile (but still publishes current) — `ScreenshotViewModel.kt:117-182`
+- [ ] Loading: skeleton (16:9 media block + 4 text/pill blocks) still showing prev/next buttons and swipe — `ScreenshotScreen.kt:426-443`
+- [ ] Unavailable (not found): lock icon "This screenshot is no longer available" / "It may have been deleted, or its owner made it private." — `ScreenshotScreen.kt:194-198`
+- [ ] Withheld (`ContentWithheldException`, sensitive): eye-off "This screenshot isn't available on mobile" / "It's marked as sensitive. You can see it in Hydra on your PC." — `ScreenshotScreen.kt:199-203`, `ScreenshotViewModel.kt:163`
+- [ ] Error: wifi-off "Could not load the screenshot" / "Check your connection and try again." + outline "Try again" (sync icon) reloads with Loading state — `ScreenshotScreen.kt:204-217`
+- [ ] Media: large screenshot image; tap opens fullscreen zoom viewer (close label "Close") only if `imageUrl != null`; a11y description = description — `ScreenshotScreen.kt:365-374,415-423`
+- [ ] ⚠︎ Spoiler screenshots are covered until tapped (`rememberScreenshotReveal`, per-open state) — `ScreenshotScreen.kt:356`, `ScreenshotUi.kt:53`
+- [ ] Prev/next: scrim circle chevron buttons (36 dp, a11y "Previous"/"Next") overlaid left/right of media, shown only when a neighbor exists in `browse`; both open the neighbor via replace — `ScreenshotScreen.kt:190-191,446-494`
+- [ ] ⚠︎ Horizontal swipe on media: accumulated drag > 64 dp right = previous, < -64 dp left = next (evaluated on drag end) — `ScreenshotScreen.kt:453-468`
+- [ ] Details block: description (semibold, if any); owner-only warning "Only you can see this description" (`screenshots_description_hidden`) when `descriptionHiddenFromOthers` — `ScreenshotScreen.kt:508-513`
+- [ ] Owner avatar (20 dp) + display name, "·", game icon (18 dp) + game title (ellipsis, 1 line) — `ScreenshotScreen.kt:514-541`
+- [ ] "Taken on %s" with medium date + short time (`screenshots_taken_on`); owner also sees a visibility tag: Everyone (globe) / Friends only (friends icon) / Only me (lock) — `ScreenshotScreen.kt:542-549,562-579`
+- [ ] Like pill: heart / filled heart + count, selected styling when liked, disabled if screenshot not approved — `ScreenshotScreen.kt:550-558`
+- [ ] Like: signed out -> snackbar "Sign in to like screenshots"; else optimistic toggle with same rules as list (single in-flight flag, floor 0, rollback + "Could not update your like") — `ScreenshotScreen.kt:380`, `ScreenshotViewModel.kt:184-200`
+- [ ] Overflow menu (more-vertical, a11y "More options") hidden if it would be empty; items: Share (share icon) and "Save to device" (only when `canSaveToGallery`, API 29+) if `imageUrl != null && (owner || approved)`; owner: "Screenshot settings" + red "Delete screenshot"; non-owner: "Report screenshot" only when signed in and approved — `ScreenshotScreen.kt:285-332`
+- [ ] ⚠︎ Export guard: one export at a time (`exporting`); download via HTTP with 15 s connect / 30 s read timeouts, 2xx only, aborts above 32 MiB; sniffs PNG/WEBP/else JPEG for extension/mime — `ScreenshotScreen.kt:141-164`, `ScreenshotExport.kt:22-53`
+- [ ] Share: downloads image then opens system share sheet titled "Share" (`screenshots_share`), file named `screenshot-<id>.<ext>`, shared-cache files older than 24 h are purged on each share — `ScreenshotExport.kt:55-71`
+- [ ] Save to device: writes `hydra-<id>.<ext>` into Pictures/Hydra (pending flag, deleted on failure); success snackbar "Saved to Pictures/Hydra" (`screenshots_saved_to_device`); any failure snackbar "Couldn't get the image. Try again." (`screenshots_export_failed`) — `ScreenshotExport.kt:73-92`, `ScreenshotScreen.kt:147-163`
+- [ ] Delete flow: confirm "Delete screenshot?" / "This screenshot, its likes and its comments will be removed. This can't be undone." / confirm "Delete screenshot" (red) / Cancel; success -> pop back AND snackbar "Screenshot deleted" shown on the app-level scope (survives the pop); failure -> "Could not delete the screenshot" — `ScreenshotScreen.kt:128-130,245-254`, `ScreenshotViewModel.kt:228-232`
+- [ ] Snackbars for events: "Screenshot reported", "You already reported this", "You have sent too many reports. Please try again later.", "Could not send the report"; "Changes saved", "This title isn't allowed", "Only you can see this description" (after save when description got hidden), "Another change is still being checked, try again in a moment", "Could not save your changes" — `ScreenshotScreen.kt:913-937`
+- [ ] ⚠︎ Save-result precedence: titleHidden ("This title isn't allowed") > descriptionHidden > "Changes saved"; on success the saved screenshot replaces local state but keeps local `likedByMe` and `owner` — `ScreenshotViewModel.kt:208-226`
+
+### Screenshot settings sheet (owner)
+- [ ] Bottom sheet "Screenshot settings"; fields prefilled from the screenshot, saveable across rotation — `ScreenshotSheets.kt:53-81`
+- [ ] "Game title" field only for custom games (`game.isCustom`), placeholder "Custom Game", single line, newlines -> space, max 100 chars, counter "n/100" — `ScreenshotSheets.kt:82-98`
+- [ ] "Description" field, placeholder "Add description", single line, newlines -> space, max 200, counter "n/200" — `ScreenshotSheets.kt:99-113`
+- [ ] "Visibility" radio rows: Everyone / Friends only / Only me (default Everyone when null) — `ScreenshotSheets.kt:114-123`
+- [ ] "Mark as spoiler" switch with hint "Blurred until someone taps it" — `ScreenshotSheets.kt:124-129`
+- [ ] "Allow comments" switch only when `features.comments` — `ScreenshotSheets.kt:130-137`
+- [ ] ⚠︎ Save sends a diff: each field is non-nil only if changed (description trimmed, title trimmed and only for custom games, comments only when feature on); Save button disabled when nothing changed; Cancel dismisses — `ScreenshotSheets.kt:64-71,138-151`
+
+### Report sheet (screenshot and comment)
+- [ ] Sheet title "Report screenshot" / "Report comment"; subtitle "Why are you reporting this screenshot?" / "Why are you reporting this comment?" — `ScreenshotSheets.kt:179-187`
+- [ ] Radio reasons: Hate speech, Not a game screenshot, Personal information, Sexual content, Spam, Violence, Other; the comment report omits "Not a game screenshot"; first reason preselected — `ScreenshotSheets.kt:163-168,282-290`
+- [ ] Optional multiline "Details (optional)" field (3-6 lines), max 255, counter "n/255"; "Report" button (flag icon) submits reason+description and closes — `ScreenshotSheets.kt:193-210`
+- [ ] Comment report success snackbar "Comment reported"; other outcomes reuse screenshot report messages — `ScreenshotViewModel.kt:360-365`
+
+### Comments (only when `features.comments`)
+- [ ] Header: divider, message icon, "Comments" or plural "%d comment(s)" when total > 0; "Recent"/"Top" sort chips only when total > 1 — `ScreenshotScreen.kt:612-634`
+- [ ] ⚠︎ Changing sort refetches from page 1 (cleared list); same sort is a no-op — `ScreenshotViewModel.kt:234-238,248-251`
+- [ ] Comments reload on screenshot load / when feature flag flips on; flag flip off cancels the load — `ScreenshotViewModel.kt:141-150,178-180`
+- [ ] Footer: loading spinner; failed -> "Could not load comments" + "Try again"; loaded+empty -> "No comments yet"; `nextCursor != null` -> outline "Load more comments" button (manual, not auto) — `ScreenshotScreen.kt:636-654`
+- [ ] ⚠︎ Pages append deduped by id; `total` taken from each page — `ScreenshotViewModel.kt:260-271`
+- [ ] Comment row: author banner background (scrim) behind avatar/name header; author name + "Author" badge when commenter is the screenshot owner; relative time, or "%s · edited" when `editedAt != null`; HTML body rendered; vote pills — `ScreenshotScreen.kt:657-746`
+- [ ] Hidden comment (own, moderated) shows warning "Only you can see this comment" — `ScreenshotScreen.kt:714-721`
+- [ ] Vote pills: thumbs-up / thumbs-down with counts, filled when mine; signed out -> snackbar "Sign in to vote on comments"; optimistic toggle, one in-flight vote per comment id, on success server tally replaces, on failure rollback + "Could not register your vote" — `ScreenshotScreen.kt:393`, `ScreenshotViewModel.kt:344-358`
+- [ ] Comment menu (more-vertical, "Comment options", 40 dp): Edit (own), Report (signed in and not own), red Delete (`canDelete`); no menu if none apply — `ScreenshotScreen.kt:749-791`
+- [ ] Delete comment confirm: "Delete comment?" / "This comment will be removed for everyone." / "Delete comment" (red) / Cancel; success removes from list, decrements totals (not for hidden comments), clears draft if it was being edited, snackbar "Comment deleted"; failure "Could not delete the comment" — `ScreenshotScreen.kt:271-280`, `ScreenshotViewModel.kt:331-342`
+- [ ] Comment bar (bottom, above IME): signed out -> "Sign in to join the conversation." + "Sign in" button (account sign-in action) — `ScreenshotScreen.kt:822-830`
+- [ ] ⚠︎ Comment bar notices, in priority: not approved "Comments are unavailable right now."; `!commentsEnabled` "Comments are turned off for this screenshot."; `!canComment` "The owner has limited who can comment on this screenshot." (replaces input) — `ScreenshotScreen.kt:814-836`
+- [ ] Input: placeholder "Write a comment", sentence caps, up to 5 lines, hard cap 500 chars (input truncated), counter "n/500" once non-empty, disabled while submitting; send button (a11y "Comment" or "Save comment" when editing) enabled only if non-blank, trimmed length <= 500, not submitting — `ScreenshotScreen.kt:850-892`, `ScreenshotViewModel.kt:59-65,99,276`
+- [ ] Edit mode: banner "Editing your comment" + "Cancel"; draft prefilled from comment HTML converted to plain text (`<br>`/`</p><p>` -> newline, tags stripped, entities decoded); cancel clears draft — `ScreenshotScreen.kt:838-849`, `ScreenshotViewModel.kt:278-281,388-400`
+- [ ] ⚠︎ Submit encodes text as one `<p>` per line with `& < >` escaped — `ScreenshotViewModel.kt:383-386`
+- [ ] ⚠︎ Post success: new comment inserted at TOP, draft cleared; totals and screenshot comment count +1 unless the new comment is hidden; edit success: comment replaced, totals shift by (hidden change); snackbar: hidden -> "Only you can see this comment", edit -> "Comment updated", new -> "Comment posted" — `ScreenshotViewModel.kt:296-318`
+- [ ] Post failures keep draft and re-enable input: RateLimited "You're commenting too fast. Please wait a moment.", NotAllowed "You can't comment on this screenshot", Failed "Could not post the comment" — `ScreenshotViewModel.kt:319-329`
+
+### Possible gaps (no iOS equivalent planned)
+- Android saves to `Pictures/Hydra` via MediaStore (API 29+ gate `canSaveToGallery`) and shares via FileProvider chooser; iOS needs `PHPhotoLibrary` add-only permission + `ShareLink`/share sheet and copy "Saved to Pictures/Hydra" must change (not covered in AGENTS.md or AppRoute) — `ScreenshotExport.kt:18,55-92`
+- "Replace" navigation for prev/next (`popUpTo<ScreenshotRoute> inclusive`) has no AppRoute case; it is stack behaviour (replace last element of the path) that `AppRoute.screenshot` alone cannot express — `ScreenshotsNavigation.kt:31-34`
+- Spoiler/mature cover and reveal live in core/ui (`rememberScreenshotReveal`, fullscreen `FullscreenImageViewer`), cross-check the core/ui section — `ScreenshotScreen.kt:356,415`
+
+## recompilations (`feature/recompilations`)
+
+Files: `RecompilationScreen.kt`, `RecompilationViewModel.kt`, `MarkdownImages.kt`, `navigation/RecompilationNavigation.kt`. No analytics, no haptics. Tested level label and medal come from core/ui (`RecompilationUi.kt:61`).
+
+### Navigation
+- [ ] `AppRoute.recompilation(objectId:slug:)` = `RecompilationRoute` — `RecompilationNavigation.kt:11-14`
+- [ ] Reviews card opens `AppRoute.reviews(gameId: "<CLASSICS_SHOP>:<objectId>", recompilationSlug: slug, recompilationName: name)` — `RecompilationScreen.kt:176`, `GameNavigation.kt:65-66`
+- [ ] About "Game" row opens `AppRoute.game(gameId: "launchbox:<objectId>")` using back-to-game navigation (pops to an existing Game entry if present) — `RecompilationScreen.kt:583-585,685`, `HydraApp.kt:292`
+- [ ] GitHub buttons open the repository URL externally (system URL handler) — `RecompilationScreen.kt:422-428,595-598`
+
+### Recompilation screen
+- [ ] Single LazyColumn: hero first, then state-dependent content (no top bar; hero has a back arrow, a11y "Back") — `RecompilationScreen.kt:132-137,243-251`
+- [ ] Hero: blurred hero banner at 0.7 alpha with vertical scrim, 72 dp rounded icon, project name, "by %s" (`recomp_by`), PC note "A PC version of this game. Install and play it from Hydra on your PC." (`recomp_pc_note`) — shown once details are loaded — `RecompilationScreen.kt:235-296`
+- [ ] ⚠︎ Playtime line in hero only if the classics library entry exists (`libraryGames.includes("<classics>:<objectId>")`): playtime <= 0 -> "You haven't played %s yet" (game title); else "Played for %s" (formatted playtime); clock icon — `RecompilationScreen.kt:271-283`, `RecompilationViewModel.kt:64-66`
+- [ ] Loading details: three 120 dp skeleton cards — `RecompilationScreen.kt:154-158`
+- [ ] NotFound: monitor icon "Project not found" / "This PC version isn't available right now." (no retry) — `RecompilationScreen.kt:139-145`
+- [ ] Failed: "Couldn't load this project" / "Check your connection and try again." + "Try again" (reloads all three requests) — `RecompilationScreen.kt:146-153`
+- [ ] ⚠︎ Load fires three parallel requests (details, README in device locale language tag, releases); each updates independently; README and notes markdown are parsed off-main — `RecompilationViewModel.kt:79-96,116-118`
+- [ ] ⚠︎ Error mapping per request: `NotFoundException` -> NotFound, any other -> Failed; cancellation propagates — `RecompilationViewModel.kt:120-128`
+- [ ] Tabs: "Overview" and "Releases" (count badge = release count, only when > 0 and loaded); tab state not persisted across recreation — `RecompilationScreen.kt:160-169`, `RecompilationViewModel.kt:40,113`
+
+### Overview tab
+- [ ] "Tested on Hydra" card: tested medal (28 dp) + level label + plural "%1$d of %2$d features work" (working count of total) — `RecompilationScreen.kt:327-342`
+- [ ] Feature rows (divider above when any): Launches from Hydra / Tracks playtime / Cloud saves / Controller; status circle: Works = filled check, Testing = clock + trailing "Testing", Unsupported = close; works text is brighter — `RecompilationScreen.kt:343-391`
+- [ ] Reviews card (tappable, chevron): star icon, average rating formatted "%.1f" or "No rating yet", plural "%d review(s)" — `RecompilationScreen.kt:298-319`
+- [ ] README section: title "README", subtitle "From %s" (repository name, only if not blank), outline "GitHub" button when repository URL exists; while loading a 160 dp skeleton; no markdown -> "README unavailable." — `RecompilationScreen.kt:398-469`
+- [ ] ⚠︎ README collapse: preview = first 8 non-invisible markdown blocks, also clipped to 260 dp with a 64 dp fade-out gradient; "Show full README" button only when content is taller than 260 dp or has more than 8 blocks; HTML blocks, EOL, whitespace nodes ignored — `RecompilationScreen.kt:97-101,471-526`
+- [ ] ⚠︎ README expanded: header becomes a sticky header with a chevron-up "Show less" button, and is un-pinned again right after the README body (a second sticky spacer ends the pin); collapsing scrolls the README header back into view if it scrolled off — `RecompilationScreen.kt:116-131,180-193,394-396`
+- [ ] ⚠︎ Expanded choice only counts while a README document exists (reset if README reloads empty); stored saveable — `RecompilationScreen.kt:116-117`
+- [ ] Markdown rendering: headings h1-h6, paragraphs, bullets, ordered lists, quotes (secondary colour), code blocks, inline code, tables, dividers; links styled but INERT (taps do nothing); raw HTML blocks dropped; images loaded at screen width with remembered sizes (LRU 256) to avoid layout jumps; failed image takes 1x1 size — `RecompilationScreen.kt:528-574`, `MarkdownImages.kt:25-69`
+- [ ] "About the project" card rows: Game (gamepad, tappable) — game title; Version (only if `versionName`): "<version> · <medium date>" when release date known; Systems (only non-empty): "Windows"/"Linux"/"macOS" (unknown strings shown raw) joined ", "; License; Requires (rom requirement); divider + "GitHub repository" row (external-link, value = repo name) when URL exists; values right-aligned max 3 lines — `RecompilationScreen.kt:577-637`
+- [ ] Own-copy note below card, only if rom requirement present: "You need your own legally obtained copy of the original game. Hydra doesn't provide game files." — `RecompilationScreen.kt:601-603`
+
+### Releases tab
+- [ ] Loading: single 120 dp skeleton; Failed/NotFound: download icon "Couldn't load this project" / "Check your connection and try again." + "Try again" (reloads releases only) — `RecompilationScreen.kt:198-209`, `RecompilationViewModel.kt:98-104`
+- [ ] Empty: download icon "No releases yet" / "This project hasn't published a release." — `RecompilationScreen.kt:210-217`
+- [ ] Release card: title (semibold) + "Latest" pill when `isLatest`, medium-format publish date, notes markdown; no notes -> "No release notes." — `RecompilationScreen.kt:640-683`
+- [ ] ⚠︎ Notes collapse at 140 dp (same 8-block rule, fade to card colour) with "Show more" / "Show less"; expanded state per card (saveable); collapsing scrolls the card top into view (accounting for status-bar inset) — `RecompilationScreen.kt:98,222,668-679`
+
+### Possible gaps (no iOS equivalent planned)
+- Markdown renderer (multiplatform-markdown) with inert links and async image sizing has no counterpart listed in AGENTS.md; iOS needs its own markdown view that drops HTML blocks and ignores link taps — `RecompilationScreen.kt:528-574`, `MarkdownImages.kt`
+
+## cloud (`feature/cloud`)
+
+Files: `CloudScreens.kt`, `CloudViewModels.kt`, `CloudGiftPrompt.kt`, `navigation/CloudNavigation.kt`. No analytics, no haptics. Constants from `core/data`: `BACKUPS_PER_GAME = 4`, `BACKUP_LABEL_MAX = 255`, `BACKUP_SHOPS = {steam, launchbox}` (`Repositories.kt:448-450`).
+
+### Navigation
+- [ ] `AppRoute.cloudSaves`, `AppRoute.gameCloud(gameId:title:recompilationSlug:)`, `AppRoute.cloudGift(giftId:)` — `CloudNavigation.kt:14-21`
+- [ ] Cloud saves game card opens `AppRoute.gameCloud(gameId: game.gameId, title: game.title, recompilationSlug: game.recompilationSlug)` — `CloudScreens.kt:245`
+- [ ] Gift screen buyer tap opens `AppRoute.profile(userId:...)` (buyer UserSummary) — `CloudNavigation.kt:47`, `CloudScreens.kt:993`
+
+### Cloud saves list (`CloudSavesScreen`)
+- [ ] Top bar "Cloud saves" (`cloud_saves_title`), back arrow ("Back") — `CloudScreens.kt:214`
+- [ ] ⚠︎ Not active (`repository.cloudActive` false, live flow): empty state (cloud icon) "Hydra Cloud isn't active" / "Cloud saves are part of Hydra Cloud."; load happens only when active, and re-runs when the flag turns true — `CloudScreens.kt:216,181-188`, `CloudViewModels.kt:75-80`
+- [ ] Loading: four 92 dp skeleton cards — `CloudScreens.kt:218-220`
+- [ ] Failed: cloud icon "Couldn't load your cloud saves" / "Check your connection and try again." + "Try again" — `CloudScreens.kt:221,190-198`
+- [ ] Pull to refresh (ignored if already refreshing/active job); a failed pull keeps shown data and snackbars "Couldn't load your cloud saves" — `CloudViewModels.kt:94-109`, `CloudScreens.kt:210-212`
+- [ ] ⚠︎ Quiet refresh rules: a quiet refresh only shows Loading if nothing Ready yet; a failed quiet refresh keeps previously shown Ready data (`orKept`) — `CloudViewModels.kt:51-52,101-108`
+- [ ] ⚠︎ Auto quiet refresh whenever `repository.changes` emits while active — `CloudViewModels.kt:81-83`
+- [ ] Summary card: Hydra logo + "Hydra Cloud" + subscription line (Renews on %s if renewing; Active until %s if active; Expired on %s otherwise; medium date; nothing if no subscription info); divider; two stats: games count + plural "game with saves"/"games with saves", total size (snapshot + backups of all games, short file size) + "in the cloud" — `CloudScreens.kt:255-300,170-179`
+- [ ] PC note row (monitor icon): "Syncing and restoring saves happen in Hydra on your PC." — `CloudScreens.kt:152-166`
+- [ ] Section "Your games" with count pill = games count; empty -> cloud icon "No cloud saves yet" / "Saves you sync from Hydra on your PC show up here." — `CloudScreens.kt:234-243`
+- [ ] Game card (tappable, chevron): 48 dp icon (gamepad fallback), title (1 line), gradient "Backups" tag when the game has legacy backups, detail line joined by " • ": snapshot -> "N file(s)" • size • date-time; else backups -> "%1$d of %2$d backups" • size; hostname line with monitor icon when snapshot has one — `CloudScreens.kt:303-365`
+- [ ] List keys unique by gameId + recompilationSlug (same game can appear twice) — `CloudScreens.kt:244`
+
+### Game cloud (`GameCloudScreen`)
+- [ ] Top bar title = game title, subtitle "Hydra Cloud", back arrow — `CloudScreens.kt:391`
+- [ ] Not active: same "Hydra Cloud isn't active" empty state, no content — `CloudScreens.kt:392-395`
+- [ ] Pull to refresh over the whole page; on failure of any section while refreshing shows snackbar "Couldn't load your cloud saves" — `CloudViewModels.kt:182-213`, `CloudScreens.kt:396-399`
+- [ ] ⚠︎ Sections shown by game kind: legacy backups only when no `recompilationSlug` and shop prefix in {steam, launchbox}; emulator saves only when no `recompilationSlug` and shop is classics; both otherwise empty — `CloudViewModels.kt:148-150`
+- [ ] ⚠︎ Snapshot, backups and emulator saves load in parallel; non-quiet refresh resets each to Loading; failed quiet loads keep old Ready data; the games list (for the summary) is reloaded separately and only replaced by a successful result or if nothing Ready yet — `CloudViewModels.kt:189-225`
+- [ ] ⚠︎ Auto reload of games summary when `repository.changes` emits (not the sections) — `CloudViewModels.kt:172-174`
+- [ ] Summary card at top only once games list is Ready — `CloudScreens.kt:406-408`
+- [ ] "Cloud saves" section title + status pill once snapshot Ready: "Synchronized" (green) if a snapshot exists else "Not created" (grey) — `CloudScreens.kt:409-416,592-606`
+- [ ] Snapshot Loading 120 dp skeleton; Failed -> "Couldn't load your cloud saves" + retry (full refresh) — `CloudScreens.kt:418-420`
+- [ ] No snapshot: card with cloud-off tile, "No cloud copy of %s yet" + "No saves have been uploaded to the cloud for this game." + PC note inside card — `CloudScreens.kt:621-645`
+- [ ] Snapshot card: "Active snapshot", clock line date-time (updatedAt), folder line "N file(s) · size", outline "View files" (folder icon), danger "Delete cloud copy" (trash, disabled while busy), PC note — `CloudScreens.kt:647-681`
+- [ ] Delete snapshot confirm: "Delete the cloud copy?" / "This removes this game's saves from Hydra Cloud. Saves on your PC aren't touched." / "Delete" (red) / "Cancel"; success snapshot becomes empty + snackbar "Cloud copy deleted"; failure "Couldn't delete the cloud copy" — `CloudScreens.kt:473-484`, `CloudViewModels.kt:227-234`
+- [ ] Files sheet "Files in the cloud": loading spinner (160 dp), failed -> "Couldn't load the files" + retry, ready -> summary "N file(s) · total size", grouped by (variant, rawPath) with header "<Default | Steam ••••1234 | Profile ••••1234> · <rawPath>", files sorted case-insensitively by relative path, each with "size · date-time" (date omitted if nil); list max height 520 dp — `CloudScreens.kt:485-487,715-771`, `CloudViewModels.kt:270-284`
+- [ ] Legacy backups section (shown unless loaded-and-empty): title "Legacy backups" + count pill "n / 4" once Ready; description "Backups made before the new cloud save system. They'll only be kept for a few months."; loading 112 dp skeleton; failed -> retry — `CloudScreens.kt:430-450`
+- [ ] Backup card: pin icon (a11y "Pinned") if pinned; title = label or "Backup from %s" (medium date), max 2 lines; size; hostname line; clock line date-time; options button (more-vertical, "Backup options", disabled while busy) — `CloudScreens.kt:773-803`
+- [ ] Backup options sheet: Pin ("Pin so automatic backups don't overwrite it") / Unpin; Rename; Delete (red, hidden for pinned backups) — `CloudScreens.kt:535-567`
+- [ ] ⚠︎ Pin result: Done -> list updated and re-sorted (pinned first, then createdAt desc) + "Backup pinned"/"Backup unpinned"; PinLimitReached -> "Leave at least one free slot for automatic backups"; Failed/PinnedCannotBeDeleted -> "Something went wrong. Try again." — `CloudViewModels.kt:245-257`
+- [ ] Rename sheet: title "Rename backup", message "Give the backup a more descriptive name.", single-line field placeholder "Backup name", max 255 chars (input truncated), prefilled with current label; "Save changes" enabled only if non-blank and trimmed differs from initial; "Cancel"; success list label updated to trimmed + "Backup renamed"; failure "Something went wrong. Try again." — `CloudScreens.kt:568-577,805-858`, `CloudViewModels.kt:236-243`
+- [ ] Delete backup confirm: "Delete this backup?" / "It will be removed from Hydra Cloud for good." / "Delete" / "Cancel"; success removes + "Backup deleted"; PinnedCannotBeDeleted -> "Unpin the backup before deleting it"; other -> generic failure — `CloudScreens.kt:578-589`, `CloudViewModels.kt:259-268`
+- [ ] Emulator saves section (shown unless loaded-and-empty): title "Emulator saves" + count pill, description "Memory card saves backed up from the emulators Hydra runs on your PC."; loading 96 dp skeleton; failed -> retry — `CloudScreens.kt:451-468`
+- [ ] Emulator save card: name (max 2 lines) + size, file name line only if different from name, hostname, modified date-time; options button "Save options" disabled while busy — `CloudScreens.kt:683-713`
+- [ ] Emulator options sheet: "Rename cloud save", red "Delete"; rename sheet title "Rename cloud save" / "Give this save a label so it's easy to recognise." prefilled with label or file name; success updates name+label to trimmed (max 255) + "Cloud save renamed"; delete confirm "Delete this cloud save?" / "%s will be permanently removed from Hydra Cloud. This cannot be undone." + success "Cloud save deleted"; failures "Something went wrong. Try again." — `CloudScreens.kt:488-534`, `CloudViewModels.kt:286-303`
+- [ ] ⚠︎ Only one mutation at a time: `busy` guard ignores new actions until the current finishes; all result messages go through snackbars — `CloudViewModels.kt:315-323`
+- [ ] ⚠︎ Sheets/dialogs track the selected item by id and close automatically if the item disappears from the list — `CloudScreens.kt:384-388,488-589`
+
+### Cloud gift screen (`CloudGiftScreen`, push route)
+- [ ] Top bar "Hydra Cloud", back arrow — `CloudScreens.kt:912`
+- [ ] Loading: placeholder blocks (96 dp tile, title, 96 dp card, button); Failed: "Couldn't load this gift" / "Check your connection and try again." + "Try again" — `CloudScreens.kt:914-915,940-952`
+- [ ] Gift content (vertically centred, scrollable): cloud logo tile (96 dp, subscribed look), plural title "You received %d month(s) of Hydra Cloud" (bold, centred), optional message card with HTML message converted to plain text, trimmed, wrapped in curly quotes, buyer avatar + name button -> profile — `CloudScreens.kt:954-997`
+- [ ] Pending: filled "Accept gift" (disabled while accepting) and outline "Decide later" (= back); not pending: text "This gift has already been handled." — `CloudScreens.kt:998-1020`
+- [ ] ⚠︎ Accept success: pop back AND snackbar "Hydra Cloud is active. Enjoy!" on the app-level scope; failure snackbar "Couldn't accept the gift. Try again." and stays — `CloudScreens.kt:903-907`, `CloudViewModels.kt:370-378`
+- [ ] ⚠︎ While this screen is open its gift id is registered in `OpenCloudGifts` so the global gift prompt does not also pop up for it; removed on dismiss — `CloudViewModels.kt:333-360`
+
+### Global gift prompt (`CloudGiftPrompt`, overlay in app root)
+- [ ] Modal dialog (full width minus 24/48 dp padding, rounded 8, surface-high with border) showing the same gift column; "Accept gift" / "Decide later"; buyer tap dismisses prompt then opens `AppRoute.profile(userId:...)`; outside tap/back dismisses (= "Decide later") — `CloudGiftPrompt.kt:47-93`, `HydraApp.kt:392`
+- [ ] ⚠︎ Check triggers: on every screen start (`LifecycleStartEffect`), on sign-in, and on every notifications-repository change; ignored if signed out or a gift is already showing; overlapping checks coalesce into one rerun — `CloudGiftPrompt.kt:53-56,117-158`
+- [ ] ⚠︎ Check logic: first page of notifications (skip 0), take `CloudGiftReceived` ids, distinct, drop already-dismissed; fetch each gift and show the first still `pendingAcceptance`; gifts found already handled are added to dismissed; network errors are silently ignored — `CloudGiftPrompt.kt:138-158`
+- [ ] ⚠︎ Dismissed ids are remembered in memory for the session (cleared on sign-out); accepted gifts also dismissed; sign-out hides prompt and cancels check — `CloudGiftPrompt.kt:104,119-127,160-178`
+- [ ] Accept: single-flight; success -> prompt closes, snackbar "Hydra Cloud is active. Enjoy!"; failure -> prompt stays, snackbar "Couldn't accept the gift. Try again." — `CloudGiftPrompt.kt:57-65,165-178`
+
+### Possible gaps (no iOS equivalent planned)
+- Global gift prompt is an app-root overlay driven by notifications changes and lifecycle start, not an `AppRoute`; AGENTS.md/AppRoute only list `cloudGift(giftId:)`, so the prompt (and `OpenCloudGifts` suppression) needs an App-target owner — `CloudGiftPrompt.kt:47`, `HydraApp.kt:392`
+- Cloud gift message HTML via `Html.fromHtml` -> plain text (iOS needs an HTML-to-text equivalent) — `CloudScreens.kt:975-984`
+## search (`feature/search`)
+Files: SearchViewModel.kt (VM), SearchScreen.kt (S), FilterSheet.kt (F), SortAndYearSheets.kt (SY), SearchNavigation.kt (N). Route: `AppRoute.search`. Search analytics: none fired in this module.
+
+### Search screen (route, bar, state machine)
+- [ ] Route `SearchRoute` = `AppRoute.search`; entered from Home/Library/Friends top bars (search icon); enter is a 300 ms fade, pop-exit 300 ms fade (not a slide) — `SearchNavigation.kt:15,19-22,29-32`
+- [ ] Back arrow (a11y "Back" `search_back`) calls onBack (pop) — `SearchScreen.kt:451-459`
+- [ ] Search field auto-focuses (keyboard up) when screen appears — `SearchScreen.kt:426,428`
+- [ ] Placeholder "Search the catalogue" (`search_placeholder`), also the field's a11y label; single line; IME action = Search — `SearchScreen.kt:460,467,470,478`
+- [ ] Return/Search key: runs onSubmit (marks submitted + saves query to history) and hides keyboard — `SearchScreen.kt:471-474`, `SearchViewModel.kt:227-230`
+- [ ] Clear (X, a11y "Clear search" `search_clear`) shown only when query non-empty; sets query "" (and submitted=false) — `SearchScreen.kt:492-502`, `SearchViewModel.kt:219`
+- [ ] Typing sets query and resets submitted=false (so suggest mode returns) — `SearchViewModel.kt:184-187`
+- [ ] ⚠︎ Query, submitted flag and mode survive process death (SavedStateHandle); filters per mode do NOT (in-memory) — `SearchViewModel.kt:105-108,108`
+- [ ] ⚠︎ Debounce 300 ms on query, query trimmed, `distinctUntilChanged`; mode/filter/retry changes search immediately — `SearchViewModel.kt:123-130,299`
+- [ ] ⚠︎ Min query length 2 (trimmed): 1 char -> no API call, shows "Type at least 2 characters to search" (`search_min_characters` plural, one: "Type at least %d character to search") — `SearchViewModel.kt:134,158,295`, `SearchScreen.kt:318-329`
+- [ ] ⚠︎ While debounce is pending or key (query/mode/filters) differs from the answered key, state is Loading (no stale results) — `SearchViewModel.kt:159-161`
+- [ ] Derived flags: hasQuery = non-blank; suggesting = hasQuery && !submitted; browsing = no query && filters.isEmpty — `SearchViewModel.kt:73-77`
+- [ ] ⚠︎ `filters.isEmpty` is false if sort != Popularity (sort counts as a filter for isEmpty, not for count) — `Game.kt:200-202`
+- [ ] ⚠︎ Recompilation filter is forced off when recompilationsEnabled is false — `SearchViewModel.kt:109-113`
+- [ ] Scroll list has bottom content padding 24dp and keyboard (ime) padding; trailing nav-bar spacer — `SearchScreen.kt:220-224,413`
+
+### Suggest mode (typing, not submitted)
+- [ ] Layout order: filter chips (only if any filter active), recent rows matching query, then title suggestions — `SearchScreen.kt:242-266`
+- [ ] ⚠︎ Matching recents: history entries containing lowercase trimmed query and != query, max 3 (`MATCHING_RECENTS`) — `SearchViewModel.kt:151-152,300`
+- [ ] Title suggestions from loaded results: lowercase titles containing query, != query, not in recents, distinct; count = 3 - recents.size (min 0) — `SearchScreen.kt:254-255,876-884,885`
+- [ ] Suggestion row: search icon, title with first case-insensitive match in bold, ↖ fill button (a11y "Search for %1$s" `search_fill`) puts title into field without submitting; tapping row hides keyboard and submits it (fills query, onSubmit, saves history) — `SearchScreen.kt:256-266,828-856,890-899`
+- [ ] Results (Success, non-empty, suggesting): "Games" header (`search_games`), top 2 results as compact rows (`TOP_MATCH_COUNT`), then "See all %1$s results" (`search_see_all_results` plural: one "See %1$s result") with chevron; total formatted with locale integer format; tap hides keyboard and submits — `SearchScreen.kt:359-384,886,858-873`
+- [ ] Empty Success in suggest mode shows the "No results found" empty state (see below), no games header — `SearchScreen.kt:351-358`
+
+### Submitted / has-query results mode
+- [ ] Order when hasQuery && submitted: matching recents rows, divider (if any recents), filter chips, then results — `SearchScreen.kt:267-276`
+- [ ] Results header: "%1$s result(s) in the catalogue" (`search_results_count` plural, one: "%1$s result in the catalogue"; count locale-formatted) left, Sort text button with sort icon showing the current sort label right — `SearchScreen.kt:386-392,640-658`
+- [ ] Result rows (full): cover 56dp, title up to 2 lines with query match bold, subtitle, add/check button 44dp — `SearchScreen.kt:393-401,707-760`
+- [ ] Row subtitle = `releaseYear · kind` joined with " · "; kind = platform (classicsBadgeLabel(platform) ?: platform raw) else first genre; hidden if empty — `SearchScreen.kt:734-735`
+- [ ] "Recomp" tag (`search_recomp_badge`) shown only when game.hasRecompilation AND recompilationsEnabled — `SearchScreen.kt:745`
+- [ ] Tapping a row: saves the query to history (onResultOpened, non-blank only), then `AppRoute.game(gameId:, fromSurprise: false)` — `SearchScreen.kt:141-144`, `SearchViewModel.kt:232,257-260`
+- [ ] ⚠︎ Row's Check button (inLibrary) tap behaves like a row tap (opens game, not a remove); a11y "%1$s is in your library" (`search_in_library`) — `SearchScreen.kt:747-754`
+- [ ] Plus button (a11y "Add %1$s to library" `search_add_to_library`): see Add to library — `SearchScreen.kt:756-763`
+
+### Add to library (from a result row)
+- [ ] ⚠︎ Signed out: no add; shows sign-in snackbar prompt "Sign in to add games to your library" (`search_sign_in_to_add`) via rememberSignInSnackbar (core/ui; presumably action to onboarding/sign-in) — `SearchScreen.kt:146`
+- [ ] Signed in: saves query to history, calls libraryRepository.addToLibrary(game); snackbar "Added %1$s to your library" (`search_added_to_library`) on success, "Couldn't add %1$s to your library. Try again." (`search_add_to_library_failed`) on failure, %1$s = game title — `SearchScreen.kt:147-151`, `SearchViewModel.kt:252-255`
+- [ ] ⚠︎ inLibrary comes live from library repository (`memberIds` of all library games), so the row flips to Check once added — `SearchViewModel.kt:121,135,308`
+
+### Idle / browse state (no query, no filters)
+- [ ] Order: filter chips, Surprise me card (browsing only), Recent searches header+rows (if any), Browse by genre (browsing && Modern mode only), then Trending — `SearchScreen.kt:277-301,303-315`
+- [ ] ⚠︎ If filters are active with no query ("filters alone browse"): history hidden (recentSearches empty), no surprise card, no genre shortcuts, results shown as normal results list — `SearchViewModel.kt:153-155`, `SearchScreen.kt:279,299`
+- [ ] Recent searches header "Recent searches" (`search_recent`, overline) + text button "Clear all" (`search_clear_all`) clears whole history — `SearchScreen.kt:283-294`, `SearchViewModel.kt:246-248`
+- [ ] Recent row: history icon, text (1 line ellipsis), ↖ fill button (a11y "Search for %1$s") and X button (a11y "Remove %1$s from history" `search_remove_from_history`) — `SearchScreen.kt:507-543`
+- [ ] ⚠︎ Tapping a recent row OR ↖ both = onPick: fills query + submits (saves/bumps in history); ↖ does NOT merely fill — `SearchScreen.kt:512,528`, `SearchViewModel.kt:222-225`
+- [ ] X removes that single entry from history — `SearchViewModel.kt:242-244`
+- [ ] Surprise me card: shuffle icon, "Surprise me" (`search_surprise_me`), "Open a random game from the catalogue" (`search_surprise_me_hint`), chevron; spinner replaces chevron while busy — `SearchScreen.kt:767-797`
+- [ ] ⚠︎ Surprise tap ignored while already busy; on success opens `AppRoute.game(gameId:, fromSurprise: true)`; on null shows snackbar "Couldn't pick a game. Try again." (`search_surprise_failed`) — `SearchScreen.kt:118-125`, `SearchViewModel.kt:250`
+- [ ] Genre shortcuts: header "Browse by genre" (`search_browse_by_genre`) + chips Action, Adventure, RPG, Indie, Strategy, Simulation (labels `search_genre_*`; filter values "Action","Adventure","RPG","Indie","Strategy","Simulation"); tapping toggles that value in the Genres filter (so it becomes active and results show) — `SearchScreen.kt:615-637`, `SearchScreen.kt:140`
+- [ ] Trending (browsing && results Success): header "Trending in the catalogue" (`search_trending`), first 3 results (`TRENDING_COUNT`) as 64dp rows: 32dp cover, title, first 2 genres joined " · "; tap = same as result tap (history no-op, `AppRoute.game`) — `SearchScreen.kt:303-315,799-826,887`
+- [ ] Browsing results area is NOT the paged list; trending shows only the first 3 — `SearchScreen.kt:303-304`
+
+### Results states (non-browsing)
+- [ ] Loading: centered 24dp spinner — `SearchScreen.kt:330-334`
+- [ ] Error: empty state icon info, "Search is unavailable" (`search_error_title`), "Check your connection and try again." (`search_error_message`), outline button "Retry" (`search_retry`) with sync icon -> re-runs the same search (retry counter) — `SearchScreen.kt:335-350`, `SearchViewModel.kt:116,234-236`
+- [ ] Empty: search icon, "No results found" (`search_no_results_title`), "Try another name or remove a filter." (`search_no_results_message`) — `SearchScreen.kt:351-358`
+- [ ] Page size/API: first page skip 0; `take` coerced to MIN_PAGE_SIZE in repo (query trimmed into `title`); Classics sends shops=[classics shop], platforms; Modern sends tags (ints) — `NetworkCatalogueRepository.kt:247-270`
+- [ ] ⚠︎ Paging: results `distinctBy id`; hasMore = page non-empty && loaded < total; next page skip = games.size; duplicates across pages dropped — `SearchViewModel.kt:273-285`
+- [ ] Load-more footer shows when hasMore: spinner; fires load-more automatically each time footer enters/`loaded` count changes (LaunchedEffect(loaded)) — `SearchScreen.kt:402-410,688`
+- [ ] ⚠︎ Load-more failure: footer becomes "Couldn't load more results" (`search_load_more_failed`) + text button "Retry" (`search_retry`) that re-requests next page; no auto retry (until tap) — `SearchScreen.kt:672-686`, `SearchViewModel.kt:286-290`
+- [ ] ⚠︎ loadMore requests are coalesced (extraBufferCapacity 1, tryEmit) and ignored when !hasMore — `SearchViewModel.kt:119,238-240,278`
+
+### Mode + filter chips row
+- [ ] Horizontal scroll row: mode segmented ("Modern games" `search_mode_modern` monitor icon / "Classics" `search_mode_classics` gamepad icon; segment height 30dp, unequal widths) — `SearchScreen.kt:562-572,695-705`
+- [ ] "Recomps" chip (`search_filter_recomps`, monitor icon, selected when onlyRecompilations) only when recompilationsEnabled && mode == Classics; toggles — `SearchScreen.kt:236,573-582`, `SearchViewModel.kt:212`
+- [ ] One chip per filter of the mode (`CatalogueFilter.of(mode)`; Tags/Platforms exist only in one mode each): label = name, or "Name · N" (`search_filter_picked`) when N picked; selected when N>0; chevron-down; tap opens FilterSheet — `SearchScreen.kt:583-592`
+- [ ] Filter names: Platforms, Genres, Tags, Developers, Publishers (`search_filter_*`) — `SearchScreen.kt:660-667`
+- [ ] Release year chip: "Release year" (`search_filter_release_year`) or "1990–2020" (`search_release_year_range` "%1$d–%2$d" en dash); selected when set; opens year sheet — `SearchScreen.kt:593-602`
+- [ ] "Clear filters" chip (`search_filters_clear`, X icon) shown when !filters.isEmpty; resets ALL filters of the current mode incl. sort/year/recomps — `SearchScreen.kt:603-611`, `SearchViewModel.kt:206`
+- [ ] ⚠︎ Each mode keeps its own filters (map by mode); switching mode keeps the other mode's picks and closes an open filter sheet whose filter doesn't exist in new mode — `SearchViewModel.kt:108,214-217`, `SearchScreen.kt:156`
+- [ ] Mode change only sets mode (persisted in saved state) — `SearchViewModel.kt:189-191`
+- [ ] Chip row shows in every mode of the list (idle, has-query-submitted); in suggest mode only when a filter is active — `SearchScreen.kt:243,276,278`
+
+### Filter sheet (`FilterSheet`, per filter)
+- [ ] Modal bottom sheet, skip-partial (full), title = filter name; text button "Clear (N)" (`search_filter_clear`) appears when N>0 picked, clears that filter — `FilterSheet.kt:87,102-109`
+- [ ] Options load when the sheet opens (`openFilter` -> repo `filterOptions(mode, filter)`); VM resets to Loading when closed; Retry bumps counter — `SearchViewModel.kt:170-182,194-200`, `SearchScreen.kt:105`
+- [ ] Loading: centered spinner; Error: info empty state "Couldn't load this list" (`search_filter_error`), "Check your connection and try again." (`search_error_message`), "Retry" button — `FilterSheet.kt:112-130`
+- [ ] Rows: checkbox + label (max 2 lines), min 48dp; tap toggles immediately (picks apply live, results behind sheet follow) — `FilterSheet.kt:204-243`
+- [ ] ⚠︎ Lists with >= 13 options (`SEARCHABLE_FROM`) get a search field placeholder "Search" (`search_filter_search`) filtering labels case-insensitively; sheet takes full height when list loading or >= 13 so it doesn't jump — `FilterSheet.kt:55,93-94,191-198`
+- [ ] "No matches" (`search_filter_no_matches`) when search yields nothing — `FilterSheet.kt:199-202`
+- [ ] ⚠︎ Picks present at open time are pinned to the top (order frozen); picks made while open stay in place; with an active search query ordering is original — `FilterSheet.kt:181-190`
+- [ ] ⚠︎ Platforms (Classics): options grouped into segmented groups "Sony" (name starts with "sony "), "Nintendo" (contains "nintendo"), "Other" (`search_platform_group_*`), sorted by enum order; segment labels show "Name · picked-count"; initial group = first with a pick else first; shown only when >1 group; each group's list is searchable if >= 13 — `FilterSheet.kt:57-70,132-158`
+- [ ] "Done" button (`search_filter_done`) closes the sheet (animated hide then dismiss) — `FilterSheet.kt:162-168`
+
+### Sort sheet
+- [ ] Opened from the results header sort button; modal sheet titled "Sort" (`search_sort`); radio list of 7: Popularity, Newest, Oldest, "Title, A to Z", "Title, Z to A", Highest rated, Lowest rated (`search_sort_*`); selected row tinted + check icon; min row 52dp — `SortAndYearSheets.kt:48-88,181-190`
+- [ ] Selecting applies immediately and dismisses (animated); API mapping popularity/releaseDate/alphabetical/hydraScore + asc/desc — `SortAndYearSheets.kt:67-70`, `Game.kt:221-229`, `NetworkCatalogueRepository.kt:262-263`
+- [ ] Sort is reachable only from the results header (not on idle/suggest screens) — `SearchScreen.kt:386-392`
+
+### Release year sheet
+- [ ] Title "Release year", range slider 1970 (`MIN_RELEASE_YEAR`) to current year, one step per year, ticks invisible; start/end year numbers above — `SortAndYearSheets.kt:92-154`, `Game.kt:217`
+- [ ] ⚠︎ Applies on drag end (not live) and on Done; if range covers full min..max it applies `null` (no filter) — `SortAndYearSheets.kt:106-108,143,155-160`
+- [ ] "Clear (1)" text button (`search_filter_clear` with 1) only when a range is set: resets slider and clears immediately — `SortAndYearSheets.kt:123-131`
+- [ ] "Done" applies then dismisses (animated) — `SortAndYearSheets.kt:155-164`
+- [ ] Request: `releaseYear {gte, lte}` — `NetworkCatalogueRepository.kt:264`
+
+### Misc
+- [ ] ⚠︎ History is only written for non-blank queries on submit/pick/result-open/add (not on typing); `onResultOpened` and `addToLibrary` both call rememberQuery — `SearchViewModel.kt:227-232,252-260`
+- [ ] Keyboard hides when picking a recent/suggestion/see-all — `SearchScreen.kt:248,261,380`
+- [ ] Highlight: first case-insensitive occurrence of trimmed `resultsQuery` bolded in titles (rows) and suggestion text — `SearchScreen.kt:890-899`
+- [ ] Haptics: none; analytics: none — (module-wide)
+
+### Possible gaps (no iOS equivalent planned)
+- none found. (Notes: `AppRoute.search` exists. Surprise opens `AppRoute.game(gameId:fromSurprise: true)` which exists. `sharedSearchHeader()` shared-element morph from the top-bar search field — `SearchScreen.kt:438` — has no AppRoute concern but no mention in ios/AGENTS.md; and the 300 ms cross-fade nav transition `SearchNavigation.kt:19-22`; and `rememberSignInSnackbar` — `SearchScreen.kt:110` — is core/ui, check its iOS counterpart.)
+
+## settings (`feature/settings`)
+Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.kt (VM), AccountUpdateSheet.kt (AU), BlockedUsersScreen.kt (BS), BlockedUsersViewModel.kt (BVM), SettingsNavigation.kt (N). Analytics events: none fired by this module (only the "Usage data" opt-out toggle).
+
+### Settings tab root (`AppTab.settings`)
+- [ ] Hosted by the tab shell (not a route); top app bar title "Settings" (`settings_title`); scrolls to top when the tab is reselected — `SettingsNavigation.kt:17-25`, `SettingsScreen.kt:96,104`
+- [ ] Loading: centered spinner until me/settings/session/display/screenshots flows all emit (combine of 5) — `SettingsViewModel.kt:54-69`, `SettingsScreen.kt:98-100`
+- [ ] Signed-in only: Account card (banner image + left-to-right scrim gradient SurfaceLow .0/.45@0.85/1@0.35 if the user has a background; avatar 48dp with shared-avatar transition; display name 1 line; subtitle "@username" (`settings_username_handle`) or "View profile" (`settings_view_profile`) when username null; chevron) -> `AppRoute.profile(userId: me.id, displayName:, avatarURL:, isCloudSubscriber:)` — `SettingsScreen.kt:110-120,190-217`
+- [ ] ⚠︎ Account card subtitle color: Body color when banner exists, Secondary otherwise — `SettingsScreen.kt:211`
+- [ ] Signed-in only: "Hydra Cloud" card (logo, title, status line) -> `AppRoute.cloudSaves` — `SettingsScreen.kt:121-127,225-259`
+- [ ] ⚠︎ Cloud subtitle rules: cloud == null "Not subscribed" (`settings_cloud_not_subscribed`); renewing "Renews on %1$s" (`settings_cloud_renews_on`); active (not renewing) "Active until %1$s" (`settings_cloud_active_until`); else "Expired on %1$s" (`settings_cloud_expired_on`); date = medium localized date of `expiresAt` — `SettingsScreen.kt:247-254`
+- [ ] Sections card: rows Account, Privacy (signed in only; `needsAccount`), Content, Hydra Classics, App (always) each with icon and chevron, dividers between -> `AppRoute.settingsSection(.account/.privacy/.content/.classics/.app)` — `SettingsScreen.kt:129-141`, `SettingsSectionScreen.kt:47-53`
+- [ ] Section titles: Account, Privacy, Content, Hydra Classics (`settings_section_classics`), App; icons user, lock, eye, gamepad, info — `SettingsSectionScreen.kt:48-52`
+- [ ] Spacing: sections card top padding 24dp when signed in, 8dp when signed out — `SettingsScreen.kt:131`
+- [ ] "Sign out" outline button (error-text color, log-out icon, 48dp) ALWAYS shown, even when signed out — `SettingsScreen.kt:142-161`
+- [ ] Sign-out confirm alert: title "Are you sure?" (`settings_sign_out_title`), text "Your library is linked with your current account. When signing out, your library will not be visible anymore, and no progress will be saved. Continue with sign out?" (`settings_sign_out_text`); buttons "Sign out" (error color, destructive) / "Cancel" (`settings_cancel`); dialog state survives rotation — `SettingsScreen.kt:167-187`
+- [ ] Confirm calls `sessionRepository.signOut()` (ends session locally + server) and the app returns to onboarding automatically — `SettingsViewModel.kt:147-150`, `Repositories.kt:610`
+
+### Section screen (shared chrome)
+- [ ] Route `SettingsSectionRoute(section)` = `AppRoute.settingsSection(SettingsSection)`; top bar with back arrow (a11y "Back" `settings_back`) and the section title; content is a single card of rows (padding 16, top 8) — `SettingsNavigation.kt:27-41`, `SettingsSectionScreen.kt:105-143`
+- [ ] ⚠︎ If the section needs an account (Account/Privacy) and the user is signed out (e.g. signs out while on it) the screen pops itself — `SettingsSectionScreen.kt:125-128`
+- [ ] Snackbars via the app host: after a save "Settings saved" (`settings_saved`) or "Couldn't save that. Try again." (`settings_save_failed`) — `SettingsSectionScreen.kt:76-80`
+- [ ] Row visuals: icon 20dp, title, optional subtitle (secondary), optional trailing text, chevron (hidden for static rows; ↗ external-link icon for web links); min height 64 with subtitle else 56 — `SettingsScreen.kt:261-288`
+- [ ] Switch row: whole row toggleable, subtitle always, HydraSwitch; min height 64 — `SettingsScreen.kt:290-314`
+- [ ] Choice dialog: alert with radio list (selected = current), tap selects AND closes; only "Cancel" button — `SettingsScreen.kt:323-360`
+
+### Account section (signed in)
+- [ ] "Update email": subtitle = current email or "You have not set an email yet" (`settings_no_email`); mail icon; opens account page webview (Email) — `SettingsSectionScreen.kt:151-157`
+- [ ] "Update password" (key icon, no subtitle) opens account page (Password) — `SettingsSectionScreen.kt:159-163`
+- [ ] "Delete account" subtitle "Permanently erase your account" (`settings_delete_account_subtitle`), trash icon; opens account page (Delete) — `SettingsSectionScreen.kt:165-170`
+- [ ] ⚠︎ openAccountPage: asks `sessionRepository.accountUpdateUrl(page, language)` (device language code, "en" if empty); null result -> snackbar "Couldn't open this page. Sign in again and retry." (`settings_account_page_failed`), no sheet — `SettingsViewModel.kt:83-88`, `SettingsSectionScreen.kt:84-86`
+
+### Account update web sheet (`AccountUpdateSheet`)
+- [ ] Full-screen dialog (draws under display cutout) with top bar: close X (a11y "Cancel" `settings_cancel`) + title "Update email" / "Update password" / "Delete account"; web view fills the rest; system back navigates web history first, then closes — `AccountUpdateSheet.kt:58-87`, `SettingsSectionScreen.kt:88-103`
+- [ ] JS + DOM storage enabled; web view dark background — `AccountUpdateSheet.kt:93-95`
+- [ ] ⚠︎ URL routing: navigation to the account-updated callback URL (`isAccountUpdatedCallback` = starts with ACCOUNT_UPDATED) is swallowed; if main frame, triggers done — `AccountUpdateSheet.kt:99-102`, `SessionManager.kt:83`
+- [ ] ⚠︎ Non-http(s) schemes ignored; subframe loads allowed; main-frame https to a sign-in host (`isSignInHost`, host or subdomain) stays in the web view; any other main-frame URL opens externally in the browser — `AccountUpdateSheet.kt:103-107`, `SessionManager.kt:85-86`
+- [ ] ⚠︎ Done handler: closes sheet, `refreshAccount()` (refetch settings/email), then snackbar "Account data updated successfully" (`settings_account_updated`) for Email/Password; NOT for Delete (no snackbar) — `SettingsViewModel.kt:94-101`
+- [ ] Close without completing: just dismiss, no refresh — `SettingsViewModel.kt:90-92`
+- [ ] On release the web view clears cache/history and is destroyed — `AccountUpdateSheet.kt:114-119`
+
+### Privacy section (signed in)
+- [ ] "Profile visibility": globe icon, trailing text = current label; opens radio dialog with Public / Friends only / Private (labels are hardcoded model strings) -> `setProfileVisibility`; select closes dialog — `SettingsSectionScreen.kt:177-182,226-235`, `User.kt:165-169`
+- [ ] "Souvenirs visibility" (trophy icon): trailing text = label or nothing if null; same options; dialog current may be null -> `setSouvenirsVisibility` — `SettingsSectionScreen.kt:184-189,236-245`
+- [ ] "Screenshots visibility" (image icon): row ONLY shown if settings.screenshotsVisibility != null; same options; dialog default Public — `SettingsSectionScreen.kt:190-198,246-255`
+- [ ] "Screenshot comments": row ONLY shown if screenshotCommentsPolicy != null; trailing = Everyone / Friends only / Nobody (`settings_comments_*`); radio dialog default Everyone -> `setScreenshotCommentsPolicy` — `SettingsSectionScreen.kt:199-207,256-265`, `SettingsScreen.kt:316-321`
+- [ ] "Accept Hydra Cloud gifts" switch (gift icon), subtitle "Let other users gift you a Hydra Cloud subscription" -> `setAllowCloudGifts` — `SettingsSectionScreen.kt:209-215`
+- [ ] ⚠︎ Gifts toggle is guarded against double taps (ignored while a save is in flight); other four are fire-and-forget `save {}` (each can overlap) — `SettingsViewModel.kt:115-127,143-145`
+- [ ] Each privacy save emits one result -> snackbar "Settings saved" / "Couldn't save that. Try again."; no optimistic local update (UI updates when the settings flow re-emits) — `SettingsViewModel.kt:71,107-125`, `SettingsSectionScreen.kt:76-80`
+- [ ] "Blocked users" (ban icon, chevron) -> `AppRoute.blockedUsers` — `SettingsSectionScreen.kt:217-221`, `SettingsNavigation.kt:43-46`
+
+### Content section
+- [ ] "Show hidden achievements before unlocking them" switch (trophy icon) + subtitle "Shows their names and descriptions without tapping each one" -> DisplayPreferences.showHiddenAchievementDescriptions — `SettingsSectionScreen.kt:274-280`
+- [ ] "Autoplay trailers" row (play icon), subtitle = current label (Off / On Wi-Fi only / Always, `settings_autoplay_trailers_*`); opens radio dialog -> `setAutoplayTrailers` — `SettingsSectionScreen.kt:282-287,307-319,57-64`
+- [ ] "Disable mature content alert" switch (eye-off icon), subtitle "Skip the warning on adult game pages and souvenirs" — `SettingsSectionScreen.kt:289-295`
+- [ ] ⚠︎ "Hide community screenshots on game pages" switch (image icon, subtitle "Only your own screenshots show up on game pages") ONLY when `screenshotsRepository.features.enabled` — `SettingsSectionScreen.kt:296-305`, `SettingsViewModel.kt:66`
+- [ ] These display prefs are local-only (DisplayPreferencesRepository), no snackbar, no network — `SettingsViewModel.kt:129-141`
+
+### Hydra Classics section
+- [ ] "Hide the Hydra Classics bookmark" switch (palette icon), subtitle "The striped ribbon in the corner of classics game pages" — `SettingsSectionScreen.kt:325-331`
+- [ ] "Show classics pages with Logo + Hero" switch (image icon), subtitle "Use the regular game page artwork instead of the cover layout" — `SettingsSectionScreen.kt:333-339`
+
+### App section
+- [ ] "About Hydra" static row (info icon, no chevron, not tappable): subtitle "Version %1$s" with settings.appVersion — `SettingsSectionScreen.kt:345-351`
+- [ ] "Usage data" switch (trending-up icon), subtitle "Send usage statistics to help improve Hydra" -> `setUsageAnalytics` (PostHog opt in/out) — `SettingsSectionScreen.kt:353-359`
+- [ ] "Privacy policy" (lock icon, external-link icon) opens `LegalLinks.privacyPolicy()` in the browser; errors swallowed — `SettingsSectionScreen.kt:361-366`
+- [ ] "Terms of use" (clipboard icon, external-link) opens `LegalLinks.termsOfUse()` — `SettingsSectionScreen.kt:368-373`
+- [ ] ⚠︎ Legal URL = `https://legal.hydralauncher.gg/{privacy-policy|terms-of-use}.html`; device language "pt" uses `/pt-BR/` prefix — `LegalLinks.kt:6-17`
+- [ ] Trademark footer text (small, secondary): "Hydra isn't affiliated with Valve, Epic Games or any game publisher. Game names, artwork and trademarks belong to their owners." — `SettingsSectionScreen.kt:375-380`
+
+### Blocked users screen (`AppRoute.blockedUsers`)
+- [ ] Top bar title "Blocked users" (`settings_blocked_users`) with back (a11y "Back"), then divider — `BlockedUsersScreen.kt:67-81`
+- [ ] Loads on init (`blockedUsers()`); Loading spinner; load again on Retry — `BlockedUsersViewModel.kt:41-56`, `BlockedUsersScreen.kt:83-85`
+- [ ] Error: info empty state "Couldn't load blocked users" (`blocked_error_title`), "Check your connection and try again." (`blocked_error_message`), outline "Retry" (`settings_retry`) button — `BlockedUsersScreen.kt:86-99`
+- [ ] Empty: ban icon, "No blocked users" (`blocked_empty_title`), "People you block show up here, and you can unblock them at any time." (`blocked_empty_message`) — `BlockedUsersScreen.kt:100-105`
+- [ ] Row: avatar 40, display name (1 line), "Blocked on %1$s" (`blocked_since`, medium date) only when blockedAt > 0; row tap -> `AppRoute.profile(userId:, displayName:, avatarURL:, isCloudSubscriber:)` from the BlockedUser's UserSummary — `BlockedUsersScreen.kt:124-143`, `SettingsNavigation.kt:48-56`
+- [ ] "Unblock" outline button (`blocked_unblock`, 36dp), disabled while that user's unblock is in flight — `BlockedUsersScreen.kt:144-150`
+- [ ] ⚠︎ Unblock guard: ignored if already unblocking that id; on success user removed from list (`filterNot` on latest state, safe vs. concurrent updates); on failure list unchanged and unblocking flag cleared — `BlockedUsersViewModel.kt:58-74`
+- [ ] Snackbar: "%1$s is unblocked" (`blocked_unblocked`, displayName) / "Couldn't unblock. Try again." (`blocked_unblock_failed`) — `BlockedUsersScreen.kt:56-65`, `BlockedUsersViewModel.kt:72`
+- [ ] No pull-to-refresh, no paging — (module-wide)
+
+### Possible gaps (no iOS equivalent planned)
+- `AppRoute.settingsSection`, `.blockedUsers`, `.cloudSaves`, `.profile` all exist: none missing.
+- Account update web sheet (`AccountUpdateSheet.kt:58-120`): Android system-back-in-webview (`BackHandler`) -> iOS has no back button; needs an explicit web back/swipe or just close. Cache/history wipe on release (`:114-119`) -> use a non-persistent WKWebsiteDataStore.
+- Sign-in hosts and `ACCOUNT_UPDATED` callback matching live in `SessionManager.kt:83-88`; iOS WKWebView needs `decidePolicyFor` equivalent for `hydralauncher://update-account` — no AGENTS.md mention (verify it is ported).
+- Locale-based legal URL (`LegalLinks.kt:10-17`): AGENTS.md says English only, so the pt-BR branch is probably intentionally dropped; confirm.
+- Account banner scrim (`SettingsScreen.kt:219-223`) and `sharedAvatar` shared-element transition (`:203`) are Android-specific; iOS conventions (glass, matched transition) not specified.
+- `ScrollToTopOnTabReselect` (`SettingsScreen.kt:104`): iOS tab-reselect behaviour only implicitly covered.
+
+## onboarding (`feature/onboarding`)
+Files: OnboardingScreen.kt (OS), OnboardingViewModel.kt (VM), SignInSheet.kt (SI), IntroOverlay.kt (IO), OnboardingMotion.kt (OM), OnboardingArt.kt (OA), HydraMark.kt (HM). Not an AppRoute: shown by `HydraApp` when `launchState == Onboarding` (no session / not completed); no analytics; no haptics.
+
+### Launch gating / splash
+- [ ] Entered via `LaunchState.Onboarding` -> `OnboardingRoute()` (full-screen; not a route case) — `HydraApp.kt:129`
+- [ ] ⚠︎ ViewModel init: fetch Hot Now catalogue `take = 24` (first emission only, failures -> empty), drop games with genre "Utilities" (case-insensitive), distinct by id, take 21 (`COVER_COUNT`) — `OnboardingViewModel.kt:58-64,101`
+- [ ] ⚠︎ Preload: the first 12 (`SPLASH_COVERS`) cover thumbnails are fetched/warmed before the splash starts, thumbnail URL = coverUrl with "library_600x900_2x.jpg" -> "library_600x900.jpg" — `OnboardingViewModel.kt:67-72,108-110`
+- [ ] ⚠︎ `ready` flips when covers are warmed OR after 1,200 ms (`READY_TIMEOUT_MS`) whichever first; the splash waits for `ready` — `OnboardingViewModel.kt:54-57,73-74,104`, `OnboardingScreen.kt:116-121`
+- [ ] ⚠︎ Intro plays once per launch (state saved across rotation) and is skipped entirely when system animations are off (animator duration scale == 0) — `OnboardingScreen.kt:112-115`, `Motion.kt:10-15`
+- [ ] Timings (ms): SPLASH 2300, REVEAL 1100, LANDING 800 (reveal-relative), END = SPLASH + 1800 = 4100; linear clock 0..END — `OnboardingMotion.kt:19-28`, `OnboardingScreen.kt:118`
+- [ ] Splash overlay: near-black (SurfaceLowest) full-screen; touches blocked while clock < SPLASH; fades out 200->800 ms into reveal — `OnboardingScreen.kt:188`, `IntroOverlay.kt:68-73`
+- [ ] Splash content: 12 covers warp from 330dp out to centre (angles 0..330 step 30, delays 0-360 ms, 1050 ms each, scale 1.25->0.06, tilts), bloom glow at 1100 ms/1200 ms, Hydra mark traces itself (132x117.6dp, glow blur 10dp on Android 12+), shockwaves at 1350 ms (1000 ms, glow color, 2dp) and 1550 ms (1200 ms, BrandTeal, 1dp) — `IntroOverlay.kt:39-49,81-82,91-113,129-142,152-184`
+- [ ] Reveal: mark flies (EaseFlight, 800 ms) from screen centre into step 1's tile logo bounds, then hides (tile logo takes over at reveal >= 800 ms); no flight if tile bounds unknown — `IntroOverlay.kt:188-221`, `OnboardingScreen.kt:145-146`
+- [ ] Step 1 enter: header fades in (900 ms start, 600 ms), ambient glow 200/1400 ms, bottom text/button slide 24dp up + fade (700/700 ms, EasePop) — `OnboardingScreen.kt:155,218,243-249`
+
+### Pager (3 steps)
+- [ ] Horizontal pager of 3 pages, `beyondViewportPageCount = 1`, swipe disabled while sign-in sheet is open — `OnboardingScreen.kt:81,134-139`
+- [ ] System back: on page > 0 (and sign-in closed) goes to previous page; on page 0 leaves the app — `OnboardingScreen.kt:131`
+- [ ] Header (overlay): left = Hydra logo (a11y "Hydra" `onboarding_hydra`) on page 0, Back arrow (a11y "Back" `onboarding_back`) on pages 1-2; center = 3 step dots; right = "Skip" (`onboarding_skip`) on pages 0-1 only, jumps to the last page — `OnboardingScreen.kt:358-383,158`
+- [ ] Step dots: selected 22dp wide x 6dp, others 8dp, animate 300 ms; selected full Muted color vs 0.3 alpha; a11y "Step %1$d of %2$d" (`onboarding_step`); tapping a dot animates to that page — `OnboardingScreen.kt:388-408,157`
+- [ ] Page art scales by min(width/ArtWidth, height/915dp) clamped 0.7..1.2 anchored top-center; ambient glow background per page — `OnboardingScreen.kt:216-228`
+- [ ] Page 1 "Your library, in your pocket" (`onboarding_library_title`) / "Every game in your Hydra library, with playtime and what you played recently, synced from desktop." (`onboarding_library_body`) + "Next" (`onboarding_next`, 52dp) -> next page; art: LibraryArt (tile with logo, orbit rings, orbiting covers, pulses) — `OnboardingScreen.kt:253-259,231`, `OnboardingArt.kt:169-312`
+- [ ] Page 2 "Play along with friends" (`onboarding_friends_title`) / "See what your friends are playing right now, and follow your achievements and playtime in every game." (`onboarding_friends_body`) + "Next"; art: FriendsArt = 3 fanned covers + floating chips: friend "Mariana" (purple C084FC) "1h 12m", an "Achievement unlocked" (`onboarding_achievement_unlocked`) chip, friend "kaique" (teal 2DD4BF) "24m"; chips bob (periods 5.6/6.6/7.2 s) — `OnboardingScreen.kt:260-266`, `OnboardingArt.kt:315-349,471-495`
+- [ ] Page 3 "Sign in to Hydra" (`onboarding_sign_in_title`) / "Your Hydra account syncs your library, achievements and friends. New here? You can create one on the same page." (`onboarding_sign_in_body`); art: CoversMarquee (rows of 7 covers scrolling, alternate directions) — `OnboardingScreen.kt:267-277,233`, `OnboardingArt.kt:517-576`
+- [ ] Page 3 controls: "Sign in" button (`onboarding_sign_in`, 52dp) -> opens sign-in sheet; note row; legal links row; bottom padding 16 (others 32) — `OnboardingScreen.kt:242,272-276`
+- [ ] Note row (28dp tall): "Opens %1$s in a secure window" (`onboarding_sign_in_note`, %1$s = auth host from signInUrl) with lock icon; if the last attempt failed shows red "Couldn't finish signing in. Try again." (`onboarding_sign_in_failed`) instead, no icon — `OnboardingScreen.kt:322-335`
+- [ ] Legal row: "Terms of use" / "Privacy policy" text buttons (`onboarding_terms_of_use`, `onboarding_privacy_policy`) open `LegalLinks.termsOfUse()/privacyPolicy()` in browser — `OnboardingScreen.kt:305-318`
+- [ ] Sign-in URL = `sessionRepository.signInUrl(deviceLanguage)` computed at VM creation — `OnboardingViewModel.kt:50`
+- [ ] Covers shown in art come from `games` (cover index 0..4 etc.); null cover = empty slot (no placeholder) — `OnboardingArt.kt:67-72,318-346`
+
+### Sign-in sheet (hosted web sign-in, also sign-up)
+- [ ] Opening: `signInOpen = true`, `signInFailed = false`; scrim fades in 300 ms (out 260); sheet slides up 420 ms EasePop (out 260 ms EaseIn) — `OnboardingViewModel.kt:82`, `OnboardingScreen.kt:161-172`
+- [ ] Sheet: rounded top 16dp, 8dp below status bar; header bar 56dp: close X (a11y "Close sign-in" `onboarding_close_sign_in`), title "Sign in to Hydra", sub-line = lock icon (a11y "Secure connection" `onboarding_secure_connection`) + current page host (1 line ellipsis) — `SignInSheet.kt:89-130`
+- [ ] While `returning`: sub-line replaced by spinner + "Returning to Hydra…" (`onboarding_returning`, CloudText color) — `SignInSheet.kt:118-122`
+- [ ] 2dp BrandTeal progress bar under header, visible only while 1..99% loaded (fades) — `SignInSheet.kt:131-134,172-175`
+- [ ] ⚠︎ Web view starts from a clean slate: all cookies and web storage deleted each time it is created; JS + DOM storage on; clears cache/history when released (tokens may pass via `oauth_payload` URL) — `SignInSheet.kt:139-142,148-149,180-186`
+- [ ] ⚠︎ Back: web back if possible else close sheet — `SignInSheet.kt:84-87`
+- [ ] ⚠︎ Auth callback (`hydralauncher://auth?...`, `isAuthCallback`) is intercepted, never loaded; only accepted if main-frame AND the current page host equals the sign-in host (case-insensitive) — `SignInSheet.kt:153-158`
+- [ ] ⚠︎ Other schemes (hydralauncher://update-account, intent://) ignored; subframes allowed; main-frame https to a sign-in host (`isSignInHost`) stays in the view; any other main-frame link opens in the external browser — `SignInSheet.kt:159-165`
+- [ ] Host label updates on each page start — `SignInSheet.kt:167-169`
+- [ ] ⚠︎ App deliberately registers no `hydralauncher://` intent filter so tokens can't be stolen by other apps — `SignInSheet.kt:56-63`
+- [ ] Close X: `signInOpen=false, returning=false` — `OnboardingViewModel.kt:84`
+- [ ] ⚠︎ onAuthCallback: ignored if already `returning`; sets returning; `completeSignIn(url)` parses tokens; success -> `onboardingRepository.complete()` (app leaves onboarding to Home by itself), sheet closed; failure (payload unreadable) -> sheet closed, `signInFailed = true` (shows red note on page 3) — `OnboardingViewModel.kt:86-98`
+- [ ] No explicit "skip onboarding without account" path: only completing sign-in calls `complete()` — `OnboardingViewModel.kt:92`
+- [ ] Back handler for pager is disabled while sign-in is open (sheet's own handler wins) — `OnboardingScreen.kt:131`
+
+### Possible gaps (no iOS equivalent planned)
+- Android system-back handling (`OnboardingScreen.kt:131`, `SignInSheet.kt:84-87`): iOS has no back; pager back is the header arrow only; web-view history back needs an explicit control.
+- Custom-scheme callback interception (`SignInSheet.kt:153-158`): iOS equivalent is WKNavigationDelegate or ASWebAuthenticationSession; AGENTS.md doesn't mention which; confirm the "current page host == sign-in host" check is kept.
+- Cookie/storage wipe and cache clear (`SignInSheet.kt:139-142,180-186`): use `WKWebsiteDataStore.nonPersistent()`.
+- "Animations off" skip (`Motion.kt:10-15`, `OnboardingScreen.kt:114`): iOS equivalent is Reduce Motion; not in AGENTS.md.
+- Android 12+ RenderEffect glow on the mark (`IntroOverlay.kt:169-216`): n/a on iOS (SwiftUI blur is always available).
+- Onboarding is not an `AppRoute` (correct; shown by `LaunchState.Onboarding` in `HydraApp.kt:129`): confirm iOS RootView has an equivalent gate.
+
+## Cross-cutting gaps (highest value)
+
+Android behaviour with no iOS plan evident in `ios/AGENTS.md` / `AppRoute.swift`:
+
+- [ ] ⚠︎ Chat message sound (`ChatMessageSound.kt:12`, `HydraAppViewModel.kt:57`): no AVAudio use found in `ios/`.
+- [ ] ⚠︎ Replace-top-route navigation: Surprise game (`GameNavigation.kt:42`), screenshot prev/next (`ScreenshotsNavigation.kt:31-34`), `navigateBackToGame` (`GameNavigation.kt:49`) need pop/replace actions; `AppRoute` only pushes.
+- [ ] ⚠︎ "Select tab" actions from deep inside screens (profile Edit sheet "Settings" link `HydraApp.kt:346-348`; own-friends strip View all/Add `ProfileScreen.kt:937,944`): `\.selectTab` exists, but no route case covers it.
+- [ ] Push tap routing and stale-push replay guard (`PushEffects.kt:60`, `PushIntents.kt:9`, `MainActivity.kt:45`); notification channels (`PushNotifier.kt:28`); push registration retry backoff 5 s to 5 min (`PushRegistrar.kt:35,49`).
+- [ ] Cloud gift prompt is an app-root overlay, not a route (`CloudGiftPrompt.kt:47`, `HydraApp.kt:392`); onboarding gate is `LaunchState.Onboarding` (`HydraApp.kt:129`).
+- [ ] Save-to-photos and share for screenshots (`ScreenshotExport.kt:18,55-92`, copy "Saved to Pictures/Hydra" must change); share profile (`ProfileScreen.kt:1612`); photo pickers (profile, chat, artwork); chat paste of GIFs/stickers (`ConversationScreen.kt:930-942`).
+- [ ] Image crop pipeline: 2048 px downsample, EXIF fix, PNG if alpha else JPEG q0.9 (`ImageCrop.kt:82-133`).
+- [ ] Artwork-derived accent for Add-to-library button (`ArtworkAccent.kt:41`); trailer player + `autoplayTrailers` unmetered rule (`TrailerPlayer.kt:42`); fullscreen media orientation unlock (`MediaCarousel.kt:244`); home hero gyroscope tilt (`DeviceTilt.kt:32`).
+- [ ] HTML rendering (system requirements `GameScreen.kt:1308`, gift message `CloudScreens.kt:975-984`) and Markdown renderer for recompilations (`RecompilationScreen.kt:528-574`).
+- [ ] WebView sign-in: `hydralauncher://auth` / `update-account` callback interception, host check, cache wipe (`SignInSheet.kt:139-158`, `SessionManager.kt:83-88`, `AccountUpdateSheet.kt:114-119`).
+- [ ] Chat keyboard-height emoji panel (`ConversationScreen.kt:1019-1065`); `BackHandler` closers (search, emoji panel, badges sheet, onboarding) need explicit controls.
+- [ ] Image prefetch rules: unmetered only, 3 s settle, 70% cache share (`ImagePrefetcher.kt:40`); portrait lock (`AndroidManifest.xml:24`); animated banners shown as still frame (`FriendsScreen.kt:893`).
+- [ ] VoiceOver equivalents of TalkBack custom actions (`LibraryScreen.kt:489`, `CollectionOrderSheet.kt:91`); Dynamic Type equivalent of the large-text layout (`BoardUi.kt:125`); filter/search state restoration after process death (`LibraryViewModel.kt:100`).
