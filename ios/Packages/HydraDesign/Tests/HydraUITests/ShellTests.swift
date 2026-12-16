@@ -230,6 +230,38 @@ private final class ForegroundOfficialChat: OfficialChatRepository, @unchecked S
         #expect(navigation.reselect(.library).count == 0)
     }
 
+    /// Android's `LocalTabReselects`: one emission per tap on the selected tab's root, for that tab
+    /// only. A tap that pops, a switch, a shortcut from content or a debug launch never scrolls.
+    @Test func onlyATapOnTheSelectedRootCountsAsAReselect() {
+        var navigation = TabNavigation()
+        navigation.tapTab(.home)
+        navigation.tapTab(.home)
+        #expect(navigation.reselect(.home).count == 2)
+        navigation.tapTab(.settings)
+        #expect(navigation.reselect(.settings).count == 0, "switching isn't reselecting")
+        navigation.tapTab(.settings)
+        #expect(navigation.reselect(.settings).count == 1)
+        #expect(navigation.reselect(.home).count == 2, "each tab counts its own")
+        navigation.push(.blockedUsers, on: .settings, now: at(0))
+        navigation.tapTab(.settings)
+        #expect(navigation.reselect(.settings).count == 1, "the tap popped to the root")
+        navigation.show(.library)
+        navigation.reset(tab: .library, route: nil)
+        #expect(navigation.reselect(.library).count == 0)
+    }
+
+    /// Each reselect is a new value, so a screen's `onChange(of:)` fires for every tap.
+    @Test func everyReselectIsANewValue() {
+        var navigation = TabNavigation()
+        navigation.tapTab(.friends)
+        var seen: Set<TabReselect> = [navigation.reselect(.friends)]
+        for _ in 0..<3 {
+            navigation.tapTab(.friends)
+            seen.insert(navigation.reselect(.friends))
+        }
+        #expect(seen.count == 4)
+    }
+
     /// Android's `popToOnce<TabsRoute>` then `currentTab = Friends`: the tab's section shows. The
     /// tab left keeps its stack, as iOS tabs do.
     @Test func showingATabFromContentShowsItsRootAndKeepsTheOtherStack() {
@@ -392,6 +424,41 @@ private final class ForegroundOfficialChat: OfficialChatRepository, @unchecked S
         // iPad's tab bar sits at the top: nothing at the bottom to rest on.
         #expect(ShellInsets.resting(contentBottom: 20, windowBottom: 20) == .onSafeArea)
         #expect(ShellInsets.onTabBar.banner > ShellInsets.onSafeArea.banner)
+    }
+
+    /// Android's `bottomInset + bannerHeight`: on the banner only while it shows.
+    @Test func toastsStackOnTheBannerWhileOffline() {
+        #expect(ShellInsets.onTabBar.toastBottom(offline: false, bannerHeight: 36) == 96)
+        #expect(ShellInsets.onTabBar.toastBottom(offline: true, bannerHeight: 36) == 132)
+        #expect(ShellInsets.onSafeArea.toastBottom(offline: true, bannerHeight: 36) == 44)
+    }
+
+    /// On a tab root the banner floats 62 pt over the home indicator, 13 pt over the bar's top
+    /// edge (83 - 34 = 49 pt): the content clears 13 + 36.
+    @Test func screensClearTheBannerOverTheTabBar() {
+        let clearance = ShellInsets.bannerClearance(offline: true, keyboardShown: false, bannerHeight: 36, contentBottom: 83, windowBottom: 34)
+        #expect(clearance == 49)
+    }
+
+    /// Chat, a screenshot's comments: the banner rests on the home indicator, and the screen's
+    /// own bar (a `safeAreaBar` inside the clearance) rests on the banner.
+    @Test func screensWithoutTheTabBarRestTheirBarOnTheBanner() {
+        let clearance = ShellInsets.bannerClearance(offline: true, keyboardShown: false, bannerHeight: 36, contentBottom: 34, windowBottom: 34)
+        #expect(clearance == ShellInsets.onSafeArea.banner + 36)
+        // iPad's tab bar is at the top: the same.
+        #expect(ShellInsets.bannerClearance(offline: true, keyboardShown: false, bannerHeight: 36, contentBottom: 20, windowBottom: 20) == 44)
+    }
+
+    @Test func noClearanceOnlineOrWithTheKeyboardUp() {
+        #expect(ShellInsets.bannerClearance(offline: false, keyboardShown: false, bannerHeight: 36, contentBottom: 83, windowBottom: 34) == 0)
+        // The banner stays behind the keyboard; a composer rides on the keyboard as usual.
+        #expect(ShellInsets.bannerClearance(offline: true, keyboardShown: true, bannerHeight: 36, contentBottom: 34, windowBottom: 34) == 0)
+        // Not measured yet.
+        #expect(ShellInsets.bannerClearance(offline: true, keyboardShown: false, bannerHeight: 0, contentBottom: 83, windowBottom: 34) == 0)
+    }
+
+    @Test func clearanceRoundsUpToWholePoints() {
+        #expect(ShellInsets.bannerClearance(offline: true, keyboardShown: false, bannerHeight: 35.33, contentBottom: 34, windowBottom: 34) == 44)
     }
 }
 

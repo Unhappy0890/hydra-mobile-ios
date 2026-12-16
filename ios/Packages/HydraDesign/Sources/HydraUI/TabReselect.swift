@@ -25,7 +25,8 @@ extension View {
     /// when the person taps this screen's tab again. Apply it to the root `ScrollView`.
     ///
     /// It owns a `ScrollPosition` for them. A screen that binds its own position (for a hero, say)
-    /// passes it to `scrollToTopOnTabReselect(_:)` instead.
+    /// passes it to `scrollToTopOnTabReselect(_:)` instead. A `List` ignores `ScrollPosition`, so
+    /// this does nothing on one: use `scrollToTopOnTabReselect(firstRow:)` there.
     public func scrollToTopOnTabReselect() -> some View {
         modifier(OwnedScrollToTop())
     }
@@ -33,6 +34,22 @@ extension View {
     /// `scrollToTopOnTabReselect()` for a scroll view whose `.scrollPosition` you already bind.
     public func scrollToTopOnTabReselect(_ position: Binding<ScrollPosition>) -> some View {
         modifier(BoundScrollToTop(position: position))
+    }
+
+    /// `scrollToTopOnTabReselect()` for a `List`, which ignores `ScrollPosition`: scrolls the row
+    /// whose `.id` is `firstRow` to the top. Mark the list's first row with that id, and pass the id
+    /// of whichever row comes first when that changes (a signed-in header, say). Nothing happens
+    /// while no row has it, as Android's does nothing on an empty list.
+    ///
+    /// ```swift
+    /// List {
+    ///     AccountRow().id("account")
+    ///     …
+    /// }
+    /// .scrollToTopOnTabReselect(firstRow: "account")
+    /// ```
+    public func scrollToTopOnTabReselect(firstRow: some Hashable) -> some View {
+        modifier(RowScrollToTop(firstRow: AnyHashable(firstRow)))
     }
 }
 
@@ -65,6 +82,21 @@ private struct BoundScrollToTop: ViewModifier {
         content.onTabReselect {
             withAnimation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion)) {
                 position.scrollTo(edge: .top)
+            }
+        }
+    }
+}
+
+private struct RowScrollToTop: ViewModifier {
+    let firstRow: AnyHashable
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content.onTabReselect {
+                withAnimation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion)) {
+                    proxy.scrollTo(firstRow, anchor: .top)
+                }
             }
         }
     }

@@ -1,4 +1,5 @@
 import CloudFeature
+import Combine
 import SwiftUI
 import HydraData
 import HydraDesign
@@ -15,7 +16,9 @@ import SettingsFeature
 /// no "back returns to Home", and tapping the selected tab pops it to its root. See the "Tab bar
 /// spec" artboard. Android's `HydraMainContent` + `HydraTabsShell`.
 ///
-/// Debug states (`-HydraOpen`): `shell.toast` shows a toast with an action.
+/// Debug states (`-HydraOpen`): `shell.toast` shows a toast with an action; `shell.toastOverSheet`
+/// opens a sheet, then shows that toast over it; `shell.scrollToEnd` scrolls the screen to its end
+/// (with `-HydraOffline YES`, to see the last row rest on the banner).
 struct TabShell: View {
     let dependencies: HydraDependencies
     let model: AppShellModel
@@ -23,8 +26,10 @@ struct TabShell: View {
     @State private var navigation = TabNavigation()
     /// The selected tab, kept when iOS ends the app in the background (Android's `rememberSaveable`).
     @SceneStorage("hydra.tab") private var savedTab = AppTab.home.rawValue
-    @State private var toast: Toast?
+    @State private var toasts = ToastCenter()
     @State private var bannerHeight: CGFloat = 0
+    /// The banner stays behind the keyboard, so screens don't make room for it while it's up.
+    @State private var keyboardShown = false
     /// Each tab's bottom safe area (the tab bar's included while it shows) and the window's.
     @State private var contentBottom: [AppTab: CGFloat] = [:]
     @State private var windowBottom: CGFloat = 0
@@ -32,6 +37,9 @@ struct TabShell: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(PushCenter.self) private var push: PushCenter?
+    #if DEBUG
+    @State private var debugSheet = false
+    #endif
 
     var body: some View {
         TabView(selection: selection) {
@@ -69,16 +77,22 @@ struct TabShell: View {
                 .ignoresSafeArea(.keyboard)
                 .animation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion), value: insets)
         }
-        .overlay(alignment: .bottom) {
-            // Toasts stack on the offline banner while it shows (Android's `bottomInset + bannerHeight`).
-            ToastHost(toast: $toast, bottomInset: insets.toast + (model.offline ? bannerHeight : 0))
-                .animation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion), value: model.offline)
-                .animation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion), value: insets)
+        // Over sheets and full-screen covers too, in a window of their own.
+        .toastWindow(toasts)
+        // Toasts stack on the offline banner while it shows (Android's `bottomInset + bannerHeight`).
+        .onChange(of: insets.toastBottom(offline: model.offline, bannerHeight: bannerHeight), initial: true) {
+            toasts.bottomInset = $1
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardShown = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardShown = false
         }
         .environment(\.selectTab, SelectTabAction { navigation.show($0) })
         .environment(\.navigate, NavigateAction { route in navigation.push(route, on: navigation.tab) })
         .environment(\.account, AccountAccess(signedIn: model.signedIn, requestSignIn: { model.requestSignIn() }))
-        .environment(\.toast, ToastAction { toast = $0 })
+        .environment(\.toast, toasts.action)
         .environment(\.isOffline, model.offline)
         .environment(\.notificationsBadge, model.notificationsBadge)
         .environment(\.displayPreferences, model.displayPreferences)
@@ -117,10 +131,22 @@ struct TabShell: View {
         #if DEBUG
         .task {
             if let (debugTab, route) = DebugRoutes.requested { navigation.reset(tab: debugTab, route: route) }
-            if UserDefaults.standard.string(forKey: "HydraOpen") == "shell.toast" {
-                toast = Toast("Added to your library", style: .success, action: Toast.Action("Undo") {})
+            if DebugOpen.take("shell.toast") { toasts.show(Self.debugToast) }
+            if DebugOpen.take("shell.toastOverSheet") {
+                try? await Task.sleep(for: .milliseconds(600))
+                debugSheet = true
+                try? await Task.sleep(for: .milliseconds(900))
+                toasts.show(Self.debugToast)
+            }
+            if DebugOpen.take("shell.scrollToEnd") {
+                // Twice: lazy grids grow their content size as the end comes into view.
+                for _ in 0..<2 {
+                    try? await Task.sleep(for: .milliseconds(1_200))
+                    DebugScroll.toEnd()
+                }
             }
         }
+        .sheet(isPresented: $debugSheet) { DebugSheet() }
         #endif
     }
 
@@ -128,6 +154,22 @@ struct TabShell: View {
     private var insets: ShellInsets {
         ShellInsets.resting(contentBottom: contentBottom[navigation.tab] ?? windowBottom, windowBottom: windowBottom)
     }
+
+    /// How much bottom safe area `tab`'s screens get for the offline banner, so their last row and
+    /// their own bottom bar rest on it.
+    private func bannerClearance(_ tab: AppTab) -> CGFloat {
+        ShellInsets.bannerClearance(
+            offline: model.offline,
+            keyboardShown: keyboardShown,
+            bannerHeight: bannerHeight,
+            contentBottom: contentBottom[tab] ?? windowBottom,
+            windowBottom: windowBottom
+        )
+    }
+
+    #if DEBUG
+    private static let debugToast = Toast("Added to your library", style: .success, action: Toast.Action("Undo") {})
+    #endif
 
     private var friendsBadge: Text? {
         let count = model.friendsBadge
@@ -156,11 +198,14 @@ struct TabShell: View {
         TransitionScope {
             NavigationStack(path: path(for: tab)) {
                 root()
+                    .modifier(BannerClearance())
                     .navigationDestination(for: AppRoute.self) { route in
                         RouteDestination(route: route, dependencies: dependencies)
+                            .modifier(BannerClearance())
                     }
             }
         }
+        .environment(\.bannerClearance, bannerClearance(tab))
         .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { contentBottom[tab] = $0 }
         .environment(\.navigate, NavigateAction { route in navigation.push(route, on: tab) })
         .environment(\.tabReselect, navigation.reselect(tab))
@@ -176,9 +221,42 @@ struct TabShell: View {
     }
 }
 
+/// Gives a screen the bottom safe area the offline banner takes (`ShellInsets.bannerClearance`), so
+/// its last row and its own bottom bar rest on the banner. On each screen in the stack: safe area
+/// added outside a `NavigationStack` doesn't reach the screens in it.
+private struct BannerClearance: ViewModifier {
+    @Environment(\.bannerClearance) private var height
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: height).allowsHitTesting(false)
+        }
+    }
+}
+
+private extension EnvironmentValues {
+    @Entry var bannerClearance: CGFloat = 0
+}
+
 /// One shared-transition namespace per tab stack, for the avatar and search-header zooms.
 private struct TransitionScope<Content: View>: View {
     @Namespace private var namespace
     @ViewBuilder let content: Content
     var body: some View { content.environment(\.sharedTransitionNamespace, namespace) }
 }
+
+#if DEBUG
+/// `shell.toastOverSheet`: a sheet for the toast to show over.
+private struct DebugSheet: View {
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(["Sort by", "Filter", "Collections"], id: \.self) { Text($0) }
+            }
+            .navigationTitle("Sheet")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+#endif

@@ -86,6 +86,18 @@ import Testing
         #expect(!HydraTabRowLayout.prefersSegmented([HydraTab("Newest", systemImage: "arrow.down")], scrollable: false))
         #expect(!HydraTabRowLayout.prefersSegmented([], scrollable: false))
     }
+
+    /// Android's tab labels grow with the font scale; the segmented control's titles don't, so
+    /// larger text gets the capsules.
+    @Test func segmentedOnlyUpToTheLargestStandardTextSize() {
+        let plain = [HydraTab("Friends"), HydraTab("Global")]
+        #expect(HydraTabRowLayout.prefersSegmented(plain, scrollable: false, typeSize: .xSmall))
+        #expect(HydraTabRowLayout.prefersSegmented(plain, scrollable: false, typeSize: .large))
+        #expect(HydraTabRowLayout.prefersSegmented(plain, scrollable: false, typeSize: .xxxLarge))
+        #expect(!HydraTabRowLayout.prefersSegmented(plain, scrollable: false, typeSize: .accessibility1))
+        #expect(!HydraTabRowLayout.prefersSegmented(plain, scrollable: false, typeSize: .accessibility5))
+        #expect(!HydraTabRowLayout.prefersSegmented([HydraTab("Newest", systemImage: "arrow.down")], scrollable: false, typeSize: .large))
+    }
 }
 
 @Suite struct FullscreenViewerTests {

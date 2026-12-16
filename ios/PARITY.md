@@ -74,7 +74,10 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
   ↳ iOS: same text and wifi-off icon, fading and moving up from the bottom, but in a glass capsule rather than a `SurfaceHigh` strip (canvas)
 - [x] ⚠︎ Offline is debounced: goes offline only after 1500 ms (`OFFLINE_GRACE_MILLIS`); coming online hides immediately (0 ms); hides while no subscribers 5 s — `HydraAppViewModel.kt:113`
 - [x] Banner sits at bottom above tab bar (on tabs) or above system nav bar (detail screens), inset animates between the two — `HydraApp.kt:164`, `HydraApp.kt:385`
+- [ ] Banner overlays the screens with no content inset: at the end of a scroll it sits on the last rows, and on a detail screen over its bottom bar (comment bar, composer) — `HydraApp.kt:385`, `ScreenshotScreen.kt:806`
+  ↳ iOS: while the banner shows, the shell gives every screen of every tab its reach as bottom safe area (`ShellInsets.bannerClearance`, applied per screen in `TabShell`), so a scroll's last row and a screen's own bottom bar rest on the banner as they rest on the tab bar; none while the keyboard is up (the banner stays behind it). iOS's capsule floats higher than Android's strip, so it would hide a whole row
 - [x] Snackbar/toast host sits above bar and stacks above banner height while banner shows — `HydraApp.kt:187`
+  ↳ iOS: the toast is drawn in a window of its own over the app's (`ToastHost`, `ToastCenter`), so one fired while a sheet or full-screen cover is up shows over it; that window takes only touches on the toast, and VoiceOver still announces each message. On Android a `ModalBottomSheet` is a window of its own, so there a snackbar fired from a sheet draws under it. Debug: `-HydraOpen shell.toastOverSheet`
 - [ ] Toast look: black `Background` card, 4 px radius, 1 dp `BorderStrong` hairline, `Muted` text, action label in `Muted` text button — `HydraApp.kt:188`
   ↳ iOS: glass toast per the "Sheets, dialogs & toasts" artboard (Platform mapping), action as an outline button. Every toast holds 4 s and a new one replaces the last; Android queues them, and its sign-in snackbar (an action with no duration) stays until the screen leaves
 - [x] App-wide environment provided: snackbar host, app-lifetime coroutine scope (toasts/actions outlive screens), account access, display preferences, shared-transition scope — `HydraApp.kt:211`
@@ -150,7 +153,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 ### Navigation helpers
 - [x] Settled-navigation guard (see shell) — `SettledNavigation.kt:7`
 - [ ] `ScrollToTopOnTabReselect`: no-op if list empty; if first visible index > 6 jump to item 6 first, then animate to 0 — `TabReselect.kt:14`, `TabReselect.kt:19`
-  ↳ iOS: animates straight to the top edge (status-bar-tap style) without the jump-to-item-6 step; a reselect on a pushed screen first pops to the root — `TabReselect.swift` (shell-owned)
+  ↳ iOS: animates straight to the top edge (status-bar-tap style) without the jump-to-item-6 step; a reselect on a pushed screen first pops to the root — `TabReselect.swift` (shell-owned). A `List` ignores `ScrollPosition`, so it uses `scrollToTopOnTabReselect(firstRow:)`, which scrolls the row with that `.id` to the top (nothing while no row has it, as Android's no-op on an empty list)
 - [ ] Shared avatar (flies between destinations, key `avatar-<userId>`, once per user per screen, never inside sheet/dialog) and `search-header` shared bounds, 400 ms emphasized — `SharedAvatar.kt:39`, `SharedAvatar.kt:26`
   ↳ iOS: no shared-element flight; the zoom navigation transition (system timing, not 400 ms emphasized) grows the pushed screen out of the marked avatar/search field, off under Reduce Motion — needs `sharedAvatarDestination`/`sharedSearchHeaderDestination` on the destination screens
 
@@ -188,6 +191,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [x] Stats chips: like chip (heart, filled+white when liked) toggleable only if `onLike` given AND `isApproved`; else static; comments chip only when `showComments` — `ScreenshotUi.kt:164`
 - [x] Visibility badge only for own screenshots: Private → lock `core_ui_screenshot_only_me` "Only me"; FriendsOnly → friends icon `core_ui_screenshot_friends_only` "Friends only"; public no badge — `ScreenshotUi.kt:202`
 - [x] ScreenshotCard: with `showAuthor` shows author avatar+name and relative createdAt chip over image; otherwise a game row below (icon, title, relative capturedAt) that opens the screenshot — `ScreenshotUi.kt:223`
+  ↳ iOS: the author's avatar is the shared `UserAvatar` (the seeded picture on the user's colour, their letter when it can't load), as every other avatar. Android draws `owner.avatarUrl` on a blank `SurfaceLow` tile, which stays dark for someone with no picture — `ScreenshotUi.kt:259`
 - [x] Game title fallback: title ?: "Custom game" (`core_ui_screenshot_custom_game`) if custom else "Unknown game" (`core_ui_screenshot_unknown_game`) — `ScreenshotUi.kt:308`
 
 ### Review components
@@ -241,6 +245,12 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [ ] Pull-to-refresh box styled `SurfaceHighest` container, `Muted` indicator — `PullToRefresh.kt:29`
   ↳ iOS: native `.refreshable` refresh control; no Material container to style (tint would have to come from the app)
 - [x] No haptic feedback anywhere in Android (`HapticFeedback` not used); any iOS haptics are additive
+- [ ] `HydraTabRow` labels (`titleSmall`, in sp) grow with the font scale, on one line — `Tabs.kt:136`, `Tabs.kt:170`
+  ↳ iOS: the system segmented control's titles keep one size, so up to the largest standard size (`HydraTabRowLayout.segmentedLargestSize`, xxxLarge) the native control stays, and at the accessibility sizes the row draws as capsule tabs, whose labels grow and scroll sideways rather than truncate
+- [x] `FlowRow` measures each child with the row's width, so a long label wraps and its row grows (sort & filter chips, game tags) — `SortFilter.kt:108`
+  ↳ iOS: `FlowLayout` measures a child wider than the row again at the row's width, so its wrapped height counts
+- [ ] Icons are sized in dp, so they keep their size at any font scale — `HydraIcons.kt`
+  ↳ iOS: `HydraIconImage` scales `size` with Dynamic Type (relative to a text style), SF Symbols included: with no font around it, the symbol gets a font from `size`, so it follows `.dynamicTypeSize` inside `List` rows too. A font set around it still sizes the symbol. A screen that needs Android's fixed size pins it (`.dynamicTypeSize(.large)`)
 
 ### Possible gaps (no iOS equivalent planned)
 - Chat message sound (`SoundPool`, 0.35 volume, plays on every incoming chat message app-wide): no AVAudio/AudioToolbox usage found in `ios/` — `ChatMessageSound.kt:12`, `HydraAppViewModel.kt:57`
@@ -2235,7 +2245,7 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
   ↳ iOS: kept; `LegalLinks` uses `/pt-BR/` for a Portuguese device.
 - Account banner scrim (`SettingsScreen.kt:219-223`) and `sharedAvatar` shared-element transition (`:203`) are Android-specific; iOS conventions (glass, matched transition) not specified.
 - `ScrollToTopOnTabReselect` (`SettingsScreen.kt:104`): iOS tab-reselect behaviour only implicitly covered.
-  ↳ iOS: the root is a `List`, which ignores `scrollToTopOnTabReselect()`'s `ScrollPosition`; it scrolls to its first row through a `ScrollViewReader` instead.
+  ↳ iOS: the root is a `List`, which ignores `scrollToTopOnTabReselect()`'s `ScrollPosition`; it scrolls to its first row through a `ScrollViewReader` instead. HydraUI's `scrollToTopOnTabReselect(firstRow:)` does the same for any `List`, and replaces that reader when Settings adopts it.
 
 ## onboarding (`feature/onboarding`)
 Files: OnboardingScreen.kt (OS), OnboardingViewModel.kt (VM), SignInSheet.kt (SI), IntroOverlay.kt (IO), OnboardingMotion.kt (OM), OnboardingArt.kt (OA), HydraMark.kt (HM). Not an AppRoute: shown by `HydraApp` when `launchState == Onboarding` (no session / not completed); no analytics; no haptics.

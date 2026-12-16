@@ -161,12 +161,17 @@ public enum HydraGlyph: Sendable, Equatable {
     case stroked(String)
 }
 
-/// Draws a `HydraIcon`: its SF Symbol, which follows the font, or its custom glyph in a square
-/// `size` points wide (scaled with Dynamic Type; 20 at the default size, a body-text symbol's
-/// footprint). Colour it with `.foregroundStyle`.
+/// Draws a `HydraIcon` `size` points wide at the default text size (20, a body-text symbol's
+/// footprint), scaled with Dynamic Type relative to `textStyle`: its SF Symbol, or its custom glyph
+/// in a square. Colour it with `.foregroundStyle`.
+///
+/// A font set around it (`.font(.caption2)`) sizes the SF Symbol instead, as for any symbol. With
+/// none, the symbol gets a font of its own from `size`: one left to the default font is sized by
+/// the system text size alone, so inside a `List` row it ignored `.dynamicTypeSize`.
 public struct HydraIconImage: View {
     private let icon: HydraIcon
     @ScaledMetric private var glyphSize: CGFloat
+    @Environment(\.font) private var font
 
     public init(_ icon: HydraIcon, size: CGFloat = 20, relativeTo textStyle: Font.TextStyle = .body) {
         self.icon = icon
@@ -176,11 +181,18 @@ public struct HydraIconImage: View {
     public var body: some View {
         if let name = icon.systemName {
             Image(systemName: name)
+                .font(Self.symbolFont(around: font, glyphSize: glyphSize))
         } else if let glyph = icon.glyph {
             GlyphView(glyph: glyph)
                 .frame(width: glyphSize, height: glyphSize)
                 .accessibilityHidden(true)
         }
+    }
+
+    /// The font around the icon, else one that draws the symbol `glyphSize` wide: a 17 pt (body)
+    /// symbol covers about 20 pt.
+    nonisolated static func symbolFont(around font: Font?, glyphSize: CGFloat) -> Font {
+        font ?? .system(size: glyphSize * 17 / 20)
     }
 }
 

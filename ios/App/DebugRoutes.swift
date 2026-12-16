@@ -24,12 +24,15 @@ enum DebugRoutes {
         case "reviews": return (.home, .reviews(gameId: game.id))
         case "reviewThread": return (.home, .reviewThread(gameId: game.id, reviewId: FakeData.reviews.first?.id ?? "r-1"))
         case "leaderboard": return (.ranking, .leaderboard(period: "week", scope: "global"))
-        case "gameLeaderboard": return (.ranking, .leaderboard(period: "week", scope: "global", gameId: game.id, title: game.title))
+        case "gameLeaderboard":
+            return (.ranking, .leaderboard(period: "week", scope: "global", gameId: game.id, title: game.title, coverURL: URL(string: game.coverUrl)))
         case "leaderboardStats": return (.ranking, .leaderboardStats)
         case "gameScreenshots": return (.home, .gameScreenshots(gameId: game.id, title: game.title))
         case "screenshot": return (.home, .screenshot(ownerId: FakeData.me.id, screenshotId: "s-1"))
         case "cloudSaves": return (.settings, .cloudSaves)
         case "gameCloud": return (.library, .gameCloud(gameId: game.id, title: game.title))
+        // A Hydra Classics game, the one with emulator saves in `FakeCloudRepository`.
+        case "gameCloudClassics": return (.library, .gameCloud(gameId: FakeData.classic.id, title: FakeData.classic.title))
         case "cloudGift": return (.home, .cloudGift(giftId: "gift-1"))
         case "recompilation": return (.home, .recompilation(objectId: "292030", slug: "witcher3-native"))
         case "profile": return (.friends, .profile(userId: friend.id, displayName: friend.displayName))

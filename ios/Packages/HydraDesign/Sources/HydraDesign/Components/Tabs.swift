@@ -39,16 +39,21 @@ public struct HydraTab: Hashable, Sendable {
 
 /// Android's `HydraTabRow`, shaped for iOS:
 ///
-/// - When the tabs fit side by side, and none carries an icon, it's the system segmented control
-///   ("Controls" artboard: "Rankings · By game · Your stats"); counts ride in the title.
-/// - Otherwise (`scrollable`, long labels, large text, or a sort arrow) it's a horizontally
+/// - When the tabs fit side by side, none carries an icon, and the text is at its default size or
+///   smaller, it's the system segmented control ("Controls" artboard: "Rankings · By game · Your
+///   stats"); counts ride in the title.
+/// - Otherwise (`scrollable`, long labels, a sort arrow, or larger text) it's a horizontally
 ///   scrolling row of capsule tabs: content, not glass. Re-tapping the selected capsule calls
 ///   `onSelect` again, which sort tabs use to flip direction, as on Android.
+///
+/// The segmented control's titles keep one size whatever the text size, while Android's tab labels
+/// (`titleSmall`, in sp) grow with it; the capsules' labels grow too, so larger text gets them.
 public struct HydraTabRow: View {
     private let tabs: [HydraTab]
     private let selectedIndex: Int
     private let scrollable: Bool
     private let onSelect: (Int) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(tabs: [HydraTab], selectedIndex: Int, scrollable: Bool = false, onSelect: @escaping (Int) -> Void) {
         self.tabs = tabs
@@ -58,7 +63,7 @@ public struct HydraTabRow: View {
     }
 
     public var body: some View {
-        if HydraTabRowLayout.prefersSegmented(tabs, scrollable: scrollable) {
+        if HydraTabRowLayout.prefersSegmented(tabs, scrollable: scrollable, typeSize: typeSize) {
             ViewThatFits(in: .horizontal) {
                 segmented
                 CapsuleTabRow(tabs: tabs, selectedIndex: selectedIndex, onSelect: onSelect)
@@ -91,6 +96,16 @@ public enum HydraTabRowLayout {
     public static func prefersSegmented(_ tabs: [HydraTab], scrollable: Bool) -> Bool {
         !scrollable && !tabs.isEmpty && tabs.allSatisfy { $0.systemImage == nil }
     }
+
+    /// `prefersSegmented(_:scrollable:)` at a text size: the segmented control's titles don't grow,
+    /// so at the accessibility sizes the capsules, whose labels do, take over. Up to the largest
+    /// standard size the fixed titles still read well, and the native control stays.
+    public static func prefersSegmented(_ tabs: [HydraTab], scrollable: Bool, typeSize: DynamicTypeSize) -> Bool {
+        typeSize <= segmentedLargestSize && prefersSegmented(tabs, scrollable: scrollable)
+    }
+
+    /// The largest standard text size: the largest the segmented control is used at.
+    public static let segmentedLargestSize = DynamicTypeSize.xxxLarge
 }
 
 private struct CapsuleTabRow: View {

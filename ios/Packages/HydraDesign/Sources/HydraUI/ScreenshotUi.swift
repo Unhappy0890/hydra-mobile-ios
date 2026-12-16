@@ -280,25 +280,36 @@ public struct ScreenshotCard: View {
 
     private var author: some View {
         HStack {
-            HStack(spacing: 6) {
-                RemoteImage(screenshot.owner.avatarUrl)
-                    .frame(width: 18, height: 18)
-                    .clipShape(.rect(cornerRadius: HydraRadius.extraSmall))
-                Text(screenshot.owner.displayName)
-                    .font(HydraFont.labelMedium)
-                    .foregroundStyle(Color(hex: 0xFFFFFF, opacity: 235.0 / 255))
-                    .lineLimit(1)
-            }
-            .padding(.leading, 2)
-            .padding(.trailing, 8)
-            .frame(height: 24)
-            .background(ScreenshotStyle.chipBackground, in: ScreenshotStyle.chipShape)
-            .overlay(ScreenshotStyle.chipShape.strokeBorder(ScreenshotStyle.chipBorder, lineWidth: 1))
-            .dynamicTypeSize(...BadgeFont.largestSize)
+            ScreenshotAuthorChip(owner: screenshot.owner)
             Spacer(minLength: 8)
             ScreenshotGlassChip(text: formatRelativeTime(screenshot.createdAt), icon: nil)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The author's avatar and name over a community screenshot. Android draws `owner.avatarUrl` on a
+/// blank tile, which stays black for someone with no picture; this uses the avatar every other
+/// user gets (the seeded picture on their colour, their letter when it can't load).
+struct ScreenshotAuthorChip: View {
+    let owner: UserSummary
+
+    static let avatarSize: CGFloat = 18
+
+    var body: some View {
+        HStack(spacing: 6) {
+            UserAvatar(user: owner, size: Self.avatarSize)
+            Text(owner.displayName)
+                .font(HydraFont.labelMedium)
+                .foregroundStyle(Color(hex: 0xFFFFFF, opacity: 235.0 / 255))
+                .lineLimit(1)
+        }
+        .padding(.leading, 2)
+        .padding(.trailing, 8)
+        .frame(height: 24)
+        .background(ScreenshotStyle.chipBackground, in: ScreenshotStyle.chipShape)
+        .overlay(ScreenshotStyle.chipShape.strokeBorder(ScreenshotStyle.chipBorder, lineWidth: 1))
+        .dynamicTypeSize(...BadgeFont.largestSize)
     }
 }
 

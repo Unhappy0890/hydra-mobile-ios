@@ -187,15 +187,21 @@ Add `-HydraRoute <case>` to open a pushed screen directly (`achievements`, `lead
 Add `-HydraSignedOut YES` to see a guest, `-HydraOffline YES` to see no network, `-HydraOnboarded NO`
 to see onboarding.
 
-Nothing can tap the simulator, so a state behind a tap (a sheet, a dialog, a menu, a selected tab
-or segment) is opened with `-HydraOpen <feature>.<state>`, for example `-HydraOpen search.filter`.
-Each feature reads it in its own screens, Debug only, and opens that state once on appear:
+Screenshots from the command line can't tap, so a state behind a tap (a sheet, a dialog, a menu,
+a selected tab or segment) is opened with `-HydraOpen <feature>.<state>`, for example
+`-HydraOpen search.filter`. Several states combine with commas (`-HydraOpen
+subpages.fixtures,compare.comparing`). Each feature reads it through HydraUI's `DebugOpen`, Debug
+only, and opens that state once per launch:
 
 ```swift
 #if DEBUG
-.task { if UserDefaults.standard.string(forKey: "HydraOpen") == "search.filter" { showFilter = true } }
+.task { if DebugOpen.take("search.filter") { showFilter = true } }
 #endif
 ```
+
+`DebugOpen.contains(_:)` checks without consuming, and `DebugOpen.state(in: "search")` returns the
+first state for a feature. Real taps, swipes and long-presses are covered by the XCUITests in
+`ios/UITests/` (`HydraUITestCase.launch(route:open:signedOut:offline:extra:)`).
 
 List the states your feature supports in a comment at the top of its entry screen.
 
