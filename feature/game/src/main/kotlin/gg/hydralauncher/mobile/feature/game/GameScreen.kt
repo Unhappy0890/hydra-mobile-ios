@@ -280,7 +280,10 @@ internal fun GameScreen(
                         onRetry = rankingViewModel::retry,
                         onMetric = rankingViewModel::selectMetric,
                         onProfileClick = { onProfileClick(it.toSummary()) },
-                        onViewFull = { onRankingClick(rankingViewModel.gameId, game.title, game.coverUrl, ranking.period, ranking.scope, rankingViewModel.metricId) },
+                        onViewFull = {
+                            val metricId = (ranking.board as? GameRankingBoard.Ready)?.metric?.id ?: rankingViewModel.metricId
+                            onRankingClick(rankingViewModel.gameId, game.title, game.coverUrl, ranking.period, ranking.scope, metricId)
+                        },
                     )
                 }
             } else {
