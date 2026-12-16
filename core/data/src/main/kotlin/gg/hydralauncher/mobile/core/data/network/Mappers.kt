@@ -306,6 +306,7 @@ internal fun UserGameDto.toRecentGame(playingNowId: String?) = RecentGame(
     achievementsUnlocked = unlockedAchievementCount,
     achievementsTotal = achievementCount,
     isPlayingNow = playingNowId == Game.id(shop, objectId),
+    hasCustomCover = customLibraryImageUrl != null,
 )
 
 /** A game in someone's profile library, shaped like your own so it shares the library card. */

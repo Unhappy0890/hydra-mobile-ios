@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -73,7 +74,7 @@ import gg.hydralauncher.mobile.core.ui.thumbnailUrl
 private const val GALLERY_COLUMNS = 3
 private val GalleryGap = 3.dp
 
-private val ChipFade = 24.dp
+private val ChipFade = 16.dp
 
 internal enum class GalleryFilter(@StringRes val label: Int) {
     All(R.string.profile_gallery_all),
@@ -220,17 +221,12 @@ private fun GalleryFilterChips(
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
-                if (!listState.canScrollForward) return@drawWithContent
                 val ltr = layoutDirection == LayoutDirection.Ltr
                 val fade = ChipFade.toPx()
-                drawRect(
-                    Brush.horizontalGradient(
-                        colors = listOf(Color.Black, Color.Transparent),
-                        startX = if (ltr) size.width - fade else fade,
-                        endX = if (ltr) size.width else 0f,
-                    ),
-                    blendMode = BlendMode.DstIn,
-                )
+                val moreOnLeft = if (ltr) listState.canScrollBackward else listState.canScrollForward
+                val moreOnRight = if (ltr) listState.canScrollForward else listState.canScrollBackward
+                if (moreOnLeft) fadeEdge(edge = 0f, inner = fade)
+                if (moreOnRight) fadeEdge(edge = size.width, inner = size.width - fade)
             },
         state = listState,
         contentPadding = PaddingValues(horizontal = 16.dp),
@@ -250,6 +246,11 @@ private fun GalleryFilterChips(
         }
     }
 }
+
+private fun DrawScope.fadeEdge(edge: Float, inner: Float) = drawRect(
+    Brush.horizontalGradient(colors = listOf(Color.Black, Color.Transparent), startX = inner, endX = edge),
+    blendMode = BlendMode.DstIn,
+)
 
 private fun LazyListScope.souvenirNotices(state: ProfileSouvenirsState, onDismissNotice: () -> Unit) {
     if (state.limitReached) {
