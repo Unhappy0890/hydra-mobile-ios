@@ -32,6 +32,26 @@ public struct RecompilationScreen: View {
     }
 }
 
+/// Android's `navigateToRecompilationReviews` and the match behind `navigateBackToGame`.
+enum RecompilationRoutes {
+    /// The Reviews page for a recompilation: the game id carries the classics prefix, and the slug
+    /// and name ride along for the title and the port's reviews.
+    static func reviews(_ summary: RecompilationSummary) -> AppRoute {
+        .reviews(
+            gameId: Game.id(shop: LibraryGame.classicsShop, objectId: summary.objectId),
+            recompilationSlug: summary.slug,
+            recompilationName: summary.name
+        )
+    }
+
+    /// True for the game page of `gameId`: the previous entry that `back(to:orPush:)` pops to.
+    static func isGame(_ gameId: String) -> @MainActor (AppRoute) -> Bool {
+        { route in
+            if case let .game(id, _) = route { id == gameId } else { false }
+        }
+    }
+}
+
 private enum Layout {
     static let readmePreview: CGFloat = 260
     static let notesPreview: CGFloat = 140
@@ -121,11 +141,7 @@ struct RecompilationContent: View {
             .padding(.horizontal, 16)
             .padding(.top, 20)
         ReviewsCard(details: details) {
-            navigate(.reviews(
-                gameId: Game.id(shop: LibraryGame.classicsShop, objectId: details.summary.objectId),
-                recompilationSlug: details.summary.slug,
-                recompilationName: details.summary.name
-            ))
+            navigate(RecompilationRoutes.reviews(details.summary))
         }
         .padding(.horizontal, 16)
         .padding(.top, 24)
@@ -149,9 +165,7 @@ struct RecompilationContent: View {
     /// Android's `navigateBackToGame`: back to the game page when this was opened from it, else a
     /// new one.
     private func openGame(_ id: String) {
-        stack.back(to: { route in
-            if case let .game(gameId, _) = route { gameId == id } else { false }
-        }, orPush: .game(gameId: id))
+        stack.back(to: RecompilationRoutes.isGame(id), orPush: .game(gameId: id))
     }
 
     private func readmeHeader(_ details: RecompilationDetails, expanded: Bool, collapse: @escaping () -> Void) -> some View {

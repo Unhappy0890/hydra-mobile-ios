@@ -38,7 +38,7 @@ public struct ReviewsScreen: View {
             reviewActions: reviewActions,
             onRefresh: refresh,
             onProfileClick: { navigate(profileRoute($0)) },
-            onReviewClick: { navigate(.reviewThread(gameId: model.gameId, reviewId: $0, recompilationSlug: model.recompilationSlug)) },
+            onReviewClick: { navigate(GameRoutes.reviewThread(gameId: model.gameId, reviewId: $0, recompilationSlug: model.recompilationSlug)) },
             onWriteReview: writeReview,
             onSubmitReview: submitReview
         )

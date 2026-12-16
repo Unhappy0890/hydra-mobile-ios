@@ -259,13 +259,18 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 Scope: everything except Achievements*/CompareAchievements*. Strings in `feature/game/src/main/res/values/strings.xml`. No analytics calls exist anywhere in this module (grep: none). Routes in `GameNavigation.kt`.
 
 ### Navigation / routes (GameNavigation.kt)
-- [ ] `GameRoute(gameId, fromSurprise=false)` -> `AppRoute.game(gameId:fromSurprise:)`; `ReviewsRoute(gameId, recompilationSlug?, recompilationName?)` -> `AppRoute.reviews`; `ReviewThreadRoute(gameId, reviewId, recompilationSlug?)` -> `AppRoute.reviewThread` — `GameNavigation.kt:23`
-- [ ] Recompilation reviews open `ReviewsRoute("classics:<objectId>", slug, name)` (gameId prefixed with `LibraryGame.CLASSICS_SHOP`) — `GameNavigation.kt:65`
-- [ ] Game page's review tap passes slug=null; Reviews page's review tap passes its own `recompilationSlug` on to the thread — `GameNavigation.kt:94`, `GameNavigation.kt:120`
+- [x] `GameRoute(gameId, fromSurprise=false)` -> `AppRoute.game(gameId:fromSurprise:)`; `ReviewsRoute(gameId, recompilationSlug?, recompilationName?)` -> `AppRoute.reviews`; `ReviewThreadRoute(gameId, reviewId, recompilationSlug?)` -> `AppRoute.reviewThread` — `GameNavigation.kt:23`
+  ↳ iOS: `RouteDestination` maps `.game`, `.achievements`, `.compareAchievements`, `.reviews` and `.reviewThread` to their screens with every parameter (including `fromSurprise`, slug and name).
+- [x] Recompilation reviews open `ReviewsRoute("classics:<objectId>", slug, name)` (gameId prefixed with `LibraryGame.CLASSICS_SHOP`) — `GameNavigation.kt:65`
+  ↳ iOS: `RecompilationRoutes.reviews` builds `.reviews(gameId: "launchbox:<objectId>", slug, name)`; the Reviews page uses the slug and name for the title, the port summary and its reviews, and hands the slug on to the thread. Tested.
+- [x] Game page's review tap passes slug=null; Reviews page's review tap passes its own `recompilationSlug` on to the thread — `GameNavigation.kt:94`, `GameNavigation.kt:120`
+  ↳ iOS: `GameRoutes.reviewThread` is used by both: the game page passes no slug, the Reviews page passes `model.recompilationSlug`. Tested.
 - [x] ⚠︎ "Next suggestion" REPLACES the current game (pops it inclusive, pushes `game(fromSurprise:true)`), not a plain push — `GameNavigation.kt:42`
   ↳ iOS: `GameViewModel.rollSuggestion(on:)` calls `\.stack.replaceTop(.game(gameId:fromSurprise: true))`; tested with a capturing `StackAction`.
-- [ ] ⚠︎ `navigateBackToGame`: pops if previous entry is the same game, else pushes `game` (used by sibling screens) — `GameNavigation.kt:49`
-- [ ] Every destination wrapped in `ProvideNavTransition` (shared-avatar transitions) — `GameNavigation.kt:87`
+- [x] ⚠︎ `navigateBackToGame`: pops if previous entry is the same game, else pushes `game` (used by sibling screens) — `GameNavigation.kt:49`
+  ↳ iOS: Android's two callers are the recompilation page and the leaderboard screens; both call `@Environment(\.stack).back(to:orPush:)` matching `.game` with the same id (classics ids keep their `launchbox:` prefix, so they match only themselves). `CompareAchievementsScreen` and the other Game screens use a plain push, as Android's `navigateToGame` does. Tested for the recompilation page.
+- [x] Every destination wrapped in `ProvideNavTransition` (shared-avatar transitions) — `GameNavigation.kt:87`
+  ↳ iOS: each tab stack provides the shared namespace once (`TransitionScope` in `TabShell`), so no per-destination wrapper is needed. Game's avatar sources match Android's `shared = true` uses: the review card author, the thread's review author and each replier's first reply. No Game destination is a shared-avatar target.
 
 ### Game page (GameScreen / GameViewModel)
 States
@@ -479,7 +484,7 @@ Opened from the game page "See all" (`GameNavigation.kt:104`, `HydraApp.kt:323`)
 - [x] Progress math: total=count, unlocked=isUnlocked count, hidden=count of `hidden`, points=sum unlocked points (null->0), maxPoints=sum all points — `AchievementsViewModel.kt:196-206`
 - [x] Filter tabs All / Unlocked / Locked (`achievements_filter_all|unlocked|locked`) with counts total / unlocked / total-unlocked; only shown when inLibrary — `AchievementsScreen.kt:421-433`
 - [x] ⚠︎ Filter is forced to All when game not in library (even if a stored filter exists) — `AchievementsViewModel.kt:141`
-- [ ] Filter, per-section sorts, revealed ids and query persist in saved state (survive process/config recreation) under keys `filter`, `sort_<Kind>`, `revealed`, `query` — `AchievementsViewModel.kt:119-129,188-192`
+- [x] Filter, per-section sorts, revealed ids and query persist in saved state (survive process/config recreation) under keys `filter`, `sort_<Kind>`, `revealed`, `query` — `AchievementsViewModel.kt:119-129,188-192`
   ↳ iOS: kept in the view model, so it survives pushes, tab switches and coming back. It doesn't survive iOS ending the app, but nothing would use it: only the selected tab is restored (`TabShell`'s `@SceneStorage`), not the navigation stack this screen sits on.
 - [x] Catalogue summary (unowned) stat card: "Achievements" (`game_achievements`) = total, "Points" (`achievements_points`) = maxPoints only if > 0, "Hidden" (`achievements_hidden`) = hidden count — `AchievementsScreen.kt:438-443`
 - [x] Track card (unowned): trophy tile, "Track your progress" (`achievements_track_title`), "Add it to your library to see what you unlock" (`achievements_track_message`), button "Add" (`achievements_track_add`) with plus icon, 40pt — `AchievementsScreen.kt:447-481`
@@ -564,7 +569,7 @@ Opened from a profile's game list when the viewer can compare, else that tap ope
 - [x] Concealed row text: "Hidden achievement" / "Contains spoilers · tap to reveal" — `CompareAchievementsScreen.kt:502,505`
 - [x] Status cells (60pt) per player (mine only when comparing): check-circle (muted) if unlocked else lock (placeholder color), date (short locale style) when `at` present, "HC" tag (`compare_hardcore`) when `hardcoreAt != nil`; a11y "{who}: Unlocked|Locked" (`compare_status_unlocked|locked`) — `CompareAchievementsScreen.kt:536-553`
   ↳ iOS: the cells sit flush, with no gap between them, so they line up under the 60 pt column headers.
-- [ ] Persisted in saved state: comparing, filter, sort, query, revealed keys — `CompareAchievementsViewModel.kt:103-121,192-197`
+- [x] Persisted in saved state: comparing, filter, sort, query, revealed keys — `CompareAchievementsViewModel.kt:103-121,192-197`
   ↳ iOS: kept in the view model, so it survives pushes, tab switches and coming back. It doesn't survive iOS ending the app, but nothing would use it: only the selected tab is restored (`TabShell`'s `@SceneStorage`), not the navigation stack this screen sits on.
 
 ### Possible gaps (no iOS equivalent planned)

@@ -26,6 +26,12 @@ enum GameRoutes {
         .game(gameId: gameId, fromSurprise: true)
     }
 
+    /// A review's thread. The game page passes no slug (`onReviewClick(gameId, reviewId, null)`); the
+    /// Reviews page passes its own `recompilationSlug` on, so the thread reads the port's review.
+    static func reviewThread(gameId: String, reviewId: String, recompilationSlug: String? = nil) -> AppRoute {
+        .reviewThread(gameId: gameId, reviewId: reviewId, recompilationSlug: recompilationSlug)
+    }
+
     static func leaderboard(
         gameId: String,
         title: String,

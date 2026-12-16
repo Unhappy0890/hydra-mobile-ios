@@ -247,7 +247,7 @@ struct GamePage: View {
                         review: review,
                         header: .author,
                         onHeaderClick: { navigate(GameRoutes.profile(review.author)) },
-                        onClick: { navigate(.reviewThread(gameId: model.gameId, reviewId: review.id)) },
+                        onClick: { navigate(GameRoutes.reviewThread(gameId: model.gameId, reviewId: review.id)) },
                         onVote: reviewActions.voteOn(review),
                         onDelete: reviewActions.deleteOf(review),
                         onReport: reviewActions.reportOf(review)
