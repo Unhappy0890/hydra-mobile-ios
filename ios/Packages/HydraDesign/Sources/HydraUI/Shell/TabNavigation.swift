@@ -52,10 +52,10 @@ public struct TabNavigation: Sendable {
 
     /// A shortcut to a tab from content: Home's "See library", a profile's "Friends" or
     /// "Settings", a leaderboard's "Find friends". Android drops every screen over the tab shell
-    /// (`popToOnce<TabsRoute>`) and then selects the tab, so its section shows: here the current
-    /// tab's stack and the destination's both go back to their roots.
+    /// (`popToOnce<TabsRoute>`) and then selects the tab, so its section shows. Here the
+    /// destination goes back to its root, so its section shows; the tab you came from keeps its
+    /// stack, as every iOS tab does (the user chose iOS tab conventions over Android's).
     public mutating func show(_ next: AppTab) {
-        paths[tab] = []
         paths[next] = []
         tab = next
     }

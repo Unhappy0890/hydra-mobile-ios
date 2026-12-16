@@ -109,6 +109,11 @@ struct TabShell: View {
             #endif
             await push?.notificationPermissionEffect()
         }
+        // Android's HydraAppViewModel: every arriving friend message plays the chat sound.
+        .task {
+            let sound = ChatMessageSound()
+            for await _ in dependencies.chat.incomingMessages() { sound.play() }
+        }
         #if DEBUG
         .task {
             if let (debugTab, route) = DebugRoutes.requested { navigation.reset(tab: debugTab, route: route) }

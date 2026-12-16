@@ -230,9 +230,9 @@ private final class ForegroundOfficialChat: OfficialChatRepository, @unchecked S
         #expect(navigation.reselect(.library).count == 0)
     }
 
-    /// Android's `popToOnce<TabsRoute>` then `currentTab = Friends`: the detail screens go and the
-    /// tab's section shows.
-    @Test func showingATabFromContentDropsPushedScreens() {
+    /// Android's `popToOnce<TabsRoute>` then `currentTab = Friends`: the tab's section shows. The
+    /// tab left keeps its stack, as iOS tabs do.
+    @Test func showingATabFromContentShowsItsRootAndKeepsTheOtherStack() {
         var navigation = TabNavigation()
         navigation.push(.officialChat, on: .friends, now: at(0))
         navigation.tapTab(.home)
@@ -240,7 +240,7 @@ private final class ForegroundOfficialChat: OfficialChatRepository, @unchecked S
         navigation.push(.profile(userId: "u-1"), on: .home, now: at(2_000))
         navigation.show(.friends)
         #expect(navigation.tab == .friends)
-        #expect(navigation.path(.home).isEmpty)
+        #expect(navigation.path(.home) == [.game(gameId: "steam:1"), .profile(userId: "u-1")])
         #expect(navigation.path(.friends).isEmpty)
     }
 

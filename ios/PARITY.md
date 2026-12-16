@@ -66,6 +66,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
   ↳ iOS: the shell provides `@Environment(\.notificationsBadge)`; Home and Leaderboards still observe `unreadCount` themselves. Home's bell shows it, but Ranking's doesn't: its `.overlay` badge on a toolbar `Button` isn't drawn in the iOS 26 toolbar (`BoardUi.swift` `RankingToolbar`; `ToolbarItem.badge(_:)` would be)
 - [x] Tab-switch shortcuts from content: Home "see library" → Library tab, "see friends" → Friends tab — `HydraApp.kt:256`
 - [x] ⚠︎ `onFindFriends` (leaderboards), `onLibraryClick` (leaderboards), profile `onFriendsClick`, profile `onSettingsClick`: pop back to the tab shell root (only if pop succeeded) THEN select Friends/Library/Friends/Settings tab — `HydraApp.kt:304`, `HydraApp.kt:307`, `HydraApp.kt:336`, `HydraApp.kt:346`
+  ↳ iOS: the chosen tab goes back to its root; the tab you came from keeps its stack (iOS tab conventions, user's call).
 
 ### Foreground, offline, badges
 - [x] Foreground lifecycle (start/stop): chat + official chat sockets live only while on screen (`setForeground`); on foreground also `notificationsRepository.refreshCount()` — `HydraAppViewModel.kt:86`, `HydraApp.kt:173`
@@ -2079,7 +2080,7 @@ Android behaviour with no iOS plan evident in `ios/AGENTS.md` / `AppRoute.swift`
 - [x] ⚠︎ Replace-top-route navigation: Surprise game (`GameNavigation.kt:42`), screenshot prev/next (`ScreenshotsNavigation.kt:31-34`), `navigateBackToGame` (`GameNavigation.kt:49`) need pop/replace actions; `AppRoute` only pushes.
   ↳ iOS: closed in the shell: `@Environment(\.stack)` has `replaceTop(_:)` and `backOrPush(to:orPush:)`, both through the settle gate (`TabNavigation`). The game and screenshots features still have to call them.
 - [x] ⚠︎ "Select tab" actions from deep inside screens (profile Edit sheet "Settings" link `HydraApp.kt:346-348`; own-friends strip View all/Add `ProfileScreen.kt:937,944`): `\.selectTab` exists, but no route case covers it.
-  ↳ iOS: closed: `\.selectTab` drops the pushed screens on the current tab and the chosen one before selecting it (Android's `popToOnce<TabsRoute>`), so it works from any depth; no route case is needed.
+  ↳ iOS: closed: `\.selectTab` drops the chosen tab's pushed screens before selecting it, so its section shows from any depth; the tab left keeps its stack (iOS tab conventions). No route case is needed.
 - [x] Push tap routing and stale-push replay guard (`PushEffects.kt:60`, `PushIntents.kt:9`, `MainActivity.kt:45`); notification channels (`PushNotifier.kt:28`); push registration retry backoff 5 s to 5 min (`PushRegistrar.kt:35,49`).
   ↳ iOS: tap routing (on top of the shown stack, chats single-top, recipient checked), replay (iOS delivers each tap once) and the 5 s ×2 to 5 min backoff match. There are no channels: the server's `thread-id` and `apns-collapse-id` group and replace pushes (`PUSH_BACKEND.md`).
 - [x] Cloud gift prompt is an app-root overlay, not a route (`CloudGiftPrompt.kt:47`, `HydraApp.kt:392`); onboarding gate is `LaunchState.Onboarding` (`HydraApp.kt:129`).
