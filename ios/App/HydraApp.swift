@@ -37,7 +37,8 @@ final class AppServices {
 
     private init() {
         let preferences = UserDefaultsKeyValueStore()
-        let (dependencies, push) = Self.graph(preferences: preferences)
+        let dependencies = Self.graph()
+        let push = dependencies.push
         self.dependencies = dependencies
         analytics = Analytics(dependencies: dependencies, appForeground: appForeground, store: preferences)
         let pushPreferences = PushPreferences(store: preferences)
@@ -55,42 +56,12 @@ final class AppServices {
         analytics.start()
     }
 
-    private static func graph(preferences: any KeyValueStore) -> (HydraDependencies, any PushRepository) {
+    private static func graph() -> HydraDependencies {
         #if DEBUG
         // `-HydraFakes YES` (Debug only) runs on in-memory fakes, to see every screen without a server.
-        if UserDefaults.standard.bool(forKey: "HydraFakes") {
-            let fake = HydraDependencies.fake()
-            return (fake, FakePushRepository(session: fake.session))
-        }
+        if UserDefaults.standard.bool(forKey: "HydraFakes") { return .fake() }
         #endif
-        let live = HydraDependencies.live(environment: .current)
-        return (live, livePush(live, preferences: preferences))
-    }
-
-    /// `NetworkPushRepository` on the live graph. `HydraDependencies` doesn't carry push, nor
-    /// the `AccountRepository` and `FeatureFlags` it follows, so push builds its own pair on the
-    /// same signed API and session (see the port report's requests).
-    private static func livePush(_ dependencies: HydraDependencies, preferences: any KeyValueStore) -> any PushRepository {
-        let account = AccountRepository(
-            api: dependencies.api,
-            session: dependencies.session,
-            offline: .live(),
-            network: dependencies.networkMonitor
-        )
-        let featureFlags = FeatureFlags(
-            api: dependencies.api,
-            session: dependencies.session,
-            network: dependencies.networkMonitor,
-            store: preferences
-        )
-        return NetworkPushRepository(
-            api: dependencies.api,
-            session: dependencies.session,
-            account: account,
-            featureFlags: featureFlags,
-            store: preferences,
-            environment: .current
-        )
+        return .live(environment: .current, apnsEnvironment: .current)
     }
 }
 

@@ -4,7 +4,10 @@ import HydraNetwork
 extension HydraDependencies {
     /// The real graph: one HTTP client for the API (signed by the session), the repositories on top.
     /// Each repository port replaces its `pending` argument with the live implementation.
-    public static func live(environment: HydraEnvironment) -> HydraDependencies {
+    public static func live(
+        environment: HydraEnvironment,
+        apnsEnvironment: NetworkPushRepository.APNsEnvironment
+    ) -> HydraDependencies {
         // Shared, app-lifetime services (Android's @Singletons). Later repository ports build on
         // these locals: `api`, `session`, `offline`, `network`, `preferences`, `account`, `flags`.
         let preferences = UserDefaultsKeyValueStore()
@@ -66,7 +69,15 @@ extension HydraDependencies {
             settings: NetworkSettingsRepository(api: api, account: account, featureFlags: flags, appVersion: appVersion),
             session: session,
             onboarding: onboarding,
-            networkMonitor: network
+            networkMonitor: network,
+            push: NetworkPushRepository(
+                api: api,
+                session: session,
+                account: account,
+                featureFlags: flags,
+                store: preferences,
+                environment: apnsEnvironment
+            )
         )
     }
 }

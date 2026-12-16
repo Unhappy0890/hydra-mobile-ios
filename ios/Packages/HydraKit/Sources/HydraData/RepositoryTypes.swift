@@ -16,7 +16,8 @@ public protocol PushRepository: Sendable {
     /// Whether push is available on this device; nil until known. Kotlin's `availability: StateFlow<Boolean?>`.
     var availability: AsyncStream<Bool?> { get }
     var currentAvailability: Bool? { get }
-    func register(installationId: String) async throws -> Bool
+    /// Sends the device's push address (the APNs token on iOS); false when the server refused it.
+    func register(token: String) async throws -> Bool
     func signedInUserId() async throws -> String?
     func isCurrentUser(userId: String) -> Bool
 }

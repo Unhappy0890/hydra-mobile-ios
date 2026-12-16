@@ -86,7 +86,7 @@ import Testing
 
     @Test func registeringSendsTheTokenWithThisInstallsID() async throws {
         let (push, _) = repository(session: TestSession(signedIn: true))
-        #expect(try await push.register(installationId: Self.token))
+        #expect(try await push.register(token: Self.token))
 
         let body = try #require(server.requests(method: "PUT", path: "/profile/push-token").first?.json)
         #expect(body["platform"] as? String == "ios")
@@ -100,10 +100,10 @@ import Testing
 
     @Test func theInstallationIDStaysTheSameAcrossLaunchesAndTokens() async throws {
         let (first, _) = repository(session: TestSession(signedIn: true))
-        #expect(try await first.register(installationId: Self.token))
+        #expect(try await first.register(token: Self.token))
         // Next launch, with a new token and a production build.
         let (next, _) = repository(session: TestSession(signedIn: true), environment: .production)
-        #expect(try await next.register(installationId: "ffee"))
+        #expect(try await next.register(token: "ffee"))
 
         let bodies = server.requests(method: "PUT", path: "/profile/push-token").map(\.json)
         #expect(bodies.count == 2)
@@ -115,7 +115,7 @@ import Testing
     @Test func aRefusedRegistrationReportsFailure() async throws {
         answer.register.withLock { $0 = .json(#"{"message":"nope"}"#, status: 500) }
         let (push, _) = repository(session: TestSession(signedIn: true))
-        #expect(try await push.register(installationId: Self.token) == false)
+        #expect(try await push.register(token: Self.token) == false)
     }
 
     @Test func registeringOfflineReportsFailure() async throws {
@@ -127,7 +127,7 @@ import Testing
         let push = NetworkPushRepository(
             api: api, session: session, account: account, featureFlags: flags, store: store, environment: .production
         )
-        #expect(try await push.register(installationId: Self.token) == false)
+        #expect(try await push.register(token: Self.token) == false)
     }
 
     @Test func theLanguageIsTheBareCode() {

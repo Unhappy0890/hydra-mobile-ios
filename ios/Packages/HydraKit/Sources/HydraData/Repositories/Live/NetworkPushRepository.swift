@@ -7,7 +7,7 @@ import Synchronization
 ///
 /// Android registers its Firebase installation ID, which is both the device's identity and what
 /// FCM delivers to. iOS has no installation ID: the OS hands the app an APNs device token. So
-/// `register(installationId:)` takes that token (its bytes as lowercase hex), and the request
+/// `register(token:)` takes that token (its bytes as lowercase hex), and the request
 /// pairs it with a stable per-install ID kept in preferences. Preferences go away
 /// when the app is deleted, as a Firebase installation does; the Keychain would outlive it.
 public final class NetworkPushRepository: PushRepository {
@@ -64,9 +64,9 @@ public final class NetworkPushRepository: PushRepository {
 
     public var currentAvailability: Bool? { state.value }
 
-    /// `installationId` is what the OS addresses this device's pushes to: on iOS the APNs device token.
-    public func register(installationId deviceToken: String) async throws -> Bool {
-        let request = RegisterAPNsTokenRequestDTO(
+    /// `token` is what the OS addresses this device's pushes to: on iOS the APNs device token.
+    public func register(token deviceToken: String) async throws -> Bool {
+        let request = RegisterPushTokenRequestDTO(
             installationId: installationID(),
             platform: Self.platform,
             language: Self.language(locale()),
@@ -74,7 +74,7 @@ public final class NetworkPushRepository: PushRepository {
             apnsEnvironment: environment.rawValue
         )
         return try await attempt { [api] in
-            try await api.client.send(HTTPRequest.json(.put, "profile/push-token", body: request))
+            try await api.registerPushToken(request: request)
         } != nil
     }
 
@@ -188,12 +188,3 @@ public final class NetworkPushRepository: PushRepository {
     }
 }
 
-/// `PUT profile/push-token` for an APNs device: Android's `RegisterPushTokenRequestDto` plus the
-/// APNs token and its environment. On Android the installation ID is itself the push address.
-struct RegisterAPNsTokenRequestDTO: Encodable, Sendable {
-    let installationId: String
-    let platform: String
-    let language: String
-    let token: String
-    let apnsEnvironment: String
-}

@@ -99,7 +99,7 @@ final class PushRegistrar {
         for await token in tokens {
             running?.cancel()
             await running?.value
-            running = Task { await self.retrying { try await self.push.register(installationId: token) } }
+            running = Task { await self.retrying { try await self.push.register(token: token) } }
         }
         running?.cancel()
     }
@@ -107,7 +107,7 @@ final class PushRegistrar {
     private func register() async throws -> Bool {
         guard let token = await requestToken() else { return false }
         preferences.registered = true
-        return try await push.register(installationId: token)
+        return try await push.register(token: token)
     }
 
     private func unregister() async {

@@ -48,6 +48,7 @@ extension HydraDependencies {
         let preferences = InMemoryKeyValueStore()
         preferences.set(onboarded, forKey: "hydra_app.onboarding_completed")
         let onboarding = PreferencesOnboardingRepository(store: preferences)
+        let session = FakeSessionRepository(signedIn: signedIn)
         return HydraDependencies(
             environment: .staging,
             api: HydraAPI(client: HTTPClient(environment: .staging)),
@@ -66,9 +67,10 @@ extension HydraDependencies {
             displayPreferences: PreferencesDisplayRepository(store: preferences),
             searchHistory: PreferencesSearchHistoryRepository(store: preferences),
             settings: FakeSettingsRepository(),
-            session: FakeSessionRepository(signedIn: signedIn),
+            session: session,
             onboarding: onboarding,
-            networkMonitor: FakeNetworkMonitor(online: online)
+            networkMonitor: FakeNetworkMonitor(online: online),
+            push: FakePushRepository(session: session)
         )
     }
 }

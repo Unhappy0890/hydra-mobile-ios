@@ -28,6 +28,7 @@ public final class HydraDependencies: Sendable {
     public let session: any SessionRepository
     public let onboarding: any OnboardingRepository
     public let networkMonitor: any NetworkMonitor
+    public let push: any PushRepository
 
     public init(
         environment: HydraEnvironment,
@@ -49,7 +50,8 @@ public final class HydraDependencies: Sendable {
         settings: any SettingsRepository,
         session: any SessionRepository,
         onboarding: any OnboardingRepository,
-        networkMonitor: any NetworkMonitor
+        networkMonitor: any NetworkMonitor,
+        push: any PushRepository
     ) {
         self.environment = environment
         self.api = api
@@ -71,5 +73,6 @@ public final class HydraDependencies: Sendable {
         self.session = session
         self.onboarding = onboarding
         self.networkMonitor = networkMonitor
+        self.push = push
     }
 }
