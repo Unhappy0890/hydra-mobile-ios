@@ -23,6 +23,9 @@ import androidx.compose.material3.TabIndicatorScope
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -66,8 +69,17 @@ fun HydraTabRow(
     scrollable: Boolean = false,
     fitContent: Boolean = false,
 ) {
+    val haptics = rememberHydraHaptics()
+    val currentOnSelect by rememberUpdatedState(onSelect)
+    // Taps on every press: picking the open tab again can act too, like flipping a sort direction.
+    val select: (Int) -> Unit = remember(haptics) {
+        { index ->
+            haptics.tap()
+            currentOnSelect(index)
+        }
+    }
     if (fitContent) {
-        FittedTabRow(tabs, selectedIndex, onSelect, modifier)
+        FittedTabRow(tabs, selectedIndex, select, modifier)
         return
     }
     val indicator: @Composable TabIndicatorScope.() -> Unit = {
@@ -77,7 +89,7 @@ fun HydraTabRow(
         )
     }
     val divider = @Composable { HydraDivider(color = HydraColors.Border) }
-    val content = @Composable { HydraTabs(tabs, selectedIndex, onSelect) }
+    val content = @Composable { HydraTabs(tabs, selectedIndex, select) }
     if (scrollable) {
         SecondaryScrollableTabRow(
             selectedTabIndex = selectedIndex,

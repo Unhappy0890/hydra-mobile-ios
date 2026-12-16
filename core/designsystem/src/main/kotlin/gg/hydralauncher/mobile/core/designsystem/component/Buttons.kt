@@ -68,9 +68,14 @@ fun HydraButton(
     }
     val padding = PaddingValues(horizontal = 16.dp)
     val sized = modifier.height(height).defaultMinSize(minWidth = 48.dp)
+    val haptics = rememberHydraHaptics()
     when (style) {
+        // Main actions tap back; outlined and destructive ones stay quiet.
         HydraButtonStyle.Primary -> Button(
-            onClick = onClick,
+            onClick = {
+                haptics.tap()
+                onClick()
+            },
             modifier = sized,
             enabled = enabled,
             shape = ButtonShape,

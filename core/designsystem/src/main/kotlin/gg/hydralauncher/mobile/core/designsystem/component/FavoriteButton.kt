@@ -126,6 +126,7 @@ fun HydraFavoriteButton(
     scrimAlpha: (() -> Float)? = null,
 ) {
     val animationsEnabled = rememberAnimationsEnabled()
+    val haptics = rememberHydraHaptics()
     val scope = rememberCoroutineScope()
     val color by animateColorAsState(
         targetValue = if (favorite) HydraColors.Favorite else HydraColors.Muted,
@@ -172,6 +173,7 @@ fun HydraFavoriteButton(
     ) {
         Surface(
             onClick = {
+                if (enabled) haptics.toggle(on = !favorite)
                 if (enabled && animationsEnabled) {
                     if (favorite) unlike() else like()
                 }

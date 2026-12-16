@@ -120,6 +120,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.WithPresence
 import gg.hydralauncher.mobile.core.designsystem.component.firstItemScroll
 import gg.hydralauncher.mobile.core.designsystem.component.heroScrollFade
 import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.designsystem.theme.NotoSansMono
@@ -267,9 +268,20 @@ internal fun ProfileScreen(
     var editingProfile by rememberSaveable { mutableStateOf(false) }
     val snackbar = LocalSnackbarHostState.current
     val resources = LocalResources.current
+    val haptics = rememberHydraHaptics()
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
+            when (event) {
+                ProfileEvent.RequestAccepted -> haptics.celebrate()
+                ProfileEvent.RequestSent, ProfileEvent.ProfileSaved -> haptics.success()
+                ProfileEvent.Offline,
+                ProfileEvent.FriendActionFailed,
+                ProfileEvent.ProfileSaveFailed,
+                ProfileEvent.ReportFailed,
+                -> haptics.error()
+                else -> Unit
+            }
             val message = when (event) {
                 ProfileEvent.RequestSent -> R.string.profile_friend_request_sent
                 ProfileEvent.RequestCancelled -> R.string.profile_request_cancelled
@@ -1582,7 +1594,9 @@ private fun rememberCopyFriendCode(): (String) -> Unit {
     val scope = rememberCoroutineScope()
     val copied = stringResource(R.string.profile_friend_code_copied)
     val label = stringResource(R.string.profile_friend_code)
+    val haptics = rememberHydraHaptics()
     return { code ->
+        haptics.success()
         scope.launch {
             clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, code)))
             snackbar.showSnackbar(copied)

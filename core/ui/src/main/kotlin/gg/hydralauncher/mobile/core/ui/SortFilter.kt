@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.component.Overline
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 
@@ -126,6 +127,7 @@ fun SheetChip(
     val shape = RoundedCornerShape(8.dp)
     val leading = icon ?: HydraIcons.Check.takeIf { selected }
     val content = if (selected) HydraColors.Background else HydraColors.Body
+    val haptics = rememberHydraHaptics()
     Row(
         modifier = Modifier
             .minimumInteractiveComponentSize()
@@ -135,7 +137,10 @@ fun SheetChip(
             .border(1.dp, if (selected) HydraColors.Muted else HydraColors.BorderStrong, shape)
             .combinedClickable(
                 role = role,
-                onClick = onClick,
+                onClick = {
+                    haptics.toggle(on = !selected)
+                    onClick()
+                },
                 onLongClick = onLongClick,
                 onLongClickLabel = onLongClickLabel,
             )

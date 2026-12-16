@@ -43,8 +43,12 @@ fun HydraChip(
     trailingIcon: ImageVector? = null,
     count: Int? = null,
 ) {
+    val haptics = rememberHydraHaptics()
     Surface(
-        onClick = onClick,
+        onClick = {
+            haptics.toggle(on = !selected)
+            onClick()
+        },
         modifier = modifier
             .height(36.dp)
             .semantics {

@@ -71,6 +71,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarLogo
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarRow
 import gg.hydralauncher.mobile.core.designsystem.component.rememberAnimationsEnabled
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.ui.LegalLinks
@@ -382,6 +383,7 @@ private fun StepDot(step: Int, selected: Boolean, onClick: () -> Unit) {
         label = "dotColor",
     )
     val stepDescription = stringResource(R.string.onboarding_step, step + 1, PAGE_COUNT)
+    val haptics = rememberHydraHaptics()
     Box(
         Modifier
             .size(30.dp, 44.dp)
@@ -389,7 +391,10 @@ private fun StepDot(step: Int, selected: Boolean, onClick: () -> Unit) {
                 contentDescription = stepDescription
                 this.selected = selected
             }
-            .clickable(role = Role.Tab, onClick = onClick),
+            .clickable(role = Role.Tab) {
+                if (!selected) haptics.tap()
+                onClick()
+            },
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(width, 6.dp).clip(RoundedCornerShape(3.dp)).background(color))

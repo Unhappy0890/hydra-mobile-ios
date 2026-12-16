@@ -93,6 +93,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.StatItem
 import gg.hydralauncher.mobile.core.designsystem.component.StatsCard
 import gg.hydralauncher.mobile.core.designsystem.component.StatusBadge
 import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Achievement
@@ -124,9 +125,11 @@ internal fun AchievementsScreen(
     val account = LocalAccountAccess.current
     val promptSignIn = rememberSignInSnackbar()
     val signInToAdd = stringResource(R.string.game_sign_in_to_add)
+    val haptics = rememberHydraHaptics()
 
     LaunchedEffect(viewModel) {
         viewModel.addResults.collect { added ->
+            if (added == AddResult.Failed) haptics.error() else haptics.success()
             val message = if (added == AddResult.Failed) addFailedMessage else addedMessage
             val result = snackbar.showSnackbar(message, undoLabel.takeIf { added == AddResult.Added }, duration = SnackbarDuration.Short)
             if (result == SnackbarResult.ActionPerformed) viewModel.removeFromLibrary()

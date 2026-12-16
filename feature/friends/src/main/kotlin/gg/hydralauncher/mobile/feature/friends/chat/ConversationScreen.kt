@@ -124,6 +124,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBar
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarRow
 import gg.hydralauncher.mobile.core.designsystem.component.rememberAnimationsEnabled
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ChatDraftImage
@@ -178,6 +179,14 @@ internal fun ConversationScreen(
     val clipboard = LocalClipboard.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
+    val haptics = rememberHydraHaptics()
+
+    /** Ticks as a reaction lands; picking your current one takes it back, silently. */
+    fun react(seq: Int, emoji: String) {
+        val mine = thread.messages.firstOrNull { it.seq == seq }?.reactions?.firstOrNull { it.fromMe }?.emoji
+        if (emoji != mine) haptics.toggle(on = true)
+        viewModel.react(seq, emoji)
+    }
     val copiedMessage = stringResource(R.string.chat_copied)
     val reportSentMessage = stringResource(R.string.chat_report_sent)
 
@@ -349,7 +358,7 @@ internal fun ConversationScreen(
                                     onSwipeReply = { message.seq?.let(viewModel::replyTo) },
                                     onQuoteClick = { message.replyToSeq?.let(::jumpTo) },
                                     onLinkClick = ::openLink,
-                                    onReactionClick = { emoji -> message.seq?.let { viewModel.react(it, emoji) } },
+                                    onReactionClick = { emoji -> message.seq?.let { react(it, emoji) } },
                                     onRevealImage = { id -> revealed = revealed + id },
                                     onOpenImage = { image -> openImage = message to image },
                                     onRetry = { viewModel.retry(message.id) },
@@ -481,7 +490,7 @@ internal fun ConversationScreen(
             friendName = friend.displayName,
             canSend = thread.canSend,
             onReact = { emoji ->
-                actionsMessage.seq?.let { viewModel.react(it, emoji) }
+                actionsMessage.seq?.let { react(it, emoji) }
                 actionsFor = null
             },
             onMoreReactions = {
@@ -540,7 +549,7 @@ internal fun ConversationScreen(
             recent = viewModel.recentEmoji,
             selected = thread.messages.firstOrNull { it.seq == pickerTarget }?.reactions?.firstOrNull { it.fromMe }?.emoji,
             onPick = { emoji ->
-                viewModel.react(pickerTarget, emoji)
+                react(pickerTarget, emoji)
                 pickerFor = null
             },
             onDismiss = { pickerFor = null },

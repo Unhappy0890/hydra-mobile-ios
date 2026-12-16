@@ -62,6 +62,7 @@ fun <T> HydraSegmented(
                 .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            val haptics = rememberHydraHaptics()
             options.forEach { option ->
                 val isSelected = option == selected
                 Row(
@@ -71,7 +72,12 @@ fun <T> HydraSegmented(
                         .clip(SegmentShape)
                         .background(if (isSelected) SelectedSegment else Color.Transparent)
                         .semantics { this.selected = isSelected }
-                        .clickable(role = Role.Tab) { if (!isSelected) onSelect(option) }
+                        .clickable(role = Role.Tab) {
+                            if (!isSelected) {
+                                haptics.tap()
+                                onSelect(option)
+                            }
+                        }
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),

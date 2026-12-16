@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,12 +29,17 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -50,6 +56,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
 import gg.hydralauncher.mobile.core.designsystem.component.SectionHeader
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.GameDetails
@@ -121,9 +128,20 @@ internal fun ReviewLockedNotice(modifier: Modifier = Modifier) {
     }
 }
 
+/** Floats over the bottom of the game page until the player answers it. */
 @Composable
-internal fun ReviewPromptCard(onLater: () -> Unit, onYes: () -> Unit, modifier: Modifier = Modifier) {
-    HydraCard(modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+internal fun ReviewPromptBalloon(onLater: () -> Unit, onYes: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .widthIn(max = BalloonMaxWidth)
+            .fillMaxWidth()
+            .shadow(16.dp, BalloonShape)
+            .background(HydraColors.SurfaceHigh, BalloonShape)
+            .border(1.dp, HydraColors.BorderStrong, BalloonShape)
+            // Keeps taps on the balloon from reaching the page under it.
+            .pointerInput(Unit) {}
+            .padding(start = 16.dp, top = 14.dp, end = 14.dp, bottom = 14.dp),
+    ) {
         Text(stringResource(R.string.game_review_prompt_title), style = MaterialTheme.typography.titleSmall)
         Text(
             stringResource(R.string.game_review_prompt_message),
@@ -131,23 +149,29 @@ internal fun ReviewPromptCard(onLater: () -> Unit, onYes: () -> Unit, modifier: 
             color = HydraColors.Secondary,
             modifier = Modifier.padding(top = 2.dp),
         )
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.align(Alignment.End).padding(top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             HydraButton(
                 text = stringResource(R.string.game_review_prompt_later),
                 onClick = onLater,
                 style = HydraButtonStyle.Outline,
-                height = 40.dp,
-                modifier = Modifier.weight(1f),
+                height = 44.dp,
+                borderColor = Color.Transparent,
             )
             HydraButton(
                 text = stringResource(R.string.game_review_prompt_yes),
                 onClick = onYes,
-                height = 40.dp,
-                modifier = Modifier.weight(1f),
+                height = 44.dp,
+                modifier = Modifier.widthIn(min = 72.dp),
             )
         }
     }
 }
+
+private val BalloonShape = RoundedCornerShape(16.dp)
+private val BalloonMaxWidth = 560.dp
 
 @Composable
 internal fun SummaryCard(summary: ReviewSummary, framed: Boolean = true) {
@@ -310,12 +334,16 @@ internal fun RatePrompt(onRate: (Int) -> Unit, modifier: Modifier = Modifier) {
                 color = HydraColors.Secondary,
             )
         }
+        val haptics = rememberHydraHaptics()
         for (score in 1..5) {
             val label = pluralStringResource(R.plurals.game_rate_stars, score, score)
             Box(
                 modifier = Modifier
                     .size(width = 36.dp, height = 48.dp)
-                    .clickable(role = Role.Button, onClickLabel = label) { onRate(score) }
+                    .clickable(role = Role.Button, onClickLabel = label) {
+                        haptics.tick()
+                        onRate(score)
+                    }
                     .semantics { contentDescription = label },
                 contentAlignment = Alignment.Center,
             ) {
@@ -348,10 +376,41 @@ internal fun ReviewSheet(
                 Text(stringResource(R.string.game_leave_review), style = MaterialTheme.typography.titleLarge)
                 Text(gameTitle, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val haptics = rememberHydraHaptics()
+            val currentScore by rememberUpdatedState(draft.score)
+            val pickScore by rememberUpdatedState { score: Int ->
+                // Each star the score lands on ticks, so sliding across them clicks like a dial.
+                if (score != currentScore) haptics.tick()
+                onScoreChange(score)
+            }
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                // Sliding a finger along the stars picks whichever one it's over.
+                modifier = Modifier.pointerInput(rtl) {
+                    val star = StarTarget.toPx()
+                    var picked = 0
+                    fun pickAt(x: Float) {
+                        val fromStart = if (rtl) size.width - x else x
+                        val score = (fromStart / star).toInt().coerceIn(0, 4) + 1
+                        if (score == picked) return
+                        picked = score
+                        pickScore(score)
+                    }
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            picked = 0
+                            pickAt(offset.x)
+                        },
+                    ) { change, _ ->
+                        change.consume()
+                        pickAt(change.position.x)
+                    }
+                },
+            ) {
                 for (score in 1..5) {
                     val selected = score <= draft.score
-                    IconButton(onClick = { onScoreChange(score) }, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = { pickScore(score) }, modifier = Modifier.size(StarTarget)) {
                         Icon(
                             imageVector = if (selected) HydraIcons.StarFilled else HydraIcons.Star,
                             contentDescription = stringResource(
@@ -409,6 +468,8 @@ internal fun ReviewSheet(
         }
     }
 }
+
+private val StarTarget = 48.dp
 
 @StringRes
 internal fun scoreLabel(score: Int): Int = when (score) {

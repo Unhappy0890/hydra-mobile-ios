@@ -74,6 +74,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.SheetActionItem
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.designsystem.theme.OverlineStyle
@@ -382,6 +383,7 @@ private fun ColumnScope.EmojiPicker(
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp),
         ) {
+            val haptics = rememberHydraHaptics()
             EmojiCategory.entries.forEach { entry ->
                 val active = entry == category
                 val label = categoryLabel(entry)
@@ -389,7 +391,10 @@ private fun ColumnScope.EmojiPicker(
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
-                        .clickable(role = Role.Tab, onClick = { category = entry })
+                        .clickable(role = Role.Tab) {
+                            if (!active) haptics.tap()
+                            category = entry
+                        }
                         .semantics {
                             contentDescription = label
                             this.selected = active
