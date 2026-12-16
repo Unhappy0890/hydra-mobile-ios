@@ -112,7 +112,8 @@ public final class FakeChatRepository: ChatRepository {
         let prepared = uris.enumerated().map { offset, uri in
             ChatDraftImage(id: "img-\(held.count + offset)", path: uri, contentType: "image/jpeg", width: 1200, height: 800, bytes: 250_000, spoiler: false)
         }
-        return ChatImagePick(images: held + prepared, error: nil)
+        // Only the newly added images, as the live repository returns.
+        return ChatImagePick(images: prepared, error: nil)
     }
 
     public func discardImages(images: [ChatDraftImage]) {}
