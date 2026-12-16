@@ -26,7 +26,7 @@ public struct GameCover: View {
             .background(HydraColors.surfaceLow)
             .overlay { CoverPlaceholderIcon() }
             .overlay {
-                if !url.trimmingCharacters(in: .whitespaces).isEmpty {
+                if !isBlank(url) {
                     let urls = steamCoverUrls(url, preferSmall: false)
                     RemoteImage(urls[0], fallbackURLs: Array(urls.dropFirst()), placeholderColor: .clear)
                 }
@@ -454,7 +454,7 @@ private struct AchievementProgress: View {
                     BadgeIcon(.trophy, size: iconSize + 1)
                         .foregroundStyle(platinum ? HydraColors.platinum : HydraColors.warning)
                 } else {
-                    Text(verbatim: "\(Int(entry.achievementProgress * 100))%")
+                    Text(verbatim: "\(achievementPercent(entry))%")
                         .font(textFont)
                         .foregroundStyle(HydraColors.body)
                 }
@@ -493,6 +493,13 @@ public var classicsRainbow: AngularGradient {
         ],
         center: .center
     )
+}
+
+/// The card's "NN%": Android's `(achievementProgress * 100).toInt()`, worked in `Float` as Kotlin
+/// does, so 29 of 100 reads "29%" (in `Double` it truncates to 28).
+func achievementPercent(_ entry: LibraryGame) -> Int {
+    guard entry.achievementsTotal > 0 else { return 0 }
+    return Int(Float(entry.achievementsUnlocked) / Float(entry.achievementsTotal) * 100)
 }
 
 /// The desktop's card playtime: minutes under 2 hours, whole hours after; "45m" / "18h" when short.

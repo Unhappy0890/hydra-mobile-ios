@@ -27,6 +27,12 @@ import HydraData
         #expect(classicsBadgeLabel(platform: platform) == expected)
     }
 
+    @Test(arguments: [(29, 100, 29), (0, 10, 0), (1, 3, 33), (2, 3, 66), (57, 100, 57), (9, 10, 90), (10, 10, 100), (0, 0, 0)])
+    func achievementPercentTruncatesInFloatAsKotlinDoes(unlocked: Int, total: Int, expected: Int) {
+        let entry = FakeData.libraryGame(FakeData.hades, minutes: 10, unlocked: unlocked, total: total)
+        #expect(achievementPercent(entry) == expected)
+    }
+
     @Test func onlyClassicsGetConsoleBadges() {
         let classic = FakeData.libraryGame(FakeData.classic, minutes: 10, unlocked: 0, total: 0)
         #expect(classicsBadgeLabel(classic) == "SNES")
