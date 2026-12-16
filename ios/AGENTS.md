@@ -183,6 +183,18 @@ xcrun simctl install "<sim>" <dd>/Build/Products/Debug-iphonesimulator/Hydra.app
 Add `-HydraRoute <case>` to open a pushed screen directly (`achievements`, `leaderboardStats`,
 `settings.privacy`, …; the list is in `ios/App/DebugRoutes.swift`).
 
+Nothing can tap the simulator, so a state behind a tap (a sheet, a dialog, a menu, a selected tab
+or segment) is opened with `-HydraOpen <feature>.<state>`, for example `-HydraOpen search.filter`.
+Each feature reads it in its own screens, Debug only, and opens that state once on appear:
+
+```swift
+#if DEBUG
+.task { if UserDefaults.standard.string(forKey: "HydraOpen") == "search.filter" { showFilter = true } }
+#endif
+```
+
+List the states your feature supports in a comment at the top of its entry screen.
+
 Previews and view-model tests use the same fakes (`FakeLibraryRepository()`, `HydraDependencies.fake()`).
 Look at what you built, next to the Android screen's code, and fix what's off before you report.
 
