@@ -22,11 +22,16 @@ struct OnboardingUiState: Equatable {
 final class OnboardingViewModel {
     private(set) var state = OnboardingUiState()
 
-    /// The auth page redirected back; tokens are being stored. The presenter's own flag, so it
-    /// tracks the real work.
+    /// The auth page redirected back; tokens are being stored (the presenter's own flag, so it
+    /// tracks the real work), or they are and the app is leaving onboarding.
     var returning: Bool {
-        state.signInOpen && activePresenter?.returning == true
+        finished || state.signInOpen && activePresenter?.returning == true
     }
+
+    /// Signed in and handed to `onFinished`. Android keeps its sheet up, "Returning to Hydra…",
+    /// until the app has left onboarding (`complete()` returns first); so does this, and Sign in
+    /// can't open again meanwhile, so `onFinished` runs once.
+    private(set) var finished = false
 
     /// The hosted sign-in page, for the "Opens … in a secure window" note.
     let signInURL: URL
@@ -109,20 +114,21 @@ final class OnboardingViewModel {
 
     /// Shows the hosted sign-in page (which also handles sign-up). Signing in finishes onboarding.
     func signIn(using presenter: SignInPresenter?) async {
-        guard let presenter, !state.signInOpen else { return }
+        guard let presenter, !state.signInOpen, !finished else { return }
         activePresenter = presenter
         state.signInOpen = true
         state.signInFailed = false
         let outcome = await presenter.signIn()
         activePresenter = nil
-        state.signInOpen = false
         switch outcome {
         case .signedIn:
-            // The app leaves onboarding (and marks it complete) from here.
+            // The app leaves onboarding (and marks it complete) from here; the page stays locked.
+            finished = true
             onFinished()
         case .cancelled:
-            break
+            state.signInOpen = false
         case .failed:
+            state.signInOpen = false
             state.signInFailed = true
         }
     }

@@ -64,7 +64,8 @@ struct FriendPlayingCard: View {
     let onClick: () -> Void
 
     var body: some View {
-        HydraCard(padding: EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12), action: onClick) {
+        // 64 pt like Android's; with large text it grows, keeping 8 pt above and below.
+        HydraCard(padding: EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12), action: onClick) {
             HStack(spacing: 12) {
                 UserAvatar(user: friend.user, size: 40, presence: friend.presence, ringColor: HydraColors.surfaceLow, shared: true)
                 VStack(alignment: .leading, spacing: 2) {
@@ -78,7 +79,7 @@ struct FriendPlayingCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(minHeight: 64)
+            .frame(minHeight: 48)
         }
         .frame(width: width)
     }
@@ -93,15 +94,23 @@ struct CatalogueRow: View {
     let onAdd: () -> Void
 
     @State private var stats: GameStats?
+    /// Room above the title for the add button (its 44 pt circle and 8 pt margins), which grows
+    /// with Dynamic Type like the button does.
+    @ScaledMetric(relativeTo: .body) private var addButtonClearance: CGFloat = 60
 
     var body: some View {
         let game = entry.game
         HydraCard(action: onClick) {
-            RemoteImage(game.heroUrl ?? game.coverUrl)
-                .frame(maxWidth: .infinity)
-                .frame(height: HomeRowMetrics.catalogueCardHeight)
-                .overlay { LinearGradient(stops: Self.scrim, startPoint: .top, endPoint: .bottom) }
-                .overlay(alignment: .bottomLeading) { details(game) }
+            // 150 pt like Android's, taller only when large text needs it: the details set the
+            // height past that, so they never clip.
+            details(game)
+                .padding(.top, entry.inLibrary ? 12 : addButtonClearance)
+                .frame(maxWidth: .infinity, minHeight: HomeRowMetrics.catalogueCardHeight, alignment: .bottomLeading)
+                .background {
+                    RemoteImage(game.heroUrl ?? game.coverUrl)
+                        .overlay { LinearGradient(stops: Self.scrim, startPoint: .top, endPoint: .bottom) }
+                }
+                .clipped()
         }
         .overlay(alignment: .topTrailing) {
             if !entry.inLibrary {

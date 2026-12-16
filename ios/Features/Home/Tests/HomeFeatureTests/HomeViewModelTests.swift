@@ -157,6 +157,84 @@ import HydraModel
         try await waitUntil { model.uiState.catalogue == .success(entries([FakeData.celeste])) && model.uiState.featured != nil }
     }
 
+    /// Home goes under a pushed screen or another tab (its task is cancelled), then comes back.
+    private func comeBack(_ model: HomeViewModel, from task: Task<Void, Never>) async -> Task<Void, Never> {
+        task.cancel()
+        await task.value
+        return started(model)
+    }
+
+    @Test func comingBackKeepsTheHeroAndTheCardsOnShow() async throws {
+        let model = makeModel()
+        let first = started(model)
+        try await waitUntil { catalogue.featuredCalls.count == 1 && catalogue.catalogueCalls.count == 1 }
+        catalogue.featuredCalls[0].yield(FakeData.witcher)
+        catalogue.catalogueCalls[0].continuation.yield(entries([FakeData.hades]))
+        try await waitUntil { model.uiState.featured != nil && model.uiState.catalogue != .loading }
+
+        let task = await comeBack(model, from: first)
+        defer { task.cancel() }
+
+        // The list is asked for again, to follow the library, with the cards still on show.
+        try await waitUntil { catalogue.catalogueCalls.count == 2 }
+        #expect(model.uiState.catalogue == .success(entries([FakeData.hades])))
+        #expect(model.uiState.featured == FakeData.witcher)
+        #expect(!model.uiState.featuredLoading)
+        let owned = [CatalogueEntry(game: FakeData.hades, inLibrary: true)]
+        catalogue.catalogueCalls[1].continuation.yield(owned)
+        try await waitUntil { model.uiState.catalogue == .success(owned) }
+        // Featured answered once: it isn't asked again.
+        #expect(catalogue.featuredCalls.count == 1)
+    }
+
+    @Test func aFailedRefreshOnComingBackKeepsTheCards() async throws {
+        let model = makeModel()
+        let first = started(model)
+        try await waitUntil { catalogue.catalogueCalls.count == 1 }
+        catalogue.catalogueCalls[0].continuation.yield(entries([FakeData.hades]))
+        try await waitUntil { model.uiState.catalogue != .loading }
+
+        let task = await comeBack(model, from: first)
+        defer { task.cancel() }
+        try await waitUntil { catalogue.catalogueCalls.count == 2 }
+        catalogue.catalogueCalls[1].continuation.finish(throwing: URLError(.notConnectedToInternet))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(model.uiState.catalogue == .success(entries([FakeData.hades])))
+    }
+
+    @Test func comingBackToAnErrorWaitsForRetry() async throws {
+        let model = makeModel()
+        let first = started(model)
+        try await waitUntil { catalogue.featuredCalls.count == 1 && catalogue.catalogueCalls.count == 1 }
+        catalogue.featuredCalls[0].finish(throwing: URLError(.timedOut))
+        catalogue.catalogueCalls[0].continuation.finish(throwing: URLError(.timedOut))
+        try await waitUntil { model.uiState.catalogue == .error && !model.uiState.featuredLoading }
+
+        let task = await comeBack(model, from: first)
+        defer { task.cancel() }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(model.uiState.catalogue == .error)
+        #expect(model.uiState.featured == nil && !model.uiState.featuredLoading)
+        #expect(catalogue.catalogueCalls.count == 1)
+        #expect(catalogue.featuredCalls.count == 1)
+
+        model.retry()
+        try await waitUntil { catalogue.featuredCalls.count == 2 && catalogue.catalogueCalls.count == 2 }
+        #expect(model.uiState.catalogue == .loading)
+    }
+
+    @Test func comingBackBeforeAnAnswerLoadsAgain() async throws {
+        let model = makeModel()
+        let first = started(model)
+        try await waitUntil { catalogue.featuredCalls.count == 1 && catalogue.catalogueCalls.count == 1 }
+
+        let task = await comeBack(model, from: first)
+        defer { task.cancel() }
+        try await waitUntil { catalogue.featuredCalls.count == 2 && catalogue.catalogueCalls.count == 2 }
+        #expect(model.uiState.featuredLoading)
+        #expect(model.uiState.catalogue == .loading)
+    }
+
     @Test func anEmptyCategoryIsASuccessWithNoEntries() async throws {
         let model = makeModel()
         let task = started(model)

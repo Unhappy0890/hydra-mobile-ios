@@ -54,7 +54,11 @@ struct FeaturedHero: View {
         .buttonStyle(.plain)
         .accessibilityHint("View game")
         .onAppear { onScreen = true }
-        .onDisappear { onScreen = false }
+        .onDisappear {
+            onScreen = false
+            // Also when the hero is going away for good, which may not get to the `onChange` below.
+            tilt.stop()
+        }
         .onChange(of: active, initial: true) { _, active in
             clock.setRunning(active)
             if active { tilt.start() } else { tilt.stop() }

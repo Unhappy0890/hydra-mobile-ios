@@ -45,6 +45,14 @@ final class HomeViewModel {
         var retry: Int
     }
 
+    // Android's view model outlives Home going under a pushed screen or another tab, and its
+    // sections keep their answers. Here `start()` runs again each time Home comes back, so these
+    // remember what's on show: the same request isn't loaded again from scratch.
+    /// The retry whose featured answer is on show.
+    @ObservationIgnored private var featuredShown: Int?
+    /// The request whose catalogue answer is on show.
+    @ObservationIgnored private var catalogueShown: CatalogueRequest?
+
     nonisolated static let recentLimit = 8
 
     init(
@@ -122,7 +130,9 @@ final class HomeViewModel {
     }
 
     private func observeFeatured() async {
-        await collectLatest(retryCount.stream()) { [self] _ in
+        await collectLatest(retryCount.stream()) { [self] retry in
+            // Featured answers once; back on Home it stays as it was, until "Retry".
+            guard featuredShown != retry else { return }
             uiState.featuredLoading = true
             uiState.featured = nil
             do {
@@ -130,11 +140,13 @@ final class HomeViewModel {
                     guard !Task.isCancelled else { return }
                     uiState.featuredLoading = false
                     uiState.featured = game
+                    featuredShown = retry
                 }
             } catch {
                 guard !Task.isCancelled else { return }
                 uiState.featuredLoading = false
                 uiState.featured = nil
+                featuredShown = retry
             }
         }
     }
@@ -142,15 +154,22 @@ final class HomeViewModel {
     private func observeCatalogue() async {
         await collectLatest(catalogueRequest.stream()) { [self] request in
             uiState.category = request.category
-            uiState.catalogue = .loading
+            let shown = catalogueShown == request
+            // An error stays until "Retry", as on Android.
+            if shown, uiState.catalogue == .error { return }
+            // Back on Home the list is asked for again, since only a live list follows what the
+            // library owns, but the cards stay on show meanwhile, and a failure keeps them.
+            if !shown { uiState.catalogue = .loading }
             do {
                 for try await entries in catalogueRepository.catalogue(category: request.category, take: cataloguePageSize) {
                     guard !Task.isCancelled else { return }
                     uiState.catalogue = .success(entries)
+                    catalogueShown = request
                 }
             } catch {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, !shown else { return }
                 uiState.catalogue = .error
+                catalogueShown = request
             }
         }
     }

@@ -157,6 +157,25 @@ import HydraModel
         #expect(last.y >= -1 && last.y < -0.9)
     }
 
+    @Test func coreMotionAnglesReadAsAndroidsGetOrientation() {
+        // Top edge lifting: Core Motion's pitch grows, Android's falls.
+        #expect(TiltFilter.androidAngles(pitch: 0.2, roll: 0).pitch == -0.2)
+        // Right edge dipping: both rolls grow, so the artwork shifts the same way on both.
+        #expect(TiltFilter.androidAngles(pitch: 0, roll: 0.2).roll == 0.2)
+    }
+
+    @Test func dippingTheRightEdgeMovesTheArtworkLeftAndTheLogoRight() {
+        var filter = TiltFilter()
+        let rest = TiltFilter.androidAngles(pitch: 0.8, roll: 0)
+        _ = filter.update(pitch: rest.pitch, roll: rest.roll)
+        let dipped = TiltFilter.androidAngles(pitch: 0.8, roll: 0.2)
+        let tilt = filter.update(pitch: dipped.pitch, roll: dipped.roll)
+        #expect(tilt.x > 0)
+        let still = HeroCamera.artwork(progress: 0, tilt: .zero, viewportWidth: 400, imageWidth: 1600)
+        #expect(HeroCamera.artwork(progress: 0, tilt: tilt, viewportWidth: 400, imageWidth: 1600).translationX < still.translationX)
+        #expect(HeroCamera.logoOffset(progress: 0, tilt: tilt).width > HeroCamera.logoOffset(progress: 0, tilt: .zero).width)
+    }
+
     @Test func aNewGripSettlesBackToNeutral() {
         var filter = TiltFilter()
         _ = filter.update(pitch: 0, roll: 0)

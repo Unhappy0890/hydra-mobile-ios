@@ -29,10 +29,8 @@ final class DeviceTilt {
         manager.deviceMotionUpdateInterval = Self.updateInterval
         manager.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self] motion, _ in
             guard let attitude = motion?.attitude else { return }
-            // Core Motion's pitch and roll turn the other way from Android's `getOrientation`.
-            let pitch = -attitude.pitch
-            let roll = -attitude.roll
-            MainActor.assumeIsolated { self?.receive(pitch: pitch, roll: roll) }
+            let angles = TiltFilter.androidAngles(pitch: attitude.pitch, roll: attitude.roll)
+            MainActor.assumeIsolated { self?.receive(pitch: angles.pitch, roll: angles.roll) }
         }
     }
 
@@ -57,6 +55,14 @@ struct TiltFilter: Equatable {
     static let restFollow = 0.02
     /// Smoothing of the output; lower is calmer.
     static let smoothing = 0.15
+
+    /// Core Motion's attitude as Android's `SensorManager.getOrientation` reads it. Core Motion
+    /// follows the right-hand rule: pitch grows as the top edge lifts (+π/2 held upright), roll as
+    /// the right edge dips. Android's pitch, `asin(-R[7])`, grows as the top edge dips, so it
+    /// flips; its roll, `atan2(-R[6], R[8])`, grows as the right edge dips, so it doesn't.
+    static func androidAngles(pitch: Double, roll: Double) -> (pitch: Double, roll: Double) {
+        (-pitch, roll)
+    }
 
     private var restPitch: Double?
     private var restRoll: Double?

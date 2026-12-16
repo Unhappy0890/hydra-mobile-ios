@@ -82,9 +82,27 @@ import HydraUI
         await model.signIn(using: presenter)
 
         #expect(finished == 1)
-        #expect(!model.state.signInOpen)
         #expect(!model.state.signInFailed)
-        #expect(!model.returning)
+        // As Android's sheet, which stays up until the app has left onboarding: the pager stays
+        // locked and the note says it's returning.
+        #expect(model.state.signInOpen)
+        #expect(model.returning)
+    }
+
+    @Test func signingInFinishesOnboardingOnce() async {
+        var finished = 0
+        let model = Self.model { finished += 1 }
+        let session = FakeSessionRepository(signedIn: false)
+        let callback = URL(string: "hydralauncher://auth?payload=abc")!
+        let first = SignInPresenter(session: session, authenticator: StubAuthenticator(.success(callback)))
+        await model.signIn(using: first)
+
+        // A tap on Sign in before the app has moved on opens nothing and finishes nothing again.
+        let pending = PendingAuthenticator()
+        await model.signIn(using: SignInPresenter(session: session, authenticator: pending))
+
+        #expect(finished == 1)
+        #expect(pending.presentations == 0)
     }
 
     @Test func closingTheSignInPageStaysOnTheLastStep() async {

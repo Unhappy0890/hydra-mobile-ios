@@ -128,11 +128,14 @@ struct OnboardingContent: View {
                 let size = proxy.size
                 ZStack(alignment: .top) {
                     pager(size: size, insets: insets)
+                    // Read first, as on Android, where it's the top of the screen.
                     header(topInset: insets.top)
+                        .accessibilitySortPriority(1)
                     if !timeline.introDone || debug.clock != nil {
                         intro
                     }
                 }
+                .accessibilityElement(children: .contain)
                 .frame(width: size.width, height: size.height)
                 .coordinateSpace(.named(OnboardingSpace.name))
             }
@@ -177,6 +180,8 @@ struct OnboardingContent: View {
                     }
                     .frame(width: size.width, height: size.height)
                     .clipped()
+                    // VoiceOver reads the step on show; the others come with a swipe or Next.
+                    .accessibilityHidden(page != currentPage)
                     .id(page)
                 }
             }
@@ -259,12 +264,22 @@ private struct OnboardingPage: View {
                     .accessibilityHidden(true)
 
                 let entrance = page == 0 ? eased(reveal, 700, 700, Ease.pop) : 1
-                copy
+                let paddedCopy = copy
                     .padding(.horizontal, 24)
                     .padding(.bottom, insets.bottom + (page == 2 ? 16 : 32))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .offset(y: lerp(24, 0, entrance))
-                    .opacity(entrance)
+                // As on Android; when large text makes it taller than the room under the header,
+                // it scrolls instead of running under the header and off the top.
+                ViewThatFits(in: .vertical) {
+                    paddedCopy
+                    ScrollView(.vertical) { paddedCopy }
+                        .defaultScrollAnchor(.bottom)
+                        .scrollIndicators(.hidden)
+                        .ignoresSafeArea()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .padding(.top, insets.top + OnboardingHeader.height)
+                .offset(y: lerp(24, 0, entrance))
+                .opacity(entrance)
             }
         }
     }
@@ -319,11 +334,14 @@ private struct OnboardingPage: View {
 private struct StepText: View {
     let title: String
     let message: String
+    /// Android's 30 sp step title (a size of its own, above `headlineMedium`), scaling with
+    /// Dynamic Type like the title style.
+    @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 30
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(HydraFont.headline.weight(.bold))
+                .font(.system(size: titleSize, weight: .bold))
                 .tracking(-0.4)
                 .foregroundStyle(HydraColors.muted)
             Text(message)
@@ -340,6 +358,9 @@ private struct StepText: View {
 private struct PrimaryButton: View {
     let title: String
     let action: () -> Void
+    /// The extra-large button is 48 pt: a 20 pt label line and 14 pt above and below. A 24 pt
+    /// label line makes it Android's 52, and it still grows with the text.
+    @ScaledMetric(relativeTo: .subheadline) private var labelHeight: CGFloat = 24
 
     init(_ title: String, action: @escaping () -> Void) {
         self.title = title
@@ -348,7 +369,7 @@ private struct PrimaryButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title).frame(maxWidth: .infinity)
+            Text(title).frame(maxWidth: .infinity, minHeight: labelHeight)
         }
         .hydraButton(.primary, size: .extraLarge)
     }
@@ -383,7 +404,8 @@ private struct SignInNote: View {
                     .foregroundStyle(HydraColors.placeholder)
             }
         }
-        .font(HydraFont.labelMedium.weight(.regular))
+        // Android's 12 sp text keeps the theme's bodyLarge weight, medium.
+        .font(HydraFont.labelMedium.weight(.medium))
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity, minHeight: 28)
         .accessibilityElement(children: .combine)
@@ -394,7 +416,8 @@ private struct SignInNote: View {
 
 private struct LegalLinksRow: View {
     var body: some View {
-        HStack(spacing: 8) {
+        // Android's text buttons pad 12 dp a side: 24 between the words.
+        HStack(spacing: 16) {
             Link("Terms of use", destination: LegalLinks.termsOfUse())
             Link("Privacy policy", destination: LegalLinks.privacyPolicy())
         }
@@ -406,6 +429,9 @@ private struct LegalLinksRow: View {
 // MARK: - Header
 
 private struct OnboardingHeader: View {
+    /// Android's 64 dp header row, under the status bar.
+    static let height: CGFloat = 64
+
     let page: Int
     let topInset: CGFloat
     let onBack: () -> Void
@@ -417,17 +443,21 @@ private struct OnboardingHeader: View {
         HStack(spacing: 0) {
             ZStack(alignment: .leading) {
                 if page > 0 {
+                    // Android's plain 48 dp back arrow.
                     Button(action: onBack) {
-                        Label("Back", systemImage: "chevron.left")
+                        Label("Back", hydraIcon: .arrowBack)
                     }
-                    .hydraIconButton(.glass, size: .regular, tint: HydraColors.muted)
+                    .hydraIconButton(.plain, tint: HydraColors.muted)
+                    .imageScale(.large)
+                    .frame(width: 48, height: 48)
+                    .accessibilityShowsLargeContentViewer()
                     .transition(.blurReplace)
                 } else {
                     HydraLogoShape()
                         .fill(HydraColors.muted)
                         .frame(width: 30, height: 27)
-                        // Centred where the back button's glyph sits.
-                        .padding(.leading, 7)
+                        .padding(.leading, 10)
+                        .accessibilityElement()
                         .accessibilityLabel("Hydra")
                         .accessibilityAddTraits(.isImage)
                         .transition(.blurReplace)
@@ -444,15 +474,21 @@ private struct OnboardingHeader: View {
 
             ZStack(alignment: .trailing) {
                 if page < pageCount - 1 {
+                    // Android's text button, whose 12 dp padding puts the word 20 dp from the edge.
                     Button("Skip", action: onSkip)
-                        .hydraButton(.outline, size: .regular)
+                        .hydraButton(.text)
+                        .accessibilityShowsLargeContentViewer()
+                        .padding(.trailing, 8)
                         .transition(.blurReplace)
                 }
             }
             .frame(width: 96, alignment: .trailing)
         }
-        .frame(height: 64)
-        .padding(.horizontal, 16)
+        .frame(height: Self.height)
+        .padding(.horizontal, 8)
+        // A bar, so like the system's it stops growing at the largest non-accessibility size (a
+        // long press shows the large content viewer); "Skip" fits its 96 pt slot.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.top, topInset)
         .background(alignment: .top) {
             // Keeps the step dots legible over the art.

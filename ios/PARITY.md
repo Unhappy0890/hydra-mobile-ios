@@ -62,8 +62,8 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [x] Friends tab badge = received friend requests + chat `totalUnread` + official chat unread; red badge, shows "99+" above 99; a11y `nav_friends_badge` "%1$d new"; hidden at 0 — `HydraAppViewModel.kt:77`, `HydraNavigationBar.kt:56`
 - [ ] Selected label bold, unselected medium; 1 dp top divider on bar — `HydraNavigationBar.kt:48`
   ↳ iOS: the system Liquid Glass tab bar draws the selection pill and label weights, with no divider ("Tab bar spec" artboard)
-- [ ] Notifications badge (unread count) is passed to Home and Ranking top bars (not a tab badge); also to leaderboard sub-screens — `HydraApp.kt:258`, `HydraApp.kt:279`, `HydraApp.kt:312`
-  ↳ iOS: the shell provides `@Environment(\.notificationsBadge)`; Home and Leaderboards still observe `unreadCount` themselves. Home's bell shows it, but Ranking's doesn't: its `.overlay` badge on a toolbar `Button` isn't drawn in the iOS 26 toolbar (`BoardUi.swift` `RankingToolbar`; `ToolbarItem.badge(_:)` would be)
+- [x] Notifications badge (unread count) is passed to Home and Ranking top bars (not a tab badge); also to leaderboard sub-screens — `HydraApp.kt:258`, `HydraApp.kt:279`, `HydraApp.kt:312`
+  ↳ iOS: the shell provides `@Environment(\.notificationsBadge)`, following `unreadCount` and refreshed on foreground. Home's bell (`HomeScreen.swift`) and Ranking's toolbar bell, on the board and its sub-screens (`BoardUi.swift` `RankingToolbar`, a `ToolbarItem` `.badge`), both read it; neither observes the repository itself.
 - [x] Tab-switch shortcuts from content: Home "see library" → Library tab, "see friends" → Friends tab — `HydraApp.kt:256`
 - [x] ⚠︎ `onFindFriends` (leaderboards), `onLibraryClick` (leaderboards), profile `onFriendsClick`, profile `onSettingsClick`: pop back to the tab shell root (only if pop succeeded) THEN select Friends/Library/Friends/Settings tab — `HydraApp.kt:304`, `HydraApp.kt:307`, `HydraApp.kt:336`, `HydraApp.kt:346`
   ↳ iOS: the chosen tab goes back to its root; the tab you came from keeps its stack (iOS tab conventions, user's call).
@@ -1474,54 +1474,71 @@ Analytics: none fired anywhere in feature/library or feature/home (grep for anal
 Analytics: none fired. Header strings: `home_title` "Hydra".
 
 ### Home tab (root; `HomeTab`, hosted by tab shell, not a route)
-- [ ] Layout order (LazyColumn, bottom padding 24): Featured hero / placeholder / spacer, "Recently played" row, "Friends playing now" row, "Catalogue" header + category chips + catalogue list + "End of Home" — `HomeScreen.kt:175`
-- [ ] Top bar floats over content: Hydra logo (34x30, a11y "Hydra", Muted tint) left; right: Search icon button (a11y "Search games"), Bell (only when `me != null` AND signed in), my avatar (when `me != null`, 48dp hit, 40dp avatar, a11y "Your profile") — `HomeScreen.kt:340`
-- [ ] ⚠︎ Top bar is transparent over hero art and fills (Background + 1dp Border line) with scroll until hero is under it; with no hero the bar is solid from the start. Icon buttons are glass-scrim over art, plain when solid (iOS: `.scrollEdgeEffectStyle(.soft, for: .top)` per AGENTS) — `HomeScreen.kt:162`, `HomeScreen.kt:165`
-- [ ] Search tap -> `AppRoute.search` (shared-element search header) — `HomeScreen.kt:356`
-- [ ] Bell tap -> `AppRoute.notifications`; a11y "Notifications" or plural "Notifications, %1$d unread" when badge > 0; count badge overlay (top 6, end 6) shows min(badge, 99) — `HomeScreen.kt:367`
-- [ ] Avatar tap -> `AppRoute.profile(userId: me.id, displayName:, avatarURL:, isCloudSubscriber:)` — `HomeScreen.kt:391`
-- [ ] Tab reselect scrolls to top (`ScrollToTopOnTabReselect`) — `HomeScreen.kt:160`
+- [x] Layout order (LazyColumn, bottom padding 24): Featured hero / placeholder / spacer, "Recently played" row, "Friends playing now" row, "Catalogue" header + category chips + catalogue list + "End of Home" — `HomeScreen.kt:175`
+- [x] Top bar floats over content: Hydra logo (34x30, a11y "Hydra", Muted tint) left; right: Search icon button (a11y "Search games"), Bell (only when `me != null` AND signed in), my avatar (when `me != null`, 48dp hit, 40dp avatar, a11y "Your profile") — `HomeScreen.kt:340`
+  ↳ iOS: the avatar is a 32 pt circle in its own glass toolbar item, as on the design canvas's Home bar
+- [x] ⚠︎ Top bar is transparent over hero art and fills (Background + 1dp Border line) with scroll until hero is under it; with no hero the bar is solid from the start. Icon buttons are glass-scrim over art, plain when solid (iOS: `.scrollEdgeEffectStyle(.soft, for: .top)` per AGENTS) — `HomeScreen.kt:162`, `HomeScreen.kt:165`
+  ↳ iOS: per AGENTS, the bar never fills: `.scrollEdgeEffectStyle(.soft, for: .top)` over the hero, and system glass toolbar buttons
+- [x] Search tap -> `AppRoute.search` (shared-element search header) — `HomeScreen.kt:356`
+  ↳ iOS: Search zooms out of the search button (toolbar-level `matchedTransitionSource` on Home, `sharedSearchHeaderDestination` on Search), seen with `-HydraOpen home.searchZoom`
+- [x] Bell tap -> `AppRoute.notifications`; a11y "Notifications" or plural "Notifications, %1$d unread" when badge > 0; count badge overlay (top 6, end 6) shows min(badge, 99) — `HomeScreen.kt:367`
+  ↳ iOS: the count comes from the shell's `notificationsBadge` (refreshed on foreground); the system `ToolbarItem` badge draws min(count, 99)
+- [x] Avatar tap -> `AppRoute.profile(userId: me.id, displayName:, avatarURL:, isCloudSubscriber:)` — `HomeScreen.kt:391`
+  ↳ iOS: your profile zooms out of the avatar (`sharedAvatarDestination` on Profile), seen with `-HydraOpen home.avatarZoom`
+- [x] Tab reselect scrolls to top (`ScrollToTopOnTabReselect`) — `HomeScreen.kt:160`
+  ↳ iOS: `scrollToTopOnTabReselect`, seen with `-HydraOpen home.reselect`; a real tap on the Home tab goes through the shell
 
 ### Featured hero
-- [ ] Data: `/catalogue/featured` (`featured()`); `featuredLoading` true until it answers; on error or null the hero is hidden — `HomeViewModel.kt:66`
-- [ ] Loading: 480dp placeholder gradient (SurfaceLow -> Background); error/empty: just a spacer of status bar + 64dp so content starts under the bar — `FeaturedHero.kt:266`, `HomeScreen.kt:189`
-- [ ] Hero 480dp full-bleed; whole area tappable (button role, click label "View game", `home_view_game`) -> `AppRoute.game(gameId: featured.id)` — `FeaturedHero.kt:115`
-- [ ] Artwork = `heroUrl ?: coverUrl`; ⚠︎ tries 2x variant first (`.../library_hero.jpg` -> `library_hero_2x.jpg`), falls back to API URL on error; aspect from loaded image, fallback 1920:620 — `FeaturedHero.kt:262`, `FeaturedHero.kt:203`
-- [ ] Overlay gradient stops: 0 B8151515, 0.24 clear, 0.4 clear, 0.58 B3151515, 0.8 F0151515, 1.0 Background — `FeaturedHero.kt:131`
-- [ ] Logo image (264x92, fit, bottom-start, a11y = title, heading) if `logoUrl`, else title text in headlineMedium — `FeaturedHero.kt:154`
+- [x] Data: `/catalogue/featured` (`featured()`); `featuredLoading` true until it answers; on error or null the hero is hidden — `HomeViewModel.kt:66`
+  ↳ iOS: SwiftUI restarts Home's task on every return, so the answer is kept and featured is asked again only on Retry (Android's view model asks once)
+- [x] Loading: 480dp placeholder gradient (SurfaceLow -> Background); error/empty: just a spacer of status bar + 64dp so content starts under the bar — `FeaturedHero.kt:266`, `HomeScreen.kt:189`
+- [x] Hero 480dp full-bleed; whole area tappable (button role, click label "View game", `home_view_game`) -> `AppRoute.game(gameId: featured.id)` — `FeaturedHero.kt:115`
+- [x] Artwork = `heroUrl ?: coverUrl`; ⚠︎ tries 2x variant first (`.../library_hero.jpg` -> `library_hero_2x.jpg`), falls back to API URL on error; aspect from loaded image, fallback 1920:620 — `FeaturedHero.kt:262`, `FeaturedHero.kt:203`
+- [x] Overlay gradient stops: 0 B8151515, 0.24 clear, 0.4 clear, 0.58 B3151515, 0.8 F0151515, 1.0 Background — `FeaturedHero.kt:131`
+- [x] Logo image (264x92, fit, bottom-start, a11y = title, heading) if `logoUrl`, else title text in headlineMedium — `FeaturedHero.kt:154`
 - [ ] Caption: `description` if non-blank, else "developer · first genre"; 15sp / 23 line height, color E2E3E9, max 3 lines, 18dp above — `FeaturedHero.kt:175`
-- [ ] Padding 20 start/end, 16 bottom — `FeaturedHero.kt:146`
-- [ ] Scroll: artwork parallax at 0.45x scroll and fades out so it is gone when bar turns solid; caption fades from 160dp over 260dp of scroll — `FeaturedHero.kt:73`, `FeaturedHero.kt:147`
-- [ ] ⚠︎ Camera move: 120,000 ms per leg, cubic-bezier(0.42,0,0.58,1), there-and-back loop; focus 0.68 -> 0.42, scale 1.08 -> 1.16, Y-rotation -2.5 -> +2.5 deg, rise 12dp; scale also forced up so art always covers width + tilt margin — `FeaturedHero.kt:62`, `FeaturedHero.kt:219`
-- [ ] ⚠︎ Motion pauses when "remove animations" is on or app not RESUMED (iOS: respect `accessibilityReduceMotion`, pause in background) — `FeaturedHero.kt:106`
-- [ ] Device tilt: artwork shifts against tilt (X 14dp, Y 10dp), logo with it (X 5dp, Y 4dp), logo also drifts +-4dp along camera progress; tilt = game rotation vector, full strength at 0.35 rad from a resting angle that follows the phone at 0.02/sample, output smoothing 0.15; zero when disabled/no sensor — `FeaturedHero.kt:77`, `DeviceTilt.kt:16`
+  ↳ iOS: same text, 3 lines, 18 pt above, but `HydraFont.bodyLarge` (Dynamic Type) and `HydraColors.body` (D0D1D7, the design canvas's caption colour; there's no E2E3E9 token)
+- [x] Padding 20 start/end, 16 bottom — `FeaturedHero.kt:146`
+- [x] Scroll: artwork parallax at 0.45x scroll and fades out so it is gone when bar turns solid; caption fades from 160dp over 260dp of scroll — `FeaturedHero.kt:73`, `FeaturedHero.kt:147`
+- [x] ⚠︎ Camera move: 120,000 ms per leg, cubic-bezier(0.42,0,0.58,1), there-and-back loop; focus 0.68 -> 0.42, scale 1.08 -> 1.16, Y-rotation -2.5 -> +2.5 deg, rise 12dp; scale also forced up so art always covers width + tilt margin — `FeaturedHero.kt:62`, `FeaturedHero.kt:219`
+  ↳ iOS: the swing's direction (-2.5 -> +2.5 deg) wasn't compared on screen
+- [x] ⚠︎ Motion pauses when "remove animations" is on or app not RESUMED (iOS: respect `accessibilityReduceMotion`, pause in background) — `FeaturedHero.kt:106`
+  ↳ iOS: pauses with Reduce Motion, off screen and outside `.active`; the motion manager stops with it
+- [x] Device tilt: artwork shifts against tilt (X 14dp, Y 10dp), logo with it (X 5dp, Y 4dp), logo also drifts +-4dp along camera progress; tilt = game rotation vector, full strength at 0.35 rad from a resting angle that follows the phone at 0.02/sample, output smoothing 0.15; zero when disabled/no sensor — `FeaturedHero.kt:77`, `DeviceTilt.kt:16`
+  ↳ iOS: Core Motion roll already matches Android's getOrientation roll; only pitch flips (it was mirrored sideways before). Not felt on a device
 
 ### Recently played row
-- [ ] Source: library games with `lastPlayedAt != null`, newest first, max 8; section hidden if empty — `HomeViewModel.kt:75`, `HomeViewModel.kt:116`
-- [ ] Header "Recently played" with text button "See library" + chevron -> switch to Library tab (`selectTab(.library)`) — `HomeScreen.kt:196`
-- [ ] Card: cover (112dp wide, radius 8) with short PlaytimeBadge top-start, title (1 line, semibold bodySmall); tap -> `AppRoute.game(gameId:)`; 12dp spacing, 16dp side padding — `HomeScreen.kt:463`
-- [ ] On tablets (>= WideLayoutMinWidth) item width computed from available width (min cover width) and header shows ‹ › paging buttons for the row — `HomeScreen.kt:172`, `HomeScreen.kt:455`
+- [x] Source: library games with `lastPlayedAt != null`, newest first, max 8; section hidden if empty — `HomeViewModel.kt:75`, `HomeViewModel.kt:116`
+- [x] Header "Recently played" with text button "See library" + chevron -> switch to Library tab (`selectTab(.library)`) — `HomeScreen.kt:196`
+- [x] Card: cover (112dp wide, radius 8) with short PlaytimeBadge top-start, title (1 line, semibold bodySmall); tap -> `AppRoute.game(gameId:)`; 12dp spacing, 16dp side padding — `HomeScreen.kt:463`
+- [x] On tablets (>= WideLayoutMinWidth) item width computed from available width (min cover width) and header shows ‹ › paging buttons for the row — `HomeScreen.kt:172`, `HomeScreen.kt:455`
+  ↳ iOS: from the code; not seen on an iPad
 
 ### Friends playing now row
-- [ ] Source: friends with presence InGame and `currentGame != null`; section hidden if empty — `HomeViewModel.kt:81`
-- [ ] Header "Friends playing now" with "See all" -> switch to Friends tab (`selectTab(.friends)`) — `HomeScreen.kt:224`
-- [ ] Card 220dp x 64dp (HydraCard): 40dp avatar with presence ring, display name (1 line), `GameActivityLine` (icon 16dp); tap -> `AppRoute.profile(userId: friend.user.id, displayName:, avatarURL:, isCloudSubscriber:)`; 8dp spacing; tablet min width 260 with ‹ › paging — `HomeScreen.kt:486`, `HomeScreen.kt:451`
+- [x] Source: friends with presence InGame and `currentGame != null`; section hidden if empty — `HomeViewModel.kt:81`
+- [x] Header "Friends playing now" with "See all" -> switch to Friends tab (`selectTab(.friends)`) — `HomeScreen.kt:224`
+- [x] Card 220dp x 64dp (HydraCard): 40dp avatar with presence ring, display name (1 line), `GameActivityLine` (icon 16dp); tap -> `AppRoute.profile(userId: friend.user.id, displayName:, avatarURL:, isCloudSubscriber:)`; 8dp spacing; tablet min width 260 with ‹ › paging — `HomeScreen.kt:486`, `HomeScreen.kt:451`
+  ↳ iOS: 64 pt at the default size; with large text it grows instead of clipping
 
 ### Catalogue section
 - [ ] Header "Catalogue"; chips (horizontal): "Hot now" (Flame icon), "Top of the week", "Games to beat" (`home_category_*`); default Hot now; tap switches category (single select) — `HomeScreen.kt:247`, `HomeViewModel.kt:61`
-- [ ] Fetches `catalogue(category, take = 12)`; ⚠︎ re-fetch on category change cancels previous (flatMapLatest) and state resets to Loading; result tagged with its category so chips match data — `HomeViewModel.kt:68`
-- [ ] Loading: 12 placeholder cards (150dp, SurfaceLow, border, two grey bars 160x16 and 110x10) — `HomeScreen.kt:266`, `HomeScreen.kt:603`
-- [ ] Error (catalogue only; rest of Home stays): Info icon, "Couldn't load the catalogue" / "Check your connection and try again." + outline "Retry" (Sync icon, 40dp) — `HomeScreen.kt:269`
-- [ ] ⚠︎ Retry bumps a counter that re-runs BOTH featured and catalogue requests — `HomeViewModel.kt:63`, `HomeViewModel.kt:107`
-- [ ] Empty: Search icon, "Nothing here yet" / "Check back soon for more games."; no "End of Home" — `HomeScreen.kt:285`
-- [ ] Non-empty: cards then centered footer "End of Home" (bodySmall, Placeholder color, top 16) — `HomeScreen.kt:294`, `HomeScreen.kt:303`
-- [ ] No paging: single page of 12 — `HomeViewModel.kt:32`
+  ↳ iOS: a `HydraSegmented` control (the design canvas's segmented control) with the same three choices; "Hot now" has no flame icon
+- [x] Fetches `catalogue(category, take = 12)`; ⚠︎ re-fetch on category change cancels previous (flatMapLatest) and state resets to Loading; result tagged with its category so chips match data — `HomeViewModel.kt:68`
+  ↳ iOS: a category change shows Loading as on Android; coming back to Home asks again for the same category (only a live list follows the library) but keeps the cards on show, and a failed refresh keeps them
+- [x] Loading: 12 placeholder cards (150dp, SurfaceLow, border, two grey bars 160x16 and 110x10) — `HomeScreen.kt:266`, `HomeScreen.kt:603`
+- [x] Error (catalogue only; rest of Home stays): Info icon, "Couldn't load the catalogue" / "Check your connection and try again." + outline "Retry" (Sync icon, 40dp) — `HomeScreen.kt:269`
+- [x] ⚠︎ Retry bumps a counter that re-runs BOTH featured and catalogue requests — `HomeViewModel.kt:63`, `HomeViewModel.kt:107`
+- [x] Empty: Search icon, "Nothing here yet" / "Check back soon for more games."; no "End of Home" — `HomeScreen.kt:285`
+- [x] Non-empty: cards then centered footer "End of Home" (bodySmall, Placeholder color, top 16) — `HomeScreen.kt:294`, `HomeScreen.kt:303`
+- [x] No paging: single page of 12 — `HomeViewModel.kt:32`
 - [ ] Card (150dp, radius 8, 1dp border, 16 side padding, 12 top): `heroUrl ?: coverUrl` image, vertical scrim (0.18 clear, 0.58 99000000, 1.0 D1000000); bottom-left title (titleMedium bold, 1 line), subtitle "genre1 · genre2 · year" (first 2 genres + release year; hidden if empty), stats row — `HomeScreen.kt:528`, `HomeScreen.kt:413`
-- [ ] Card stats: "Active players" (Friends icon, grouped integer) and "Rating" (filled star in Warning color, "%.1f", shown only if rating > 0); "…" while unknown/not loaded; a11y "<label> <value>"; stats fetched per row via `cardStats(gameId)` (key = game id) — `HomeScreen.kt:417`, `HomeScreen.kt:526`
-- [ ] Card tap -> `AppRoute.game(gameId:)` — `HomeScreen.kt:298`
+  ↳ iOS: 12 pt corners (`HydraRadius.card`), and the card grows past 150 pt when large text needs it, room kept for the + button; image, scrim, title, subtitle and stats as Android
+- [x] Card stats: "Active players" (Friends icon, grouped integer) and "Rating" (filled star in Warning color, "%.1f", shown only if rating > 0); "…" while unknown/not loaded; a11y "<label> <value>"; stats fetched per row via `cardStats(gameId)` (key = game id) — `HomeScreen.kt:417`, `HomeScreen.kt:526`
+- [x] Card tap -> `AppRoute.game(gameId:)` — `HomeScreen.kt:298`
 - [ ] "+" add button top-right (40dp circle, fill 99 0D0D0D, strong border, a11y "Add %1$s to library") shown only if `!entry.inLibrary` — `HomeScreen.kt:538`, `HomeScreen.kt:574`
-- [ ] Add flow: signed out -> sign-in snackbar "Sign in to add games to your library" (`rememberSignInSnackbar`, i.e. `account.requestSignIn()` path); signed in -> `addToLibrary(game)` then toast "Added %1$s to your library" or "Couldn't add %1$s to your library. Try again." — `HomeScreen.kt:131`
-- [ ] ⚠︎ No local optimistic update; button hides when repository's `inLibrary` flips (AGENTS mentions add-to-library morph animation) — `HomeScreen.kt:538`
+  ↳ iOS: a 44 pt glass circle (design canvas) with the same label, shown only when not in the library
+- [x] Add flow: signed out -> sign-in snackbar "Sign in to add games to your library" (`rememberSignInSnackbar`, i.e. `account.requestSignIn()` path); signed in -> `addToLibrary(game)` then toast "Added %1$s to your library" or "Couldn't add %1$s to your library. Try again." — `HomeScreen.kt:131`
+- [x] ⚠︎ No local optimistic update; button hides when repository's `inLibrary` flips (AGENTS mentions add-to-library morph animation) — `HomeScreen.kt:538`
 
 ### Possible gaps (no iOS equivalent planned)
 - Gyroscope device-tilt parallax on the hero (`DeviceTilt.kt:32`, `FeaturedHero.kt:108`): AGENTS.md mentions "hero parallax" but not CoreMotion tilt specifically; confirm iOS ports it (CMMotionManager) or drops it.
@@ -2170,47 +2187,71 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
 Files: OnboardingScreen.kt (OS), OnboardingViewModel.kt (VM), SignInSheet.kt (SI), IntroOverlay.kt (IO), OnboardingMotion.kt (OM), OnboardingArt.kt (OA), HydraMark.kt (HM). Not an AppRoute: shown by `HydraApp` when `launchState == Onboarding` (no session / not completed); no analytics; no haptics.
 
 ### Launch gating / splash
-- [ ] Entered via `LaunchState.Onboarding` -> `OnboardingRoute()` (full-screen; not a route case) — `HydraApp.kt:129`
-- [ ] ⚠︎ ViewModel init: fetch Hot Now catalogue `take = 24` (first emission only, failures -> empty), drop games with genre "Utilities" (case-insensitive), distinct by id, take 21 (`COVER_COUNT`) — `OnboardingViewModel.kt:58-64,101`
-- [ ] ⚠︎ Preload: the first 12 (`SPLASH_COVERS`) cover thumbnails are fetched/warmed before the splash starts, thumbnail URL = coverUrl with "library_600x900_2x.jpg" -> "library_600x900.jpg" — `OnboardingViewModel.kt:67-72,108-110`
-- [ ] ⚠︎ `ready` flips when covers are warmed OR after 1,200 ms (`READY_TIMEOUT_MS`) whichever first; the splash waits for `ready` — `OnboardingViewModel.kt:54-57,73-74,104`, `OnboardingScreen.kt:116-121`
-- [ ] ⚠︎ Intro plays once per launch (state saved across rotation) and is skipped entirely when system animations are off (animator duration scale == 0) — `OnboardingScreen.kt:112-115`, `Motion.kt:10-15`
-- [ ] Timings (ms): SPLASH 2300, REVEAL 1100, LANDING 800 (reveal-relative), END = SPLASH + 1800 = 4100; linear clock 0..END — `OnboardingMotion.kt:19-28`, `OnboardingScreen.kt:118`
-- [ ] Splash overlay: near-black (SurfaceLowest) full-screen; touches blocked while clock < SPLASH; fades out 200->800 ms into reveal — `OnboardingScreen.kt:188`, `IntroOverlay.kt:68-73`
-- [ ] Splash content: 12 covers warp from 330dp out to centre (angles 0..330 step 30, delays 0-360 ms, 1050 ms each, scale 1.25->0.06, tilts), bloom glow at 1100 ms/1200 ms, Hydra mark traces itself (132x117.6dp, glow blur 10dp on Android 12+), shockwaves at 1350 ms (1000 ms, glow color, 2dp) and 1550 ms (1200 ms, BrandTeal, 1dp) — `IntroOverlay.kt:39-49,81-82,91-113,129-142,152-184`
-- [ ] Reveal: mark flies (EaseFlight, 800 ms) from screen centre into step 1's tile logo bounds, then hides (tile logo takes over at reveal >= 800 ms); no flight if tile bounds unknown — `IntroOverlay.kt:188-221`, `OnboardingScreen.kt:145-146`
-- [ ] Step 1 enter: header fades in (900 ms start, 600 ms), ambient glow 200/1400 ms, bottom text/button slide 24dp up + fade (700/700 ms, EasePop) — `OnboardingScreen.kt:155,218,243-249`
+- [x] Entered via `LaunchState.Onboarding` -> `OnboardingRoute()` (full-screen; not a route case) — `HydraApp.kt:129`
+  ↳ iOS: RootView shows `OnboardingScreen` while there's no session or onboarding isn't complete (`-HydraOnboarded NO` on fakes)
+- [x] ⚠︎ ViewModel init: fetch Hot Now catalogue `take = 24` (first emission only, failures -> empty), drop games with genre "Utilities" (case-insensitive), distinct by id, take 21 (`COVER_COUNT`) — `OnboardingViewModel.kt:58-64,101`
+  ↳ iOS: fetched in `start()` (the screen's task), not init, per AGENTS
+- [x] ⚠︎ Preload: the first 12 (`SPLASH_COVERS`) cover thumbnails are fetched/warmed before the splash starts, thumbnail URL = coverUrl with "library_600x900_2x.jpg" -> "library_600x900.jpg" — `OnboardingViewModel.kt:67-72,108-110`
+- [x] ⚠︎ `ready` flips when covers are warmed OR after 1,200 ms (`READY_TIMEOUT_MS`) whichever first; the splash waits for `ready` — `OnboardingViewModel.kt:54-57,73-74,104`, `OnboardingScreen.kt:116-121`
+- [x] ⚠︎ Intro plays once per launch (state saved across rotation) and is skipped entirely when system animations are off (animator duration scale == 0) — `OnboardingScreen.kt:112-115`, `Motion.kt:10-15`
+  ↳ iOS: skipped with Reduce Motion, iOS's "animations off"
+- [x] Timings (ms): SPLASH 2300, REVEAL 1100, LANDING 800 (reveal-relative), END = SPLASH + 1800 = 4100; linear clock 0..END — `OnboardingMotion.kt:19-28`, `OnboardingScreen.kt:118`
+- [x] Splash overlay: near-black (SurfaceLowest) full-screen; touches blocked while clock < SPLASH; fades out 200->800 ms into reveal — `OnboardingScreen.kt:188`, `IntroOverlay.kt:68-73`
+- [x] Splash content: 12 covers warp from 330dp out to centre (angles 0..330 step 30, delays 0-360 ms, 1050 ms each, scale 1.25->0.06, tilts), bloom glow at 1100 ms/1200 ms, Hydra mark traces itself (132x117.6dp, glow blur 10dp on Android 12+), shockwaves at 1350 ms (1000 ms, glow color, 2dp) and 1550 ms (1200 ms, BrandTeal, 1dp) — `IntroOverlay.kt:39-49,81-82,91-113,129-142,152-184`
+  ↳ iOS: the mark's glow is a SwiftUI blur, always on
+- [x] Reveal: mark flies (EaseFlight, 800 ms) from screen centre into step 1's tile logo bounds, then hides (tile logo takes over at reveal >= 800 ms); no flight if tile bounds unknown — `IntroOverlay.kt:188-221`, `OnboardingScreen.kt:145-146`
+- [x] Step 1 enter: header fades in (900 ms start, 600 ms), ambient glow 200/1400 ms, bottom text/button slide 24dp up + fade (700/700 ms, EasePop) — `OnboardingScreen.kt:155,218,243-249`
 
 ### Pager (3 steps)
-- [ ] Horizontal pager of 3 pages, `beyondViewportPageCount = 1`, swipe disabled while sign-in sheet is open — `OnboardingScreen.kt:81,134-139`
+- [x] Horizontal pager of 3 pages, `beyondViewportPageCount = 1`, swipe disabled while sign-in sheet is open — `OnboardingScreen.kt:81,134-139`
+  ↳ iOS: a paging ScrollView holding all three pages; VoiceOver reads only the page on show
 - [ ] System back: on page > 0 (and sign-in closed) goes to previous page; on page 0 leaves the app — `OnboardingScreen.kt:131`
-- [ ] Header (overlay): left = Hydra logo (a11y "Hydra" `onboarding_hydra`) on page 0, Back arrow (a11y "Back" `onboarding_back`) on pages 1-2; center = 3 step dots; right = "Skip" (`onboarding_skip`) on pages 0-1 only, jumps to the last page — `OnboardingScreen.kt:358-383,158`
-- [ ] Step dots: selected 22dp wide x 6dp, others 8dp, animate 300 ms; selected full Muted color vs 0.3 alpha; a11y "Step %1$d of %2$d" (`onboarding_step`); tapping a dot animates to that page — `OnboardingScreen.kt:388-408,157`
-- [ ] Page art scales by min(width/ArtWidth, height/915dp) clamped 0.7..1.2 anchored top-center; ambient glow background per page — `OnboardingScreen.kt:216-228`
-- [ ] Page 1 "Your library, in your pocket" (`onboarding_library_title`) / "Every game in your Hydra library, with playtime and what you played recently, synced from desktop." (`onboarding_library_body`) + "Next" (`onboarding_next`, 52dp) -> next page; art: LibraryArt (tile with logo, orbit rings, orbiting covers, pulses) — `OnboardingScreen.kt:253-259,231`, `OnboardingArt.kt:169-312`
-- [ ] Page 2 "Play along with friends" (`onboarding_friends_title`) / "See what your friends are playing right now, and follow your achievements and playtime in every game." (`onboarding_friends_body`) + "Next"; art: FriendsArt = 3 fanned covers + floating chips: friend "Mariana" (purple C084FC) "1h 12m", an "Achievement unlocked" (`onboarding_achievement_unlocked`) chip, friend "kaique" (teal 2DD4BF) "24m"; chips bob (periods 5.6/6.6/7.2 s) — `OnboardingScreen.kt:260-266`, `OnboardingArt.kt:315-349,471-495`
-- [ ] Page 3 "Sign in to Hydra" (`onboarding_sign_in_title`) / "Your Hydra account syncs your library, achievements and friends. New here? You can create one on the same page." (`onboarding_sign_in_body`); art: CoversMarquee (rows of 7 covers scrolling, alternate directions) — `OnboardingScreen.kt:267-277,233`, `OnboardingArt.kt:517-576`
-- [ ] Page 3 controls: "Sign in" button (`onboarding_sign_in`, 52dp) -> opens sign-in sheet; note row; legal links row; bottom padding 16 (others 32) — `OnboardingScreen.kt:242,272-276`
-- [ ] Note row (28dp tall): "Opens %1$s in a secure window" (`onboarding_sign_in_note`, %1$s = auth host from signInUrl) with lock icon; if the last attempt failed shows red "Couldn't finish signing in. Try again." (`onboarding_sign_in_failed`) instead, no icon — `OnboardingScreen.kt:322-335`
-- [ ] Legal row: "Terms of use" / "Privacy policy" text buttons (`onboarding_terms_of_use`, `onboarding_privacy_policy`) open `LegalLinks.termsOfUse()/privacyPolicy()` in browser — `OnboardingScreen.kt:305-318`
-- [ ] Sign-in URL = `sessionRepository.signInUrl(deviceLanguage)` computed at VM creation — `OnboardingViewModel.kt:50`
-- [ ] Covers shown in art come from `games` (cover index 0..4 etc.); null cover = empty slot (no placeholder) — `OnboardingArt.kt:67-72,318-346`
+  ↳ iOS: iOS has no system back: the header's Back arrow is the only way back a page
+- [x] Header (overlay): left = Hydra logo (a11y "Hydra" `onboarding_hydra`) on page 0, Back arrow (a11y "Back" `onboarding_back`) on pages 1-2; center = 3 step dots; right = "Skip" (`onboarding_skip`) on pages 0-1 only, jumps to the last page — `OnboardingScreen.kt:358-383,158`
+  ↳ iOS: plain back arrow and text Skip as on Android (they were glass buttons), 8 pt side padding; VoiceOver reads the header first; its text stops growing at the largest non-accessibility size, like a system bar, with the large content viewer on Back and Skip
+- [x] Step dots: selected 22dp wide x 6dp, others 8dp, animate 300 ms; selected full Muted color vs 0.3 alpha; a11y "Step %1$d of %2$d" (`onboarding_step`); tapping a dot animates to that page — `OnboardingScreen.kt:388-408,157`
+- [x] Page art scales by min(width/ArtWidth, height/915dp) clamped 0.7..1.2 anchored top-center; ambient glow background per page — `OnboardingScreen.kt:216-228`
+- [x] Page 1 "Your library, in your pocket" (`onboarding_library_title`) / "Every game in your Hydra library, with playtime and what you played recently, synced from desktop." (`onboarding_library_body`) + "Next" (`onboarding_next`, 52dp) -> next page; art: LibraryArt (tile with logo, orbit rings, orbiting covers, pulses) — `OnboardingScreen.kt:253-259,231`, `OnboardingArt.kt:169-312`
+  ↳ iOS: title 30 pt bold like Android's (it was the 28 pt headline style), Next 52 pt (it was 48)
+- [x] Page 2 "Play along with friends" (`onboarding_friends_title`) / "See what your friends are playing right now, and follow your achievements and playtime in every game." (`onboarding_friends_body`) + "Next"; art: FriendsArt = 3 fanned covers + floating chips: friend "Mariana" (purple C084FC) "1h 12m", an "Achievement unlocked" (`onboarding_achievement_unlocked`) chip, friend "kaique" (teal 2DD4BF) "24m"; chips bob (periods 5.6/6.6/7.2 s) — `OnboardingScreen.kt:260-266`, `OnboardingArt.kt:315-349,471-495`
+- [x] Page 3 "Sign in to Hydra" (`onboarding_sign_in_title`) / "Your Hydra account syncs your library, achievements and friends. New here? You can create one on the same page." (`onboarding_sign_in_body`); art: CoversMarquee (rows of 7 covers scrolling, alternate directions) — `OnboardingScreen.kt:267-277,233`, `OnboardingArt.kt:517-576`
+- [x] Page 3 controls: "Sign in" button (`onboarding_sign_in`, 52dp) -> opens sign-in sheet; note row; legal links row; bottom padding 16 (others 32) — `OnboardingScreen.kt:242,272-276`
+  ↳ iOS: Sign in opens the system sign-in sheet (`SignInPresenter`); with large text the copy scrolls instead of running under the header
+- [x] Note row (28dp tall): "Opens %1$s in a secure window" (`onboarding_sign_in_note`, %1$s = auth host from signInUrl) with lock icon; if the last attempt failed shows red "Couldn't finish signing in. Try again." (`onboarding_sign_in_failed`) instead, no icon — `OnboardingScreen.kt:322-335`
+  ↳ iOS: 12 pt medium, as Android's text inherits bodyLarge's weight (it was regular); at least 28 pt tall so it grows with the text
+- [x] Legal row: "Terms of use" / "Privacy policy" text buttons (`onboarding_terms_of_use`, `onboarding_privacy_policy`) open `LegalLinks.termsOfUse()/privacyPolicy()` in browser — `OnboardingScreen.kt:305-318`
+  ↳ iOS: 24 pt between the words, as Android's 12 dp button padding
+- [x] Sign-in URL = `sessionRepository.signInUrl(deviceLanguage)` computed at VM creation — `OnboardingViewModel.kt:50`
+- [x] Covers shown in art come from `games` (cover index 0..4 etc.); null cover = empty slot (no placeholder) — `OnboardingArt.kt:67-72,318-346`
 
 ### Sign-in sheet (hosted web sign-in, also sign-up)
 - [ ] Opening: `signInOpen = true`, `signInFailed = false`; scrim fades in 300 ms (out 260); sheet slides up 420 ms EasePop (out 260 ms EaseIn) — `OnboardingViewModel.kt:82`, `OnboardingScreen.kt:161-172`
+  ↳ iOS: the flags match; the scrim and slide are the system `ASWebAuthenticationSession` sheet's own
 - [ ] Sheet: rounded top 16dp, 8dp below status bar; header bar 56dp: close X (a11y "Close sign-in" `onboarding_close_sign_in`), title "Sign in to Hydra", sub-line = lock icon (a11y "Secure connection" `onboarding_secure_connection`) + current page host (1 line ellipsis) — `SignInSheet.kt:89-130`
-- [ ] While `returning`: sub-line replaced by spinner + "Returning to Hydra…" (`onboarding_returning`, CloudText color) — `SignInSheet.kt:118-122`
+  ↳ iOS: the system sheet draws its own bar (Cancel, the page's host); no Hydra header
+- [x] While `returning`: sub-line replaced by spinner + "Returning to Hydra…" (`onboarding_returning`, CloudText color) — `SignInSheet.kt:118-122`
+  ↳ iOS: the system sheet closes as it hands back, so the spinner and "Returning to Hydra…" show in the note row under Sign in, and stay until the app has left onboarding
 - [ ] 2dp BrandTeal progress bar under header, visible only while 1..99% loaded (fades) — `SignInSheet.kt:131-134,172-175`
-- [ ] ⚠︎ Web view starts from a clean slate: all cookies and web storage deleted each time it is created; JS + DOM storage on; clears cache/history when released (tokens may pass via `oauth_payload` URL) — `SignInSheet.kt:139-142,148-149,180-186`
+  ↳ iOS: the system sheet shows its own loading
+- [x] ⚠︎ Web view starts from a clean slate: all cookies and web storage deleted each time it is created; JS + DOM storage on; clears cache/history when released (tokens may pass via `oauth_payload` URL) — `SignInSheet.kt:139-142,148-149,180-186`
+  ↳ iOS: an ephemeral `ASWebAuthenticationSession` (`prefersEphemeralWebBrowserSession`)
 - [ ] ⚠︎ Back: web back if possible else close sheet — `SignInSheet.kt:84-87`
+  ↳ iOS: no system back; the system sheet has its own controls
 - [ ] ⚠︎ Auth callback (`hydralauncher://auth?...`, `isAuthCallback`) is intercepted, never loaded; only accepted if main-frame AND the current page host equals the sign-in host (case-insensitive) — `SignInSheet.kt:153-158`
+  ↳ iOS: the sheet catches the `hydralauncher` scheme itself and the result goes through `isAuthCallback`; the sheet doesn't say which page navigated, so the main-frame and host check can't be made
 - [ ] ⚠︎ Other schemes (hydralauncher://update-account, intent://) ignored; subframes allowed; main-frame https to a sign-in host (`isSignInHost`) stays in the view; any other main-frame link opens in the external browser — `SignInSheet.kt:159-165`
+  ↳ iOS: the system sheet is a full browser: other hosts load in it, and any other `hydralauncher:` URL ends it as a failed sign-in
 - [ ] Host label updates on each page start — `SignInSheet.kt:167-169`
-- [ ] ⚠︎ App deliberately registers no `hydralauncher://` intent filter so tokens can't be stolen by other apps — `SignInSheet.kt:56-63`
-- [ ] Close X: `signInOpen=false, returning=false` — `OnboardingViewModel.kt:84`
-- [ ] ⚠︎ onAuthCallback: ignored if already `returning`; sets returning; `completeSignIn(url)` parses tokens; success -> `onboardingRepository.complete()` (app leaves onboarding to Home by itself), sheet closed; failure (payload unreadable) -> sheet closed, `signInFailed = true` (shows red note on page 3) — `OnboardingViewModel.kt:86-98`
-- [ ] No explicit "skip onboarding without account" path: only completing sign-in calls `complete()` — `OnboardingViewModel.kt:92`
-- [ ] Back handler for pager is disabled while sign-in is open (sheet's own handler wins) — `OnboardingScreen.kt:131`
+  ↳ iOS: the system sheet shows the page's host itself
+- [x] ⚠︎ App deliberately registers no `hydralauncher://` intent filter so tokens can't be stolen by other apps — `SignInSheet.kt:56-63`
+  ↳ iOS: no `CFBundleURLTypes`: the auth session catches the scheme itself
+- [x] Close X: `signInOpen=false, returning=false` — `OnboardingViewModel.kt:84`
+  ↳ iOS: Cancel in the system sheet
+- [x] ⚠︎ onAuthCallback: ignored if already `returning`; sets returning; `completeSignIn(url)` parses tokens; success -> `onboardingRepository.complete()` (app leaves onboarding to Home by itself), sheet closed; failure (payload unreadable) -> sheet closed, `signInFailed = true` (shows red note on page 3) — `OnboardingViewModel.kt:86-98`
+  ↳ iOS: after a sign-in the page stays locked on "Returning to Hydra…" until the app has left onboarding, and Sign in can't open again, so `onFinished` runs once (it could run twice before)
+- [x] No explicit "skip onboarding without account" path: only completing sign-in calls `complete()` — `OnboardingViewModel.kt:92`
+- [x] Back handler for pager is disabled while sign-in is open (sheet's own handler wins) — `OnboardingScreen.kt:131`
+  ↳ iOS: the system sheet is modal, so nothing behind it can be used
 
 ### Possible gaps (no iOS equivalent planned)
 - Android system-back handling (`OnboardingScreen.kt:131`, `SignInSheet.kt:84-87`): iOS has no back; pager back is the header arrow only; web-view history back needs an explicit control.

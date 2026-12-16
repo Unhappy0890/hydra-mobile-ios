@@ -7,16 +7,26 @@ import HydraUI
 /// The Home tab's root (Android's `HomeTab`). Entry point the app target routes to; keep this
 /// initializer's signature: `ios/App` calls it.
 ///
-/// `-HydraOpen` states (Debug): `home.topOfTheWeek`, `home.gamesToBeat` select that catalogue
-/// segment.
+/// `-HydraOpen` states (Debug, see `HomeDebug`): `home.topOfTheWeek`, `home.gamesToBeat` select
+/// that catalogue segment; `home.loading`, `home.noHero`, `home.catalogueError`,
+/// `home.catalogueEmpty`, `home.friends` (two friends in a game) show that state;
+/// `home.scrolled` opens scrolled to the catalogue (`-HydraScrollY <points>` scrolls elsewhere);
+/// `home.reselect` scrolls there, then reselects the tab; `home.add` taps the first card's "+"
+/// (with `-HydraSignedOut YES`, the sign-in prompt); `home.addFailed` shows the failed-add toast;
+/// `home.searchZoom`, `home.avatarZoom` open Search or your profile as that toolbar button does
+/// (zooming out of it); `home.pushBack` pushes a stand-in over Home and pops it.
 public struct HomeScreen: View {
     @State private var model: HomeViewModel
-    @State private var notificationsBadge = 0
-    private let notifications: any NotificationsRepository
 
     @Environment(\.account) private var account
     @Environment(\.toast) private var toast
     @Environment(\.signInSnackbar) private var promptSignIn
+    /// Android's `notificationsBadge`, which the app shell hands Home (and refreshes on foreground).
+    @Environment(\.notificationsBadge) private var notificationsBadge
+    #if DEBUG
+    @State private var debug = HomeDebug.launchArgument
+    @Environment(\.tabReselect) private var tabReselect
+    #endif
 
     public init(dependencies: HydraDependencies) {
         _model = State(initialValue: HomeViewModel(
@@ -25,10 +35,27 @@ public struct HomeScreen: View {
             friendsRepository: dependencies.friends,
             profileRepository: dependencies.profile
         ))
-        notifications = dependencies.notifications
     }
 
     public var body: some View {
+        content
+            .task { await model.start() }
+    }
+
+    @ViewBuilder private var content: some View {
+        #if DEBUG
+        HomeContent(
+            uiState: debug.state(model.uiState),
+            notificationsBadge: notificationsBadge,
+            onCategorySelect: model.selectCategory,
+            onRetry: model.retry,
+            onAddToLibrary: addToLibrary,
+            loadCardStats: { [model] gameId in try await model.cardStats(gameId: gameId) },
+            debug: debug
+        )
+        .environment(\.tabReselect, debug.reselect(tabReselect))
+        .task { await debug.run(model: model, addToLibrary: addToLibrary, showAddResult: showAddResult) }
+        #else
         HomeContent(
             uiState: model.uiState,
             notificationsBadge: notificationsBadge,
@@ -37,19 +64,7 @@ public struct HomeScreen: View {
             onAddToLibrary: addToLibrary,
             loadCardStats: { [model] gameId in try await model.cardStats(gameId: gameId) }
         )
-        .task { await model.start() }
-        #if DEBUG
-        .task {
-            let open = UserDefaults.standard.string(forKey: "HydraOpen") ?? ""
-            if open.hasPrefix("home."), let category = CatalogueCategory(rawValue: String(open.dropFirst(5))) {
-                model.selectCategory(category)
-            }
-        }
         #endif
-        // Android's app shell hands Home the unread count (`notificationsBadge`).
-        .task {
-            for await count in notifications.unreadCount { notificationsBadge = count }
-        }
     }
 
     private func addToLibrary(_ game: Game) {
@@ -59,10 +74,14 @@ public struct HomeScreen: View {
         }
         Task {
             guard let added = try? await model.addToLibrary(game) else { return }
-            toast(added
-                ? Toast("Added \(game.title) to your library", style: .success)
-                : Toast("Couldn't add \(game.title) to your library. Try again.", style: .failure))
+            showAddResult(game, added)
         }
+    }
+
+    private func showAddResult(_ game: Game, _ added: Bool) {
+        toast(added
+            ? Toast("Added \(game.title) to your library", style: .success)
+            : Toast("Couldn't add \(game.title) to your library. Try again.", style: .failure))
     }
 }
 
@@ -75,14 +94,20 @@ struct HomeContent: View {
     var onRetry: @MainActor () -> Void = {}
     var onAddToLibrary: @MainActor (Game) -> Void = { _ in }
     var loadCardStats: @MainActor (String) async throws -> GameStats? = { _ in nil }
+    #if DEBUG
+    var debug: HomeDebug?
+    @State private var debugZoom: String?
+    #endif
 
     @State private var heroScroll = HeroScrollModel()
+    @State private var position = ScrollPosition(edge: .top)
     @State private var recentPager = RowPagerState()
     @State private var friendsPager = RowPagerState()
 
     @Environment(\.navigate) private var navigate
     @Environment(\.selectTab) private var selectTab
     @Environment(\.account) private var account
+    @Environment(\.sharedTransitionNamespace) private var namespace
 
     var body: some View {
         GeometryReader { proxy in
@@ -99,15 +124,19 @@ struct HomeContent: View {
             }
             // The hero runs under the status bar and the glass top bar.
             .ignoresSafeArea(edges: .top)
+            .scrollPosition($position)
             .trackHeroBar($heroScroll.bar)
             .scrollEdgeEffectStyle(.soft, for: .top)
-            .scrollToTopOnTabReselect()
+            .scrollToTopOnTabReselect($position)
         }
         .background(HydraColors.background)
         .navigationTitle("Hydra")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(removing: .title)
         .toolbar { toolbar }
+        #if DEBUG
+        .modifier(HomeDebugContent(debug: debug, me: uiState.me, position: $position, zoom: $debugZoom))
+        #endif
     }
 
     // MARK: Top bar
@@ -124,10 +153,14 @@ struct HomeContent: View {
         }
         .sharedBackgroundVisibility(.hidden)
 
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        // Toolbar buttons zoom from the item itself (iOS 26), not from a view inside it: the bar
+        // draws its own button, so a view-level source would never be found.
+        ToolbarItem(placement: .topBarTrailing) {
             Button("Search games", systemImage: "magnifyingglass") { navigate(.search) }
-                .sharedSearchHeader()
-            if uiState.me != nil, account.signedIn {
+        }
+        .zoomSource(SharedTransitionID.searchHeader, in: namespace)
+        if uiState.me != nil, account.signedIn {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button(notificationsLabel(unread: notificationsBadge), systemImage: "bell") { navigate(.notifications) }
                     .badge(min(notificationsBadge, CountBadge.max))
             }
@@ -139,10 +172,11 @@ struct HomeContent: View {
                 Button {
                     navigate(profileRoute(me))
                 } label: {
-                    UserAvatar(user: me, size: 32, cornerRadius: 16, shared: true)
+                    UserAvatar(user: me, size: 32, cornerRadius: 16)
                 }
                 .accessibilityLabel("Your profile")
             }
+            .zoomSource(SharedTransitionID.avatar(me.id), in: namespace)
         }
     }
 
@@ -264,6 +298,19 @@ struct HomeContent: View {
 private extension View {
     func catalogueRowPadding() -> some View {
         padding(.horizontal, HomeRowMetrics.edgePadding).padding(.top, 12)
+    }
+}
+
+private extension ToolbarContent {
+    /// The toolbar's `sharedAvatar` / `sharedSearchHeader`: the screen this item opens zooms out
+    /// of it. Without the shell's namespace (previews) it does nothing.
+    @ToolbarContentBuilder
+    func zoomSource(_ id: String, in namespace: Namespace.ID?) -> some ToolbarContent {
+        if let namespace {
+            matchedTransitionSource(id: id, in: namespace)
+        } else {
+            self
+        }
     }
 }
 
