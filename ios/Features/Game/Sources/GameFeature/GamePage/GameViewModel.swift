@@ -62,6 +62,7 @@ final class GameViewModel {
     @ObservationIgnored private var screenshotFeatures: ScreenshotFeatures?
     @ObservationIgnored private var prefetchedSuggestion: String?
     @ObservationIgnored private var suggestionTask: Task<Void, Never>?
+    @ObservationIgnored private var reviewedTask: Task<Void, Never>?
     /// A library edit is running (tests wait on it).
     @ObservationIgnored private(set) var libraryBusy = false
     @ObservationIgnored private var queuedLibraryAction: (@MainActor () async -> Void)?
@@ -158,14 +159,33 @@ final class GameViewModel {
 
     func loadReviewed(signedIn: Bool) {
         guard signedIn else {
+            // An answer still on its way belonged to the account that just left.
+            reviewedTask?.cancel()
+            reviewedTask = nil
             hasReviewed = nil
             return
         }
-        tasks.add(Task { [weak self, catalogue, gameId] in
-            // A failed check keeps what was known.
-            guard let reviewed = (try? await catalogue.hasReviewed(gameId: gameId)) ?? nil else { return }
-            self?.hasReviewed = reviewed
-        })
+        // A failed check keeps what was known.
+        refreshReviewed(keepingOnFailure: true)
+    }
+
+    /// Asks whether you've reviewed the game, dropping a check still running: answers land in the
+    /// order they were asked for, so an old one never overwrites a newer one.
+    private func refreshReviewed(keepingOnFailure: Bool) {
+        reviewedTask?.cancel()
+        let task = Task { [weak self, catalogue, gameId] in
+            let reviewed: Bool?
+            do {
+                reviewed = try await catalogue.hasReviewed(gameId: gameId)
+            } catch {
+                reviewed = nil
+            }
+            guard let self, !Task.isCancelled else { return }
+            if reviewed == nil && keepingOnFailure { return }
+            self.hasReviewed = reviewed
+        }
+        reviewedTask = task
+        tasks.add(task)
     }
 
     func dismissReviewPrompt() {
@@ -222,8 +242,8 @@ final class GameViewModel {
                     continue
                 }
                 guard let self else { return }
-                guard self.hasReviewed == true else { continue }
-                self.hasReviewed = (try? await self.catalogue.hasReviewed(gameId: self.gameId)) ?? nil
+                // Your review may be the one that went: ask again. A failed answer is unknown.
+                if self.hasReviewed == true { self.refreshReviewed(keepingOnFailure: false) }
             }
         })
     }
@@ -241,6 +261,11 @@ final class GameViewModel {
             self.prefetchedSuggestion = next
             if let next { onReady(next) }
         }
+    }
+
+    /// "Next suggestion": the pick replaces this page on the stack rather than piling up on it.
+    func rollSuggestion(on stack: StackAction) {
+        takeSuggestion { stack.replaceTop(GameRoutes.surprise(gameId: $0)) }
     }
 
     private func pickSuggestion() async -> String? {

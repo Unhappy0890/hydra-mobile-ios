@@ -23,8 +23,12 @@ struct MediaCarousel: View {
     private static let thumbSpacing: CGFloat = 6
     private static let stripPadding: CGFloat = 16
 
-    private var autoplay: Bool {
-        autoplayMode == .always || (autoplayMode == .wifiOnly && unmetered)
+    private var autoplay: Bool { Self.autoplays(autoplayMode, unmetered: unmetered) }
+
+    /// Android's inline rule: always, or on Wi-Fi only while the network isn't metered
+    /// (`NWPath` neither expensive nor constrained).
+    static func autoplays(_ mode: TrailerAutoplay, unmetered: Bool) -> Bool {
+        mode == .always || (mode == .wifiOnly && unmetered)
     }
 
     private var currentPage: Int { page ?? 0 }
@@ -103,8 +107,9 @@ struct MediaCarousel: View {
                 .overlay {
                     if item.type == .video {
                         Image(systemName: "play.fill")
-                            .font(.system(size: 12))
+                            .font(.system(size: 14))
                             .foregroundStyle(.white)
+                            .accessibilityHidden(true)
                     }
                 }
                 .frame(width: Self.thumbWidth, height: 48)
@@ -175,6 +180,12 @@ private struct MediaPage: View {
         .overlay(alignment: .topLeading) {
             OverlayPill("\(index + 1) / \(count)").padding(10).allowsHitTesting(false)
         }
+        // One element, as Android's clickable page merges its children: the still, the play
+        // glyph and the pills read together, and a double tap opens the viewer.
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Open fullscreen")
+        .accessibilityAction(.default, onOpen)
         .overlay(alignment: .topTrailing) {
             Button("Fullscreen", systemImage: "arrow.up.left.and.arrow.down.right", action: onOpen)
                 .labelStyle(.iconOnly)
@@ -182,8 +193,6 @@ private struct MediaPage: View {
                 .padding(4)
         }
         .onChange(of: playsInline) { frameShown = false }
-        .accessibilityElement(children: .contain)
-        .accessibilityAction(named: "Open fullscreen", onOpen)
     }
 }
 
@@ -217,9 +226,9 @@ private struct FullscreenMedia: View {
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .background(Color.black)
-        .ignoresSafeArea()
-        .overlay(alignment: .topLeading) {
+        // The pages start under the close row, so the system player's own top controls (full
+        // screen, picture in picture, volume) never sit beneath it.
+        .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 12) {
                 Button("Close", systemImage: "xmark") { dismiss() }
                     .labelStyle(.iconOnly)
@@ -228,12 +237,17 @@ private struct FullscreenMedia: View {
                     .font(HydraFont.titleSmall)
                     .monospacedDigit()
                     .foregroundStyle(HydraColors.muted)
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
-            .padding(.top, 8)
+            .padding(.vertical, 8)
         }
+        .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .statusBarHidden()
+        // Android unlocks rotation while the viewer is open and restores it on close.
+        .onAppear { OrientationLock.allow(.allButUpsideDown) }
+        .onDisappear { OrientationLock.reset() }
     }
 }
 

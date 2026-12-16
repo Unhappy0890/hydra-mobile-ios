@@ -59,7 +59,7 @@ struct GamePage: View {
             }
             if model.fromSurprise {
                 Button {
-                    model.takeSuggestion { stack.replaceTop(.game(gameId: $0, fromSurprise: true)) }
+                    model.rollSuggestion(on: stack)
                 } label: {
                     Label("Next suggestion", hydraIcon: .shuffle)
                 }
@@ -120,7 +120,7 @@ struct GamePage: View {
                     showTitle: !classicsLayout && (details.game.logoUrl == nil || logoFailed),
                     inLibrary: details.inLibrary,
                     accent: accent,
-                    onAddToLibrary: addToLibrary,
+                    onAddToLibrary: library.add,
                     playtimeMinutes: details.playtimeMinutes,
                     lastPlayedAt: details.lastPlayedAt,
                     manualPlaytime: details.manualPlaytime,
@@ -165,7 +165,7 @@ struct GamePage: View {
                 if let preview = model.screenshots {
                     GameScreenshotsSection(
                         preview: preview,
-                        onScreenshotClick: { navigate(GameRoutes.screenshot($0, browse: $1)) },
+                        onScreenshotClick: { navigate(ScreenshotBrowse.route($0, browse: $1)) },
                         onSeeAll: { navigate(.gameScreenshots(gameId: model.gameId, title: details.game.title, mine: preview.mine)) }
                     )
                 }
@@ -260,6 +260,8 @@ struct GamePage: View {
                     Text(count == 1 ? "See 1 review" : "See all \(count) reviews").frame(maxWidth: .infinity)
                 }
                 .hydraButton(.outline)
+                // Android: the last card's 4 below it plus the button's 8 above.
+                .padding(.top, 4)
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
@@ -287,7 +289,7 @@ struct GamePage: View {
                     accessibilityLabel: details.isFavorite ? "Remove from favorites" : "Add to favorites",
                     isEnabled: account.signedIn,
                     size: .regular,
-                    action: details.inLibrary ? toggleFavorite : addAsFavorite
+                    action: details.inLibrary ? library.toggleFavorite : library.addAsFavorite
                 )
             }
             .sharedBackgroundVisibility(.hidden)
@@ -297,7 +299,7 @@ struct GamePage: View {
                         .labelStyle(.iconOnly)
                         .hydraIconButton(.glass, size: .regular)
                         .confirmationDialog(details.game.title, isPresented: $optionsOpen, titleVisibility: .visible) {
-                            Button("Remove from library", role: .destructive, action: removeFromLibrary)
+                            Button("Remove from library", role: .destructive, action: library.remove)
                         }
                 }
                 .sharedBackgroundVisibility(.hidden)
@@ -307,37 +309,8 @@ struct GamePage: View {
 
     // MARK: Actions
 
-    private func addToLibrary() {
-        if !account.signedIn {
-            promptSignIn("Sign in to add games to your library")
-        } else if model.isOffline {
-            showOffline()
-        } else if model.addToLibrary() {
-            toast(Toast("Added to your library", action: Toast.Action("Undo") { [model] in model.undoAdd() }))
-        }
-    }
-
-    private func removeFromLibrary() {
-        if model.isOffline {
-            showOffline()
-        } else if model.removeFromLibrary() {
-            toast(Toast("Removed from your library", action: Toast.Action("Undo") { [model] in model.undoRemove() }))
-        }
-    }
-
-    private func toggleFavorite() {
-        if model.isOffline { showOffline() } else { model.toggleFavorite() }
-    }
-
-    /// Favouriting a game that isn't in the library adds it first, so the heart always works.
-    private func addAsFavorite() {
-        if !account.signedIn {
-            promptSignIn("Sign in to favorite games")
-        } else if model.isOffline {
-            showOffline()
-        } else if model.addToLibrary(favorite: true) {
-            toast(Toast("Added to your library", action: Toast.Action("Undo") { [model] in model.undoAdd() }))
-        }
+    private var library: GameLibraryActions {
+        GameLibraryActions(model: model, signedIn: account.signedIn, toast: toast, promptSignIn: promptSignIn)
     }
 
     private func rate(_ score: Int) {
@@ -349,10 +322,6 @@ struct GamePage: View {
             guard let posted = await model.submitReview() else { return }
             toast(posted ? Toast("Review submitted", style: .success) : Toast("Couldn't post your review. Try again.", style: .failure))
         }
-    }
-
-    private func showOffline() {
-        toast(Toast("You're offline. Try again once you're connected."))
     }
 
     // MARK: Debug

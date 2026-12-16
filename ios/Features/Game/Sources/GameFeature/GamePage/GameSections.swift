@@ -136,8 +136,13 @@ struct AchievementsSection: View {
 /// first when you own the game.
 func achievementsPreview(_ achievements: [Achievement], inLibrary: Bool, showHidden: Bool) -> [Achievement] {
     let visible = achievements.filter { !($0.hidden && !$0.isUnlocked && !showHidden) }
-    let ordered = inLibrary ? visible.sorted { ($0.unlockedAt ?? .min) > ($1.unlockedAt ?? .min) } : visible
-    return Array(ordered.prefix(GameLayout.previewAchievements))
+    guard inLibrary else { return Array(visible.prefix(GameLayout.previewAchievements)) }
+    // Kotlin's stable `sortedByDescending`: equal times keep the game's order.
+    let ordered = visible.enumerated().sorted { lhs, rhs in
+        let left = lhs.element.unlockedAt ?? .min, right = rhs.element.unlockedAt ?? .min
+        return left != right ? left > right : lhs.offset < rhs.offset
+    }
+    return ordered.prefix(GameLayout.previewAchievements).map(\.element)
 }
 
 private struct AchievementRow: View {

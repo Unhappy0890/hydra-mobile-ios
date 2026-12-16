@@ -20,23 +20,10 @@ enum GameLayout {
 
 /// Android's `GameNavigation.kt` routes for the game page.
 enum GameRoutes {
-    /// Android's `BROWSE_WINDOW`: how many screenshots either side of the opened one the
-    /// viewer can swipe to.
-    static let browseWindow = 50
-
-    /// The screenshot viewer, able to swipe through `browse` (the screenshots shown beside it).
-    static func screenshot(_ ref: ScreenshotRef, browse: [ScreenshotRef]) -> AppRoute {
-        // TODO(shared): the browse key and window belong next to `AppRoute.screenshot`, so every
-        // feature opens the viewer the same way.
-        .screenshot(ownerId: ref.ownerId, screenshotId: ref.screenshotId, browse: around(browse.map(routeKey), key: routeKey(ref)))
-    }
-
-    static func routeKey(_ ref: ScreenshotRef) -> String { "\(ref.ownerId)/\(ref.screenshotId)" }
-
-    /// The keys within `browseWindow` of `key`; none when `key` isn't among them.
-    static func around(_ keys: [String], key: String) -> [String] {
-        guard let index = keys.firstIndex(of: key) else { return [] }
-        return Array(keys[max(index - browseWindow, 0)..<min(index + browseWindow + 1, keys.count)])
+    /// The game a "Next suggestion" tap rolls, replacing the one on top
+    /// (`replaceWithSurpriseGame`): still in surprise mode, so it can roll again.
+    static func surprise(gameId: String) -> AppRoute {
+        .game(gameId: gameId, fromSurprise: true)
     }
 
     static func leaderboard(

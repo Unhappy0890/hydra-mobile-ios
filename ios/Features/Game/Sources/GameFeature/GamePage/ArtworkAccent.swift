@@ -11,7 +11,7 @@ struct AccentColors: Equatable, Sendable {
 }
 
 /// An sRGB colour as 0…255 channels, the `Int` colours Android's `ColorUtils` works on.
-struct RGB: Equatable, Hashable, Sendable {
+struct RGB: Hashable, Sendable {
     var red: Int
     var green: Int
     var blue: Int
@@ -119,59 +119,88 @@ enum ArtworkAccent {
 
 // MARK: - Palette
 
-/// The part of AndroidX Palette the accent needs: median-cut the artwork into at most 16 colours
-/// (`ColorCutQuantizer`, 5 bits a channel, near-black, near-white and skin tones filtered out),
-/// then pick the vibrant swatch, else the dark vibrant one, else the most common colour.
+/// The part of AndroidX Palette the accent needs, step for step: `ColorCutQuantizer` median-cuts
+/// the artwork into at most 16 colours (5 bits a channel; near-black, near-white and skin tones
+/// filtered out), then the vibrant swatch is picked, else the dark vibrant one, else the most
+/// common colour. Colours, boxes and swatches are walked in the order Android walks them, so ties
+/// break the same way and the result doesn't change from one launch to the next.
 enum ArtworkPalette {
     struct Swatch: Equatable {
         var rgb: RGB
         var population: Int
         var hsl: ArtworkAccent.HSL
+
+        init(rgb: RGB, population: Int) {
+            self.rgb = rgb
+            self.population = population
+            hsl = ArtworkAccent.toHSL(rgb)
+        }
     }
 
     static let maximumColorCount = 16
     /// Palette's `DEFAULT_RESIZE_BITMAP_AREA`.
     static let resizeArea = 112 * 112
+    /// The size Android's accent asks Coil for (`ImageRequest.size(256)`).
+    static let requestSize = 256
 
     /// The accent's source colour from RGBA8 pixels: vibrant → dark vibrant → dominant.
     static func accentSource(rgba pixels: [UInt8]) -> RGB? {
         let swatches = swatches(rgba: pixels)
         let picks = targets(swatches)
-        return picks.vibrant?.rgb ?? picks.darkVibrant?.rgb ?? swatches.max { $0.population < $1.population }?.rgb
+        return picks.vibrant?.rgb ?? picks.darkVibrant?.rgb ?? dominant(swatches)?.rgb
     }
 
+    /// `Palette.findDominantSwatch`: the most populous, the first of equals.
+    static func dominant(_ swatches: [Swatch]) -> Swatch? {
+        swatches.max { $0.population < $1.population }
+    }
+
+    /// `ColorCutQuantizer.getQuantizedColors()` for RGBA8 pixels (straight or premultiplied alpha).
     static func swatches(rgba pixels: [UInt8]) -> [Swatch] {
-        var histogram: [Int: Int] = [:]
+        var histogram = [Int](repeating: 0, count: 1 << 15)
         var index = 0
         while index + 3 < pixels.count {
-            if pixels[index + 3] >= 128 {
-                let key = (Int(pixels[index]) >> 3) << 10 | (Int(pixels[index + 1]) >> 3) << 5 | Int(pixels[index + 2]) >> 3
-                if !isFiltered(quantized: key) { histogram[key, default: 0] += 1 }
+            // Android reads unpremultiplied ARGB and ignores alpha; a clear pixel is black there.
+            let alpha = Int(pixels[index + 3])
+            func channel(_ value: UInt8) -> Int {
+                guard alpha > 0, alpha < 255 else { return alpha == 0 ? 0 : Int(value) }
+                return min(Int(value) * 255 / alpha, 255)
             }
+            histogram[quantize(channel(pixels[index]), channel(pixels[index + 1]), channel(pixels[index + 2]))] += 1
             index += 4
         }
-        let colors = histogram.map { (key: $0.key, count: $0.value) }
+        var colors: [Int] = []
+        for key in histogram.indices where histogram[key] > 0 {
+            if isFiltered(Swatch(rgb: approximate(key), population: 0)) {
+                histogram[key] = 0
+            } else {
+                colors.append(key)
+            }
+        }
         if colors.count <= maximumColorCount {
-            return colors.map { swatch(red: ($0.key >> 10) & 31, green: ($0.key >> 5) & 31, blue: $0.key & 31, population: $0.count) }
+            return colors.map { Swatch(rgb: approximate($0), population: histogram[$0]) }
         }
-        var boxes = [Box(colors: colors)]
-        while boxes.count < maximumColorCount {
-            guard let largest = boxes.indices.filter({ boxes[$0].canSplit }).max(by: { boxes[$0].volume < boxes[$1].volume }) else { break }
-            let (first, second) = boxes[largest].split()
-            boxes[largest] = first
-            boxes.append(second)
-        }
-        return boxes.map(\.average).filter { !isFiltered($0.rgb, $0.hsl) }
+        var quantizer = MedianCut(colors: colors, histogram: histogram)
+        return quantizer.boxes(maximum: maximumColorCount)
+            .map { quantizer.average(of: $0) }
+            .filter { !isFiltered($0) }
     }
 
-    /// Palette's vibrant targets, matched in its order (light vibrant, vibrant, dark vibrant);
-    /// each takes a swatch the earlier ones didn't.
+    /// Palette's vibrant targets, scored in its order (light vibrant, vibrant, dark vibrant); each
+    /// is exclusive, so a colour one of them took is out for the next.
     static func targets(_ swatches: [Swatch]) -> (lightVibrant: Swatch?, vibrant: Swatch?, darkVibrant: Swatch?) {
-        var used: [Swatch] = []
+        let maxPopulation = Float(dominant(swatches)?.population ?? 1)
+        var used: Set<RGB> = []
         func pick(lightness: (min: Float, target: Float, max: Float)) -> Swatch? {
-            let match = best(swatches, saturation: (0.35, 1, 1), lightness: lightness, excluding: used)
-            if let match { used.append(match) }
-            return match
+            let target = Target(saturation: (0.35, 1, 1), lightness: lightness)
+            var best: (swatch: Swatch, score: Float)?
+            for swatch in swatches where target.accepts(swatch) && !used.contains(swatch.rgb) {
+                let score = target.score(swatch, maxPopulation: maxPopulation)
+                // Java's `maxScoreSwatch == null || score > maxScore`: the first of equals wins.
+                if score > best?.score ?? -.infinity { best = (swatch, score) }
+            }
+            if let best { used.insert(best.swatch.rgb) }
+            return best?.swatch
         }
         let light = pick(lightness: (0.55, 0.74, 1))
         let vibrant = pick(lightness: (0.3, 0.5, 0.7))
@@ -179,126 +208,208 @@ enum ArtworkPalette {
         return (light, vibrant, dark)
     }
 
-    private static func best(
-        _ swatches: [Swatch],
-        saturation: (min: Float, target: Float, max: Float),
-        lightness: (min: Float, target: Float, max: Float),
-        excluding: [Swatch]
-    ) -> Swatch? {
-        let maxPopulation = Float(swatches.map(\.population).max() ?? 1)
-        return swatches
-            .filter { !excluding.contains($0) }
-            .filter { (saturation.min...saturation.max).contains($0.hsl.saturation) && (lightness.min...lightness.max).contains($0.hsl.lightness) }
-            .max { score($0, saturation.target, lightness.target, maxPopulation) < score($1, saturation.target, lightness.target, maxPopulation) }
+    /// A Palette `Target` with the default weights, normalised as `Target.normalizeWeights` does.
+    private struct Target {
+        var saturation: (min: Float, target: Float, max: Float)
+        var lightness: (min: Float, target: Float, max: Float)
+
+        private static let weights: (saturation: Float, lightness: Float, population: Float) = {
+            let sum: Float = 0.24 + 0.52 + 0.24
+            return (0.24 / sum, 0.52 / sum, 0.24 / sum)
+        }()
+
+        func accepts(_ swatch: Swatch) -> Bool {
+            swatch.hsl.saturation >= saturation.min && swatch.hsl.saturation <= saturation.max
+                && swatch.hsl.lightness >= lightness.min && swatch.hsl.lightness <= lightness.max
+        }
+
+        func score(_ swatch: Swatch, maxPopulation: Float) -> Float {
+            let weights = Self.weights
+            let saturationScore = weights.saturation * (1 - abs(swatch.hsl.saturation - saturation.target))
+            let lightnessScore = weights.lightness * (1 - abs(swatch.hsl.lightness - lightness.target))
+            let populationScore = weights.population * (Float(swatch.population) / maxPopulation)
+            return saturationScore + lightnessScore + populationScore
+        }
     }
 
-    private static func score(_ swatch: Swatch, _ saturation: Float, _ lightness: Float, _ maxPopulation: Float) -> Float {
-        0.24 * (1 - abs(swatch.hsl.saturation - saturation))
-            + 0.52 * (1 - abs(swatch.hsl.lightness - lightness))
-            + 0.24 * Float(swatch.population) / maxPopulation
+    /// `quantizeFromRgb888`: 5 bits a channel, red highest.
+    static func quantize(_ red: Int, _ green: Int, _ blue: Int) -> Int {
+        (red >> 3) << 10 | (green >> 3) << 5 | blue >> 3
     }
 
-    private static func swatch(red: Int, green: Int, blue: Int, population: Int) -> Swatch {
-        let rgb = RGB(expand(red), expand(green), expand(blue))
-        return Swatch(rgb: rgb, population: population, hsl: ArtworkAccent.toHSL(rgb))
-    }
-
-    /// 5-bit channel back to 8 bits, as `ColorCutQuantizer.modifyWordWidth` does.
-    private static func expand(_ value: Int) -> Int { value << 3 }
-
-    private static func isFiltered(quantized key: Int) -> Bool {
-        let rgb = RGB(expand((key >> 10) & 31), expand((key >> 5) & 31), expand(key & 31))
-        return isFiltered(rgb, ArtworkAccent.toHSL(rgb))
+    /// `approximateToRgb888`: back to 8 bits a channel, as `modifyWordWidth` shifts up.
+    static func approximate(_ key: Int) -> RGB {
+        RGB(((key >> 10) & 31) << 3, ((key >> 5) & 31) << 3, (key & 31) << 3)
     }
 
     /// Palette's default filter: not black, not white, not the "I line" of skin tones.
-    private static func isFiltered(_ rgb: RGB, _ hsl: ArtworkAccent.HSL) -> Bool {
-        hsl.lightness <= 0.05 || hsl.lightness >= 0.95 || (hsl.hue >= 10 && hsl.hue <= 37 && hsl.saturation <= 0.82)
+    private static func isFiltered(_ swatch: Swatch) -> Bool {
+        let hsl = swatch.hsl
+        return hsl.lightness <= 0.05 || hsl.lightness >= 0.95 || (hsl.hue >= 10 && hsl.hue <= 37 && hsl.saturation <= 0.82)
     }
 
-    /// A median-cut box over 5-bit colours.
-    private struct Box {
-        var colors: [(key: Int, count: Int)]
+    /// `ColorCutQuantizer.quantizePixels`: boxes over `colors` (sorted 5-bit keys), split largest
+    /// volume first through a heap that orders and iterates exactly like Java's `PriorityQueue`.
+    private struct MedianCut {
+        struct Box {
+            var lower: Int
+            var upper: Int
+            var population = 0
+            var minimum = [31, 31, 31]
+            var maximum = [0, 0, 0]
 
-        private func channel(_ key: Int, _ dimension: Int) -> Int { (key >> (10 - 5 * dimension)) & 31 }
-
-        private func range(_ dimension: Int) -> (min: Int, max: Int) {
-            var low = 31, high = 0
-            for color in colors {
-                let value = channel(color.key, dimension)
-                low = Swift.min(low, value)
-                high = Swift.max(high, value)
-            }
-            return (low, high)
+            var volume: Int { (0..<3).reduce(1) { $0 * (maximum[$1] - minimum[$1] + 1) } }
+            var canSplit: Bool { upper > lower }
         }
 
-        var canSplit: Bool { colors.count > 1 }
+        var colors: [Int]
+        let histogram: [Int]
 
-        var volume: Int {
-            (0..<3).reduce(1) { product, dimension in
-                let bounds = range(dimension)
-                return product * (bounds.max - bounds.min + 1)
+        static func component(_ key: Int, _ dimension: Int) -> Int { (key >> (10 - 5 * dimension)) & 31 }
+
+        func fitted(lower: Int, upper: Int) -> Box {
+            var box = Box(lower: lower, upper: upper)
+            for index in lower...upper {
+                let key = colors[index]
+                for dimension in 0..<3 {
+                    let value = Self.component(key, dimension)
+                    box.minimum[dimension] = min(box.minimum[dimension], value)
+                    box.maximum[dimension] = max(box.maximum[dimension], value)
+                }
+                box.population += histogram[key]
             }
+            return box
         }
 
-        /// Splits along the longest dimension at the population's median.
-        func split() -> (Box, Box) {
-            let lengths = (0..<3).map { dimension -> Int in
-                let bounds = range(dimension)
-                return bounds.max - bounds.min
+        mutating func boxes(maximum: Int) -> [Box] {
+            var heap = VolumeHeap()
+            heap.offer(fitted(lower: 0, upper: colors.count - 1))
+            while heap.count < maximum {
+                guard var box = heap.poll(), box.canSplit else { break }
+                let split = splitPoint(box)
+                heap.offer(fitted(lower: split + 1, upper: box.upper))
+                box = fitted(lower: box.lower, upper: split)
+                heap.offer(box)
             }
-            let dimension = lengths.firstIndex(of: lengths.max() ?? 0) ?? 0
-            let sorted = colors.sorted { channel($0.key, dimension) < channel($1.key, dimension) }
-            let total = sorted.reduce(0) { $0 + $1.count }
-            var running = 0
-            var cut = 0
-            for (index, color) in sorted.enumerated() {
-                running += color.count
-                if running >= total / 2 {
-                    cut = index
-                    break
+            return heap.elements
+        }
+
+        /// `Vbox.findSplitPoint`: sorts the box's colours along its longest side (ties going to
+        /// red, then green), then cuts where half its population is reached.
+        private mutating func splitPoint(_ box: Box) -> Int {
+            let lengths = (0..<3).map { box.maximum[$0] - box.minimum[$0] }
+            let longest = lengths[0] >= lengths[1] && lengths[0] >= lengths[2] ? 0 : lengths[1] >= lengths[0] && lengths[1] >= lengths[2] ? 1 : 2
+            // `modifySignificantOctet`: the longest side becomes the most significant bits.
+            func significant(_ key: Int) -> Int {
+                let red = Self.component(key, 0), green = Self.component(key, 1), blue = Self.component(key, 2)
+                switch longest {
+                case 1: return green << 10 | red << 5 | blue
+                case 2: return blue << 10 | green << 5 | red
+                default: return key
                 }
             }
-            cut = Swift.min(Swift.max(cut, 0), sorted.count - 2)
-            return (Box(colors: Array(sorted[...cut])), Box(colors: Array(sorted[(cut + 1)...])))
+            colors[box.lower...box.upper].sort { significant($0) < significant($1) }
+            let midpoint = box.population / 2
+            var count = 0
+            for index in box.lower...box.upper {
+                count += histogram[colors[index]]
+                if count >= midpoint { return min(box.upper - 1, index) }
+            }
+            return box.lower
         }
 
-        var average: Swatch {
-            var red = 0, green = 0, blue = 0, population = 0
-            for color in colors {
-                red += channel(color.key, 0) * color.count
-                green += channel(color.key, 1) * color.count
-                blue += channel(color.key, 2) * color.count
-                population += color.count
+        /// `Vbox.getAverageColor`, rounding as `Math.round(float)` does.
+        func average(of box: Box) -> Swatch {
+            var sums = [0, 0, 0]
+            var population = 0
+            for index in box.lower...box.upper {
+                let key = colors[index]
+                let count = histogram[key]
+                population += count
+                for dimension in 0..<3 { sums[dimension] += count * Self.component(key, dimension) }
             }
-            let count = Swift.max(population, 1)
-            func average(_ sum: Int) -> Int {
-                Int((Double(sum) / Double(count)).rounded()) << 3
-            }
-            let rgb = RGB(average(red), average(green), average(blue))
-            return Swatch(rgb: rgb, population: population, hsl: ArtworkAccent.toHSL(rgb))
+            let means = sums.map { Int((Float($0) / Float(population) + 0.5).rounded(.down)) }
+            return Swatch(rgb: RGB(means[0] << 3, means[1] << 3, means[2] << 3), population: population)
         }
     }
 
-    /// RGBA8 pixels of `image` scaled to about `resizeArea` pixels, as Palette scales the bitmap.
+    /// `PriorityQueue<Vbox>` with `VBOX_COMPARATOR_VOLUME` (largest volume first): the same sift
+    /// steps, so equal volumes pop, and the boxes come out, in Java's order.
+    private struct VolumeHeap {
+        private(set) var elements: [MedianCut.Box] = []
+
+        var count: Int { elements.count }
+
+        /// `compare(a, b) = b.volume - a.volume`.
+        private static func compare(_ lhs: MedianCut.Box, _ rhs: MedianCut.Box) -> Int { rhs.volume - lhs.volume }
+
+        mutating func offer(_ box: MedianCut.Box) {
+            var index = elements.count
+            elements.append(box)
+            while index > 0 {
+                let parent = (index - 1) >> 1
+                if Self.compare(box, elements[parent]) >= 0 { break }
+                elements[index] = elements[parent]
+                index = parent
+            }
+            elements[index] = box
+        }
+
+        mutating func poll() -> MedianCut.Box? {
+            guard let first = elements.first else { return nil }
+            let last = elements.removeLast()
+            if !elements.isEmpty {
+                var index = 0
+                let half = elements.count >> 1
+                while index < half {
+                    var child = (index << 1) + 1
+                    let right = child + 1
+                    if right < elements.count, Self.compare(elements[child], elements[right]) > 0 { child = right }
+                    if Self.compare(last, elements[child]) <= 0 { break }
+                    elements[index] = elements[child]
+                    index = child
+                }
+                elements[index] = last
+            }
+            return first
+        }
+    }
+
+    /// RGBA8 pixels of `image` as Palette sees them: Coil's decode at `requestSize` (fitting
+    /// inside it, `Scale.FIT`, smoothly scaled), then `Palette.scaleBitmapDown` to about
+    /// `resizeArea` pixels, each side rounded up and sampled without filtering
+    /// (`createScaledBitmap(…, false)`).
     static func pixels(of image: UIImage) -> [UInt8]? {
-        guard let cgImage = image.cgImage else { return nil }
-        let area = Double(cgImage.width * cgImage.height)
-        let scale = area > Double(resizeArea) ? (Double(resizeArea) / area).squareRoot() : 1
-        let width = max(Int((Double(cgImage.width) * scale).rounded()), 1)
-        let height = max(Int((Double(cgImage.height) * scale).rounded()), 1)
+        guard var cgImage = image.cgImage else { return nil }
+        let longest = max(cgImage.width, cgImage.height)
+        if longest > requestSize {
+            let scale = Double(requestSize) / Double(longest)
+            let width = max(Int((Double(cgImage.width) * scale).rounded()), 1)
+            let height = max(Int((Double(cgImage.height) * scale).rounded()), 1)
+            guard let decoded = render(cgImage, width: width, height: height, quality: .high)?.image else { return nil }
+            cgImage = decoded
+        }
+        let area = cgImage.width * cgImage.height
+        guard area > resizeArea else { return render(cgImage, width: cgImage.width, height: cgImage.height, quality: .none)?.pixels }
+        let ratio = (Double(resizeArea) / Double(area)).squareRoot()
+        let width = Int((Double(cgImage.width) * ratio).rounded(.up))
+        let height = Int((Double(cgImage.height) * ratio).rounded(.up))
+        return render(cgImage, width: width, height: height, quality: .none)?.pixels
+    }
+
+    private static func render(_ image: CGImage, width: Int, height: Int, quality: CGInterpolationQuality) -> (pixels: [UInt8], image: CGImage)? {
         var buffer = [UInt8](repeating: 0, count: width * height * 4)
-        let drawn = buffer.withUnsafeMutableBytes { bytes -> Bool in
+        let drawn = buffer.withUnsafeMutableBytes { bytes -> CGImage? in
             guard let context = CGContext(
                 data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                 space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else { return false }
-            context.interpolationQuality = .medium
-            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
-            return true
+            ) else { return nil }
+            context.interpolationQuality = quality
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return context.makeImage()
         }
-        return drawn ? buffer : nil
+        return drawn.map { (buffer, $0) }
     }
 }
 
@@ -315,11 +426,18 @@ extension View {
 private struct ArtworkAccentLoader: ViewModifier {
     let imageUrl: String?
     @Binding var accent: AccentColors
+    /// The artwork whose accent is showing. The task runs again whenever the page comes back from
+    /// under a pushed screen; the accent it shows is already this artwork's.
+    @State private var shown: String??
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content.task(id: imageUrl) {
-            if accent != .default { accent = .default }
+            guard shown != .some(imageUrl) else { return }
+            // Back to Hydra white for the new artwork, easing like every other change.
+            if accent != .default {
+                withAnimation(HydraMotion.animation(.easeInOut(duration: 0.45), reduceMotion: reduceMotion)) { accent = .default }
+            }
             guard let request = RemoteImageRequest(imageUrl),
                   let image = try? await RemoteImageLoader.shared.image(for: request) else { return }
             let target = await Task.detached(priority: .utility) {
@@ -331,6 +449,7 @@ private struct ArtworkAccentLoader: ViewModifier {
             withAnimation(HydraMotion.animation(.easeInOut(duration: 0.45), reduceMotion: reduceMotion)) {
                 accent = target ?? .default
             }
+            shown = imageUrl
         }
     }
 }

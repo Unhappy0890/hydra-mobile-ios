@@ -53,7 +53,8 @@ struct GameRankingSection: View {
         case .loading:
             ForEach(0..<3, id: \.self) { _ in
                 RoundedRectangle(cornerRadius: HydraRadius.extraSmall, style: .continuous)
-                    .fill(HydraColors.divider.opacity(0.5))
+                    // Android's 0x08FFFFFF: white at 3%.
+                    .fill(Color.white.opacity(0x08 / 255.0))
                     .frame(height: 56)
             }
             .accessibilityHidden(true)

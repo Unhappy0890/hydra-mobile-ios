@@ -4,7 +4,9 @@ import Observation
 
 /// Plays a trailer stream (Steam serves HLS, older titles MP4). Inline it's muted, looping and
 /// chromeless, for the media carousel; otherwise it's the system player with its controls. The
-/// player lives as long as this view and pauses while the app is in the background.
+/// player lives as long as this view and pauses while the app is in the background. An inline
+/// preview also pauses while a pushed screen covers the page and goes on where it was on the way
+/// back, instead of reloading behind a black frame.
 struct TrailerPlayer: View {
     let url: String
     var autoplay = true
@@ -13,6 +15,7 @@ struct TrailerPlayer: View {
     var onError: @MainActor () -> Void = {}
 
     @State private var controller = TrailerController()
+    @State private var onScreen = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -29,14 +32,20 @@ struct TrailerPlayer: View {
             }
         }
         .accessibilityLabel("Play trailer")
+        // Runs again when the page comes back from under a pushed screen; `load` then resumes.
         .task(id: url) {
             controller.load(url: url, inline: inline, autoplay: autoplay, onError: onError)
         }
-        .onDisappear { controller.release() }
+        .onAppear { onScreen = true }
+        .onDisappear {
+            onScreen = false
+            // Full screen goes for good when it closes; an inline preview may only be covered.
+            if inline { controller.suspend() } else { controller.release() }
+        }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background: controller.player?.pause()
-            case .active: if inline && autoplay { controller.player?.play() }
+            case .active: if inline && autoplay && onScreen { controller.player?.play() }
             default: break
             }
         }
@@ -44,12 +53,18 @@ struct TrailerPlayer: View {
 }
 
 @MainActor @Observable
-private final class TrailerController {
+final class TrailerController {
     private(set) var player: AVPlayer?
     @ObservationIgnored private var looper: AVPlayerLooper?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
+    @ObservationIgnored private var holdsPlayback = false
+    @ObservationIgnored private var loaded: (url: String, inline: Bool)?
 
     func load(url: String, inline: Bool, autoplay: Bool, onError: @escaping @MainActor () -> Void) {
+        if let player, let loaded, loaded.url == url, loaded.inline == inline {
+            if autoplay { player.play() }
+            return
+        }
         release()
         guard let streamURL = URL(string: url) else {
             onError()
@@ -75,17 +90,51 @@ private final class TrailerController {
             })
         }
         player.preventsDisplaySleepDuringVideoPlayback = !inline
+        // A muted preview never takes over a TV the phone is connected to.
+        player.allowsExternalPlayback = !inline
+        if !inline { TrailerAudioSession.enterPlayback() }
+        holdsPlayback = !inline
+        loaded = (url, inline)
         self.player = player
         if autoplay { player.play() }
     }
 
+    /// Covered, not gone: keeps the player and where it was.
+    func suspend() {
+        player?.pause()
+    }
+
     func release() {
+        loaded = nil
         observations.forEach { $0.invalidate() }
         observations = []
         player?.pause()
         looper?.disableLooping()
         looper = nil
         player = nil
+        if holdsPlayback {
+            holdsPlayback = false
+            TrailerAudioSession.leavePlayback()
+        }
+    }
+}
+
+/// Who hears a trailer. The app's session is ambient (mixes with other audio, quiet on silent),
+/// which suits the muted inline preview: like Android's player, which never takes audio focus,
+/// it leaves the person's music alone. The full-screen player is something they chose to watch,
+/// so it plays out loud even on silent, as Android's media stream ignores the ringer, and other
+/// audio resumes when it closes.
+@MainActor
+enum TrailerAudioSession {
+    /// Set as the full-screen player loads; it activates the session only once it plays.
+    static func enterPlayback(_ session: AVAudioSession = .sharedInstance()) {
+        try? session.setCategory(.playback, mode: .moviePlayback)
+    }
+
+    /// Back to the app's ambient session, telling paused apps they can go on.
+    static func leavePlayback(_ session: AVAudioSession = .sharedInstance()) {
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        try? session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
     }
 }
 

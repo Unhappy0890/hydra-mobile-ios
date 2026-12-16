@@ -12,8 +12,8 @@
 // `-HydraGameFixture <name>` reshapes the fake game: `full` (trailer, logo, languages,
 // requirements, in the library), `bare` (nothing optional), `mature`, `classic`, `prompt` (the
 // review prompt), `notInLibrary`, `loading`, `error`, `notFound`. Add `-HydraSignedOut YES` or
-// `-HydraOffline YES` for a guest or no network, and `-HydraGameScroll <points>` to see further
-// down the page.
+// `-HydraOffline YES` for a guest or no network, `-HydraGameScroll <points>` to see further
+// down the page, and `-HydraGameSurprise YES` to open it as Surprise me does ("Next suggestion").
 
 import SwiftUI
 import HydraData
@@ -28,8 +28,10 @@ public struct GameScreen: View {
 
     public init(gameId: String, fromSurprise: Bool, dependencies: HydraDependencies) {
         var catalogue = dependencies.catalogue
+        var fromSurprise = fromSurprise
         #if DEBUG
         if let fixture = GameDebugFixture.current { catalogue = fixture.catalogue(wrapping: catalogue) }
+        if UserDefaults.standard.bool(forKey: "HydraGameSurprise") { fromSurprise = true }
         #endif
         let model = GameViewModel(
             gameId: gameId,

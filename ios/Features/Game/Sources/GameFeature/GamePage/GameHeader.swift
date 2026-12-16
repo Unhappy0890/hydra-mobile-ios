@@ -39,9 +39,12 @@ struct GameTitle: View {
                         .transition(.opacity)
                 } else {
                     Button(action: onAddToLibrary) {
+                        // The accent picked its ink by contrast; the button's own rule (luminance)
+                        // can disagree on mid tones.
                         Label("Add to library", hydraIcon: .plus)
+                            .foregroundStyle(accent.content)
                     }
-                    .hydraButton(.primary(accent: accent == .default ? nil : accent.container))
+                    .hydraButton(.primary(accent: accent.container))
                     .frame(minHeight: GameLayout.libraryLineHeight)
                     .transition(.opacity)
                 }
@@ -122,7 +125,8 @@ private struct ManualPlaytimePill: View {
 }
 
 /// Android's `DateUtils.getRelativeTimeSpanString(time, now, DAY_IN_MILLIS)`: "Today",
-/// "Yesterday", "3 days ago" within a week (calendar days), then the date with its year.
+/// "Yesterday", "3 days ago" within a week (calendar days; "Tomorrow", "In 3 days" for a clock
+/// ahead of ours), then the date with its year (`FORMAT_SHOW_YEAR` is in that overload's flags).
 func lastPlayedDay(
     _ epochMillis: Int64,
     now: Int64 = currentEpochMillis(),
@@ -133,10 +137,12 @@ func lastPlayedDay(
     if abs(now - epochMillis) < week {
         let from = calendar.startOfDay(for: Date(epochMillis: epochMillis))
         let to = calendar.startOfDay(for: Date(epochMillis: now))
-        let days = abs(calendar.dateComponents([.day], from: from, to: to).day ?? 0)
+        let days = calendar.dateComponents([.day], from: from, to: to).day ?? 0
         switch days {
         case 0: return "Today"
         case 1: return "Yesterday"
+        case -1: return "Tomorrow"
+        case ..<0: return "In \(-days) days"
         default: return "\(days) days ago"
         }
     }

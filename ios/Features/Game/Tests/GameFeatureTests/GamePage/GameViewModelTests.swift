@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import HydraData
 import HydraModel
+import HydraUI
 @testable import GameFeature
 
 /// Waits for `condition`, giving the view model's tasks a chance to run; false on timeout.
@@ -200,6 +201,141 @@ private func makeModel(
         model.openReview(score: 0)
         #expect(await model.submitReview() == nil)
     }
+
+    @Test func aStaleReviewedAnswerNeverWins() async {
+        // The first check answers late: the second, asked after it, is the one that counts.
+        let calls = Counter()
+        let catalogue = OverridingCatalogue(base: FakeCatalogueRepository(), hasReviewed: { _ in
+            if calls.increment() == 1 {
+                try? await Task.sleep(for: .milliseconds(150))
+                return true
+            }
+            return false
+        })
+        let model = makeModel(catalogue: catalogue)
+        model.loadReviewed(signedIn: true)
+        model.loadReviewed(signedIn: true)
+        #expect(await eventually { model.hasReviewed == false })
+        try? await Task.sleep(for: .milliseconds(250))
+        #expect(model.hasReviewed == false)
+    }
+
+    @Test func signingOutDropsAReviewedCheckOnItsWay() async {
+        let catalogue = OverridingCatalogue(base: FakeCatalogueRepository(), hasReviewed: { _ in
+            try? await Task.sleep(for: .milliseconds(100))
+            return true
+        })
+        let model = makeModel(catalogue: catalogue)
+        model.loadReviewed(signedIn: true)
+        model.loadReviewed(signedIn: false)
+        try? await Task.sleep(for: .milliseconds(250))
+        #expect(model.hasReviewed == nil)
+    }
+
+    @Test func comingBackFromAPushedScreenDoesNotReload() async {
+        // SwiftUI starts the page's `.task` again on the way back; the game stays as it was.
+        let calls = Counter()
+        let catalogue = OverridingCatalogue(base: FakeCatalogueRepository(), gameDetails: { _, base in
+            _ = calls.increment()
+            return base
+        })
+        let model = makeModel(catalogue: catalogue)
+        model.start()
+        #expect(await eventually { model.uiState.details != nil })
+        model.start()
+        model.loadReviewed(signedIn: true)
+        #expect(model.uiState.details != nil)
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(calls.value == 1)
+        #expect(model.uiState.details != nil)
+    }
+
+    @Test func nextSuggestionReplacesThisPage() async {
+        let picks = Picks([FakeData.hades.id])
+        let catalogue = OverridingCatalogue(base: FakeCatalogueRepository(), surpriseGameId: { picks.next() })
+        let model = makeModel(fromSurprise: true, catalogue: catalogue)
+        let routes = Routes()
+        let stack = StackAction(replaceTop: { routes.replaced.append($0) }, backOrPush: { _, route in routes.pushed.append(route) })
+        model.rollSuggestion(on: stack)
+        #expect(await eventually { !routes.replaced.isEmpty })
+        #expect(routes.replaced == [.game(gameId: FakeData.hades.id, fromSurprise: true)])
+        #expect(routes.pushed.isEmpty)
+    }
+}
+
+// MARK: - Library taps
+
+@MainActor
+@Suite struct GameLibraryActionsTests {
+    private func actions(_ model: GameViewModel, signedIn: Bool = true) -> (GameLibraryActions, Toasts) {
+        let toasts = Toasts()
+        let toast = ToastAction { toasts.shown.append($0) }
+        let account = AccountAccess(signedIn: signedIn, requestSignIn: { toasts.signInRequests += 1 })
+        let actions = GameLibraryActions(model: model, signedIn: signedIn, toast: toast, promptSignIn: SignInSnackbarAction(toast: toast, account: account))
+        return (actions, toasts)
+    }
+
+    @Test func guestsAreAskedToSignIn() async {
+        let library = FakeLibraryRepository(games: [])
+        let model = makeModel(library: library)
+        let (actions, toasts) = actions(model, signedIn: false)
+        actions.add()
+        actions.addAsFavorite()
+        #expect(toasts.shown.map(\.message) == ["Sign in to add games to your library", "Sign in to favorite games"])
+        toasts.shown.last?.action?.perform()
+        #expect(toasts.signInRequests == 1)
+        #expect(!model.libraryBusy)
+    }
+
+    @Test func offlineTapsChangeNothing() async {
+        let model = makeModel(network: FakeNetworkMonitor(online: false))
+        let (actions, toasts) = actions(model)
+        actions.add()
+        actions.remove()
+        actions.toggleFavorite()
+        #expect(toasts.shown.count == 3)
+        #expect(toasts.shown.allSatisfy { $0.message == "You're offline. Try again once you're connected." && $0.action == nil })
+        #expect(!model.libraryBusy)
+    }
+
+    @Test func addOffersUndo() async {
+        let library = FakeLibraryRepository(games: [])
+        let model = makeModel(library: library)
+        model.start()
+        #expect(await eventually { model.uiState.details != nil })
+        let (actions, toasts) = actions(model)
+        actions.add()
+        // A second tap while the add runs is dropped, without a second toast.
+        actions.add()
+        #expect(toasts.shown.map(\.message) == ["Added to your library"])
+        #expect(toasts.shown.first?.action?.title == "Undo")
+        #expect(await eventually { !model.libraryBusy })
+        #expect(await inLibrary(library))
+        toasts.shown.first?.action?.perform()
+        #expect(await eventually { !model.libraryBusy })
+        #expect(!(await inLibrary(library)))
+    }
+
+    @Test func removeOffersUndo() async {
+        let library = FakeLibraryRepository(games: [])
+        let model = makeModel(library: library)
+        model.start()
+        #expect(await eventually { model.uiState.details != nil })
+        #expect(model.addToLibrary())
+        #expect(await eventually { !model.libraryBusy })
+        let (actions, toasts) = actions(model)
+        actions.remove()
+        #expect(toasts.shown.map(\.message) == ["Removed from your library"])
+        #expect(await eventually { !model.libraryBusy })
+        #expect(!(await inLibrary(library)))
+        toasts.shown.first?.action?.perform()
+        #expect(await eventually { !model.libraryBusy })
+        #expect(await inLibrary(library))
+    }
+
+    private func inLibrary(_ library: FakeLibraryRepository) async -> Bool {
+        await firstValue(library.games()).contains { $0.includes(gameId: FakeData.witcher.id) }
+    }
 }
 
 // MARK: - Support
@@ -212,7 +348,21 @@ private func firstValue<T: Sendable>(_ stream: AsyncStream<T>) async -> T {
 private final class Counter: Sendable {
     private let count = Locked(0)
 
+    var value: Int { count.update { $0 } }
+
     func increment() -> Int { count.update { $0 += 1; return $0 } }
+}
+
+@MainActor
+private final class Routes {
+    var replaced: [AppRoute] = []
+    var pushed: [AppRoute] = []
+}
+
+@MainActor
+private final class Toasts {
+    var shown: [Toast] = []
+    var signInRequests = 0
 }
 
 private final class Picks: Sendable {
