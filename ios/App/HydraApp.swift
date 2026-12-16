@@ -11,6 +11,24 @@ struct HydraApp: App {
 
     private let services = AppServices.shared
 
+    init() {
+        Self.styleTabBadges()
+    }
+
+    /// Android's Friends badge: `Error` fill, `Muted` text. SwiftUI's `.badge` has no colour of its
+    /// own, and `UITabBarItem.appearance()` doesn't reach the iOS 26 bar; its appearance does, and
+    /// the Liquid Glass background is unchanged.
+    private static func styleTabBadges() {
+        let appearance = UITabBarAppearance()
+        appearance.configureWithDefaultBackground()
+        for layout in [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance, appearance.compactInlineLayoutAppearance] {
+            layout.normal.badgeBackgroundColor = UIColor(HydraColors.error)
+            layout.normal.badgeTextAttributes = [.foregroundColor: UIColor(HydraColors.muted)]
+        }
+        UITabBar.appearance().standardAppearance = appearance
+        UITabBar.appearance().scrollEdgeAppearance = appearance
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView(dependencies: services.dependencies)
