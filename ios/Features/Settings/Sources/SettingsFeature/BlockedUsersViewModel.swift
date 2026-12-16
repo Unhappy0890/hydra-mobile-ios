@@ -1,6 +1,7 @@
 import Foundation
 import HydraData
 import HydraModel
+import HydraUI
 import Observation
 
 enum BlockedUsersUiState: Equatable {
@@ -26,14 +27,22 @@ enum BlockedUsersEvent: Equatable {
 final class BlockedUsersViewModel {
     private(set) var state: BlockedUsersUiState = .loading
 
-    /// Single consumer: the screen's `.task`.
-    let events: AsyncStream<BlockedUsersEvent>
-    @ObservationIgnored private let eventSink: AsyncStream<BlockedUsersEvent>.Continuation
+    @ObservationIgnored private let eventQueue = EventQueue<BlockedUsersEvent>()
     @ObservationIgnored private let settingsRepository: any SettingsRepository
+    @ObservationIgnored private var loaded = false
 
     init(settingsRepository: any SettingsRepository) {
         self.settingsRepository = settingsRepository
-        (events, eventSink) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(4))
+    }
+
+    /// What to tell the person, for the screen to collect while it's on screen.
+    func events() -> AsyncStream<BlockedUsersEvent> { eventQueue.stream() }
+
+    /// The first load, Android's `init { load() }`. Coming back from a profile doesn't load again;
+    /// a load the screen left before it finished does run again.
+    func start() async {
+        guard !loaded else { return }
+        await load()
     }
 
     func load() async {
@@ -45,6 +54,7 @@ final class BlockedUsersViewModel {
         } catch {
             state = .error
         }
+        loaded = true
     }
 
     func unblock(_ blocked: BlockedUser) async {
@@ -58,6 +68,6 @@ final class BlockedUsersViewModel {
                 unblocking: latestUnblocking.subtracting([userId])
             )
         }
-        eventSink.yield(unblocked ? .unblocked(displayName: blocked.user.displayName) : .unblockFailed)
+        eventQueue.send(unblocked ? .unblocked(displayName: blocked.user.displayName) : .unblockFailed)
     }
 }

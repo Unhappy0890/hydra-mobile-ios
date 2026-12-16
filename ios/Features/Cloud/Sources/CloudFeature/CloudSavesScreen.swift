@@ -4,12 +4,32 @@ import HydraDesign
 import HydraModel
 import HydraUI
 
+// `-HydraOpen` states (Debug, with `-HydraFakes YES`):
+// - `cloud.giftPrompt`: the gift prompt over any screen (the fake notifications hold no gift).
+// - `cloud.giftPromptFailed`: the prompt after an accept that failed.
+// With `-HydraRoute gameCloud`:
+// - `cloud.deleteSnapshot`: "Delete the cloud copy?".
+// - `cloud.files`: the "Files in the cloud" sheet.
+// - `cloud.renameBackup`, `cloud.deleteBackup`: the rename alert and delete confirmation of a backup.
+// - `cloud.emulatorRename`, `cloud.emulatorDelete`: the same for an emulator save; these swap the
+//   route's game for the fake Hydra Classics game, which has one.
+// The backup and save option menus are system menus and can't be opened without a tap.
+// Load states, on any cloud screen (`cloudSaves`, `gameCloud`, `cloudGift`):
+// - `cloud.loading`, `cloud.failed`, `cloud.empty`: every load hangs, fails, or finds nothing.
+// - `cloud.inactive`: Hydra Cloud isn't active.
+// - `cloud.giftHandled`: the gift was already accepted.
+// - `cloud.filesLoading`, `cloud.filesFailed` (with `gameCloud`): the files sheet, loading or failed.
+
 /// Every game with saves in Hydra Cloud. Android's `CloudSavesScreen`.
 public struct CloudSavesScreen: View {
     @State private var model: CloudSavesViewModel
 
     public init(dependencies: HydraDependencies) {
-        _model = State(initialValue: CloudSavesViewModel(repository: dependencies.cloud, settings: dependencies.settings))
+        var cloud = dependencies.cloud
+        #if DEBUG
+        cloud = DebugCloudRepository.wrap(cloud)
+        #endif
+        _model = State(initialValue: CloudSavesViewModel(repository: cloud, settings: dependencies.settings))
     }
 
     public var body: some View {
@@ -48,7 +68,7 @@ private struct CloudSavesContent: View {
         .navigationTitle("Cloud saves")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            for await _ in model.refreshFailures { toast(Toast("Couldn't load your cloud saves", style: .failure)) }
+            for await _ in model.refreshFailures() { toast(Toast("Couldn't load your cloud saves", style: .failure)) }
         }
     }
 
@@ -81,27 +101,33 @@ private struct CloudSavesContent: View {
 private struct CloudGameCard: View {
     let game: CloudGame
     let onClick: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // One line each, as Android; at the accessibility sizes the lines wrap and the tag goes
+        // under the title, or a long title would be a few letters and an ellipsis.
+        let large = typeSize.isAccessibilitySize
         HydraCard(padding: 16, action: onClick) {
             HStack(spacing: 14) {
                 CloudGameIcon(url: game.iconUrl)
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
+                    let titleRow = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
+                    titleRow {
                         Text(game.title)
                             .font(HydraFont.bodyLarge)
+                            .fontWeight(.semibold)
                             .foregroundStyle(HydraColors.muted)
-                            .lineLimit(1)
+                            .lineLimit(large ? 3 : 1)
                         if game.backups != nil { BackupsTag() }
                     }
                     Text(detail.joined(separator: " • "))
                         .font(HydraFont.bodySmall)
                         .foregroundStyle(HydraColors.body)
-                        .lineLimit(1)
+                        .lineLimit(large ? 4 : 1)
                     if let hostname = game.snapshot?.hostname { CloudMetaLine(icon: .monitor, text: hostname) }
                 }
                 Spacer(minLength: 0)
-                HydraIconImage(.chevronRight, size: 18).foregroundStyle(HydraColors.secondary)
+                HydraIconImage(.chevronRight, size: 18).foregroundStyle(HydraColors.secondary).accessibilityHidden(true)
             }
         }
     }

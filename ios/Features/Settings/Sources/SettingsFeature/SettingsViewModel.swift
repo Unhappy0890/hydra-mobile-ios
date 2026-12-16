@@ -38,9 +38,7 @@ enum SettingsEvent: Equatable {
 final class SettingsViewModel {
     private(set) var state: SettingsUiState = .loading
 
-    /// Single consumer: the screen's `.task`.
-    let events: AsyncStream<SettingsEvent>
-    @ObservationIgnored private let eventSink: AsyncStream<SettingsEvent>.Continuation
+    @ObservationIgnored private let eventQueue = EventQueue<SettingsEvent>()
 
     @ObservationIgnored private let settingsRepository: any SettingsRepository
     @ObservationIgnored private let sessionRepository: any SessionRepository
@@ -78,12 +76,18 @@ final class SettingsViewModel {
         self.displayPreferences = displayPreferences
         self.profileRepository = profileRepository
         self.screenshotsRepository = screenshotsRepository
-        (events, eventSink) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(4))
     }
 
+    /// What to tell the person, for the showing page to collect while it's on screen.
+    func events() -> AsyncStream<SettingsEvent> { eventQueue.stream() }
+
     convenience init(dependencies: HydraDependencies) {
+        var settings = dependencies.settings
+        #if DEBUG
+        settings = DebugSettingsRepository.wrap(settings)
+        #endif
         self.init(
-            settingsRepository: dependencies.settings, sessionRepository: dependencies.session,
+            settingsRepository: settings, sessionRepository: dependencies.session,
             displayPreferences: dependencies.displayPreferences, profileRepository: dependencies.profile,
             screenshotsRepository: dependencies.screenshots
         )
@@ -118,17 +122,17 @@ final class SettingsViewModel {
     /// Shows a hosted account page and reacts to how it ended. `presenter` is nil in previews.
     func openAccountPage(_ page: AccountPage, using presenter: SignInPresenter?) async {
         guard let presenter else {
-            eventSink.yield(.accountPageFailed)
+            eventQueue.send(.accountPageFailed)
             return
         }
         switch await presenter.openAccountPage(page) {
         case .updated:
             try? await settingsRepository.refreshAccount()
-            if page != .delete { eventSink.yield(.accountUpdated) }
+            if page != .delete { eventQueue.send(.accountUpdated) }
         case .closed:
             break
         case .unavailable:
-            eventSink.yield(.accountPageFailed)
+            eventQueue.send(.accountPageFailed)
         }
     }
 
@@ -160,11 +164,11 @@ final class SettingsViewModel {
 
     private func save(_ change: () async throws -> Bool) async {
         do {
-            eventSink.yield(.saved(try await change()))
+            eventQueue.send(.saved(try await change()))
         } catch is CancellationError {
             return
         } catch {
-            eventSink.yield(.saved(false))
+            eventQueue.send(.saved(false))
         }
     }
 

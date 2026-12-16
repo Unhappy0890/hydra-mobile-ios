@@ -9,12 +9,16 @@ public struct BlockedUsersScreen: View {
     @State private var model: BlockedUsersViewModel
 
     public init(dependencies: HydraDependencies) {
-        _model = State(initialValue: BlockedUsersViewModel(settingsRepository: dependencies.settings))
+        var settings = dependencies.settings
+        #if DEBUG
+        settings = DebugSettingsRepository.wrap(settings)
+        #endif
+        _model = State(initialValue: BlockedUsersViewModel(settingsRepository: settings))
     }
 
     public var body: some View {
         BlockedUsersContent(model: model)
-            .task { await model.load() }
+            .task { await model.start() }
     }
 }
 
@@ -22,6 +26,7 @@ struct BlockedUsersContent: View {
     let model: BlockedUsersViewModel
     @Environment(\.toast) private var toast
     @Environment(\.navigate) private var navigate
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
@@ -45,6 +50,7 @@ struct BlockedUsersContent: View {
                     List(users, id: \.user.id) { blocked in
                         row(blocked, unblocking: unblocking.contains(blocked.user.id))
                             .listRowBackground(HydraColors.background)
+                            .listRowSeparator(.hidden)
                     }
                     .settingsListStyle()
                     .listStyle(.plain)
@@ -55,7 +61,7 @@ struct BlockedUsersContent: View {
         .navigationTitle("Blocked users")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            for await event in model.events {
+            for await event in model.events() {
                 toast(Toast(event.message, style: event == .unblockFailed ? .failure : .success))
             }
         }
@@ -63,7 +69,11 @@ struct BlockedUsersContent: View {
 
     private func row(_ blocked: BlockedUser, unblocking: Bool) -> some View {
         let user = blocked.user
-        return HStack(spacing: 14) {
+        // At the accessibility sizes "Unblock" moves under the name, so neither breaks mid-word.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 14))
+        return layout {
             Button {
                 navigate(.profile(
                     userId: user.id, displayName: user.displayName, avatarURL: user.avatarUrl.flatMap(URL.init(string:)),
@@ -73,7 +83,10 @@ struct BlockedUsersContent: View {
                 HStack(spacing: 14) {
                     UserAvatar(user: user, size: 40)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(user.displayName).font(HydraFont.bodyLarge).foregroundStyle(HydraColors.muted).lineLimit(1)
+                        Text(user.displayName)
+                            .font(HydraFont.bodyLarge)
+                            .foregroundStyle(HydraColors.muted)
+                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                         if blocked.blockedAt > 0 {
                             Text("Blocked on \(Date(timeIntervalSince1970: TimeInterval(blocked.blockedAt) / 1000).formatted(date: .abbreviated, time: .omitted))")
                                 .font(HydraFont.bodySmall)
@@ -100,7 +113,7 @@ private struct EmptyBlockedPreview: View {
     @State private var model = BlockedUsersViewModel(settingsRepository: FakeSettingsRepository(blockedUsers: []))
 
     var body: some View {
-        NavigationStack { BlockedUsersContent(model: model).task { await model.load() } }
+        NavigationStack { BlockedUsersContent(model: model).task { await model.start() } }
             .preferredColorScheme(.dark)
     }
 }

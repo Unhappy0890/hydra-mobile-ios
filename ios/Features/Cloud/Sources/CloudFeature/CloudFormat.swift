@@ -4,8 +4,21 @@ import HydraModel
 /// Text the cloud screens share: sizes, dates and the subscription line.
 enum CloudFormat {
     /// Android's `Formatter.formatShortFileSize`.
-    static func bytes(_ value: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: value, countStyle: .file)
+    /// Android's `Formatter.formatShortFileSize`: SI units ("B", "kB", "MB"…), stepping up past
+    /// 900; whole numbers for bytes and from 100 up, two decimals under 1, one under 10. So
+    /// "0 B", "512 B", "4.2 MB", "12 MB", where `ByteCountFormatter` says "Zero KB" and "12.3 MB".
+    static func bytes(_ value: Int64, locale: Locale = .current) -> String {
+        let units = ["B", "kB", "MB", "GB", "TB", "PB"]
+        var result = Double(value.magnitude)
+        var unit = 0
+        while result > 900, unit < units.count - 1 {
+            result /= 1000
+            unit += 1
+        }
+        let digits = unit == 0 || result >= 100 ? 0 : result < 1 ? 2 : result < 10 ? 1 : 0
+        let number = (value < 0 ? -result : result)
+            .formatted(.number.precision(.fractionLength(digits)).grouping(.never).locale(locale))
+        return "\(number) \(units[unit])"
     }
 
     /// Android's `DateUtils.formatDateTime` with date, time and an abbreviated month.

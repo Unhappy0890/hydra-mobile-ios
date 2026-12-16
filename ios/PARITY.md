@@ -1779,68 +1779,75 @@ Files: `RecompilationScreen.kt`, `RecompilationViewModel.kt`, `MarkdownImages.kt
 Files: `CloudScreens.kt`, `CloudViewModels.kt`, `CloudGiftPrompt.kt`, `navigation/CloudNavigation.kt`. No analytics, no haptics. Constants from `core/data`: `BACKUPS_PER_GAME = 4`, `BACKUP_LABEL_MAX = 255`, `BACKUP_SHOPS = {steam, launchbox}` (`Repositories.kt:448-450`).
 
 ### Navigation
-- [ ] `AppRoute.cloudSaves`, `AppRoute.gameCloud(gameId:title:recompilationSlug:)`, `AppRoute.cloudGift(giftId:)` — `CloudNavigation.kt:14-21`
-- [ ] Cloud saves game card opens `AppRoute.gameCloud(gameId: game.gameId, title: game.title, recompilationSlug: game.recompilationSlug)` — `CloudScreens.kt:245`
-- [ ] Gift screen buyer tap opens `AppRoute.profile(userId:...)` (buyer UserSummary) — `CloudNavigation.kt:47`, `CloudScreens.kt:993`
+- [x] `AppRoute.cloudSaves`, `AppRoute.gameCloud(gameId:title:recompilationSlug:)`, `AppRoute.cloudGift(giftId:)` — `CloudNavigation.kt:14-21`
+- [x] Cloud saves game card opens `AppRoute.gameCloud(gameId: game.gameId, title: game.title, recompilationSlug: game.recompilationSlug)` — `CloudScreens.kt:245`
+- [x] Gift screen buyer tap opens `AppRoute.profile(userId:...)` (buyer UserSummary) — `CloudNavigation.kt:47`, `CloudScreens.kt:993`
 
 ### Cloud saves list (`CloudSavesScreen`)
-- [ ] Top bar "Cloud saves" (`cloud_saves_title`), back arrow ("Back") — `CloudScreens.kt:214`
-- [ ] ⚠︎ Not active (`repository.cloudActive` false, live flow): empty state (cloud icon) "Hydra Cloud isn't active" / "Cloud saves are part of Hydra Cloud."; load happens only when active, and re-runs when the flag turns true — `CloudScreens.kt:216,181-188`, `CloudViewModels.kt:75-80`
-- [ ] Loading: four 92 dp skeleton cards — `CloudScreens.kt:218-220`
-- [ ] Failed: cloud icon "Couldn't load your cloud saves" / "Check your connection and try again." + "Try again" — `CloudScreens.kt:221,190-198`
-- [ ] Pull to refresh (ignored if already refreshing/active job); a failed pull keeps shown data and snackbars "Couldn't load your cloud saves" — `CloudViewModels.kt:94-109`, `CloudScreens.kt:210-212`
-- [ ] ⚠︎ Quiet refresh rules: a quiet refresh only shows Loading if nothing Ready yet; a failed quiet refresh keeps previously shown Ready data (`orKept`) — `CloudViewModels.kt:51-52,101-108`
-- [ ] ⚠︎ Auto quiet refresh whenever `repository.changes` emits while active — `CloudViewModels.kt:81-83`
-- [ ] Summary card: Hydra logo + "Hydra Cloud" + subscription line (Renews on %s if renewing; Active until %s if active; Expired on %s otherwise; medium date; nothing if no subscription info); divider; two stats: games count + plural "game with saves"/"games with saves", total size (snapshot + backups of all games, short file size) + "in the cloud" — `CloudScreens.kt:255-300,170-179`
-- [ ] PC note row (monitor icon): "Syncing and restoring saves happen in Hydra on your PC." — `CloudScreens.kt:152-166`
-- [ ] Section "Your games" with count pill = games count; empty -> cloud icon "No cloud saves yet" / "Saves you sync from Hydra on your PC show up here." — `CloudScreens.kt:234-243`
-- [ ] Game card (tappable, chevron): 48 dp icon (gamepad fallback), title (1 line), gradient "Backups" tag when the game has legacy backups, detail line joined by " • ": snapshot -> "N file(s)" • size • date-time; else backups -> "%1$d of %2$d backups" • size; hostname line with monitor icon when snapshot has one — `CloudScreens.kt:303-365`
-- [ ] List keys unique by gameId + recompilationSlug (same game can appear twice) — `CloudScreens.kt:244`
+- [x] Top bar "Cloud saves" (`cloud_saves_title`), back arrow ("Back") — `CloudScreens.kt:214`
+- [x] ⚠︎ Not active (`repository.cloudActive` false, live flow): empty state (cloud icon) "Hydra Cloud isn't active" / "Cloud saves are part of Hydra Cloud."; load happens only when active, and re-runs when the flag turns true — `CloudScreens.kt:216,181-188`, `CloudViewModels.kt:75-80`
+- [x] Loading: four 92 dp skeleton cards — `CloudScreens.kt:218-220`
+- [x] Failed: cloud icon "Couldn't load your cloud saves" / "Check your connection and try again." + "Try again" — `CloudScreens.kt:221,190-198`
+- [x] Pull to refresh (ignored if already refreshing/active job); a failed pull keeps shown data and snackbars "Couldn't load your cloud saves" — `CloudViewModels.kt:94-109`, `CloudScreens.kt:210-212`
+- [x] ⚠︎ Quiet refresh rules: a quiet refresh only shows Loading if nothing Ready yet; a failed quiet refresh keeps previously shown Ready data (`orKept`) — `CloudViewModels.kt:51-52,101-108`
+- [x] ⚠︎ Auto quiet refresh whenever `repository.changes` emits while active — `CloudViewModels.kt:81-83`
+- [x] Summary card: Hydra logo + "Hydra Cloud" + subscription line (Renews on %s if renewing; Active until %s if active; Expired on %s otherwise; medium date; nothing if no subscription info); divider; two stats: games count + plural "game with saves"/"games with saves", total size (snapshot + backups of all games, short file size) + "in the cloud" — `CloudScreens.kt:255-300,170-179`
+- [x] PC note row (monitor icon): "Syncing and restoring saves happen in Hydra on your PC." — `CloudScreens.kt:152-166`
+- [x] Section "Your games" with count pill = games count; empty -> cloud icon "No cloud saves yet" / "Saves you sync from Hydra on your PC show up here." — `CloudScreens.kt:234-243`
+- [x] Game card (tappable, chevron): 48 dp icon (gamepad fallback), title (1 line), gradient "Backups" tag when the game has legacy backups, detail line joined by " • ": snapshot -> "N file(s)" • size • date-time; else backups -> "%1$d of %2$d backups" • size; hostname line with monitor icon when snapshot has one — `CloudScreens.kt:303-365`
+- [x] List keys unique by gameId + recompilationSlug (same game can appear twice) — `CloudScreens.kt:244`
 
 ### Game cloud (`GameCloudScreen`)
-- [ ] Top bar title = game title, subtitle "Hydra Cloud", back arrow — `CloudScreens.kt:391`
-- [ ] Not active: same "Hydra Cloud isn't active" empty state, no content — `CloudScreens.kt:392-395`
-- [ ] Pull to refresh over the whole page; on failure of any section while refreshing shows snackbar "Couldn't load your cloud saves" — `CloudViewModels.kt:182-213`, `CloudScreens.kt:396-399`
-- [ ] ⚠︎ Sections shown by game kind: legacy backups only when no `recompilationSlug` and shop prefix in {steam, launchbox}; emulator saves only when no `recompilationSlug` and shop is classics; both otherwise empty — `CloudViewModels.kt:148-150`
-- [ ] ⚠︎ Snapshot, backups and emulator saves load in parallel; non-quiet refresh resets each to Loading; failed quiet loads keep old Ready data; the games list (for the summary) is reloaded separately and only replaced by a successful result or if nothing Ready yet — `CloudViewModels.kt:189-225`
-- [ ] ⚠︎ Auto reload of games summary when `repository.changes` emits (not the sections) — `CloudViewModels.kt:172-174`
-- [ ] Summary card at top only once games list is Ready — `CloudScreens.kt:406-408`
-- [ ] "Cloud saves" section title + status pill once snapshot Ready: "Synchronized" (green) if a snapshot exists else "Not created" (grey) — `CloudScreens.kt:409-416,592-606`
-- [ ] Snapshot Loading 120 dp skeleton; Failed -> "Couldn't load your cloud saves" + retry (full refresh) — `CloudScreens.kt:418-420`
-- [ ] No snapshot: card with cloud-off tile, "No cloud copy of %s yet" + "No saves have been uploaded to the cloud for this game." + PC note inside card — `CloudScreens.kt:621-645`
-- [ ] Snapshot card: "Active snapshot", clock line date-time (updatedAt), folder line "N file(s) · size", outline "View files" (folder icon), danger "Delete cloud copy" (trash, disabled while busy), PC note — `CloudScreens.kt:647-681`
-- [ ] Delete snapshot confirm: "Delete the cloud copy?" / "This removes this game's saves from Hydra Cloud. Saves on your PC aren't touched." / "Delete" (red) / "Cancel"; success snapshot becomes empty + snackbar "Cloud copy deleted"; failure "Couldn't delete the cloud copy" — `CloudScreens.kt:473-484`, `CloudViewModels.kt:227-234`
-- [ ] Files sheet "Files in the cloud": loading spinner (160 dp), failed -> "Couldn't load the files" + retry, ready -> summary "N file(s) · total size", grouped by (variant, rawPath) with header "<Default | Steam ••••1234 | Profile ••••1234> · <rawPath>", files sorted case-insensitively by relative path, each with "size · date-time" (date omitted if nil); list max height 520 dp — `CloudScreens.kt:485-487,715-771`, `CloudViewModels.kt:270-284`
-- [ ] Legacy backups section (shown unless loaded-and-empty): title "Legacy backups" + count pill "n / 4" once Ready; description "Backups made before the new cloud save system. They'll only be kept for a few months."; loading 112 dp skeleton; failed -> retry — `CloudScreens.kt:430-450`
-- [ ] Backup card: pin icon (a11y "Pinned") if pinned; title = label or "Backup from %s" (medium date), max 2 lines; size; hostname line; clock line date-time; options button (more-vertical, "Backup options", disabled while busy) — `CloudScreens.kt:773-803`
+- [x] Top bar title = game title, subtitle "Hydra Cloud", back arrow — `CloudScreens.kt:391`
+- [x] Not active: same "Hydra Cloud isn't active" empty state, no content — `CloudScreens.kt:392-395`
+- [x] Pull to refresh over the whole page; on failure of any section while refreshing shows snackbar "Couldn't load your cloud saves" — `CloudViewModels.kt:182-213`, `CloudScreens.kt:396-399`
+- [x] ⚠︎ Sections shown by game kind: legacy backups only when no `recompilationSlug` and shop prefix in {steam, launchbox}; emulator saves only when no `recompilationSlug` and shop is classics; both otherwise empty — `CloudViewModels.kt:148-150`
+- [x] ⚠︎ Snapshot, backups and emulator saves load in parallel; non-quiet refresh resets each to Loading; failed quiet loads keep old Ready data; the games list (for the summary) is reloaded separately and only replaced by a successful result or if nothing Ready yet — `CloudViewModels.kt:189-225`
+- [x] ⚠︎ Auto reload of games summary when `repository.changes` emits (not the sections) — `CloudViewModels.kt:172-174`
+- [x] Summary card at top only once games list is Ready — `CloudScreens.kt:406-408`
+- [x] "Cloud saves" section title + status pill once snapshot Ready: "Synchronized" (green) if a snapshot exists else "Not created" (grey) — `CloudScreens.kt:409-416,592-606`
+- [x] Snapshot Loading 120 dp skeleton; Failed -> "Couldn't load your cloud saves" + retry (full refresh) — `CloudScreens.kt:418-420`
+- [x] No snapshot: card with cloud-off tile, "No cloud copy of %s yet" + "No saves have been uploaded to the cloud for this game." + PC note inside card — `CloudScreens.kt:621-645`
+- [x] Snapshot card: "Active snapshot", clock line date-time (updatedAt), folder line "N file(s) · size", outline "View files" (folder icon), danger "Delete cloud copy" (trash, disabled while busy), PC note — `CloudScreens.kt:647-681`
+- [x] Delete snapshot confirm: "Delete the cloud copy?" / "This removes this game's saves from Hydra Cloud. Saves on your PC aren't touched." / "Delete" (red) / "Cancel"; success snapshot becomes empty + snackbar "Cloud copy deleted"; failure "Couldn't delete the cloud copy" — `CloudScreens.kt:473-484`, `CloudViewModels.kt:227-234`
+- [x] Files sheet "Files in the cloud": loading spinner (160 dp), failed -> "Couldn't load the files" + retry, ready -> summary "N file(s) · total size", grouped by (variant, rawPath) with header "<Default | Steam ••••1234 | Profile ••••1234> · <rawPath>", files sorted case-insensitively by relative path, each with "size · date-time" (date omitted if nil); list max height 520 dp — `CloudScreens.kt:485-487,715-771`, `CloudViewModels.kt:270-284`
+- [x] Legacy backups section (shown unless loaded-and-empty): title "Legacy backups" + count pill "n / 4" once Ready; description "Backups made before the new cloud save system. They'll only be kept for a few months."; loading 112 dp skeleton; failed -> retry — `CloudScreens.kt:430-450`
+- [x] Backup card: pin icon (a11y "Pinned") if pinned; title = label or "Backup from %s" (medium date), max 2 lines; size; hostname line; clock line date-time; options button (more-vertical, "Backup options", disabled while busy) — `CloudScreens.kt:773-803`
 - [ ] Backup options sheet: Pin ("Pin so automatic backups don't overwrite it") / Unpin; Rename; Delete (red, hidden for pinned backups) — `CloudScreens.kt:535-567`
-- [ ] ⚠︎ Pin result: Done -> list updated and re-sorted (pinned first, then createdAt desc) + "Backup pinned"/"Backup unpinned"; PinLimitReached -> "Leave at least one free slot for automatic backups"; Failed/PinnedCannotBeDeleted -> "Something went wrong. Try again." — `CloudViewModels.kt:245-257`
+  ↳ iOS: a `Menu` on the options button, not a bottom sheet (the iOS form for a short list of actions); same items, order, icons, red Delete, and Delete hidden for pinned backups.
+- [x] ⚠︎ Pin result: Done -> list updated and re-sorted (pinned first, then createdAt desc) + "Backup pinned"/"Backup unpinned"; PinLimitReached -> "Leave at least one free slot for automatic backups"; Failed/PinnedCannotBeDeleted -> "Something went wrong. Try again." — `CloudViewModels.kt:245-257`
 - [ ] Rename sheet: title "Rename backup", message "Give the backup a more descriptive name.", single-line field placeholder "Backup name", max 255 chars (input truncated), prefilled with current label; "Save changes" enabled only if non-blank and trimmed differs from initial; "Cancel"; success list label updated to trimmed + "Backup renamed"; failure "Something went wrong. Try again." — `CloudScreens.kt:568-577,805-858`, `CloudViewModels.kt:236-243`
-- [ ] Delete backup confirm: "Delete this backup?" / "It will be removed from Hydra Cloud for good." / "Delete" / "Cancel"; success removes + "Backup deleted"; PinnedCannotBeDeleted -> "Unpin the backup before deleting it"; other -> generic failure — `CloudScreens.kt:578-589`, `CloudViewModels.kt:259-268`
-- [ ] Emulator saves section (shown unless loaded-and-empty): title "Emulator saves" + count pill, description "Memory card saves backed up from the emulators Hydra runs on your PC."; loading 96 dp skeleton; failed -> retry — `CloudScreens.kt:451-468`
-- [ ] Emulator save card: name (max 2 lines) + size, file name line only if different from name, hostname, modified date-time; options button "Save options" disabled while busy — `CloudScreens.kt:683-713`
+  ↳ iOS: an alert with a text field, not a bottom sheet; title, message, placeholder, 255 cap, prefill, the Save rule and the results match.
+- [x] Delete backup confirm: "Delete this backup?" / "It will be removed from Hydra Cloud for good." / "Delete" / "Cancel"; success removes + "Backup deleted"; PinnedCannotBeDeleted -> "Unpin the backup before deleting it"; other -> generic failure — `CloudScreens.kt:578-589`, `CloudViewModels.kt:259-268`
+- [x] Emulator saves section (shown unless loaded-and-empty): title "Emulator saves" + count pill, description "Memory card saves backed up from the emulators Hydra runs on your PC."; loading 96 dp skeleton; failed -> retry — `CloudScreens.kt:451-468`
+- [x] Emulator save card: name (max 2 lines) + size, file name line only if different from name, hostname, modified date-time; options button "Save options" disabled while busy — `CloudScreens.kt:683-713`
 - [ ] Emulator options sheet: "Rename cloud save", red "Delete"; rename sheet title "Rename cloud save" / "Give this save a label so it's easy to recognise." prefilled with label or file name; success updates name+label to trimmed (max 255) + "Cloud save renamed"; delete confirm "Delete this cloud save?" / "%s will be permanently removed from Hydra Cloud. This cannot be undone." + success "Cloud save deleted"; failures "Something went wrong. Try again." — `CloudScreens.kt:488-534`, `CloudViewModels.kt:286-303`
-- [ ] ⚠︎ Only one mutation at a time: `busy` guard ignores new actions until the current finishes; all result messages go through snackbars — `CloudViewModels.kt:315-323`
-- [ ] ⚠︎ Sheets/dialogs track the selected item by id and close automatically if the item disappears from the list — `CloudScreens.kt:384-388,488-589`
+  ↳ iOS: a `Menu` and a rename alert, as for backups; copy, prefill, confirmation and results match.
+- [x] ⚠︎ Only one mutation at a time: `busy` guard ignores new actions until the current finishes; all result messages go through snackbars — `CloudViewModels.kt:315-323`
+- [x] ⚠︎ Sheets/dialogs track the selected item by id and close automatically if the item disappears from the list — `CloudScreens.kt:384-388,488-589`
 
 ### Cloud gift screen (`CloudGiftScreen`, push route)
-- [ ] Top bar "Hydra Cloud", back arrow — `CloudScreens.kt:912`
-- [ ] Loading: placeholder blocks (96 dp tile, title, 96 dp card, button); Failed: "Couldn't load this gift" / "Check your connection and try again." + "Try again" — `CloudScreens.kt:914-915,940-952`
-- [ ] Gift content (vertically centred, scrollable): cloud logo tile (96 dp, subscribed look), plural title "You received %d month(s) of Hydra Cloud" (bold, centred), optional message card with HTML message converted to plain text, trimmed, wrapped in curly quotes, buyer avatar + name button -> profile — `CloudScreens.kt:954-997`
-- [ ] Pending: filled "Accept gift" (disabled while accepting) and outline "Decide later" (= back); not pending: text "This gift has already been handled." — `CloudScreens.kt:998-1020`
-- [ ] ⚠︎ Accept success: pop back AND snackbar "Hydra Cloud is active. Enjoy!" on the app-level scope; failure snackbar "Couldn't accept the gift. Try again." and stays — `CloudScreens.kt:903-907`, `CloudViewModels.kt:370-378`
-- [ ] ⚠︎ While this screen is open its gift id is registered in `OpenCloudGifts` so the global gift prompt does not also pop up for it; removed on dismiss — `CloudViewModels.kt:333-360`
+- [x] Top bar "Hydra Cloud", back arrow — `CloudScreens.kt:912`
+- [x] Loading: placeholder blocks (96 dp tile, title, 96 dp card, button); Failed: "Couldn't load this gift" / "Check your connection and try again." + "Try again" — `CloudScreens.kt:914-915,940-952`
+- [x] Gift content (vertically centred, scrollable): cloud logo tile (96 dp, subscribed look), plural title "You received %d month(s) of Hydra Cloud" (bold, centred), optional message card with HTML message converted to plain text, trimmed, wrapped in curly quotes, buyer avatar + name button -> profile — `CloudScreens.kt:954-997`
+- [x] Pending: filled "Accept gift" (disabled while accepting) and outline "Decide later" (= back); not pending: text "This gift has already been handled." — `CloudScreens.kt:998-1020`
+- [x] ⚠︎ Accept success: pop back AND snackbar "Hydra Cloud is active. Enjoy!" on the app-level scope; failure snackbar "Couldn't accept the gift. Try again." and stays — `CloudScreens.kt:903-907`, `CloudViewModels.kt:370-378`
+- [x] ⚠︎ While this screen is open its gift id is registered in `OpenCloudGifts` so the global gift prompt does not also pop up for it; removed on dismiss — `CloudViewModels.kt:333-360`
 
 ### Global gift prompt (`CloudGiftPrompt`, overlay in app root)
 - [ ] Modal dialog (full width minus 24/48 dp padding, rounded 8, surface-high with border) showing the same gift column; "Accept gift" / "Decide later"; buyer tap dismisses prompt then opens `AppRoute.profile(userId:...)`; outside tap/back dismisses (= "Decide later") — `CloudGiftPrompt.kt:47-93`, `HydraApp.kt:392`
-- [ ] ⚠︎ Check triggers: on every screen start (`LifecycleStartEffect`), on sign-in, and on every notifications-repository change; ignored if signed out or a gift is already showing; overlapping checks coalesce into one rerun — `CloudGiftPrompt.kt:53-56,117-158`
-- [ ] ⚠︎ Check logic: first page of notifications (skip 0), take `CloudGiftReceived` ids, distinct, drop already-dismissed; fetch each gift and show the first still `pendingAcceptance`; gifts found already handled are added to dismissed; network errors are silently ignored — `CloudGiftPrompt.kt:138-158`
-- [ ] ⚠︎ Dismissed ids are remembered in memory for the session (cleared on sign-out); accepted gifts also dismissed; sign-out hides prompt and cancels check — `CloudGiftPrompt.kt:104,119-127,160-178`
+  ↳ iOS: a sheet sized to the gift (full height and scrolling at large text), not a centred dialog; swiping it down is "Decide later". Content, buttons and the buyer tap match.
+- [x] ⚠︎ Check triggers: on every screen start (`LifecycleStartEffect`), on sign-in, and on every notifications-repository change; ignored if signed out or a gift is already showing; overlapping checks coalesce into one rerun — `CloudGiftPrompt.kt:53-56,117-158`
+- [x] ⚠︎ Check logic: first page of notifications (skip 0), take `CloudGiftReceived` ids, distinct, drop already-dismissed; fetch each gift and show the first still `pendingAcceptance`; gifts found already handled are added to dismissed; network errors are silently ignored — `CloudGiftPrompt.kt:138-158`
+- [x] ⚠︎ Dismissed ids are remembered in memory for the session (cleared on sign-out); accepted gifts also dismissed; sign-out hides prompt and cancels check — `CloudGiftPrompt.kt:104,119-127,160-178`
 - [ ] Accept: single-flight; success -> prompt closes, snackbar "Hydra Cloud is active. Enjoy!"; failure -> prompt stays, snackbar "Couldn't accept the gift. Try again." — `CloudGiftPrompt.kt:57-65,165-178`
+  ↳ iOS: a failed accept is said inside the prompt (a red line under the buttons, announced to VoiceOver) rather than in a toast, which the app draws under sheets. Single flight, close on success and the success toast match.
 
 ### Possible gaps (no iOS equivalent planned)
 - Global gift prompt is an app-root overlay driven by notifications changes and lifecycle start, not an `AppRoute`; AGENTS.md/AppRoute only list `cloudGift(giftId:)`, so the prompt (and `OpenCloudGifts` suppression) needs an App-target owner — `CloudGiftPrompt.kt:47`, `HydraApp.kt:392`
+  ↳ iOS: `TabShell` attaches `.cloudGiftPrompt(dependencies:)`; it rechecks when the app returns from the background (Android's Activity ON_START).
 - Cloud gift message HTML via `Html.fromHtml` -> plain text (iOS needs an HTML-to-text equivalent) — `CloudScreens.kt:975-984`
+  ↳ iOS: `AttributedString.fromHtml`, trimmed, in curly quotes.
 ## search (`feature/search`)
 Files: SearchViewModel.kt (VM), SearchScreen.kt (S), FilterSheet.kt (F), SortAndYearSheets.kt (SY), SearchNavigation.kt (N). Route: `AppRoute.search`. Search analytics: none fired in this module.
 
@@ -1958,89 +1965,96 @@ Files: SearchViewModel.kt (VM), SearchScreen.kt (S), FilterSheet.kt (F), SortAnd
 Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.kt (VM), AccountUpdateSheet.kt (AU), BlockedUsersScreen.kt (BS), BlockedUsersViewModel.kt (BVM), SettingsNavigation.kt (N). Analytics events: none fired by this module (only the "Usage data" opt-out toggle).
 
 ### Settings tab root (`AppTab.settings`)
-- [ ] Hosted by the tab shell (not a route); top app bar title "Settings" (`settings_title`); scrolls to top when the tab is reselected — `SettingsNavigation.kt:17-25`, `SettingsScreen.kt:96,104`
-- [ ] Loading: centered spinner until me/settings/session/display/screenshots flows all emit (combine of 5) — `SettingsViewModel.kt:54-69`, `SettingsScreen.kt:98-100`
-- [ ] Signed-in only: Account card (banner image + left-to-right scrim gradient SurfaceLow .0/.45@0.85/1@0.35 if the user has a background; avatar 48dp with shared-avatar transition; display name 1 line; subtitle "@username" (`settings_username_handle`) or "View profile" (`settings_view_profile`) when username null; chevron) -> `AppRoute.profile(userId: me.id, displayName:, avatarURL:, isCloudSubscriber:)` — `SettingsScreen.kt:110-120,190-217`
-- [ ] ⚠︎ Account card subtitle color: Body color when banner exists, Secondary otherwise — `SettingsScreen.kt:211`
-- [ ] Signed-in only: "Hydra Cloud" card (logo, title, status line) -> `AppRoute.cloudSaves` — `SettingsScreen.kt:121-127,225-259`
-- [ ] ⚠︎ Cloud subtitle rules: cloud == null "Not subscribed" (`settings_cloud_not_subscribed`); renewing "Renews on %1$s" (`settings_cloud_renews_on`); active (not renewing) "Active until %1$s" (`settings_cloud_active_until`); else "Expired on %1$s" (`settings_cloud_expired_on`); date = medium localized date of `expiresAt` — `SettingsScreen.kt:247-254`
-- [ ] Sections card: rows Account, Privacy (signed in only; `needsAccount`), Content, Hydra Classics, App (always) each with icon and chevron, dividers between -> `AppRoute.settingsSection(.account/.privacy/.content/.classics/.app)` — `SettingsScreen.kt:129-141`, `SettingsSectionScreen.kt:47-53`
-- [ ] Section titles: Account, Privacy, Content, Hydra Classics (`settings_section_classics`), App; icons user, lock, eye, gamepad, info — `SettingsSectionScreen.kt:48-52`
-- [ ] Spacing: sections card top padding 24dp when signed in, 8dp when signed out — `SettingsScreen.kt:131`
-- [ ] "Sign out" outline button (error-text color, log-out icon, 48dp) ALWAYS shown, even when signed out — `SettingsScreen.kt:142-161`
-- [ ] Sign-out confirm alert: title "Are you sure?" (`settings_sign_out_title`), text "Your library is linked with your current account. When signing out, your library will not be visible anymore, and no progress will be saved. Continue with sign out?" (`settings_sign_out_text`); buttons "Sign out" (error color, destructive) / "Cancel" (`settings_cancel`); dialog state survives rotation — `SettingsScreen.kt:167-187`
-- [ ] Confirm calls `sessionRepository.signOut()` (ends session locally + server) and the app returns to onboarding automatically — `SettingsViewModel.kt:147-150`, `Repositories.kt:610`
+- [x] Hosted by the tab shell (not a route); top app bar title "Settings" (`settings_title`); scrolls to top when the tab is reselected — `SettingsNavigation.kt:17-25`, `SettingsScreen.kt:96,104`
+- [x] Loading: centered spinner until me/settings/session/display/screenshots flows all emit (combine of 5) — `SettingsViewModel.kt:54-69`, `SettingsScreen.kt:98-100`
+- [x] Signed-in only: Account card (banner image + left-to-right scrim gradient SurfaceLow .0/.45@0.85/1@0.35 if the user has a background; avatar 48dp with shared-avatar transition; display name 1 line; subtitle "@username" (`settings_username_handle`) or "View profile" (`settings_view_profile`) when username null; chevron) -> `AppRoute.profile(userId: me.id, displayName:, avatarURL:, isCloudSubscriber:)` — `SettingsScreen.kt:110-120,190-217`
+- [x] ⚠︎ Account card subtitle color: Body color when banner exists, Secondary otherwise — `SettingsScreen.kt:211`
+- [x] Signed-in only: "Hydra Cloud" card (logo, title, status line) -> `AppRoute.cloudSaves` — `SettingsScreen.kt:121-127,225-259`
+- [x] ⚠︎ Cloud subtitle rules: cloud == null "Not subscribed" (`settings_cloud_not_subscribed`); renewing "Renews on %1$s" (`settings_cloud_renews_on`); active (not renewing) "Active until %1$s" (`settings_cloud_active_until`); else "Expired on %1$s" (`settings_cloud_expired_on`); date = medium localized date of `expiresAt` — `SettingsScreen.kt:247-254`
+- [x] Sections card: rows Account, Privacy (signed in only; `needsAccount`), Content, Hydra Classics, App (always) each with icon and chevron, dividers between -> `AppRoute.settingsSection(.account/.privacy/.content/.classics/.app)` — `SettingsScreen.kt:129-141`, `SettingsSectionScreen.kt:47-53`
+- [x] Section titles: Account, Privacy, Content, Hydra Classics (`settings_section_classics`), App; icons user, lock, eye, gamepad, info — `SettingsSectionScreen.kt:48-52`
+- [x] Spacing: sections card top padding 24dp when signed in, 8dp when signed out — `SettingsScreen.kt:131`
+- [x] "Sign out" outline button (error-text color, log-out icon, 48dp) ALWAYS shown, even when signed out — `SettingsScreen.kt:142-161`
+- [x] Sign-out confirm alert: title "Are you sure?" (`settings_sign_out_title`), text "Your library is linked with your current account. When signing out, your library will not be visible anymore, and no progress will be saved. Continue with sign out?" (`settings_sign_out_text`); buttons "Sign out" (error color, destructive) / "Cancel" (`settings_cancel`); dialog state survives rotation — `SettingsScreen.kt:167-187`
+- [x] Confirm calls `sessionRepository.signOut()` (ends session locally + server) and the app returns to onboarding automatically — `SettingsViewModel.kt:147-150`, `Repositories.kt:610`
 
 ### Section screen (shared chrome)
-- [ ] Route `SettingsSectionRoute(section)` = `AppRoute.settingsSection(SettingsSection)`; top bar with back arrow (a11y "Back" `settings_back`) and the section title; content is a single card of rows (padding 16, top 8) — `SettingsNavigation.kt:27-41`, `SettingsSectionScreen.kt:105-143`
-- [ ] ⚠︎ If the section needs an account (Account/Privacy) and the user is signed out (e.g. signs out while on it) the screen pops itself — `SettingsSectionScreen.kt:125-128`
-- [ ] Snackbars via the app host: after a save "Settings saved" (`settings_saved`) or "Couldn't save that. Try again." (`settings_save_failed`) — `SettingsSectionScreen.kt:76-80`
-- [ ] Row visuals: icon 20dp, title, optional subtitle (secondary), optional trailing text, chevron (hidden for static rows; ↗ external-link icon for web links); min height 64 with subtitle else 56 — `SettingsScreen.kt:261-288`
+- [x] Route `SettingsSectionRoute(section)` = `AppRoute.settingsSection(SettingsSection)`; top bar with back arrow (a11y "Back" `settings_back`) and the section title; content is a single card of rows (padding 16, top 8) — `SettingsNavigation.kt:27-41`, `SettingsSectionScreen.kt:105-143`
+- [x] ⚠︎ If the section needs an account (Account/Privacy) and the user is signed out (e.g. signs out while on it) the screen pops itself — `SettingsSectionScreen.kt:125-128`
+- [x] Snackbars via the app host: after a save "Settings saved" (`settings_saved`) or "Couldn't save that. Try again." (`settings_save_failed`) — `SettingsSectionScreen.kt:76-80`
+- [x] Row visuals: icon 20dp, title, optional subtitle (secondary), optional trailing text, chevron (hidden for static rows; ↗ external-link icon for web links); min height 64 with subtitle else 56 — `SettingsScreen.kt:261-288`
 - [ ] Switch row: whole row toggleable, subtitle always, HydraSwitch; min height 64 — `SettingsScreen.kt:290-314`
+  ↳ iOS: only the switch toggles, as in iOS Settings; VoiceOver reads and toggles the row as one switch. Subtitle and layout match.
 - [ ] Choice dialog: alert with radio list (selected = current), tap selects AND closes; only "Cancel" button — `SettingsScreen.kt:323-360`
+  ↳ iOS: a `Menu` with an inline `Picker` (a check on the current choice); picking closes it, tapping outside cancels, so there is no Cancel button. Not checked: whether picking the current option saves again, as a radio tap does on Android.
 
 ### Account section (signed in)
-- [ ] "Update email": subtitle = current email or "You have not set an email yet" (`settings_no_email`); mail icon; opens account page webview (Email) — `SettingsSectionScreen.kt:151-157`
-- [ ] "Update password" (key icon, no subtitle) opens account page (Password) — `SettingsSectionScreen.kt:159-163`
-- [ ] "Delete account" subtitle "Permanently erase your account" (`settings_delete_account_subtitle`), trash icon; opens account page (Delete) — `SettingsSectionScreen.kt:165-170`
-- [ ] ⚠︎ openAccountPage: asks `sessionRepository.accountUpdateUrl(page, language)` (device language code, "en" if empty); null result -> snackbar "Couldn't open this page. Sign in again and retry." (`settings_account_page_failed`), no sheet — `SettingsViewModel.kt:83-88`, `SettingsSectionScreen.kt:84-86`
+- [x] "Update email": subtitle = current email or "You have not set an email yet" (`settings_no_email`); mail icon; opens account page webview (Email) — `SettingsSectionScreen.kt:151-157`
+- [x] "Update password" (key icon, no subtitle) opens account page (Password) — `SettingsSectionScreen.kt:159-163`
+- [x] "Delete account" subtitle "Permanently erase your account" (`settings_delete_account_subtitle`), trash icon; opens account page (Delete) — `SettingsSectionScreen.kt:165-170`
+- [x] ⚠︎ openAccountPage: asks `sessionRepository.accountUpdateUrl(page, language)` (device language code, "en" if empty); null result -> snackbar "Couldn't open this page. Sign in again and retry." (`settings_account_page_failed`), no sheet — `SettingsViewModel.kt:83-88`, `SettingsSectionScreen.kt:84-86`
 
 ### Account update web sheet (`AccountUpdateSheet`)
 - [ ] Full-screen dialog (draws under display cutout) with top bar: close X (a11y "Cancel" `settings_cancel`) + title "Update email" / "Update password" / "Delete account"; web view fills the rest; system back navigates web history first, then closes — `AccountUpdateSheet.kt:58-87`, `SettingsSectionScreen.kt:88-103`
+  ↳ iOS: `ASWebAuthenticationSession` (`SignInPresenter`), the system browser sheet with its own Cancel and the page host as its title; it has no in-page back.
 - [ ] JS + DOM storage enabled; web view dark background — `AccountUpdateSheet.kt:93-95`
-- [ ] ⚠︎ URL routing: navigation to the account-updated callback URL (`isAccountUpdatedCallback` = starts with ACCOUNT_UPDATED) is swallowed; if main frame, triggers done — `AccountUpdateSheet.kt:99-102`, `SessionManager.kt:83`
+  ↳ iOS: the system browser runs JS and storage; its colours follow the system appearance and can't be set by the app.
+- [x] ⚠︎ URL routing: navigation to the account-updated callback URL (`isAccountUpdatedCallback` = starts with ACCOUNT_UPDATED) is swallowed; if main frame, triggers done — `AccountUpdateSheet.kt:99-102`, `SessionManager.kt:83`
 - [ ] ⚠︎ Non-http(s) schemes ignored; subframe loads allowed; main-frame https to a sign-in host (`isSignInHost`, host or subdomain) stays in the web view; any other main-frame URL opens externally in the browser — `AccountUpdateSheet.kt:103-107`, `SessionManager.kt:85-86`
-- [ ] ⚠︎ Done handler: closes sheet, `refreshAccount()` (refetch settings/email), then snackbar "Account data updated successfully" (`settings_account_updated`) for Email/Password; NOT for Delete (no snackbar) — `SettingsViewModel.kt:94-101`
-- [ ] Close without completing: just dismiss, no refresh — `SettingsViewModel.kt:90-92`
-- [ ] On release the web view clears cache/history and is destroyed — `AccountUpdateSheet.kt:114-119`
+  ↳ iOS: the session only hands back the `hydralauncher` callback; every other link stays in its browser, which can't pass a URL on to Safari.
+- [x] ⚠︎ Done handler: closes sheet, `refreshAccount()` (refetch settings/email), then snackbar "Account data updated successfully" (`settings_account_updated`) for Email/Password; NOT for Delete (no snackbar) — `SettingsViewModel.kt:94-101`
+- [x] Close without completing: just dismiss, no refresh — `SettingsViewModel.kt:90-92`
+- [x] On release the web view clears cache/history and is destroyed — `AccountUpdateSheet.kt:114-119`
 
 ### Privacy section (signed in)
-- [ ] "Profile visibility": globe icon, trailing text = current label; opens radio dialog with Public / Friends only / Private (labels are hardcoded model strings) -> `setProfileVisibility`; select closes dialog — `SettingsSectionScreen.kt:177-182,226-235`, `User.kt:165-169`
-- [ ] "Souvenirs visibility" (trophy icon): trailing text = label or nothing if null; same options; dialog current may be null -> `setSouvenirsVisibility` — `SettingsSectionScreen.kt:184-189,236-245`
-- [ ] "Screenshots visibility" (image icon): row ONLY shown if settings.screenshotsVisibility != null; same options; dialog default Public — `SettingsSectionScreen.kt:190-198,246-255`
-- [ ] "Screenshot comments": row ONLY shown if screenshotCommentsPolicy != null; trailing = Everyone / Friends only / Nobody (`settings_comments_*`); radio dialog default Everyone -> `setScreenshotCommentsPolicy` — `SettingsSectionScreen.kt:199-207,256-265`, `SettingsScreen.kt:316-321`
-- [ ] "Accept Hydra Cloud gifts" switch (gift icon), subtitle "Let other users gift you a Hydra Cloud subscription" -> `setAllowCloudGifts` — `SettingsSectionScreen.kt:209-215`
-- [ ] ⚠︎ Gifts toggle is guarded against double taps (ignored while a save is in flight); other four are fire-and-forget `save {}` (each can overlap) — `SettingsViewModel.kt:115-127,143-145`
-- [ ] Each privacy save emits one result -> snackbar "Settings saved" / "Couldn't save that. Try again."; no optimistic local update (UI updates when the settings flow re-emits) — `SettingsViewModel.kt:71,107-125`, `SettingsSectionScreen.kt:76-80`
-- [ ] "Blocked users" (ban icon, chevron) -> `AppRoute.blockedUsers` — `SettingsSectionScreen.kt:217-221`, `SettingsNavigation.kt:43-46`
+- [x] "Profile visibility": globe icon, trailing text = current label; opens radio dialog with Public / Friends only / Private (labels are hardcoded model strings) -> `setProfileVisibility`; select closes dialog — `SettingsSectionScreen.kt:177-182,226-235`, `User.kt:165-169`
+- [x] "Souvenirs visibility" (trophy icon): trailing text = label or nothing if null; same options; dialog current may be null -> `setSouvenirsVisibility` — `SettingsSectionScreen.kt:184-189,236-245`
+- [x] "Screenshots visibility" (image icon): row ONLY shown if settings.screenshotsVisibility != null; same options; dialog default Public — `SettingsSectionScreen.kt:190-198,246-255`
+- [x] "Screenshot comments": row ONLY shown if screenshotCommentsPolicy != null; trailing = Everyone / Friends only / Nobody (`settings_comments_*`); radio dialog default Everyone -> `setScreenshotCommentsPolicy` — `SettingsSectionScreen.kt:199-207,256-265`, `SettingsScreen.kt:316-321`
+- [x] "Accept Hydra Cloud gifts" switch (gift icon), subtitle "Let other users gift you a Hydra Cloud subscription" -> `setAllowCloudGifts` — `SettingsSectionScreen.kt:209-215`
+- [x] ⚠︎ Gifts toggle is guarded against double taps (ignored while a save is in flight); other four are fire-and-forget `save {}` (each can overlap) — `SettingsViewModel.kt:115-127,143-145`
+- [x] Each privacy save emits one result -> snackbar "Settings saved" / "Couldn't save that. Try again."; no optimistic local update (UI updates when the settings flow re-emits) — `SettingsViewModel.kt:71,107-125`, `SettingsSectionScreen.kt:76-80`
+- [x] "Blocked users" (ban icon, chevron) -> `AppRoute.blockedUsers` — `SettingsSectionScreen.kt:217-221`, `SettingsNavigation.kt:43-46`
 
 ### Content section
-- [ ] "Show hidden achievements before unlocking them" switch (trophy icon) + subtitle "Shows their names and descriptions without tapping each one" -> DisplayPreferences.showHiddenAchievementDescriptions — `SettingsSectionScreen.kt:274-280`
-- [ ] "Autoplay trailers" row (play icon), subtitle = current label (Off / On Wi-Fi only / Always, `settings_autoplay_trailers_*`); opens radio dialog -> `setAutoplayTrailers` — `SettingsSectionScreen.kt:282-287,307-319,57-64`
-- [ ] "Disable mature content alert" switch (eye-off icon), subtitle "Skip the warning on adult game pages and souvenirs" — `SettingsSectionScreen.kt:289-295`
-- [ ] ⚠︎ "Hide community screenshots on game pages" switch (image icon, subtitle "Only your own screenshots show up on game pages") ONLY when `screenshotsRepository.features.enabled` — `SettingsSectionScreen.kt:296-305`, `SettingsViewModel.kt:66`
-- [ ] These display prefs are local-only (DisplayPreferencesRepository), no snackbar, no network — `SettingsViewModel.kt:129-141`
+- [x] "Show hidden achievements before unlocking them" switch (trophy icon) + subtitle "Shows their names and descriptions without tapping each one" -> DisplayPreferences.showHiddenAchievementDescriptions — `SettingsSectionScreen.kt:274-280`
+- [x] "Autoplay trailers" row (play icon), subtitle = current label (Off / On Wi-Fi only / Always, `settings_autoplay_trailers_*`); opens radio dialog -> `setAutoplayTrailers` — `SettingsSectionScreen.kt:282-287,307-319,57-64`
+- [x] "Disable mature content alert" switch (eye-off icon), subtitle "Skip the warning on adult game pages and souvenirs" — `SettingsSectionScreen.kt:289-295`
+- [x] ⚠︎ "Hide community screenshots on game pages" switch (image icon, subtitle "Only your own screenshots show up on game pages") ONLY when `screenshotsRepository.features.enabled` — `SettingsSectionScreen.kt:296-305`, `SettingsViewModel.kt:66`
+- [x] These display prefs are local-only (DisplayPreferencesRepository), no snackbar, no network — `SettingsViewModel.kt:129-141`
 
 ### Hydra Classics section
-- [ ] "Hide the Hydra Classics bookmark" switch (palette icon), subtitle "The striped ribbon in the corner of classics game pages" — `SettingsSectionScreen.kt:325-331`
-- [ ] "Show classics pages with Logo + Hero" switch (image icon), subtitle "Use the regular game page artwork instead of the cover layout" — `SettingsSectionScreen.kt:333-339`
+- [x] "Hide the Hydra Classics bookmark" switch (palette icon), subtitle "The striped ribbon in the corner of classics game pages" — `SettingsSectionScreen.kt:325-331`
+- [x] "Show classics pages with Logo + Hero" switch (image icon), subtitle "Use the regular game page artwork instead of the cover layout" — `SettingsSectionScreen.kt:333-339`
 
 ### App section
-- [ ] "About Hydra" static row (info icon, no chevron, not tappable): subtitle "Version %1$s" with settings.appVersion — `SettingsSectionScreen.kt:345-351`
-- [ ] "Usage data" switch (trending-up icon), subtitle "Send usage statistics to help improve Hydra" -> `setUsageAnalytics` (PostHog opt in/out) — `SettingsSectionScreen.kt:353-359`
-- [ ] "Privacy policy" (lock icon, external-link icon) opens `LegalLinks.privacyPolicy()` in the browser; errors swallowed — `SettingsSectionScreen.kt:361-366`
-- [ ] "Terms of use" (clipboard icon, external-link) opens `LegalLinks.termsOfUse()` — `SettingsSectionScreen.kt:368-373`
-- [ ] ⚠︎ Legal URL = `https://legal.hydralauncher.gg/{privacy-policy|terms-of-use}.html`; device language "pt" uses `/pt-BR/` prefix — `LegalLinks.kt:6-17`
-- [ ] Trademark footer text (small, secondary): "Hydra isn't affiliated with Valve, Epic Games or any game publisher. Game names, artwork and trademarks belong to their owners." — `SettingsSectionScreen.kt:375-380`
+- [x] "About Hydra" static row (info icon, no chevron, not tappable): subtitle "Version %1$s" with settings.appVersion — `SettingsSectionScreen.kt:345-351`
+- [x] "Usage data" switch (trending-up icon), subtitle "Send usage statistics to help improve Hydra" -> `setUsageAnalytics` (PostHog opt in/out) — `SettingsSectionScreen.kt:353-359`
+- [x] "Privacy policy" (lock icon, external-link icon) opens `LegalLinks.privacyPolicy()` in the browser; errors swallowed — `SettingsSectionScreen.kt:361-366`
+- [x] "Terms of use" (clipboard icon, external-link) opens `LegalLinks.termsOfUse()` — `SettingsSectionScreen.kt:368-373`
+- [x] ⚠︎ Legal URL = `https://legal.hydralauncher.gg/{privacy-policy|terms-of-use}.html`; device language "pt" uses `/pt-BR/` prefix — `LegalLinks.kt:6-17`
+- [x] Trademark footer text (small, secondary): "Hydra isn't affiliated with Valve, Epic Games or any game publisher. Game names, artwork and trademarks belong to their owners." — `SettingsSectionScreen.kt:375-380`
 
 ### Blocked users screen (`AppRoute.blockedUsers`)
-- [ ] Top bar title "Blocked users" (`settings_blocked_users`) with back (a11y "Back"), then divider — `BlockedUsersScreen.kt:67-81`
-- [ ] Loads on init (`blockedUsers()`); Loading spinner; load again on Retry — `BlockedUsersViewModel.kt:41-56`, `BlockedUsersScreen.kt:83-85`
-- [ ] Error: info empty state "Couldn't load blocked users" (`blocked_error_title`), "Check your connection and try again." (`blocked_error_message`), outline "Retry" (`settings_retry`) button — `BlockedUsersScreen.kt:86-99`
-- [ ] Empty: ban icon, "No blocked users" (`blocked_empty_title`), "People you block show up here, and you can unblock them at any time." (`blocked_empty_message`) — `BlockedUsersScreen.kt:100-105`
-- [ ] Row: avatar 40, display name (1 line), "Blocked on %1$s" (`blocked_since`, medium date) only when blockedAt > 0; row tap -> `AppRoute.profile(userId:, displayName:, avatarURL:, isCloudSubscriber:)` from the BlockedUser's UserSummary — `BlockedUsersScreen.kt:124-143`, `SettingsNavigation.kt:48-56`
-- [ ] "Unblock" outline button (`blocked_unblock`, 36dp), disabled while that user's unblock is in flight — `BlockedUsersScreen.kt:144-150`
-- [ ] ⚠︎ Unblock guard: ignored if already unblocking that id; on success user removed from list (`filterNot` on latest state, safe vs. concurrent updates); on failure list unchanged and unblocking flag cleared — `BlockedUsersViewModel.kt:58-74`
-- [ ] Snackbar: "%1$s is unblocked" (`blocked_unblocked`, displayName) / "Couldn't unblock. Try again." (`blocked_unblock_failed`) — `BlockedUsersScreen.kt:56-65`, `BlockedUsersViewModel.kt:72`
-- [ ] No pull-to-refresh, no paging — (module-wide)
+- [x] Top bar title "Blocked users" (`settings_blocked_users`) with back (a11y "Back"), then divider — `BlockedUsersScreen.kt:67-81`
+- [x] Loads on init (`blockedUsers()`); Loading spinner; load again on Retry — `BlockedUsersViewModel.kt:41-56`, `BlockedUsersScreen.kt:83-85`
+- [x] Error: info empty state "Couldn't load blocked users" (`blocked_error_title`), "Check your connection and try again." (`blocked_error_message`), outline "Retry" (`settings_retry`) button — `BlockedUsersScreen.kt:86-99`
+- [x] Empty: ban icon, "No blocked users" (`blocked_empty_title`), "People you block show up here, and you can unblock them at any time." (`blocked_empty_message`) — `BlockedUsersScreen.kt:100-105`
+- [x] Row: avatar 40, display name (1 line), "Blocked on %1$s" (`blocked_since`, medium date) only when blockedAt > 0; row tap -> `AppRoute.profile(userId:, displayName:, avatarURL:, isCloudSubscriber:)` from the BlockedUser's UserSummary — `BlockedUsersScreen.kt:124-143`, `SettingsNavigation.kt:48-56`
+- [x] "Unblock" outline button (`blocked_unblock`, 36dp), disabled while that user's unblock is in flight — `BlockedUsersScreen.kt:144-150`
+- [x] ⚠︎ Unblock guard: ignored if already unblocking that id; on success user removed from list (`filterNot` on latest state, safe vs. concurrent updates); on failure list unchanged and unblocking flag cleared — `BlockedUsersViewModel.kt:58-74`
+- [x] Snackbar: "%1$s is unblocked" (`blocked_unblocked`, displayName) / "Couldn't unblock. Try again." (`blocked_unblock_failed`) — `BlockedUsersScreen.kt:56-65`, `BlockedUsersViewModel.kt:72`
+- [x] No pull-to-refresh, no paging — (module-wide)
 
 ### Possible gaps (no iOS equivalent planned)
 - `AppRoute.settingsSection`, `.blockedUsers`, `.cloudSaves`, `.profile` all exist: none missing.
 - Account update web sheet (`AccountUpdateSheet.kt:58-120`): Android system-back-in-webview (`BackHandler`) -> iOS has no back button; needs an explicit web back/swipe or just close. Cache/history wipe on release (`:114-119`) -> use a non-persistent WKWebsiteDataStore.
 - Sign-in hosts and `ACCOUNT_UPDATED` callback matching live in `SessionManager.kt:83-88`; iOS WKWebView needs `decidePolicyFor` equivalent for `hydralauncher://update-account` — no AGENTS.md mention (verify it is ported).
 - Locale-based legal URL (`LegalLinks.kt:10-17`): AGENTS.md says English only, so the pt-BR branch is probably intentionally dropped; confirm.
+  ↳ iOS: kept; `LegalLinks` uses `/pt-BR/` for a Portuguese device.
 - Account banner scrim (`SettingsScreen.kt:219-223`) and `sharedAvatar` shared-element transition (`:203`) are Android-specific; iOS conventions (glass, matched transition) not specified.
 - `ScrollToTopOnTabReselect` (`SettingsScreen.kt:104`): iOS tab-reselect behaviour only implicitly covered.
+  ↳ iOS: the root is a `List`, which ignores `scrollToTopOnTabReselect()`'s `ScrollPosition`; it scrolls to its first row through a `ScrollViewReader` instead.
 
 ## onboarding (`feature/onboarding`)
 Files: OnboardingScreen.kt (OS), OnboardingViewModel.kt (VM), SignInSheet.kt (SI), IntroOverlay.kt (IO), OnboardingMotion.kt (OM), OnboardingArt.kt (OA), HydraMark.kt (HM). Not an AppRoute: shown by `HydraApp` when `launchState == Onboarding` (no session / not completed); no analytics; no haptics.

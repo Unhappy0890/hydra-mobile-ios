@@ -9,12 +9,16 @@ public struct CloudGiftScreen: View {
     @State private var model: CloudGiftViewModel
 
     public init(giftId: String, dependencies: HydraDependencies) {
-        _model = State(initialValue: CloudGiftViewModel(giftId: giftId, repository: dependencies.cloud))
+        var cloud = dependencies.cloud
+        #if DEBUG
+        cloud = DebugCloudRepository.wrap(cloud)
+        #endif
+        _model = State(initialValue: CloudGiftViewModel(giftId: giftId, repository: cloud))
     }
 
     public var body: some View {
         CloudGiftContent(model: model)
-            .task { await model.load() }
+            .task { await model.start() }
             .onAppear { model.opened() }
             .onDisappear { model.closed() }
     }
@@ -33,13 +37,16 @@ private struct CloudGiftContent: View {
             case .failed:
                 CloudLoadFailed(title: "Couldn't load this gift") { Task { await model.load() } }
             case let .ready(gift):
+                // Centred while it fits (Android's `heightIn(min = maxHeight)`), scrolling once
+                // large text makes it taller than the screen.
                 ScrollView {
                     GiftColumn(
                         gift: gift, accepting: model.state.accepting, onAccept: model.accept,
                         onLater: { dismiss() }, onProfileClick: openProfile
                     )
-                    .containerRelativeFrame(.vertical, alignment: .center)
                 }
+                .defaultScrollAnchor(.center, for: .alignment)
+                .scrollBounceBehavior(.basedOnSize)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -47,7 +54,7 @@ private struct CloudGiftContent: View {
         .navigationTitle("Hydra Cloud")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            for await event in model.events {
+            for await event in model.events() {
                 toast(Toast(event.message, style: event == .accepted ? .success : .failure))
                 if event == .accepted { dismiss() }
             }
@@ -80,6 +87,8 @@ private struct GiftPlaceholder: View {
 struct GiftColumn: View {
     let gift: CloudGift
     let accepting: Bool
+    /// Shown under the buttons; the prompt uses it because its sheet covers the toast.
+    var failure: String?
     let onAccept: () -> Void
     let onLater: () -> Void
     let onProfileClick: (UserSummary) -> Void
@@ -91,6 +100,7 @@ struct GiftColumn: View {
                 .font(HydraFont.titleLarge.bold())
                 .foregroundStyle(HydraColors.muted)
                 .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
             if let html = gift.messageHtml {
                 HydraCard(padding: 16) {
                     Text("“" + String(AttributedString.fromHtml(html).trimmingWhitespace().characters) + "”")
@@ -118,6 +128,14 @@ struct GiftColumn: View {
                         .disabled(accepting)
                     Button(action: onLater) { Text("Decide later").frame(maxWidth: .infinity) }
                         .hydraButton(.outline)
+                    if let failure {
+                        Text(failure)
+                            .font(HydraFont.bodySmall)
+                            .foregroundStyle(HydraColors.errorText)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 4)
+                            .onAppear { AccessibilityNotification.Announcement(failure).post() }
+                    }
                 }
             } else {
                 Text("This gift has already been handled.")

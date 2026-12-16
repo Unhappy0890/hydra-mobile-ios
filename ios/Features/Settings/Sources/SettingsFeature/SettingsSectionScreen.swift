@@ -47,7 +47,7 @@ struct SettingsSectionContent: View {
         .navigationTitle(section.title)
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            for await event in model.events {
+            for await event in model.events() {
                 toast(Toast(event.message, style: event == .accountPageFailed || event == .saved(false) ? .failure : .info))
             }
         }
@@ -80,6 +80,9 @@ struct SettingsSectionContent: View {
             }
         }
         .settingsRowBackground()
+        #if DEBUG
+        .task { if DebugOpen.take("settings.accountPage") { openAccountPage(.email) } }
+        #endif
     }
 
     private func openAccountPage(_ page: AccountPage) {

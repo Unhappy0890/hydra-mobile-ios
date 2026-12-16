@@ -44,6 +44,76 @@ private final class FailingCloud: CloudRepository, @unchecked Sendable {
     func acceptGift(giftId: String) async throws -> Bool { throw Boom() }
 }
 
+/// The fake, with calls counted and the slow ones held until the test lets them go.
+private final class GatedCloud: CloudRepository, @unchecked Sendable {
+    let inner: FakeCloudRepository
+    var gamesCalls = 0
+    var snapshotCalls = 0
+    var giftCalls = 0
+    /// Holds `cloudGames()` while set.
+    var gamesGate: AsyncStream<Void>?
+    var acceptResult: Bool?
+    var gate: AsyncStream<Void>?
+    private var listeners: [AsyncStream<Void>.Continuation] = []
+
+    init(_ inner: FakeCloudRepository = FakeCloudRepository()) {
+        self.inner = inner
+    }
+
+    /// A change, heard only by whoever listens now (no replay, like Kotlin's SharedFlow).
+    func sendChange() { for listener in listeners { listener.yield(()) } }
+
+    private func wait(_ gate: AsyncStream<Void>?) async { if let gate { for await _ in gate { return } } }
+
+    var cloudActive: AsyncStream<Bool> { inner.cloudActive }
+    var currentCloudActive: Bool { inner.currentCloudActive }
+    var changes: AsyncStream<Void> {
+        let (stream, continuation) = AsyncStream.makeStream(of: Void.self)
+        listeners.append(continuation)
+        return stream
+    }
+    func cloudGames() async throws -> [CloudGame] {
+        gamesCalls += 1
+        await wait(gamesGate)
+        return try await inner.cloudGames()
+    }
+    func snapshot(gameId: String, recompilationSlug: String?) async throws -> CloudSnapshot? {
+        snapshotCalls += 1
+        return try await inner.snapshot(gameId: gameId, recompilationSlug: recompilationSlug)
+    }
+    func deleteSnapshot(gameId: String, recompilationSlug: String?) async throws -> Bool { try await inner.deleteSnapshot(gameId: gameId, recompilationSlug: recompilationSlug) }
+    func backups(gameId: String) async throws -> [CloudBackup] { try await inner.backups(gameId: gameId) }
+    func snapshotFiles(snapshotId: String) async throws -> [CloudSnapshotFile] {
+        await wait(gate)
+        return try await inner.snapshotFiles(snapshotId: snapshotId)
+    }
+    func emulatorSaves(gameId: String) async throws -> [EmulatorSave] { try await inner.emulatorSaves(gameId: gameId) }
+    func renameEmulatorSave(saveId: String, label: String) async throws -> Bool { try await inner.renameEmulatorSave(saveId: saveId, label: label) }
+    func deleteEmulatorSave(saveId: String) async throws -> Bool { try await inner.deleteEmulatorSave(saveId: saveId) }
+    func renameBackup(backupId: String, label: String) async throws -> Bool { try await inner.renameBackup(backupId: backupId, label: label) }
+    func setBackupPinned(backupId: String, pinned: Bool) async throws -> CloudBackupResult { try await inner.setBackupPinned(backupId: backupId, pinned: pinned) }
+    func deleteBackup(backupId: String) async throws -> CloudBackupResult { try await inner.deleteBackup(backupId: backupId) }
+    func gift(giftId: String) async throws -> CloudGift {
+        giftCalls += 1
+        await wait(gate)
+        return try await inner.gift(giftId: giftId)
+    }
+    func acceptGift(giftId: String) async throws -> Bool {
+        if let acceptResult { return acceptResult }
+        return try await inner.acceptGift(giftId: giftId)
+    }
+}
+
+/// Runs `start()` until the screen "leaves" (its `.task` is cancelled), like a pushed screen or a
+/// tab switch does.
+@MainActor
+private func visit(_ start: @escaping @MainActor () async -> Void, until condition: () -> Bool) async {
+    let task = Task { await start() }
+    await settle(condition)
+    task.cancel()
+    await task.value
+}
+
 @Suite struct CloudLoadTests {
     @Test func quietFailureKeepsWhatIsShown() {
         let shown = CloudLoad.ready([1])
@@ -71,6 +141,15 @@ private final class FailingCloud: CloudRepository, @unchecked Sendable {
     }
 
     @Test func plurals() {
+        let us = Locale(identifier: "en_US")
+        #expect(CloudFormat.bytes(0, locale: us) == "0 B")
+        #expect(CloudFormat.bytes(512, locale: us) == "512 B")
+        #expect(CloudFormat.bytes(950, locale: us) == "0.95 kB")
+        #expect(CloudFormat.bytes(1_000, locale: us) == "1.0 kB")
+        #expect(CloudFormat.bytes(4_200_000, locale: us) == "4.2 MB")
+        #expect(CloudFormat.bytes(12_300_000, locale: us) == "12 MB")
+        #expect(CloudFormat.bytes(250_000_000, locale: us) == "250 MB")
+        #expect(CloudFormat.bytes(4_200_000, locale: Locale(identifier: "pt_BR")) == "4,2 MB")
         #expect(CloudFormat.files(1) == "1 file")
         #expect(CloudFormat.files(2) == "2 files")
         #expect(CloudFormat.gamesWithSaves(1) == "game with saves")
@@ -129,11 +208,42 @@ private final class FailingCloud: CloudRepository, @unchecked Sendable {
         task.cancel()
     }
 
+    /// Back from a game's page: the list stays (no skeleton) while it catches up on a change
+    /// made meanwhile.
+    @Test func comingBackKeepsTheListAndCatchesUp() async {
+        let cloud = GatedCloud()
+        let model = CloudSavesViewModel(repository: cloud, settings: FakeSettingsRepository())
+        await visit({ await model.start() }, until: { model.state.games.isReady })
+        #expect(cloud.gamesCalls == 1)
+        cloud.sendChange()
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        cloud.gamesGate = gate
+        let task = Task { await model.start() }
+        await settle { cloud.gamesCalls == 2 }
+        #expect(cloud.gamesCalls == 2)
+        #expect(model.state.games.isReady)
+        release.yield()
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(model.state.games.isReady)
+        #expect(cloud.gamesCalls == 2)
+        task.cancel()
+    }
+
+    @Test func refreshFailuresReachTheScreenAfterItCameBack() async throws {
+        let model = CloudSavesViewModel(repository: FailingCloud(), settings: FakeSettingsRepository())
+        let left = Task { for await _ in model.refreshFailures() {} }
+        try await Task.sleep(for: .milliseconds(20))
+        left.cancel()
+        await left.value
+        await model.pullToRefresh()
+        #expect(await next(model.refreshFailures()) != nil)
+    }
+
     @Test func pullToRefreshFailureIsReported() async {
         let cloud = FailingCloud()
         let model = CloudSavesViewModel(repository: cloud, settings: FakeSettingsRepository())
         await model.pullToRefresh()
-        #expect(await next(model.refreshFailures) != nil)
+        #expect(await next(model.refreshFailures()) != nil)
         #expect(!model.refreshing)
     }
 }
@@ -168,11 +278,11 @@ private final class FailingCloud: CloudRepository, @unchecked Sendable {
         await settle { model.state.backups.isReady }
         let second = model.state.backups.value![1]
         model.setPinned(second, pinned: true)
-        #expect(await next(model.events) == .backupPinned)
+        #expect(await next(model.events()) == .backupPinned)
         #expect(model.state.backups.value?.allSatisfy(\.isPinned) == true)
         let first = model.state.backups.value![0]
         model.setPinned(first, pinned: false)
-        #expect(await next(model.events) == .backupUnpinned)
+        #expect(await next(model.events()) == .backupUnpinned)
         #expect(model.state.backups.value?.first?.isPinned == true)
         task.cancel()
     }
@@ -184,7 +294,7 @@ private final class FailingCloud: CloudRepository, @unchecked Sendable {
         let task = Task { await model.start() }
         await settle { model.state.backups.isReady }
         model.setPinned(model.state.backups.value!.first { !$0.isPinned }!, pinned: true)
-        #expect(await next(model.events) == .pinLimitReached)
+        #expect(await next(model.events()) == .pinLimitReached)
         task.cancel()
     }
 
@@ -194,11 +304,11 @@ private final class FailingCloud: CloudRepository, @unchecked Sendable {
         await settle { model.state.backups.isReady }
         let pinned = model.state.backups.value!.first { $0.isPinned }!
         model.delete(pinned)
-        #expect(await next(model.events) == .pinnedCannotBeDeleted)
+        #expect(await next(model.events()) == .pinnedCannotBeDeleted)
         #expect(model.state.backups.value?.count == 2)
         let loose = model.state.backups.value!.first { !$0.isPinned }!
         model.delete(loose)
-        #expect(await next(model.events) == .backupDeleted)
+        #expect(await next(model.events()) == .backupDeleted)
         #expect(model.state.backups.value?.count == 1)
         task.cancel()
     }
@@ -209,7 +319,7 @@ private final class FailingCloud: CloudRepository, @unchecked Sendable {
         await settle { model.state.backups.isReady }
         let backup = model.state.backups.value![1]
         model.rename(backup, label: "  Boss fight ")
-        #expect(await next(model.events) == .backupRenamed)
+        #expect(await next(model.events()) == .backupRenamed)
         #expect(model.state.backups.value?.first { $0.id == backup.id }?.label == "Boss fight")
         task.cancel()
     }
@@ -219,7 +329,7 @@ private final class FailingCloud: CloudRepository, @unchecked Sendable {
         let task = Task { await model.start() }
         await settle { model.state.snapshot.isReady }
         model.deleteSnapshot()
-        #expect(await next(model.events) == .snapshotDeleted)
+        #expect(await next(model.events()) == .snapshotDeleted)
         #expect(model.state.snapshot == .ready(nil))
         #expect(!model.state.busy)
         task.cancel()
@@ -228,7 +338,7 @@ private final class FailingCloud: CloudRepository, @unchecked Sendable {
     @Test func repositoryErrorsBecomeFailureEvents() async {
         let model = model(cloud: FailingCloud())
         model.deleteSnapshot()
-        #expect(await next(model.events) == .snapshotDeleteFailed)
+        #expect(await next(model.events()) == .snapshotDeleteFailed)
         model.showFiles(snapshotId: "x")
         await settle { model.state.files?.isFailed == true }
         #expect(model.state.files?.isFailed == true)
@@ -242,12 +352,65 @@ private final class FailingCloud: CloudRepository, @unchecked Sendable {
         await settle { model.state.emulatorSaves.value?.isEmpty == false }
         let save = model.state.emulatorSaves.value![0]
         model.renameEmulatorSave(save, label: " Slot A ")
-        #expect(await next(model.events) == .emulatorSaveRenamed)
+        #expect(await next(model.events()) == .emulatorSaveRenamed)
         #expect(model.state.emulatorSaves.value?[0].name == "Slot A")
         model.deleteEmulatorSave(save)
-        #expect(await next(model.events) == .emulatorSaveDeleted)
+        #expect(await next(model.events()) == .emulatorSaveDeleted)
         #expect(model.state.emulatorSaves.value?.isEmpty == true)
         task.cancel()
+    }
+
+    @Test func eventsReachTheScreenAfterItCameBack() async throws {
+        let model = model()
+        await visit({ await model.start() }, until: { model.state.snapshot.isReady })
+        let left = Task { for await _ in model.events() {} }
+        try await Task.sleep(for: .milliseconds(20))
+        left.cancel()
+        await left.value
+        model.deleteSnapshot()
+        await settle { !model.state.busy }
+        #expect(await next(model.events()) == .snapshotDeleted)
+    }
+
+    @Test func comingBackDoesNotBlankTheSections() async {
+        let cloud = GatedCloud()
+        let model = model(cloud: cloud)
+        await visit({ await model.start() }, until: { model.state.snapshot.isReady && model.state.games.isReady })
+        #expect(cloud.snapshotCalls == 1)
+        let task = Task { await model.start() }
+        await settle { cloud.gamesCalls == 2 }
+        try? await Task.sleep(for: .milliseconds(30))
+        // Only the summary reloads, as Android's `changes` → `loadGames()`; the sections stay.
+        #expect(cloud.snapshotCalls == 1)
+        #expect(model.state.snapshot.isReady && model.state.backups.isReady)
+        task.cancel()
+    }
+
+    @Test func leavingBeforeTheLoadFinishedLoadsAgain() async {
+        let cloud = GatedCloud()
+        let (gate, _) = AsyncStream<Void>.makeStream()
+        cloud.gamesGate = gate
+        let model = CloudSavesViewModel(repository: cloud, settings: FakeSettingsRepository())
+        await visit({ await model.start() }, until: { cloud.gamesCalls == 1 })
+        cloud.gamesGate = nil
+        let task = Task { await model.start() }
+        await settle { model.state.games.isReady }
+        #expect(model.state.games.isReady)
+        task.cancel()
+    }
+
+    @Test func closingTheFilesSheetDropsALateResult() async {
+        let cloud = GatedCloud()
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        cloud.gate = gate
+        let model = model(cloud: cloud)
+        model.showFiles(snapshotId: "snap-1")
+        #expect(model.state.files?.isLoading == true)
+        try? await Task.sleep(for: .milliseconds(20))
+        model.hideFiles()
+        release.yield()
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(model.state.files == nil)
     }
 
     @Test func filesGroupByRootInOrder() {
@@ -270,7 +433,7 @@ private final class FailingCloud: CloudRepository, @unchecked Sendable {
         #expect(model.state.gift.value?.pendingAcceptance == true)
         model.accept()
         #expect(model.state.accepting)
-        #expect(await next(model.events) == .accepted)
+        #expect(await next(model.events()) == .accepted)
         #expect(!model.state.accepting)
     }
 
@@ -279,7 +442,23 @@ private final class FailingCloud: CloudRepository, @unchecked Sendable {
         await model.load()
         #expect(model.state.gift.isFailed)
         model.accept()
-        #expect(await next(model.events) == .acceptFailed)
+        #expect(await next(model.events()) == .acceptFailed)
+    }
+
+    @Test func loadsOnceAndReportsAfterComingBack() async throws {
+        let cloud = GatedCloud()
+        let model = CloudGiftViewModel(giftId: "gift-1", repository: cloud, openGifts: OpenCloudGifts())
+        await model.start()
+        await model.start()
+        #expect(cloud.giftCalls == 1)
+        // Back from the buyer's profile: the accept still pops the screen and says so.
+        let left = Task { for await _ in model.events() {} }
+        try await Task.sleep(for: .milliseconds(20))
+        left.cancel()
+        await left.value
+        model.accept()
+        await settle { !model.state.accepting }
+        #expect(await next(model.events()) == .accepted)
     }
 
     @Test func openGiftsAreTracked() {
@@ -340,12 +519,49 @@ private final class FailingCloud: CloudRepository, @unchecked Sendable {
         second.cancel()
     }
 
+    @Test func signingOutDuringACheckShowsNothing() async {
+        let cloud = GatedCloud()
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        cloud.gate = gate
+        let session = FakeSessionRepository(signedIn: true)
+        let model = CloudGiftPromptViewModel(
+            cloud: cloud, notifications: FakeNotificationsRepository(notifications: [notification("gift-1")]),
+            session: session, openGifts: OpenCloudGifts()
+        )
+        let task = Task { await model.start() }
+        await settle { cloud.giftCalls == 1 }
+        await session.signOut()
+        try? await Task.sleep(for: .milliseconds(20))
+        release.yield()
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(model.gift == nil)
+        task.cancel()
+    }
+
+    @Test func failedAcceptKeepsThePromptAndSaysSo() async {
+        let cloud = GatedCloud()
+        cloud.acceptResult = false
+        let model = CloudGiftPromptViewModel(
+            cloud: cloud, notifications: FakeNotificationsRepository(notifications: [notification("gift-1")]),
+            session: FakeSessionRepository(signedIn: true), openGifts: OpenCloudGifts()
+        )
+        let task = Task { await model.start() }
+        await settle { model.gift != nil }
+        model.accept()
+        #expect(await next(model.events()) == .acceptFailed)
+        #expect(model.gift?.id == "gift-1")
+        #expect(model.acceptFailed)
+        model.dismiss()
+        #expect(!model.acceptFailed)
+        task.cancel()
+    }
+
     @Test func acceptingClearsThePrompt() async {
         let model = model(giftIds: ["gift-1"])
         let task = Task { await model.start() }
         await settle { model.gift != nil }
         model.accept()
-        #expect(await next(model.events) == .accepted)
+        #expect(await next(model.events()) == .accepted)
         #expect(model.gift == nil)
         task.cancel()
     }

@@ -10,9 +10,20 @@ public struct GameCloudScreen: View {
     @State private var model: GameCloudViewModel
 
     public init(gameId: String, title: String, recompilationSlug: String?, dependencies: HydraDependencies) {
+        var gameId = gameId, title = title
+        #if DEBUG
+        // `-HydraOpen cloud.emulator*` needs a Hydra Classics game, which `-HydraRoute gameCloud` isn't.
+        if UserDefaults.standard.string(forKey: "HydraOpen")?.hasPrefix("cloud.emulator") == true {
+            (gameId, title) = (FakeData.classic.id, FakeData.classic.title)
+        }
+        #endif
+        var cloud = dependencies.cloud
+        #if DEBUG
+        cloud = DebugCloudRepository.wrap(cloud)
+        #endif
         _model = State(initialValue: GameCloudViewModel(
             gameId: gameId, title: title, recompilationSlug: recompilationSlug,
-            repository: dependencies.cloud, settings: dependencies.settings
+            repository: cloud, settings: dependencies.settings
         ))
     }
 
@@ -26,10 +37,11 @@ struct GameCloudContent: View {
     let model: GameCloudViewModel
     @Environment(\.toast) private var toast
     @State private var confirmDeleteSnapshot = false
-    @State private var renamingBackup: CloudBackup?
-    @State private var deletingBackup: CloudBackup?
-    @State private var renamingSave: EmulatorSave?
-    @State private var deletingSave: EmulatorSave?
+    // By id, as Android: a dialog whose backup or save leaves the list closes with it.
+    @State private var renamingBackupId: String?
+    @State private var deletingBackupId: String?
+    @State private var renamingSaveId: String?
+    @State private var deletingSaveId: String?
 
     var body: some View {
         let state = model.state
@@ -46,49 +58,101 @@ struct GameCloudContent: View {
         .navigationSubtitle("Hydra Cloud")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            for await event in model.events { toast(Toast(event.message, style: event.isFailure ? .failure : .info)) }
+            for await event in model.events() { toast(Toast(event.message, style: event.isFailure ? .failure : .info)) }
         }
-        .confirmationDialog(
-            "Delete the cloud copy?", isPresented: $confirmDeleteSnapshot, titleVisibility: .visible
-        ) {
+        .alert("Delete the cloud copy?", isPresented: $confirmDeleteSnapshot) {
+            Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) { model.deleteSnapshot() }
         } message: {
             Text("This removes this game's saves from Hydra Cloud. Saves on your PC aren't touched.")
         }
-        .confirmationDialog(
-            "Delete this backup?", isPresented: present($deletingBackup), titleVisibility: .visible, presenting: deletingBackup
-        ) { backup in
-            Button("Delete", role: .destructive) { model.delete(backup) }
+        .alert("Delete this backup?", isPresented: presented($deletingBackupId, while: backup(deletingBackupId) != nil), presenting: backup(deletingBackupId)) { backup in
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) {
+                deletingBackupId = nil
+                model.delete(backup)
+            }
         } message: { _ in
             Text("It will be removed from Hydra Cloud for good.")
         }
-        .confirmationDialog(
-            "Delete this cloud save?", isPresented: present($deletingSave), titleVisibility: .visible, presenting: deletingSave
-        ) { save in
-            Button("Delete", role: .destructive) { model.deleteEmulatorSave(save) }
+        .alert("Delete this cloud save?", isPresented: presented($deletingSaveId, while: save(deletingSaveId) != nil), presenting: save(deletingSaveId)) { save in
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) {
+                deletingSaveId = nil
+                model.deleteEmulatorSave(save)
+            }
         } message: { save in
             Text("\(save.name) will be permanently removed from Hydra Cloud. This cannot be undone.")
         }
         .modifier(RenameAlert(
-            item: $renamingBackup, title: "Rename backup", message: "Give the backup a more descriptive name.",
+            item: Binding(get: { backup(renamingBackupId) }, set: { renamingBackupId = $0?.id }),
+            title: "Rename backup", message: "Give the backup a more descriptive name.",
             initial: { $0.label ?? "" }, onSave: model.rename
         ))
         .modifier(RenameAlert(
-            item: $renamingSave, title: "Rename cloud save", message: "Give this save a label so it's easy to recognise.",
+            item: Binding(get: { save(renamingSaveId) }, set: { renamingSaveId = $0?.id }),
+            title: "Rename cloud save", message: "Give this save a label so it's easy to recognise.",
             initial: { $0.label ?? $0.fileName ?? "" }, onSave: model.renameEmulatorSave
         ))
-        .sheet(isPresented: Binding(get: { state.files != nil }, set: { if !$0 { model.hideFiles() } })) {
+        .hydraSheet(isPresented: Binding(get: { state.files != nil }, set: { if !$0 { model.hideFiles() } })) {
             SnapshotFilesSheet(files: state.files ?? .loading) {
                 if let id = state.snapshot.value??.id { model.showFiles(snapshotId: id) }
             }
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
-            .presentationBackground(HydraColors.background)
+        }
+        .onChange(of: state.backups) { forgetMissing() }
+        .onChange(of: state.emulatorSaves) { forgetMissing() }
+        #if DEBUG
+        .onChange(of: state.backups.isReady && state.snapshot.isReady && state.emulatorSaves.isReady, initial: true) { _, ready in
+            if ready { openDebugState(state) }
+        }
+        #endif
+    }
+
+    private func backup(_ id: String?) -> CloudBackup? {
+        id.flatMap { id in model.state.backups.value?.first { $0.id == id } }
+    }
+
+    private func save(_ id: String?) -> EmulatorSave? {
+        id.flatMap { id in model.state.emulatorSaves.value?.first { $0.id == id } }
+    }
+
+    /// A loaded list without the item closes its dialog for good; while a list reloads the dialog
+    /// only hides, and comes back if the item does (Android's `find { it.id == … }`).
+    private func forgetMissing() {
+        if let backups = model.state.backups.value {
+            if let id = renamingBackupId, !backups.contains(where: { $0.id == id }) { renamingBackupId = nil }
+            if let id = deletingBackupId, !backups.contains(where: { $0.id == id }) { deletingBackupId = nil }
+        }
+        if let saves = model.state.emulatorSaves.value {
+            if let id = renamingSaveId, !saves.contains(where: { $0.id == id }) { renamingSaveId = nil }
+            if let id = deletingSaveId, !saves.contains(where: { $0.id == id }) { deletingSaveId = nil }
         }
     }
 
-    private func present<T>(_ item: Binding<T?>) -> Binding<Bool> {
-        Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })
+    private func presented(_ id: Binding<String?>, while shown: Bool) -> Binding<Bool> {
+        Binding(get: { shown }, set: { if !$0 { id.wrappedValue = nil } })
+    }
+
+    #if DEBUG
+    /// The `-HydraOpen cloud.*` states listed in `CloudSavesScreen.swift`.
+    private func openDebugState(_ state: GameCloudUiState) {
+        let backups = state.backups.value ?? []
+        let saves = state.emulatorSaves.value ?? []
+        if DebugOpen.take("cloud.deleteSnapshot") { confirmDeleteSnapshot = true }
+        if DebugOpen.take("cloud.files") || DebugOpen.take("cloud.filesLoading") || DebugOpen.take("cloud.filesFailed"),
+           let id = state.snapshot.value??.id {
+            model.showFiles(snapshotId: id)
+        }
+        if DebugOpen.take("cloud.renameBackup") { renamingBackupId = backups.first { $0.label != nil }?.id }
+        if DebugOpen.take("cloud.deleteBackup") { deletingBackupId = backups.first { !$0.isPinned }?.id }
+        if DebugOpen.take("cloud.emulatorRename") { renamingSaveId = saves.first?.id }
+        if DebugOpen.take("cloud.emulatorDelete") { deletingSaveId = saves.first?.id }
+    }
+    #endif
+
+    @ViewBuilder
+    private func snapshotPill(_ state: GameCloudUiState) -> some View {
+        if let snapshot = state.snapshot.value { SnapshotStatusPill(synced: snapshot != nil) }
     }
 
     private func list(_ state: GameCloudUiState) -> some View {
@@ -97,10 +161,18 @@ struct GameCloudContent: View {
                 if let games = state.games.value {
                     CloudSummary(games: games, subscription: state.subscription)
                 }
-                HStack {
-                    CloudSectionTitle(title: "Cloud saves")
-                    Spacer(minLength: 8)
-                    if let snapshot = state.snapshot.value { SnapshotStatusPill(synced: snapshot != nil) }
+                // The status pill goes under the title at the accessibility sizes, so neither truncates.
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        CloudSectionTitle(title: "Cloud saves")
+                        Spacer(minLength: 8)
+                        snapshotPill(state)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        CloudSectionTitle(title: "Cloud saves")
+                        snapshotPill(state)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 snapshotSection(state)
                 backupsSection(state)
@@ -151,8 +223,8 @@ struct GameCloudContent: View {
                     BackupCard(
                         backup: backup, enabled: !state.busy,
                         onPin: { model.setPinned(backup, pinned: !backup.isPinned) },
-                        onRename: { renamingBackup = backup },
-                        onDelete: { deletingBackup = backup }
+                        onRename: { renamingBackupId = backup.id },
+                        onDelete: { deletingBackupId = backup.id }
                     )
                 }
             }
@@ -178,8 +250,8 @@ struct GameCloudContent: View {
                 ForEach(list, id: \.id) { save in
                     EmulatorSaveCard(
                         save: save, enabled: !state.busy,
-                        onRename: { renamingSave = save },
-                        onDelete: { deletingSave = save }
+                        onRename: { renamingSaveId = save.id },
+                        onDelete: { deletingSaveId = save.id }
                     )
                 }
             }
@@ -248,7 +320,7 @@ private struct CardPcNote: View {
     var body: some View {
         HydraDivider()
         HStack(alignment: .top, spacing: 12) {
-            HydraIconImage(.monitor, size: 18).foregroundStyle(HydraColors.secondary)
+            HydraIconImage(.monitor, size: 18).foregroundStyle(HydraColors.secondary).accessibilityHidden(true)
             Text("Syncing and restoring saves happen in Hydra on your PC.")
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.body)
@@ -270,19 +342,19 @@ private struct SnapshotCard: View {
         HydraCard {
             if let snapshot {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Active snapshot").font(HydraFont.bodyLarge).foregroundStyle(HydraColors.muted)
+                    Text("Active snapshot").font(HydraFont.bodyLarge).fontWeight(.semibold).foregroundStyle(HydraColors.muted)
                     VStack(alignment: .leading, spacing: 6) {
                         CloudMetaLine(icon: .clock, text: CloudFormat.dateTime(snapshot.updatedAt))
                         CloudMetaLine(icon: .folder, text: CloudFormat.files(snapshot.fileCount) + " · " + CloudFormat.bytes(snapshot.sizeBytes))
                     }
                     .padding(.top, 8)
                     Button(action: onViewFiles) {
-                        Label("View files", systemImage: "folder").frame(maxWidth: .infinity)
+                        Label("View files", hydraIcon: .folder).frame(maxWidth: .infinity)
                     }
                     .hydraButton(.outline)
                     .padding(.top, 16)
                     Button(role: .destructive, action: onDelete) {
-                        Label("Delete cloud copy", systemImage: "trash").frame(maxWidth: .infinity)
+                        Label("Delete cloud copy", hydraIcon: .trash).frame(maxWidth: .infinity)
                     }
                     .hydraButton(.danger)
                     .disabled(busy)
@@ -295,8 +367,9 @@ private struct SnapshotCard: View {
                         .foregroundStyle(HydraColors.body)
                         .frame(width: 44, height: 44)
                         .background(HydraColors.border, in: .hydraRounded(HydraRadius.medium))
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("No cloud copy of \(gameTitle) yet").font(HydraFont.bodyLarge).foregroundStyle(HydraColors.muted)
+                        Text("No cloud copy of \(gameTitle) yet").font(HydraFont.bodyLarge).fontWeight(.semibold).foregroundStyle(HydraColors.muted)
                         Text("No saves have been uploaded to the cloud for this game.")
                             .font(HydraFont.bodySmall)
                             .foregroundStyle(HydraColors.secondary)
@@ -327,6 +400,7 @@ private struct BackupCard: View {
                         }
                         Text(backup.label ?? "Backup from \(CloudFormat.mediumDate(backup.createdAt))")
                             .font(HydraFont.bodyLarge)
+                            .fontWeight(.semibold)
                             .foregroundStyle(HydraColors.muted)
                             .lineLimit(2)
                         Text(CloudFormat.bytes(backup.sizeBytes)).font(HydraFont.labelSmall).foregroundStyle(HydraColors.secondary)
@@ -366,7 +440,7 @@ private struct EmulatorSaveCard: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
-                        Text(save.name).font(HydraFont.bodyLarge).foregroundStyle(HydraColors.muted).lineLimit(2)
+                        Text(save.name).font(HydraFont.bodyLarge).fontWeight(.semibold).foregroundStyle(HydraColors.muted).lineLimit(2)
                         if let size = save.sizeBytes {
                             Text(CloudFormat.bytes(size)).font(HydraFont.labelSmall).foregroundStyle(HydraColors.secondary)
                         }
@@ -483,3 +557,4 @@ struct SnapshotFilesSheet: View {
     }
     .preferredColorScheme(.dark)
 }
+

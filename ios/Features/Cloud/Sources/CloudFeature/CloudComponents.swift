@@ -45,7 +45,7 @@ struct CloudMetaLine: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            HydraIconImage(icon, size: 14, relativeTo: .footnote).foregroundStyle(HydraColors.secondary)
+            HydraIconImage(icon, size: 14, relativeTo: .footnote).foregroundStyle(HydraColors.secondary).accessibilityHidden(true)
             Text(text)
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.secondary)
@@ -58,7 +58,7 @@ struct CloudMetaLine: View {
 struct CloudPcNote: View {
     var body: some View {
         HStack(spacing: 12) {
-            HydraIconImage(.monitor, size: 18).foregroundStyle(HydraColors.secondary)
+            HydraIconImage(.monitor, size: 18).foregroundStyle(HydraColors.secondary).accessibilityHidden(true)
             Text("Syncing and restoring saves happen in Hydra on your PC.")
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.body)
@@ -91,29 +91,35 @@ struct CloudLoadFailed: View {
 struct CloudSummary: View {
     let games: [CloudGame]
     let subscription: CloudSubscription?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // The two stats sit side by side; at the accessibility sizes they stack, so a size like
+        // "12.3 MB" doesn't break across lines.
+        let stacked = typeSize.isAccessibilitySize
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                HydraIconImage(.hydraLogo, size: 22).foregroundStyle(HydraColors.body)
+                HydraIconImage(.hydraLogo, size: 22).foregroundStyle(HydraColors.body).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Hydra Cloud").font(HydraFont.bodyLarge).foregroundStyle(HydraColors.muted)
+                    Text("Hydra Cloud").font(HydraFont.bodyLarge).fontWeight(.semibold).foregroundStyle(HydraColors.muted)
                     if let line = CloudFormat.subscriptionLine(subscription) {
                         Text(line).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
                     }
                 }
                 Spacer(minLength: 0)
             }
+            .accessibilityElement(children: .combine)
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .frame(minHeight: 66)
             HydraDivider(color: HydraColors.border).padding(.horizontal, 14)
-            HStack(alignment: .top, spacing: 0) {
+            let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+            layout {
                 CloudSummaryStat(value: "\(games.count)", label: CloudFormat.gamesWithSaves(games.count))
                     .padding(.leading, 14)
-                HydraVerticalDivider(color: HydraColors.border)
+                if !stacked { HydraVerticalDivider(color: HydraColors.border) }
                 CloudSummaryStat(value: CloudFormat.bytes(CloudFormat.totalSize(games)), label: "in the cloud")
-                    .padding(.leading, 16)
+                    .padding(.leading, stacked ? 14 : 16)
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 12)
@@ -130,7 +136,7 @@ private struct CloudSummaryStat: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(value).font(HydraFont.titleLarge).foregroundStyle(HydraColors.muted)
+            Text(value).font(HydraFont.titleLarge).foregroundStyle(HydraColors.muted).lineLimit(1).minimumScaleFactor(0.7)
             Text(label).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

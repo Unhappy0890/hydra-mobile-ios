@@ -8,12 +8,17 @@ struct SettingsRowLabel: View {
     let title: String
     var subtitle: String?
     var trailingText: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 16) {
+        // At the accessibility sizes the row stacks (icon, title, value), as iOS Settings does, so
+        // the title and value don't break mid-word side by side.
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 16))
+        layout {
             HydraIconImage(icon, size: 20)
                 .foregroundStyle(HydraColors.body)
-                .frame(width: 24)
+                .frame(width: stacked ? nil : 24)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(HydraFont.bodyLarge).foregroundStyle(HydraColors.muted)
@@ -21,11 +26,12 @@ struct SettingsRowLabel: View {
                     Text(subtitle).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
                 }
             }
-            Spacer(minLength: 8)
+            if !stacked { Spacer(minLength: 8) }
             if let trailingText {
                 Text(trailingText).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, subtitle == nil ? 4 : 6)
         .contentShape(.rect)
     }
@@ -111,6 +117,8 @@ struct SettingsChoiceRow<Choice: Hashable>: View {
             }
         }
         .buttonStyle(.plain)
+        // The label would read the current choice too, then the value again.
+        .accessibilityLabel(title)
         .accessibilityValue(trailingText ?? subtitle ?? "")
     }
 }

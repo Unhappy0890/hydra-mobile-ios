@@ -4,6 +4,14 @@ import HydraDesign
 import HydraModel
 import HydraUI
 
+// `-HydraOpen` states (Debug, with `-HydraFakes YES`):
+// - `settings.signOut`: the sign-out confirmation on the tab root (`-HydraRoute tab.settings`).
+// - `settings.accountPage`: Account page asks for the "Update email" page; the fake session has
+//   no URL, so this shows the failure toast (`-HydraRoute settings.account`).
+// - `settings.loading`: the settings never arrive, so the root and pages keep their spinner.
+// - `settings.blockedLoading`, `settings.blockedFailed`, `settings.blockedEmpty`: the blocked
+//   list (`-HydraRoute blockedUsers`) loading, failed, or empty.
+
 /// The Settings tab root. Keep this initializer's signature: `ios/App` calls it.
 public struct SettingsScreen: View {
     @State private var model: SettingsViewModel
@@ -22,8 +30,8 @@ struct SettingsContent: View {
     let state: SettingsUiState
     let onSignOut: () async -> Void
 
-    @Environment(\.navigate) private var navigate
     @State private var showSignOutDialog = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
@@ -42,40 +50,60 @@ struct SettingsContent: View {
         } message: {
             Text("Your library is linked with your current account. When signing out, your library will not be visible anymore, and no progress will be saved. Continue with sign out?")
         }
+        #if DEBUG
+        .task {
+            guard DebugOpen.take("settings.signOut") else { return }
+            // Once the tab is on screen: an alert asked for during the launch tab switch is dropped.
+            try? await Task.sleep(for: .milliseconds(600))
+            showSignOutDialog = true
+        }
+        #endif
     }
 
     private func list(_ state: SettingsSuccess) -> some View {
-        List {
-            if state.signedIn {
+        let sections = SettingsSection.allCases.filter { state.signedIn || !$0.needsAccount }
+        // The first row, for the tab reselect to scroll back to.
+        let top: AnyHashable = state.signedIn ? AnyHashable(Self.accountRowId) : AnyHashable(sections[0])
+        return ScrollViewReader { proxy in
+            List {
+                if state.signedIn {
+                    Section {
+                        AccountRow(state: state)
+                            .id(Self.accountRowId)
+                            .listRowBackground(accountBackground(state))
+                        CloudRow(settings: state.settings)
+                            .settingsRowBackground()
+                    }
+                }
                 Section {
-                    AccountCard(state: state)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(accountBackground(state))
-                    CloudCard(settings: state.settings)
-                        .settingsRowBackground()
+                    ForEach(sections, id: \.self) { section in
+                        SettingsLinkRow(icon: section.icon, title: section.title, value: AppRoute.settingsSection(section))
+                    }
+                    .settingsRowBackground()
+                }
+                Section {
+                    Button(role: .destructive) {
+                        showSignOutDialog = true
+                    } label: {
+                        Label("Sign out", hydraIcon: .logOut)
+                            .font(HydraFont.labelLarge)
+                            .foregroundStyle(HydraColors.errorText)
+                            .frame(maxWidth: .infinity, minHeight: 28)
+                    }
+                    .settingsRowBackground()
                 }
             }
-            Section {
-                ForEach(SettingsSection.allCases.filter { state.signedIn || !$0.needsAccount }, id: \.self) { section in
-                    SettingsLinkRow(icon: section.icon, title: section.title, value: AppRoute.settingsSection(section))
+            .settingsListStyle()
+            // `scrollToTopOnTabReselect()` moves a ScrollView's position, which a List ignores.
+            .onTabReselect {
+                withAnimation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion)) {
+                    proxy.scrollTo(top, anchor: .top)
                 }
-                .settingsRowBackground()
-            }
-            Section {
-                Button(role: .destructive) {
-                    showSignOutDialog = true
-                } label: {
-                    Label("Sign out", hydraIcon: .logOut)
-                        .font(HydraFont.labelLarge)
-                        .foregroundStyle(HydraColors.errorText)
-                        .frame(maxWidth: .infinity, minHeight: 28)
-                }
-                .settingsRowBackground()
             }
         }
-        .settingsListStyle()
-        .scrollToTopOnTabReselect()
     }
+
+    private static let accountRowId = "settings.account"
 
     /// The profile banner behind the account card, under a scrim so the name stays readable.
     @ViewBuilder
@@ -98,46 +126,45 @@ struct SettingsContent: View {
     }
 }
 
-/// Android's `AccountCard`: avatar, name, handle, and a way into your profile.
-private struct AccountCard: View {
+/// Android's `AccountCard`: avatar, name, handle, and a way into your profile. The system draws
+/// the chevron, as on the section rows below it.
+private struct AccountRow: View {
     let state: SettingsSuccess
-    @Environment(\.navigate) private var navigate
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let me = state.me
-        Button {
-            navigate(.profile(
-                userId: me.id, displayName: me.displayName, avatarURL: me.avatarUrl.flatMap(URL.init(string:)),
-                isCloudSubscriber: me.isCloudSubscriber
-            ))
-        } label: {
-            HStack(spacing: 16) {
+        NavigationLink(value: AppRoute.profile(
+            userId: me.id, displayName: me.displayName, avatarURL: me.avatarUrl.flatMap(URL.init(string:)),
+            isCloudSubscriber: me.isCloudSubscriber
+        )) {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 16))
+            layout {
                 UserAvatar(user: me, size: 48, shared: true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(me.displayName).font(HydraFont.titleMedium).foregroundStyle(HydraColors.muted).lineLimit(1)
+                    Text(me.displayName)
+                        .font(HydraFont.titleMedium)
+                        .foregroundStyle(HydraColors.muted)
+                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                     Text(state.settings.username.map { "@\($0)" } ?? "View profile")
                         .font(HydraFont.bodySmall)
                         .foregroundStyle(state.bannerUrl != nil ? HydraColors.body : HydraColors.secondary)
                 }
-                Spacer(minLength: 8)
-                HydraIconImage(.chevronRight, size: 14, relativeTo: .footnote)
-                    .foregroundStyle(HydraColors.body)
-                    .accessibilityHidden(true)
             }
-            .padding(16)
-            .contentShape(.rect)
+            .padding(.vertical, 8)
+            .accessibilityElement(children: .combine)
         }
-        .buttonStyle(.plain)
     }
 }
 
 /// Android's `CloudCard`: where Hydra Cloud stands, and a way into Cloud saves.
-private struct CloudCard: View {
+private struct CloudRow: View {
     let settings: UserSettings
-    @Environment(\.navigate) private var navigate
 
     var body: some View {
-        Button { navigate(.cloudSaves) } label: {
+        NavigationLink(value: AppRoute.cloudSaves) {
             HStack(spacing: 16) {
                 HydraIconImage(.hydraLogo, size: 20)
                     .foregroundStyle(HydraColors.body)
@@ -147,15 +174,10 @@ private struct CloudCard: View {
                     Text("Hydra Cloud").font(HydraFont.bodyLarge.weight(.semibold)).foregroundStyle(HydraColors.muted)
                     Text(CloudSummary.subtitle(settings.cloud)).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
                 }
-                Spacer(minLength: 8)
-                HydraIconImage(.chevronRight, size: 14, relativeTo: .footnote)
-                    .foregroundStyle(HydraColors.secondary)
-                    .accessibilityHidden(true)
             }
             .padding(.vertical, 6)
-            .contentShape(.rect)
+            .accessibilityElement(children: .combine)
         }
-        .buttonStyle(.plain)
     }
 }
 
