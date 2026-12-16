@@ -38,15 +38,22 @@ final class LibraryNav {
     /// The game whose Properties page is pushed.
     var properties: String?
     private var afterSheet: (() -> Void)?
+    /// A sheet is on its way out; further taps on it are ignored.
+    private(set) var dismissing = false
 
     /// Android's `dismiss(then)`: closes the sheet, then runs `then` once it's gone, so an alert or
-    /// the next sheet never fights the one leaving.
+    /// the next sheet never fights the one leaving. A second tap while the sheet animates away is
+    /// ignored, as Android's `dismissing` guard does.
     func closeSheet(then: @escaping () -> Void = {}) {
+        guard !dismissing else { return }
+        guard sheet != nil else { return then() }
+        dismissing = true
         afterSheet = then
-        if sheet == nil { sheetDismissed() } else { sheet = nil }
+        sheet = nil
     }
 
     func sheetDismissed() {
+        dismissing = false
         let next = afterSheet
         afterSheet = nil
         next?()
@@ -56,6 +63,14 @@ final class LibraryNav {
 typealias SheetDismiss = @MainActor (@escaping () -> Void) -> Void
 
 /// Entry point the app target routes to. Keep this initializer's signature: `ios/App` calls it.
+///
+/// Debug states (`-HydraOpen library.<state>`, see `LibraryDebug.swift`): `sortFilter`,
+/// `sortFilterCustom` (a custom collection selected: Custom sort, Reorder), `gameActions`,
+/// `gameCollection`, `collectionOptions`, `reorder`, `createCollection`, `renameCollection`,
+/// `deleteCollection`, `resetOrder`, `removeGame`, `removed` (the Undo toast), `properties`,
+/// `properties.<cover|hero|logo|icon>`, `updatePlaytime`, `resetPlaytime`, `resetAchievements`,
+/// `resetAchievementsRA` (a classic), `propertiesRemove`, `search`, `suggestions`, `searchSubmitted` (a recent search picked), `noResults`,
+/// `emptyCollection` (Backlog, which holds no games). Hidden games: `-HydraOpen hiddenGames.<loading|error>`.
 public struct LibraryScreen: View {
     @State private var model: LibraryViewModel
     @State private var nav = LibraryNav()
@@ -319,11 +334,7 @@ private struct LibraryPresentations: ViewModifier {
     private func alertActions(_ alert: LibraryAlert) -> some View {
         switch alert {
         case let .removeGame(id):
-            Button("Remove", role: .destructive) {
-                nav.properties = nil
-                model.requestRemove(id)
-                toast(Toast("Game removed from library", action: .init("Undo") { model.undoRemove(id) }))
-            }
+            Button("Remove", role: .destructive) { removeWithUndo(id, model: model, nav: nav, toast: toast) }
         case let .deleteCollection(id):
             Button("Delete collection", role: .destructive) { model.deleteCollection(id) }
         case let .resetCollectionOrder(id):
@@ -333,6 +344,14 @@ private struct LibraryPresentations: ViewModifier {
     }
 }
 
+/// Android's `removeWithUndo`: closes Properties, hides the game at once and offers Undo; the
+/// view model removes it for real once the toast has gone.
+@MainActor func removeWithUndo(_ gameId: String, model: LibraryViewModel, nav: LibraryNav, toast: ToastAction) {
+    nav.properties = nil
+    model.requestRemove(gameId)
+    toast(Toast("Game removed from library", action: .init("Undo") { model.undoRemove(gameId) }))
+}
+
 // MARK: - Content
 
 struct LibraryContent: View {
@@ -340,6 +359,7 @@ struct LibraryContent: View {
     let nav: LibraryNav
     @Environment(\.account) private var account
     @Environment(\.navigate) private var navigate
+    @Environment(\.toast) private var toast
     @State private var searchPresented = false
     @State private var gridWidth: CGFloat = 390
     @State private var position = ScrollPosition(edge: .top)
@@ -365,16 +385,27 @@ struct LibraryContent: View {
         .navigationTitle("Library")
         .navigationSubtitle(ready ? subtitle : "")
         .toolbar {
+            // Android's order: Search, Sort & filter, then the avatar, which sits apart.
             if ready {
+                DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
                     SortFilterAction(active: state.sheetFiltersActive) { nav.sheet = .sortFilter }
                 }
             }
             if account.signedIn, let me = state.me {
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) { profileButton(me) }
             }
         }
         .modifier(LibrarySearchable(model: model, enabled: ready, presented: $searchPresented))
+        #if DEBUG
+        .task {
+            await LibraryDebug.open(model: model, nav: nav, search: { query in
+                model.onQueryChange(query)
+                searchPresented = true
+            }, toast: toast)
+        }
+        #endif
     }
 
     private var subtitle: String {
@@ -417,7 +448,9 @@ struct LibraryContent: View {
                 LibraryEmptyState(state: state, onClearFilters: model.clearFilters)
             } else {
                 LazyVGrid(columns: columns, spacing: gap) {
-                    ForEach(state.games, id: \.game.id) { entry in card(entry, mode: mode) }
+                    // Android animates placement only (no fade in or out): cards slide to their new
+                    // slots, and one that leaves or arrives does so at once.
+                    ForEach(state.games, id: \.game.id) { entry in card(entry, mode: mode).transition(.identity) }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
@@ -489,24 +522,49 @@ private struct LibrarySearchable: ViewModifier {
     let enabled: Bool
     @Binding var presented: Bool
     @Environment(\.navigate) private var navigate
+    @FocusState private var focused: Bool
+    /// Android's dropdown shows only while the field has focus: a pick or a submit drops the
+    /// keyboard and gives the screen to the results, and typing or focusing brings it back. The
+    /// suggestions list follows this flag, since it stays up for as long as search is open.
+    @State private var showsSuggestions = true
 
     func body(content: Content) -> some View {
         if enabled {
             content
                 .searchable(text: query, isPresented: $presented, placement: .toolbar, prompt: "Search library")
                 .searchToolbarBehavior(.minimize)
-                .searchSuggestions { suggestions }
+                .searchFocused($focused)
+                .searchSuggestions { if showsSuggestions { suggestions } }
                 .onSubmit(of: .search) { submit(model.uiState.query) }
+                .onChange(of: focused) { _, now in if now { showsSuggestions = true } }
+                .onChange(of: presented) { _, now in if now { showsSuggestions = true } }
+                #if DEBUG
+                .task {
+                    // `searchSubmitted`: the suggestions, then a pick of the recent "elden".
+                    guard LibraryDebug.state == "searchSubmitted" else { return }
+                    try? await Task.sleep(for: .milliseconds(2_000))
+                    submit("elden")
+                }
+                #endif
         } else {
             content
         }
     }
 
     private var query: Binding<String> {
-        Binding(get: { model.uiState.query }, set: { model.onQueryChange($0) })
+        Binding(get: { model.uiState.query }, set: { text in
+            // The field writes its text back when focus moves; only a real edit reopens the list.
+            guard text != model.uiState.query else { return }
+            showsSuggestions = true
+            model.onQueryChange(text)
+        })
     }
 
+    /// Android's `submit`: search for `text`, remember it, and drop the keyboard so the
+    /// suggestions give way to the results.
     private func submit(_ text: String) {
+        showsSuggestions = false
+        focused = false
         model.onQueryChange(text)
         Task { await model.rememberSearch(text) }
     }

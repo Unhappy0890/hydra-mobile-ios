@@ -97,8 +97,10 @@ final class LibraryViewModel {
     private static let collectionAll = "all"
     private static let collectionFavorites = "favorites"
     private static let searchMaxLength = 255
-    /// How long the "removed" toast offers Undo (the toast holds for 4 s).
-    static let undoWindow: Duration = .seconds(4)
+    /// How long Undo stays possible: the toast holds 4 s from when it shows, which is a moment after
+    /// `requestRemove`, so the removal waits a little longer than the toast and never runs while
+    /// Undo is still on screen.
+    static let undoWindow: Duration = .milliseconds(4_500)
 
     init(
         library: any LibraryRepository,

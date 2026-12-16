@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import HydraData
 import HydraModel
@@ -178,6 +179,18 @@ private final class StubHistory: SearchHistoryRepository {
         #expect(history.current == ["witcher", "hades"])
     }
 
+    /// Picking a recent search drops the keyboard; the field then writes the same text back, which
+    /// used to unsubmit and show the suggestions again instead of the results.
+    @Test func theFieldEchoingItsTextKeepsTheSubmit() async {
+        let (model, task) = make()
+        defer { task.cancel() }
+        model.onRecentSearchPick("hades")
+        model.onSearchFieldChange("hades")
+        #expect(model.submitted)
+        model.onSearchFieldChange("hade")
+        #expect(!model.submitted)
+    }
+
     @Test func editingTheQueryUnsubmits() async {
         let (model, task) = make()
         defer { task.cancel() }
@@ -196,10 +209,19 @@ private final class StubHistory: SearchHistoryRepository {
     }
 
     @Test func highlightBoldsTheFirstMatchOnly() {
-        let text = highlightMatch("Witcher Witcher", query: "witcher")
+        let text = highlightMatch("Witcher Witcher", query: "witcher", font: .subheadline)
         let bold = text.runs.filter { $0.font != nil }
         #expect(bold.count == 1)
         #expect(String(text[bold[0].range].characters) == "Witcher")
+    }
+
+    /// The match used to be set in `.body` bold whatever the row's font, so a compact row's match
+    /// came out bigger than the rest of its title.
+    @Test func highlightKeepsTheRowsFontSize() {
+        let text = highlightMatch("The Witcher", query: "the", font: .subheadline.weight(.semibold))
+        let match = text.runs.first { $0.font != nil }
+        #expect(match?.font == Font.subheadline.weight(.semibold).weight(.bold))
+        #expect(match?.font != Font.body.weight(.bold))
     }
 
     @Test func filterOptionsLoadWhenAPickerOpens() async {
@@ -210,5 +232,59 @@ private final class StubHistory: SearchHistoryRepository {
         #expect(model.filterOptions.value?.count == 1)
         model.openFilter(nil)
         #expect(model.filterOptions.isLoading)
+    }
+}
+
+@Suite struct FilterSheetLogicTests {
+    private let options = ["Sony Playstation 2", "Nintendo 64", "Nintendo Wii", "Sega Saturn"]
+        .map { CatalogueFilterOption(value: $0, label: $0) }
+
+    @Test func platformsGroupBySonyNintendoAndTheRest() {
+        let groups = PlatformGroup.groups(options, filter: .platforms)
+        #expect(groups.keys.sorted() == [.sony, .nintendo, .other])
+        #expect(groups[.nintendo]?.map(\.value) == ["Nintendo 64", "Nintendo Wii"])
+        #expect(PlatformGroup.groups(options, filter: .genres).isEmpty)
+    }
+
+    @Test func theSheetOpensOnTheGroupHoldingAPick() {
+        let groups = PlatformGroup.groups(options, filter: .platforms)
+        #expect(PlatformGroup.opening(groups, pickedAtOpen: ["Sega Saturn"]) == .other)
+        #expect(PlatformGroup.opening(groups, pickedAtOpen: []) == .sony)
+    }
+
+    /// The opening group comes from the picks at open time: unticking the only pick doesn't jump
+    /// the list back to the first group under the person's finger.
+    @Test func unpickingDoesNotMoveTheGroup() {
+        let groups = PlatformGroup.groups(options, filter: .platforms)
+        let pickedAtOpen: Set<String> = ["Nintendo Wii"]
+        let current: Set<String> = []
+        #expect(PlatformGroup.opening(groups, pickedAtOpen: pickedAtOpen) == .nintendo)
+        #expect(PlatformGroup.opening(groups, pickedAtOpen: current) == .sony)
+    }
+}
+
+@Suite struct YearSliderTests {
+    @Test func theNearestThumbMoves() {
+        #expect(yearThumb(for: 1975, in: 1970...2026, movingUp: true) == .lower)
+        #expect(yearThumb(for: 2020, in: 1970...2026, movingUp: false) == .upper)
+    }
+
+    /// Both thumbs on one year used to lock: the upper one sat on top and couldn't pass the lower.
+    @Test func thumbsOnOneYearPartTheWayTheDragGoes() {
+        #expect(yearThumb(for: 2000, in: 2000...2000, movingUp: false) == .lower)
+        #expect(yearThumb(for: 2000, in: 2000...2000, movingUp: true) == .upper)
+        #expect(yearThumb(for: 1990, in: 2000...2000, movingUp: true) == .lower)
+        #expect(yearThumb(for: 2010, in: 2000...2000, movingUp: false) == .upper)
+    }
+}
+
+@Suite struct SearchSheetTests {
+    /// Android drops an open filter sheet the new mode doesn't have (`SearchScreen.kt:156`).
+    @Test func aFilterTheModeLacksCloses() {
+        #expect(SearchSheet.filter(.platforms).exists(in: .classics))
+        #expect(!SearchSheet.filter(.platforms).exists(in: .modern))
+        #expect(!SearchSheet.filter(.tags).exists(in: .classics))
+        #expect(SearchSheet.filter(.genres).exists(in: .modern))
+        #expect(SearchSheet.sort.exists(in: .classics))
     }
 }

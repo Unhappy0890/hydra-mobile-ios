@@ -35,13 +35,19 @@ final class GamePropertiesViewModel {
         return messages
     }
 
-    func load(gameId: String, kind: ArtworkKind, refresh: Bool = false) async {
+    /// Loads `kind`'s SteamGridDB choices unless they're loaded or loading. The request outlives a
+    /// switch to another kind, as Android's `viewModelScope` launch does, so switching back and
+    /// forth never leaves a kind marked failed by a cancelled request.
+    @discardableResult
+    func load(gameId: String, kind: ArtworkKind, refresh: Bool = false) -> Task<Void, Never>? {
         let current = options[kind]
-        if !refresh, current == .loading { return }
-        if !refresh, case .loaded = current { return }
+        if !refresh, current == .loading { return nil }
+        if !refresh, case .loaded = current { return nil }
         options[kind] = .loading
-        let loaded = try? await library.artworkOptions(gameId: gameId, kind: kind)
-        options[kind] = loaded.flatMap { $0 }.map(ArtworkOptionsState.loaded) ?? .failed
+        return Task { [library] in
+            let loaded = try? await library.artworkOptions(gameId: gameId, kind: kind)
+            options[kind] = loaded.flatMap { $0 }.map(ArtworkOptionsState.loaded) ?? .failed
+        }
     }
 
     func select(gameId: String, kind: ArtworkKind, option: ArtworkOption) async {

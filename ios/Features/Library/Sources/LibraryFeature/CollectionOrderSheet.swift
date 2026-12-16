@@ -47,11 +47,11 @@ struct CollectionOrderSheet: View {
             .scrollContentBackground(.hidden)
             .environment(\.editMode, .constant(.active))
             HStack(spacing: 12) {
-                Button("Cancel", action: onCancel).hydraButton(.outline).frame(maxWidth: .infinity)
-                Button("Save order") { onSave(order.map(\.game.id)) }
+                Button(action: onCancel) { Text("Cancel").frame(maxWidth: .infinity) }
+                    .hydraButton(.outline)
+                Button { onSave(order.map(\.game.id)) } label: { Text("Save order").frame(maxWidth: .infinity) }
                     .hydraButton(.primary)
                     .disabled(!changed)
-                    .frame(maxWidth: .infinity)
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)

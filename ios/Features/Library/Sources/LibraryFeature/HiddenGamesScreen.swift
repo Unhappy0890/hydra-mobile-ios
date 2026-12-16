@@ -29,16 +29,28 @@ final class HiddenGamesViewModel {
     /// Tests put the model in a state the fake repository can't produce.
     func pinForTest(_ state: HiddenGamesUiState) { uiState = state }
 
+    /// Whether a load has finished; the list loads once, as Android's view model does in `init`,
+    /// not each time the screen comes back from a game page.
+    private var loaded = false
+
+    /// Loads the list the first time the screen shows (again if that first load was cut short).
+    func start() async {
+        if loaded { return }
+        await load()
+    }
+
     func load() async {
         if pinned { return }
         uiState = .loading
         do {
             let games = try await library.hiddenGames()
             uiState = .success(games: games.sorted { $0.game.title.lowercased() < $1.game.title.lowercased() })
+            loaded = true
         } catch is CancellationError {
             return
         } catch {
             uiState = .error
+            loaded = true
         }
     }
 
@@ -69,12 +81,16 @@ public struct HiddenGamesScreen: View {
     @State private var model: HiddenGamesViewModel
 
     public init(dependencies: HydraDependencies) {
+        #if DEBUG
+        _model = State(initialValue: HiddenGamesViewModel(library: dependencies.library, pinned: LibraryDebug.hiddenGamesState))
+        #else
         _model = State(initialValue: HiddenGamesViewModel(library: dependencies.library))
+        #endif
     }
 
     public var body: some View {
         HiddenGamesContent(model: model)
-            .task { await model.load() }
+            .task { await model.start() }
     }
 }
 

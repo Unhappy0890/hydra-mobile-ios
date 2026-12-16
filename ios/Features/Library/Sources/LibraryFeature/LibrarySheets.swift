@@ -9,6 +9,7 @@ private let chevron = Image(systemName: HydraIcon.chevronRight.symbol)
 /// The desktop's game context menu, minus what only works on the PC it runs on (play, shortcuts,
 /// folders, files): Collection, Pin, Hide, Customize and Properties, Remove from library.
 struct GameActionsSheet: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let game: LibraryGame
     let collections: [GameCollection]
     let dismiss: SheetDismiss
@@ -29,16 +30,20 @@ struct GameActionsSheet: View {
                     StoreCopies(game: game)
                     HydraDivider(color: HydraColors.border).padding(.vertical, 6)
                 }
+                // At accessibility sizes the membership summary would squeeze "Collection" into
+                // hyphenated pieces; it moves to VoiceOver's value there.
+                let membership = membershipSummary
+                let showsMembership = !membership.isEmpty && !typeSize.isAccessibilitySize
                 SheetActionItem("Collection", systemImage: HydraIcon.folder.symbol, action: { dismiss(onCollection) }) {
                     HStack(spacing: 6) {
-                        let membership = membershipSummary
-                        if !membership.isEmpty {
+                        if showsMembership {
                             Text(membership).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary).lineLimit(1)
                         }
                         chevron.font(.footnote).foregroundStyle(HydraColors.secondary)
                     }
-                    .frame(maxWidth: 160, alignment: .trailing)
+                    .frame(maxWidth: showsMembership ? 160 : nil, alignment: .trailing)
                 }
+                .accessibilityValue(showsMembership ? "" : membership)
                 SheetActionItem(game.isPinned ? "Unpin game" : "Pin game", systemImage: HydraIcon.pin.symbol) { dismiss(onTogglePin) }
                 SheetActionItem(
                     game.isHiddenFromOthers ? "Show to others" : "Hide from others",
@@ -66,7 +71,7 @@ struct GameActionsSheet: View {
                     Text(game.game.title)
                         .font(.system(.headline, weight: .semibold))
                         .foregroundStyle(HydraColors.muted)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                         .multilineTextAlignment(.leading)
                     Text(gameMeta(game)).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
                 }
@@ -170,9 +175,8 @@ struct GameCollectionSheet: View {
             }
             HydraDivider(color: HydraColors.border).padding(.vertical, 6)
             SheetActionItem("Create collection", systemImage: HydraIcon.plus.symbol) { dismiss(onCreate) }
-            Button("Done") { dismiss {} }
+            Button { dismiss {} } label: { Text("Done").frame(maxWidth: .infinity) }
                 .hydraButton(.primary)
-                .frame(maxWidth: .infinity)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
         }
@@ -236,10 +240,11 @@ struct SortFilterSheet: View {
             }
             HydraDivider(color: HydraColors.border).padding(.top, 12)
             let count = state.games.count
-            Button("Show \(count) \(count == 1 ? "game" : "games")") { dismiss {} }
-                .hydraButton(.primary)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 16)
+            Button { dismiss {} } label: {
+                Text("Show \(count) \(count == 1 ? "game" : "games")").frame(maxWidth: .infinity)
+            }
+            .hydraButton(.primary)
+            .padding(.horizontal, 16)
                 .padding(.top, 16)
                 .padding(.bottom, 8)
         }

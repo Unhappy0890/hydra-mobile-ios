@@ -167,6 +167,12 @@ struct LibraryViewModelTests {
         #expect(rig.model.uiState.allGames.contains { $0.game.id == id })
     }
 
+    /// The toast holds Undo for 4 s from when it shows; the removal must not commit while Undo is
+    /// still on screen.
+    @Test func theRemovalWaitsOutTheUndoToast() {
+        #expect(LibraryViewModel.undoWindow > .seconds(4))
+    }
+
     @Test func commitRemoveDeletesFromTheLibrary() async {
         let rig = await rig()
         let id = FakeData.hades.id
@@ -238,6 +244,18 @@ struct LibraryViewModelTests {
 
 @MainActor
 struct HiddenGamesViewModelTests {
+    /// Android loads in the view model's `init`; coming back from a game page doesn't reload.
+    @Test func loadsOnceNotOnEveryAppearance() async {
+        let model = HiddenGamesViewModel(library: FakeLibraryRepository(hiddenGames: [FakeData.libraryGames[0]]))
+        await model.start()
+        guard case .success = model.uiState else { Issue.record("not loaded"); return }
+        model.pinForTest(.error)
+        await model.start()
+        guard case .error = model.uiState else { Issue.record("reloaded on the second appearance"); return }
+        await model.load()
+        guard case .success = model.uiState else { Issue.record("Retry should still reload"); return }
+    }
+
     @Test func loadsHiddenGamesSortedByTitle() async {
         let model = HiddenGamesViewModel(library: FakeLibraryRepository(hiddenGames: [FakeData.libraryGames[1], FakeData.libraryGames[0]]))
         await model.load()
@@ -285,10 +303,20 @@ struct GamePropertiesViewModelTests {
 
     @Test func loadsOptionsOncePerKind() async {
         let model = await model()
-        await model.load(gameId: FakeData.hades.id, kind: .cover)
+        await model.load(gameId: FakeData.hades.id, kind: .cover)?.value
         guard case let .loaded(options)? = model.options[.cover] else { Issue.record("not loaded"); return }
         #expect(options.count == 1)
         #expect(model.options[.hero] == nil)
+        #expect(model.load(gameId: FakeData.hades.id, kind: .cover) == nil)
+    }
+
+    /// Switching kinds cancels the view's task; that must not leave the kind marked failed.
+    @Test func aLoadOutlivesTheTaskThatAskedForIt() async {
+        let model = await model()
+        let caller = Task { model.load(gameId: FakeData.hades.id, kind: .logo) }
+        caller.cancel()
+        await caller.value?.value
+        guard case .loaded? = model.options[.logo] else { Issue.record("expected loaded, got \(String(describing: model.options[.logo]))"); return }
     }
 
     @Test func selectingResettingAndFailingSaysSo() async {
@@ -300,5 +328,52 @@ struct GamePropertiesViewModelTests {
         model.reportUploadFailed()
         #expect(model.takeMessages().map(\.text) == ["Artwork updated", "Artwork reset to default", "Failed to update assets", "Failed to update assets"])
         #expect(!model.isBusy)
+    }
+}
+
+@MainActor
+struct LibraryNavTests {
+    @Test func theFollowUpRunsOnceTheSheetHasGone() {
+        let nav = LibraryNav()
+        nav.sheet = .sortFilter
+        var ran = 0
+        nav.closeSheet { ran += 1 }
+        #expect(nav.sheet == nil)
+        #expect(ran == 0)
+        nav.sheetDismissed()
+        #expect(ran == 1)
+    }
+
+    /// Android's `dismissing` guard: a second tap while the sheet animates away does nothing, so
+    /// an alert never tries to show over a sheet that is still leaving.
+    @Test func aSecondTapWhileTheSheetLeavesIsIgnored() {
+        let nav = LibraryNav()
+        nav.sheet = .gameActions("g")
+        var calls: [String] = []
+        nav.closeSheet { calls.append("pin") }
+        nav.closeSheet { calls.append("remove") }
+        #expect(calls.isEmpty)
+        nav.sheetDismissed()
+        #expect(calls == ["pin"])
+        nav.sheet = .gameActions("g")
+        nav.closeSheet { calls.append("again") }
+        nav.sheetDismissed()
+        #expect(calls == ["pin", "again"])
+    }
+
+    @Test func withNoSheetTheFollowUpRunsAtOnce() {
+        let nav = LibraryNav()
+        var ran = false
+        nav.closeSheet { ran = true }
+        #expect(ran)
+        #expect(!nav.dismissing)
+    }
+
+    @Test func swipingTheSheetAwayRunsNothing() {
+        let nav = LibraryNav()
+        nav.sheet = .sortFilter
+        nav.sheet = nil
+        nav.sheetDismissed()
+        #expect(!nav.dismissing)
     }
 }

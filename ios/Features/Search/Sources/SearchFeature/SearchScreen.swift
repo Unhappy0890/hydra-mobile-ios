@@ -5,11 +5,27 @@ import HydraModel
 import HydraUI
 
 /// Entry point the app target routes to. Keep this initializer's signature: `ios/App` calls it.
+///
+/// Debug states (`-HydraOpen search.<state>`, see `SearchDebug.swift`): `filter` (Genres sheet),
+/// `platforms` (Classics' grouped Platforms sheet), `year` (release-year sheet), `sort` (results
+/// and the sort sheet), `results` (a submitted search that pages), `loadMoreFailed`, `error`,
+/// `loading`, `tooShort`, `suggest` (typing, with matching recents), `recents` (history while
+/// browsing), `recomp` (Classics with the Recomps chip on and badges), `filtersOnly` (a filter
+/// browsing without a query).
 public struct SearchScreen: View {
     @State private var model: SearchViewModel
 
     public init(dependencies: HydraDependencies) {
+        #if DEBUG
+        _model = State(initialValue: SearchViewModel(
+            catalogue: SearchDebug.catalogue(RepositoryCatalogueSearching(repository: dependencies.catalogue)),
+            searchHistory: dependencies.searchHistory,
+            library: dependencies.library,
+            recompilations: dependencies.recompilations
+        ))
+        #else
         _model = State(initialValue: SearchViewModel(dependencies: dependencies))
+        #endif
     }
 
     public var body: some View {
@@ -17,6 +33,9 @@ public struct SearchScreen: View {
             .task {
                 await model.start()
             }
+            // Android's shared search header (`SearchScreen.kt:438`): the screen grows out of the
+            // search button that opened it (Home's top bar) and shrinks back into it on return.
+            .sharedSearchHeaderDestination()
     }
 }
 
@@ -33,6 +52,13 @@ enum SearchSheet: Identifiable, Hashable {
         case .releaseYear: "release-year"
         }
     }
+
+    /// Whether the sheet still applies in `mode`: a filter the mode doesn't have (Tags in Classics,
+    /// Platforms in Modern) closes, as Android drops it.
+    func exists(in mode: CatalogueMode) -> Bool {
+        guard case let .filter(filter) = self else { return true }
+        return CatalogueFilter.of(mode: mode).contains(filter)
+    }
 }
 
 struct SearchContent: View {
@@ -44,6 +70,7 @@ struct SearchContent: View {
     @Environment(\.signInSnackbar) private var promptSignIn
     @State private var sheet: SearchSheet?
     @State private var surprising = false
+    @State private var surpriseTask: Task<Void, Never>?
     @FocusState private var searchFocused: Bool
 
     private static let suggestionCount = 3
@@ -61,16 +88,32 @@ struct SearchContent: View {
         .background(HydraColors.background)
         .navigationBarTitleDisplayMode(.inline)
         .searchable(
-            text: Binding(get: { model.query }, set: { model.onQueryChange($0) }),
+            text: Binding(get: { model.query }, set: { model.onSearchFieldChange($0) }),
             placement: .navigationBarDrawer(displayMode: .always),
             prompt: "Search the catalogue"
         )
+        // Android's back arrow stays beside the field while typing; keep the bar's back button too.
+        .searchPresentationToolbarBehavior(.avoidHidingContent)
         .searchFocused($searchFocused)
         .onSubmit(of: .search) { model.onSubmit() }
         .task { searchFocused = true }
+        #if DEBUG
+        .task {
+            guard SearchDebug.state != nil else { return }
+            // Act once the field has focus and the keyboard is up, as a person's tap would.
+            try? await Task.sleep(for: .milliseconds(900))
+            await SearchDebug.open(model, history: model.debugSearchHistory) { present($0) }
+            if model.submitted { searchFocused = false }
+        }
+        #endif
         .sheet(item: $sheet) { sheet in
             sheetContent(sheet)
         }
+        .onChange(of: model.mode) { _, mode in
+            if let sheet, !sheet.exists(in: mode) { self.sheet = nil }
+        }
+        // A surprise still loading when the screen goes doesn't push a game onto whatever is left.
+        .onDisappear { surpriseTask?.cancel() }
     }
 
     // MARK: Layout
@@ -141,8 +184,8 @@ struct SearchContent: View {
             filters: model.filters,
             showRecompilations: model.recompilationsEnabled && model.mode == .classics,
             onToggleRecompilations: model.toggleRecompilations,
-            onFilterClick: { sheet = .filter($0) },
-            onReleaseYearClick: { sheet = .releaseYear },
+            onFilterClick: { present(.filter($0)) },
+            onReleaseYearClick: { present(.releaseYear) },
             onClearFilters: model.clearFilters
         )
     }
@@ -191,7 +234,7 @@ struct SearchContent: View {
                         model.onSubmit()
                     }
                 } else {
-                    ResultsHeader(total: total, sort: model.filters.sort) { sheet = .sort }
+                    ResultsHeader(total: total, sort: model.filters.sort) { present(.sort) }
                     ForEach(entries, id: \.game.id) { entry in
                         resultRow(entry, compact: false)
                     }
@@ -216,6 +259,13 @@ struct SearchContent: View {
 
     // MARK: Actions
 
+    /// Opens a sheet with the keyboard down: Android's sheet takes the focus from the field, and a
+    /// keyboard left up would cover the sheet.
+    private func present(_ next: SearchSheet) {
+        searchFocused = false
+        sheet = next
+    }
+
     private func open(_ entry: CatalogueEntry) {
         model.onResultOpened()
         navigate(.game(gameId: entry.game.id))
@@ -232,9 +282,10 @@ struct SearchContent: View {
     private func surprise() {
         guard !surprising else { return }
         surprising = true
-        Task {
+        surpriseTask = Task {
             let gameId = await model.surpriseGameId()
             surprising = false
+            guard !Task.isCancelled else { return }
             if let gameId {
                 navigate(.game(gameId: gameId, fromSurprise: true))
             } else {

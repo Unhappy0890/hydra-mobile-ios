@@ -3,16 +3,21 @@ import HydraDesign
 import HydraModel
 import HydraUI
 
-/// Bolds the first case-insensitive occurrence of `query` in `title`.
-func highlightMatch(_ title: String, query: String) -> AttributedString {
+/// Bolds the first case-insensitive occurrence of `query` in `title`. `font` is the row's own font:
+/// the match keeps its size (a compact row's title is smaller than a full row's) and only gets bolder.
+func highlightMatch(_ title: String, query: String, font: Font) -> AttributedString {
     var result = AttributedString(title)
     let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !q.isEmpty, let range = result.range(of: q, options: .caseInsensitive) else { return result }
-    result[range].font = .body.weight(.bold)
+    result[range].font = font.weight(.bold)
     return result
 }
 
+// At accessibility sizes the rows drop their leading glyph (and a recent row its ↖, which does
+// what the row does), so the text gets the width and the lines it needs.
+
 struct RecentSearchRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let text: String
     let onPick: () -> Void
     let onForget: () -> Void
@@ -21,32 +26,37 @@ struct RecentSearchRow: View {
         HStack(spacing: 0) {
             Button(action: onPick) {
                 HStack(spacing: 16) {
-                    HydraIconImage(.history, size: 22).foregroundStyle(HydraColors.secondary).accessibilityHidden(true)
+                    if !typeSize.isAccessibilitySize {
+                        HydraIconImage(.history, size: 22).foregroundStyle(HydraColors.secondary).accessibilityHidden(true)
+                    }
                     Text(text)
                         .font(HydraFont.bodyLarge.weight(.regular))
                         .foregroundStyle(HydraColors.muted)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            Button { onPick() } label: { Label("Search for \(text)", hydraIcon: .arrowUpLeft) }
-                .labelStyle(.iconOnly)
-                .hydraIconButton(.plain)
-                .foregroundStyle(HydraColors.secondary)
+            if !typeSize.isAccessibilitySize {
+                Button { onPick() } label: { Label("Search for \(text)", hydraIcon: .arrowUpLeft) }
+                    .labelStyle(.iconOnly)
+                    .hydraIconButton(.plain)
+                    .foregroundStyle(HydraColors.secondary)
+            }
             Button { onForget() } label: { Label("Remove \(text) from history", hydraIcon: .close) }
                 .labelStyle(.iconOnly)
                 .hydraIconButton(.plain, size: .small, tint: HydraColors.placeholder)
         }
         .padding(.leading, 16)
         .padding(.trailing, 4)
-        .frame(height: 56)
+        .frame(minHeight: 56)
     }
 }
 
 struct SuggestionRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let text: String
     let query: String
     let onPick: () -> Void
@@ -56,11 +66,13 @@ struct SuggestionRow: View {
         HStack(spacing: 0) {
             Button(action: onPick) {
                 HStack(spacing: 16) {
-                    HydraIconImage(.search, size: 22).foregroundStyle(HydraColors.secondary).accessibilityHidden(true)
-                    Text(highlightMatch(text, query: query))
+                    if !typeSize.isAccessibilitySize {
+                        HydraIconImage(.search, size: 22).foregroundStyle(HydraColors.secondary).accessibilityHidden(true)
+                    }
+                    Text(highlightMatch(text, query: query, font: HydraFont.bodyLarge.weight(.regular)))
                         .font(HydraFont.bodyLarge.weight(.regular))
                         .foregroundStyle(HydraColors.muted)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxHeight: .infinity)
@@ -74,11 +86,12 @@ struct SuggestionRow: View {
         }
         .padding(.leading, 16)
         .padding(.trailing, 4)
-        .frame(height: 56)
+        .frame(minHeight: 56)
     }
 }
 
 struct SearchResultRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let entry: CatalogueEntry
     let query: String
     let showRecompBadge: Bool
@@ -88,42 +101,65 @@ struct SearchResultRow: View {
 
     var body: some View {
         let game = entry.game
-        HStack(spacing: 6) {
-            Button(action: onClick) {
-                HStack(spacing: 14) {
-                    GameCover(url: game.coverUrl, width: compact ? 40 : 56, cornerRadius: 6)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(highlightMatch(game.title, query: query))
-                            .font(compact ? HydraFont.titleSmall : HydraFont.bodyLarge)
-                            .foregroundStyle(HydraColors.muted)
-                            .lineLimit(compact ? 1 : 2)
-                            .multilineTextAlignment(.leading)
-                        if !subtitle.isEmpty {
-                            Text(subtitle)
-                                .font(HydraFont.bodySmall)
-                                .foregroundStyle(HydraColors.secondary)
-                                .lineLimit(1)
-                        }
-                        if game.hasRecompilation && showRecompBadge { HydraTag("Recomp") }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        // At accessibility sizes the add button goes under the text, which then has the row's width.
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    rowButton(game)
+                    libraryButton(game).padding(.leading, coverWidth + 14)
                 }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            if entry.inLibrary {
-                Button(action: onClick) { Label("\(game.title) is in your library", hydraIcon: .check) }
-                    .labelStyle(.iconOnly)
-                    .hydraIconButton(.success)
             } else {
-                Button(action: onAdd) { Label("Add \(game.title) to library", hydraIcon: .plus) }
-                    .labelStyle(.iconOnly)
-                    .hydraIconButton(.glass)
+                HStack(spacing: 6) {
+                    rowButton(game)
+                    libraryButton(game)
+                }
             }
         }
         .padding(.leading, 16)
         .padding(.trailing, 12)
         .padding(.vertical, 8)
+    }
+
+    private var coverWidth: CGFloat { compact ? 40 : 56 }
+
+    private func rowButton(_ game: Game) -> some View {
+        let large = typeSize.isAccessibilitySize
+        return Button(action: onClick) {
+            HStack(alignment: large ? .top : .center, spacing: 14) {
+                GameCover(url: game.coverUrl, width: coverWidth, cornerRadius: 6)
+                VStack(alignment: .leading, spacing: 4) {
+                    let titleFont = compact ? HydraFont.titleSmall : HydraFont.bodyLarge
+                    Text(highlightMatch(game.title, query: query, font: titleFont))
+                        .font(titleFont)
+                        .foregroundStyle(HydraColors.muted)
+                        // Accessibility sizes get the lines they need instead of "The…".
+                        .lineLimit(large ? 5 : compact ? 1 : 2)
+                        .multilineTextAlignment(.leading)
+                    if !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(HydraFont.bodySmall)
+                            .foregroundStyle(HydraColors.secondary)
+                            .lineLimit(large ? 3 : 1)
+                    }
+                    if game.hasRecompilation && showRecompBadge { HydraTag("Recomp") }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder private func libraryButton(_ game: Game) -> some View {
+        if entry.inLibrary {
+            Button(action: onClick) { Label("\(game.title) is in your library", hydraIcon: .check) }
+                .labelStyle(.iconOnly)
+                .hydraIconButton(.success, size: .regular)
+        } else {
+            Button(action: onAdd) { Label("Add \(game.title) to library", hydraIcon: .plus) }
+                .labelStyle(.iconOnly)
+                .hydraIconButton(.glass, size: .regular)
+        }
     }
 
     private var subtitle: String {
@@ -158,7 +194,7 @@ struct TrendingRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 16)
-            .frame(height: 64)
+            .frame(minHeight: 64)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -179,7 +215,7 @@ struct SeeAllResultsRow: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
-            .frame(height: 52)
+            .frame(minHeight: 52)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -244,15 +280,32 @@ struct ResultsHeader: View {
     let onSortClick: () -> Void
 
     var body: some View {
-        HStack {
-            Text(total == 1 ? "\(total.formatted()) result in the catalogue" : "\(total.formatted()) results in the catalogue")
-                .font(HydraFont.labelMedium.weight(.regular))
-                .foregroundStyle(HydraColors.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: onSortClick) { Label(sort.label, hydraIcon: .sort) }
-                .hydraButton(.text(color: HydraColors.muted), size: .regular)
+        // Count and sort share a line until the text is too big for both; then the sort button
+        // goes under the count rather than breaking "Popularity" over three lines.
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                count(lines: 1).frame(maxWidth: .infinity, alignment: .leading)
+                sortButton
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                count(lines: nil).padding(.trailing, 12)
+                sortButton.padding(.leading, -12)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.leading, 16).padding(.trailing, 4).padding(.top, 12)
+    }
+
+    private func count(lines: Int?) -> some View {
+        Text(total == 1 ? "\(total.formatted()) result in the catalogue" : "\(total.formatted()) results in the catalogue")
+            .font(HydraFont.labelMedium.weight(.regular))
+            .foregroundStyle(HydraColors.secondary)
+            .lineLimit(lines)
+    }
+
+    private var sortButton: some View {
+        Button(action: onSortClick) { Label(sort.label, hydraIcon: .sort).lineLimit(1) }
+            .hydraButton(.text(color: HydraColors.muted), size: .regular)
     }
 }
 

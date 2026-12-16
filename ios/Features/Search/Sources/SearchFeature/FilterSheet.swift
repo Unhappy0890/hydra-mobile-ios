@@ -7,7 +7,7 @@ import HydraUI
 /// Longer lists get a search box, as every section of the desktop sidebar has.
 private let searchableFrom = 13
 
-private enum PlatformGroup: Int, CaseIterable, Comparable {
+enum PlatformGroup: Int, CaseIterable, Comparable {
     case sony, nintendo, other
 
     static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
@@ -30,6 +30,18 @@ private enum PlatformGroup: Int, CaseIterable, Comparable {
             self = .other
         }
     }
+
+    /// Platforms split into the groups that hold any; only Platforms is grouped.
+    static func groups(_ options: [CatalogueFilterOption], filter: CatalogueFilter) -> [PlatformGroup: [CatalogueFilterOption]] {
+        filter == .platforms ? Dictionary(grouping: options) { PlatformGroup(name: $0.label) } : [:]
+    }
+
+    /// The group the sheet opens on: the first holding a platform picked before it opened, else the
+    /// first. Picks made while it's open don't move it, so the list never jumps under a tap.
+    static func opening(_ groups: [PlatformGroup: [CatalogueFilterOption]], pickedAtOpen: Set<String>) -> PlatformGroup? {
+        let keys = groups.keys.sorted()
+        return keys.first { key in groups[key, default: []].contains { pickedAtOpen.contains($0.value) } } ?? keys.first
+    }
 }
 
 /// One section of the desktop catalogue's filter sidebar: a row per choice, a search box over
@@ -43,30 +55,59 @@ struct FilterSheet: View {
     let onRetry: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    /// The group picked in the segmented control; nil until one is.
     @State private var group: PlatformGroup?
+    /// Picks at the time the sheet opened, which choose the group it opens on.
+    @State private var pickedAtOpen: Set<String>
+
+    init(
+        filter: CatalogueFilter,
+        options: LoadState<[CatalogueFilterOption]>,
+        selected: Set<String>,
+        onToggle: @escaping (String) -> Void,
+        onClear: @escaping () -> Void,
+        onRetry: @escaping () -> Void
+    ) {
+        self.filter = filter
+        self.options = options
+        self.selected = selected
+        self.onToggle = onToggle
+        self.onClear = onClear
+        self.onRetry = onRetry
+        _pickedAtOpen = State(initialValue: selected)
+    }
 
     var body: some View {
-        // Long lists take the whole height, so the sheet doesn't jump while searching.
+        // Long lists take the whole height, so the sheet doesn't jump while searching; short ones
+        // wrap their rows, as Android's sheet does.
         let tall = options.value.map { $0.count >= searchableFrom } ?? true
-        VStack(spacing: 0) {
-            SheetTitle(filter.label) {
-                if !selected.isEmpty {
-                    Button("Clear (\(selected.count))", action: onClear).hydraButton(.text(), size: .regular)
-                }
+        Group {
+            if tall {
+                VStack(spacing: 0) { sheetBody(scrolls: true) }
+                    .presentationDetents([.large])
+            } else {
+                VStack(spacing: 0) { sheetBody(scrolls: false) }
+                    .fittedSheet()
             }
-            .padding(.top, 20)
-            content
-            Button("Done") { dismiss() }
-                .hydraButton(.primary)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 16)
         }
         .background(HydraColors.background)
-        .presentationDetents(tall ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
     }
 
-    @ViewBuilder private var content: some View {
+    @ViewBuilder private func sheetBody(scrolls: Bool) -> some View {
+        SheetTitle(filter.label) {
+            if !selected.isEmpty {
+                Button("Clear (\(selected.count))", action: onClear).hydraButton(.text(), size: .regular)
+            }
+        }
+        .padding(.top, 20)
+        content(scrolls: scrolls)
+        Button { dismiss() } label: { Text("Done").frame(maxWidth: .infinity) }
+            .hydraButton(.primary)
+            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 16)
+    }
+
+    @ViewBuilder private func content(scrolls: Bool) -> some View {
         switch options {
         case .loading:
             ProgressView().tint(HydraColors.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -77,9 +118,9 @@ struct FilterSheet: View {
             }
             .frame(maxHeight: .infinity)
         case let .loaded(all):
-            let groups = platformGroups(all)
-            if groups.count > 1 {
-                let active = activeGroup(groups)
+            let groups = PlatformGroup.groups(all, filter: filter)
+            if groups.count > 1, let opening = PlatformGroup.opening(groups, pickedAtOpen: pickedAtOpen) {
+                let active = group.flatMap { groups[$0] == nil ? nil : $0 } ?? opening
                 Picker("Platform group", selection: Binding(get: { active }, set: { group = $0 })) {
                     ForEach(groups.keys.sorted(), id: \.self) { key in
                         let picked = groups[key, default: []].filter { selected.contains($0.value) }.count
@@ -89,23 +130,12 @@ struct FilterSheet: View {
                 .pickerStyle(.segmented)
                 .padding(.init(top: 4, leading: 16, bottom: 8, trailing: 16))
                 let shown = groups[active, default: []]
-                OptionList(options: shown, selected: selected, onToggle: onToggle, searchable: shown.count >= searchableFrom)
+                OptionList(options: shown, selected: selected, onToggle: onToggle, searchable: shown.count >= searchableFrom, scrolls: scrolls)
                     .id(active)
             } else {
-                OptionList(options: all, selected: selected, onToggle: onToggle, searchable: all.count >= searchableFrom)
+                OptionList(options: all, selected: selected, onToggle: onToggle, searchable: all.count >= searchableFrom, scrolls: scrolls)
             }
         }
-    }
-
-    private func platformGroups(_ all: [CatalogueFilterOption]) -> [PlatformGroup: [CatalogueFilterOption]] {
-        filter == .platforms ? Dictionary(grouping: all) { PlatformGroup(name: $0.label) } : [:]
-    }
-
-    /// The group holding a pick, else the first one.
-    private func activeGroup(_ groups: [PlatformGroup: [CatalogueFilterOption]]) -> PlatformGroup {
-        if let group, groups[group] != nil { return group }
-        let keys = groups.keys.sorted()
-        return keys.first { key in groups[key, default: []].contains { selected.contains($0.value) } } ?? keys[0]
     }
 }
 
@@ -114,16 +144,19 @@ private struct OptionList: View {
     let selected: Set<String>
     let onToggle: (String) -> Void
     let searchable: Bool
+    /// In a full-height sheet the list scrolls itself; in a fitted one the sheet scrolls.
+    let scrolls: Bool
 
     @State private var query = ""
     /// Picks made before opening come first; ones made now stay put, so rows don't jump under a tap.
     @State private var pinned: Set<String>
 
-    init(options: [CatalogueFilterOption], selected: Set<String>, onToggle: @escaping (String) -> Void, searchable: Bool) {
+    init(options: [CatalogueFilterOption], selected: Set<String>, onToggle: @escaping (String) -> Void, searchable: Bool, scrolls: Bool) {
         self.options = options
         self.selected = selected
         self.onToggle = onToggle
         self.searchable = searchable
+        self.scrolls = scrolls
         _pinned = State(initialValue: selected)
     }
 
@@ -146,15 +179,19 @@ private struct OptionList: View {
                 .foregroundStyle(HydraColors.secondary)
                 .padding(.top, 24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        } else {
+        } else if scrolls {
             ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(rows, id: \.value) { option in
-                        OptionRow(label: option.label, checked: selected.contains(option.value)) { onToggle(option.value) }
-                    }
-                }
+                LazyVStack(spacing: 0) { optionRows(rows) }
             }
             .scrollDismissesKeyboard(.interactively)
+        } else {
+            VStack(spacing: 0) { optionRows(rows) }.padding(.bottom, 4)
+        }
+    }
+
+    private func optionRows(_ rows: [CatalogueFilterOption]) -> some View {
+        ForEach(rows, id: \.value) { option in
+            OptionRow(label: option.label, checked: selected.contains(option.value)) { onToggle(option.value) }
         }
     }
 }

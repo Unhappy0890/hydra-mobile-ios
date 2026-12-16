@@ -1177,195 +1177,205 @@ Hosted by `galleryTab` (ProfileScreen.kt:968-981); viewer/delete/report of items
 Analytics: none fired anywhere in feature/library or feature/home (grep for analytics/track found nothing).
 
 ### Library tab (root; `LibraryTab`, hosted by tab shell, not a route)
-- [ ] Top bar title "Library" (`library_title`); subtitle "<N games> · <sort label>" via plural `library_game_count` ("%d game"/"%d games") + `library_count_and_sort` ("%1$s · %2$s"); subtitle only when signed in and loaded — `LibraryScreen.kt:421`
-- [ ] Signed out: no actions, centered SignInPrompt (Library icon) "Sign in to see your library" / "Your games, favorites and collections from Hydra show up here." (`library_sign_in_title`, `library_sign_in_message`) — `LibraryScreen.kt:452`
-- [ ] Loading (`isLoading`): centered 28dp spinner, nothing else — `LibraryScreen.kt:463`
-- [ ] Top bar actions when ready: Search icon (a11y "Search library", `library_search_placeholder`; hidden while search is open), Sort & filter action (dot when `sheetFiltersActive`), then my avatar (a11y "Your profile", `library_your_profile`) only when signed in and `me` loaded — `LibraryScreen.kt:432`
-- [ ] Avatar tap opens `AppRoute.profile(userId: me.id, displayName:, avatarURL:, isCloudSubscriber:)` — `LibraryScreen.kt:447`
+- [x] Top bar title "Library" (`library_title`); subtitle "<N games> · <sort label>" via plural `library_game_count` ("%d game"/"%d games") + `library_count_and_sort` ("%1$s · %2$s"); subtitle only when signed in and loaded — `LibraryScreen.kt:421`
+- [x] Signed out: no actions, centered SignInPrompt (Library icon) "Sign in to see your library" / "Your games, favorites and collections from Hydra show up here." (`library_sign_in_title`, `library_sign_in_message`) — `LibraryScreen.kt:452`
+- [x] Loading (`isLoading`): centered 28dp spinner, nothing else — `LibraryScreen.kt:463`
+- [x] Top bar actions when ready: Search icon (a11y "Search library", `library_search_placeholder`; hidden while search is open), Sort & filter action (dot when `sheetFiltersActive`), then my avatar (a11y "Your profile", `library_your_profile`) only when signed in and `me` loaded — `LibraryScreen.kt:432`
+- [x] Avatar tap opens `AppRoute.profile(userId: me.id, displayName:, avatarURL:, isCloudSubscriber:)` — `LibraryScreen.kt:447`
 - [ ] Category tabs (3): All, PC, Classics (`library_category_all/pc/classics`); icons Layers/Monitor/Gamepad, Classics icon has 5-stop gradient (F8C802, FC5812, FB0026, C80078, 7300A4); selected = SemiBold + underline indicator; 48dp tall — `LibraryScreen.kt:743`
-- [ ] ⚠︎ Strings `library_category_steam/epic` are used as SOURCE filter chips in the sheet, NOT as tabs — `LibrarySheets.kt:533`
+  ↳ iOS: HydraTabRow draws the three short labels as the system segmented control, without icons. The design canvas shows text-only tabs, so the rainbow Classics gamepad and the underline indicator are dropped. Accepted.
+- [x] ⚠︎ Strings `library_category_steam/epic` are used as SOURCE filter chips in the sheet, NOT as tabs — `LibrarySheets.kt:533`
 - [ ] Tabs fixed-width on phones, scrollable (natural widths, 16dp edge padding) when width >= WideLayoutMinWidth (iPad) — `LibraryScreen.kt:508`
-- [ ] Switching category scrolls grid to top (only when category actually changed) — `LibraryScreen.kt:497`
-- [ ] Category change rules: selecting PC clears the consoles filter (`!showsConsoles`); selecting Classics clears the sources filter (`!showsSources`) — `LibraryViewModel.kt:192`
-- [ ] ⚠︎ `showsConsoles` = category != PC; `showsSources` = category != Classics; consoles section also requires `availableConsoles` non-empty — `LibraryFilters.kt:21`, `LibraryViewModel.kt:59`
-- [ ] Pull to refresh runs `sync()`; refresh indicator tied to `isSyncing` — `LibraryScreen.kt:510`
-- [ ] Sync: ignored if already syncing; offline -> toast "You're offline. Try again once you're connected." (`library_offline`) and no request; else toast "Library synced" (`library_synced`) / "Failed to sync library" (`library_sync_failed`) — `LibraryViewModel.kt:246`
-- [ ] Each card exposes an a11y custom action "Sync library" (`library_sync`) since VoiceOver can't pull-to-refresh — `LibraryScreen.kt:489`
-- [ ] Tab reselect scrolls grid to top (`ScrollToTopOnTabReselect`) — `LibraryScreen.kt:496`
-- [ ] Grid padding 16/12/16/24; gap 10dp compact, 12dp otherwise — `LibraryScreen.kt:486`
-- [ ] Columns by width: Compact 14/12/9/7/5/3, Grid 12/8/6/5/4/2, tiers at >=3000/2600/2000/1300/900 else last; Large = 2 cols if width >= 900 else 1; phones: 3 compact, 2 grid, 1 large — `LibraryFilters.kt:130`
-- [ ] Large card height 188 (300 when width >= 900) — `LibraryScreen.kt:487`
-- [ ] Compact + Grid use `LibraryGameCard`; Large uses `LibraryGameLargeCard`; items animate placement only (no fade) — `LibraryScreen.kt:527`
-- [ ] Card tap -> `AppRoute.game(gameId:)`; long-press -> Game actions sheet — `LibraryScreen.kt:532`
-- [ ] Games keyed by game id; list excludes games in `pendingRemovals` (optimistic remove) — `LibraryViewModel.kt:122`
+  ↳ iOS: The segmented control fits three labels at every width, so there is no scrolling variant for iPad.
+- [x] Switching category scrolls grid to top (only when category actually changed) — `LibraryScreen.kt:497`
+- [x] Category change rules: selecting PC clears the consoles filter (`!showsConsoles`); selecting Classics clears the sources filter (`!showsSources`) — `LibraryViewModel.kt:192`
+- [x] ⚠︎ `showsConsoles` = category != PC; `showsSources` = category != Classics; consoles section also requires `availableConsoles` non-empty — `LibraryFilters.kt:21`, `LibraryViewModel.kt:59`
+- [x] Pull to refresh runs `sync()`; refresh indicator tied to `isSyncing` — `LibraryScreen.kt:510`
+- [x] Sync: ignored if already syncing; offline -> toast "You're offline. Try again once you're connected." (`library_offline`) and no request; else toast "Library synced" (`library_synced`) / "Failed to sync library" (`library_sync_failed`) — `LibraryViewModel.kt:246`
+- [x] Each card exposes an a11y custom action "Sync library" (`library_sync`) since VoiceOver can't pull-to-refresh — `LibraryScreen.kt:489`
+- [x] Tab reselect scrolls grid to top (`ScrollToTopOnTabReselect`) — `LibraryScreen.kt:496`
+- [x] Grid padding 16/12/16/24; gap 10dp compact, 12dp otherwise — `LibraryScreen.kt:486`
+- [x] Columns by width: Compact 14/12/9/7/5/3, Grid 12/8/6/5/4/2, tiers at >=3000/2600/2000/1300/900 else last; Large = 2 cols if width >= 900 else 1; phones: 3 compact, 2 grid, 1 large — `LibraryFilters.kt:130`
+- [x] Large card height 188 (300 when width >= 900) — `LibraryScreen.kt:487`
+- [x] Compact + Grid use `LibraryGameCard`; Large uses `LibraryGameLargeCard`; items animate placement only (no fade) — `LibraryScreen.kt:527`
+- [x] Card tap -> `AppRoute.game(gameId:)`; long-press -> Game actions sheet — `LibraryScreen.kt:532`
+- [x] Games keyed by game id; list excludes games in `pendingRemovals` (optimistic remove) — `LibraryViewModel.kt:122`
 - [ ] Android back closes search if open — `LibraryScreen.kt:418` (iOS: no back handler; search dismiss via close button/cancel)
+  ↳ iOS: iOS has no hardware back. The search field's Cancel closes the search.
 
 ### Library search
 - [ ] Opens from top-bar Search button; stays open while query non-empty (also restored after process death); `showSearch = ready && (searchOpen || query not empty)` — `LibraryScreen.kt:413`
-- [ ] Search field placeholder "Search library"; max length 255 (`take(255)`); close X (a11y "Close search", `library_close_search`) clears query + unfocuses + closes — `LibraryScreen.kt:650`
-- [ ] ⚠︎ Auto-focus keyboard only if opened with empty query (not when restored with a query) — `LibraryScreen.kt:637`
-- [ ] Fuzzy match: fold NFD diacritics + lowercase; query chars must appear in title IN ORDER ("hk" finds "Hollow Knight"); blank query = no filter — `LibraryFilters.kt:89`
-- [ ] Dropdown shows only while field focused AND (recents or suggestions non-empty) — `LibraryScreen.kt:673`
-- [ ] Recents: up to 3, filtered by case-insensitive `contains(trimmedQuery)` (all when query empty); header "Recent searches" + "Clear" (`library_recent_searches`, `library_clear`) clears all history — `LibraryScreen.kt:629`
-- [ ] Recent row tap = submit that text (sets query, saves to history, unfocus); row X (a11y "Remove from history") forgets that one — `LibraryScreen.kt:687`
-- [ ] Suggestions: only when trimmed query >= 2 chars; up to 3 library games fuzzy-matching, sorted by CURRENT sort; section "Suggestions" (`library_suggestions`); row = 26dp cover + title (1 line) — `LibraryScreen.kt:630`
-- [ ] ⚠︎ Suggestion tap: saves current query to history, unfocuses, then opens `AppRoute.game(gameId:)` (does not set the query) — `LibraryScreen.kt:713`
-- [ ] Keyboard search/submit: sets query, saves to history, clears focus — `LibraryScreen.kt:642`
-- [ ] Search history is persisted (LibrarySearchHistoryRepository add/remove/clear) — `LibraryViewModel.kt:180`
-- [ ] Query is also live-filtered into the grid on every keystroke — `LibraryViewModel.kt:175`
+  ↳ iOS: The process-death half has no counterpart, because iOS does not restore screens after the process ends (see Persistence). Not verified: whether the minimized toolbar field (`.searchToolbarBehavior(.minimize)`) stays expanded and shows its query after the keyboard drops. When search is opened from code, it stays folded into the magnifier button while the query filters the grid.
+- [x] Search field placeholder "Search library"; max length 255 (`take(255)`); close X (a11y "Close search", `library_close_search`) clears query + unfocuses + closes — `LibraryScreen.kt:650`
+- [x] ⚠︎ Auto-focus keyboard only if opened with empty query (not when restored with a query) — `LibraryScreen.kt:637`
+- [x] Fuzzy match: fold NFD diacritics + lowercase; query chars must appear in title IN ORDER ("hk" finds "Hollow Knight"); blank query = no filter — `LibraryFilters.kt:89`
+- [x] Dropdown shows only while field focused AND (recents or suggestions non-empty) — `LibraryScreen.kt:673`
+- [x] Recents: up to 3, filtered by case-insensitive `contains(trimmedQuery)` (all when query empty); header "Recent searches" + "Clear" (`library_recent_searches`, `library_clear`) clears all history — `LibraryScreen.kt:629`
+- [x] Recent row tap = submit that text (sets query, saves to history, unfocus); row X (a11y "Remove from history") forgets that one — `LibraryScreen.kt:687`
+- [x] Suggestions: only when trimmed query >= 2 chars; up to 3 library games fuzzy-matching, sorted by CURRENT sort; section "Suggestions" (`library_suggestions`); row = 26dp cover + title (1 line) — `LibraryScreen.kt:630`
+- [x] ⚠︎ Suggestion tap: saves current query to history, unfocuses, then opens `AppRoute.game(gameId:)` (does not set the query) — `LibraryScreen.kt:713`
+- [x] Keyboard search/submit: sets query, saves to history, clears focus — `LibraryScreen.kt:642`
+- [x] Search history is persisted (LibrarySearchHistoryRepository add/remove/clear) — `LibraryViewModel.kt:180`
+- [x] Query is also live-filtered into the grid on every keystroke — `LibraryViewModel.kt:175`
 
 ### Library filtering / sorting rules (data layer of the screen)
-- [ ] Pipeline order: category -> consoles -> sources -> collection -> query -> sort -> favoritesFirst partition — `LibraryFilters.kt:47`
-- [ ] Category: All = all, PC = !isClassic, Classics = isClassic — `LibraryFilters.kt:60`
-- [ ] ⚠︎ Consoles filter only narrows CLASSICS (PC games stay in All); empty set = no filter — `LibraryFilters.kt:72`
-- [ ] ⚠︎ Sources filter (Steam/Epic): empty = all; classics always pass; else needs `hasSteamImport`/`hasEpicImport`; ignored when category doesn't show sources — `LibraryFilters.kt:66`
-- [ ] Collection: All / Favorites (`isFavorite`) / Custom (id in `collectionIds`) — `LibraryFilters.kt:75`
-- [ ] Console list = distinct platforms of classics, collator-sorted (case-insensitive, SECONDARY strength) — `LibraryFilters.kt:82`
-- [ ] ⚠︎ Saved consoles are intersected with currently available consoles (stale ones dropped) — `LibraryViewModel.kt:144`
-- [ ] Sorts (ties fall back to A-Z by title): TitleAsc; TitleDesc; RecentlyPlayed (never-played last, newest first); MostPlayed (playtime desc); Achievements (no-achievements last, then progress desc, then unlocked desc); Custom (collection position asc, missing = last) — `LibraryFilters.kt:111`
-- [ ] ⚠︎ Sort Custom only valid when a custom collection selected; otherwise coerced to TitleAsc — `LibraryViewModel.kt:142`
-- [ ] ⚠︎ Favorites-first (default true) partitions favorites to top; disabled when sort == Custom — `LibraryViewModel.kt:153`, `LibraryFilters.kt:57`
-- [ ] ⚠︎ Collection selection falls back to All if that collection no longer exists — `LibraryViewModel.kt:435`
+- [x] Pipeline order: category -> consoles -> sources -> collection -> query -> sort -> favoritesFirst partition — `LibraryFilters.kt:47`
+- [x] Category: All = all, PC = !isClassic, Classics = isClassic — `LibraryFilters.kt:60`
+- [x] ⚠︎ Consoles filter only narrows CLASSICS (PC games stay in All); empty set = no filter — `LibraryFilters.kt:72`
+- [x] ⚠︎ Sources filter (Steam/Epic): empty = all; classics always pass; else needs `hasSteamImport`/`hasEpicImport`; ignored when category doesn't show sources — `LibraryFilters.kt:66`
+- [x] Collection: All / Favorites (`isFavorite`) / Custom (id in `collectionIds`) — `LibraryFilters.kt:75`
+- [x] Console list = distinct platforms of classics, collator-sorted (case-insensitive, SECONDARY strength) — `LibraryFilters.kt:82`
+- [x] ⚠︎ Saved consoles are intersected with currently available consoles (stale ones dropped) — `LibraryViewModel.kt:144`
+- [x] Sorts (ties fall back to A-Z by title): TitleAsc; TitleDesc; RecentlyPlayed (never-played last, newest first); MostPlayed (playtime desc); Achievements (no-achievements last, then progress desc, then unlocked desc); Custom (collection position asc, missing = last) — `LibraryFilters.kt:111`
+- [x] ⚠︎ Sort Custom only valid when a custom collection selected; otherwise coerced to TitleAsc — `LibraryViewModel.kt:142`
+- [x] ⚠︎ Favorites-first (default true) partitions favorites to top; disabled when sort == Custom — `LibraryViewModel.kt:153`, `LibraryFilters.kt:57`
+- [x] ⚠︎ Collection selection falls back to All if that collection no longer exists — `LibraryViewModel.kt:435`
 - [ ] Persistence: query/category/consoles/sources/sort/collection/view held in saved state (survive recreation); sort (non-Custom), view mode and favoritesFirst also persisted in DisplayPreferences; initial sort/view come from prefs — `LibraryViewModel.kt:100`
-- [ ] `onSortSelect` stores to prefs only if sort != Custom; `onViewModeSelect` always stores — `LibraryViewModel.kt:206`
-- [ ] `hasActiveFilters` = query non-blank, category != All, consoles, sources or collection != All (NOT sort/view) — `LibraryViewModel.kt:55`
-- [ ] `sheetFiltersActive` (dot on Sort & filter button) = collection != All, consoles or sources non-empty — `LibraryViewModel.kt:66`
+  ↳ iOS: Sort (except Custom), view mode and favorites-first persist in UserDefaults and seed the screen, as on Android. The saved-state half has no counterpart: query, category, consoles, sources and collection do not survive process death, because the app does not restore screens.
+- [x] `onSortSelect` stores to prefs only if sort != Custom; `onViewModeSelect` always stores — `LibraryViewModel.kt:206`
+- [x] `hasActiveFilters` = query non-blank, category != All, consoles, sources or collection != All (NOT sort/view) — `LibraryViewModel.kt:55`
+- [x] `sheetFiltersActive` (dot on Sort & filter button) = collection != All, consoles or sources non-empty — `LibraryViewModel.kt:66`
 
 ### Library empty states
-- [ ] No games at all: Library icon, "Your library is empty" / "Add games from the catalogue to get started" — `LibraryScreen.kt:559`
-- [ ] Favorites filter and none favorited: Heart, "No favorite games" / "Mark games as favorites to keep them handy here." — `LibraryScreen.kt:561`
-- [ ] Custom collection with no members: Folder, "This collection is empty" / "Long-press any game, open Collection, and add it here." — `LibraryScreen.kt:563`
-- [ ] Otherwise: Search icon, "No results found" / "Try a different search or adjust your filters."; outline button "Clear filters" shown only if `hasActiveFilters` — `LibraryScreen.kt:565`
-- [ ] Clear filters resets query, category=All, consoles, sources, collection=All (sort/view/favoritesFirst untouched) — `LibraryViewModel.kt:238`
+- [x] No games at all: Library icon, "Your library is empty" / "Add games from the catalogue to get started" — `LibraryScreen.kt:559`
+- [x] Favorites filter and none favorited: Heart, "No favorite games" / "Mark games as favorites to keep them handy here." — `LibraryScreen.kt:561`
+- [x] Custom collection with no members: Folder, "This collection is empty" / "Long-press any game, open Collection, and add it here." — `LibraryScreen.kt:563`
+- [x] Otherwise: Search icon, "No results found" / "Try a different search or adjust your filters."; outline button "Clear filters" shown only if `hasActiveFilters` — `LibraryScreen.kt:565`
+- [x] Clear filters resets query, category=All, consoles, sources, collection=All (sort/view/favoritesFirst untouched) — `LibraryViewModel.kt:238`
 
 ### Game actions sheet (long-press a card)
-- [ ] Header row (tap opens game, a11y "Open game page for %1$s"): 44dp cover, title (2 lines), meta line, chevron -> dismiss sheet then `AppRoute.game(gameId:)` — `LibrarySheets.kt:123`
-- [ ] Meta: "Not played yet" if 0 min and never played; else "%1$s played" (+ " · Last played %1$s" with lowercased relative time) — `LibrarySheets.kt:258`
-- [ ] ⚠︎ If game in BOTH Steam and Epic: "IN YOUR STORES" overline + two tiles (Steam, Epic) showing each store's playtime — `LibrarySheets.kt:146`
-- [ ] Row "Collection" (Folder) with trailing summary of memberships ("Favorites, <names>" joined by ", ", max 160dp, 1 line) + chevron -> Game collection sheet — `LibrarySheets.kt:151`
-- [ ] Row "Pin game"/"Unpin game" -> `togglePin`; toast "Game added to pinned"/"Game removed from pinned"/"Failed to update pin" — `LibrarySheets.kt:172`, `LibraryViewModel.kt:285`
-- [ ] Row "Hide from others"/"Show to others" (EyeOff/Eye) -> `toggleHiddenFromOthers`; toast "Hidden from other people"/"Visible to other people again"/"Couldn't change that. Try again." — `LibrarySheets.kt:177`, `LibraryViewModel.kt:395`
-- [ ] Row "Move to Hidden games" (Lock) -> `moveToHiddenGames`; toast "Moved to Hidden games"/failure "Couldn't change that. Try again." — `LibrarySheets.kt:184`, `LibraryViewModel.kt:404`
-- [ ] Rows "Customize" (Palette) and "Properties" (Pencil, chevron) BOTH open the same Properties page — `LibrarySheets.kt:189`, `LibraryScreen.kt:222`
-- [ ] Destructive row "Remove from library" (Trash) -> Remove confirm dialog — `LibrarySheets.kt:203`
-- [ ] ⚠︎ Every action first animates the sheet away, THEN runs the follow-up (dismiss(then)); guarded against double-dismiss — `LibrarySheets.kt:89`
-- [ ] If the game disappears while a sheet is open the sheet closes itself — `LibraryScreen.kt:210`
+- [x] Header row (tap opens game, a11y "Open game page for %1$s"): 44dp cover, title (2 lines), meta line, chevron -> dismiss sheet then `AppRoute.game(gameId:)` — `LibrarySheets.kt:123`
+- [x] Meta: "Not played yet" if 0 min and never played; else "%1$s played" (+ " · Last played %1$s" with lowercased relative time) — `LibrarySheets.kt:258`
+- [x] ⚠︎ If game in BOTH Steam and Epic: "IN YOUR STORES" overline + two tiles (Steam, Epic) showing each store's playtime — `LibrarySheets.kt:146`
+- [x] Row "Collection" (Folder) with trailing summary of memberships ("Favorites, <names>" joined by ", ", max 160dp, 1 line) + chevron -> Game collection sheet — `LibrarySheets.kt:151`
+- [x] Row "Pin game"/"Unpin game" -> `togglePin`; toast "Game added to pinned"/"Game removed from pinned"/"Failed to update pin" — `LibrarySheets.kt:172`, `LibraryViewModel.kt:285`
+- [x] Row "Hide from others"/"Show to others" (EyeOff/Eye) -> `toggleHiddenFromOthers`; toast "Hidden from other people"/"Visible to other people again"/"Couldn't change that. Try again." — `LibrarySheets.kt:177`, `LibraryViewModel.kt:395`
+- [x] Row "Move to Hidden games" (Lock) -> `moveToHiddenGames`; toast "Moved to Hidden games"/failure "Couldn't change that. Try again." — `LibrarySheets.kt:184`, `LibraryViewModel.kt:404`
+- [x] Rows "Customize" (Palette) and "Properties" (Pencil, chevron) BOTH open the same Properties page — `LibrarySheets.kt:189`, `LibraryScreen.kt:222`
+- [x] Destructive row "Remove from library" (Trash) -> Remove confirm dialog — `LibrarySheets.kt:203`
+- [x] ⚠︎ Every action first animates the sheet away, THEN runs the follow-up (dismiss(then)); guarded against double-dismiss — `LibrarySheets.kt:89`
+- [x] If the game disappears while a sheet is open the sheet closes itself — `LibraryScreen.kt:210`
 
 ### Game collection sheet
-- [ ] Title "Collection", subtitle = game title; scrollable list — `LibrarySheets.kt:287`
-- [ ] First row "Favorites" (heart / filled heart in Favorite color) with checkbox -> `toggleFavorite`; toast "Game added to favorites"/"Game removed from favorites"/"Failed to update favorites" — `LibrarySheets.kt:289`, `LibraryViewModel.kt:263`
-- [ ] One checkbox row per collection (folder / filled folder) -> `toggleCollection`; toast "Collection updated"/"Failed to update collection" — `LibrarySheets.kt:296`, `LibraryViewModel.kt:272`
-- [ ] ⚠︎ Toggling keeps the sheet OPEN (no dismiss) — `LibrarySheets.kt:274`
-- [ ] "Create collection" (Plus) dismisses then opens Create dialog with `addGameId` = this game — `LibrarySheets.kt:308`
-- [ ] Full-width "Done" button dismisses — `LibrarySheets.kt:313`
+- [x] Title "Collection", subtitle = game title; scrollable list — `LibrarySheets.kt:287`
+- [x] First row "Favorites" (heart / filled heart in Favorite color) with checkbox -> `toggleFavorite`; toast "Game added to favorites"/"Game removed from favorites"/"Failed to update favorites" — `LibrarySheets.kt:289`, `LibraryViewModel.kt:263`
+- [x] One checkbox row per collection (folder / filled folder) -> `toggleCollection`; toast "Collection updated"/"Failed to update collection" — `LibrarySheets.kt:296`, `LibraryViewModel.kt:272`
+- [x] ⚠︎ Toggling keeps the sheet OPEN (no dismiss) — `LibrarySheets.kt:274`
+- [x] "Create collection" (Plus) dismisses then opens Create dialog with `addGameId` = this game — `LibrarySheets.kt:308`
+- [x] Full-width "Done" button dismisses — `LibrarySheets.kt:313`
 
 ### Sort & filter sheet
-- [ ] Title = core `core_ui_sort_and_filter`; "Reset" text button only if `canReset` (sort != TitleAsc, favoritesFirst off, or sheetFiltersActive) — `LibrarySheets.kt:356`
-- [ ] Reset: sort=TitleAsc (also saved), favoritesFirst=true, collection=All, consoles/sources cleared; view mode kept; category + query kept — `LibraryViewModel.kt:229`
-- [ ] Section "Sort by" (`core_ui_sort_by`): chips Title (A-Z), Recently Played, Most played, Achievements, Title (Z-A), Custom (Custom chip only when a custom collection is selected); single select; applied immediately — `LibrarySheets.kt:372`
-- [ ] Footer switch "Favorites first" (shown unless sort == Custom) — `LibrarySheets.kt:374`, `LibrarySheets.kt:504`
-- [ ] When custom collection selected, extra chip "Reorder games" (grip icon, button role) -> dismiss, then Reorder sheet — `LibrarySheets.kt:388`
-- [ ] Section "View mode": segmented control Compact / Grid / Large (icons Square/Grid/Rows), saved to prefs — `LibrarySheets.kt:399`, `LibrarySheets.kt:622`
-- [ ] Section "Collections" with "New" text button (a11y "New collection", Plus) -> dismiss then Create dialog (no addGameId) — `LibrarySheets.kt:404`
-- [ ] Collection chips: "All games", "Favorites" (heart icon filled when on), each custom collection (folder icon, filled when selected); single select, applied immediately — `LibrarySheets.kt:416`
-- [ ] ⚠︎ Long-press a collection chip (a11y action "Options for %1$s") dismisses sheet then opens Collection options sheet — `LibrarySheets.kt:436`
-- [ ] Last chip "Hidden games" (Lock, button) dismisses then navigates `AppRoute.hiddenGames` — `LibrarySheets.kt:440`
-- [ ] Section "Libraries" (only when category != Classics): chips "All Libraries" (Layers, checkbox) + Steam, Epic multi-select; selecting none == all — `LibrarySheets.kt:449`
-- [ ] Section "Consoles" (only when classics exist and category != PC): "All Consoles" + each console (label via `classicsBadgeLabel(console)` ?: console, spoken = full name), multi-select; unticking last = all — `LibrarySheets.kt:471`
-- [ ] Footer button "Show N game(s)" (plural `library_show_games`, N = filtered count, live) dismisses — `LibrarySheets.kt:494`
+- [x] Title = core `core_ui_sort_and_filter`; "Reset" text button only if `canReset` (sort != TitleAsc, favoritesFirst off, or sheetFiltersActive) — `LibrarySheets.kt:356`
+- [x] Reset: sort=TitleAsc (also saved), favoritesFirst=true, collection=All, consoles/sources cleared; view mode kept; category + query kept — `LibraryViewModel.kt:229`
+- [x] Section "Sort by" (`core_ui_sort_by`): chips Title (A-Z), Recently Played, Most played, Achievements, Title (Z-A), Custom (Custom chip only when a custom collection is selected); single select; applied immediately — `LibrarySheets.kt:372`
+- [x] Footer switch "Favorites first" (shown unless sort == Custom) — `LibrarySheets.kt:374`, `LibrarySheets.kt:504`
+- [x] When custom collection selected, extra chip "Reorder games" (grip icon, button role) -> dismiss, then Reorder sheet — `LibrarySheets.kt:388`
+- [x] Section "View mode": segmented control Compact / Grid / Large (icons Square/Grid/Rows), saved to prefs — `LibrarySheets.kt:399`, `LibrarySheets.kt:622`
+- [x] Section "Collections" with "New" text button (a11y "New collection", Plus) -> dismiss then Create dialog (no addGameId) — `LibrarySheets.kt:404`
+- [x] Collection chips: "All games", "Favorites" (heart icon filled when on), each custom collection (folder icon, filled when selected); single select, applied immediately — `LibrarySheets.kt:416`
+- [x] ⚠︎ Long-press a collection chip (a11y action "Options for %1$s") dismisses sheet then opens Collection options sheet — `LibrarySheets.kt:436`
+- [x] Last chip "Hidden games" (Lock, button) dismisses then navigates `AppRoute.hiddenGames` — `LibrarySheets.kt:440`
+- [x] Section "Libraries" (only when category != Classics): chips "All Libraries" (Layers, checkbox) + Steam, Epic multi-select; selecting none == all — `LibrarySheets.kt:449`
+- [x] Section "Consoles" (only when classics exist and category != PC): "All Consoles" + each console (label via `classicsBadgeLabel(console)` ?: console, spoken = full name), multi-select; unticking last = all — `LibrarySheets.kt:471`
+- [x] Footer button "Show N game(s)" (plural `library_show_games`, N = filtered count, live) dismisses — `LibrarySheets.kt:494`
 
 ### Collection options sheet (long-press collection chip)
-- [ ] Header: 48dp folder tile, name (2 lines), "%d game(s)" (`library_collection_games`; count of ALL library games in it) — `LibrarySheets.kt:557`
-- [ ] "Rename collection" -> Rename dialog — `LibrarySheets.kt:583`
-- [ ] "Reorder games" only if gameCount > 1 -> Reorder sheet — `LibrarySheets.kt:588`
-- [ ] "Reset custom order" only if any game has a position for this collection -> Reset order confirm — `LibrarySheets.kt:595`
-- [ ] Destructive "Delete collection" -> Delete confirm — `LibrarySheets.kt:602`
-- [ ] Sheet closes itself if collection vanishes — `LibraryScreen.kt:262`
+- [x] Header: 48dp folder tile, name (2 lines), "%d game(s)" (`library_collection_games`; count of ALL library games in it) — `LibrarySheets.kt:557`
+- [x] "Rename collection" -> Rename dialog — `LibrarySheets.kt:583`
+- [x] "Reorder games" only if gameCount > 1 -> Reorder sheet — `LibrarySheets.kt:588`
+- [x] "Reset custom order" only if any game has a position for this collection -> Reset order confirm — `LibrarySheets.kt:595`
+- [x] Destructive "Delete collection" -> Delete confirm — `LibrarySheets.kt:602`
+- [x] Sheet closes itself if collection vanishes — `LibraryScreen.kt:262`
 
 ### Collection reorder sheet
-- [ ] Title "Reorder games"; hint "Drag the handles to set the order of %1$s." (collection name) — `CollectionOrderSheet.kt:71`
-- [ ] Members listed in current custom order (Custom comparator: position, missing last, then title); each row 36x48 cover, title (2 lines), grip handle (a11y "Move %1$s") — `LibraryScreen.kt:282`, `CollectionOrderSheet.kt:105`
-- [ ] Drag a handle: row follows finger (elevated, SurfaceHigh), swaps with the row whose bounds contain its center, offset compensated — `CollectionOrderSheet.kt:125`
-- [ ] A11y custom actions per row "Move up"/"Move down" — `CollectionOrderSheet.kt:91`
+- [x] Title "Reorder games"; hint "Drag the handles to set the order of %1$s." (collection name) — `CollectionOrderSheet.kt:71`
+- [x] Members listed in current custom order (Custom comparator: position, missing last, then title); each row 36x48 cover, title (2 lines), grip handle (a11y "Move %1$s") — `LibraryScreen.kt:282`, `CollectionOrderSheet.kt:105`
+- [x] Drag a handle: row follows finger (elevated, SurfaceHigh), swaps with the row whose bounds contain its center, offset compensated — `CollectionOrderSheet.kt:125`
+- [x] A11y custom actions per row "Move up"/"Move down" — `CollectionOrderSheet.kt:91`
 - [ ] List max height 480dp; buttons "Cancel" (outline) and "Save order" (enabled only if order differs from initial) — `CollectionOrderSheet.kt:84`, `CollectionOrderSheet.kt:171`
-- [ ] Save: closes sheet, `saveCollectionOrder`; ⚠︎ if the selected filter is this collection, ALSO selects sort Custom; toast "Order saved" / "Couldn't save the new order" — `LibraryViewModel.kt:345`
-- [ ] Reset custom order (after confirm): sends empty order; toast "Custom order reset" / "Couldn't save the new order" — `LibraryViewModel.kt:352`
+  ↳ iOS: The system List with edit-mode reordering fills a large sheet instead of wrapping to its rows' height. Cancel, Save order and when Save is enabled match.
+- [x] Save: closes sheet, `saveCollectionOrder`; ⚠︎ if the selected filter is this collection, ALSO selects sort Custom; toast "Order saved" / "Couldn't save the new order" — `LibraryViewModel.kt:345`
+- [x] Reset custom order (after confirm): sends empty order; toast "Custom order reset" / "Couldn't save the new order" — `LibraryViewModel.kt:352`
 
 ### Create / rename collection dialog
-- [ ] Create: title "Create collection", description "Create a new collection to organize your games", confirm "Create" (busy "Creating…"); Rename: title/confirm "Rename collection", description "Choose a new name for this collection.", busy "Renaming…" — `LibraryScreen.kt:301`, `LibraryScreen.kt:311`
-- [ ] Field label "Collection name", placeholder "Enter collection name", sentence-case keyboard, Done submits; auto-focus; rename pre-fills name with caret at end — `LibraryDialogs.kt:74`
-- [ ] Max 60 chars (hard truncation); counter "n/60" bottom-right (`library_counter`); typing clears the error — `LibraryDialogs.kt:113`, `LibraryFilters.kt:142`
-- [ ] Confirm disabled when text empty or busy; ⚠︎ whitespace-only passes enable but submit shows error — `LibraryDialogs.kt:104`
-- [ ] Submit validation order: trimmed empty -> "Collection name is required"; rename with unchanged name -> just dismiss; name equals another collection (case-insensitive, rename excludes itself) -> "Collection name already in use" (inline red, field border red); else submit — `LibraryDialogs.kt:85`
-- [ ] ⚠︎ Server `NameInUse` result also shows the inline "already in use" and keeps the dialog open; any other result dismisses — `LibraryDialogs.kt:93`
-- [ ] Create outcomes (toast): Saved "Collection created" (and if `addGameId`, the game is added to the new collection via `setCollections`); LimitReached "Collection limit reached"; Failed "Failed to create collection"; NameInUse no toast — `LibraryViewModel.kt:298`
-- [ ] Rename outcomes: Saved "Collection renamed"; NameInUse silent; else "Failed to rename collection" — `LibraryViewModel.kt:322`
-- [ ] ⚠︎ Offline create/rename: result Failed passed back (dialog closes) AND toast "You're offline…" — `LibraryViewModel.kt:300`, `LibraryViewModel.kt:324`
+- [x] Create: title "Create collection", description "Create a new collection to organize your games", confirm "Create" (busy "Creating…"); Rename: title/confirm "Rename collection", description "Choose a new name for this collection.", busy "Renaming…" — `LibraryScreen.kt:301`, `LibraryScreen.kt:311`
+- [x] Field label "Collection name", placeholder "Enter collection name", sentence-case keyboard, Done submits; auto-focus; rename pre-fills name with caret at end — `LibraryDialogs.kt:74`
+- [x] Max 60 chars (hard truncation); counter "n/60" bottom-right (`library_counter`); typing clears the error — `LibraryDialogs.kt:113`, `LibraryFilters.kt:142`
+- [x] Confirm disabled when text empty or busy; ⚠︎ whitespace-only passes enable but submit shows error — `LibraryDialogs.kt:104`
+- [x] Submit validation order: trimmed empty -> "Collection name is required"; rename with unchanged name -> just dismiss; name equals another collection (case-insensitive, rename excludes itself) -> "Collection name already in use" (inline red, field border red); else submit — `LibraryDialogs.kt:85`
+- [x] ⚠︎ Server `NameInUse` result also shows the inline "already in use" and keeps the dialog open; any other result dismisses — `LibraryDialogs.kt:93`
+- [x] Create outcomes (toast): Saved "Collection created" (and if `addGameId`, the game is added to the new collection via `setCollections`); LimitReached "Collection limit reached"; Failed "Failed to create collection"; NameInUse no toast — `LibraryViewModel.kt:298`
+- [x] Rename outcomes: Saved "Collection renamed"; NameInUse silent; else "Failed to rename collection" — `LibraryViewModel.kt:322`
+- [x] ⚠︎ Offline create/rename: result Failed passed back (dialog closes) AND toast "You're offline…" — `LibraryViewModel.kt:300`, `LibraryViewModel.kt:324`
 
 ### Confirm dialogs
 - [ ] Delete collection: Trash icon, "Delete collection?", "Are you sure you want to delete “%1$s”? Games will stay in your library and will only be removed from this collection.", red "Delete collection"; toast "Collection deleted"/"Failed to delete collection" — `LibraryScreen.kt:322`, `LibraryViewModel.kt:339`
+  ↳ iOS: Shown as a system alert, which cannot carry an icon. Title, message, destructive button and toasts match. Accepted.
 - [ ] Reset custom order: Sync icon, "Reset custom order?", "Your games will go back to alphabetical order. This can't be undone.", red "Reset" — `LibraryScreen.kt:335`
+  ↳ iOS: Shown as a system alert, which cannot carry an icon. Title, message and red Reset match. Accepted.
 - [ ] Remove game: Trash icon, "Are you sure?", "This will remove %1$s from your library", red "Remove" -> `removeWithUndo` — `LibraryScreen.kt:346`
+  ↳ iOS: Shown as a system alert, which cannot carry an icon. Title, message, red Remove and removeWithUndo match. Accepted.
 - [ ] All dialogs: Cancel (outline) + confirm (Danger style unless non-destructive), dismiss on outside tap — `LibraryDialogs.kt:335`
-- [ ] ⚠︎ Dialogs stack over any sheet or the Properties page; one at a time — `LibraryScreen.kt:113`
+  ↳ iOS: Yes/no dialogs are system alerts: Cancel role and destructive role, no outside-tap dismiss. The form dialogs (create, rename, playtime, achievements) are sheets with outline Cancel and Danger/Primary confirm, and they swipe away.
+- [x] ⚠︎ Dialogs stack over any sheet or the Properties page; one at a time — `LibraryScreen.kt:113`
 
 ### Remove with undo (optimistic)
-- [ ] On confirm: closes Properties page, hides game immediately (`pendingRemovals`), shows snackbar "Game removed from library" with action "Undo", Short duration — `LibraryScreen.kt:152`
-- [ ] Undo restores the game locally; otherwise `commitRemove` is called when snackbar times out (even if the screen leaves) — `LibraryScreen.kt:163`
-- [ ] ⚠︎ `commitRemove`: offline -> NOT removed, toast "You're offline…"; API fail -> toast "Failed to remove from library"; game un-hidden locally in all cases (success relies on repo list update) — `LibraryViewModel.kt:384`
+- [x] On confirm: closes Properties page, hides game immediately (`pendingRemovals`), shows snackbar "Game removed from library" with action "Undo", Short duration — `LibraryScreen.kt:152`
+- [x] Undo restores the game locally; otherwise `commitRemove` is called when snackbar times out (even if the screen leaves) — `LibraryScreen.kt:163`
+- [x] ⚠︎ `commitRemove`: offline -> NOT removed, toast "You're offline…"; API fail -> toast "Failed to remove from library"; game un-hidden locally in all cases (success relies on repo list update) — `LibraryViewModel.kt:384`
 
 ### Edit plumbing (all toggles)
-- [ ] ⚠︎ `launchEdit`: offline -> no request, toast "You're offline. Try again once you're connected."; success/failure toast per action — `LibraryViewModel.kt:411`
-- [ ] ⚠︎ Same (game, action) edit ignored while one is running (favorite/pin/hide/move-to-hidden/per-collection); edits per game serialized with a mutex — `LibraryViewModel.kt:412`, `LibraryViewModel.kt:427`
-- [ ] ⚠︎ `toggleCollection` computes next set from the LATEST game state inside the lock — `LibraryViewModel.kt:279`
-- [ ] Toasts delivered via a buffered channel to the snackbar host — `LibraryScreen.kt:144`
+- [x] ⚠︎ `launchEdit`: offline -> no request, toast "You're offline. Try again once you're connected."; success/failure toast per action — `LibraryViewModel.kt:411`
+- [x] ⚠︎ Same (game, action) edit ignored while one is running (favorite/pin/hide/move-to-hidden/per-collection); edits per game serialized with a mutex — `LibraryViewModel.kt:412`, `LibraryViewModel.kt:427`
+- [x] ⚠︎ `toggleCollection` computes next set from the LATEST game state inside the lock — `LibraryViewModel.kt:279`
+- [x] Toasts delivered via a buffered channel to the snackbar host — `LibraryScreen.kt:144`
 
 ### Game Properties page (full-screen overlay inside Library tab; no AppRoute case)
-- [ ] Opened from Customize/Properties; covers tab; own back arrow (a11y "Back", `library_back`) and Android back; header "Properties" + game title (1 line); max content width 720 — `GameProperties.kt:98`, `GameProperties.kt:103`
-- [ ] Auto-closes if game no longer in library — `LibraryScreen.kt:192`
-- [ ] Section "Artwork": kind chips Cover / Library Hero / Logo / Icon (horizontal scroll), default Cover — `GameProperties.kt:132`, `GameProperties.kt:184`
-- [ ] Preview card: Cover 98x147 side-by-side; Hero full width 1920:620; Logo 16:9 fit; Icon 72dp radius 16; spinner overlay while `busy`; shows custom artwork else default — `GameProperties.kt:198`, `GameProperties.kt:336`
-- [ ] Details: kind name + badge "Custom" (teal) / "Default"; resolution hint ("Recommended resolution: 600x900px", hero 1920x620px, logo 640x360px, icon 256x256px) — `GameProperties.kt:295`
-- [ ] "Browse" (Image icon): opens system image picker (images only), enabled only if canSave && !busy && no launch in flight — `GameProperties.kt:208`
-- [ ] "Use default": enabled only if custom artwork exists and can save/not busy -> `resetArtwork`; toast "Artwork reset to default" — `GameProperties.kt:324`
-- [ ] Picked image: read bytes + mime type; unreadable/IO/Security error -> toast "Failed to update assets"; else upload, toast "Artwork updated"/"Failed to update assets" — `GameProperties.kt:164`
-- [ ] ⚠︎ Custom artwork is Hydra Cloud only: `canSaveArtwork = me.isCloudSubscriber`; otherwise Browse/Use default/grid disabled and a cloud-tinted note "Custom artwork needs an active Hydra Cloud subscription." — `GamePropertiesViewModel.kt:46`, `GameProperties.kt:226`
-- [ ] ⚠︎ One artwork save at a time (`busy`); extra taps ignored — `GamePropertiesViewModel.kt:77`
-- [ ] SteamGridDB: overline "SteamGridDB", refresh icon (a11y "Refresh") reloads that kind; "See all"/"Show less" toggle only when loaded count > columns (Cover 3, Hero 2, Logo 2, Icon 4 columns; shows `columns` items until expanded; showAll resets on kind change) — `GameProperties.kt:243`, `GameProperties.kt:353`
-- [ ] States: loading spinner; failed "Failed to load SteamGridDB assets" (error color); loaded empty "No SteamGridDB assets found for this game."; loaded grid with thumbnails (a11y "Artwork option N", selected state, check badge, 2dp light border when option.url == custom artwork) — `GameProperties.kt:261`
-- [ ] ⚠︎ `load` skipped if that kind already Loaded or Loading unless refresh; loads on each kind switch — `GamePropertiesViewModel.kt:50`
-- [ ] Tap an option -> `setArtwork`; toast "Artwork updated"/"Failed to update assets" — `GamePropertiesViewModel.kt:60`
-- [ ] Section "Danger zone" + "Actions that delete or change this game's data."; four rows: — `GameProperties.kt:426`
-- [ ] Row "Playtime": "You played for %1$s. Adjust it if it's wrong." + "Change" (warning tone) -> Update playtime dialog — `GameProperties.kt:431`
-- [ ] Row "Reset playtime": "Sets Hydra's recorded playtime back to zero." + "Reset" -> Reset playtime dialog — `GameProperties.kt:439`
-- [ ] Row "Achievements": "Removes the achievements unlocked in this game." + "Reset" -> Reset achievements dialog — `GameProperties.kt:445`
-- [ ] Row "Library": "Removes the game from your library." + "Remove" -> Remove dialog — `GameProperties.kt:451`
+- [x] Opened from Customize/Properties; covers tab; own back arrow (a11y "Back", `library_back`) and Android back; header "Properties" + game title (1 line); max content width 720 — `GameProperties.kt:98`, `GameProperties.kt:103`
+- [x] Auto-closes if game no longer in library — `LibraryScreen.kt:192`
+- [x] Section "Artwork": kind chips Cover / Library Hero / Logo / Icon (horizontal scroll), default Cover — `GameProperties.kt:132`, `GameProperties.kt:184`
+- [x] Preview card: Cover 98x147 side-by-side; Hero full width 1920:620; Logo 16:9 fit; Icon 72dp radius 16; spinner overlay while `busy`; shows custom artwork else default — `GameProperties.kt:198`, `GameProperties.kt:336`
+- [x] Details: kind name + badge "Custom" (teal) / "Default"; resolution hint ("Recommended resolution: 600x900px", hero 1920x620px, logo 640x360px, icon 256x256px) — `GameProperties.kt:295`
+- [x] "Browse" (Image icon): opens system image picker (images only), enabled only if canSave && !busy && no launch in flight — `GameProperties.kt:208`
+- [x] "Use default": enabled only if custom artwork exists and can save/not busy -> `resetArtwork`; toast "Artwork reset to default" — `GameProperties.kt:324`
+- [x] Picked image: read bytes + mime type; unreadable/IO/Security error -> toast "Failed to update assets"; else upload, toast "Artwork updated"/"Failed to update assets" — `GameProperties.kt:164`
+- [x] ⚠︎ Custom artwork is Hydra Cloud only: `canSaveArtwork = me.isCloudSubscriber`; otherwise Browse/Use default/grid disabled and a cloud-tinted note "Custom artwork needs an active Hydra Cloud subscription." — `GamePropertiesViewModel.kt:46`, `GameProperties.kt:226`
+- [x] ⚠︎ One artwork save at a time (`busy`); extra taps ignored — `GamePropertiesViewModel.kt:77`
+- [x] SteamGridDB: overline "SteamGridDB", refresh icon (a11y "Refresh") reloads that kind; "See all"/"Show less" toggle only when loaded count > columns (Cover 3, Hero 2, Logo 2, Icon 4 columns; shows `columns` items until expanded; showAll resets on kind change) — `GameProperties.kt:243`, `GameProperties.kt:353`
+- [x] States: loading spinner; failed "Failed to load SteamGridDB assets" (error color); loaded empty "No SteamGridDB assets found for this game."; loaded grid with thumbnails (a11y "Artwork option N", selected state, check badge, 2dp light border when option.url == custom artwork) — `GameProperties.kt:261`
+- [x] ⚠︎ `load` skipped if that kind already Loaded or Loading unless refresh; loads on each kind switch — `GamePropertiesViewModel.kt:50`
+- [x] Tap an option -> `setArtwork`; toast "Artwork updated"/"Failed to update assets" — `GamePropertiesViewModel.kt:60`
+- [x] Section "Danger zone" + "Actions that delete or change this game's data."; four rows: — `GameProperties.kt:426`
+- [x] Row "Playtime": "You played for %1$s. Adjust it if it's wrong." + "Change" (warning tone) -> Update playtime dialog — `GameProperties.kt:431`
+- [x] Row "Reset playtime": "Sets Hydra's recorded playtime back to zero." + "Reset" -> Reset playtime dialog — `GameProperties.kt:439`
+- [x] Row "Achievements": "Removes the achievements unlocked in this game." + "Reset" -> Reset achievements dialog — `GameProperties.kt:445`
+- [x] Row "Library": "Removes the game from your library." + "Remove" -> Remove dialog — `GameProperties.kt:451`
 
 ### Update playtime dialog
-- [ ] Title/confirm "Update playtime"; "Manually update the playtime for %1$s"; prefilled hours/minutes of HYDRA share (`hydraPlaytimeMinutes` = total - steam - epic, min 0), empty when 0 — `LibraryDialogs.kt:228`
-- [ ] Hours field: digits only, max 5 chars, clamped to 10000; Minutes: digits only, max 2 chars, clamped to 59; number keyboard — `LibraryDialogs.kt:253`, `LibraryDialogs.kt:484`
-- [ ] Confirm enabled when either field non-empty; total = h*60+m (blank = 0) -> `updatePlaytime`; toast "Playtime updated successfully"/"Failed to update playtime" — `LibraryDialogs.kt:240`, `LibraryViewModel.kt:358`
-- [ ] If store-imported playtime > 0: note "This changes Hydra playtime only. Steam and Epic keep the time they report." + breakdown card (Hydra = new total live, Steam/Epic rows only if > 0, divider, bold Total) with format "%1$dh %2$02dm" — `LibraryDialogs.kt:263`, `LibraryDialogs.kt:280`
-- [ ] Always: warning note (amber) "Your hours will be marked as manually updated. You can only remove this tag by resetting the game's playtime." — `LibraryDialogs.kt:271`
+- [x] Title/confirm "Update playtime"; "Manually update the playtime for %1$s"; prefilled hours/minutes of HYDRA share (`hydraPlaytimeMinutes` = total - steam - epic, min 0), empty when 0 — `LibraryDialogs.kt:228`
+- [x] Hours field: digits only, max 5 chars, clamped to 10000; Minutes: digits only, max 2 chars, clamped to 59; number keyboard — `LibraryDialogs.kt:253`, `LibraryDialogs.kt:484`
+- [x] Confirm enabled when either field non-empty; total = h*60+m (blank = 0) -> `updatePlaytime`; toast "Playtime updated successfully"/"Failed to update playtime" — `LibraryDialogs.kt:240`, `LibraryViewModel.kt:358`
+- [x] If store-imported playtime > 0: note "This changes Hydra playtime only. Steam and Epic keep the time they report." + breakdown card (Hydra = new total live, Steam/Epic rows only if > 0, divider, bold Total) with format "%1$dh %2$02dm" — `LibraryDialogs.kt:263`, `LibraryDialogs.kt:280`
+- [x] Always: warning note (amber) "Your hours will be marked as manually updated. You can only remove this tag by resetting the game's playtime." — `LibraryDialogs.kt:271`
 
 ### Reset playtime dialog
-- [ ] History icon; title/confirm "Reset playtime"; "Are you sure you want to reset the playtime for %1$s? This will set your playtime to zero and remove the manually updated tag. This action cannot be undone."; toast "Playtime reset successfully"/"Failed to reset playtime" — `LibraryDialogs.kt:206`, `LibraryViewModel.kt:364`
-- [ ] If imported playtime > 0: note "This resets Hydra playtime only (%1$s). Steam and Epic keep the time they report." (value "%1$d hours %2$d minutes") + breakdown with Hydra = 0 — `LibraryDialogs.kt:215`
+- [x] History icon; title/confirm "Reset playtime"; "Are you sure you want to reset the playtime for %1$s? This will set your playtime to zero and remove the manually updated tag. This action cannot be undone."; toast "Playtime reset successfully"/"Failed to reset playtime" — `LibraryDialogs.kt:206`, `LibraryViewModel.kt:364`
+- [x] If imported playtime > 0: note "This resets Hydra playtime only (%1$s). Steam and Epic keep the time they report." (value "%1$d hours %2$d minutes") + breakdown with Hydra = 0 — `LibraryDialogs.kt:215`
 
 ### Reset achievements dialog
-- [ ] Trophy icon; title "Are you sure?"; confirm "Reset achievements"; toast "Achievements successfully reset"/"Failed to reset achievements" — `LibraryDialogs.kt:176`, `LibraryViewModel.kt:370`
-- [ ] ⚠︎ Message: if any member id starts with `steam:` or Epic shop prefix -> "Only Hydra achievements for %1$s will be reset. Their associated souvenirs will also be permanently deleted."; else "Resetting all achievements for %1$s will also permanently delete all associated souvenirs." — `LibraryDialogs.kt:171`
-- [ ] Steam note box "Steam achievements are managed by Steam and cannot be deleted in Hydra. They will not be affected by this reset."; Epic note analogous — `LibraryDialogs.kt:200`
-- [ ] ⚠︎ If `usesRetroAchievements`: note "Reset the achievements on RetroAchievements first, otherwise they will sync back to Hydra.", link "Open RetroAchievements Website" (external, https://retroachievements.org/settings#resettable-game-select), checkbox "I have already reset the achievements for this game on RetroAchievements"; confirm DISABLED until checked — `LibraryDialogs.kt:185`, `LibraryDialogs.kt:486`
+- [x] Trophy icon; title "Are you sure?"; confirm "Reset achievements"; toast "Achievements successfully reset"/"Failed to reset achievements" — `LibraryDialogs.kt:176`, `LibraryViewModel.kt:370`
+- [x] ⚠︎ Message: if any member id starts with `steam:` or Epic shop prefix -> "Only Hydra achievements for %1$s will be reset. Their associated souvenirs will also be permanently deleted."; else "Resetting all achievements for %1$s will also permanently delete all associated souvenirs." — `LibraryDialogs.kt:171`
+- [x] Steam note box "Steam achievements are managed by Steam and cannot be deleted in Hydra. They will not be affected by this reset."; Epic note analogous — `LibraryDialogs.kt:200`
+- [x] ⚠︎ If `usesRetroAchievements`: note "Reset the achievements on RetroAchievements first, otherwise they will sync back to Hydra.", link "Open RetroAchievements Website" (external, https://retroachievements.org/settings#resettable-game-select), checkbox "I have already reset the achievements for this game on RetroAchievements"; confirm DISABLED until checked — `LibraryDialogs.kt:185`, `LibraryDialogs.kt:486`
 
 ### Hidden games (`AppRoute.hiddenGames`)
-- [ ] Top bar title "Hidden games" with back arrow (a11y "Back") + divider — `HiddenGamesScreen.kt:136`
-- [ ] Loads once on init via `hiddenGames()`, sorted by lowercase title; Loading: centered spinner — `HiddenGamesScreen.kt:84`, `HiddenGamesScreen.kt:152`
-- [ ] Error (any non-cancel exception): Info icon, "Couldn't load hidden games" / "Check your connection and try again." + outline "Retry" (Sync icon) reloads — `HiddenGamesScreen.kt:155`
-- [ ] Empty: Lock icon, "No hidden games" / "Games you move to Hidden games leave your library and show up here." — `HiddenGamesScreen.kt:169`
-- [ ] Row: 44dp cover (radius 6), title (2 lines), outline "Unhide" button (36dp); row tap -> `AppRoute.game(gameId:)` — `HiddenGamesScreen.kt:193`
-- [ ] ⚠︎ Unhide: per-game `restoring` set disables that button while in flight and ignores re-taps; on success the row is removed and toast "%1$s is back in your library"; failure toast "Couldn't change that. Try again." and row stays — `HiddenGamesScreen.kt:97`, `HiddenGamesScreen.kt:129`
-- [ ] Back handled by nav (`onBack`) — `LibraryNavigation.kt:29`
+- [x] Top bar title "Hidden games" with back arrow (a11y "Back") + divider — `HiddenGamesScreen.kt:136`
+- [x] Loads once on init via `hiddenGames()`, sorted by lowercase title; Loading: centered spinner — `HiddenGamesScreen.kt:84`, `HiddenGamesScreen.kt:152`
+- [x] Error (any non-cancel exception): Info icon, "Couldn't load hidden games" / "Check your connection and try again." + outline "Retry" (Sync icon) reloads — `HiddenGamesScreen.kt:155`
+- [x] Empty: Lock icon, "No hidden games" / "Games you move to Hidden games leave your library and show up here." — `HiddenGamesScreen.kt:169`
+- [x] Row: 44dp cover (radius 6), title (2 lines), outline "Unhide" button (36dp); row tap -> `AppRoute.game(gameId:)` — `HiddenGamesScreen.kt:193`
+- [x] ⚠︎ Unhide: per-game `restoring` set disables that button while in flight and ignores re-taps; on success the row is removed and toast "%1$s is back in your library"; failure toast "Couldn't change that. Try again." and row stays — `HiddenGamesScreen.kt:97`, `HiddenGamesScreen.kt:129`
+- [x] Back handled by nav (`onBack`) — `LibraryNavigation.kt:29`
 
 ### Possible gaps (no iOS equivalent planned)
 - Hardware back handler closing search (`LibraryScreen.kt:418`) and Properties (`GameProperties.kt:98`): Android-only; iOS equivalents are the close button / back button, no AppRoute needed.
@@ -1826,106 +1836,110 @@ Files: SearchViewModel.kt (VM), SearchScreen.kt (S), FilterSheet.kt (F), SortAnd
 
 ### Search screen (route, bar, state machine)
 - [ ] Route `SearchRoute` = `AppRoute.search`; entered from Home/Library/Friends top bars (search icon); enter is a 300 ms fade, pop-exit 300 ms fade (not a slide) — `SearchNavigation.kt:15,19-22,29-32`
-- [ ] Back arrow (a11y "Back" `search_back`) calls onBack (pop) — `SearchScreen.kt:451-459`
-- [ ] Search field auto-focuses (keyboard up) when screen appears — `SearchScreen.kt:426,428`
-- [ ] Placeholder "Search the catalogue" (`search_placeholder`), also the field's a11y label; single line; IME action = Search — `SearchScreen.kt:460,467,470,478`
-- [ ] Return/Search key: runs onSubmit (marks submitted + saves query to history) and hides keyboard — `SearchScreen.kt:471-474`, `SearchViewModel.kt:227-230`
-- [ ] Clear (X, a11y "Clear search" `search_clear`) shown only when query non-empty; sets query "" (and submitted=false) — `SearchScreen.kt:492-502`, `SearchViewModel.kt:219`
-- [ ] Typing sets query and resets submitted=false (so suggest mode returns) — `SearchViewModel.kt:184-187`
+  ↳ iOS: Android's shared search header (`SearchScreen.kt:438`) maps to the zoom navigation transition. The screen grows out of Home's search button, which applies `sharedSearchHeader()`, and shrinks back into it. A NavigationStack push has no 300 ms cross-fade. Leaderboards' search button has no source yet (see Requests).
+- [x] Back arrow (a11y "Back" `search_back`) calls onBack (pop) — `SearchScreen.kt:451-459`
+- [x] Search field auto-focuses (keyboard up) when screen appears — `SearchScreen.kt:426,428`
+- [x] Placeholder "Search the catalogue" (`search_placeholder`), also the field's a11y label; single line; IME action = Search — `SearchScreen.kt:460,467,470,478`
+- [x] Return/Search key: runs onSubmit (marks submitted + saves query to history) and hides keyboard — `SearchScreen.kt:471-474`, `SearchViewModel.kt:227-230`
+- [x] Clear (X, a11y "Clear search" `search_clear`) shown only when query non-empty; sets query "" (and submitted=false) — `SearchScreen.kt:492-502`, `SearchViewModel.kt:219`
+- [x] Typing sets query and resets submitted=false (so suggest mode returns) — `SearchViewModel.kt:184-187`
 - [ ] ⚠︎ Query, submitted flag and mode survive process death (SavedStateHandle); filters per mode do NOT (in-memory) — `SearchViewModel.kt:105-108,108`
-- [ ] ⚠︎ Debounce 300 ms on query, query trimmed, `distinctUntilChanged`; mode/filter/retry changes search immediately — `SearchViewModel.kt:123-130,299`
-- [ ] ⚠︎ Min query length 2 (trimmed): 1 char -> no API call, shows "Type at least 2 characters to search" (`search_min_characters` plural, one: "Type at least %d character to search") — `SearchViewModel.kt:134,158,295`, `SearchScreen.kt:318-329`
-- [ ] ⚠︎ While debounce is pending or key (query/mode/filters) differs from the answered key, state is Loading (no stale results) — `SearchViewModel.kt:159-161`
-- [ ] Derived flags: hasQuery = non-blank; suggesting = hasQuery && !submitted; browsing = no query && filters.isEmpty — `SearchViewModel.kt:73-77`
-- [ ] ⚠︎ `filters.isEmpty` is false if sort != Popularity (sort counts as a filter for isEmpty, not for count) — `Game.kt:200-202`
-- [ ] ⚠︎ Recompilation filter is forced off when recompilationsEnabled is false — `SearchViewModel.kt:109-113`
-- [ ] Scroll list has bottom content padding 24dp and keyboard (ime) padding; trailing nav-bar spacer — `SearchScreen.kt:220-224,413`
+  ↳ iOS: The app does not rebuild its navigation stack after the process ends, so there is no screen to restore the query and mode into. Per-mode filters stay in memory, as on Android.
+- [x] ⚠︎ Debounce 300 ms on query, query trimmed, `distinctUntilChanged`; mode/filter/retry changes search immediately — `SearchViewModel.kt:123-130,299`
+- [x] ⚠︎ Min query length 2 (trimmed): 1 char -> no API call, shows "Type at least 2 characters to search" (`search_min_characters` plural, one: "Type at least %d character to search") — `SearchViewModel.kt:134,158,295`, `SearchScreen.kt:318-329`
+- [x] ⚠︎ While debounce is pending or key (query/mode/filters) differs from the answered key, state is Loading (no stale results) — `SearchViewModel.kt:159-161`
+- [x] Derived flags: hasQuery = non-blank; suggesting = hasQuery && !submitted; browsing = no query && filters.isEmpty — `SearchViewModel.kt:73-77`
+- [x] ⚠︎ `filters.isEmpty` is false if sort != Popularity (sort counts as a filter for isEmpty, not for count) — `Game.kt:200-202`
+- [x] ⚠︎ Recompilation filter is forced off when recompilationsEnabled is false — `SearchViewModel.kt:109-113`
+- [x] Scroll list has bottom content padding 24dp and keyboard (ime) padding; trailing nav-bar spacer — `SearchScreen.kt:220-224,413`
 
 ### Suggest mode (typing, not submitted)
-- [ ] Layout order: filter chips (only if any filter active), recent rows matching query, then title suggestions — `SearchScreen.kt:242-266`
-- [ ] ⚠︎ Matching recents: history entries containing lowercase trimmed query and != query, max 3 (`MATCHING_RECENTS`) — `SearchViewModel.kt:151-152,300`
-- [ ] Title suggestions from loaded results: lowercase titles containing query, != query, not in recents, distinct; count = 3 - recents.size (min 0) — `SearchScreen.kt:254-255,876-884,885`
-- [ ] Suggestion row: search icon, title with first case-insensitive match in bold, ↖ fill button (a11y "Search for %1$s" `search_fill`) puts title into field without submitting; tapping row hides keyboard and submits it (fills query, onSubmit, saves history) — `SearchScreen.kt:256-266,828-856,890-899`
-- [ ] Results (Success, non-empty, suggesting): "Games" header (`search_games`), top 2 results as compact rows (`TOP_MATCH_COUNT`), then "See all %1$s results" (`search_see_all_results` plural: one "See %1$s result") with chevron; total formatted with locale integer format; tap hides keyboard and submits — `SearchScreen.kt:359-384,886,858-873`
-- [ ] Empty Success in suggest mode shows the "No results found" empty state (see below), no games header — `SearchScreen.kt:351-358`
+- [x] Layout order: filter chips (only if any filter active), recent rows matching query, then title suggestions — `SearchScreen.kt:242-266`
+- [x] ⚠︎ Matching recents: history entries containing lowercase trimmed query and != query, max 3 (`MATCHING_RECENTS`) — `SearchViewModel.kt:151-152,300`
+- [x] Title suggestions from loaded results: lowercase titles containing query, != query, not in recents, distinct; count = 3 - recents.size (min 0) — `SearchScreen.kt:254-255,876-884,885`
+- [x] Suggestion row: search icon, title with first case-insensitive match in bold, ↖ fill button (a11y "Search for %1$s" `search_fill`) puts title into field without submitting; tapping row hides keyboard and submits it (fills query, onSubmit, saves history) — `SearchScreen.kt:256-266,828-856,890-899`
+- [x] Results (Success, non-empty, suggesting): "Games" header (`search_games`), top 2 results as compact rows (`TOP_MATCH_COUNT`), then "See all %1$s results" (`search_see_all_results` plural: one "See %1$s result") with chevron; total formatted with locale integer format; tap hides keyboard and submits — `SearchScreen.kt:359-384,886,858-873`
+- [x] Empty Success in suggest mode shows the "No results found" empty state (see below), no games header — `SearchScreen.kt:351-358`
 
 ### Submitted / has-query results mode
-- [ ] Order when hasQuery && submitted: matching recents rows, divider (if any recents), filter chips, then results — `SearchScreen.kt:267-276`
-- [ ] Results header: "%1$s result(s) in the catalogue" (`search_results_count` plural, one: "%1$s result in the catalogue"; count locale-formatted) left, Sort text button with sort icon showing the current sort label right — `SearchScreen.kt:386-392,640-658`
-- [ ] Result rows (full): cover 56dp, title up to 2 lines with query match bold, subtitle, add/check button 44dp — `SearchScreen.kt:393-401,707-760`
-- [ ] Row subtitle = `releaseYear · kind` joined with " · "; kind = platform (classicsBadgeLabel(platform) ?: platform raw) else first genre; hidden if empty — `SearchScreen.kt:734-735`
-- [ ] "Recomp" tag (`search_recomp_badge`) shown only when game.hasRecompilation AND recompilationsEnabled — `SearchScreen.kt:745`
-- [ ] Tapping a row: saves the query to history (onResultOpened, non-blank only), then `AppRoute.game(gameId:, fromSurprise: false)` — `SearchScreen.kt:141-144`, `SearchViewModel.kt:232,257-260`
-- [ ] ⚠︎ Row's Check button (inLibrary) tap behaves like a row tap (opens game, not a remove); a11y "%1$s is in your library" (`search_in_library`) — `SearchScreen.kt:747-754`
-- [ ] Plus button (a11y "Add %1$s to library" `search_add_to_library`): see Add to library — `SearchScreen.kt:756-763`
+- [x] Order when hasQuery && submitted: matching recents rows, divider (if any recents), filter chips, then results — `SearchScreen.kt:267-276`
+- [x] Results header: "%1$s result(s) in the catalogue" (`search_results_count` plural, one: "%1$s result in the catalogue"; count locale-formatted) left, Sort text button with sort icon showing the current sort label right — `SearchScreen.kt:386-392,640-658`
+- [x] Result rows (full): cover 56dp, title up to 2 lines with query match bold, subtitle, add/check button 44dp — `SearchScreen.kt:393-401,707-760`
+- [x] Row subtitle = `releaseYear · kind` joined with " · "; kind = platform (classicsBadgeLabel(platform) ?: platform raw) else first genre; hidden if empty — `SearchScreen.kt:734-735`
+- [x] "Recomp" tag (`search_recomp_badge`) shown only when game.hasRecompilation AND recompilationsEnabled — `SearchScreen.kt:745`
+- [x] Tapping a row: saves the query to history (onResultOpened, non-blank only), then `AppRoute.game(gameId:, fromSurprise: false)` — `SearchScreen.kt:141-144`, `SearchViewModel.kt:232,257-260`
+- [x] ⚠︎ Row's Check button (inLibrary) tap behaves like a row tap (opens game, not a remove); a11y "%1$s is in your library" (`search_in_library`) — `SearchScreen.kt:747-754`
+- [x] Plus button (a11y "Add %1$s to library" `search_add_to_library`): see Add to library — `SearchScreen.kt:756-763`
 
 ### Add to library (from a result row)
-- [ ] ⚠︎ Signed out: no add; shows sign-in snackbar prompt "Sign in to add games to your library" (`search_sign_in_to_add`) via rememberSignInSnackbar (core/ui; presumably action to onboarding/sign-in) — `SearchScreen.kt:146`
-- [ ] Signed in: saves query to history, calls libraryRepository.addToLibrary(game); snackbar "Added %1$s to your library" (`search_added_to_library`) on success, "Couldn't add %1$s to your library. Try again." (`search_add_to_library_failed`) on failure, %1$s = game title — `SearchScreen.kt:147-151`, `SearchViewModel.kt:252-255`
-- [ ] ⚠︎ inLibrary comes live from library repository (`memberIds` of all library games), so the row flips to Check once added — `SearchViewModel.kt:121,135,308`
+- [x] ⚠︎ Signed out: no add; shows sign-in snackbar prompt "Sign in to add games to your library" (`search_sign_in_to_add`) via rememberSignInSnackbar (core/ui; presumably action to onboarding/sign-in) — `SearchScreen.kt:146`
+- [x] Signed in: saves query to history, calls libraryRepository.addToLibrary(game); snackbar "Added %1$s to your library" (`search_added_to_library`) on success, "Couldn't add %1$s to your library. Try again." (`search_add_to_library_failed`) on failure, %1$s = game title — `SearchScreen.kt:147-151`, `SearchViewModel.kt:252-255`
+- [x] ⚠︎ inLibrary comes live from library repository (`memberIds` of all library games), so the row flips to Check once added — `SearchViewModel.kt:121,135,308`
 
 ### Idle / browse state (no query, no filters)
-- [ ] Order: filter chips, Surprise me card (browsing only), Recent searches header+rows (if any), Browse by genre (browsing && Modern mode only), then Trending — `SearchScreen.kt:277-301,303-315`
-- [ ] ⚠︎ If filters are active with no query ("filters alone browse"): history hidden (recentSearches empty), no surprise card, no genre shortcuts, results shown as normal results list — `SearchViewModel.kt:153-155`, `SearchScreen.kt:279,299`
-- [ ] Recent searches header "Recent searches" (`search_recent`, overline) + text button "Clear all" (`search_clear_all`) clears whole history — `SearchScreen.kt:283-294`, `SearchViewModel.kt:246-248`
-- [ ] Recent row: history icon, text (1 line ellipsis), ↖ fill button (a11y "Search for %1$s") and X button (a11y "Remove %1$s from history" `search_remove_from_history`) — `SearchScreen.kt:507-543`
-- [ ] ⚠︎ Tapping a recent row OR ↖ both = onPick: fills query + submits (saves/bumps in history); ↖ does NOT merely fill — `SearchScreen.kt:512,528`, `SearchViewModel.kt:222-225`
-- [ ] X removes that single entry from history — `SearchViewModel.kt:242-244`
-- [ ] Surprise me card: shuffle icon, "Surprise me" (`search_surprise_me`), "Open a random game from the catalogue" (`search_surprise_me_hint`), chevron; spinner replaces chevron while busy — `SearchScreen.kt:767-797`
-- [ ] ⚠︎ Surprise tap ignored while already busy; on success opens `AppRoute.game(gameId:, fromSurprise: true)`; on null shows snackbar "Couldn't pick a game. Try again." (`search_surprise_failed`) — `SearchScreen.kt:118-125`, `SearchViewModel.kt:250`
-- [ ] Genre shortcuts: header "Browse by genre" (`search_browse_by_genre`) + chips Action, Adventure, RPG, Indie, Strategy, Simulation (labels `search_genre_*`; filter values "Action","Adventure","RPG","Indie","Strategy","Simulation"); tapping toggles that value in the Genres filter (so it becomes active and results show) — `SearchScreen.kt:615-637`, `SearchScreen.kt:140`
-- [ ] Trending (browsing && results Success): header "Trending in the catalogue" (`search_trending`), first 3 results (`TRENDING_COUNT`) as 64dp rows: 32dp cover, title, first 2 genres joined " · "; tap = same as result tap (history no-op, `AppRoute.game`) — `SearchScreen.kt:303-315,799-826,887`
-- [ ] Browsing results area is NOT the paged list; trending shows only the first 3 — `SearchScreen.kt:303-304`
+- [x] Order: filter chips, Surprise me card (browsing only), Recent searches header+rows (if any), Browse by genre (browsing && Modern mode only), then Trending — `SearchScreen.kt:277-301,303-315`
+- [x] ⚠︎ If filters are active with no query ("filters alone browse"): history hidden (recentSearches empty), no surprise card, no genre shortcuts, results shown as normal results list — `SearchViewModel.kt:153-155`, `SearchScreen.kt:279,299`
+- [x] Recent searches header "Recent searches" (`search_recent`, overline) + text button "Clear all" (`search_clear_all`) clears whole history — `SearchScreen.kt:283-294`, `SearchViewModel.kt:246-248`
+- [x] Recent row: history icon, text (1 line ellipsis), ↖ fill button (a11y "Search for %1$s") and X button (a11y "Remove %1$s from history" `search_remove_from_history`) — `SearchScreen.kt:507-543`
+- [x] ⚠︎ Tapping a recent row OR ↖ both = onPick: fills query + submits (saves/bumps in history); ↖ does NOT merely fill — `SearchScreen.kt:512,528`, `SearchViewModel.kt:222-225`
+- [x] X removes that single entry from history — `SearchViewModel.kt:242-244`
+- [x] Surprise me card: shuffle icon, "Surprise me" (`search_surprise_me`), "Open a random game from the catalogue" (`search_surprise_me_hint`), chevron; spinner replaces chevron while busy — `SearchScreen.kt:767-797`
+- [x] ⚠︎ Surprise tap ignored while already busy; on success opens `AppRoute.game(gameId:, fromSurprise: true)`; on null shows snackbar "Couldn't pick a game. Try again." (`search_surprise_failed`) — `SearchScreen.kt:118-125`, `SearchViewModel.kt:250`
+- [x] Genre shortcuts: header "Browse by genre" (`search_browse_by_genre`) + chips Action, Adventure, RPG, Indie, Strategy, Simulation (labels `search_genre_*`; filter values "Action","Adventure","RPG","Indie","Strategy","Simulation"); tapping toggles that value in the Genres filter (so it becomes active and results show) — `SearchScreen.kt:615-637`, `SearchScreen.kt:140`
+- [x] Trending (browsing && results Success): header "Trending in the catalogue" (`search_trending`), first 3 results (`TRENDING_COUNT`) as 64dp rows: 32dp cover, title, first 2 genres joined " · "; tap = same as result tap (history no-op, `AppRoute.game`) — `SearchScreen.kt:303-315,799-826,887`
+- [x] Browsing results area is NOT the paged list; trending shows only the first 3 — `SearchScreen.kt:303-304`
 
 ### Results states (non-browsing)
-- [ ] Loading: centered 24dp spinner — `SearchScreen.kt:330-334`
-- [ ] Error: empty state icon info, "Search is unavailable" (`search_error_title`), "Check your connection and try again." (`search_error_message`), outline button "Retry" (`search_retry`) with sync icon -> re-runs the same search (retry counter) — `SearchScreen.kt:335-350`, `SearchViewModel.kt:116,234-236`
-- [ ] Empty: search icon, "No results found" (`search_no_results_title`), "Try another name or remove a filter." (`search_no_results_message`) — `SearchScreen.kt:351-358`
-- [ ] Page size/API: first page skip 0; `take` coerced to MIN_PAGE_SIZE in repo (query trimmed into `title`); Classics sends shops=[classics shop], platforms; Modern sends tags (ints) — `NetworkCatalogueRepository.kt:247-270`
-- [ ] ⚠︎ Paging: results `distinctBy id`; hasMore = page non-empty && loaded < total; next page skip = games.size; duplicates across pages dropped — `SearchViewModel.kt:273-285`
-- [ ] Load-more footer shows when hasMore: spinner; fires load-more automatically each time footer enters/`loaded` count changes (LaunchedEffect(loaded)) — `SearchScreen.kt:402-410,688`
-- [ ] ⚠︎ Load-more failure: footer becomes "Couldn't load more results" (`search_load_more_failed`) + text button "Retry" (`search_retry`) that re-requests next page; no auto retry (until tap) — `SearchScreen.kt:672-686`, `SearchViewModel.kt:286-290`
-- [ ] ⚠︎ loadMore requests are coalesced (extraBufferCapacity 1, tryEmit) and ignored when !hasMore — `SearchViewModel.kt:119,238-240,278`
+- [x] Loading: centered 24dp spinner — `SearchScreen.kt:330-334`
+- [x] Error: empty state icon info, "Search is unavailable" (`search_error_title`), "Check your connection and try again." (`search_error_message`), outline button "Retry" (`search_retry`) with sync icon -> re-runs the same search (retry counter) — `SearchScreen.kt:335-350`, `SearchViewModel.kt:116,234-236`
+- [x] Empty: search icon, "No results found" (`search_no_results_title`), "Try another name or remove a filter." (`search_no_results_message`) — `SearchScreen.kt:351-358`
+- [x] Page size/API: first page skip 0; `take` coerced to MIN_PAGE_SIZE in repo (query trimmed into `title`); Classics sends shops=[classics shop], platforms; Modern sends tags (ints) — `NetworkCatalogueRepository.kt:247-270`
+- [x] ⚠︎ Paging: results `distinctBy id`; hasMore = page non-empty && loaded < total; next page skip = games.size; duplicates across pages dropped — `SearchViewModel.kt:273-285`
+- [x] Load-more footer shows when hasMore: spinner; fires load-more automatically each time footer enters/`loaded` count changes (LaunchedEffect(loaded)) — `SearchScreen.kt:402-410,688`
+- [x] ⚠︎ Load-more failure: footer becomes "Couldn't load more results" (`search_load_more_failed`) + text button "Retry" (`search_retry`) that re-requests next page; no auto retry (until tap) — `SearchScreen.kt:672-686`, `SearchViewModel.kt:286-290`
+- [x] ⚠︎ loadMore requests are coalesced (extraBufferCapacity 1, tryEmit) and ignored when !hasMore — `SearchViewModel.kt:119,238-240,278`
 
 ### Mode + filter chips row
 - [ ] Horizontal scroll row: mode segmented ("Modern games" `search_mode_modern` monitor icon / "Classics" `search_mode_classics` gamepad icon; segment height 30dp, unequal widths) — `SearchScreen.kt:562-572,695-705`
-- [ ] "Recomps" chip (`search_filter_recomps`, monitor icon, selected when onlyRecompilations) only when recompilationsEnabled && mode == Classics; toggles — `SearchScreen.kt:236,573-582`, `SearchViewModel.kt:212`
-- [ ] One chip per filter of the mode (`CatalogueFilter.of(mode)`; Tags/Platforms exist only in one mode each): label = name, or "Name · N" (`search_filter_picked`) when N picked; selected when N>0; chevron-down; tap opens FilterSheet — `SearchScreen.kt:583-592`
-- [ ] Filter names: Platforms, Genres, Tags, Developers, Publishers (`search_filter_*`) — `SearchScreen.kt:660-667`
-- [ ] Release year chip: "Release year" (`search_filter_release_year`) or "1990–2020" (`search_release_year_range` "%1$d–%2$d" en dash); selected when set; opens year sheet — `SearchScreen.kt:593-602`
-- [ ] "Clear filters" chip (`search_filters_clear`, X icon) shown when !filters.isEmpty; resets ALL filters of the current mode incl. sort/year/recomps — `SearchScreen.kt:603-611`, `SearchViewModel.kt:206`
-- [ ] ⚠︎ Each mode keeps its own filters (map by mode); switching mode keeps the other mode's picks and closes an open filter sheet whose filter doesn't exist in new mode — `SearchViewModel.kt:108,214-217`, `SearchScreen.kt:156`
-- [ ] Mode change only sets mode (persisted in saved state) — `SearchViewModel.kt:189-191`
-- [ ] Chip row shows in every mode of the list (idle, has-query-submitted); in suggest mode only when a filter is active — `SearchScreen.kt:243,276,278`
+  ↳ iOS: HydraSegmented is the system segmented control. It shows the label only, because a segment cannot draw an icon and text together, and iOS sizes the segments itself. Shared design-system limit: see Requests.
+- [x] "Recomps" chip (`search_filter_recomps`, monitor icon, selected when onlyRecompilations) only when recompilationsEnabled && mode == Classics; toggles — `SearchScreen.kt:236,573-582`, `SearchViewModel.kt:212`
+- [x] One chip per filter of the mode (`CatalogueFilter.of(mode)`; Tags/Platforms exist only in one mode each): label = name, or "Name · N" (`search_filter_picked`) when N picked; selected when N>0; chevron-down; tap opens FilterSheet — `SearchScreen.kt:583-592`
+- [x] Filter names: Platforms, Genres, Tags, Developers, Publishers (`search_filter_*`) — `SearchScreen.kt:660-667`
+- [x] Release year chip: "Release year" (`search_filter_release_year`) or "1990–2020" (`search_release_year_range` "%1$d–%2$d" en dash); selected when set; opens year sheet — `SearchScreen.kt:593-602`
+- [x] "Clear filters" chip (`search_filters_clear`, X icon) shown when !filters.isEmpty; resets ALL filters of the current mode incl. sort/year/recomps — `SearchScreen.kt:603-611`, `SearchViewModel.kt:206`
+- [x] ⚠︎ Each mode keeps its own filters (map by mode); switching mode keeps the other mode's picks and closes an open filter sheet whose filter doesn't exist in new mode — `SearchViewModel.kt:108,214-217`, `SearchScreen.kt:156`
+- [x] Mode change only sets mode (persisted in saved state) — `SearchViewModel.kt:189-191`
+- [x] Chip row shows in every mode of the list (idle, has-query-submitted); in suggest mode only when a filter is active — `SearchScreen.kt:243,276,278`
 
 ### Filter sheet (`FilterSheet`, per filter)
-- [ ] Modal bottom sheet, skip-partial (full), title = filter name; text button "Clear (N)" (`search_filter_clear`) appears when N>0 picked, clears that filter — `FilterSheet.kt:87,102-109`
-- [ ] Options load when the sheet opens (`openFilter` -> repo `filterOptions(mode, filter)`); VM resets to Loading when closed; Retry bumps counter — `SearchViewModel.kt:170-182,194-200`, `SearchScreen.kt:105`
-- [ ] Loading: centered spinner; Error: info empty state "Couldn't load this list" (`search_filter_error`), "Check your connection and try again." (`search_error_message`), "Retry" button — `FilterSheet.kt:112-130`
+- [x] Modal bottom sheet, skip-partial (full), title = filter name; text button "Clear (N)" (`search_filter_clear`) appears when N>0 picked, clears that filter — `FilterSheet.kt:87,102-109`
+- [x] Options load when the sheet opens (`openFilter` -> repo `filterOptions(mode, filter)`); VM resets to Loading when closed; Retry bumps counter — `SearchViewModel.kt:170-182,194-200`, `SearchScreen.kt:105`
+- [x] Loading: centered spinner; Error: info empty state "Couldn't load this list" (`search_filter_error`), "Check your connection and try again." (`search_error_message`), "Retry" button — `FilterSheet.kt:112-130`
 - [ ] Rows: checkbox + label (max 2 lines), min 48dp; tap toggles immediately (picks apply live, results behind sheet follow) — `FilterSheet.kt:204-243`
-- [ ] ⚠︎ Lists with >= 13 options (`SEARCHABLE_FROM`) get a search field placeholder "Search" (`search_filter_search`) filtering labels case-insensitively; sheet takes full height when list loading or >= 13 so it doesn't jump — `FilterSheet.kt:55,93-94,191-198`
-- [ ] "No matches" (`search_filter_no_matches`) when search yields nothing — `FilterSheet.kt:199-202`
-- [ ] ⚠︎ Picks present at open time are pinned to the top (order frozen); picks made while open stay in place; with an active search query ordering is original — `FilterSheet.kt:181-190`
-- [ ] ⚠︎ Platforms (Classics): options grouped into segmented groups "Sony" (name starts with "sony "), "Nintendo" (contains "nintendo"), "Other" (`search_platform_group_*`), sorted by enum order; segment labels show "Name · picked-count"; initial group = first with a pick else first; shown only when >1 group; each group's list is searchable if >= 13 — `FilterSheet.kt:57-70,132-158`
-- [ ] "Done" button (`search_filter_done`) closes the sheet (animated hide then dismiss) — `FilterSheet.kt:162-168`
+  ↳ iOS: A trailing checkmark circle replaces the leading checkbox, following the iOS list-selection convention. Tap, live apply, 2-line labels and 48 pt rows match. Accepted.
+- [x] ⚠︎ Lists with >= 13 options (`SEARCHABLE_FROM`) get a search field placeholder "Search" (`search_filter_search`) filtering labels case-insensitively; sheet takes full height when list loading or >= 13 so it doesn't jump — `FilterSheet.kt:55,93-94,191-198`
+- [x] "No matches" (`search_filter_no_matches`) when search yields nothing — `FilterSheet.kt:199-202`
+- [x] ⚠︎ Picks present at open time are pinned to the top (order frozen); picks made while open stay in place; with an active search query ordering is original — `FilterSheet.kt:181-190`
+- [x] ⚠︎ Platforms (Classics): options grouped into segmented groups "Sony" (name starts with "sony "), "Nintendo" (contains "nintendo"), "Other" (`search_platform_group_*`), sorted by enum order; segment labels show "Name · picked-count"; initial group = first with a pick else first; shown only when >1 group; each group's list is searchable if >= 13 — `FilterSheet.kt:57-70,132-158`
+- [x] "Done" button (`search_filter_done`) closes the sheet (animated hide then dismiss) — `FilterSheet.kt:162-168`
 
 ### Sort sheet
-- [ ] Opened from the results header sort button; modal sheet titled "Sort" (`search_sort`); radio list of 7: Popularity, Newest, Oldest, "Title, A to Z", "Title, Z to A", Highest rated, Lowest rated (`search_sort_*`); selected row tinted + check icon; min row 52dp — `SortAndYearSheets.kt:48-88,181-190`
-- [ ] Selecting applies immediately and dismisses (animated); API mapping popularity/releaseDate/alphabetical/hydraScore + asc/desc — `SortAndYearSheets.kt:67-70`, `Game.kt:221-229`, `NetworkCatalogueRepository.kt:262-263`
-- [ ] Sort is reachable only from the results header (not on idle/suggest screens) — `SearchScreen.kt:386-392`
+- [x] Opened from the results header sort button; modal sheet titled "Sort" (`search_sort`); radio list of 7: Popularity, Newest, Oldest, "Title, A to Z", "Title, Z to A", Highest rated, Lowest rated (`search_sort_*`); selected row tinted + check icon; min row 52dp — `SortAndYearSheets.kt:48-88,181-190`
+- [x] Selecting applies immediately and dismisses (animated); API mapping popularity/releaseDate/alphabetical/hydraScore + asc/desc — `SortAndYearSheets.kt:67-70`, `Game.kt:221-229`, `NetworkCatalogueRepository.kt:262-263`
+- [x] Sort is reachable only from the results header (not on idle/suggest screens) — `SearchScreen.kt:386-392`
 
 ### Release year sheet
-- [ ] Title "Release year", range slider 1970 (`MIN_RELEASE_YEAR`) to current year, one step per year, ticks invisible; start/end year numbers above — `SortAndYearSheets.kt:92-154`, `Game.kt:217`
-- [ ] ⚠︎ Applies on drag end (not live) and on Done; if range covers full min..max it applies `null` (no filter) — `SortAndYearSheets.kt:106-108,143,155-160`
-- [ ] "Clear (1)" text button (`search_filter_clear` with 1) only when a range is set: resets slider and clears immediately — `SortAndYearSheets.kt:123-131`
-- [ ] "Done" applies then dismisses (animated) — `SortAndYearSheets.kt:155-164`
-- [ ] Request: `releaseYear {gte, lte}` — `NetworkCatalogueRepository.kt:264`
+- [x] Title "Release year", range slider 1970 (`MIN_RELEASE_YEAR`) to current year, one step per year, ticks invisible; start/end year numbers above — `SortAndYearSheets.kt:92-154`, `Game.kt:217`
+- [x] ⚠︎ Applies on drag end (not live) and on Done; if range covers full min..max it applies `null` (no filter) — `SortAndYearSheets.kt:106-108,143,155-160`
+- [x] "Clear (1)" text button (`search_filter_clear` with 1) only when a range is set: resets slider and clears immediately — `SortAndYearSheets.kt:123-131`
+- [x] "Done" applies then dismisses (animated) — `SortAndYearSheets.kt:155-164`
+- [x] Request: `releaseYear {gte, lte}` — `NetworkCatalogueRepository.kt:264`
 
 ### Misc
-- [ ] ⚠︎ History is only written for non-blank queries on submit/pick/result-open/add (not on typing); `onResultOpened` and `addToLibrary` both call rememberQuery — `SearchViewModel.kt:227-232,252-260`
-- [ ] Keyboard hides when picking a recent/suggestion/see-all — `SearchScreen.kt:248,261,380`
-- [ ] Highlight: first case-insensitive occurrence of trimmed `resultsQuery` bolded in titles (rows) and suggestion text — `SearchScreen.kt:890-899`
-- [ ] Haptics: none; analytics: none — (module-wide)
+- [x] ⚠︎ History is only written for non-blank queries on submit/pick/result-open/add (not on typing); `onResultOpened` and `addToLibrary` both call rememberQuery — `SearchViewModel.kt:227-232,252-260`
+- [x] Keyboard hides when picking a recent/suggestion/see-all — `SearchScreen.kt:248,261,380`
+- [x] Highlight: first case-insensitive occurrence of trimmed `resultsQuery` bolded in titles (rows) and suggestion text — `SearchScreen.kt:890-899`
+- [x] Haptics: none; analytics: none — (module-wide)
 
 ### Possible gaps (no iOS equivalent planned)
 - none found. (Notes: `AppRoute.search` exists. Surprise opens `AppRoute.game(gameId:fromSurprise: true)` which exists. `sharedSearchHeader()` shared-element morph from the top-bar search field — `SearchScreen.kt:438` — has no AppRoute concern but no mention in ios/AGENTS.md; and the 300 ms cross-fade nav transition `SearchNavigation.kt:19-22`; and `rememberSignInSnackbar` — `SearchScreen.kt:110` — is core/ui, check its iOS counterpart.)

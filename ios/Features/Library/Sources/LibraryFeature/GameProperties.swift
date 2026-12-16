@@ -35,6 +35,10 @@ struct GamePropertiesPage: View {
         .background(HydraColors.background)
         .navigationBarTitleDisplayMode(.inline)
         .libraryPresentations(model: model, nav: nav, active: nav.properties != nil)
+        // Removed, or moved to Hidden games, from anywhere: the page has nothing left to show.
+        .onChange(of: model.gameFor(gameId) == nil) { _, gone in
+            if gone && nav.properties == gameId { nav.properties = nil }
+        }
         .task { await properties.start() }
         .onChange(of: properties.messages, initial: true) {
             for message in properties.takeMessages() { toast(Toast(message.text, style: message.style)) }
@@ -169,6 +173,7 @@ extension ArtworkKind {
     @State private var kind = ArtworkKind.cover
     @State private var showAll = false
     @State private var picked: PhotosPickerItem?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private let previewWidth: CGFloat = 98
     private let previewHeight: CGFloat = 147
@@ -199,9 +204,17 @@ extension ArtworkKind {
                         preview(current, busy: busy)
                         details(custom: custom != nil, canBrowse: canSave && !busy)
                     }
+                } else if typeSize.isAccessibilitySize {
+                    // The text beside a 98 pt slot breaks mid-word at these sizes; stack it.
+                    VStack(alignment: .leading, spacing: 14) {
+                        preview(current, busy: busy).frame(width: previewWidth, height: previewHeight)
+                        details(custom: custom != nil, canBrowse: canSave && !busy)
+                    }
                 } else {
                     HStack(alignment: .top, spacing: 16) {
-                        preview(current, busy: busy).frame(width: kind == .cover ? previewWidth : nil, height: kind == .cover ? previewHeight : nil)
+                        // Android's fixed 98 x 147 slot for every kind but the hero, so the card
+                        // keeps its size as kinds switch and the text beside it never squeezes.
+                        preview(current, busy: busy).frame(width: previewWidth, height: previewHeight)
                         details(custom: custom != nil, canBrowse: canSave && !busy)
                     }
                 }
@@ -224,8 +237,11 @@ extension ArtworkKind {
 
             steamGridDB(custom: custom, canSave: canSave && !busy)
         }
-        .task(id: kind) { await model.load(gameId: game.game.id, kind: kind) }
+        .onChange(of: kind, initial: true) { model.load(gameId: game.game.id, kind: kind) }
         .onChange(of: picked) { upload() }
+        #if DEBUG
+        .task { if let debugKind = LibraryDebug.artworkKind { kind = debugKind } }
+        #endif
     }
 
     private func preview(_ url: String?, busy: Bool) -> some View {
@@ -300,7 +316,7 @@ extension ArtworkKind {
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Overline("SteamGridDB").frame(maxWidth: .infinity, alignment: .leading)
-                Button { Task { await model.load(gameId: game.game.id, kind: kind, refresh: true) } } label: {
+                Button { model.load(gameId: game.game.id, kind: kind, refresh: true) } label: {
                     Label("Refresh", hydraIcon: .sync).labelStyle(.iconOnly)
                 }
                 .hydraIconButton(.plain)

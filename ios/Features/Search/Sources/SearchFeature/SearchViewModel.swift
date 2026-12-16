@@ -121,6 +121,11 @@ final class SearchViewModel {
         )
     }
 
+    #if DEBUG
+    /// `SearchDebug` seeds history through this.
+    var debugSearchHistory: any SearchHistoryRepository { searchHistory }
+    #endif
+
     // MARK: Derived state (Android's SearchUiState)
 
     var hasQuery: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -267,6 +272,14 @@ final class SearchViewModel {
     func clearQuery() { onQueryChange("") }
 
     /// Picking a recent search fills the field and bumps it to the top of history.
+    /// The search field's text binding. The field writes its text back when focus moves (picking
+    /// a recent search drops the keyboard), and that echo must not undo the submit. Compose's
+    /// `onValueChange` only fires on a real edit.
+    func onSearchFieldChange(_ value: String) {
+        guard value != query else { return }
+        onQueryChange(value)
+    }
+
     func onRecentSearchPick(_ value: String) {
         onQueryChange(value)
         onSubmit()

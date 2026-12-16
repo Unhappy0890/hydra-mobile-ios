@@ -8,13 +8,15 @@ private let retroAchievementsResetURL = URL(string: "https://retroachievements.o
 private let maxHours = 10_000
 
 /// Hydra's dialog frame, shown as a sheet where Android shows a dialog: these ask for input or
-/// carry extra controls, which a system alert can't hold. Title, content, then Cancel and the
-/// action.
+/// carry extra controls, which a system alert can't hold. Icon, title, content, then Cancel and
+/// the action.
 struct LibraryFormSheet<Content: View>: View {
     let title: String
     let confirmLabel: String
     var confirmEnabled = true
     var destructive = false
+    /// Android's dialog icon, red when the action is destructive.
+    var icon: HydraIcon?
     let onConfirm: () -> Void
     let onDismiss: () -> Void
     @ViewBuilder let content: Content
@@ -22,23 +24,68 @@ struct LibraryFormSheet<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                if let icon {
+                    HydraIconImage(icon, size: 24)
+                        .foregroundStyle(destructive ? HydraColors.errorText : HydraColors.body)
+                        .accessibilityHidden(true)
+                }
                 Text(title)
                     .font(HydraFont.titleLarge)
                     .foregroundStyle(HydraColors.muted)
                     .accessibilityAddTraits(.isHeader)
                 content
-                HStack(spacing: 12) {
-                    Button("Cancel", action: onDismiss).hydraButton(.outline).frame(maxWidth: .infinity)
-                    Button(confirmLabel, action: onConfirm)
-                        .hydraButton(destructive ? .danger : .primary)
-                        .disabled(!confirmEnabled)
-                        .frame(maxWidth: .infinity)
+                // Side by side in equal halves while both labels fit on one line; stacked
+                // otherwise ("Reset achievements", or any label at the largest text sizes).
+                ViewThatFits(in: .horizontal) {
+                    EqualWidthRow(spacing: 12) { cancelButton; confirmButton }
+                    // Stacked, the action goes on top and Cancel last, as in an iOS alert.
+                    VStack(spacing: 10) { confirmButton; cancelButton }
                 }
                 .padding(.top, 6)
             }
             .padding(24)
         }
         .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var cancelButton: some View {
+        Button(action: onDismiss) { Text("Cancel").lineLimit(1).frame(maxWidth: .infinity) }
+            .hydraButton(.outline)
+    }
+
+    private var confirmButton: some View {
+        Button(action: onConfirm) { Text(confirmLabel).lineLimit(1).frame(maxWidth: .infinity) }
+            .hydraButton(destructive ? .danger : .primary)
+            .disabled(!confirmEnabled)
+    }
+}
+
+/// Children side by side in equal widths. Its ideal width is the widest child's times the count,
+/// so `ViewThatFits` moves on to a stack as soon as any label would be cut in its half.
+struct EqualWidthRow: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let gaps = spacing * CGFloat(subviews.count - 1)
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
+        let width = proposal.width ?? (ideal.map(\.width).max() ?? 0) * CGFloat(subviews.count) + gaps
+        let cell = ProposedViewSize(width: (width - gaps) / CGFloat(subviews.count), height: nil)
+        let height = subviews.map { $0.sizeThatFits(cell).height }.max() ?? 0
+        if proposal.width != nil, let widest = ideal.map(\.width).max(), widest * CGFloat(subviews.count) + gaps > width {
+            // Too narrow for every label on one line: report the ideal so ViewThatFits skips it.
+            return CGSize(width: widest * CGFloat(subviews.count) + gaps, height: height)
+        }
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let cellWidth = (bounds.width - spacing * CGFloat(subviews.count - 1)) / CGFloat(subviews.count)
+        for (index, subview) in subviews.enumerated() {
+            let x = bounds.minX + CGFloat(index) * (cellWidth + spacing)
+            subview.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: cellWidth, height: bounds.height))
+        }
     }
 }
 
@@ -211,6 +258,7 @@ struct ResetAchievementsDialog: View {
             confirmLabel: "Reset achievements",
             confirmEnabled: !game.usesRetroAchievements || resetOnRetroAchievements,
             destructive: true,
+            icon: .trophy,
             onConfirm: onConfirm,
             onDismiss: onDismiss
         ) {
@@ -249,7 +297,7 @@ struct ResetPlaytimeDialog: View {
     let onDismiss: () -> Void
 
     var body: some View {
-        LibraryFormSheet(title: "Reset playtime", confirmLabel: "Reset playtime", destructive: true, onConfirm: onConfirm, onDismiss: onDismiss) {
+        LibraryFormSheet(title: "Reset playtime", confirmLabel: "Reset playtime", destructive: true, icon: .history, onConfirm: onConfirm, onDismiss: onDismiss) {
             Text("Are you sure you want to reset the playtime for \(game.game.title)? This will set your playtime to zero and remove the manually updated tag. This action cannot be undone.")
                 .font(HydraFont.body)
                 .foregroundStyle(HydraColors.secondary)
