@@ -19,7 +19,7 @@ Native Android companion for [Hydra Launcher](https://github.com/hydralauncher/h
 | Posting reviews | `POST /games/{shop}/{objectId}/reviews` (1–5 stars) |
 | Review threads: replies, voting, replying, deleting your replies | `/games/{shop}/{objectId}/reviews/{id}/answers` (oldest first, 20 a page), `PUT …/{id}/upvote` and `…/downvote` on reviews and replies, `POST …/answers`, `DELETE …/answers/{answerId}`. Replying needs an hour of playtime, as on desktop |
 | Review languages | Reviews and replies written in another language show the API's machine translation for the device language, with desktop's "Show original (translated from …)" toggle. Base languages are compared, so pt-BR reads pt reviews as written; your own always read as written |
-| Onboarding covers | Hydra API `/catalogue/hot` |
+| Onboarding covers | Hydra API `/catalogue/hot`, plus `/catalogue/search` for the classics |
 | Your achievement unlocks | `/users/{your id}/games/achievements` (without Hydra Cloud the API only reports the current session's unlocks) |
 | Recent searches | On the device (`hydra_search` preferences) |
 
