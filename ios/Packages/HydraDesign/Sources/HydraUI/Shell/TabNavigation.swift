@@ -1,0 +1,134 @@
+import Foundation
+
+/// The tab shell's navigation state: the selected tab and each tab's stack. Android keeps one
+/// NavHost over a tab shell; iOS gives each tab its own `NavigationStack` (see the "Tab bar spec"
+/// artboard), so Android's stack edits become edits of the selected tab's path here.
+///
+/// A plain value with the rules in one place, so the app shell stays thin and the rules are tested.
+public struct TabNavigation: Sendable {
+    /// What's on screen: the tab, how deep its stack is, and the route on top (nil at the root).
+    /// A new value for every push and pop, so the same screen twice in a row is two screen views.
+    public struct Shown: Equatable, Sendable {
+        public let tab: AppTab
+        public let depth: Int
+        public let route: AppRoute?
+    }
+
+    public private(set) var tab: AppTab
+    private var paths: [AppTab: [AppRoute]] = [:]
+    private var reselects: [AppTab: TabReselect] = [:]
+    private var settle: NavigationSettleGate
+
+    public init(tab: AppTab = .home, settle: NavigationSettleGate = NavigationSettleGate()) {
+        self.tab = tab
+        self.settle = settle
+    }
+
+    public func path(_ tab: AppTab) -> [AppRoute] { paths[tab] ?? [] }
+
+    public func reselect(_ tab: AppTab) -> TabReselect { reselects[tab] ?? TabReselect() }
+
+    public var shown: Shown {
+        let path = path(tab)
+        return Shown(tab: tab, depth: path.count, route: path.last)
+    }
+
+    // MARK: Tabs
+
+    /// A tap on the tab bar. Another tab switches to it, as it was left. The selected tab again
+    /// pops its stack to the root, or, already at the root, scrolls it to the top (Android's
+    /// `LocalTabReselects`), as in Apple's own apps.
+    public mutating func tapTab(_ next: AppTab) {
+        guard next == tab else {
+            tab = next
+            return
+        }
+        if path(next).isEmpty {
+            reselects[next] = reselect(next).next()
+        } else {
+            paths[next] = []
+        }
+    }
+
+    /// A shortcut to a tab from content: Home's "See library", a profile's "Friends" or
+    /// "Settings", a leaderboard's "Find friends". Android drops every screen over the tab shell
+    /// (`popToOnce<TabsRoute>`) and then selects the tab, so its section shows: here the current
+    /// tab's stack and the destination's both go back to their roots.
+    public mutating func show(_ next: AppTab) {
+        paths[tab] = []
+        paths[next] = []
+        tab = next
+    }
+
+    /// Ranking went away while selected (the leaderboards flag turned off): Home. Android's
+    /// `if (destinationsKnown && currentTab !in destinations) currentTab = Home`.
+    public mutating func keepSelection(in tabs: [AppTab], known: Bool) {
+        if known, !tabs.contains(tab) { tab = .home }
+    }
+
+    // MARK: Stack edits
+
+    /// A screen pushed from a screen on `tab`. Dropped when another push happened a moment ago (a
+    /// double tap, Android's `navigateOnce`), and when it's the chat already on top (Android opens
+    /// chats with `launchSingleTop`).
+    public mutating func push(_ route: AppRoute, on tab: AppTab, now: ContinuousClock.Instant = .now) {
+        if route.launchesSingleTop, path(tab).last == route { return }
+        guard settle.shouldPush(at: now) else { return }
+        paths[tab, default: []].append(route)
+    }
+
+    /// The `NavigationStack(path:)` binding's setter: a `NavigationLink(value:)` push goes through
+    /// the same settle gate; pops, from the back button or the edge swipe, always go through.
+    public mutating func setPath(_ new: [AppRoute], on tab: AppTab, now: ContinuousClock.Instant = .now) {
+        if NavigationSettleGate.isPush(from: path(tab), to: new), !settle.shouldPush(at: now) { return }
+        paths[tab] = new
+    }
+
+    /// Swaps the screen on top of `tab` for `route`: the surprise game rolling again
+    /// (`replaceWithSurpriseGame`), the next screenshot while browsing (`replaceScreenshot`). Both
+    /// go through Android's `navigateOnce`, so this does too.
+    public mutating func replaceTop(_ route: AppRoute, on tab: AppTab, now: ContinuousClock.Instant = .now) {
+        guard settle.shouldPush(at: now) else { return }
+        var path = path(tab)
+        if !path.isEmpty { path.removeLast() }
+        path.append(route)
+        paths[tab] = path
+    }
+
+    /// Back to the screen under the top one when it `matches`, else a push of `route`. Android's
+    /// `navigateBackToGame`. With one screen pushed, the one under it is the tab's root, which
+    /// never matches.
+    public mutating func back(on tab: AppTab, to matches: (AppRoute) -> Bool, orPush route: AppRoute, now: ContinuousClock.Instant = .now) {
+        let path = path(tab)
+        if path.count >= 2, matches(path[path.count - 2]) {
+            paths[tab] = Array(path.dropLast())
+        } else {
+            push(route, on: tab, now: now)
+        }
+    }
+
+    /// A tapped push's screen: its tab shows, and the screen goes on top of whatever that tab shows.
+    /// Never dropped by the settle gate (Android waits for navigation to settle, then opens it); a
+    /// chat already on top isn't opened twice.
+    public mutating func open(_ route: AppRoute, on tab: AppTab) {
+        self.tab = tab
+        if route.launchesSingleTop, path(tab).last == route { return }
+        paths[tab, default: []].append(route)
+    }
+
+    /// Debug launches (`-HydraRoute`): `tab` with only `route` pushed.
+    public mutating func reset(tab: AppTab, route: AppRoute?) {
+        self.tab = tab
+        paths[tab] = route.map { [$0] } ?? []
+    }
+}
+
+extension AppRoute {
+    /// Android opens these with `launchSingleTop`: the same one on top isn't pushed again.
+    public var launchesSingleTop: Bool {
+        switch self {
+        case .conversation, .officialChat: true
+        default: false
+        }
+    }
+}

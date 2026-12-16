@@ -271,6 +271,9 @@ final class Analytics {
         config.rageClickConfig.enabled = false
         config.preloadFeatureFlags = false
         config.sendFeatureFlagEvent = false
+        // Android also turns surveys and session replay off. Here session replay and error
+        // autocapture are off by default, and surveys aren't built: Xcode builds the package
+        // without its `Surveys` trait, so `config.surveys` doesn't exist. If it ever does, set it false.
         config.personProfiles = .identifiedOnly
         let dailyLimit = dailyLimit
         config.setBeforeSend { event in

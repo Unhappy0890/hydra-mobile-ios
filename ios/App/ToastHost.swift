@@ -6,6 +6,8 @@ import HydraUI
 /// announced to VoiceOver. See the "Sheets, dialogs & toasts" artboard.
 struct ToastHost: View {
     @Binding var toast: Toast?
+    /// From the bottom of the safe area: over the tab bar, and over the offline banner while it shows.
+    var bottomInset: CGFloat
 
     var body: some View {
         ZStack {
@@ -22,7 +24,7 @@ struct ToastHost: View {
         }
         .animation(.spring(duration: 0.4, bounce: 0.25), value: toast?.id)
         .padding(.horizontal, 16)
-        .padding(.bottom, 96)
+        .padding(.bottom, bottomInset)
     }
 }
 

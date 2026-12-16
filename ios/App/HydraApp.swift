@@ -1,5 +1,6 @@
 import SwiftUI
 import HydraData
+import HydraDesign
 import HydraNetwork
 import HydraUI
 
@@ -34,6 +35,7 @@ final class AppServices {
     let pushCenter: PushCenter
     let diagnostics = Diagnostics()
     private var started = false
+    private var prefetching: Task<Void, Never>?
 
     private init() {
         let preferences = UserDefaultsKeyValueStore()
@@ -54,6 +56,10 @@ final class AppServices {
         diagnostics.start()
         pushRegistrar.start()
         analytics.start()
+        // Android's `imagePrefetcher.start(scope)`: library artwork and your pictures, on Wi-Fi only.
+        prefetching = Task.detached(priority: .utility) { [dependencies] in
+            await RemoteImagePrefetcher.shared.run(ImagePrefetchURLs.updates(dependencies: dependencies))
+        }
     }
 
     private static func graph() -> HydraDependencies {

@@ -1,0 +1,363 @@
+import Foundation
+import Testing
+import HydraData
+import HydraModel
+@testable import HydraUI
+
+/// Polls `condition` on the main actor until it holds or two seconds pass.
+@MainActor private func eventually(_ condition: @MainActor () -> Bool) async -> Bool {
+    for _ in 0..<200 {
+        if condition() { return true }
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    return condition()
+}
+
+/// `HydraDependencies.fake()` with some repositories swapped.
+private func dependencies(
+    onboarded: Bool = true,
+    friends: (any FriendsRepository)? = nil,
+    chat: (any ChatRepository)? = nil,
+    officialChat: (any OfficialChatRepository)? = nil,
+    leaderboards: (any LeaderboardsRepository)? = nil,
+    notifications: (any NotificationsRepository)? = nil,
+    networkMonitor: (any NetworkMonitor)? = nil,
+    library: (any LibraryRepository)? = nil
+) -> HydraDependencies {
+    let base = HydraDependencies.fake(onboarded: onboarded)
+    return HydraDependencies(
+        environment: base.environment,
+        api: base.api,
+        catalogue: base.catalogue,
+        library: library ?? base.library,
+        librarySearchHistory: base.librarySearchHistory,
+        friends: friends ?? base.friends,
+        chat: chat ?? base.chat,
+        officialChat: officialChat ?? base.officialChat,
+        profile: base.profile,
+        recompilations: base.recompilations,
+        cloud: base.cloud,
+        leaderboards: leaderboards ?? base.leaderboards,
+        screenshots: base.screenshots,
+        notifications: notifications ?? base.notifications,
+        displayPreferences: base.displayPreferences,
+        searchHistory: base.searchHistory,
+        settings: base.settings,
+        session: base.session,
+        onboarding: base.onboarding,
+        networkMonitor: networkMonitor ?? base.networkMonitor,
+        push: base.push
+    )
+}
+
+/// Counts `refreshCount()` calls; everything else is the fake's.
+private final class CountingNotifications: NotificationsRepository, @unchecked Sendable {
+    let base = FakeNotificationsRepository()
+    private(set) var refreshes = 0
+
+    var unreadCount: AsyncStream<Int> { base.unreadCount }
+    var currentUnreadCount: Int { base.currentUnreadCount }
+    func changes() -> AsyncStream<Void> { base.changes() }
+    func refreshCount() async throws { refreshes += 1 }
+    func page(skip: Int, take: Int, unreadOnly: Bool) async throws -> NotificationPage { try await base.page(skip: skip, take: take, unreadOnly: unreadOnly) }
+    func markRead(id: String) async throws -> Bool { try await base.markRead(id: id) }
+    func markAllRead() async throws -> Bool { try await base.markAllRead() }
+    func delete(id: String, wasUnread: Bool) async throws -> Bool { try await base.delete(id: id, wasUnread: wasUnread) }
+    func clearAll() async throws -> Bool { try await base.clearAll() }
+    func fromPush(id: String, type: String, variablesJson: String?, pictureUrl: String?, url: String?) async throws -> HydraNotification {
+        try await base.fromPush(id: id, type: type, variablesJson: variablesJson, pictureUrl: pictureUrl, url: url)
+    }
+}
+
+/// Records `setForeground`; everything else is the fake's.
+private final class ForegroundOfficialChat: OfficialChatRepository, @unchecked Sendable {
+    let base: FakeOfficialChatRepository
+    private(set) var foregrounds: [Bool] = []
+
+    init(unread: Int = 1) { base = FakeOfficialChatRepository(unread: unread) }
+
+    var thread: AsyncStream<ChatThread> { base.thread }
+    var currentThread: ChatThread { base.currentThread }
+    var unreadCount: AsyncStream<Int> { base.unreadCount }
+    var currentUnreadCount: Int { base.currentUnreadCount }
+    func open() async throws { try await base.open() }
+    func loadOlder() async throws { try await base.loadOlder() }
+    func markRead() { base.markRead() }
+    func setForeground(foreground: Bool) { foregrounds.append(foreground) }
+}
+
+@MainActor @Suite struct AppShellModelTests {
+    @Test func onboardedGoesToTheTabsAndReportsTheStart() async {
+        var launches: [AppShellModel.Launch] = []
+        let model = AppShellModel(dependencies: dependencies()) { launches.append($0) }
+        let running = Task { await model.start() }
+        defer { running.cancel() }
+        #expect(await eventually { model.launch == .main })
+        #expect(launches == [.main])
+    }
+
+    @Test func notOnboardedShowsOnboarding() async {
+        let model = AppShellModel(dependencies: dependencies(onboarded: false))
+        let running = Task { await model.start() }
+        defer { running.cancel() }
+        #expect(await eventually { model.launch == .onboarding })
+    }
+
+    /// Android's `signIn()`: a guest's "Sign in" goes back to onboarding, where signing in lives.
+    @Test func guestSignInGoesBackToOnboarding() async {
+        var launches: [AppShellModel.Launch] = []
+        let model = AppShellModel(dependencies: dependencies()) { launches.append($0) }
+        let running = Task { await model.start() }
+        defer { running.cancel() }
+        #expect(await eventually { model.launch == .main })
+        model.requestSignIn()
+        #expect(await eventually { model.launch == .onboarding })
+        #expect(launches == [.main, .onboarding])
+    }
+
+    @Test func friendsBadgeCountsReceivedRequestsAndUnreadMessages() async {
+        let requests = [
+            FriendRequest(id: "r1", user: FakeData.ana, direction: .received, createdAt: 0),
+            FriendRequest(id: "r2", user: FakeData.bruno, direction: .received, createdAt: 0),
+            FriendRequest(id: "r3", user: FakeData.me, direction: .sent, createdAt: 0),
+        ]
+        let model = AppShellModel(dependencies: dependencies(
+            friends: FakeFriendsRepository(requests: requests),
+            chat: FakeChatRepository(unread: [FakeData.ana.id: 3, FakeData.bruno.id: 1]),
+            officialChat: FakeOfficialChatRepository(unread: 2)
+        ))
+        let running = Task { await model.start() }
+        defer { running.cancel() }
+        #expect(await eventually { model.friendsBadge == 2 + 4 + 2 })
+    }
+
+    @Test func badgeTextCapsAt99AndHidesAtZero() {
+        #expect(AppShellModel.badgeText(0) == nil)
+        #expect(AppShellModel.badgeText(7) == "7")
+        #expect(AppShellModel.badgeText(99) == "99")
+        #expect(AppShellModel.badgeText(100) == "99+")
+        #expect(AppShellModel.badgeAccessibilityLabel(12) == "12 new")
+    }
+
+    @Test func rankingTabFollowsTheLeaderboardsFlag() async {
+        let leaderboards = FakeLeaderboardsRepository(features: LeaderboardFeatures(known: false, enabled: false, extended: false, reports: false))
+        let model = AppShellModel(dependencies: dependencies(leaderboards: leaderboards))
+        // The first value is the repository's current one, before any stream arrives.
+        #expect(model.tabs == [.home, .library, .friends, .settings])
+        #expect(!model.tabsKnown)
+        let running = Task { await model.start() }
+        defer { running.cancel() }
+        leaderboards.setFeatures(LeaderboardFeatures(known: true, enabled: true, extended: false, reports: false))
+        #expect(await eventually { model.tabs == AppTab.allCases && model.tabsKnown })
+        leaderboards.setFeatures(LeaderboardFeatures(known: true, enabled: false, extended: false, reports: false))
+        #expect(await eventually { model.tabs == [.home, .library, .friends, .settings] })
+    }
+
+    @Test func offlineShowsOnlyAfterTheGraceAndHidesAtOnce() async throws {
+        let network = FakeNetworkMonitor(online: true)
+        let model = AppShellModel(dependencies: dependencies(networkMonitor: network), offlineGrace: .milliseconds(300))
+        let running = Task { await model.start() }
+        defer { running.cancel() }
+        try await Task.sleep(for: .milliseconds(50))
+        network.setOnline(false)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!model.offline)
+        #expect(await eventually { model.offline })
+        network.setOnline(true)
+        #expect(await eventually { !model.offline })
+    }
+
+    @Test func aBlipShorterThanTheGraceNeverShows() async throws {
+        let network = FakeNetworkMonitor(online: true)
+        let model = AppShellModel(dependencies: dependencies(networkMonitor: network), offlineGrace: .milliseconds(300))
+        let running = Task { await model.start() }
+        defer { running.cancel() }
+        try await Task.sleep(for: .milliseconds(50))
+        network.setOnline(false)
+        try await Task.sleep(for: .milliseconds(100))
+        network.setOnline(true)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(!model.offline)
+    }
+
+    @Test func foregroundRefreshesTheNotificationsCountAndTheChats() async {
+        let notifications = CountingNotifications()
+        let official = ForegroundOfficialChat()
+        let model = AppShellModel(dependencies: dependencies(officialChat: official, notifications: notifications))
+        model.setForeground(true)
+        #expect(await eventually { notifications.refreshes == 1 })
+        model.setForeground(false)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(notifications.refreshes == 1)
+        #expect(official.foregrounds == [true, false])
+    }
+}
+
+@Suite struct TabNavigationTests {
+    private let start = ContinuousClock.now
+    private func at(_ millis: Int) -> ContinuousClock.Instant { start.advanced(by: .milliseconds(millis)) }
+
+    @Test func tappingAnotherTabKeepsEachStack() {
+        var navigation = TabNavigation()
+        navigation.push(.search, on: .home, now: at(0))
+        navigation.tapTab(.library)
+        #expect(navigation.tab == .library)
+        navigation.tapTab(.home)
+        #expect(navigation.path(.home) == [.search])
+    }
+
+    @Test func reselectPopsToRootThenScrollsToTop() {
+        var navigation = TabNavigation()
+        navigation.push(.search, on: .home, now: at(0))
+        navigation.tapTab(.home)
+        #expect(navigation.path(.home).isEmpty)
+        #expect(navigation.reselect(.home).count == 0)
+        navigation.tapTab(.home)
+        #expect(navigation.reselect(.home).count == 1)
+        #expect(navigation.reselect(.library).count == 0)
+    }
+
+    /// Android's `popToOnce<TabsRoute>` then `currentTab = Friends`: the detail screens go and the
+    /// tab's section shows.
+    @Test func showingATabFromContentDropsPushedScreens() {
+        var navigation = TabNavigation()
+        navigation.push(.officialChat, on: .friends, now: at(0))
+        navigation.tapTab(.home)
+        navigation.push(.game(gameId: "steam:1"), on: .home, now: at(1_000))
+        navigation.push(.profile(userId: "u-1"), on: .home, now: at(2_000))
+        navigation.show(.friends)
+        #expect(navigation.tab == .friends)
+        #expect(navigation.path(.home).isEmpty)
+        #expect(navigation.path(.friends).isEmpty)
+    }
+
+    @Test func aSecondPushWithinTheSettleTimeIsDropped() {
+        var navigation = TabNavigation()
+        navigation.push(.game(gameId: "steam:1"), on: .home, now: at(0))
+        navigation.push(.game(gameId: "steam:1"), on: .home, now: at(100))
+        #expect(navigation.path(.home).count == 1)
+        navigation.push(.game(gameId: "steam:2"), on: .home, now: at(1_000))
+        #expect(navigation.path(.home).count == 2)
+    }
+
+    @Test func linkPushesAreGatedButPopsAlwaysGoThrough() {
+        var navigation = TabNavigation()
+        navigation.setPath([.search], on: .home, now: at(0))
+        navigation.setPath([.search, .notifications], on: .home, now: at(100))
+        #expect(navigation.path(.home) == [.search])
+        navigation.setPath([], on: .home, now: at(150))
+        #expect(navigation.path(.home).isEmpty)
+    }
+
+    /// `launchSingleTop`: the chat already on top isn't pushed again.
+    @Test func chatsAreSingleTop() {
+        let chat = AppRoute.conversation(friendId: "u-1", displayName: "Ana")
+        var navigation = TabNavigation()
+        navigation.push(chat, on: .friends, now: at(0))
+        navigation.push(chat, on: .friends, now: at(1_000))
+        #expect(navigation.path(.friends) == [chat])
+        navigation.push(.profile(userId: "u-1"), on: .friends, now: at(2_000))
+        navigation.push(chat, on: .friends, now: at(3_000))
+        #expect(navigation.path(.friends).count == 3)
+    }
+
+    @Test func replaceTopSwapsTheScreenOnTop() {
+        var navigation = TabNavigation()
+        navigation.push(.game(gameId: "steam:1", fromSurprise: true), on: .home, now: at(0))
+        navigation.replaceTop(.game(gameId: "steam:2", fromSurprise: true), on: .home, now: at(1_000))
+        #expect(navigation.path(.home) == [.game(gameId: "steam:2", fromSurprise: true)])
+    }
+
+    @Test func backToGamePopsOnlyWhenTheScreenUnderIsThatGame() {
+        let game = AppRoute.game(gameId: "steam:1")
+        var navigation = TabNavigation()
+        navigation.push(game, on: .home, now: at(0))
+        navigation.push(.recompilation(objectId: "1", slug: "x"), on: .home, now: at(1_000))
+        navigation.back(on: .home, to: { $0 == game }, orPush: game, now: at(2_000))
+        #expect(navigation.path(.home) == [game])
+        // One screen pushed: the one under it is the root, so the game is pushed.
+        navigation.back(on: .home, to: { $0 == game }, orPush: game, now: at(3_000))
+        #expect(navigation.path(.home) == [game, game])
+    }
+
+    @Test func aTappedPushShowsItsTabAndIsNeverDropped() {
+        let chat = AppRoute.conversation(friendId: "u-1", displayName: "Ana")
+        var navigation = TabNavigation()
+        navigation.push(.search, on: .home, now: .now)
+        navigation.open(chat, on: .friends)
+        #expect(navigation.tab == .friends)
+        #expect(navigation.path(.friends) == [chat])
+        navigation.open(chat, on: .friends)
+        #expect(navigation.path(.friends) == [chat])
+        navigation.open(.notifications, on: .home)
+        navigation.open(.notifications, on: .home)
+        #expect(navigation.path(.home) == [.search, .notifications, .notifications])
+    }
+
+    @Test func rankingRemovedWhileSelectedFallsBackToHome() {
+        var navigation = TabNavigation(tab: .ranking)
+        let withoutRanking: [AppTab] = [.home, .library, .friends, .settings]
+        navigation.keepSelection(in: withoutRanking, known: false)
+        #expect(navigation.tab == .ranking)
+        navigation.keepSelection(in: AppTab.allCases, known: true)
+        #expect(navigation.tab == .ranking)
+        navigation.keepSelection(in: withoutRanking, known: true)
+        #expect(navigation.tab == .home)
+    }
+
+    @Test func shownChangesWithEveryPush() {
+        var navigation = TabNavigation()
+        let root = navigation.shown
+        navigation.push(.game(gameId: "steam:1"), on: .home, now: at(0))
+        let first = navigation.shown
+        navigation.push(.game(gameId: "steam:1"), on: .home, now: at(1_000))
+        #expect(root.route == nil)
+        #expect(first != navigation.shown)
+        #expect(navigation.shown.depth == 2)
+    }
+}
+
+@Suite struct ImagePrefetchURLsTests {
+    private let api = URL(string: "https://api.example/")!
+
+    @Test func ownPicturesThenCoversThenHeroesAndLogos() {
+        var me = FakeData.profile(for: FakeData.me)
+        me.backgroundUrl = "https://cdn/banner.jpg"
+        let a = Game(id: "a", title: "A", coverUrl: "https://cdn/a-cover", heroUrl: "https://cdn/a-hero", logoUrl: "https://cdn/a-logo")
+        let b = Game(id: "b", title: "B", coverUrl: "https://cdn/b-cover", heroUrl: nil, logoUrl: " ")
+        let games = [a, b].map { LibraryGame(game: $0, playtimeMinutes: 0, lastPlayedAt: nil, achievementsUnlocked: 0, achievementsTotal: 0, isFavorite: false, collectionIds: []) }
+        #expect(ImagePrefetchURLs.urls(games: games, me: me, apiURL: api) == [
+            "https://api.example/avatars?seed=u-me",
+            "https://cdn/banner.jpg",
+            "https://cdn/a-cover",
+            "https://cdn/b-cover",
+            "https://cdn/a-hero",
+            "https://cdn/a-logo",
+        ])
+    }
+
+    /// Guests and the loading placeholder carry no friend code: their pictures aren't fetched.
+    @Test func noFriendCodeSkipsOwnPictures() {
+        var me = FakeData.profile(for: FakeData.me)
+        me.friendCode = nil
+        me.backgroundUrl = "https://cdn/banner.jpg"
+        let game = LibraryGame(game: Game(id: "a", title: "A", coverUrl: "https://cdn/a"), playtimeMinutes: 0, lastPlayedAt: nil, achievementsUnlocked: 0, achievementsTotal: 0, isFavorite: false, collectionIds: [])
+        #expect(ImagePrefetchURLs.urls(games: [game, game], me: me, apiURL: api) == ["https://cdn/a"])
+    }
+
+    @Test func updatesAreEmptyUnlessOnlineAndUnmetered() async {
+        let network = FakeNetworkMonitor(online: true, unmetered: false)
+        var updates = ImagePrefetchURLs.updates(dependencies: dependencies(networkMonitor: network)).makeAsyncIterator()
+        let first = await updates.next()
+        #expect(first == [])
+        network.setOnline(false)
+        let second = await updates.next()
+        #expect(second == [])
+    }
+
+    @Test func updatesListTheLibraryOnWiFi() async {
+        var updates = ImagePrefetchURLs.updates(dependencies: dependencies(networkMonitor: FakeNetworkMonitor(online: true, unmetered: true))).makeAsyncIterator()
+        let urls = await updates.next() ?? []
+        #expect(urls.contains(FakeData.witcher.coverUrl))
+    }
+}

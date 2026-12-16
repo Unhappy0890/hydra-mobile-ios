@@ -93,16 +93,15 @@ final class PushCenter {
     /// A tapped push. Android's `openPush`, which `MainActivity` calls with the push's data.
     ///
     /// iOS shows a push without running the app, so a push meant for someone else (an account
-    /// signed out since) can show; Android drops those before they're drawn. Tapping one opens
-    /// the app without going anywhere.
+    /// signed out since) can show; Android drops those before they're drawn, and drops a push
+    /// that names no recipient at all (`HydraMessagingService`). Tapping one of those opens the
+    /// app without going anywhere.
     func open(_ data: [String: String]) {
         Task {
             let kind = data[PushMessage.kind] ?? "?"
-            if let recipientId = data[PushMessage.recipientId] {
-                guard (try? await push.signedInUserId()) == recipientId else {
-                    Self.logger.notice("Tapped a \(kind, privacy: .public) push for another account, not opened")
-                    return
-                }
+            guard let recipientId = data[PushMessage.recipientId], (try? await push.signedInUserId()) == recipientId else {
+                Self.logger.notice("Tapped a \(kind, privacy: .public) push for another account, not opened")
+                return
             }
             if PushMessage.kinds.contains(kind) { analytics.pushOpened(kind: kind) }
             guard let target = await target(for: data) else {

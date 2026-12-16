@@ -9,21 +9,29 @@ import LeaderboardsFeature
 import LibraryFeature
 import SettingsFeature
 
-/// The five tabs, each with its own NavigationStack. iOS conventions over Android's: the bar stays
-/// on pushed screens (screens that must hide it, chat and full-screen media, do so themselves with
-/// `.toolbarVisibility(.hidden, for: .tabBar)`), there is no "back returns to Home", and tapping
-/// the selected tab pops it to its root. See the "Tab bar spec" artboard.
+/// The tabs, each with its own NavigationStack (`TabNavigation` holds the rules). iOS conventions
+/// over Android's: the bar stays on pushed screens (screens that must hide it, chat and
+/// full-screen media, do so themselves with `.toolbarVisibility(.hidden, for: .tabBar)`), there is
+/// no "back returns to Home", and tapping the selected tab pops it to its root. See the "Tab bar
+/// spec" artboard. Android's `HydraMainContent` + `HydraTabsShell`.
+///
+/// Debug states (`-HydraOpen`): `shell.toast` shows a toast with an action.
 struct TabShell: View {
     let dependencies: HydraDependencies
-    let model: AppModel
+    let model: AppShellModel
 
-    @State private var tab: AppTab = .home
-    @State private var paths: [AppTab: [AppRoute]] = [:]
+    @State private var navigation = TabNavigation()
     @State private var toast: Toast?
-    @State private var reselects: [AppTab: TabReselect] = [:]
-    @State private var settle = NavigationSettleGate()
+    @State private var bannerHeight: CGFloat = 0
     @Environment(\.screen) private var screen
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(PushCenter.self) private var push: PushCenter?
+
+    /// Where the offline banner rests: on the floating tab bar.
+    private static let bannerInset: CGFloat = 62
+    /// Where toasts rest without the banner, as on the "Sheets, dialogs & toasts" artboard.
+    private static let toastInset: CGFloat = 96
 
     var body: some View {
         TabView(selection: selection) {
@@ -36,9 +44,12 @@ struct TabShell: View {
             Tab("Friends", systemImage: "person.2", value: AppTab.friends) {
                 stack(.friends) { FriendsScreen(dependencies: dependencies) }
             }
-            .badge(model.friendsBadge)
-            Tab("Ranking", systemImage: "trophy", value: AppTab.ranking) {
-                stack(.ranking) { LeaderboardsScreen(dependencies: dependencies) }
+            .badge(friendsBadge)
+            // Only while leaderboards are on (Android's `destinations`).
+            if model.tabs.contains(.ranking) {
+                Tab("Ranking", systemImage: "trophy", value: AppTab.ranking) {
+                    stack(.ranking) { LeaderboardsScreen(dependencies: dependencies) }
+                }
             }
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
                 stack(.settings) { SettingsScreen(dependencies: dependencies) }
@@ -48,19 +59,35 @@ struct TabShell: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         // Android's CloudGiftPrompt sits above the tabs: an unclaimed gift asks once, on any tab.
         .cloudGiftPrompt(dependencies: dependencies)
-        .overlay(alignment: .bottom) { ToastHost(toast: $toast) }
-        .environment(\.selectTab, SelectTabAction { tab = $0 })
-        .environment(\.navigate, NavigateAction { route in push(route, on: tab) })
+        .overlay(alignment: .bottom) {
+            OfflineBanner(isVisible: model.offline)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { bannerHeight = $0 }
+                .padding(.bottom, Self.bannerInset)
+                .allowsHitTesting(false)
+        }
+        .overlay(alignment: .bottom) {
+            // Toasts stack on the offline banner while it shows (Android's `bottomInset + bannerHeight`).
+            ToastHost(toast: $toast, bottomInset: Self.toastInset + (model.offline ? bannerHeight : 0))
+                .animation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion), value: model.offline)
+        }
+        .environment(\.selectTab, SelectTabAction { navigation.show($0) })
+        .environment(\.navigate, NavigateAction { route in navigation.push(route, on: navigation.tab) })
         .environment(\.account, AccountAccess(signedIn: model.signedIn, requestSignIn: { model.requestSignIn() }))
         .environment(\.toast, ToastAction { toast = $0 })
         .environment(\.isOffline, model.offline)
         .environment(\.displayPreferences, model.displayPreferences)
         .environment(\.hydraAPIURL, dependencies.environment.apiURL)
         // Android reports the shown back-stack entry: the tab on the tabs, else the route on top.
-        .onChange(of: shownScreen, initial: true) { screen(shownScreen.name) }
+        .onChange(of: navigation.shown, initial: true) { screen(Self.screenName(navigation.shown)) }
         .onChange(of: push?.pending, initial: true) {
             if let pending = push?.pending { open(pending) }
         }
+        .onChange(of: model.tabs, initial: true) { keepSelection() }
+        .onChange(of: model.tabsKnown) { keepSelection() }
+        // Android's `LifecycleStartEffect`: on screen from start to stop. An inactive app (Control
+        // Center, the app switcher) still counts, as a started activity does.
+        .onChange(of: scenePhase != .background, initial: true) { _, foreground in model.setForeground(foreground) }
+        .onDisappear { model.setForeground(false) }
         .task {
             #if DEBUG
             // Fake runs are for screenshots: no system permission alert over them.
@@ -70,59 +97,36 @@ struct TabShell: View {
         }
         #if DEBUG
         .task {
-            if let (debugTab, route) = DebugRoutes.requested {
-                tab = debugTab
-                paths[debugTab] = route.map { [$0] } ?? []
+            if let (debugTab, route) = DebugRoutes.requested { navigation.reset(tab: debugTab, route: route) }
+            if UserDefaults.standard.string(forKey: "HydraOpen") == "shell.toast" {
+                toast = Toast("Added to your library", style: .success, action: Toast.Action("Undo") {})
             }
         }
         #endif
     }
 
-    /// What's on screen: the selected tab's top route, or its root. A new value for every push
-    /// and pop, so the same screen twice in a row (game to game) is two screen views.
-    private struct ShownScreen: Equatable {
-        let tab: AppTab
-        let depth: Int
-        let route: AppRoute?
-
-        var name: String { route.map(RouteDestination.screenName(for:)) ?? tab.rawValue }
+    private var friendsBadge: Text? {
+        let count = model.friendsBadge
+        return AppShellModel.badgeText(count).map { Text($0).accessibilityLabel(AppShellModel.badgeAccessibilityLabel(count)) }
     }
 
-    private var shownScreen: ShownScreen {
-        let path = paths[tab] ?? []
-        return ShownScreen(tab: tab, depth: path.count, route: path.last)
+    private static func screenName(_ shown: TabNavigation.Shown) -> String {
+        shown.route.map(RouteDestination.screenName(for:)) ?? shown.tab.rawValue
+    }
+
+    private func keepSelection() {
+        navigation.keepSelection(in: model.tabs, known: model.tabsKnown)
     }
 
     /// A tapped push: its screen on its tab's stack. Android's `PushNavigationEffect`.
     private func open(_ pending: PushCenter.Pending) {
         let (destination, route) = pending.target.destination
-        tab = destination
-        var path = paths[destination] ?? []
-        if !(pending.target.singleTop && path.last == route) { path.append(route) }
-        paths[destination] = path
+        navigation.open(route, on: destination)
         push?.consume(pending)
     }
 
-    /// Reselecting the current tab pops it to its root; reselecting a tab already at its root
-    /// scrolls it to the top (Android's `LocalTabReselects`).
     private var selection: Binding<AppTab> {
-        Binding(
-            get: { tab },
-            set: { newValue in
-                guard newValue == tab else { tab = newValue; return }
-                if paths[newValue, default: []].isEmpty {
-                    reselects[newValue] = (reselects[newValue] ?? TabReselect()).next()
-                } else {
-                    paths[newValue] = []
-                }
-            }
-        )
-    }
-
-    /// A push, unless one just happened: a double tap opens one screen, as Android's `navigateOnce`.
-    private func push(_ route: AppRoute, on tab: AppTab) {
-        guard settle.shouldPush() else { return }
-        paths[tab, default: []].append(route)
+        Binding(get: { navigation.tab }, set: { navigation.tapTab($0) })
     }
 
     private func stack(_ tab: AppTab, @ViewBuilder root: () -> some View) -> some View {
@@ -134,33 +138,17 @@ struct TabShell: View {
                     }
             }
         }
-        .environment(\.navigate, NavigateAction { route in push(route, on: tab) })
-        .environment(\.tabReselect, reselects[tab] ?? TabReselect())
+        .environment(\.navigate, NavigateAction { route in navigation.push(route, on: tab) })
+        .environment(\.tabReselect, navigation.reselect(tab))
         .environment(\.stack, StackAction(
-            replaceTop: { route in
-                var path = paths[tab] ?? []
-                if !path.isEmpty { path.removeLast() }
-                path.append(route)
-                paths[tab] = path
-            },
-            backOrPush: { matches, route in
-                let path = paths[tab] ?? []
-                // The screen under the top one; the tab's root when only one is pushed (no route).
-                if path.count >= 2, matches(path[path.count - 2]) {
-                    paths[tab] = Array(path.dropLast())
-                } else {
-                    push(route, on: tab)
-                }
-            }
+            replaceTop: { route in navigation.replaceTop(route, on: tab) },
+            backOrPush: { matches, route in navigation.back(on: tab, to: matches, orPush: route) }
         ))
     }
 
     /// A `NavigationLink(value:)` push goes through the same settle gate as `navigate`.
     private func path(for tab: AppTab) -> Binding<[AppRoute]> {
-        Binding(get: { paths[tab] ?? [] }, set: { new in
-            if NavigationSettleGate.isPush(from: paths[tab] ?? [], to: new), !settle.shouldPush() { return }
-            paths[tab] = new
-        })
+        Binding(get: { navigation.path(tab) }, set: { navigation.setPath($0, on: tab) })
     }
 }
 

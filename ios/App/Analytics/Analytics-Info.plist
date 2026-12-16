@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Merged into the generated Info.plist (GENERATE_INFOPLIST_FILE). Android's BuildConfig.POSTHOG_TOKEN and
+  Merged into the generated Info.plist (GENERATE_INFOPLIST_FILE): the launch screen, and Android's BuildConfig.POSTHOG_TOKEN and
   ANALYTICS_CONFIG_URL: set HYDRA_POSTHOG_TOKEN and HYDRA_ANALYTICS_CONFIG_URL (environment or xcodebuild
   build settings). Both stay empty unless HYDRA_ENVIRONMENT=production, as Android's staging builds.
 -->
 <plist version="1.0">
 <dict>
+	<!-- Android's system splash: a blank SurfaceLowest (#0D0D0D) until the session is restored. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 	<key>HydraAnalyticsConfigURL</key>
 	<string>$(HYDRA_ANALYTICS_CONFIG_URL_$(HYDRA_ENVIRONMENT))</string>
 	<key>HydraPostHogToken</key>
