@@ -136,6 +136,23 @@ struct TabShell: View {
         }
         .environment(\.navigate, NavigateAction { route in push(route, on: tab) })
         .environment(\.tabReselect, reselects[tab] ?? TabReselect())
+        .environment(\.stack, StackAction(
+            replaceTop: { route in
+                var path = paths[tab] ?? []
+                if !path.isEmpty { path.removeLast() }
+                path.append(route)
+                paths[tab] = path
+            },
+            backOrPush: { matches, route in
+                let path = paths[tab] ?? []
+                // The screen under the top one; the tab's root when only one is pushed (no route).
+                if path.count >= 2, matches(path[path.count - 2]) {
+                    paths[tab] = Array(path.dropLast())
+                } else {
+                    push(route, on: tab)
+                }
+            }
+        ))
     }
 
     /// A `NavigationLink(value:)` push goes through the same settle gate as `navigate`.

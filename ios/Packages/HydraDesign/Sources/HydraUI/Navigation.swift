@@ -14,6 +14,34 @@ public struct NavigateAction: Sendable {
     }
 }
 
+/// Stack edits beyond a push, Android's `popUpTo` navigations: `@Environment(\.stack) var stack`.
+/// - `replaceTop(_:)` swaps the screen on top for `route`: the surprise game rolling again
+///   (`replaceWithSurpriseGame`), the next screenshot while browsing (`replaceScreenshot`).
+/// - `back(to:orPush:)` pops to the previous screen when it is `matches`, else pushes `route`:
+///   `navigateBackToGame`.
+public struct StackAction: Sendable {
+    private let replace: @MainActor @Sendable (AppRoute) -> Void
+    private let backOrPush: @MainActor @Sendable (@MainActor (AppRoute) -> Bool, AppRoute) -> Void
+
+    public init(
+        replaceTop: @escaping @MainActor @Sendable (AppRoute) -> Void,
+        backOrPush: @escaping @MainActor @Sendable (@MainActor (AppRoute) -> Bool, AppRoute) -> Void
+    ) {
+        replace = replaceTop
+        self.backOrPush = backOrPush
+    }
+
+    @MainActor public func replaceTop(_ route: AppRoute) {
+        replace(route)
+    }
+
+    @MainActor public func back(to matches: @MainActor (AppRoute) -> Bool, orPush route: AppRoute) {
+        backOrPush(matches, route)
+    }
+
+    public static let none = StackAction(replaceTop: { _ in }, backOrPush: { _, _ in })
+}
+
 /// Switches tab ("See library" on Home opens the Library tab).
 public struct SelectTabAction: Sendable {
     private let action: @MainActor @Sendable (AppTab) -> Void
@@ -86,6 +114,7 @@ public struct Toast: Identifiable, Sendable {
 
 extension EnvironmentValues {
     @Entry public var navigate = NavigateAction { _ in }
+    @Entry public var stack = StackAction.none
     @Entry public var selectTab = SelectTabAction { _ in }
     @Entry public var account = AccountAccess.signedOut
     @Entry public var toast = ToastAction { _ in }
