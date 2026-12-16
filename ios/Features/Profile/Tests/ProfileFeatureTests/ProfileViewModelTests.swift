@@ -52,6 +52,22 @@ struct ProfileViewModelTests {
         #expect(rig.model.uiState.profile?.relation == .friends)
     }
 
+    @Test func comingBackToTheProfileKeepsWhatItLoaded() async {
+        let rig = await rig()
+        let games = rig.model.library.games
+        // The screen's task stops while a pushed screen covers it and runs again on the way back.
+        let covered = Task { await rig.model.start() }
+        covered.cancel()
+        await covered.value
+        let back = Task { await rig.model.start() }
+        await rig.model.settle()
+        #expect(rig.model.uiState.profile?.user.id == FakeData.ana.id)
+        #expect(rig.profile.profileCalls.withLock { $0 } == 1)
+        #expect(rig.profile.libraryCalls.withLock { $0 } == 1)
+        #expect(rig.model.library.games == games)
+        back.cancel()
+    }
+
     @Test func anUnknownUserIsNotFound() async {
         let rig = await rig("u-nobody")
         #expect(rig.model.uiState == .notFound)

@@ -43,9 +43,10 @@ final class ProfileFriendsViewModel {
     /// Feedback not shown yet; the screen takes it with `takeEvents()`.
     private(set) var events: [ProfileFriendsEvent] = []
 
-    private var selfId = ""
-    private var friendIds: Set<String> = []
-    private var requestIds: Set<String> = []
+    /// Each nil until its stream has answered: Android's `combine` waits for all of them.
+    private var selfId: String?
+    private var friendIds: Set<String>?
+    private var requestIds: Set<String>?
     private var sending: Set<String> = []
     private var listsLoaded = false
 
@@ -67,7 +68,7 @@ final class ProfileFriendsViewModel {
     /// Who you can't send a request to (yourself, your friends, anyone with a request either way,
     /// requests on their way); nil until your lists have loaded.
     var unaddable: Set<String>? {
-        guard listsLoaded else { return nil }
+        guard listsLoaded, let selfId, let friendIds, let requestIds else { return nil }
         return Set([selfId]).union(friendIds).union(requestIds).union(sending)
     }
 

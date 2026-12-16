@@ -7,6 +7,26 @@ import HydraUI
 /// The API's limit on a report's description.
 let reportDescriptionMax = 255
 
+extension String {
+    /// The length Android (and the API) counts: UTF-16 code units, so an emoji counts as two.
+    var utf16Length: Int { utf16.count }
+
+    /// The longest start of this text within `limit` UTF-16 code units, never splitting a
+    /// character: Kotlin's `take(limit)`, without leaving half an emoji behind.
+    func prefix(utf16Units limit: Int) -> String {
+        guard utf16.count > limit else { return self }
+        var length = 0
+        var end = startIndex
+        for character in self {
+            let next = length + character.utf16.count
+            if next > limit { break }
+            length = next
+            end = index(after: end)
+        }
+        return String(self[..<end])
+    }
+}
+
 /// What can be reported: a whole profile, or one souvenir on it.
 enum ReportTarget {
     case profile, souvenir
@@ -42,7 +62,7 @@ struct ReportSheet: View {
                     text: $description,
                     placeholder: descriptionRequired ? "Additional information" : "Additional information (optional)"
                 )
-                Text(verbatim: "\(description.count)/\(reportDescriptionMax)")
+                Text(verbatim: "\(description.utf16Length)/\(reportDescriptionMax)")
                     .font(HydraFont.labelMedium)
                     .foregroundStyle(HydraColors.placeholder)
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -120,11 +140,11 @@ private struct DescriptionField: View {
             .background(HydraColors.background, in: shape)
             .overlay(shape.strokeBorder(HydraColors.borderStrong, lineWidth: 1))
             .onChange(of: text) { _, value in
-                let clamped = String(value.prefix(reportDescriptionMax))
+                let clamped = value.prefix(utf16Units: reportDescriptionMax)
                 if clamped != value { text = clamped }
             }
             .accessibilityLabel(placeholder)
-            .accessibilityValue("\(text.count)/\(reportDescriptionMax)")
+            .accessibilityValue("\(text.utf16Length)/\(reportDescriptionMax)")
     }
 }
 
@@ -135,8 +155,18 @@ struct GameActionsSheet: View {
     let onTogglePinned: @MainActor () -> Void
     let onToggleFavorite: @MainActor () -> Void
     let onOpen: @MainActor () -> Void
+    /// Grows with the text size; past what fits, the sheet scrolls.
+    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 340
 
     var body: some View {
+        ScrollView {
+            content
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height)])
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 14) {
                 GameCover(url: game.game.coverUrl, width: 48, cornerRadius: HydraRadius.extraSmall)
@@ -162,9 +192,8 @@ struct GameActionsSheet: View {
                 action: onToggleFavorite
             )
             SheetActionItem("Game details", systemImage: "gamecontroller", action: onOpen)
-            Spacer(minLength: 16)
+            Spacer().frame(height: 16)
         }
-        .presentationDetents([.height(340)])
     }
 }
 
@@ -173,8 +202,18 @@ struct SouvenirVisibilitySheet: View {
     let current: ProfileVisibility?
     let onSelect: @MainActor (ProfileVisibility) -> Void
     let onCancel: @MainActor () -> Void
+    /// Grows with the text size; past what fits, the sheet scrolls.
+    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 300
 
     var body: some View {
+        ScrollView {
+            content
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height)])
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Souvenir visibility")
                 .font(HydraFont.titleLarge)
@@ -191,7 +230,6 @@ struct SouvenirVisibilitySheet: View {
         }
         .padding(.horizontal, 24)
         .padding(.top, 24)
-        .frame(maxHeight: .infinity, alignment: .top)
     }
 }
 
@@ -218,7 +256,6 @@ struct SouvenirVisibilitySheet: View {
     Color.clear
         .sheet(isPresented: $shown) {
             SouvenirVisibilitySheet(current: .friendsOnly, onSelect: { _ in shown = false }, onCancel: { shown = false })
-                .presentationDetents([.height(300)])
         }
         .preferredColorScheme(.dark)
 }

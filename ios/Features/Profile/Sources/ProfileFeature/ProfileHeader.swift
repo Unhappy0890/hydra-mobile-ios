@@ -68,6 +68,7 @@ struct ProfileHero: View {
     let menu: ProfileMenu?
     let actions: ProfileHeroActions?
     let onAvatarClick: @MainActor () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(profile: UserProfile, scrolled: CGFloat, menu: ProfileMenu?, actions: ProfileHeroActions?, onAvatarClick: @escaping @MainActor () -> Void) {
         self.profile = profile
@@ -78,25 +79,34 @@ struct ProfileHero: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Color.clear
-                .frame(height: ProfileLayout.bannerBelowBar)
-                .background(alignment: .bottom) {
-                    banner.ignoresSafeArea(edges: .top)
-                }
-            Color.clear.frame(height: ProfileLayout.avatarOverlap)
-        }
-        .frame(maxWidth: .infinity)
-        .overlay(alignment: .bottomLeading) {
-            HStack(alignment: .bottom, spacing: 8) {
-                ProfileAvatar(profile: profile, onClick: onAvatarClick)
-                Spacer(minLength: 0)
-                if let actions, let menu {
-                    HeroActionRow(profile: profile, actions: actions, menu: menu)
-                        .padding(.bottom, 4)
-                }
+        // At accessibility text sizes the buttons don't fit beside the avatar; they wrap under it.
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(spacing: 0) {
+                Color.clear
+                    .frame(height: ProfileLayout.bannerBelowBar)
+                    .background(alignment: .bottom) {
+                        banner.ignoresSafeArea(edges: .top)
+                    }
+                Color.clear.frame(height: ProfileLayout.avatarOverlap)
             }
-            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .bottomLeading) {
+                HStack(alignment: .bottom, spacing: 8) {
+                    ProfileAvatar(profile: profile, onClick: onAvatarClick)
+                    Spacer(minLength: 0)
+                    if !stacked, let actions, let menu {
+                        HeroActionRow(profile: profile, actions: actions, menu: menu)
+                            .padding(.bottom, 4)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            if stacked, let actions, let menu {
+                HeroActionRow(profile: profile, actions: actions, menu: menu, wraps: true)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+            }
         }
     }
 
@@ -149,22 +159,31 @@ private struct ProfileAvatar: View {
         case .offline: false
         case .inGame, .online: true
         }
-        Button(action: onClick) {
-            Avatar(
-                name: profile.user.displayName,
-                background: avatarColor(profile.user),
-                size: 80,
-                imageURL: profile.user.avatarImageUrl(apiURL: apiURL),
-                cornerRadius: 5
-            )
-            .padding(4)
-            .background(HydraColors.background, in: .rect(cornerRadius: HydraRadius.medium))
+        Group {
+            // Only a picture of their own opens; a generated avatar is just their initial.
+            if profile.user.avatarUrl != nil {
+                Button(action: onClick) { picture }
+                    .buttonStyle(.plain)
+            } else {
+                picture
+            }
         }
-        .buttonStyle(.plain)
-        .allowsHitTesting(profile.user.avatarUrl != nil)
         .withPresence(presence, orbSize: 18, ringColor: HydraColors.background)
+        .accessibilityElement(children: .combine)
         .accessibilityLabel(profile.user.displayName)
-        .accessibilityHint(profile.user.avatarUrl == nil ? Text(verbatim: "") : Text("View profile picture"))
+        .accessibilityHint(profile.user.avatarUrl != nil ? Text("View profile picture") : Text(verbatim: ""))
+    }
+
+    private var picture: some View {
+        Avatar(
+            name: profile.user.displayName,
+            background: avatarColor(profile.user),
+            size: 80,
+            imageURL: profile.user.avatarImageUrl(apiURL: apiURL),
+            cornerRadius: 5
+        )
+        .padding(4)
+        .background(HydraColors.background, in: .rect(cornerRadius: HydraRadius.medium))
     }
 }
 
@@ -174,9 +193,11 @@ private struct HeroActionRow: View {
     let profile: UserProfile
     let actions: ProfileHeroActions
     let menu: ProfileMenu
+    var wraps = false
 
     var body: some View {
-        HStack(spacing: 8) {
+        let layout = wraps ? AnyLayout(FlowLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             switch profile.relation {
             case .myself:
                 Button(action: actions.onEditProfile) { Label("Edit profile", hydraIcon: .pencil) }
@@ -307,19 +328,22 @@ private struct FriendCodeLine: View {
 struct ProfileStatsCard: View {
     let stats: ProfileStats
     let showCloudHint: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let cells = statCells
+        // Two to a row like Android; one at accessibility sizes, where half a card can't hold a label.
+        let perRow = dynamicTypeSize.isAccessibilitySize ? 1 : 2
         HydraCard {
             VStack(spacing: 0) {
-                ForEach(Array(cells.chunked(2).enumerated()), id: \.offset) { index, row in
+                ForEach(Array(cells.chunked(perRow).enumerated()), id: \.offset) { index, row in
                     if index > 0 { HydraDivider() }
                     HStack(spacing: 0) {
                         ForEach(Array(row.enumerated()), id: \.offset) { position, cell in
                             if position > 0 { HydraVerticalDivider() }
                             StatCellView(cell: cell)
                         }
-                        if row.count == 1 && cells.count > 1 {
+                        if row.count < perRow && cells.count > 1 {
                             Color.clear.frame(maxWidth: .infinity)
                         }
                     }
@@ -366,6 +390,7 @@ private struct StatCell {
 
 private struct StatCellView: View {
     let cell: StatCell
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -373,7 +398,8 @@ private struct StatCellView: View {
                 HydraIconImage(cell.icon, size: 14).font(.caption)
                 Text(cell.label)
                     .font(HydraFont.labelMedium.weight(.regular))
-                    .lineLimit(1)
+                    // One line like Android; at accessibility sizes a half-width cell needs two.
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
             }
             .foregroundStyle(HydraColors.secondary)
             HStack(alignment: .lastTextBaseline, spacing: 8) {
@@ -543,7 +569,7 @@ private struct FriendTile: View {
     var body: some View {
         Button(action: onClick) {
             VStack(spacing: 6) {
-                UserAvatar(user: friend.user, size: 56, shared: true)
+                UserAvatar(user: friend.user, size: 56)
                 Text(friend.user.displayName)
                     .font(HydraFont.labelMedium.weight(.regular))
                     .foregroundStyle(HydraColors.body)

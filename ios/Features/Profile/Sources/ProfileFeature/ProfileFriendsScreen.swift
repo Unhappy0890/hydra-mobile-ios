@@ -124,7 +124,7 @@ private struct ProfileFriendRow: View {
         HStack(spacing: 0) {
             Button(action: onClick) {
                 HStack(spacing: 16) {
-                    UserAvatar(user: friend.user, size: 40, shared: true)
+                    UserAvatar(user: friend.user, size: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(friend.user.displayName)
                             .font(HydraFont.bodyLarge.weight(.semibold))

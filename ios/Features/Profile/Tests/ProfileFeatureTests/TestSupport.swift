@@ -20,11 +20,16 @@ final class ScriptedProfileRepository: ProfileRepository {
     private let failures = Mutex<Set<Failure>>([])
     private let profileFailures = Mutex(0)
     private let friendList: [Friend]?
+    private let answersMe: Bool
     let friendPageCalls = Mutex(0)
+    let profileCalls = Mutex(0)
+    let libraryCalls = Mutex(0)
 
-    init(base: FakeProfileRepository = FakeProfileRepository(), friends: [Friend]? = nil) {
+    /// `answersMe` false: `me()` never says who you are.
+    init(base: FakeProfileRepository = FakeProfileRepository(), friends: [Friend]? = nil, answersMe: Bool = true) {
         self.base = base
         friendList = friends
+        self.answersMe = answersMe
     }
 
     func fail(_ failure: Failure, _ on: Bool = true) {
@@ -40,9 +45,10 @@ final class ScriptedProfileRepository: ProfileRepository {
         failures.withLock { $0.contains(failure) }
     }
 
-    func me() -> AsyncStream<UserProfile> { base.me() }
+    func me() -> AsyncStream<UserProfile> { answersMe ? base.me() : AsyncStream { _ in } }
 
     func profile(userId: String) -> AsyncThrowingStream<UserProfile, any Error> {
+        profileCalls.withLock { $0 += 1 }
         let fails = profileFailures.withLock { count in
             defer { count = max(count - 1, 0) }
             return count > 0
@@ -52,6 +58,7 @@ final class ScriptedProfileRepository: ProfileRepository {
     }
 
     func libraryPage(userId: String, sort: ProfileLibrarySort, platform: ProfileLibraryPlatform, skip: Int, take: Int) async throws -> ProfileLibraryPage {
+        libraryCalls.withLock { $0 += 1 }
         if failing(.library) { throw URLError(.notConnectedToInternet) }
         return try await base.libraryPage(userId: userId, sort: sort, platform: platform, skip: skip, take: take)
     }

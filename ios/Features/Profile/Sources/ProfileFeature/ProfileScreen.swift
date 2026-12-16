@@ -51,6 +51,29 @@ enum ProfileLayout {
     static let cardSpacing: CGFloat = 10
     static let tabsTopPadding: CGFloat = 24
     static let tabSwipeDistance: CGFloat = 72
+    static let tabLandingAttempts = 3
+}
+
+/// The scroll view's height between the bars and its content's height.
+struct ProfileScrollMetrics: Equatable {
+    var viewport: CGFloat = 0
+    var content: CGFloat = 0
+}
+
+/// Where the list's tab row is, in content coordinates (`tabsTop` is the row's top edge).
+enum ProfileTabsLayout {
+    /// The row has slid under the bar once the content has scrolled past its top.
+    static func stuck(scrolled: CGFloat, tabsTop: CGFloat) -> Bool {
+        tabsTop > 0 && scrolled > tabsTop + 0.5
+    }
+
+    /// The filler's height so everything from the row down fills the viewport, letting the row
+    /// reach the bar; 0 once the tab is tall enough. `filler` is the height it has now, which
+    /// `contentHeight` includes. Android's `tabsFillerHeight`.
+    static func fillerHeight(viewport: CGFloat, contentHeight: CGFloat, filler: CGFloat, tabsTop: CGFloat) -> CGFloat {
+        guard viewport > 0, contentHeight > 0, tabsTop > 0 else { return filler }
+        return max(viewport - (contentHeight - filler - tabsTop), 0)
+    }
 }
 
 enum ProfileTab: Int, CaseIterable {
@@ -265,18 +288,20 @@ struct ProfileBody: View {
     @State private var showSort = false
     @State private var actionsGameId: String?
     @State private var width: CGFloat = 0
-    @State private var viewport: CGFloat = 0
-    @State private var topInset: CGFloat = 0
-    @State private var tabsAnchor: CGFloat = 0
-    @State private var tabsHeight: CGFloat = 0
-    @State private var fillerTop: CGFloat = 0
+    @State private var metrics = ProfileScrollMetrics()
+    @State private var tabsTop: CGFloat = 0
+    @State private var filler: CGFloat = 0
+    @State private var landing = 0
+    @State private var landed = 0
     @Environment(\.account) private var account
     @Environment(\.navigate) private var navigate
     @Environment(\.selectTab) private var selectTab
     @Environment(\.signInSnackbar) private var signInSnackbar
     @Environment(\.hydraAPIURL) private var apiURL
 
-    private static let tabsAnchorID = "profile-tabs"
+    /// Marks where the list's own tab row starts, under its top padding.
+    nonisolated private static let tabsRowID = "profile-tabs-row"
+    nonisolated private static let contentSpace = "profile-content"
 
     init(
         model: ProfileViewModel,
@@ -310,7 +335,7 @@ struct ProfileBody: View {
     }
 
     /// Whether the list's tab row has slid under the bar (the pinned copy shows instead).
-    private var tabsStuck: Bool { tabsAnchor + ProfileLayout.tabsTopPadding < topInset + 0.5 }
+    private var tabsStuck: Bool { ProfileTabsLayout.stuck(scrolled: bar.scrolled, tabsTop: tabsTop) }
 
     var body: some View {
         let gallery = gallery
@@ -346,34 +371,39 @@ struct ProfileBody: View {
                                 onAdd: { selectTab(.friends) }
                             )
                         }
+                        Color.clear.frame(height: ProfileLayout.tabsTopPadding)
                         Color.clear
-                            .frame(height: ProfileLayout.tabsTopPadding)
-                            .id(Self.tabsAnchorID)
-                            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView(axis: .vertical)).minY } action: { tabsAnchor = $0 }
+                            .frame(height: 0)
+                            .id(Self.tabsRowID)
+                            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.contentSpace)).minY } action: { tabsTop = $0 }
                         Section {
                             tabContent(gallery: gallery)
-                            Color.clear
-                                .frame(height: fillerHeight)
-                                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView(axis: .vertical)).minY } action: { fillerTop = $0 }
+                            Color.clear.frame(height: filler)
                         } header: {
                             ProfileTabs(
                                 selected: tab,
                                 reviewCount: profile.reviews.count,
                                 galleryCount: galleryCount,
-                                onSelect: { select($0, proxy: proxy) }
+                                onSelect: select
                             )
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabsHeight = $0 }
                         }
                     }
                 }
+                .coordinateSpace(.named(Self.contentSpace))
                 .padding(.bottom, 24)
             }
             .trackHeroBar($bar)
-            .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, height in viewport = height }
+            .onScrollGeometryChange(for: ProfileScrollMetrics.self) { geometry in
+                ProfileScrollMetrics(viewport: geometry.containerSize.height, content: geometry.contentSize.height)
+            } action: { _, next in
+                metrics = next
+                updateFiller()
+            }
+            .onChange(of: tabsTop) { updateFiller() }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
             .scrollEdgeEffectStyle(.soft, for: .top)
             .refreshable { await model.refresh() }
+            .task(id: landing) { await landOnTabs(proxy, request: landing) }
             #if DEBUG
             .task { await scrollToTabsForDebug(proxy) }
             #endif
@@ -422,7 +452,6 @@ struct ProfileBody: View {
                     } onCancel: {
                         visibilitySouvenirId = nil
                     }
-                    .presentationDetents([.height(300)])
                     .presentationDragIndicator(.visible)
                 }
                 .confirmationDialog(
@@ -509,24 +538,29 @@ struct ProfileBody: View {
     }
 
     /// Switching while stuck starts the new tab at its top rather than somewhere in the old one's scroll.
-    private func select(_ selected: ProfileTab, proxy: ScrollViewProxy) {
-        let landOnTabs = tabsStuck && selected != tab
+    private func select(_ selected: ProfileTab) {
+        if tabsStuck && selected != tab { landing += 1 }
         tab = selected
-        if landOnTabs {
-            Task { @MainActor in
-                await Task.yield()
-                proxy.scrollTo(Self.tabsAnchorID, anchor: UnitPoint(x: 0, y: 0))
-            }
+    }
+
+    /// Waits for the new tab's rows, then lands the list's own tab row right under the bar,
+    /// trying again while the rows (and the filler under them) are still settling. Each switch
+    /// lands once: the task runs again when a pushed screen comes back, and mustn't scroll then.
+    private func landOnTabs(_ proxy: ScrollViewProxy, request: Int) async {
+        guard request > landed else { return }
+        landed = request
+        for _ in 0..<ProfileLayout.tabLandingAttempts {
+            do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
+            proxy.scrollTo(Self.tabsRowID, anchor: .top)
+            do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
+            if abs(bar.scrolled - tabsTop) < 1 { return }
         }
     }
 
     /// Room under a short tab so its row can still reach the bar.
-    /// `viewport` is the height between the bars, so the row reaching the top needs the tab's
-    /// content, the filler and the bottom padding to fill the rest of it.
-    private var fillerHeight: CGFloat {
-        let tabsBottom = tabsAnchor + ProfileLayout.tabsTopPadding + tabsHeight
-        guard fillerTop > tabsBottom else { return 0 }
-        return max(viewport - tabsHeight - (fillerTop - tabsBottom) - 24, 0)
+    private func updateFiller() {
+        let next = ProfileTabsLayout.fillerHeight(viewport: metrics.viewport, contentHeight: metrics.content, filler: filler, tabsTop: tabsTop)
+        if abs(next - filler) > 0.5 { filler = next }
     }
 
     private var galleryCount: Int {
@@ -626,8 +660,7 @@ struct ProfileBody: View {
     }
 
     private func openScreenshotPage(_ screenshot: Screenshot) {
-        let keys = model.screenshots.screenshots.map { ScreenshotBrowse.key($0.ref) }
-        navigate(.screenshot(ownerId: screenshot.owner.id, screenshotId: screenshot.id, browse: ScreenshotBrowse.around(keys, ScreenshotBrowse.key(screenshot.ref))))
+        navigate(ScreenshotBrowse.route(screenshot.ref, browse: model.screenshots.screenshots.map(\.ref)))
     }
 
     private func souvenir(_ id: String?) -> Souvenir? {
@@ -654,7 +687,7 @@ struct ProfileBody: View {
     private func scrollToTabsForDebug(_ proxy: ScrollViewProxy) async {
         guard let state = ProfileDebug.openState, ["library", "reviews", "gallery"].contains(state) else { return }
         try? await Task.sleep(for: .milliseconds(700))
-        proxy.scrollTo(Self.tabsAnchorID, anchor: UnitPoint(x: 0, y: 0))
+        proxy.scrollTo(Self.tabsRowID, anchor: .top)
     }
 
     private func openDebugState() {
@@ -729,19 +762,6 @@ private struct TabSwipe: ViewModifier {
                 },
             isEnabled: enabled
         )
-    }
-}
-
-/// The keys `AppRoute.screenshot(browse:)` carries, windowed around the open one.
-// TODO(shared): ScreenshotsFeature's `BrowseKeys` does this; a HydraUI home would let features share it.
-enum ScreenshotBrowse {
-    static let window = 50
-
-    static func key(_ ref: ScreenshotRef) -> String { "\(ref.ownerId)/\(ref.screenshotId)" }
-
-    static func around(_ keys: [String], _ key: String) -> [String] {
-        guard let index = keys.firstIndex(of: key) else { return [] }
-        return Array(keys[max(index - window, 0)..<min(index + window + 1, keys.count)])
     }
 }
 

@@ -16,6 +16,8 @@ import HydraModel
 /// - profile.badges: the routed profile with eight badges, and their sheet open.
 /// - profile.friends: the routed profile with five friends (banners, games, one you can add), on
 ///   its page and its friend list.
+/// - profile.reportSouvenir: the routed profile with a souvenir, opened in the viewer with its
+///   report sheet (the fakes give souvenirs to you only, and you can't report your own).
 enum ProfileDebug {
     /// The state after `profile.`, if the launch asked for one.
     static var openState: String? {
@@ -71,7 +73,7 @@ enum ProfileDebug {
     ]
 
     enum Mode: Sendable {
-        case stranger, locked, requestSent, requestReceived, empty, notFound, error, loading, badges, friends
+        case stranger, locked, requestSent, requestReceived, empty, notFound, error, loading, badges, friends, souvenir
 
         init?(_ state: String) {
             switch state {
@@ -85,6 +87,7 @@ enum ProfileDebug {
             case "loading": self = .loading
             case "badges": self = .badges
             case "friends": self = .friends
+            case "reportSouvenir": self = .souvenir
             default: return nil
             }
         }
@@ -124,6 +127,11 @@ enum ProfileDebug {
             case .friends:
                 profile.friends = ProfileDebug.sampleFriends
                 profile.stats.friends = ProfileDebug.sampleFriends.count
+            case .souvenir:
+                if profile.relation != .myself && profile.souvenirs.isEmpty {
+                    profile.souvenirs = [FakeProfileRepository.sampleSouvenir]
+                    profile.souvenirsTotal = 1
+                }
             case .stranger, .notFound, .error, .loading:
                 break
             }

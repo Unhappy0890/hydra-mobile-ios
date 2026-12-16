@@ -894,186 +894,210 @@ Paths: `chat/` = feature/friends/src/main/kotlin/.../friends/chat/. Entry: `Conv
 Part A: ProfileScreen, ProfileViewModel, ProfileSortSheet, ProfileFriends*, ProfileNavigation. Sheets/dialogs owned by Part B (EditProfileSheet, ImageCrop, ProfileSheets incl. ProfileMenuSheet/GameActionsSheet, ProfileBadges, ProfileGallery incl. GalleryViewer) are only listed as launch points. No analytics calls exist anywhere in feature/profile (grep clean). Files: PS=ProfileScreen.kt, VM=ProfileViewModel.kt, SS=ProfileSortSheet.kt, FS=ProfileFriendsScreen.kt, FVM=ProfileFriendsViewModel.kt, NAV=navigation/ProfileNavigation.kt.
 
 ### Routes and entry (ProfileNavigation)
-- [ ] `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:souvenirId:)`; userId `"me"` or own id = own profile — `ProfileNavigation.kt:19`
-- [ ] `displayName` non-nil builds a `preview` UserSummary(userId, name, avatar, cloud) shown while loading — `ProfileViewModel.kt:192`
-- [ ] `souvenirId` (deep link) opens Gallery tab, Souvenirs filter, and auto-opens that souvenir in the viewer — `ProfileScreen.kt:416`, `ProfileScreen.kt:687`, `ProfileScreen.kt:706`
-- [ ] `AppRoute.profileFriends(userId:displayName:total:)` opens ProfileFriendsScreen — `ProfileNavigation.kt:31`, `ProfileNavigation.kt:64`
-- [ ] ⚠︎ Android has no separate blocked-profile state: a blocked/missing user is just NotFound (`isNotFound` from load error) — `ProfileViewModel.kt:218`
+- [x] `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:souvenirId:)`; userId `"me"` or own id = own profile — `ProfileNavigation.kt:19`
+- [x] `displayName` non-nil builds a `preview` UserSummary(userId, name, avatar, cloud) shown while loading — `ProfileViewModel.kt:192`
+- [x] `souvenirId` (deep link) opens Gallery tab, Souvenirs filter, and auto-opens that souvenir in the viewer — `ProfileScreen.kt:416`, `ProfileScreen.kt:687`, `ProfileScreen.kt:706`
+- [x] `AppRoute.profileFriends(userId:displayName:total:)` opens ProfileFriendsScreen — `ProfileNavigation.kt:31`, `ProfileNavigation.kt:64`
+- [x] ⚠︎ Android has no separate blocked-profile state: a blocked/missing user is just NotFound (`isNotFound` from load error) — `ProfileViewModel.kt:218`
 
 ### ProfileScreen: states
-- [ ] Loading with preview: hero + identity laid out from preview (placeholder relation Unknown, no action row) with centered spinner below — `ProfileScreen.kt:1023`, `ProfileScreen.kt:452`
-- [ ] Loading without preview: full-screen centered spinner (Muted) — `ProfileScreen.kt:455`
-- [ ] NotFound: icon User, "User not found" (`profile_not_found`), "This profile doesn't exist or is no longer available." (`profile_not_found_message`) — `ProfileScreen.kt:459`
-- [ ] Error: icon Globe, "Couldn't load this profile" (`profile_error_title`), "Check your connection and try again." (`profile_error_message`), outline button "Retry" (`profile_retry`, sync icon, 40pt) calls retry — `ProfileScreen.kt:466`, `ProfileViewModel.kt:283`
-- [ ] ⚠︎ Signed out AND relation Self: placeholder SignInPrompt (icon User) "Sign in to see your profile" (`profile_sign_in_title`) / "Your games, playtime, reviews and souvenirs show up here." (`profile_sign_in_message`); no hero, no pull to refresh — `ProfileScreen.kt:483`
-- [ ] ⚠︎ Signed out viewing someone else: full profile, relation Unknown, hero action row empty (only overflow menu) — `ProfileScreen.kt:1239`
-- [ ] Private profile (`isPrivate`): hero + identity only, then divider + EmptyState Lock "This profile is private" (`profile_locked`) / "Only friends can see this profile's library and activity." (`profile_locked_message`); no stats/strips/tabs, no tab swipe, no sticky tab bar — `ProfileScreen.kt:918`, `ProfileScreen.kt:1543`, `ProfileScreen.kt:904`, `ProfileScreen.kt:580`
-- [ ] ⚠︎ Reviews list is filtered live: ids in `deletedReviews` removed, `reviewUpdates` replace matching reviews (votes/replies from thread show here) — `ProfileViewModel.kt:212`
-- [ ] Success wrapped in pull-to-refresh; indicator padded below top bar — `ProfileScreen.kt:491`
-- [ ] Pull to refresh: ignored if already refreshing; quiet profile reload; if not private also reloads library (`keepShown`) and screenshots (only if screenshots feature enabled, `keepShown`); refreshing flag clears on first emission or error — `ProfileViewModel.kt:287`, `ProfileViewModel.kt:203`
-- [ ] Back button always present (Scrim style, 40pt) a11y "Back" (`profile_back`) — `ProfileScreen.kt:533`
+- [x] Loading with preview: hero + identity laid out from preview (placeholder relation Unknown, no action row) with centered spinner below — `ProfileScreen.kt:1023`, `ProfileScreen.kt:452`
+- [x] Loading without preview: full-screen centered spinner (Muted) — `ProfileScreen.kt:455`
+- [x] NotFound: icon User, "User not found" (`profile_not_found`), "This profile doesn't exist or is no longer available." (`profile_not_found_message`) — `ProfileScreen.kt:459`
+- [x] Error: icon Globe, "Couldn't load this profile" (`profile_error_title`), "Check your connection and try again." (`profile_error_message`), outline button "Retry" (`profile_retry`, sync icon, 40pt) calls retry — `ProfileScreen.kt:466`, `ProfileViewModel.kt:283`
+- [x] ⚠︎ Signed out AND relation Self: placeholder SignInPrompt (icon User) "Sign in to see your profile" (`profile_sign_in_title`) / "Your games, playtime, reviews and souvenirs show up here." (`profile_sign_in_message`); no hero, no pull to refresh — `ProfileScreen.kt:483`
+- [x] ⚠︎ Signed out viewing someone else: full profile, relation Unknown, hero action row empty (only overflow menu) — `ProfileScreen.kt:1239`
+- [x] Private profile (`isPrivate`): hero + identity only, then divider + EmptyState Lock "This profile is private" (`profile_locked`) / "Only friends can see this profile's library and activity." (`profile_locked_message`); no stats/strips/tabs, no tab swipe, no sticky tab bar — `ProfileScreen.kt:918`, `ProfileScreen.kt:1543`, `ProfileScreen.kt:904`, `ProfileScreen.kt:580`
+- [x] ⚠︎ Reviews list is filtered live: ids in `deletedReviews` removed, `reviewUpdates` replace matching reviews (votes/replies from thread show here) — `ProfileViewModel.kt:212`
+- [x] Success wrapped in pull-to-refresh; indicator padded below top bar — `ProfileScreen.kt:491`
+- [x] Pull to refresh: ignored if already refreshing; quiet profile reload; if not private also reloads library (`keepShown`) and screenshots (only if screenshots feature enabled, `keepShown`); refreshing flag clears on first emission or error — `ProfileViewModel.kt:287`, `ProfileViewModel.kt:203`
+- [x] Back button always present (Scrim style, 40pt) a11y "Back" (`profile_back`) — `ProfileScreen.kt:533`
+  ↳ iOS: the system back button and edge swipe
 
 ### Top bar (collapsing)
-- [ ] Bar background fades in as hero scrolls (fill over HeroHeight 176pt); back/share scrim fades out inversely — `ProfileScreen.kt:518`
-- [ ] Title (display name) fades in and rises 8pt as the in-list name scrolls under bar; maxLines 1 ellipsis — `ProfileScreen.kt:543`, `ProfileScreen.kt:181`
-- [ ] Banner fades out over `HeroHeight - 96` = 80pt of scroll — `ProfileScreen.kt:176`
-- [ ] Self: Share icon button in bar (a11y "Share profile" `profile_share`) — `ProfileScreen.kt:557`
-- [ ] Other (loaded): "More options" (`profile_more`) icon appears in bar only once collapsed (title alpha > 0.5), fades with title — `ProfileScreen.kt:568`, `ProfileScreen.kt:521`
-- [ ] ⚠︎ Sticky tab row hangs under the bar when list's own tab row has scrolled under it (offset + 24pt < bar height, or first visible index > tabsIndex); hidden for private profiles — `ProfileScreen.kt:424`, `ProfileScreen.kt:580`
-- [ ] ⚠︎ tabsIndex = 3 + (recentGames non-empty) + (friends strip shown) — `ProfileScreen.kt:422`
+- [x] Bar background fades in as hero scrolls (fill over HeroHeight 176pt); back/share scrim fades out inversely — `ProfileScreen.kt:518`
+  ↳ iOS: the bar never fills (AGENTS: `.scrollEdgeEffectStyle(.soft, for: .top)`); toolbar buttons are system glass, so there's no scrim to fade
+- [x] Title (display name) fades in and rises 8pt as the in-list name scrolls under bar; maxLines 1 ellipsis — `ProfileScreen.kt:543`, `ProfileScreen.kt:181`
+  ↳ iOS: `HydraFont.titleMedium` in the principal slot, as on the game page, rather than titleLarge
+- [x] Banner fades out over `HeroHeight - 96` = 80pt of scroll — `ProfileScreen.kt:176`
+- [x] Self: Share icon button in bar (a11y "Share profile" `profile_share`) — `ProfileScreen.kt:557`
+  ↳ iOS: a `ShareLink`; hidden while signed out, where the page is only the sign-in prompt and there's no friend code to share
+- [x] Other (loaded): "More options" (`profile_more`) icon appears in bar only once collapsed (title alpha > 0.5), fades with title — `ProfileScreen.kt:568`, `ProfileScreen.kt:521`
+  ↳ iOS: a toolbar `Menu`, shown once the title is past half; it appears rather than fading with the title
+- [x] ⚠︎ Sticky tab row hangs under the bar when list's own tab row has scrolled under it (offset + 24pt < bar height, or first visible index > tabsIndex); hidden for private profiles — `ProfileScreen.kt:424`, `ProfileScreen.kt:580`
+  ↳ iOS: the list's own tab row is a pinned `LazyVStack` section header, so it sticks under the bar by itself; "stuck" is the content scrolled past the row's top
+- [x] ⚠︎ tabsIndex = 3 + (recentGames non-empty) + (friends strip shown) — `ProfileScreen.kt:422`
+  ↳ iOS: the row's position is measured in content coordinates instead of counted in items
 
 ### Hero, avatar, identity
-- [ ] Hero 176pt + avatar overlap 44pt; banner image with top 50% bg gradient, or no banner: avatar-colour tint gradient (alpha 0.28 to 0.08) over SurfaceLowest; bottom gradient melts into page — `ProfileScreen.kt:1060`
-- [ ] Avatar 88pt rounded 8, 4pt page-coloured border, inner 80pt radius 5 — `ProfileScreen.kt:1161`
-- [ ] Presence orb (18pt, ring page colour): hidden on Self and on Unknown; offline=false; InGame/Online=true — `ProfileScreen.kt:1138`
-- [ ] Tap avatar opens full-screen image viewer only if `avatarUrl != null` (a11y action "View profile picture" `profile_view_avatar`); viewer label "Profile picture of %1$s" (`profile_avatar_of`), close "Close" (`profile_close`) — `ProfileScreen.kt:1147`, `ProfileScreen.kt:732`
-- [ ] Identity: name titleLarge 1 line; Self + friendCode: tappable "Friend code" + mono code + copy icon, a11y "Copy friend code %1$s"; copies code to clipboard, snackbar "Friend code copied" — `ProfileScreen.kt:1288`, `ProfileScreen.kt:1555`, `ProfileScreen.kt:1584`
-- [ ] Non-self: current-game activity line (GameActivityLine) when `currentGame` set — `ProfileScreen.kt:1291`
-- [ ] Bio: shown if not blank, trimmed, bodySmall Secondary, max 3 lines ellipsis — `ProfileScreen.kt:1293`
-- [ ] Badge strip if badges non-empty; tap opens BadgesSheet (Part B) with `viewingBadge` selection reset on dismiss; only shown if badges non-empty — `ProfileScreen.kt:1302`, `ProfileScreen.kt:754`
+- [x] Hero 176pt + avatar overlap 44pt; banner image with top 50% bg gradient, or no banner: avatar-colour tint gradient (alpha 0.28 to 0.08) over SurfaceLowest; bottom gradient melts into page — `ProfileScreen.kt:1060`
+- [x] Avatar 88pt rounded 8, 4pt page-coloured border, inner 80pt radius 5 — `ProfileScreen.kt:1161`
+- [x] Presence orb (18pt, ring page colour): hidden on Self and on Unknown; offline=false; InGame/Online=true — `ProfileScreen.kt:1138`
+- [x] Tap avatar opens full-screen image viewer only if `avatarUrl != null` (a11y action "View profile picture" `profile_view_avatar`); viewer label "Profile picture of %1$s" (`profile_avatar_of`), close "Close" (`profile_close`) — `ProfileScreen.kt:1147`, `ProfileScreen.kt:732`
+  ↳ iOS: the avatar is a button (hint "View profile picture") only when there is a picture
+- [x] Identity: name titleLarge 1 line; Self + friendCode: tappable "Friend code" + mono code + copy icon, a11y "Copy friend code %1$s"; copies code to clipboard, snackbar "Friend code copied" — `ProfileScreen.kt:1288`, `ProfileScreen.kt:1555`, `ProfileScreen.kt:1584`
+- [x] Non-self: current-game activity line (GameActivityLine) when `currentGame` set — `ProfileScreen.kt:1291`
+- [x] Bio: shown if not blank, trimmed, bodySmall Secondary, max 3 lines ellipsis — `ProfileScreen.kt:1293`
+- [x] Badge strip if badges non-empty; tap opens BadgesSheet (Part B) with `viewingBadge` selection reset on dismiss; only shown if badges non-empty — `ProfileScreen.kt:1302`, `ProfileScreen.kt:754`
 
 ### Hero action row by relation (friend status actions)
-- [ ] Self: outline "Edit profile" (`profile_edit`, pencil) opens EditProfileSheet (own profile only) — `ProfileScreen.kt:1193`, `ProfileScreen.kt:361`
-- [ ] Friends: teal "Friends" status chip (check icon, bg BrandTeal 14%, text #3FD3B5) + icon button "Send message" (`profile_send_message`) -> `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)` — `ProfileScreen.kt:1201`, `ProfileScreen.kt:1256`
-- [ ] None: filled "Add friend" (`profile_add_friend`, user-plus) -> sendRequest — `ProfileScreen.kt:1211`
-- [ ] RequestSent: outline "Cancel request" (`profile_cancel_request`, clock) -> cancelRequest — `ProfileScreen.kt:1217`
-- [ ] RequestReceived: icon "Ignore request" (`profile_ignore_request`, X) -> refuseRequest, plus "Accept request" (`profile_accept_request`) -> acceptRequest — `ProfileScreen.kt:1225`
-- [ ] Unknown: no action button — `ProfileScreen.kt:1240`
-- [ ] Overflow icon (outline, "More options") on every non-Self relation, opens ProfileMenuSheet — `ProfileScreen.kt:1242`
-- [ ] ProfileMenuSheet (Part B file, launch rules here): Share, Copy friend code, Report (non-self), Undo friendship (only Friends, destructive), Block user (non-self and relation != Unknown, destructive) — `ProfileSheets.kt:64`
-- [ ] Menu Share: system share sheet text/plain; Self "Add me on Hydra! My friend code is %1$s" (`profile_share_text`); other "%1$s on Hydra. Friend code: %2$s" (name, user id) (`profile_share_other_text`) — `ProfileScreen.kt:1607`
-- [ ] Menu Copy friend code: copies `user.id`, snackbar "Friend code copied" — `ProfileScreen.kt:599`
-- [ ] Menu Report: signed in -> ReportSheet(Profile); signed out -> sign-in snackbar "Sign in to report this profile" (`profile_sign_in_to_report`) — `ProfileScreen.kt:603`
-- [ ] Undo friendship confirm dialog: title "Undo friendship?" (`profile_undo_friendship_title`), text "This will undo your friendship with %1$s" (`profile_undo_friendship_text`), destructive confirm "Undo friendship" (`profile_undo_friendship`), cancel "Cancel" (`profile_cancel`) — `ProfileScreen.kt:629`
-- [ ] Block confirm dialog: title "Block %1$s?" (`profile_block_title`), text "This will block %1$s" (`profile_block_text`), destructive confirm "Block user" (`profile_block_user`), cancel "Cancel" — `ProfileScreen.kt:629`
-- [ ] Report submit closes sheet then calls reportUser(reason, description) — `ProfileScreen.kt:622`
+- [x] Self: outline "Edit profile" (`profile_edit`, pencil) opens EditProfileSheet (own profile only) — `ProfileScreen.kt:1193`, `ProfileScreen.kt:361`
+- [x] Friends: teal "Friends" status chip (check icon, bg BrandTeal 14%, text #3FD3B5) + icon button "Send message" (`profile_send_message`) -> `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)` — `ProfileScreen.kt:1201`, `ProfileScreen.kt:1256`
+- [x] None: filled "Add friend" (`profile_add_friend`, user-plus) -> sendRequest — `ProfileScreen.kt:1211`
+- [x] RequestSent: outline "Cancel request" (`profile_cancel_request`, clock) -> cancelRequest — `ProfileScreen.kt:1217`
+- [x] RequestReceived: icon "Ignore request" (`profile_ignore_request`, X) -> refuseRequest, plus "Accept request" (`profile_accept_request`) -> acceptRequest — `ProfileScreen.kt:1225`
+- [x] Unknown: no action button — `ProfileScreen.kt:1240`
+- [x] Overflow icon (outline, "More options") on every non-Self relation, opens ProfileMenuSheet — `ProfileScreen.kt:1242`
+- [x] ProfileMenuSheet (Part B file, launch rules here): Share, Copy friend code, Report (non-self), Undo friendship (only Friends, destructive), Block user (non-self and relation != Unknown, destructive) — `ProfileSheets.kt:64`
+  ↳ iOS: a system `Menu` from the hero row and the bar (accepted deviation), same items and rules
+- [x] Menu Share: system share sheet text/plain; Self "Add me on Hydra! My friend code is %1$s" (`profile_share_text`); other "%1$s on Hydra. Friend code: %2$s" (name, user id) (`profile_share_other_text`) — `ProfileScreen.kt:1607`
+- [x] Menu Copy friend code: copies `user.id`, snackbar "Friend code copied" — `ProfileScreen.kt:599`
+- [x] Menu Report: signed in -> ReportSheet(Profile); signed out -> sign-in snackbar "Sign in to report this profile" (`profile_sign_in_to_report`) — `ProfileScreen.kt:603`
+- [x] Undo friendship confirm dialog: title "Undo friendship?" (`profile_undo_friendship_title`), text "This will undo your friendship with %1$s" (`profile_undo_friendship_text`), destructive confirm "Undo friendship" (`profile_undo_friendship`), cancel "Cancel" (`profile_cancel`) — `ProfileScreen.kt:629`
+  ↳ iOS: `.confirmationDialog` (accepted deviation), same copy
+- [x] Block confirm dialog: title "Block %1$s?" (`profile_block_title`), text "This will block %1$s" (`profile_block_text`), destructive confirm "Block user" (`profile_block_user`), cancel "Cancel" — `ProfileScreen.kt:629`
+  ↳ iOS: `.confirmationDialog` (accepted deviation), same copy
+- [x] Report submit closes sheet then calls reportUser(reason, description) — `ProfileScreen.kt:622`
 
 ### Friend actions (ViewModel)
-- [ ] ⚠︎ `friendAct`: single-flight (compare-and-set `friendActionRunning`); extra taps while running are dropped silently — `ProfileViewModel.kt:665`
-- [ ] ⚠︎ Offline check inside friendAct emits `Offline` ("You're offline. Try again once you're connected." `profile_offline`) and does nothing — `ProfileViewModel.kt:669`
-- [ ] Success event else `FriendActionFailed` "That didn't go through. Try again." (`profile_friend_action_failed`) — `ProfileViewModel.kt:673`
-- [ ] Send: `sendRequest(userId)` -> "Friend request sent" (`profile_friend_request_sent`) — `ProfileViewModel.kt:639`
-- [ ] Cancel: looks up the Sent request for this user in `friendsRepository.requests.first()`; missing => failure -> "Request cancelled" (`profile_request_cancelled`) — `ProfileViewModel.kt:643`, `ProfileViewModel.kt:680`
-- [ ] Accept: finds Received request; success -> "Friend request accepted" (`profile_request_accepted`); ⚠︎ if profile is private, quiet-refreshes so locked profile unlocks — `ProfileViewModel.kt:647`
-- [ ] Refuse: finds Received request -> "Friend request refused" (`profile_request_refused`) — `ProfileViewModel.kt:653`
-- [ ] Undo friendship -> "Friend removed" (`profile_friendship_removed`) — `ProfileViewModel.kt:657`
-- [ ] Block -> "User blocked successfully" (`profile_user_blocked`) — `ProfileViewModel.kt:661`
-- [ ] No local/optimistic relation change: relation updates come from the repository's profile flow — `ProfileViewModel.kt:203`
+- [x] ⚠︎ `friendAct`: single-flight (compare-and-set `friendActionRunning`); extra taps while running are dropped silently — `ProfileViewModel.kt:665`
+- [x] ⚠︎ Offline check inside friendAct emits `Offline` ("You're offline. Try again once you're connected." `profile_offline`) and does nothing — `ProfileViewModel.kt:669`
+- [x] Success event else `FriendActionFailed` "That didn't go through. Try again." (`profile_friend_action_failed`) — `ProfileViewModel.kt:673`
+- [x] Send: `sendRequest(userId)` -> "Friend request sent" (`profile_friend_request_sent`) — `ProfileViewModel.kt:639`
+- [x] Cancel: looks up the Sent request for this user in `friendsRepository.requests.first()`; missing => failure -> "Request cancelled" (`profile_request_cancelled`) — `ProfileViewModel.kt:643`, `ProfileViewModel.kt:680`
+- [x] Accept: finds Received request; success -> "Friend request accepted" (`profile_request_accepted`); ⚠︎ if profile is private, quiet-refreshes so locked profile unlocks — `ProfileViewModel.kt:647`
+- [x] Refuse: finds Received request -> "Friend request refused" (`profile_request_refused`) — `ProfileViewModel.kt:653`
+- [x] Undo friendship -> "Friend removed" (`profile_friendship_removed`) — `ProfileViewModel.kt:657`
+- [x] Block -> "User blocked successfully" (`profile_user_blocked`) — `ProfileViewModel.kt:661`
+- [x] No local/optimistic relation change: relation updates come from the repository's profile flow — `ProfileViewModel.kt:203`
 
 ### Stats card
-- [ ] Hidden for private; padding 16/24 — `ProfileScreen.kt:922`
-- [ ] Cells in 2-per-row grid with dividers: Playtime "%,dh" (locale grouping) + "Top X%" if `playtimeTopPercent`; Achievements (`profile_stat_achievements`) only if non-nil; Earned points (`profile_stat_points`) if non-nil, compact format when >= 100,000, else "%,d", with "Top X%"; Karma (`profile_stat_karma`) if non-nil — `ProfileScreen.kt:1312`
-- [ ] "Top %1$s" (`profile_top_percentile`); percentile: >=1 or 0 -> integer "3%", under 1 -> one decimal "0.5%" (US locale) — `ProfileScreen.kt:1392`
-- [ ] ⚠︎ Lone cell in last row keeps half width (spacer) when more than one cell — `ProfileScreen.kt:1335`
-- [ ] Cloud hint row "Hydra Cloud subscribers show their achievements and earned points here." (`profile_stats_cloud_hint`) only when Self and not cloud subscriber — `ProfileScreen.kt:925`, `ProfileScreen.kt:1338`
+- [x] Hidden for private; padding 16/24 — `ProfileScreen.kt:922`
+- [x] Cells in 2-per-row grid with dividers: Playtime "%,dh" (locale grouping) + "Top X%" if `playtimeTopPercent`; Achievements (`profile_stat_achievements`) only if non-nil; Earned points (`profile_stat_points`) if non-nil, compact format when >= 100,000, else "%,d", with "Top X%"; Karma (`profile_stat_karma`) if non-nil — `ProfileScreen.kt:1312`
+- [x] "Top %1$s" (`profile_top_percentile`); percentile: >=1 or 0 -> integer "3%", under 1 -> one decimal "0.5%" (US locale) — `ProfileScreen.kt:1392`
+- [x] ⚠︎ Lone cell in last row keeps half width (spacer) when more than one cell — `ProfileScreen.kt:1335`
+- [x] Cloud hint row "Hydra Cloud subscribers show their achievements and earned points here." (`profile_stats_cloud_hint`) only when Self and not cloud subscriber — `ProfileScreen.kt:925`, `ProfileScreen.kt:1338`
 
 ### Recent activity and friends strips
-- [ ] "Recent activity" (`profile_recent_activity`) horizontal strip of 96pt covers when `recentGames` non-empty; badge: PlayingBadge if `isPlayingNow` else short PlaytimeBadge; title 1 line; tap -> `AppRoute.game(gameId:)` — `ProfileScreen.kt:929`, `ProfileScreen.kt:1449`
-- [ ] Friends strip shows when `friends` non-empty OR Self — `ProfileScreen.kt:1015`
-- [ ] Header "Friends" with count = `stats.friends` if > 0; "View all" action only when friends non-empty — `ProfileScreen.kt:1405`
-- [ ] View all: Self -> Friends tab (`onFriendsClick`, i.e. switch to the Friends tab root); other -> `AppRoute.profileFriends(userId:displayName:total: stats.friends)` — `ProfileScreen.kt:937`, `ProfileScreen.kt:340`
-- [ ] Empty: text "You haven't added any friends yet" (`profile_no_friends_yet`); Self also gets "Add" tile — `ProfileScreen.kt:1419`
-- [ ] Self: leading dashed "Add" tile (`profile_add_friends`, user-plus) -> Friends tab — `ProfileScreen.kt:1437`, `ProfileScreen.kt:944`
-- [ ] Friend tile 64pt avatar 56 + name 1 line; tap -> `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:)` — `ProfileScreen.kt:1520`
+- [x] "Recent activity" (`profile_recent_activity`) horizontal strip of 96pt covers when `recentGames` non-empty; badge: PlayingBadge if `isPlayingNow` else short PlaytimeBadge; title 1 line; tap -> `AppRoute.game(gameId:)` — `ProfileScreen.kt:929`, `ProfileScreen.kt:1449`
+- [x] Friends strip shows when `friends` non-empty OR Self — `ProfileScreen.kt:1015`
+- [x] Header "Friends" with count = `stats.friends` if > 0; "View all" action only when friends non-empty — `ProfileScreen.kt:1405`
+- [x] View all: Self -> Friends tab (`onFriendsClick`, i.e. switch to the Friends tab root); other -> `AppRoute.profileFriends(userId:displayName:total: stats.friends)` — `ProfileScreen.kt:937`, `ProfileScreen.kt:340`
+  ↳ iOS: `\.selectTab(.friends)`, which resets the Friends tab to its root; the profile stays on its own tab's stack (iOS convention)
+- [x] Empty: text "You haven't added any friends yet" (`profile_no_friends_yet`); Self also gets "Add" tile — `ProfileScreen.kt:1419`
+- [x] Self: leading dashed "Add" tile (`profile_add_friends`, user-plus) -> Friends tab — `ProfileScreen.kt:1437`, `ProfileScreen.kt:944`
+  ↳ iOS: same `\.selectTab(.friends)`; VoiceOver reads "Add friend"
+- [x] Friend tile 64pt avatar 56 + name 1 line; tap -> `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:)` — `ProfileScreen.kt:1520`
 
 ### Tabs
-- [ ] Tabs Library / Reviews (count if reviews > 0) / Gallery (count = souvenirs.total + screenshots.total if screenshots enabled, shown if > 0); fit-content tab row, 24pt top padding — `ProfileScreen.kt:1624`, `ProfileScreen.kt:1620`
-- [ ] Default tab Library; Gallery when souvenirId given — `ProfileScreen.kt:416`
-- [ ] ⚠︎ Switching tab while tabs are stuck scrolls so list's tab row lands right under the bar (up to 3 attempts across frames) — `ProfileScreen.kt:431`, `ProfileScreen.kt:436`, `ProfileScreen.kt:186`
-- [ ] ⚠︎ Tabs filler item keeps content tall enough that the tab row can reach the bar — `ProfileScreen.kt:1007`, `ProfileScreen.kt:885`
-- [ ] Horizontal swipe on list switches tab: drag >= 72pt, direction RTL-aware, clamped at ends; disabled for private — `ProfileScreen.kt:990`, `ProfileScreen.kt:188`
-- [ ] Tab selection, sheets (`showSort`, `showBadges`, dialogs ids) saved across recreation — `ProfileScreen.kt:411`
+- [x] Tabs Library / Reviews (count if reviews > 0) / Gallery (count = souvenirs.total + screenshots.total if screenshots enabled, shown if > 0); fit-content tab row, 24pt top padding — `ProfileScreen.kt:1624`, `ProfileScreen.kt:1620`
+- [x] Default tab Library; Gallery when souvenirId given — `ProfileScreen.kt:416`
+- [x] ⚠︎ Switching tab while tabs are stuck scrolls so list's tab row lands right under the bar (up to 3 attempts across frames) — `ProfileScreen.kt:431`, `ProfileScreen.kt:436`, `ProfileScreen.kt:186`
+  ↳ iOS: `ScrollViewReader.scrollTo` a marker at the row's top, up to 3 tries a frame apart; runs once per switch, not again when a pushed screen comes back
+- [x] ⚠︎ Tabs filler item keeps content tall enough that the tab row can reach the bar — `ProfileScreen.kt:1007`, `ProfileScreen.kt:885`
+  ↳ iOS: worked out from the scroll content height and the row's content position, so it needs no offscreen measurement
+- [x] Horizontal swipe on list switches tab: drag >= 72pt, direction RTL-aware, clamped at ends; disabled for private — `ProfileScreen.kt:990`, `ProfileScreen.kt:188`
+  ↳ iOS: over the tab's content only: the hero's strips scroll sideways and the left edge is system back
+- [x] Tab selection, sheets (`showSort`, `showBadges`, dialogs ids) saved across recreation — `ProfileScreen.kt:411`
+  ↳ iOS: no process death or rotation recreation on iOS: `@State` lives as long as the screen
 
 ### Library tab
-- [ ] Sort header line: sort label, plus " · " + platform label when platform != All; trailing Sort/Filter action, active state when platform filtered (opens ProfileSortSheet) — `ProfileScreen.kt:1662`
-- [ ] Pinned section (pin icon, "Pinned" `profile_pinned`, count = pinned size) when pinned non-empty, cover grid — `ProfileScreen.kt:1677`
-- [ ] "Library" section title with count = `state.total ?: stats.games` (if > 0) — `ProfileScreen.kt:1687`
-- [ ] Grid: 3 columns on phones; wider windows `((width - 32 + 10) / (MinCoverWidth + 10))` min 3; spacing 10pt — `ProfileScreen.kt:892`
-- [ ] ⚠︎ Cards: Steam/Epic import badges only on Self; achievement totals only when owner is cloud subscriber (else 0); `playingNow` for game == currentGame — `ProfileScreen.kt:1726`
-- [ ] Card tap: if other user, viewer cloud active, owner cloud subscriber and game has achievements -> `AppRoute.compareAchievements(gameId:userId:)`; else `AppRoute.game(gameId:)` — `ProfileScreen.kt:317`
-- [ ] Long press (Self only) opens GameActionsSheet (Part B): Pin/Unpin, Favorite/Unfavorite, Game details -> game — `ProfileScreen.kt:1732`, `ProfileScreen.kt:840`
-- [ ] Loading: one skeleton row of `columns` 2:3 placeholders — `ProfileScreen.kt:1696`, `ProfileScreen.kt:1766`
-- [ ] Failed: "Couldn't load more" (`profile_load_more_failed`) + "Try again" (`profile_try_again`) -> loadMoreLibrary — `ProfileScreen.kt:1697`, `ProfileScreen.kt:1784`
-- [ ] Empty: Gamepad icon "Hmmm… nothing here" (`profile_no_recent_title`), message Self "You haven't played any games recently. It's time to change that!" (`profile_library_empty_self`) else "No games to show here." (`profile_library_empty`) — `ProfileScreen.kt:1698`
-- [ ] Library state: first load triggered when a profile loads and owner changes (`changedUser`); reset page skip 0 — `ProfileViewModel.kt:276`
-- [ ] ⚠︎ Reset without keepShown clears games and total but KEEPS pinned row until first page answers (no flicker) — `ProfileViewModel.kt:426`
-- [ ] ⚠︎ Page 0 replaces pinned+games; later pages append deduped by game id; `total` keeps old if page has none — `ProfileViewModel.kt:436`
-- [ ] ⚠︎ Failure sets `failed` only if not keepShown or games empty (pull-to-refresh failure with existing games stays silent) — `ProfileViewModel.kt:434`
-- [ ] loadMore ignored while loading or at end; new load cancels previous job; each fetch cancels `libraryJob` — `ProfileViewModel.kt:420`
-- [ ] Sort change / platform change (no-op if same) resets and reloads — `ProfileViewModel.kt:406`, `ProfileViewModel.kt:412`
-- [ ] Near-end paging: when last visible index >= total items - 4 (`LOAD_MORE_THRESHOLD`) and cursors changed -> Library: loadMoreLibrary; Gallery: loadMoreGallery; Reviews: none — `ProfileScreen.kt:863`, `ProfileScreen.kt:191`
-- [ ] ProfileLibrarySort: PlayedRecently "Played recently", Playtime "Playtime", Achievements "Achievements earned"; ProfileLibraryPlatform: All "All", Pc "PC", Classics "Classics" — `ProfileSortSheet.kt:102`, `ProfileSortSheet.kt:109`
+- [x] Sort header line: sort label, plus " · " + platform label when platform != All; trailing Sort/Filter action, active state when platform filtered (opens ProfileSortSheet) — `ProfileScreen.kt:1662`
+- [x] Pinned section (pin icon, "Pinned" `profile_pinned`, count = pinned size) when pinned non-empty, cover grid — `ProfileScreen.kt:1677`
+- [x] "Library" section title with count = `state.total ?: stats.games` (if > 0) — `ProfileScreen.kt:1687`
+- [x] Grid: 3 columns on phones; wider windows `((width - 32 + 10) / (MinCoverWidth + 10))` min 3; spacing 10pt — `ProfileScreen.kt:892`
+- [x] ⚠︎ Cards: Steam/Epic import badges only on Self; achievement totals only when owner is cloud subscriber (else 0); `playingNow` for game == currentGame — `ProfileScreen.kt:1726`
+- [x] Card tap: if other user, viewer cloud active, owner cloud subscriber and game has achievements -> `AppRoute.compareAchievements(gameId:userId:)`; else `AppRoute.game(gameId:)` — `ProfileScreen.kt:317`
+- [x] Long press (Self only) opens GameActionsSheet (Part B): Pin/Unpin, Favorite/Unfavorite, Game details -> game — `ProfileScreen.kt:1732`, `ProfileScreen.kt:840`
+- [x] Loading: one skeleton row of `columns` 2:3 placeholders — `ProfileScreen.kt:1696`, `ProfileScreen.kt:1766`
+- [x] Failed: "Couldn't load more" (`profile_load_more_failed`) + "Try again" (`profile_try_again`) -> loadMoreLibrary — `ProfileScreen.kt:1697`, `ProfileScreen.kt:1784`
+- [x] Empty: Gamepad icon "Hmmm… nothing here" (`profile_no_recent_title`), message Self "You haven't played any games recently. It's time to change that!" (`profile_library_empty_self`) else "No games to show here." (`profile_library_empty`) — `ProfileScreen.kt:1698`
+- [x] Library state: first load triggered when a profile loads and owner changes (`changedUser`); reset page skip 0 — `ProfileViewModel.kt:276`
+- [x] ⚠︎ Reset without keepShown clears games and total but KEEPS pinned row until first page answers (no flicker) — `ProfileViewModel.kt:426`
+- [x] ⚠︎ Page 0 replaces pinned+games; later pages append deduped by game id; `total` keeps old if page has none — `ProfileViewModel.kt:436`
+- [x] ⚠︎ Failure sets `failed` only if not keepShown or games empty (pull-to-refresh failure with existing games stays silent) — `ProfileViewModel.kt:434`
+- [x] loadMore ignored while loading or at end; new load cancels previous job; each fetch cancels `libraryJob` — `ProfileViewModel.kt:420`
+- [x] Sort change / platform change (no-op if same) resets and reloads — `ProfileViewModel.kt:406`, `ProfileViewModel.kt:412`
+- [x] Near-end paging: when last visible index >= total items - 4 (`LOAD_MORE_THRESHOLD`) and cursors changed -> Library: loadMoreLibrary; Gallery: loadMoreGallery; Reviews: none — `ProfileScreen.kt:863`, `ProfileScreen.kt:191`
+  ↳ iOS: a sentinel after the tab's rows asks when the lazy stack builds it, a little before it scrolls into view
+- [x] ProfileLibrarySort: PlayedRecently "Played recently", Playtime "Playtime", Achievements "Achievements earned"; ProfileLibraryPlatform: All "All", Pc "PC", Classics "Classics" — `ProfileSortSheet.kt:102`, `ProfileSortSheet.kt:109`
 
 ### Sort and filter sheet (ProfileSortSheet)
-- [ ] Sheet title `core_ui_sort_and_filter`, section titles `core_ui_sort_by` — `ProfileSortSheet.kt:38`
-- [ ] Library tab: "Sort by" chips (Achievements option only if owner is cloud subscriber) and "Platform" chips (`profile_platform`) — `ProfileSortSheet.kt:48`
-- [ ] Gallery + Souvenirs filter: "Sort by" Most recent / Oldest first / Rarest first (`profile_sort_recent/oldest/rarest`); "Grouping" (`profile_grouping`) chips "No grouping" / "Group by game" (`profile_no_grouping`, `profile_group_by_game`), local state `groupByGame` — `ProfileSortSheet.kt:59`
-- [ ] Gallery All/Screenshots filter: "Sort by" Recent / Top (`profile_screenshots_recent/top`); "Game" section (`profile_game`) only if screenshot games non-empty: "All games" then "<title> (<count>)" (`profile_screenshots_game_count`), custom games titled "Custom games" (`profile_screenshots_custom_games`) — `ProfileSortSheet.kt:69`, `ProfileSortSheet.kt:96`
-- [ ] Chips apply immediately (no Apply button); sheet stays open; selected chip highlighted — `ProfileSortSheet.kt:89`
-- [ ] Sheet scrollable, 24pt horizontal padding — `ProfileSortSheet.kt:43`
+- [x] Sheet title `core_ui_sort_and_filter`, section titles `core_ui_sort_by` — `ProfileSortSheet.kt:38`
+- [x] Library tab: "Sort by" chips (Achievements option only if owner is cloud subscriber) and "Platform" chips (`profile_platform`) — `ProfileSortSheet.kt:48`
+- [x] Gallery + Souvenirs filter: "Sort by" Most recent / Oldest first / Rarest first (`profile_sort_recent/oldest/rarest`); "Grouping" (`profile_grouping`) chips "No grouping" / "Group by game" (`profile_no_grouping`, `profile_group_by_game`), local state `groupByGame` — `ProfileSortSheet.kt:59`
+- [x] Gallery All/Screenshots filter: "Sort by" Recent / Top (`profile_screenshots_recent/top`); "Game" section (`profile_game`) only if screenshot games non-empty: "All games" then "<title> (<count>)" (`profile_screenshots_game_count`), custom games titled "Custom games" (`profile_screenshots_custom_games`) — `ProfileSortSheet.kt:69`, `ProfileSortSheet.kt:96`
+- [x] Chips apply immediately (no Apply button); sheet stays open; selected chip highlighted — `ProfileSortSheet.kt:89`
+- [x] Sheet scrollable, 24pt horizontal padding — `ProfileSortSheet.kt:43`
 
 ### Reviews tab
-- [ ] Empty: Star icon "No reviews yet" (`profile_no_reviews`) / "Reviews will show up here once they are written." (`profile_no_reviews_message`) — `ProfileScreen.kt:1801`
-- [ ] ReviewCard per review (`ReviewHeader.Game`): header tap -> `AppRoute.game(gameId:)`; card tap -> `AppRoute.reviewThread(gameId:reviewId:)`; vote / delete / report via shared ReviewActions — `ProfileScreen.kt:1812`
-- [ ] ⚠︎ Delete allowed when `isOwnProfile` OR review `isOwn` — `ProfileScreen.kt:310`
-- [ ] No paging; count badge = reviews size — `ProfileScreen.kt:1634`
-- [ ] VM: voteReview / deleteReview / reportReview delegate to CatalogueRepository using review.game.id — `ProfileViewModel.kt:564`
+- [x] Empty: Star icon "No reviews yet" (`profile_no_reviews`) / "Reviews will show up here once they are written." (`profile_no_reviews_message`) — `ProfileScreen.kt:1801`
+- [x] ReviewCard per review (`ReviewHeader.Game`): header tap -> `AppRoute.game(gameId:)`; card tap -> `AppRoute.reviewThread(gameId:reviewId:)`; vote / delete / report via shared ReviewActions — `ProfileScreen.kt:1812`
+- [x] ⚠︎ Delete allowed when `isOwnProfile` OR review `isOwn` — `ProfileScreen.kt:310`
+- [x] No paging; count badge = reviews size — `ProfileScreen.kt:1634`
+- [x] VM: voteReview / deleteReview / reportReview delegate to CatalogueRepository using review.game.id — `ProfileViewModel.kt:564`
 
 ### Gallery tab (list/state logic here, rendering in ProfileGallery Part B)
-- [ ] Filter All / Souvenirs / Screenshots (`savedFilter`); if screenshots feature disabled forced to Souvenirs, filter chips hidden (`showFilters`) — `ProfileScreen.kt:687`, `ProfileScreen.kt:970`
-- [ ] ⚠︎ Selecting All resets souvenir sort to Recent, screenshot game to nil, screenshot sort to Recent — `ProfileScreen.kt:696`
-- [ ] Souvenir deep link: once souvenirs not loading, open if present; else page forward once per `nextSkip` (`linkedPageRequested`); stop if list exhausted/non-empty and not found (`linkedSouvenirOpened`) — `ProfileScreen.kt:706`
-- [ ] Item tap opens GalleryViewer at index (keyed by item key); viewer dismissed if item vanishes — `ProfileScreen.kt:765`, `ProfileScreen.kt:980`
-- [ ] Viewer actions: souvenir like (signed in else snackbar "Sign in to like this souvenir" `profile_sign_in_to_like`), screenshot like (same gating), screenshot comments button only if `features.comments` (closes viewer, opens screenshot), details -> screenshot, report (not self, signed in), visibility + delete (self only), game -> `AppRoute.game(gameId:)` — `ProfileScreen.kt:728`, `ProfileScreen.kt:772`
-- [ ] Screenshot open -> `AppRoute.screenshot(ownerId:screenshotId:browse:)` with browse = current screenshot list refs — `ProfileScreen.kt:355`
-- [ ] Souvenir visibility dialog (Self): title "Souvenir visibility" (`profile_souvenir_visibility`), radio rows for every ProfileVisibility, "Cancel" button; selecting closes then `setSouvenirVisibility`; auto-dismiss if souvenir gone — `ProfileScreen.kt:1827`, `ProfileScreen.kt:797`
-- [ ] Delete souvenir dialog: "Delete this souvenir?" / "The screenshot is removed from your profile. This can't be undone." (`profile_delete_souvenir_title/text`), destructive "Delete", "Cancel"; closes viewer if it was showing that souvenir — `ProfileScreen.kt:1860`, `ProfileScreen.kt:812`
-- [ ] Report souvenir: ReportSheet(Souvenir), only if souvenir still present — `ProfileScreen.kt:827`
-- [ ] Souvenir privacy notice banner (self + cloud + visibility != Public + not acknowledged for that visibility); dismiss "Dismiss privacy notice" persists acknowledgement per user id+visibility — `ProfileViewModel.kt:169`, `ProfileViewModel.kt:178`
-- [ ] Gallery empty copy / hidden copy / limit copy: see Part B (`profile_gallery_*`, `profile_souvenirs_*`, `profile_screenshots_*`, `profile_souvenir_limit_*`); state flags provided here: `hidden`, `limitReached`, `failed`, `loaded`
+- [x] Filter All / Souvenirs / Screenshots (`savedFilter`); if screenshots feature disabled forced to Souvenirs, filter chips hidden (`showFilters`) — `ProfileScreen.kt:687`, `ProfileScreen.kt:970`
+- [x] ⚠︎ Selecting All resets souvenir sort to Recent, screenshot game to nil, screenshot sort to Recent — `ProfileScreen.kt:696`
+- [x] Souvenir deep link: once souvenirs not loading, open if present; else page forward once per `nextSkip` (`linkedPageRequested`); stop if list exhausted/non-empty and not found (`linkedSouvenirOpened`) — `ProfileScreen.kt:706`
+- [x] Item tap opens GalleryViewer at index (keyed by item key); viewer dismissed if item vanishes — `ProfileScreen.kt:765`, `ProfileScreen.kt:980`
+- [x] Viewer actions: souvenir like (signed in else snackbar "Sign in to like this souvenir" `profile_sign_in_to_like`), screenshot like (same gating), screenshot comments button only if `features.comments` (closes viewer, opens screenshot), details -> screenshot, report (not self, signed in), visibility + delete (self only), game -> `AppRoute.game(gameId:)` — `ProfileScreen.kt:728`, `ProfileScreen.kt:772`
+- [x] Screenshot open -> `AppRoute.screenshot(ownerId:screenshotId:browse:)` with browse = current screenshot list refs — `ProfileScreen.kt:355`
+- [x] Souvenir visibility dialog (Self): title "Souvenir visibility" (`profile_souvenir_visibility`), radio rows for every ProfileVisibility, "Cancel" button; selecting closes then `setSouvenirVisibility`; auto-dismiss if souvenir gone — `ProfileScreen.kt:1827`, `ProfileScreen.kt:797`
+  ↳ iOS: a short sheet with radio rows over the viewer (accepted deviation), same copy and rules; grows with Dynamic Type
+- [x] Delete souvenir dialog: "Delete this souvenir?" / "The screenshot is removed from your profile. This can't be undone." (`profile_delete_souvenir_title/text`), destructive "Delete", "Cancel"; closes viewer if it was showing that souvenir — `ProfileScreen.kt:1860`, `ProfileScreen.kt:812`
+- [x] Report souvenir: ReportSheet(Souvenir), only if souvenir still present — `ProfileScreen.kt:827`
+- [x] Souvenir privacy notice banner (self + cloud + visibility != Public + not acknowledged for that visibility); dismiss "Dismiss privacy notice" persists acknowledgement per user id+visibility — `ProfileViewModel.kt:169`, `ProfileViewModel.kt:178`
+- [x] Gallery empty copy / hidden copy / limit copy: see Part B (`profile_gallery_*`, `profile_souvenirs_*`, `profile_screenshots_*`, `profile_souvenir_limit_*`); state flags provided here: `hidden`, `limitReached`, `failed`, `loaded`
 
 ### Souvenirs state (VM)
-- [ ] Reset from profile each time user/privacy/souvenirs list changes (`distinctUntilChangedBy` id, isPrivate, souvenirs+hidden): list, total, nextSkip = size if < total, hidden, limitReached — `ProfileViewModel.kt:255`, `ProfileViewModel.kt:269`
-- [ ] ⚠︎ Private profile: souvenirs and screenshots never loaded; `screenshotOwner` nil — `ProfileViewModel.kt:267`
-- [ ] Sort change: shows empty+loading; on failure restores pre-sort fallback (kept across rapid changes via `sortFallback`) and snackbar "Couldn't load souvenirs. Try again." (`profile_souvenirs_load_failed`) — `ProfileViewModel.kt:450`
-- [ ] loadMore: skip = nextSkip, no-op while loading; append deduped by id; failure just clears loading — `ProfileViewModel.kt:471`
-- [ ] ⚠︎ Like: offline -> "Offline" snackbar; per-souvenir in-flight guard; optimistic flip likedByMe and likes +/-1 (min 0); on API false -> rollback + "Could not update the souvenir like" (`profile_like_failed`) — `ProfileViewModel.kt:495`
-- [ ] ⚠︎ Visibility change: offline -> Offline snackbar; optimistic; success "Souvenir visibility updated"; failure rollback + "Couldn't change that souvenir. Try again." (`profile_souvenir_edit_failed`) — `ProfileViewModel.kt:517`
-- [ ] Delete: offline -> Offline; success removes item, `limitReached=false`, total-1, nextSkip-1 (min 0), "Souvenir deleted"; failure "Couldn't change that souvenir..." — `ProfileViewModel.kt:534`
-- [ ] Report souvenir: "Souvenir reported" (`profile_souvenir_reported`) or "Couldn't send the report. Try again." (`profile_report_failed`); offline -> Offline — `ProfileViewModel.kt:610`
-- [ ] Report user: "Profile reported" (`profile_reported`) or report-failed; uses real owner id (resolves "me") — `ProfileViewModel.kt:605`
+- [x] Reset from profile each time user/privacy/souvenirs list changes (`distinctUntilChangedBy` id, isPrivate, souvenirs+hidden): list, total, nextSkip = size if < total, hidden, limitReached — `ProfileViewModel.kt:255`, `ProfileViewModel.kt:269`
+- [x] ⚠︎ Private profile: souvenirs and screenshots never loaded; `screenshotOwner` nil — `ProfileViewModel.kt:267`
+- [x] Sort change: shows empty+loading; on failure restores pre-sort fallback (kept across rapid changes via `sortFallback`) and snackbar "Couldn't load souvenirs. Try again." (`profile_souvenirs_load_failed`) — `ProfileViewModel.kt:450`
+- [x] loadMore: skip = nextSkip, no-op while loading; append deduped by id; failure just clears loading — `ProfileViewModel.kt:471`
+- [x] ⚠︎ Like: offline -> "Offline" snackbar; per-souvenir in-flight guard; optimistic flip likedByMe and likes +/-1 (min 0); on API false -> rollback + "Could not update the souvenir like" (`profile_like_failed`) — `ProfileViewModel.kt:495`
+- [x] ⚠︎ Visibility change: offline -> Offline snackbar; optimistic; success "Souvenir visibility updated"; failure rollback + "Couldn't change that souvenir. Try again." (`profile_souvenir_edit_failed`) — `ProfileViewModel.kt:517`
+- [x] Delete: offline -> Offline; success removes item, `limitReached=false`, total-1, nextSkip-1 (min 0), "Souvenir deleted"; failure "Couldn't change that souvenir..." — `ProfileViewModel.kt:534`
+- [x] Report souvenir: "Souvenir reported" (`profile_souvenir_reported`) or "Couldn't send the report. Try again." (`profile_report_failed`); offline -> Offline — `ProfileViewModel.kt:610`
+- [x] Report user: "Profile reported" (`profile_reported`) or report-failed; uses real owner id (resolves "me") — `ProfileViewModel.kt:605`
 
 ### Screenshots state (VM)
-- [ ] Owner/feature change (distinct) cancels job, resets state, then if owner non-nil and feature enabled loads page 1 and (parallel) the owner's game filter list — `ProfileViewModel.kt:299`
-- [ ] loadScreenshots(reset): keepShown preserves existing; reset clears list/cursor/loaded; cursor paging; page replaces on reset (total only updated when no game filter), appends deduped by id otherwise — `ProfileViewModel.kt:337`
-- [ ] Failure sets `failed` (when keepShown and list non-empty it stays silent); retry = reset if never loaded else next page — `ProfileViewModel.kt:348`, `ProfileViewModel.kt:335`
-- [ ] Sort / game filter change (no-op if same) reload from scratch — `ProfileViewModel.kt:317`, `ProfileViewModel.kt:323`
-- [ ] loadMore no-op while loading or no cursor — `ProfileViewModel.kt:329`
-- [ ] ⚠︎ Like: only approved screenshots; per-id in-flight guard; optimistic then reconcile with server `likedByMe`/`likes`; failure rollback to original + LikeFailed; also published to repository so other screens update — `ProfileViewModel.kt:368`, `ProfileViewModel.kt:385`
-- [ ] Repository change stream applied: updates/removals adjust total; `GameCleared` for this owner removes game from filter list and subtracts count — `ProfileViewModel.kt:313`, `ProfileViewModel.kt:390`
+- [x] Owner/feature change (distinct) cancels job, resets state, then if owner non-nil and feature enabled loads page 1 and (parallel) the owner's game filter list — `ProfileViewModel.kt:299`
+- [x] loadScreenshots(reset): keepShown preserves existing; reset clears list/cursor/loaded; cursor paging; page replaces on reset (total only updated when no game filter), appends deduped by id otherwise — `ProfileViewModel.kt:337`
+- [x] Failure sets `failed` (when keepShown and list non-empty it stays silent); retry = reset if never loaded else next page — `ProfileViewModel.kt:348`, `ProfileViewModel.kt:335`
+- [x] Sort / game filter change (no-op if same) reload from scratch — `ProfileViewModel.kt:317`, `ProfileViewModel.kt:323`
+- [x] loadMore no-op while loading or no cursor — `ProfileViewModel.kt:329`
+- [x] ⚠︎ Like: only approved screenshots; per-id in-flight guard; optimistic then reconcile with server `likedByMe`/`likes`; failure rollback to original + LikeFailed; also published to repository so other screens update — `ProfileViewModel.kt:368`, `ProfileViewModel.kt:385`
+- [x] Repository change stream applied: updates/removals adjust total; `GameCleared` for this owner removes game from filter list and subtracts count — `ProfileViewModel.kt:313`, `ProfileViewModel.kt:390`
 
 ### Own-profile edits (VM; sheet UI in Part B)
-- [ ] EditProfileSheet shown only while `editingProfile` and own profile; onPrivacyClick closes sheet and opens Settings (`AppRoute.settingsSection(.privacy)` equivalent: Android `onSettingsClick`) — `ProfileScreen.kt:361`, `ProfileScreen.kt:374`
-- [ ] saveDisplayName / uploadProfileImage(avatar|banner) / removeBanner via single-flight `saveProfile` (offline -> Offline snackbar) — `ProfileViewModel.kt:550`, `ProfileViewModel.kt:575`
-- [ ] Result -> snackbar: Saved "Profile updated", Failed "Couldn't update your profile. Try again.", NeedsCloud "Banners need an active Hydra Cloud subscription", TooLarge "That image is too large", Unsupported "Use a PNG, JPEG, WebP or GIF image", Unreadable "Couldn't read that image. Try another one." — `ProfileViewModel.kt:585`
-- [ ] ⚠︎ On Saved, profile quiet-refreshes — `ProfileViewModel.kt:595`
-- [ ] Pick failure from picker: TooLarge vs everything else -> Unreadable — `ProfileViewModel.kt:571`
-- [ ] Pin/unpin (Self long-press): offline -> Offline; success "Game added to pinned"/"Game removed from pinned" then library reload (reset); failure "Couldn't save that change. Try again." — `ProfileViewModel.kt:618`
-- [ ] Favorite toggle: success "Added to favorites"/"Removed from favorites" (direction decided from `favoriteIds`); failure "Couldn't save that change..." — `ProfileViewModel.kt:628`
-- [ ] Snackbars shown through shared snackbar host, one message per event, events buffered — `ProfileScreen.kt:270`, `ProfileViewModel.kt:244`
+- [x] EditProfileSheet shown only while `editingProfile` and own profile; onPrivacyClick closes sheet and opens Settings (`AppRoute.settingsSection(.privacy)` equivalent: Android `onSettingsClick`) — `ProfileScreen.kt:361`, `ProfileScreen.kt:374`
+  ↳ iOS: the link calls `\.selectTab(.settings)`, which resets the Settings tab to its root and shows it
+- [x] saveDisplayName / uploadProfileImage(avatar|banner) / removeBanner via single-flight `saveProfile` (offline -> Offline snackbar) — `ProfileViewModel.kt:550`, `ProfileViewModel.kt:575`
+- [x] Result -> snackbar: Saved "Profile updated", Failed "Couldn't update your profile. Try again.", NeedsCloud "Banners need an active Hydra Cloud subscription", TooLarge "That image is too large", Unsupported "Use a PNG, JPEG, WebP or GIF image", Unreadable "Couldn't read that image. Try another one." — `ProfileViewModel.kt:585`
+- [x] ⚠︎ On Saved, profile quiet-refreshes — `ProfileViewModel.kt:595`
+- [x] Pick failure from picker: TooLarge vs everything else -> Unreadable — `ProfileViewModel.kt:571`
+- [x] Pin/unpin (Self long-press): offline -> Offline; success "Game added to pinned"/"Game removed from pinned" then library reload (reset); failure "Couldn't save that change. Try again." — `ProfileViewModel.kt:618`
+- [x] Favorite toggle: success "Added to favorites"/"Removed from favorites" (direction decided from `favoriteIds`); failure "Couldn't save that change..." — `ProfileViewModel.kt:628`
+- [x] Snackbars shown through shared snackbar host, one message per event, events buffered — `ProfileScreen.kt:270`, `ProfileViewModel.kt:244`
+  ↳ iOS: an observable event list the screen takes on change; nothing is lost while a pushed screen covers it
 
 ### ProfileFriendsScreen (`AppRoute.profileFriends`)
-- [ ] Top bar title "Friends" (`profile_friends`), subtitle "%1$s · %2$d" (owner name, total) — `ProfileFriendsScreen.kt:92`
-- [ ] Search field placeholder plural "Search %1$d friend"/"friends" by total (`profile_search_friends`) — `ProfileFriendsScreen.kt:110`
-- [ ] Client-side filter: trimmed query, case-insensitive contains on displayName; empty query shows all — `ProfileFriendsViewModel.kt:39`
-- [ ] ⚠︎ List scrolls to top when result set changes while already at top — `ProfileFriendsScreen.kt:86`
-- [ ] Row (72pt): optional friend banner with left-to-right scrim, avatar 40, name SemiBold (white over banner), current game icon+title; tap -> `AppRoute.profile(...)` — `ProfileFriendsScreen.kt:155`
-- [ ] Add (user-plus, a11y "Add %1$s as a friend" `profile_add_friend_named`) shown only if signed in AND id not in unaddable set — `ProfileFriendsScreen.kt:89`, `ProfileFriendsScreen.kt:200`
-- [ ] ⚠︎ Unaddable = self id + my friends + my pending requests (both directions) + ids with send in flight/succeeded; null until lists refreshed (no add buttons until then); a failed send is removed from the set — `ProfileFriendsViewModel.kt:60`, `ProfileFriendsViewModel.kt:112`
-- [ ] Send: ignored if unaddable; snackbar "Friend request sent" or "That didn't go through. Try again." — `ProfileFriendsViewModel.kt:112`, `ProfileFriendsScreen.kt:77`
-- [ ] Loading: whole list fetched eagerly in 50-size pages in a loop (not on scroll), appended deduped by user id, total updated per page, spinner at bottom while loading — `ProfileFriendsViewModel.kt:92`, `ProfileFriendsViewModel.kt:124`, `ProfileFriendsScreen.kt:126`
-- [ ] Failure: outline "Retry" button; retry resumes from `friends.size`, ignored while a job is active — `ProfileFriendsViewModel.kt:89`, `ProfileFriendsScreen.kt:131`
-- [ ] Empty: Friends icon, title "No friends to show" (`profile_friends_empty`) or "No friends match your search" (`profile_friends_no_match`) when query not blank; empty message — `ProfileFriendsScreen.kt:142`
+- [x] Top bar title "Friends" (`profile_friends`), subtitle "%1$s · %2$d" (owner name, total) — `ProfileFriendsScreen.kt:92`
+- [x] Search field placeholder plural "Search %1$d friend"/"friends" by total (`profile_search_friends`) — `ProfileFriendsScreen.kt:110`
+  ↳ iOS: `.searchable` in the navigation bar drawer (accepted deviation)
+- [x] Client-side filter: trimmed query, case-insensitive contains on displayName; empty query shows all — `ProfileFriendsViewModel.kt:39`
+- [x] ⚠︎ List scrolls to top when result set changes while already at top — `ProfileFriendsScreen.kt:86`
+  ↳ iOS: a SwiftUI `List` resting at the top stays there when its rows change, so nothing extra is needed
+- [x] Row (72pt): optional friend banner with left-to-right scrim, avatar 40, name SemiBold (white over banner), current game icon+title; tap -> `AppRoute.profile(...)` — `ProfileFriendsScreen.kt:155`
+- [x] Add (user-plus, a11y "Add %1$s as a friend" `profile_add_friend_named`) shown only if signed in AND id not in unaddable set — `ProfileFriendsScreen.kt:89`, `ProfileFriendsScreen.kt:200`
+- [x] ⚠︎ Unaddable = self id + my friends + my pending requests (both directions) + ids with send in flight/succeeded; null until lists refreshed (no add buttons until then); a failed send is removed from the set — `ProfileFriendsViewModel.kt:60`, `ProfileFriendsViewModel.kt:112`
+  ↳ iOS: nil until me, friends and requests have each answered, like the Kotlin `combine`
+- [x] Send: ignored if unaddable; snackbar "Friend request sent" or "That didn't go through. Try again." — `ProfileFriendsViewModel.kt:112`, `ProfileFriendsScreen.kt:77`
+- [x] Loading: whole list fetched eagerly in 50-size pages in a loop (not on scroll), appended deduped by user id, total updated per page, spinner at bottom while loading — `ProfileFriendsViewModel.kt:92`, `ProfileFriendsViewModel.kt:124`, `ProfileFriendsScreen.kt:126`
+- [x] Failure: outline "Retry" button; retry resumes from `friends.size`, ignored while a job is active — `ProfileFriendsViewModel.kt:89`, `ProfileFriendsScreen.kt:131`
+- [x] Empty: Friends icon, title "No friends to show" (`profile_friends_empty`) or "No friends match your search" (`profile_friends_no_match`) when query not blank; empty message — `ProfileFriendsScreen.kt:142`
 
 ### Possible gaps (no iOS equivalent planned)
 - Share profile via Android chooser (`Intent.ACTION_SEND`, `ProfileScreen.kt:1612`): iOS needs `ShareLink`/UIActivityViewController; not mentioned in AGENTS.md but standard, verify implemented.
@@ -1084,127 +1108,147 @@ Part A: ProfileScreen, ProfileViewModel, ProfileSortSheet, ProfileFriends*, Prof
 - Edge-to-edge navigation-bar insets / `tabSwipe` custom gesture (`ProfileScreen.kt:990`): conflicts with iOS back-swipe and a TabView-style pager; likely differs (swipe from the left edge is system back).
 ### Edit profile sheet (own profile only)
 Invoked from ProfileScreen.kt:361-377 only when `editingProfile && relation == Self`; props: displayName, hasBanner (`backgroundUrl != null`), isCloudSubscriber, saving (`profileSaving`), avatarUrl, bannerUrl.
-- [ ] Bottom sheet titled "Edit profile" (`profile_edit`, 20sp titleLarge); small 20dp spinner at the trailing edge while `saving` — `EditProfileSheet.kt:151-157`
-- [ ] Field label "Display name" (`profile_display_name`); single-line, words-capitalised, Done IME, 48dp tall, 8dp corners, border `Border` (turns `ErrorText` when invalid) — `EditProfileSheet.kt:159-163,266-295`
-- [ ] ⚠︎ Name state seeded from current displayName, input hard-capped at 50 chars (`take(50)` on every change, so paste truncates) — `EditProfileSheet.kt:68,111,162`
-- [ ] Live counter "N/50" on the right under the field (raw length, not trimmed) — `EditProfileSheet.kt:165,258-264`
-- [ ] ⚠︎ Validity uses the trimmed text: 3...50 chars. Error shows only when field is non-empty and invalid: "Use 3 to 50 characters" (`profile_display_name_length`, red `ErrorText`); error also sets accessibility error state — `EditProfileSheet.kt:142-145,166-171,276-279`
-- [ ] ⚠︎ When no error, the hint line reads "Who can see your profile is set in" + tappable bold "Settings" (`profile_privacy_hint`, `profile_privacy_hint_link`) — `EditProfileSheet.kt:172-173,297-308`
-- [ ] Tapping "Settings" closes the sheet then calls `onSettingsClick`; the app pops to the tab root and selects the Settings TAB (not a section push) — `ProfileScreen.kt:372-375`, `HydraApp.kt:346-348`
-- [ ] "Save" (`profile_save_details`) full-width button; enabled only if name valid AND trimmed != current displayName AND not saving; sends the TRIMMED name — `EditProfileSheet.kt:176-181,144`
-- [ ] Save -> `saveDisplayName` -> `updateProfileDetails(displayName, bio = null)`; sheet stays open (no auto-dismiss) — `ProfileViewModel.kt:553`, `ProfileScreen.kt:366`
-- [ ] Row "Change profile picture" (`profile_change_avatar`, user icon); trailing = spinner while its picker is pending, else 36dp current-avatar thumb (4dp corners, 1dp border) if `avatarUrl != null` — `EditProfileSheet.kt:183-202,315-323`
-- [ ] Row "Change banner" (`profile_change_banner`, image icon); trailing = spinner while picker pending, else for NON-subscribers the text "Hydra Cloud" (`profile_banner_cloud_only`, secondary), else 64x36 banner thumb if `bannerUrl != null` — `EditProfileSheet.kt:203-225`
-- [ ] ⚠︎ Banner row is tappable for non-subscribers too (no client gate); the server answers `NeedsCloud` -> toast "Banners need an active Hydra Cloud subscription" (`profile_banner_needs_cloud`) — `ProfileViewModel.kt:589`, `ProfileScreen.kt:296`
-- [ ] "Remove banner" (`profile_remove_banner`, trash icon, destructive) shown only if `hasBanner`; calls `removeBanner` immediately, no confirmation — `EditProfileSheet.kt:226-233`, `ProfileViewModel.kt:562`
-- [ ] ⚠︎ All three image/remove rows ignore taps while `saving` — `EditProfileSheet.kt:187,207,230`
-- [ ] ⚠︎ Launch guard: only one picker launch at a time (`launches.launch(key)`), pending key drives the spinner; released when the picker returns (even cancelled), when the app returns from background, or after a 2000 ms timeout if the app never left — `EditProfileSheet.kt:116-119,188-191`, `LaunchGuard.kt:21-33,79`
-- [ ] Picker is image-only (system photo picker). `target` (Avatar/Banner) is remembered across rotation — `EditProfileSheet.kt:112,190`
-- [ ] ⚠︎ Picked image pipeline: mime read from resolver; read at most `limit` bytes where limit = 10 MiB avatar / 20 MiB banner for GIF, or 40 MiB (`CROP_SOURCE_BYTES`) for anything else — `EditProfileSheet.kt:69,123-132`
-- [ ] ⚠︎ Failure mapping: null stream or null mime -> `Unreadable`; read longer than limit -> `TooLarge`; GIF -> uploaded as-is, NO crop; otherwise decode for crop, decode failure -> `Unreadable` — `EditProfileSheet.kt:133-139`
-- [ ] ⚠︎ `readAtMost` reads until size > limit (so over-limit is detectable with limit+1 bytes) — `EditProfileSheet.kt:76-85`
-- [ ] After crop, the cropped bytes are re-checked against the byte limit (10 MiB avatar / 20 MiB banner): over -> `TooLarge`, else `onPickImage(target, bytes, mime)` — `EditProfileSheet.kt:241-248`
-- [ ] Crop Apply failure -> `Unreadable`; dismiss just clears the pending crop — `EditProfileSheet.kt:249-253`
-- [ ] `onPickFailed` -> toast: TooLarge "That image is too large" (`profile_image_too_large`), anything else "Couldn't read that image. Try another one." (`profile_image_unreadable`) — `ProfileViewModel.kt:571-573`, `ProfileScreen.kt:297,299`
-- [ ] Upload result toasts: Saved "Profile updated" (`profile_saved`), Failed "Couldn't update your profile. Try again." (`profile_save_failed`), NeedsCloud (above), TooLarge, Unsupported "Use a PNG, JPEG, WebP or GIF image" (`profile_image_unsupported`), Unreadable — `ProfileViewModel.kt:585-593`, `ProfileScreen.kt:294-299`
-- [ ] ⚠︎ Save guard: ignored if a save is already in flight (checked twice, before and inside `act`); `saving` reset in `finally`; on `Saved` the profile refreshes quietly (`refreshQuietly`) — `ProfileViewModel.kt:575-596`
-- [ ] Applies to: display name save, avatar upload (`uploadProfileImage`), banner upload (`uploadBanner`), remove banner — `ProfileViewModel.kt:553-561`
-- [ ] No analytics events in this sheet or in ImageCrop (none fired in any of the five files)
+- [x] Bottom sheet titled "Edit profile" (`profile_edit`, 20sp titleLarge); small 20dp spinner at the trailing edge while `saving` — `EditProfileSheet.kt:151-157`
+- [x] Field label "Display name" (`profile_display_name`); single-line, words-capitalised, Done IME, 48dp tall, 8dp corners, border `Border` (turns `ErrorText` when invalid) — `EditProfileSheet.kt:159-163,266-295`
+- [x] ⚠︎ Name state seeded from current displayName, input hard-capped at 50 chars (`take(50)` on every change, so paste truncates) — `EditProfileSheet.kt:68,111,162`
+  ↳ iOS: capped at 50 UTF-16 code units (Kotlin `length`), never splitting an emoji
+- [x] Live counter "N/50" on the right under the field (raw length, not trimmed) — `EditProfileSheet.kt:165,258-264`
+  ↳ iOS: counts UTF-16 code units, as Kotlin `length`
+- [x] ⚠︎ Validity uses the trimmed text: 3...50 chars. Error shows only when field is non-empty and invalid: "Use 3 to 50 characters" (`profile_display_name_length`, red `ErrorText`); error also sets accessibility error state — `EditProfileSheet.kt:142-145,166-171,276-279`
+  ↳ iOS: UTF-16 length, as Kotlin and the data layer
+- [x] ⚠︎ When no error, the hint line reads "Who can see your profile is set in" + tappable bold "Settings" (`profile_privacy_hint`, `profile_privacy_hint_link`) — `EditProfileSheet.kt:172-173,297-308`
+- [x] Tapping "Settings" closes the sheet then calls `onSettingsClick`; the app pops to the tab root and selects the Settings TAB (not a section push) — `ProfileScreen.kt:372-375`, `HydraApp.kt:346-348`
+  ↳ iOS: `\.selectTab(.settings)` resets the Settings stack and selects it; a profile pushed on another tab stays there
+- [x] "Save" (`profile_save_details`) full-width button; enabled only if name valid AND trimmed != current displayName AND not saving; sends the TRIMMED name — `EditProfileSheet.kt:176-181,144`
+- [x] Save -> `saveDisplayName` -> `updateProfileDetails(displayName, bio = null)`; sheet stays open (no auto-dismiss) — `ProfileViewModel.kt:553`, `ProfileScreen.kt:366`
+- [x] Row "Change profile picture" (`profile_change_avatar`, user icon); trailing = spinner while its picker is pending, else 36dp current-avatar thumb (4dp corners, 1dp border) if `avatarUrl != null` — `EditProfileSheet.kt:183-202,315-323`
+  ↳ iOS: the generated avatar shows when there is no picture, as Android passes `avatarImageUrl`
+- [x] Row "Change banner" (`profile_change_banner`, image icon); trailing = spinner while picker pending, else for NON-subscribers the text "Hydra Cloud" (`profile_banner_cloud_only`, secondary), else 64x36 banner thumb if `bannerUrl != null` — `EditProfileSheet.kt:203-225`
+- [x] ⚠︎ Banner row is tappable for non-subscribers too (no client gate); the server answers `NeedsCloud` -> toast "Banners need an active Hydra Cloud subscription" (`profile_banner_needs_cloud`) — `ProfileViewModel.kt:589`, `ProfileScreen.kt:296`
+- [x] "Remove banner" (`profile_remove_banner`, trash icon, destructive) shown only if `hasBanner`; calls `removeBanner` immediately, no confirmation — `EditProfileSheet.kt:226-233`, `ProfileViewModel.kt:562`
+- [x] ⚠︎ All three image/remove rows ignore taps while `saving` — `EditProfileSheet.kt:187,207,230`
+- [x] ⚠︎ Launch guard: only one picker launch at a time (`launches.launch(key)`), pending key drives the spinner; released when the picker returns (even cancelled), when the app returns from background, or after a 2000 ms timeout if the app never left — `EditProfileSheet.kt:116-119,188-191`, `LaunchGuard.kt:21-33,79`
+  ↳ iOS: one picker at a time (`picking`), spinning until the pick is read or the picker is cancelled; the background/2 s releases are Android-only
+- [x] Picker is image-only (system photo picker). `target` (Avatar/Banner) is remembered across rotation — `EditProfileSheet.kt:112,190`
+  ↳ iOS: `.photosPicker(matching: .images, preferredItemEncoding: .current)`
+- [x] ⚠︎ Picked image pipeline: mime read from resolver; read at most `limit` bytes where limit = 10 MiB avatar / 20 MiB banner for GIF, or 40 MiB (`CROP_SOURCE_BYTES`) for anything else — `EditProfileSheet.kt:69,123-132`
+  ↳ iOS: mime from the item's first content type; reading stops if the sheet closes
+- [x] ⚠︎ Failure mapping: null stream or null mime -> `Unreadable`; read longer than limit -> `TooLarge`; GIF -> uploaded as-is, NO crop; otherwise decode for crop, decode failure -> `Unreadable` — `EditProfileSheet.kt:133-139`
+- [x] ⚠︎ `readAtMost` reads until size > limit (so over-limit is detectable with limit+1 bytes) — `EditProfileSheet.kt:76-85`
+  ↳ iOS: `loadTransferable(Data)` reads the whole file, then the same `> limit` check gives `TooLarge`
+- [x] After crop, the cropped bytes are re-checked against the byte limit (10 MiB avatar / 20 MiB banner): over -> `TooLarge`, else `onPickImage(target, bytes, mime)` — `EditProfileSheet.kt:241-248`
+- [x] Crop Apply failure -> `Unreadable`; dismiss just clears the pending crop — `EditProfileSheet.kt:249-253`
+- [x] `onPickFailed` -> toast: TooLarge "That image is too large" (`profile_image_too_large`), anything else "Couldn't read that image. Try another one." (`profile_image_unreadable`) — `ProfileViewModel.kt:571-573`, `ProfileScreen.kt:297,299`
+- [x] Upload result toasts: Saved "Profile updated" (`profile_saved`), Failed "Couldn't update your profile. Try again." (`profile_save_failed`), NeedsCloud (above), TooLarge, Unsupported "Use a PNG, JPEG, WebP or GIF image" (`profile_image_unsupported`), Unreadable — `ProfileViewModel.kt:585-593`, `ProfileScreen.kt:294-299`
+- [x] ⚠︎ Save guard: ignored if a save is already in flight (checked twice, before and inside `act`); `saving` reset in `finally`; on `Saved` the profile refreshes quietly (`refreshQuietly`) — `ProfileViewModel.kt:575-596`
+- [x] Applies to: display name save, avatar upload (`uploadProfileImage`), banner upload (`uploadBanner`), remove banner — `ProfileViewModel.kt:553-561`
+- [x] No analytics events in this sheet or in ImageCrop (none fired in any of the five files)
 
 ### Image crop dialog (avatar / banner)
-- [ ] Full-screen dialog (not a sheet), background `Background`, respects status/nav bars and draws under display cutout — `ImageCrop.kt:147-155`
-- [ ] Title "Adjust profile picture" (`profile_crop_avatar`) or "Adjust banner" (`profile_crop_banner`), then hint "Drag the image to reposition it, then pinch to resize it." (`profile_crop_hint`) — `ImageCrop.kt:156-167`, `EditProfileSheet.kt:240`
-- [ ] Output specs: avatar 512x512 (aspect 1:1), banner 1600x400 (aspect 4:1) — `ImageCrop.kt:67-73`
-- [ ] Frame = largest rect of the spec aspect that fits the stage with a 24dp margin on all sides, centred; 8dp rounded; area outside dimmed black 60%; 1dp white 80% outline — `ImageCrop.kt:207-213,243-245`
-- [ ] ⚠︎ Initial scale = "cover" (`max(frameW/imgW, frameH/imgH)`), image centred — `ImageCrop.kt:214-218`
-- [ ] ⚠︎ Gestures: one-finger pan + two-finger pinch zoom about the pinch centroid; scale clamped to [minScale, minScale*5]; offset clamped so the image always covers the frame (no empty edges) — `ImageCrop.kt:79,219-234`
-- [ ] No rotate (rotation component of the gesture is ignored) — `ImageCrop.kt:228`
-- [ ] Buttons: "Cancel" (outline, `profile_crop_cancel`) dismisses; "Apply" (primary, `profile_crop_apply`) — `ImageCrop.kt:173-198`
-- [ ] ⚠︎ Apply disabled until a crop area exists and while applying; applying is never reset (dialog closes on success/failure) — `ImageCrop.kt:182-195`
-- [ ] ⚠︎ Crop: source rect is the visible frame in bitmap pixels, rounded and clamped inside the bitmap, then scaled to the spec size with filtering — `ImageCrop.kt:122-128,223`
-- [ ] ⚠︎ Output format: PNG (`image/png`) if the scaled bitmap has alpha, else JPEG quality 90 (`image/jpeg`) — `ImageCrop.kt:80,129-132`
-- [ ] ⚠︎ Decode for crop: downsampled so the longest side <= 2048 px (power-of-two sample size); EXIF orientation honoured (all 8 orientations); decode runs off the main thread; failure -> null -> `Unreadable` — `ImageCrop.kt:78,82-120`
-- [ ] Back/outside dismiss closes the dialog without uploading — `ImageCrop.kt:147`
+- [x] Full-screen dialog (not a sheet), background `Background`, respects status/nav bars and draws under display cutout — `ImageCrop.kt:147-155`
+  ↳ iOS: `.fullScreenCover`
+- [x] Title "Adjust profile picture" (`profile_crop_avatar`) or "Adjust banner" (`profile_crop_banner`), then hint "Drag the image to reposition it, then pinch to resize it." (`profile_crop_hint`) — `ImageCrop.kt:156-167`, `EditProfileSheet.kt:240`
+- [x] Output specs: avatar 512x512 (aspect 1:1), banner 1600x400 (aspect 4:1) — `ImageCrop.kt:67-73`
+- [x] Frame = largest rect of the spec aspect that fits the stage with a 24dp margin on all sides, centred; 8dp rounded; area outside dimmed black 60%; 1dp white 80% outline — `ImageCrop.kt:207-213,243-245`
+- [x] ⚠︎ Initial scale = "cover" (`max(frameW/imgW, frameH/imgH)`), image centred — `ImageCrop.kt:214-218`
+- [x] ⚠︎ Gestures: one-finger pan + two-finger pinch zoom about the pinch centroid; scale clamped to [minScale, minScale*5]; offset clamped so the image always covers the frame (no empty edges) — `ImageCrop.kt:79,219-234`
+  ↳ iOS: a `UIGestureRecognizerRepresentable` steps centroid pan and spread zoom over every finger, like `detectTransformGestures`; plus a VoiceOver zoom action
+- [x] No rotate (rotation component of the gesture is ignored) — `ImageCrop.kt:228`
+- [x] Buttons: "Cancel" (outline, `profile_crop_cancel`) dismisses; "Apply" (primary, `profile_crop_apply`) — `ImageCrop.kt:173-198`
+- [x] ⚠︎ Apply disabled until a crop area exists and while applying; applying is never reset (dialog closes on success/failure) — `ImageCrop.kt:182-195`
+- [x] ⚠︎ Crop: source rect is the visible frame in bitmap pixels, rounded and clamped inside the bitmap, then scaled to the spec size with filtering — `ImageCrop.kt:122-128,223`
+- [x] ⚠︎ Output format: PNG (`image/png`) if the scaled bitmap has alpha, else JPEG quality 90 (`image/jpeg`) — `ImageCrop.kt:80,129-132`
+  ↳ iOS: rendered in sRGB at 8 bits a channel (`preferredRange = .standard`)
+- [x] ⚠︎ Decode for crop: downsampled so the longest side <= 2048 px (power-of-two sample size); EXIF orientation honoured (all 8 orientations); decode runs off the main thread; failure -> null -> `Unreadable` — `ImageCrop.kt:78,82-120`
+  ↳ iOS: ImageIO's thumbnail decode fits the long side to exactly 2048 (not a power-of-two step) with the EXIF transform applied; output sizes are the spec's either way
+- [x] Back/outside dismiss closes the dialog without uploading — `ImageCrop.kt:147`
+  ↳ iOS: a full-screen cover has no back or outside tap; Cancel does it
 
 ### Profile menu sheet (overflow, any profile)
 Invoked ProfileScreen.kt:592-617 with `showMenu && profile != null`.
 - [ ] Header: 48dp avatar (presence dot shown unless self), display name (1 line), then current game line if playing, else "Friends" (`profile_friends`) when relation is Friends — `ProfileSheets.kt:79-95`
-- [ ] "Share profile" (`profile_share`): closes sheet, then `share(profile)` — `ProfileSheets.kt:98`, `ProfileScreen.kt:596-599`
-- [ ] "Copy friend code" (`profile_copy_friend_code_action`) with the friend code (user id) in mono semibold at the trailing edge: closes sheet, `copyFriendCode(id)` — `ProfileSheets.kt:99-112`, `ProfileScreen.kt:600-603`
-- [ ] Share text strings exist: self "Add me on Hydra! My friend code is %1$s" (`profile_share_text`), others "%1$s on Hydra. Friend code: %2$s" (`profile_share_other_text`); a11y "Copy friend code %1$s" (`profile_copy_friend_code`) — strings.xml
-- [ ] ⚠︎ If NOT self: divider, then "Report profile" (`profile_report`, flag icon) — `ProfileSheets.kt:113-115`
-- [ ] ⚠︎ "Undo friendship" (`profile_undo_friendship`, destructive) only when relation == Friends -> opens confirm dialog `ProfileDialog.UndoFriendship` — `ProfileSheets.kt:116-123`, `ProfileScreen.kt:608-611`
-- [ ] ⚠︎ "Block user" (`profile_block_user`, destructive) only when relation != Unknown (i.e. hidden for non-friends fetched remotely) -> `ProfileDialog.Block` — `ProfileSheets.kt:124-131`, `ProfileScreen.kt:612-615`
-- [ ] ⚠︎ Report tapped while signed out: sheet closes and shows the sign-in snackbar (`signInToReport`) instead of the report form — `ProfileScreen.kt:604-607`
+  ↳ iOS: the overflow is a system `Menu` (accepted deviation), which has no room for a header row: the avatar, name and current-game line aren't shown
+- [x] "Share profile" (`profile_share`): closes sheet, then `share(profile)` — `ProfileSheets.kt:98`, `ProfileScreen.kt:596-599`
+  ↳ iOS: a `ShareLink` in the menu
+- [x] "Copy friend code" (`profile_copy_friend_code_action`) with the friend code (user id) in mono semibold at the trailing edge: closes sheet, `copyFriendCode(id)` — `ProfileSheets.kt:99-112`, `ProfileScreen.kt:600-603`
+- [x] Share text strings exist: self "Add me on Hydra! My friend code is %1$s" (`profile_share_text`), others "%1$s on Hydra. Friend code: %2$s" (`profile_share_other_text`); a11y "Copy friend code %1$s" (`profile_copy_friend_code`) — strings.xml
+- [x] ⚠︎ If NOT self: divider, then "Report profile" (`profile_report`, flag icon) — `ProfileSheets.kt:113-115`
+- [x] ⚠︎ "Undo friendship" (`profile_undo_friendship`, destructive) only when relation == Friends -> opens confirm dialog `ProfileDialog.UndoFriendship` — `ProfileSheets.kt:116-123`, `ProfileScreen.kt:608-611`
+- [x] ⚠︎ "Block user" (`profile_block_user`, destructive) only when relation != Unknown (i.e. hidden for non-friends fetched remotely) -> `ProfileDialog.Block` — `ProfileSheets.kt:124-131`, `ProfileScreen.kt:612-615`
+- [x] ⚠︎ Report tapped while signed out: sheet closes and shows the sign-in snackbar (`signInToReport`) instead of the report form — `ProfileScreen.kt:604-607`
 
 ### Report sheet (profile or souvenir)
 Profile: ProfileScreen.kt:619-627. Souvenir: ProfileScreen.kt:827-838.
-- [ ] Title: profile "Report this profile" (`profile_report_title`) / souvenir "Report souvenir" (`profile_report_souvenir_title`) — `ProfileSheets.kt:162`
-- [ ] Subtitle: "Why are you reporting this profile?" (`profile_report_reason_label`) / "Why are you reporting this souvenir?" (`profile_report_souvenir_reason_label`) — `ProfileSheets.kt:165-166`
-- [ ] ⚠︎ Radio list of the 5 reasons in enum order, default selected = Hate speech: "Hate speech", "Sexual content", "Violence", "Spam", "Other" (`profile_report_reason_*`); rows min 48dp, whole row selectable — `ProfileSheets.kt:150,172-186,210-217`, `User.kt:157`
-- [ ] Multi-line description field (min 3, max 6 lines, sentence caps), placeholder "Additional information" (profile, required) or "Additional information (optional)" (souvenir) — `ProfileSheets.kt:189-192,231-232`
-- [ ] ⚠︎ Description hard-capped at 255 chars (`take(255)`); counter "N/255" (`profile_report_counter`) right-aligned — `ProfileSheets.kt:57,190,194`
-- [ ] ⚠︎ "Report" button (`profile_report_send`, flag icon) enabled when `!descriptionRequired || description.isNotBlank()`: profile needs non-blank text, souvenir does not — `ProfileSheets.kt:152-153,200-205`
-- [ ] ⚠︎ Description is submitted untrimmed as typed; reason + description state survive rotation (`rememberSaveable`) — `ProfileSheets.kt:150-151,201`
-- [ ] Submit closes the sheet first, then `onReportUser` / `onReportSouvenir`; result toasts "Profile reported" (`profile_reported`), "Souvenir reported" (`profile_souvenir_reported`), failure "Couldn't send the report. Try again." (`profile_report_failed`) — `ProfileScreen.kt:622-625`, `ProfileViewModel.kt:605-610`
-- [ ] Souvenir report sheet only shows if the souvenir is still in the loaded list — `ProfileScreen.kt:827-829`
+- [x] Title: profile "Report this profile" (`profile_report_title`) / souvenir "Report souvenir" (`profile_report_souvenir_title`) — `ProfileSheets.kt:162`
+- [x] Subtitle: "Why are you reporting this profile?" (`profile_report_reason_label`) / "Why are you reporting this souvenir?" (`profile_report_souvenir_reason_label`) — `ProfileSheets.kt:165-166`
+- [x] ⚠︎ Radio list of the 5 reasons in enum order, default selected = Hate speech: "Hate speech", "Sexual content", "Violence", "Spam", "Other" (`profile_report_reason_*`); rows min 48dp, whole row selectable — `ProfileSheets.kt:150,172-186,210-217`, `User.kt:157`
+- [x] Multi-line description field (min 3, max 6 lines, sentence caps), placeholder "Additional information" (profile, required) or "Additional information (optional)" (souvenir) — `ProfileSheets.kt:189-192,231-232`
+- [x] ⚠︎ Description hard-capped at 255 chars (`take(255)`); counter "N/255" (`profile_report_counter`) right-aligned — `ProfileSheets.kt:57,190,194`
+- [x] ⚠︎ "Report" button (`profile_report_send`, flag icon) enabled when `!descriptionRequired || description.isNotBlank()`: profile needs non-blank text, souvenir does not — `ProfileSheets.kt:152-153,200-205`
+- [x] ⚠︎ Description is submitted untrimmed as typed; reason + description state survive rotation (`rememberSaveable`) — `ProfileSheets.kt:150-151,201`
+- [x] Submit closes the sheet first, then `onReportUser` / `onReportSouvenir`; result toasts "Profile reported" (`profile_reported`), "Souvenir reported" (`profile_souvenir_reported`), failure "Couldn't send the report. Try again." (`profile_report_failed`) — `ProfileScreen.kt:622-625`, `ProfileViewModel.kt:605-610`
+- [x] Souvenir report sheet only shows if the souvenir is still in the loaded list — `ProfileScreen.kt:827-829`
 
 ### Game actions sheet (long-press a library game on OWN profile)
 Invoked ProfileScreen.kt:840-863; opened via `onGameLongClick` (ProfileScreen.kt:964).
-- [ ] Header: 48dp cover (4dp corners), title (max 2 lines), long-form playtime (`libraryPlaytime(minutes, short=false)`) — `ProfileSheets.kt:266-275`
-- [ ] "Pin to profile" / "Unpin from profile" (`profile_pin` / `profile_unpin`) by `game.isPinned` — `ProfileSheets.kt:278-282`
-- [ ] "Add to favorites" / "Remove from favorites" (`profile_favorite` / `profile_unfavorite`), heart outline/filled by `isFavorite` (id in `favoriteIds`); toasts "Added to favorites" / "Removed from favorites" (`profile_favorite_added/removed`) — `ProfileSheets.kt:283-287`
-- [ ] "Game details" (`profile_game_details`) -> `AppRoute.game(gameId:)` — `ProfileSheets.kt:288`, `ProfileScreen.kt:855-858`
-- [ ] Every action closes the sheet first; sheet only shown if the game is found in pinned+games list — `ProfileScreen.kt:840-863`
+- [x] Header: 48dp cover (4dp corners), title (max 2 lines), long-form playtime (`libraryPlaytime(minutes, short=false)`) — `ProfileSheets.kt:266-275`
+- [x] "Pin to profile" / "Unpin from profile" (`profile_pin` / `profile_unpin`) by `game.isPinned` — `ProfileSheets.kt:278-282`
+- [x] "Add to favorites" / "Remove from favorites" (`profile_favorite` / `profile_unfavorite`), heart outline/filled by `isFavorite` (id in `favoriteIds`); toasts "Added to favorites" / "Removed from favorites" (`profile_favorite_added/removed`) — `ProfileSheets.kt:283-287`
+- [x] "Game details" (`profile_game_details`) -> `AppRoute.game(gameId:)` — `ProfileSheets.kt:288`, `ProfileScreen.kt:855-858`
+- [x] Every action closes the sheet first; sheet only shown if the game is found in pinned+games list — `ProfileScreen.kt:840-863`
 
 ### Badges (strip + sheet)
-- [ ] Strip under the name shown only if `badges` non-empty: up to 6 badge images at 32dp, 6dp spacing, then "+N" (labelLarge) if more than 6, then a chevron; the whole row (44dp tall, 8dp-rounded ripple, nudged -6dp left) is one button -> opens sheet — `ProfileBadges.kt:87,100-137`, `ProfileScreen.kt:1302`
-- [ ] A11y label for the strip: "Badges, N. View all" (`profile_badges_view_all`), role button — `ProfileBadges.kt:101,106-110`
-- [ ] Sheet opens only if the profile has badges; dismiss clears the selected badge too — `ProfileScreen.kt:754-765`
-- [ ] List view: heading "Badges" (20sp) + count pill (`CountBadge`, Indicator bg) ; divider; scrolling list keyed by badge name — `ProfileBadges.kt:216-225`
-- [ ] Row: 48dp tile (Background fill, 1dp Divider border, 8dp corners) holding 36dp art; title (1 line, titleSmall); on the right "Unlocked MMM yyyy" (`profile_badge_unlocked_month`, secondary) only if `unlockedAt > 0`; description (bodySmall secondary) only if not blank; chevron — `ProfileBadges.kt:238-278`
-- [ ] ⚠︎ Row date uses the locale's best pattern for "MMMyyyy" (month-year) in the system time zone — `ProfileBadges.kt:207-209,228,364`
+- [x] Strip under the name shown only if `badges` non-empty: up to 6 badge images at 32dp, 6dp spacing, then "+N" (labelLarge) if more than 6, then a chevron; the whole row (44dp tall, 8dp-rounded ripple, nudged -6dp left) is one button -> opens sheet — `ProfileBadges.kt:87,100-137`, `ProfileScreen.kt:1302`
+- [x] A11y label for the strip: "Badges, N. View all" (`profile_badges_view_all`), role button — `ProfileBadges.kt:101,106-110`
+- [x] Sheet opens only if the profile has badges; dismiss clears the selected badge too — `ProfileScreen.kt:754-765`
+- [x] List view: heading "Badges" (20sp) + count pill (`CountBadge`, Indicator bg) ; divider; scrolling list keyed by badge name — `ProfileBadges.kt:216-225`
+- [x] Row: 48dp tile (Background fill, 1dp Divider border, 8dp corners) holding 36dp art; title (1 line, titleSmall); on the right "Unlocked MMM yyyy" (`profile_badge_unlocked_month`, secondary) only if `unlockedAt > 0`; description (bodySmall secondary) only if not blank; chevron — `ProfileBadges.kt:238-278`
+- [x] ⚠︎ Row date uses the locale's best pattern for "MMMyyyy" (month-year) in the system time zone — `ProfileBadges.kt:207-209,228,364`
 - [ ] ⚠︎ Tap a row -> detail replaces the list inside the SAME sheet (not a push): shared-axis X slide (enter from the end / back from the start, mirrored in RTL), fade in 250ms after 100ms delay, fade out 100ms, 350 ms emphasized easing `(0.2,0,0,1)`, sheet height animates with it, badge art flies between row and detail (shared element) — `ProfileBadges.kt:92-93,140-196`
-- [ ] ⚠︎ List scroll position is retained when returning from a detail — `ProfileBadges.kt:149-150`
-- [ ] ⚠︎ System back (gesture/button) while a detail is shown returns to the list instead of closing the sheet — `ProfileBadges.kt:151`
+  ↳ iOS: the sheet holds a `NavigationStack`: the detail is pushed inside the same sheet with a zoom transition out of the row's art (accepted deviation), not Compose's shared-axis slide and height animation
+- [x] ⚠︎ List scroll position is retained when returning from a detail — `ProfileBadges.kt:149-150`
+- [x] ⚠︎ System back (gesture/button) while a detail is shown returns to the list instead of closing the sheet — `ProfileBadges.kt:151`
+  ↳ iOS: the sheet's back button ("All badges") and edge swipe
 - [ ] Detail: back arrow (a11y "All badges", `profile_badges_back`) top-left; 176dp soft white radial glow (`#F0F1F7` at ~10% alpha) with 128dp art; centred title (titleLarge); centred description (bodyMedium, Body colour) if not blank; "Unlocked on <long date>" (`profile_badge_unlocked_on`, locale LONG date) in a bordered 6dp-corner chip, only if `unlockedAt > 0` — `ProfileBadges.kt:282-345`
-- [ ] ⚠︎ Badge art loaded at ORIGINAL size, aspect-fit, no placeholder tile (transparent self-framed art) — `ProfileBadges.kt:351-362`
-- [ ] Selected badge is tracked by NAME in ProfileScreen state (`viewingBadge`); if the name no longer exists, falls back to list — `ProfileBadges.kt:149`, `ProfileScreen.kt:758`
+  ↳ iOS: all of it except the 176 pt radial glow, left out on purpose as decoration
+- [x] ⚠︎ Badge art loaded at ORIGINAL size, aspect-fit, no placeholder tile (transparent self-framed art) — `ProfileBadges.kt:351-362`
+- [x] Selected badge is tracked by NAME in ProfileScreen state (`viewingBadge`); if the name no longer exists, falls back to list — `ProfileBadges.kt:149`, `ProfileScreen.kt:758`
+  ↳ iOS: the sheet's navigation path holds the name; a name that no longer exists shows nothing to push
 
 ### Gallery tab (souvenirs + screenshots grid)
 Hosted by `galleryTab` (ProfileScreen.kt:968-981); viewer/delete/report of items is ProfileScreen's (GalleryViewer, ProfileScreen.kt:766+).
-- [ ] Filter chips row (horizontally scrollable): "All" (`profile_gallery_all`), "Souvenirs" (`profile_tab_souvenirs`) with count chip = `souvenirs.total` when > 0, "Screenshots" (`profile_tab_screenshots`) with count = `screenshots.total` when > 0 — `ProfileGallery.kt:141-157`
-- [ ] ⚠︎ Chips shown only when `showFilters` = `screenshotFeatures.enabled` (feature flag); when off, only souvenirs are shown and no chip row — `ProfileGallery.kt:118,127,133`, `ProfileScreen.kt:970`
-- [ ] Sort/filter action button at the end of the row only when `canSort` = filter != All AND not hidden; shows active state only for Screenshots with a game filter set; opens the sort sheet (`showSort`) — `ProfileGallery.kt:126,162-164`, `ProfileScreen.kt:976`
-- [ ] Filter row min height 60dp, top padding 12dp; 12dp spacer above grid — `ProfileGallery.kt:130,180`
-- [ ] Grid: 3 columns, 3dp gap, square tiles, built as chunked rows (last row padded with spacers) — `ProfileGallery.kt:63-64,309-322`
-- [ ] Souvenir tile: thumbnail = `souvenir.screenshotUrl`; trophy badge top-left (22dp pill, `OverlayPill`, 1dp `BorderStrong`, 12dp icon); platinum -> 2dp `PlatinumBorder` frame + `Platinum` icon tint; else rare -> `RareBorder`/`Rare`; else plain `Muted` icon — `ProfileGallery.kt:344-362`
-- [ ] Screenshot tile: thumbnail = `thumbnailUrl ?: imageUrl`; visibility badge top-right (`ScreenshotVisibilityBadge`) — `ProfileGallery.kt:363`, `GalleryItem.kt:111-114`
-- [ ] ⚠︎ Mature cover: souvenir `isAdultOnly` AND user has NOT disabled the mature-content alert (`LocalDisplayPreferences.disableMatureContentAlert`), OR screenshot `isSpoiler` -> image covered/blurred (radius 12, dim 0.45) — `ProfileGallery.kt:326-342`
-- [ ] Tile a11y label = souvenir achievement name, or screenshot game title; role Button; tap -> opens viewer for that index (`viewingKey = item.key`) — `ProfileGallery.kt:330-335`, `ProfileScreen.kt:979`
-- [ ] Item keys: `souvenir-<id>`, `screenshot-<id>`; tile row keys `gallery-<firstKey>` — `GalleryItem.kt:101,106`, `ProfileGallery.kt:311`
-- [ ] ⚠︎ "Souvenirs" filter + `groupByGame` true: items grouped (stable by first appearance) by game id with a header per group: 20dp game icon (`gameIconUrl` or cover), game title (1 line, heading), count at the end; indices into the flat list preserved for the viewer — `ProfileGallery.kt:91,181,278-307`
-- [ ] Grouping applies only on the Souvenirs filter (All/Screenshots never grouped); `grouped` header row keys `gallery-group-<gameId>` — `ProfileGallery.kt:181`
-- [ ] ⚠︎ "All" merges souvenirs + screenshots sorted by `capturedAt` descending, ties by key ascending — `ProfileGallery.kt:78-80`
-- [ ] ⚠︎ "All" merge cutoff (keeps the timeline consistent while sources page independently): for each source that still has more pages (or is still loading and empty -> `Long.MAX_VALUE`), take its oldest loaded `capturedAt`; cutoff = the MAX of those; drop items older than the cutoff. No source with more -> nothing dropped — `ProfileGallery.kt:68-81`
-- [ ] ⚠︎ "All" only includes souvenirs when souvenir sort == Recent (other sorts excluded from All); "more souvenirs" = sort Recent AND (`nextSkip != null` OR loading with empty list); "more screenshots" = `nextCursor != null` OR loading with empty list — `ProfileGallery.kt:94-100`
-- [ ] ⚠︎ "Screenshots" filter lists `screenshots.screenshots` directly (respects game filter/sort held in state) — `ProfileGallery.kt:93`
-- [ ] ⚠︎ `showsScreenshots` = filter != Souvenirs AND `showFilters`: with the flag off, All shows souvenirs only — `ProfileGallery.kt:117-118`
-- [ ] Footer item (one slot): spinner (24dp) when loading (souvenirs for All/Souvenirs, screenshots for All/Screenshots); else screenshot load failure state; else empty state — `ProfileGallery.kt:182-205`
-- [ ] Load-failed state (screenshots): wifi-off icon, "Could not load screenshots" (`profile_screenshots_failed`), "Check your connection and try again." (`profile_error_message`), outline "Retry" button (`profile_retry`, sync icon, 40dp) -> `retryScreenshots` — `ProfileGallery.kt:189-202`
-- [ ] ⚠︎ Souvenir load failure is a toast, not an inline state: "Couldn't load souvenirs. Try again." (`profile_souvenirs_load_failed`) — strings.xml
-- [ ] ⚠︎ Empty only when `items.isEmpty() && !more` (nothing left to page) — `ProfileGallery.kt:203`
-- [ ] Paging: library/souvenir/screenshot pages load as the list nears its end (`loadMoreGallery` driven from ProfileScreen) — `ProfileScreen.kt:692,865`
-- [ ] Empty copy, Souvenirs filter (hidden entirely when souvenir sort != Recent): self "You don't have any souvenirs yet" / "Play games and unlock achievements..." (`profile_no_souvenirs`, `_message`); other user whose relation is Unknown (remote/non-friend) "No souvenirs to show" / "Souvenirs are only visible to friends or when shared publicly." (`profile_no_public_souvenirs`, `_message`); else "This user doesn't have any souvenirs yet" / "Their souvenirs will appear here after they unlock achievements." (`profile_no_user_souvenirs`, `_message`); icon trophy — `ProfileGallery.kt:236-253`
-- [ ] Empty copy, Screenshots filter (only after `screenshots.loaded`): with a game filter "No screenshots for this game" / "Pick another game or show all games." (`profile_screenshots_none_for_game`, `_message`); else "No screenshots yet" (`profile_screenshots_empty`) with self "Take screenshots while playing in Hydra on your PC. You can review each one before it's published." (`_empty_self`) / other "This user hasn't shared any screenshots yet." (`_empty_other`); icon image — `ProfileGallery.kt:254-265`
-- [ ] Empty copy, All (only after `screenshots.loaded`): "Nothing in the gallery yet" (`profile_gallery_empty`) + self "Your souvenirs and screenshots will show up here." / other "Their souvenirs and screenshots will show up here." (`_self` / `_other`); icon image — `ProfileGallery.kt:266-273`
-- [ ] ⚠︎ Hidden state (not self): souvenirs hidden for friends-only -> title "Only friends can see these souvenirs" (`profile_souvenirs_friends_only`), else "These souvenirs are private" (`profile_souvenirs_private`), message "The owner chose who can see their souvenirs." (`profile_souvenirs_hidden_message`); screenshots: "Only friends can see these screenshots" / "These screenshots are private", message "The owner chose who can see their screenshots." (`profile_screenshots_*`); lock icon; replaces grid and footer entirely (early return) — `ProfileGallery.kt:120-125,168-179,229-233`
-- [ ] ⚠︎ Which hidden state shows per filter: Souvenirs -> souvenir hidden; Screenshots -> screenshot hidden; All -> souvenir hidden, only if screenshots aren't shown or are also hidden (otherwise grid shows the screenshots alone). Message key follows the filter (Screenshots -> screenshots message, else souvenirs message). Souvenir hidden never applies to self — `ProfileGallery.kt:120-125,173-175`
-- [ ] ⚠︎ When hidden the sort button and chips follow `showFilters`/`canSort` (canSort false when hidden); chips remain tappable — `ProfileGallery.kt:126-127`
-- [ ] Self-only souvenir notices (when the filter shows souvenirs): "Souvenir limit reached" / "You have 1,000 souvenirs. Delete one to save new achievement moments." (alert icon, no dismiss) when `limitReached`; privacy notice when `visibilityNotice` set — friends icon "Friends only" / "Only you and your friends can see your souvenirs." or lock icon "Private" / "Only you can see your souvenirs." (`profile_souvenirs_visibility_*`); notice has a close X (a11y "Dismiss privacy notice", `profile_souvenirs_notice_dismiss`) -> `onDismissSouvenirNotice` — `ProfileGallery.kt:119,208-227,367-397`
-- [ ] Notice card: 8dp corners, `SurfaceLow` fill, 1dp `Border`, 18dp icon, titleSmall + secondary bodySmall; dismiss button 40dp, offset up 10dp — `ProfileGallery.kt:368-395`
-- [ ] Notices appear above the filter row — `ProfileGallery.kt:119-127`
-- [ ] Souvenir sort option strings: screenshots sort "Recent" / "Top" (`profile_screenshots_recent/top`), game filter "All games" / "Custom games" / "%1$s (%2$d)" — used by sort sheet, owned by ProfileSortSheet.kt
+- [x] Filter chips row (horizontally scrollable): "All" (`profile_gallery_all`), "Souvenirs" (`profile_tab_souvenirs`) with count chip = `souvenirs.total` when > 0, "Screenshots" (`profile_tab_screenshots`) with count = `screenshots.total` when > 0 — `ProfileGallery.kt:141-157`
+- [x] ⚠︎ Chips shown only when `showFilters` = `screenshotFeatures.enabled` (feature flag); when off, only souvenirs are shown and no chip row — `ProfileGallery.kt:118,127,133`, `ProfileScreen.kt:970`
+- [x] Sort/filter action button at the end of the row only when `canSort` = filter != All AND not hidden; shows active state only for Screenshots with a game filter set; opens the sort sheet (`showSort`) — `ProfileGallery.kt:126,162-164`, `ProfileScreen.kt:976`
+- [x] Filter row min height 60dp, top padding 12dp; 12dp spacer above grid — `ProfileGallery.kt:130,180`
+- [x] Grid: 3 columns, 3dp gap, square tiles, built as chunked rows (last row padded with spacers) — `ProfileGallery.kt:63-64,309-322`
+- [x] Souvenir tile: thumbnail = `souvenir.screenshotUrl`; trophy badge top-left (22dp pill, `OverlayPill`, 1dp `BorderStrong`, 12dp icon); platinum -> 2dp `PlatinumBorder` frame + `Platinum` icon tint; else rare -> `RareBorder`/`Rare`; else plain `Muted` icon — `ProfileGallery.kt:344-362`
+- [x] Screenshot tile: thumbnail = `thumbnailUrl ?: imageUrl`; visibility badge top-right (`ScreenshotVisibilityBadge`) — `ProfileGallery.kt:363`, `GalleryItem.kt:111-114`
+- [x] ⚠︎ Mature cover: souvenir `isAdultOnly` AND user has NOT disabled the mature-content alert (`LocalDisplayPreferences.disableMatureContentAlert`), OR screenshot `isSpoiler` -> image covered/blurred (radius 12, dim 0.45) — `ProfileGallery.kt:326-342`
+- [x] Tile a11y label = souvenir achievement name, or screenshot game title; role Button; tap -> opens viewer for that index (`viewingKey = item.key`) — `ProfileGallery.kt:330-335`, `ProfileScreen.kt:979`
+- [x] Item keys: `souvenir-<id>`, `screenshot-<id>`; tile row keys `gallery-<firstKey>` — `GalleryItem.kt:101,106`, `ProfileGallery.kt:311`
+- [x] ⚠︎ "Souvenirs" filter + `groupByGame` true: items grouped (stable by first appearance) by game id with a header per group: 20dp game icon (`gameIconUrl` or cover), game title (1 line, heading), count at the end; indices into the flat list preserved for the viewer — `ProfileGallery.kt:91,181,278-307`
+- [x] Grouping applies only on the Souvenirs filter (All/Screenshots never grouped); `grouped` header row keys `gallery-group-<gameId>` — `ProfileGallery.kt:181`
+- [x] ⚠︎ "All" merges souvenirs + screenshots sorted by `capturedAt` descending, ties by key ascending — `ProfileGallery.kt:78-80`
+- [x] ⚠︎ "All" merge cutoff (keeps the timeline consistent while sources page independently): for each source that still has more pages (or is still loading and empty -> `Long.MAX_VALUE`), take its oldest loaded `capturedAt`; cutoff = the MAX of those; drop items older than the cutoff. No source with more -> nothing dropped — `ProfileGallery.kt:68-81`
+- [x] ⚠︎ "All" only includes souvenirs when souvenir sort == Recent (other sorts excluded from All); "more souvenirs" = sort Recent AND (`nextSkip != null` OR loading with empty list); "more screenshots" = `nextCursor != null` OR loading with empty list — `ProfileGallery.kt:94-100`
+- [x] ⚠︎ "Screenshots" filter lists `screenshots.screenshots` directly (respects game filter/sort held in state) — `ProfileGallery.kt:93`
+- [x] ⚠︎ `showsScreenshots` = filter != Souvenirs AND `showFilters`: with the flag off, All shows souvenirs only — `ProfileGallery.kt:117-118`
+- [x] Footer item (one slot): spinner (24dp) when loading (souvenirs for All/Souvenirs, screenshots for All/Screenshots); else screenshot load failure state; else empty state — `ProfileGallery.kt:182-205`
+- [x] Load-failed state (screenshots): wifi-off icon, "Could not load screenshots" (`profile_screenshots_failed`), "Check your connection and try again." (`profile_error_message`), outline "Retry" button (`profile_retry`, sync icon, 40dp) -> `retryScreenshots` — `ProfileGallery.kt:189-202`
+- [x] ⚠︎ Souvenir load failure is a toast, not an inline state: "Couldn't load souvenirs. Try again." (`profile_souvenirs_load_failed`) — strings.xml
+- [x] ⚠︎ Empty only when `items.isEmpty() && !more` (nothing left to page) — `ProfileGallery.kt:203`
+- [x] Paging: library/souvenir/screenshot pages load as the list nears its end (`loadMoreGallery` driven from ProfileScreen) — `ProfileScreen.kt:692,865`
+- [x] Empty copy, Souvenirs filter (hidden entirely when souvenir sort != Recent): self "You don't have any souvenirs yet" / "Play games and unlock achievements..." (`profile_no_souvenirs`, `_message`); other user whose relation is Unknown (remote/non-friend) "No souvenirs to show" / "Souvenirs are only visible to friends or when shared publicly." (`profile_no_public_souvenirs`, `_message`); else "This user doesn't have any souvenirs yet" / "Their souvenirs will appear here after they unlock achievements." (`profile_no_user_souvenirs`, `_message`); icon trophy — `ProfileGallery.kt:236-253`
+- [x] Empty copy, Screenshots filter (only after `screenshots.loaded`): with a game filter "No screenshots for this game" / "Pick another game or show all games." (`profile_screenshots_none_for_game`, `_message`); else "No screenshots yet" (`profile_screenshots_empty`) with self "Take screenshots while playing in Hydra on your PC. You can review each one before it's published." (`_empty_self`) / other "This user hasn't shared any screenshots yet." (`_empty_other`); icon image — `ProfileGallery.kt:254-265`
+- [x] Empty copy, All (only after `screenshots.loaded`): "Nothing in the gallery yet" (`profile_gallery_empty`) + self "Your souvenirs and screenshots will show up here." / other "Their souvenirs and screenshots will show up here." (`_self` / `_other`); icon image — `ProfileGallery.kt:266-273`
+- [x] ⚠︎ Hidden state (not self): souvenirs hidden for friends-only -> title "Only friends can see these souvenirs" (`profile_souvenirs_friends_only`), else "These souvenirs are private" (`profile_souvenirs_private`), message "The owner chose who can see their souvenirs." (`profile_souvenirs_hidden_message`); screenshots: "Only friends can see these screenshots" / "These screenshots are private", message "The owner chose who can see their screenshots." (`profile_screenshots_*`); lock icon; replaces grid and footer entirely (early return) — `ProfileGallery.kt:120-125,168-179,229-233`
+- [x] ⚠︎ Which hidden state shows per filter: Souvenirs -> souvenir hidden; Screenshots -> screenshot hidden; All -> souvenir hidden, only if screenshots aren't shown or are also hidden (otherwise grid shows the screenshots alone). Message key follows the filter (Screenshots -> screenshots message, else souvenirs message). Souvenir hidden never applies to self — `ProfileGallery.kt:120-125,173-175`
+- [x] ⚠︎ When hidden the sort button and chips follow `showFilters`/`canSort` (canSort false when hidden); chips remain tappable — `ProfileGallery.kt:126-127`
+- [x] Self-only souvenir notices (when the filter shows souvenirs): "Souvenir limit reached" / "You have 1,000 souvenirs. Delete one to save new achievement moments." (alert icon, no dismiss) when `limitReached`; privacy notice when `visibilityNotice` set — friends icon "Friends only" / "Only you and your friends can see your souvenirs." or lock icon "Private" / "Only you can see your souvenirs." (`profile_souvenirs_visibility_*`); notice has a close X (a11y "Dismiss privacy notice", `profile_souvenirs_notice_dismiss`) -> `onDismissSouvenirNotice` — `ProfileGallery.kt:119,208-227,367-397`
+- [x] Notice card: 8dp corners, `SurfaceLow` fill, 1dp `Border`, 18dp icon, titleSmall + secondary bodySmall; dismiss button 40dp, offset up 10dp — `ProfileGallery.kt:368-395`
+- [x] Notices appear above the filter row — `ProfileGallery.kt:119-127`
+- [x] Souvenir sort option strings: screenshots sort "Recent" / "Top" (`profile_screenshots_recent/top`), game filter "All games" / "Custom games" / "%1$s (%2$d)" — used by sort sheet, owned by ProfileSortSheet.kt
 
 ### Possible gaps (no iOS equivalent planned)
 - Android photo picker `PickVisualMedia` (`EditProfileSheet.kt:117`) and the launch guard that guards double-launches/foreground return (`LaunchGuard.kt:21-79`): iOS needs `PhotosPicker`/PHPicker; the guard is Android-process-death specific, a simple "picker presented" flag is enough (no 2 s timeout needed). No AppRoute needed.

@@ -59,7 +59,10 @@ struct EditProfileSheet: View {
     @State private var pickerShown = false
     @State private var pickedItem: PhotosPickerItem?
     @State private var pendingCrop: PendingCrop?
+    /// Reading the picked picture; stopped if the sheet closes first, as Android's sheet scope is.
+    @State private var loading: Task<Void, Never>?
     @FocusState private var nameFocused: Bool
+    @Environment(\.hydraAPIURL) private var apiURL
 
     init(model: ProfileViewModel, profile: UserProfile, onPrivacyClick: @escaping @MainActor () -> Void) {
         self.model = model
@@ -69,7 +72,7 @@ struct EditProfileSheet: View {
     }
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var nameValid: Bool { displayNameLength.contains(trimmed.count) }
+    private var nameValid: Bool { displayNameLength.contains(trimmed.utf16Length) }
     private var nameChange: String? { trimmed == profile.user.displayName ? nil : trimmed }
     private var nameError: Bool { !name.isEmpty && !nameValid }
     private var saving: Bool { model.profileSaving }
@@ -94,8 +97,9 @@ struct EditProfileSheet: View {
                 SheetActionItem("Change profile picture", systemImage: "person", action: { pick(.avatar) }) {
                     if picking == .avatar {
                         SheetSpinner()
-                    } else if let url = profile.user.avatarUrl {
-                        CurrentImage(url: url).frame(width: 36, height: 36)
+                    } else {
+                        // The generated avatar when there's no picture, as Android's `avatarImageUrl`.
+                        CurrentImage(url: profile.user.avatarImageUrl(apiURL: apiURL)).frame(width: 36, height: 36)
                     }
                 }
                 SheetActionItem("Change banner", systemImage: "photo", action: { pick(.banner) }) {
@@ -128,8 +132,11 @@ struct EditProfileSheet: View {
         .onChange(of: pickedItem) { _, item in
             guard let item else { return }
             pickedItem = nil
-            Task { await load(item, target: pickerTarget) }
+            loading?.cancel()
+            let target = pickerTarget
+            loading = Task { await load(item, target: target) }
         }
+        .onDisappear { loading?.cancel() }
         .fullScreenCover(item: $pendingCrop) { crop in
             ImageCropView(
                 image: crop.image,
@@ -174,7 +181,7 @@ struct EditProfileSheet: View {
                 .background(HydraColors.surfaceLow, in: shape)
                 .overlay(shape.strokeBorder(nameError ? HydraColors.errorText : HydraColors.border, lineWidth: 1))
                 .onChange(of: name) { _, value in
-                    let clamped = String(value.prefix(displayNameLength.upperBound))
+                    let clamped = value.prefix(utf16Units: displayNameLength.upperBound)
                     if clamped != value { name = clamped }
                 }
                 .accessibilityLabel("Display name")
@@ -190,7 +197,7 @@ struct EditProfileSheet: View {
                 }
                 .font(HydraFont.bodySmall)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(verbatim: "\(name.count)/\(displayNameLength.upperBound)")
+                Text(verbatim: "\(name.utf16Length)/\(displayNameLength.upperBound)")
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.secondary)
                     .monospacedDigit()
@@ -234,6 +241,7 @@ struct EditProfileSheet: View {
         let mimeType = item.supportedContentTypes.first?.preferredMIMEType
         let data = try? await item.loadTransferable(type: Data.self)
         let picked = await Task.detached(priority: .userInitiated) { preparePicked(data, mimeType: mimeType, target: target) }.value
+        guard !Task.isCancelled else { return }
         switch picked {
         case let .upload(bytes, mimeType): model.uploadProfileImage(target, bytes: bytes, mimeType: mimeType)
         case let .crop(image): pendingCrop = PendingCrop(target: target, image: image)

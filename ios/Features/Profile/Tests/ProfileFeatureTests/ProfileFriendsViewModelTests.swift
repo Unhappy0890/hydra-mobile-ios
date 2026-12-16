@@ -46,6 +46,28 @@ struct ProfileFriendsViewModelTests {
         #expect(!unaddable.contains(sampleFriend(1).user.id))
     }
 
+    @Test func noAddButtonsUntilYourOwnProfileIsKnown() async {
+        let profile = ScriptedProfileRepository(friends: [sampleFriend(1)], answersMe: false)
+        let model = ProfileFriendsViewModel(
+            userId: FakeData.ana.id, displayName: "Ana", total: 1, profile: profile, friends: FakeFriendsRepository(requests: [])
+        )
+        let running = Task { await model.start() }
+        await until { !model.state.loading }
+        await model.settle()
+        // Your lists have loaded, but not who you are: you could still be on this list.
+        #expect(model.unaddable == nil)
+        running.cancel()
+    }
+
+    @Test func comingBackDoesNotLoadTheListAgain() async {
+        let (model, profile) = await rig(friends: (0..<3).map(sampleFriend))
+        let again = Task { await model.start() }
+        await model.settle()
+        #expect(profile.friendPageCalls.withLock { $0 } == 1)
+        #expect(model.state.friends.count == 3)
+        again.cancel()
+    }
+
     @Test func sendingARequestMakesThemUnaddable() async {
         let eve = Friend(user: FakeData.users[2], presence: .offline, currentGame: nil)
         let (model, _) = await rig(friends: [eve], requests: [])
@@ -73,3 +95,4 @@ struct ProfileFriendsViewModelTests {
         #expect(list.matching("nobody").isEmpty)
     }
 }
+
