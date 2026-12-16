@@ -45,7 +45,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [x] ⚠︎ Guest "Sign in" = `onboardingRepository.reset()` which sends app back to Onboarding (state `Onboarding` again) — `HydraAppViewModel.kt:170`
 - [x] Dark-only, light status/nav bar icons, edge-to-edge transparent bars — `MainActivity.kt:26`
 - [ ] Portrait only (`screenOrientation=portrait`); soft input adjustResize — `AndroidManifest.xml:24`
-  ↳ iOS: iPhone is portrait only; iPad keeps all four orientations, since iPadOS 26 windows must resize (`UIRequiresFullScreen` is deprecated). SwiftUI's keyboard avoidance stands in for adjustResize
+  ↳ iOS: iPhone is portrait through `OrientationLock` (Info.plist lists landscape so full-screen media can unlock it); iPad keeps all four orientations, since iPadOS 26 windows must resize (`UIRequiresFullScreen` is deprecated). SwiftUI's keyboard avoidance stands in for adjustResize
 - [x] Android declares no deep links / URL intent filters (only MAIN/LAUNCHER); only push-intent opening — `AndroidManifest.xml:27`
 - [x] Permissions: INTERNET, ACCESS_NETWORK_STATE, POST_NOTIFICATIONS — `AndroidManifest.xml:5`
 
@@ -62,7 +62,8 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [x] Friends tab badge = received friend requests + chat `totalUnread` + official chat unread; red badge, shows "99+" above 99; a11y `nav_friends_badge` "%1$d new"; hidden at 0 — `HydraAppViewModel.kt:77`, `HydraNavigationBar.kt:56`
 - [ ] Selected label bold, unselected medium; 1 dp top divider on bar — `HydraNavigationBar.kt:48`
   ↳ iOS: the system Liquid Glass tab bar draws the selection pill and label weights, with no divider ("Tab bar spec" artboard)
-- [x] Notifications badge (unread count) is passed to Home and Ranking top bars (not a tab badge); also to leaderboard sub-screens — `HydraApp.kt:258`, `HydraApp.kt:279`, `HydraApp.kt:312`
+- [ ] Notifications badge (unread count) is passed to Home and Ranking top bars (not a tab badge); also to leaderboard sub-screens — `HydraApp.kt:258`, `HydraApp.kt:279`, `HydraApp.kt:312`
+  ↳ iOS: the shell provides `@Environment(\.notificationsBadge)`; Home and Leaderboards still observe `unreadCount` themselves. Home's bell shows it, but Ranking's doesn't: its `.overlay` badge on a toolbar `Button` isn't drawn in the iOS 26 toolbar (`BoardUi.swift` `RankingToolbar`; `ToolbarItem.badge(_:)` would be)
 - [x] Tab-switch shortcuts from content: Home "see library" → Library tab, "see friends" → Friends tab — `HydraApp.kt:256`
 - [x] ⚠︎ `onFindFriends` (leaderboards), `onLibraryClick` (leaderboards), profile `onFriendsClick`, profile `onSettingsClick`: pop back to the tab shell root (only if pop succeeded) THEN select Friends/Library/Friends/Settings tab — `HydraApp.kt:304`, `HydraApp.kt:307`, `HydraApp.kt:336`, `HydraApp.kt:346`
 
