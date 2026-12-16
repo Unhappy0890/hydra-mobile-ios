@@ -4,7 +4,7 @@ import Foundation
 // as the desktop launcher speaks them. A conversation is addressed by the friend's id; messages are
 // numbered by `seq` within it, from 1 with no gaps.
 
-public struct ChatMessageDTO: Decodable, Sendable {
+public struct ChatMessageDTO: Codable, Sendable {
     public let seq: Int
     public let senderId: String
     public let body: String
@@ -46,7 +46,7 @@ public struct ChatMessageDTO: Decodable, Sendable {
     }
 }
 
-public struct ChatReplyDTO: Decodable, Sendable {
+public struct ChatReplyDTO: Codable, Sendable {
     public let senderId: String
     /// Empty when `hidden`, or when it's only images.
     public let body: String
@@ -62,7 +62,7 @@ public struct ChatReplyDTO: Decodable, Sendable {
 }
 
 /// An image on a message.
-public struct ChatAttachmentDTO: Decodable, Sendable {
+public struct ChatAttachmentDTO: Codable, Sendable {
     public let id: String
     /// `image/jpeg`, `image/png` or `image/gif`.
     public let contentType: String
@@ -93,7 +93,7 @@ public struct ChatAttachmentDTO: Decodable, Sendable {
 
 /// One of your messages with images that hasn't reached the friend: `checking` while the API checks
 /// the images, `blocked` when they broke the rules, `failed` when the check couldn't run.
-public struct ChatPendingMessageDTO: Decodable, Sendable {
+public struct ChatPendingMessageDTO: Codable, Sendable {
     public let clientNonce: String
     public let status: String
     public let body: String?
@@ -119,7 +119,7 @@ public struct ChatPendingMessageDTO: Decodable, Sendable {
     }
 }
 
-public struct ChatReactionDTO: Decodable, Sendable {
+public struct ChatReactionDTO: Codable, Sendable {
     public let userId: String
     /// Null only in socket events, where it means the reaction was removed.
     public let emoji: String?
@@ -133,7 +133,7 @@ public struct ChatReactionDTO: Decodable, Sendable {
 }
 
 /// One page of a conversation, oldest first. `hasMore` is about the direction paged in.
-public struct ChatMessagesPageDTO: Decodable, Sendable {
+public struct ChatMessagesPageDTO: Codable, Sendable {
     public let messages: [ChatMessageDTO]?
     public let hasMore: Bool?
     /// False once you're no longer friends; the history stays readable.
@@ -202,7 +202,7 @@ public struct ChatAttachmentRequestDTO: Codable, Sendable {
 }
 
 /// `uploadUrl` takes one `PUT` of the file, for five minutes.
-public struct ChatAttachmentReservationDTO: Decodable, Sendable {
+public struct ChatAttachmentReservationDTO: Codable, Sendable {
     public let id: String
     public let uploadUrl: String
     public let expiresAt: String?
@@ -234,7 +234,7 @@ public struct ChatReactionRequestDTO: Codable, Sendable {
     }
 }
 
-public struct ChatReactionsDTO: Decodable, Sendable {
+public struct ChatReactionsDTO: Codable, Sendable {
     public let seq: Int
     public let reactions: [ChatReactionDTO]?
 
@@ -252,7 +252,7 @@ public struct MarkChatReadRequestDTO: Codable, Sendable {
     }
 }
 
-public struct ChatUnreadCountDTO: Decodable, Sendable {
+public struct ChatUnreadCountDTO: Codable, Sendable {
     public let unreadCount: Int?
 
     public init(unreadCount: Int? = nil) {
@@ -261,7 +261,7 @@ public struct ChatUnreadCountDTO: Decodable, Sendable {
 }
 
 /// One page of every conversation, newest first. `nextCursor` is null on the last page.
-public struct ChatConversationsPageDTO: Decodable, Sendable {
+public struct ChatConversationsPageDTO: Codable, Sendable {
     public let conversations: [ChatConversationDTO]?
     public let nextCursor: String?
 
@@ -271,7 +271,7 @@ public struct ChatConversationsPageDTO: Decodable, Sendable {
     }
 }
 
-public struct ChatConversationDTO: Decodable, Sendable {
+public struct ChatConversationDTO: Codable, Sendable {
     public let friendId: String
     /// Name and avatar, whatever the friend's profile visibility, and after an unfriend.
     public let friend: ChatFriendDTO
@@ -301,7 +301,7 @@ public struct ChatConversationDTO: Decodable, Sendable {
     }
 }
 
-public struct ChatFriendDTO: Decodable, Sendable {
+public struct ChatFriendDTO: Codable, Sendable {
     public let id: String
     public let displayName: String
     public let profileImageUrl: String?
@@ -313,7 +313,7 @@ public struct ChatFriendDTO: Decodable, Sendable {
     }
 }
 
-public struct ChatLastMessageDTO: Decodable, Sendable {
+public struct ChatLastMessageDTO: Codable, Sendable {
     public let seq: Int
     public let senderId: String
     /// Empty when `hidden`, or when it's only images.
@@ -341,7 +341,7 @@ public struct ChatLastMessageDTO: Decodable, Sendable {
 }
 
 /// Conversations with unread messages, newest first.
-public struct ChatUnreadSummaryDTO: Decodable, Sendable {
+public struct ChatUnreadSummaryDTO: Codable, Sendable {
     public let totalUnread: Int?
     public let conversations: [ChatUnreadConversationDTO]?
 
@@ -351,7 +351,7 @@ public struct ChatUnreadSummaryDTO: Decodable, Sendable {
     }
 }
 
-public struct ChatUnreadConversationDTO: Decodable, Sendable {
+public struct ChatUnreadConversationDTO: Codable, Sendable {
     public let friendId: String
     public let unreadCount: Int
     /// ISO instant.
@@ -365,7 +365,7 @@ public struct ChatUnreadConversationDTO: Decodable, Sendable {
 }
 
 /// A short-lived token for the realtime socket at `url`, sent as its `Authorization: Bearer`.
-public struct RealtimeTokenDTO: Decodable, Sendable {
+public struct RealtimeTokenDTO: Codable, Sendable {
     public let token: String
     public let url: String
     public let expiresIn: Int?
@@ -378,7 +378,7 @@ public struct RealtimeTokenDTO: Decodable, Sendable {
 }
 
 /// Every realtime frame. `payload`'s shape depends on `event`.
-public struct RealtimeEnvelopeDTO: Decodable, Sendable {
+public struct RealtimeEnvelopeDTO: Codable, Sendable {
     public let v: Int?
     public let eventId: String
     public let event: String
@@ -401,7 +401,7 @@ public struct RealtimeEnvelopeDTO: Decodable, Sendable {
 }
 
 /// `chatMessage`: sent to both sides, so your own messages come back too. No reactions on it.
-public struct ChatMessageEventDTO: Decodable, Sendable {
+public struct ChatMessageEventDTO: Codable, Sendable {
     public let senderId: String
     public let recipientId: String
     public let seq: Int
@@ -436,7 +436,7 @@ public struct ChatMessageEventDTO: Decodable, Sendable {
 }
 
 /// `chatReaction`: `senderId` reacted, or took it back when `emoji` is null.
-public struct ChatReactionEventDTO: Decodable, Sendable {
+public struct ChatReactionEventDTO: Codable, Sendable {
     public let senderId: String
     public let recipientId: String
     public let seq: Int
@@ -458,7 +458,7 @@ public struct ChatReactionEventDTO: Decodable, Sendable {
     }
 }
 
-public struct FriendPresenceEventDTO: Decodable, Sendable {
+public struct FriendPresenceEventDTO: Codable, Sendable {
     public let friendId: String
     public let isOnline: Bool
 
@@ -469,7 +469,7 @@ public struct FriendPresenceEventDTO: Decodable, Sendable {
 }
 
 /// `chatTyping`: only the friend gets it, at most every 3 seconds.
-public struct ChatTypingEventDTO: Decodable, Sendable {
+public struct ChatTypingEventDTO: Codable, Sendable {
     public let senderId: String
 
     public init(senderId: String) {
@@ -478,7 +478,7 @@ public struct ChatTypingEventDTO: Decodable, Sendable {
 }
 
 /// `chatMessageHidden` and `chatMessageRestored`: moderation removed message `seq`, or put it back.
-public struct ChatMessageVisibilityEventDTO: Decodable, Sendable {
+public struct ChatMessageVisibilityEventDTO: Codable, Sendable {
     public let senderId: String
     public let recipientId: String
     public let seq: Int
@@ -491,7 +491,7 @@ public struct ChatMessageVisibilityEventDTO: Decodable, Sendable {
 }
 
 /// `chatMessageRejected`: only you get it, about your message with images. `reason` is `blocked` or `failed`.
-public struct ChatMessageRejectedEventDTO: Decodable, Sendable {
+public struct ChatMessageRejectedEventDTO: Codable, Sendable {
     public let senderId: String
     public let recipientId: String
     public let clientNonce: String
@@ -513,7 +513,7 @@ public struct OfficialMarkReadRequestDTO: Codable, Sendable {
     }
 }
 
-public struct OfficialMessagesDTO: Decodable, Sendable {
+public struct OfficialMessagesDTO: Codable, Sendable {
     public let messages: [OfficialMessageDTO]?
     public let unreadCount: Int?
     public let hasMoreBefore: Bool?
@@ -532,7 +532,7 @@ public struct OfficialMessagesDTO: Decodable, Sendable {
     }
 }
 
-public struct OfficialMessageDTO: Decodable, Sendable {
+public struct OfficialMessageDTO: Codable, Sendable {
     public let id: String
     public let seq: Int
     public let body: String?

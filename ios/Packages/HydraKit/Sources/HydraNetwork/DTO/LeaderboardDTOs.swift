@@ -1,6 +1,6 @@
 import Foundation
 
-public struct LeaderboardBundleDTO: Decodable, Sendable {
+public struct LeaderboardBundleDTO: Codable, Sendable {
     public let metrics: [LeaderboardMetricDTO]?
     public let boards: [String: LeaderboardBoardDTO]?
 
@@ -10,7 +10,7 @@ public struct LeaderboardBundleDTO: Decodable, Sendable {
     }
 }
 
-public struct LeaderboardMetricDTO: Decodable, Sendable {
+public struct LeaderboardMetricDTO: Codable, Sendable {
     public let id: String
     public let label: String?
     public let valueType: String?
@@ -22,7 +22,7 @@ public struct LeaderboardMetricDTO: Decodable, Sendable {
     }
 }
 
-public struct LeaderboardBoardDTO: Decodable, Sendable {
+public struct LeaderboardBoardDTO: Codable, Sendable {
     public let entries: [LeaderboardEntryDTO]?
     public let viewer: LeaderboardViewerDTO?
     public let total: Int?
@@ -44,7 +44,7 @@ public struct LeaderboardBoardDTO: Decodable, Sendable {
     }
 }
 
-public struct LeaderboardEntryDTO: Decodable, Sendable {
+public struct LeaderboardEntryDTO: Codable, Sendable {
     public let rank: Int
     public let value: Double
     public let user: LeaderboardUserDTO
@@ -58,7 +58,7 @@ public struct LeaderboardEntryDTO: Decodable, Sendable {
     }
 }
 
-public struct LeaderboardUserDTO: Decodable, Sendable {
+public struct LeaderboardUserDTO: Codable, Sendable {
     public let id: String
     public let displayName: String?
     public let profileImageUrl: String?
@@ -77,7 +77,7 @@ public struct LeaderboardUserDTO: Decodable, Sendable {
     }
 }
 
-public struct LeaderboardViewerDTO: Decodable, Sendable {
+public struct LeaderboardViewerDTO: Codable, Sendable {
     public let rank: Int?
     public let value: Double?
     public let toNext: LeaderboardRankTargetDTO?
@@ -102,7 +102,7 @@ public struct LeaderboardViewerDTO: Decodable, Sendable {
     }
 }
 
-public struct LeaderboardRankTargetDTO: Decodable, Sendable {
+public struct LeaderboardRankTargetDTO: Codable, Sendable {
     public let rank: Int
     public let value: Double
 
@@ -112,7 +112,7 @@ public struct LeaderboardRankTargetDTO: Decodable, Sendable {
     }
 }
 
-public struct LeaderboardMyGamesDTO: Decodable, Sendable {
+public struct LeaderboardMyGamesDTO: Codable, Sendable {
     public let games: [LeaderboardMyGameDTO]?
 
     public init(games: [LeaderboardMyGameDTO]? = nil) {
@@ -120,7 +120,7 @@ public struct LeaderboardMyGamesDTO: Decodable, Sendable {
     }
 }
 
-public struct LeaderboardMyGameDTO: Decodable, Sendable {
+public struct LeaderboardMyGameDTO: Codable, Sendable {
     public let shop: String
     public let objectId: String
     public let title: String?
@@ -157,7 +157,7 @@ public struct LeaderboardMyGameDTO: Decodable, Sendable {
     }
 }
 
-public struct PlayActivityDTO: Decodable, Sendable {
+public struct PlayActivityDTO: Codable, Sendable {
     public let currentStreak: Int?
     public let bestStreak: Int?
     public let playedToday: Bool?
@@ -176,7 +176,7 @@ public struct PlayActivityDTO: Decodable, Sendable {
     }
 }
 
-public struct PlayActivityDayDTO: Decodable, Sendable {
+public struct PlayActivityDayDTO: Codable, Sendable {
     public let date: String
     public let seconds: Int64?
     public let games: [String]?
@@ -188,7 +188,7 @@ public struct PlayActivityDayDTO: Decodable, Sendable {
     }
 }
 
-public struct FriendStreaksDTO: Decodable, Sendable {
+public struct FriendStreaksDTO: Codable, Sendable {
     public let friends: [FriendStreakDTO]?
 
     public init(friends: [FriendStreakDTO]? = nil) {
@@ -196,7 +196,7 @@ public struct FriendStreaksDTO: Decodable, Sendable {
     }
 }
 
-public struct FriendStreakDTO: Decodable, Sendable {
+public struct FriendStreakDTO: Codable, Sendable {
     public let user: LeaderboardUserDTO
     public let days: Int?
     public let bestDays: Int?

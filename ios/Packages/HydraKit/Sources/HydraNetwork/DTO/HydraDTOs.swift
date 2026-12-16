@@ -3,7 +3,7 @@ import Foundation
 // Wire models for the public Hydra API (same endpoints the desktop launcher calls
 // without a session). Only fields the app uses are declared; unknown keys are ignored.
 
-public struct ShopAssetsDTO: Decodable, Sendable {
+public struct ShopAssetsDTO: Codable, Sendable {
     public let objectId: String
     public let shop: String
     public let title: String
@@ -108,7 +108,7 @@ public struct ReleaseYearRangeDTO: Codable, Sendable {
     }
 }
 
-public struct ProtonDbDTO: Decodable, Sendable {
+public struct ProtonDbDTO: Codable, Sendable {
     public let tier: String?
     public let score: Double?
     public let total: Int?
@@ -129,7 +129,7 @@ public struct ProtonDbDTO: Decodable, Sendable {
 
 /// `GET catalogue/filters?shop=launchbox`: the classics' filter lists. Platforms are
 /// `{"key","name"}` objects; older servers sent plain names, which the desktop also accepts.
-public struct CatalogueFiltersDTO: Decodable, Sendable {
+public struct CatalogueFiltersDTO: Codable, Sendable {
     public let platforms: [JSONValue]?
     public let genres: [String]?
     public let developers: [String]?
@@ -148,7 +148,7 @@ public struct CatalogueFiltersDTO: Decodable, Sendable {
     }
 }
 
-public struct CatalogueSearchResponseDTO: Decodable, Sendable {
+public struct CatalogueSearchResponseDTO: Codable, Sendable {
     public let edges: [CatalogueSearchResultDTO]?
     public let count: Int?
 
@@ -158,7 +158,7 @@ public struct CatalogueSearchResponseDTO: Decodable, Sendable {
     }
 }
 
-public struct CatalogueSearchResultDTO: Decodable, Sendable {
+public struct CatalogueSearchResultDTO: Codable, Sendable {
     public let objectId: String
     public let shop: String
     public let title: String
@@ -208,7 +208,7 @@ public struct ShopDetailsBatchRequestDTO: Codable, Sendable {
     }
 }
 
-public struct ShopDetailsBatchItemDTO: Decodable, Sendable {
+public struct ShopDetailsBatchItemDTO: Codable, Sendable {
     public let objectId: String
     public let skus: [String]?
 
@@ -218,7 +218,7 @@ public struct ShopDetailsBatchItemDTO: Decodable, Sendable {
     }
 }
 
-public struct SearchRecompilationDTO: Decodable, Sendable {
+public struct SearchRecompilationDTO: Codable, Sendable {
     public let slug: String
     public let name: String?
 
@@ -230,7 +230,7 @@ public struct SearchRecompilationDTO: Decodable, Sendable {
 
 /// `games/launchbox/{objectId}/shop-details`: LaunchBox store text and screenshots for a classic,
 /// what the desktop's game page reads in place of Steam's app details.
-public struct ShopDetailsDTO: Decodable, Sendable {
+public struct ShopDetailsDTO: Codable, Sendable {
     public let title: String?
     public let platform: String?
     /// Plain text, in the requested language when translated, else English.
@@ -265,7 +265,7 @@ public struct ShopDetailsDTO: Decodable, Sendable {
 
 /// `games/epic/{objectId}/shop-details`: the Epic store page Hydra keeps for an Epic game, what
 /// the desktop's game page falls back to when Epic's own store can't be reached.
-public struct EpicShopDetailsDTO: Decodable, Sendable {
+public struct EpicShopDetailsDTO: Codable, Sendable {
     public let title: String?
     /// Sanitized HTML, in the requested language when translated, else English.
     public let description: String?
@@ -305,7 +305,7 @@ public struct EpicShopDetailsDTO: Decodable, Sendable {
     }
 }
 
-public struct EpicVideoDTO: Decodable, Sendable {
+public struct EpicVideoDTO: Codable, Sendable {
     public let url: String
     public let title: String?
     public let thumbnailUrl: String?
@@ -320,7 +320,7 @@ public struct EpicVideoDTO: Decodable, Sendable {
     }
 }
 
-public struct SearchSuggestionDTO: Decodable, Sendable {
+public struct SearchSuggestionDTO: Codable, Sendable {
     public let objectId: String
     public let shop: String
     public let title: String
@@ -334,7 +334,7 @@ public struct SearchSuggestionDTO: Decodable, Sendable {
     }
 }
 
-public struct GameStatsDTO: Decodable, Sendable {
+public struct GameStatsDTO: Codable, Sendable {
     public let playerCount: Int64?
     public let averageScore: Double?
     public let reviewCount: Int?
@@ -381,9 +381,22 @@ public struct GameStatsDTO: Decodable, Sendable {
             scoreDistribution = nil
         }
     }
+
+    /// The inverse of `init(from:)`: star scores go back out as string keys, because a Swift
+    /// `[Int: Int]` would otherwise encode as a flat key/value array.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(playerCount, forKey: .playerCount)
+        try container.encodeIfPresent(averageScore, forKey: .averageScore)
+        try container.encodeIfPresent(reviewCount, forKey: .reviewCount)
+        if let scoreDistribution {
+            let raw = Dictionary(uniqueKeysWithValues: scoreDistribution.map { (String($0.key), $0.value) })
+            try container.encode(raw, forKey: .scoreDistribution)
+        }
+    }
 }
 
-public struct HowLongToBeatDTO: Decodable, Sendable {
+public struct HowLongToBeatDTO: Codable, Sendable {
     public let title: String
     public let duration: String
     public let accuracy: String?
@@ -395,7 +408,7 @@ public struct HowLongToBeatDTO: Decodable, Sendable {
     }
 }
 
-public struct AchievementDTO: Decodable, Sendable {
+public struct AchievementDTO: Codable, Sendable {
     public let name: String
     public let displayName: String
     public let description: String?
@@ -429,7 +442,7 @@ public struct AchievementDTO: Decodable, Sendable {
     }
 }
 
-public struct ComparedAchievementsDTO: Decodable, Sendable {
+public struct ComparedAchievementsDTO: Codable, Sendable {
     public let achievementsPointsTotal: Int?
     public let owner: ComparedOwnerDTO?
     public let target: ComparedTargetDTO?
@@ -448,7 +461,7 @@ public struct ComparedAchievementsDTO: Decodable, Sendable {
     }
 }
 
-public struct ComparedOwnerDTO: Decodable, Sendable {
+public struct ComparedOwnerDTO: Codable, Sendable {
     public let totalAchievementCount: Int?
     public let unlockedAchievementCount: Int?
     public let achievementsPointsEarnedSum: Int?
@@ -464,7 +477,7 @@ public struct ComparedOwnerDTO: Decodable, Sendable {
     }
 }
 
-public struct ComparedTargetDTO: Decodable, Sendable {
+public struct ComparedTargetDTO: Codable, Sendable {
     public let displayName: String?
     public let profileImageUrl: String?
     public let totalAchievementCount: Int?
@@ -486,7 +499,7 @@ public struct ComparedTargetDTO: Decodable, Sendable {
     }
 }
 
-public struct ComparedAchievementDTO: Decodable, Sendable {
+public struct ComparedAchievementDTO: Codable, Sendable {
     public let hidden: Bool?
     public let icon: String?
     public let displayName: String?
@@ -520,7 +533,7 @@ public struct ComparedAchievementDTO: Decodable, Sendable {
     }
 }
 
-public struct ComparedStatDTO: Decodable, Sendable {
+public struct ComparedStatDTO: Codable, Sendable {
     public let unlocked: Bool?
     public let unlockTime: Int64?
     public let hardcoreUnlockTime: Int64?
@@ -532,7 +545,7 @@ public struct ComparedStatDTO: Decodable, Sendable {
     }
 }
 
-public struct AchievementSetDTO: Decodable, Sendable {
+public struct AchievementSetDTO: Codable, Sendable {
     public let id: Int64
     public let name: String?
     public let order: Int?
@@ -544,7 +557,7 @@ public struct AchievementSetDTO: Decodable, Sendable {
     }
 }
 
-public struct CombinedAchievementsDTO: Decodable, Sendable {
+public struct CombinedAchievementsDTO: Codable, Sendable {
     public let canonicalId: String?
     public let achievements: [CombinedAchievementDTO]?
 
@@ -554,7 +567,7 @@ public struct CombinedAchievementsDTO: Decodable, Sendable {
     }
 }
 
-public struct CombinedAchievementDTO: Decodable, Sendable {
+public struct CombinedAchievementDTO: Codable, Sendable {
     public let variants: [CombinedAchievementVariantDTO]?
 
     public init(variants: [CombinedAchievementVariantDTO]? = nil) {
@@ -562,7 +575,7 @@ public struct CombinedAchievementDTO: Decodable, Sendable {
     }
 }
 
-public struct CombinedAchievementVariantDTO: Decodable, Sendable {
+public struct CombinedAchievementVariantDTO: Codable, Sendable {
     public let shop: String
     public let objectId: String
     public let name: String
@@ -584,7 +597,7 @@ public struct CombinedAchievementVariantDTO: Decodable, Sendable {
     }
 }
 
-public struct ReviewsResponseDTO: Decodable, Sendable {
+public struct ReviewsResponseDTO: Codable, Sendable {
     public let reviews: [GameReviewDTO]?
     public let totalCount: Int?
 
@@ -594,7 +607,7 @@ public struct ReviewsResponseDTO: Decodable, Sendable {
     }
 }
 
-public struct ReviewUserDTO: Decodable, Sendable {
+public struct ReviewUserDTO: Codable, Sendable {
     public let id: String
     public let displayName: String
     public let profileImageUrl: String?
@@ -613,7 +626,7 @@ public struct ReviewUserDTO: Decodable, Sendable {
     }
 }
 
-public struct ReviewGameDTO: Decodable, Sendable {
+public struct ReviewGameDTO: Codable, Sendable {
     public let objectId: String
     public let shop: String
     public let title: String
@@ -627,7 +640,7 @@ public struct ReviewGameDTO: Decodable, Sendable {
     }
 }
 
-public struct GameReviewDTO: Decodable, Sendable {
+public struct GameReviewDTO: Codable, Sendable {
     public let id: String
     public let reviewHtml: String?
     public let score: Int
@@ -682,7 +695,7 @@ public struct GameReviewDTO: Decodable, Sendable {
     }
 }
 
-public struct ReviewRecompilationDTO: Decodable, Sendable {
+public struct ReviewRecompilationDTO: Codable, Sendable {
     public let slug: String
     public let name: String
     public let iconUrl: String?
@@ -697,7 +710,7 @@ public struct ReviewRecompilationDTO: Decodable, Sendable {
 }
 
 /// A reply to a review; the API calls them answers.
-public struct ReviewAnswerDTO: Decodable, Sendable {
+public struct ReviewAnswerDTO: Codable, Sendable {
     public let id: String
     public let answerHtml: String?
     public let upvotes: Int?
@@ -738,7 +751,7 @@ public struct ReviewAnswerDTO: Decodable, Sendable {
     }
 }
 
-public struct ReviewAnswersResponseDTO: Decodable, Sendable {
+public struct ReviewAnswersResponseDTO: Codable, Sendable {
     public let answers: [ReviewAnswerDTO]?
     public let totalCount: Int?
 
@@ -757,7 +770,7 @@ public struct CreateReviewAnswerRequestDTO: Codable, Sendable {
 }
 
 /// Counts after a vote on a review or reply.
-public struct VoteCountsDTO: Decodable, Sendable {
+public struct VoteCountsDTO: Codable, Sendable {
     public let upvotes: Int?
     public let downvotes: Int?
 
@@ -767,7 +780,7 @@ public struct VoteCountsDTO: Decodable, Sendable {
     }
 }
 
-public struct UserReviewsResponseDTO: Decodable, Sendable {
+public struct UserReviewsResponseDTO: Codable, Sendable {
     public let reviews: [GameReviewDTO]?
     public let totalCount: Int?
 
@@ -777,7 +790,7 @@ public struct UserReviewsResponseDTO: Decodable, Sendable {
     }
 }
 
-public struct CurrentGameDTO: Decodable, Sendable {
+public struct CurrentGameDTO: Codable, Sendable {
     public let objectId: String
     public let shop: String
     public let title: String
@@ -805,7 +818,7 @@ public struct CurrentGameDTO: Decodable, Sendable {
     }
 }
 
-public struct UserFriendDTO: Decodable, Sendable {
+public struct UserFriendDTO: Codable, Sendable {
     public let id: String
     public let displayName: String
     public let profileImageUrl: String?
@@ -831,7 +844,7 @@ public struct UserFriendDTO: Decodable, Sendable {
     }
 }
 
-public struct UserGameDTO: Decodable, Sendable {
+public struct UserGameDTO: Codable, Sendable {
     public let objectId: String
     public let shop: String
     public let title: String
@@ -897,7 +910,7 @@ public struct UserGameDTO: Decodable, Sendable {
     }
 }
 
-public struct UserRelationDTO: Decodable, Sendable {
+public struct UserRelationDTO: Codable, Sendable {
     public let AId: String
     public let BId: String
     public let status: String
@@ -909,7 +922,7 @@ public struct UserRelationDTO: Decodable, Sendable {
     }
 }
 
-public struct UserProfileDTO: Decodable, Sendable {
+public struct UserProfileDTO: Codable, Sendable {
     public let id: String
     public let displayName: String
     public let profileImageUrl: String?
@@ -965,7 +978,7 @@ public struct UserProfileDTO: Decodable, Sendable {
     }
 }
 
-public struct UserBadgeDTO: Decodable, Sendable {
+public struct UserBadgeDTO: Codable, Sendable {
     public let badge: String
     public let unlockedAt: String?
 
@@ -976,7 +989,7 @@ public struct UserBadgeDTO: Decodable, Sendable {
 }
 
 /// One entry of the localized badge catalogue (`GET /badges`).
-public struct BadgeDTO: Decodable, Sendable {
+public struct BadgeDTO: Codable, Sendable {
     public let name: String
     public let title: String?
     public let description: String?
@@ -990,7 +1003,7 @@ public struct BadgeDTO: Decodable, Sendable {
     }
 }
 
-public struct BadgeImageDTO: Decodable, Sendable {
+public struct BadgeImageDTO: Codable, Sendable {
     public let url: String
 
     public init(url: String) {
@@ -998,7 +1011,7 @@ public struct BadgeImageDTO: Decodable, Sendable {
     }
 }
 
-public struct StatValueDTO: Decodable, Sendable {
+public struct StatValueDTO: Codable, Sendable {
     public let value: Int64?
     public let topPercentile: Double?
 
@@ -1008,7 +1021,7 @@ public struct StatValueDTO: Decodable, Sendable {
     }
 }
 
-public struct UserStatsDTO: Decodable, Sendable {
+public struct UserStatsDTO: Codable, Sendable {
     public let libraryCount: Int?
     public let friendsCount: Int?
     public let totalPlayTimeInSeconds: StatValueDTO?
@@ -1031,7 +1044,7 @@ public struct UserStatsDTO: Decodable, Sendable {
     }
 }
 
-public struct UserLibraryDTO: Decodable, Sendable {
+public struct UserLibraryDTO: Codable, Sendable {
     public let library: [UserGameDTO]?
     public let pinnedGames: [UserGameDTO]?
     public let totalCount: Int?
@@ -1043,7 +1056,7 @@ public struct UserLibraryDTO: Decodable, Sendable {
     }
 }
 
-public struct UserFriendsDTO: Decodable, Sendable {
+public struct UserFriendsDTO: Codable, Sendable {
     public let totalFriends: Int?
     public let friends: [UserFriendDTO]?
 
@@ -1053,7 +1066,7 @@ public struct UserFriendsDTO: Decodable, Sendable {
     }
 }
 
-public struct SouvenirsResponseDTO: Decodable, Sendable {
+public struct SouvenirsResponseDTO: Codable, Sendable {
     public let items: [SouvenirDTO]?
     public let total: Int?
     public let hiddenReason: String?
@@ -1072,7 +1085,7 @@ public struct SouvenirsResponseDTO: Decodable, Sendable {
     }
 }
 
-public struct SouvenirAchievementDTO: Decodable, Sendable {
+public struct SouvenirAchievementDTO: Codable, Sendable {
     public let name: String
     public let displayName: String
     public let description: String?
@@ -1100,7 +1113,7 @@ public struct SouvenirAchievementDTO: Decodable, Sendable {
     }
 }
 
-public struct SouvenirDTO: Decodable, Sendable {
+public struct SouvenirDTO: Codable, Sendable {
     public let id: String?
     public let imageUrl: String?
     public let capturedAt: Int64?
@@ -1164,7 +1177,7 @@ public struct ImageUploadRequestDTO: Codable, Sendable {
     }
 }
 
-public struct ProfileImageUploadDTO: Decodable, Sendable {
+public struct ProfileImageUploadDTO: Codable, Sendable {
     public let presignedUrl: String
     public let profileImageUrl: String
 
@@ -1174,7 +1187,7 @@ public struct ProfileImageUploadDTO: Decodable, Sendable {
     }
 }
 
-public struct BackgroundImageUploadDTO: Decodable, Sendable {
+public struct BackgroundImageUploadDTO: Codable, Sendable {
     public let presignedUrl: String
     public let backgroundImageUrl: String
 

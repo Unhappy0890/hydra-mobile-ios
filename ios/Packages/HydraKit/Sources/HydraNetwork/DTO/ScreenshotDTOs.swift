@@ -1,6 +1,6 @@
 import Foundation
 
-public struct ScreenshotPageDTO: Decodable, Sendable {
+public struct ScreenshotPageDTO: Codable, Sendable {
     public let items: [ScreenshotDTO]?
     public let total: Int?
     public let hiddenReason: String?
@@ -19,7 +19,7 @@ public struct ScreenshotPageDTO: Decodable, Sendable {
     }
 }
 
-public struct ScreenshotOwnerDTO: Decodable, Sendable {
+public struct ScreenshotOwnerDTO: Codable, Sendable {
     public let id: String
     public let displayName: String?
     public let profileImageUrl: String?
@@ -31,7 +31,7 @@ public struct ScreenshotOwnerDTO: Decodable, Sendable {
     }
 }
 
-public struct ScreenshotDTO: Decodable, Sendable {
+public struct ScreenshotDTO: Codable, Sendable {
     public let id: String
     public let owner: ScreenshotOwnerDTO
     public let imageUrl: String?
@@ -113,7 +113,7 @@ public struct ScreenshotDTO: Decodable, Sendable {
     }
 }
 
-public struct ScreenshotGamesDTO: Decodable, Sendable {
+public struct ScreenshotGamesDTO: Codable, Sendable {
     public let items: [ScreenshotGameDTO]?
 
     public init(items: [ScreenshotGameDTO]? = nil) {
@@ -121,7 +121,7 @@ public struct ScreenshotGamesDTO: Decodable, Sendable {
     }
 }
 
-public struct ScreenshotGameDTO: Decodable, Sendable {
+public struct ScreenshotGameDTO: Codable, Sendable {
     public let shop: String
     public let objectId: String?
     public let title: String?
@@ -143,7 +143,7 @@ public struct ScreenshotGameDTO: Decodable, Sendable {
     }
 }
 
-public struct ScreenshotLikeDTO: Decodable, Sendable {
+public struct ScreenshotLikeDTO: Codable, Sendable {
     public let likeCount: Int?
     public let likedByMe: Bool?
 
@@ -175,7 +175,7 @@ public struct UpdateScreenshotRequestDTO: Codable, Sendable {
     }
 }
 
-public struct ScreenshotTextModerationDTO: Decodable, Sendable {
+public struct ScreenshotTextModerationDTO: Codable, Sendable {
     public let description: String?
     public let title: String?
 
@@ -185,7 +185,7 @@ public struct ScreenshotTextModerationDTO: Decodable, Sendable {
     }
 }
 
-public struct ScreenshotCommentsPageDTO: Decodable, Sendable {
+public struct ScreenshotCommentsPageDTO: Codable, Sendable {
     public let items: [ScreenshotCommentDTO]?
     public let total: Int?
     public let nextCursor: String?
@@ -197,7 +197,7 @@ public struct ScreenshotCommentsPageDTO: Decodable, Sendable {
     }
 }
 
-public struct ScreenshotCommentAuthorDTO: Decodable, Sendable {
+public struct ScreenshotCommentAuthorDTO: Codable, Sendable {
     public let id: String
     public let displayName: String?
     public let profileImageUrl: String?
@@ -216,7 +216,7 @@ public struct ScreenshotCommentAuthorDTO: Decodable, Sendable {
     }
 }
 
-public struct ScreenshotCommentDTO: Decodable, Sendable {
+public struct ScreenshotCommentDTO: Codable, Sendable {
     public let id: String
     public let bodyHtml: String?
     public let createdAt: Int64?
@@ -267,7 +267,7 @@ public struct ScreenshotCommentRequestDTO: Codable, Sendable {
     }
 }
 
-public struct ScreenshotCommentVoteDTO: Decodable, Sendable {
+public struct ScreenshotCommentVoteDTO: Codable, Sendable {
     public let upvotes: Int?
     public let downvotes: Int?
     public let myVote: String?
@@ -279,7 +279,7 @@ public struct ScreenshotCommentVoteDTO: Decodable, Sendable {
     }
 }
 
-public struct ScreenshotBulkDeleteDTO: Decodable, Sendable {
+public struct ScreenshotBulkDeleteDTO: Codable, Sendable {
     public let deleted: Int?
 
     public init(deleted: Int? = nil) {

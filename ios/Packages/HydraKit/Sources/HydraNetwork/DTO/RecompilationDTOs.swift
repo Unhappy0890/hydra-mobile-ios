@@ -1,6 +1,6 @@
 import Foundation
 
-public struct RecompilationSummaryDTO: Decodable, Sendable {
+public struct RecompilationSummaryDTO: Codable, Sendable {
     public let slug: String
     public let name: String?
     public let author: String?
@@ -25,7 +25,7 @@ public struct RecompilationSummaryDTO: Decodable, Sendable {
     }
 }
 
-public struct RecompilationTestedDTO: Decodable, Sendable {
+public struct RecompilationTestedDTO: Codable, Sendable {
     public let level: String?
     public let testedVersion: String?
     public let isLatestTested: Bool?
@@ -44,7 +44,7 @@ public struct RecompilationTestedDTO: Decodable, Sendable {
     }
 }
 
-public struct RecompilationFeatureDTO: Decodable, Sendable {
+public struct RecompilationFeatureDTO: Codable, Sendable {
     public let key: String
     public let status: String
 
@@ -54,7 +54,7 @@ public struct RecompilationFeatureDTO: Decodable, Sendable {
     }
 }
 
-public struct RecompilationDetailsDTO: Decodable, Sendable {
+public struct RecompilationDetailsDTO: Codable, Sendable {
     public let slug: String
     public let name: String?
     public let author: String?
@@ -112,7 +112,7 @@ public struct RecompilationDetailsDTO: Decodable, Sendable {
     }
 }
 
-public struct RecompilationRepositoryDTO: Decodable, Sendable {
+public struct RecompilationRepositoryDTO: Codable, Sendable {
     public let fullName: String?
     public let url: String?
 
@@ -122,7 +122,7 @@ public struct RecompilationRepositoryDTO: Decodable, Sendable {
     }
 }
 
-public struct RecompilationGameDTO: Decodable, Sendable {
+public struct RecompilationGameDTO: Codable, Sendable {
     public let objectId: String?
     public let title: String?
     public let platform: String?
@@ -144,7 +144,7 @@ public struct RecompilationGameDTO: Decodable, Sendable {
     }
 }
 
-public struct RecompilationReadmeDTO: Decodable, Sendable {
+public struct RecompilationReadmeDTO: Codable, Sendable {
     public let repository: String?
     public let markdown: String?
     public let translatedTo: String?
@@ -156,7 +156,7 @@ public struct RecompilationReadmeDTO: Decodable, Sendable {
     }
 }
 
-public struct RecompilationReleasesDTO: Decodable, Sendable {
+public struct RecompilationReleasesDTO: Codable, Sendable {
     public let releases: [RecompilationReleaseDTO]?
 
     public init(releases: [RecompilationReleaseDTO]? = nil) {
@@ -164,7 +164,7 @@ public struct RecompilationReleasesDTO: Decodable, Sendable {
     }
 }
 
-public struct RecompilationReleaseDTO: Decodable, Sendable {
+public struct RecompilationReleaseDTO: Codable, Sendable {
     public let tag: String
     public let version: String?
     public let name: String?
@@ -195,7 +195,7 @@ public struct RecompilationReleaseDTO: Decodable, Sendable {
     }
 }
 
-public struct RecompilationAssetDTO: Decodable, Sendable {
+public struct RecompilationAssetDTO: Codable, Sendable {
     public let name: String?
     public let os: String?
 

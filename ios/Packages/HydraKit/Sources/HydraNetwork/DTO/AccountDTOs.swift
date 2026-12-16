@@ -112,7 +112,7 @@ public struct UpdateProfileRequestDTO: Codable, Sendable {
     }
 }
 
-public struct BlocksPageDTO: Decodable, Sendable {
+public struct BlocksPageDTO: Codable, Sendable {
     public let totalBlocks: Int?
     public let blocks: [BlockedUserDTO]?
 
@@ -122,7 +122,7 @@ public struct BlocksPageDTO: Decodable, Sendable {
     }
 }
 
-public struct BlockedUserDTO: Decodable, Sendable {
+public struct BlockedUserDTO: Codable, Sendable {
     public let id: String
     public let displayName: String
     public let profileImageUrl: String?
@@ -137,7 +137,7 @@ public struct BlockedUserDTO: Decodable, Sendable {
 }
 
 /// An entry of `GET /profile/games`, which answers with a bare array.
-public struct LibraryGameDTO: Decodable, Sendable {
+public struct LibraryGameDTO: Codable, Sendable {
     /// The library entry's own id; `DELETE profile/games/achievements/{id}` takes it.
     public let id: String?
     public let objectId: String
@@ -241,7 +241,7 @@ public struct LibraryGameDTO: Decodable, Sendable {
     }
 }
 
-public struct CatalogueGameDTO: Decodable, Sendable {
+public struct CatalogueGameDTO: Codable, Sendable {
     public let shop: String
     public let objectId: String
 
@@ -251,7 +251,7 @@ public struct CatalogueGameDTO: Decodable, Sendable {
     }
 }
 
-public struct RuntimeByPlatformDTO: Decodable, Sendable {
+public struct RuntimeByPlatformDTO: Codable, Sendable {
     public let hydra: Int64?
     public let steam: Int64?
     public let epic: Int64?
@@ -263,7 +263,7 @@ public struct RuntimeByPlatformDTO: Decodable, Sendable {
     }
 }
 
-public struct CollectionDTO: Decodable, Sendable {
+public struct CollectionDTO: Codable, Sendable {
     public let id: String
     public let name: String
     public let gamesCount: Int?
@@ -321,7 +321,7 @@ public struct UpdatePlaytimeRequestDTO: Codable, Sendable {
 }
 
 /// `GET games/{shop}/{objectId}/artwork/{kind}`: SteamGridDB images for one kind.
-public struct ArtworkListDTO: Decodable, Sendable {
+public struct ArtworkListDTO: Codable, Sendable {
     public let success: Bool?
     public let data: [ArtworkItemDTO]?
 
@@ -331,7 +331,7 @@ public struct ArtworkListDTO: Decodable, Sendable {
     }
 }
 
-public struct ArtworkItemDTO: Decodable, Sendable {
+public struct ArtworkItemDTO: Codable, Sendable {
     public let id: Int64
     public let url: String
     public let thumb: String?
@@ -366,7 +366,7 @@ public struct ArtworkUploadRequestDTO: Codable, Sendable {
 }
 
 /// PUT the image bytes to `presignedUrl`, then save `imageUrl` as the artwork.
-public struct ArtworkUploadUrlDTO: Decodable, Sendable {
+public struct ArtworkUploadUrlDTO: Codable, Sendable {
     public let presignedUrl: String
     public let imageUrl: String
 
@@ -377,7 +377,7 @@ public struct ArtworkUploadUrlDTO: Decodable, Sendable {
 }
 
 /// `id` is the other user's id, not the request's.
-public struct FriendRequestDTO: Decodable, Sendable {
+public struct FriendRequestDTO: Codable, Sendable {
     public let id: String
     public let displayName: String
     public let profileImageUrl: String?
@@ -430,7 +430,7 @@ public struct CreateReviewRequestDTO: Codable, Sendable {
     }
 }
 
-public struct ReviewCheckDTO: Decodable, Sendable {
+public struct ReviewCheckDTO: Codable, Sendable {
     public let hasReviewed: Bool?
 
     public init(hasReviewed: Bool? = nil) {
@@ -439,7 +439,7 @@ public struct ReviewCheckDTO: Decodable, Sendable {
 }
 
 /// One of your unlocked achievements (`GET /users/{id}/games/achievements`).
-public struct UnlockedAchievementDTO: Decodable, Sendable {
+public struct UnlockedAchievementDTO: Codable, Sendable {
     public let name: String
     /// Epoch millis.
     public let unlockTime: Int64?

@@ -1,6 +1,6 @@
 import Foundation
 
-public struct CloudSavesUsageDTO: Decodable, Sendable {
+public struct CloudSavesUsageDTO: Codable, Sendable {
     public let cloudSaves: [CloudSaveUsageDTO]?
 
     public init(cloudSaves: [CloudSaveUsageDTO]? = nil) {
@@ -8,7 +8,7 @@ public struct CloudSavesUsageDTO: Decodable, Sendable {
     }
 }
 
-public struct CloudSaveUsageDTO: Decodable, Sendable {
+public struct CloudSaveUsageDTO: Codable, Sendable {
     public let objectId: String
     public let shop: String
     public let recompilationSlug: String?
@@ -48,7 +48,7 @@ public struct CloudSaveUsageDTO: Decodable, Sendable {
     }
 }
 
-public struct SubscriptionUsageDTO: Decodable, Sendable {
+public struct SubscriptionUsageDTO: Codable, Sendable {
     public let gameArtifacts: [String: GameArtifactsUsageDTO]?
 
     public init(gameArtifacts: [String: GameArtifactsUsageDTO]? = nil) {
@@ -56,7 +56,7 @@ public struct SubscriptionUsageDTO: Decodable, Sendable {
     }
 }
 
-public struct GameArtifactsUsageDTO: Decodable, Sendable {
+public struct GameArtifactsUsageDTO: Codable, Sendable {
     public let objectId: String
     public let shop: String
     public let iconUrl: String?
@@ -78,7 +78,7 @@ public struct GameArtifactsUsageDTO: Decodable, Sendable {
     }
 }
 
-public struct CloudSnapshotDTO: Decodable, Sendable {
+public struct CloudSnapshotDTO: Codable, Sendable {
     public let id: String
     public let version: Int?
     public let createdAt: String?
@@ -103,7 +103,7 @@ public struct CloudSnapshotDTO: Decodable, Sendable {
     }
 }
 
-public struct GameArtifactDTO: Decodable, Sendable {
+public struct GameArtifactDTO: Codable, Sendable {
     public let id: String
     public let artifactLengthInBytes: Int64?
     public let hostname: String?
@@ -139,7 +139,7 @@ public struct GameArtifactLabelDTO: Codable, Sendable {
     }
 }
 
-public struct CloudGiftDTO: Decodable, Sendable {
+public struct CloudGiftDTO: Codable, Sendable {
     public let id: String
     public let durationMonths: Int?
     public let message: String?
@@ -161,7 +161,7 @@ public struct CloudGiftDTO: Decodable, Sendable {
     }
 }
 
-public struct CloudGiftUserDTO: Decodable, Sendable {
+public struct CloudGiftUserDTO: Codable, Sendable {
     public let id: String
     public let displayName: String?
     public let profileImageUrl: String?
@@ -173,7 +173,7 @@ public struct CloudGiftUserDTO: Decodable, Sendable {
     }
 }
 
-public struct EmulationSaveDTO: Decodable, Sendable {
+public struct EmulationSaveDTO: Codable, Sendable {
     public let id: String
     public let platform: String?
     public let fileName: String?
@@ -215,7 +215,7 @@ public struct EmulationSaveLabelDTO: Codable, Sendable {
     }
 }
 
-public struct SnapshotManifestDTO: Decodable, Sendable {
+public struct SnapshotManifestDTO: Codable, Sendable {
     public let variants: [SnapshotVariantDTO]?
     public let files: [SnapshotFileDTO]?
 
@@ -225,7 +225,7 @@ public struct SnapshotManifestDTO: Decodable, Sendable {
     }
 }
 
-public struct SnapshotVariantDTO: Decodable, Sendable {
+public struct SnapshotVariantDTO: Codable, Sendable {
     public let variantId: JSONValue
     public let kind: String?
     public let steamId64: String?
@@ -244,7 +244,7 @@ public struct SnapshotVariantDTO: Decodable, Sendable {
     }
 }
 
-public struct SnapshotFileDTO: Decodable, Sendable {
+public struct SnapshotFileDTO: Codable, Sendable {
     public let variantId: JSONValue
     public let rawPath: String?
     public let relativePath: String?

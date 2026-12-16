@@ -1,6 +1,6 @@
 import Foundation
 
-public struct NotificationsPageDTO: Decodable, Sendable {
+public struct NotificationsPageDTO: Codable, Sendable {
     public let notifications: [NotificationDTO]?
     public let pagination: NotificationsPaginationDTO?
 
@@ -10,7 +10,7 @@ public struct NotificationsPageDTO: Decodable, Sendable {
     }
 }
 
-public struct NotificationsPaginationDTO: Decodable, Sendable {
+public struct NotificationsPaginationDTO: Codable, Sendable {
     public let total: Int?
     public let take: Int?
     public let skip: Int?
@@ -24,7 +24,7 @@ public struct NotificationsPaginationDTO: Decodable, Sendable {
     }
 }
 
-public struct NotificationDTO: Decodable, Sendable {
+public struct NotificationDTO: Codable, Sendable {
     public let id: String
     public let type: String
     public let variables: JSONObject?
@@ -52,7 +52,7 @@ public struct NotificationDTO: Decodable, Sendable {
     }
 }
 
-public struct NotificationCountDTO: Decodable, Sendable {
+public struct NotificationCountDTO: Codable, Sendable {
     public let count: Int?
 
     public init(count: Int? = nil) {

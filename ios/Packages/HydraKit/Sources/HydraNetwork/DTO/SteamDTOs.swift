@@ -1,7 +1,7 @@
 import Foundation
 
 /// Steam store `appdetails` (anonymous), the desktop's source for Steam game details.
-public struct SteamAppDetailsEnvelopeDTO: Decodable, Sendable {
+public struct SteamAppDetailsEnvelopeDTO: Codable, Sendable {
     public let success: Bool?
     public let data: SteamAppDetailsDTO?
 
@@ -11,7 +11,7 @@ public struct SteamAppDetailsEnvelopeDTO: Decodable, Sendable {
     }
 }
 
-public struct SteamAppDetailsDTO: Decodable, Sendable {
+public struct SteamAppDetailsDTO: Codable, Sendable {
     public let name: String
     public let steamAppId: Int64
     public let shortDescription: String?
@@ -87,7 +87,7 @@ public struct SteamAppDetailsDTO: Decodable, Sendable {
     }
 }
 
-public struct SteamContentDescriptorsDTO: Decodable, Sendable {
+public struct SteamContentDescriptorsDTO: Codable, Sendable {
     public let ids: [Int]?
 
     public init(ids: [Int]? = nil) {
@@ -95,7 +95,7 @@ public struct SteamContentDescriptorsDTO: Decodable, Sendable {
     }
 }
 
-public struct SteamCategoryDTO: Decodable, Sendable {
+public struct SteamCategoryDTO: Codable, Sendable {
     public let id: Int
 
     public init(id: Int) {
@@ -103,7 +103,7 @@ public struct SteamCategoryDTO: Decodable, Sendable {
     }
 }
 
-public struct SteamGenreDTO: Decodable, Sendable {
+public struct SteamGenreDTO: Codable, Sendable {
     public let id: String?
     public let description: String
 
@@ -113,7 +113,7 @@ public struct SteamGenreDTO: Decodable, Sendable {
     }
 }
 
-public struct SteamScreenshotDTO: Decodable, Sendable {
+public struct SteamScreenshotDTO: Codable, Sendable {
     public let id: Int
     public let pathThumbnail: String
     public let pathFull: String
@@ -131,7 +131,7 @@ public struct SteamScreenshotDTO: Decodable, Sendable {
     }
 }
 
-public struct SteamMovieDTO: Decodable, Sendable {
+public struct SteamMovieDTO: Codable, Sendable {
     public let id: Int64
     public let name: String
     public let thumbnail: String
@@ -161,7 +161,7 @@ public struct SteamMovieDTO: Decodable, Sendable {
     }
 }
 
-public struct SteamMovieSourcesDTO: Decodable, Sendable {
+public struct SteamMovieSourcesDTO: Codable, Sendable {
     public let low: String?
     public let max: String?
 
@@ -176,7 +176,7 @@ public struct SteamMovieSourcesDTO: Decodable, Sendable {
     }
 }
 
-public struct SteamReleaseDateDTO: Decodable, Sendable {
+public struct SteamReleaseDateDTO: Codable, Sendable {
     public let comingSoon: Bool?
     public let date: String?
 
@@ -191,7 +191,7 @@ public struct SteamReleaseDateDTO: Decodable, Sendable {
     }
 }
 
-public struct SteamGameAchievementsEnvelopeDTO: Decodable, Sendable {
+public struct SteamGameAchievementsEnvelopeDTO: Codable, Sendable {
     public let response: SteamGameAchievementsDTO?
 
     public init(response: SteamGameAchievementsDTO? = nil) {
@@ -199,7 +199,7 @@ public struct SteamGameAchievementsEnvelopeDTO: Decodable, Sendable {
     }
 }
 
-public struct SteamGameAchievementsDTO: Decodable, Sendable {
+public struct SteamGameAchievementsDTO: Codable, Sendable {
     public let achievements: [SteamGameAchievementDTO]?
 
     public init(achievements: [SteamGameAchievementDTO]? = nil) {
@@ -207,7 +207,7 @@ public struct SteamGameAchievementsDTO: Decodable, Sendable {
     }
 }
 
-public struct SteamGameAchievementDTO: Decodable, Sendable {
+public struct SteamGameAchievementDTO: Codable, Sendable {
     public let internalName: String
     public let localizedDescription: String?
 
