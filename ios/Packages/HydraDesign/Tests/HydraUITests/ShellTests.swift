@@ -250,7 +250,40 @@ private final class ForegroundOfficialChat: OfficialChatRepository, @unchecked S
         #expect(navigation.reselect(.library).count == 0)
     }
 
-    /// Each reselect is a new value, so a screen's `onChange(of:)` fires for every tap.
+    /// iOS spends a tap on the minimized tab bar on growing it back and reports no selection; the
+    /// shell hands that tap over with the count it saw when the finger came down.
+    @Test func aTapOnTheMinimizedBarAtTheRootIsAReselect() {
+        var navigation = TabNavigation(tab: .settings)
+        let before = navigation.reportedTaps
+        navigation.tapMinimizedBar(reportedBefore: before)
+        #expect(navigation.reselect(.settings).count == 1, "the first tap scrolls, as Android's does")
+        navigation.tapTab(.settings)
+        #expect(navigation.reselect(.settings).count == 2, "and the next one, now reported, scrolls again")
+    }
+
+    /// A tap iOS did report (a re-tap or a switch on the full bar) isn't counted twice.
+    @Test func aReportedTapIsntCountedAgain() {
+        var navigation = TabNavigation(tab: .home)
+        var before = navigation.reportedTaps
+        navigation.tapTab(.home)
+        navigation.tapMinimizedBar(reportedBefore: before)
+        #expect(navigation.reselect(.home).count == 1)
+        before = navigation.reportedTaps
+        navigation.tapTab(.library)
+        navigation.tapMinimizedBar(reportedBefore: before)
+        #expect(navigation.tab == .library)
+        #expect(navigation.reselect(.library).count == 0, "a switch isn't a reselect")
+    }
+
+    /// On a pushed stack the minimized bar only grows back: no pop, no scroll.
+    @Test func aTapOnTheMinimizedBarOverAPushedScreenOnlyGrowsTheBar() {
+        var navigation = TabNavigation(tab: .settings)
+        navigation.push(.blockedUsers, on: .settings, now: at(0))
+        navigation.tapMinimizedBar(reportedBefore: navigation.reportedTaps)
+        #expect(navigation.path(.settings) == [.blockedUsers])
+        #expect(navigation.reselect(.settings).count == 0)
+    }
+
     @Test func everyReselectIsANewValue() {
         var navigation = TabNavigation()
         navigation.tapTab(.friends)

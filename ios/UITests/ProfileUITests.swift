@@ -53,10 +53,44 @@ final class ProfileUITests: HydraUITestCase {
         // Android's swipe sits on the whole LazyColumn and consumes the drag (`Modifier.tabSwipe`),
         // so it switches tabs over a card and never clicks it.
         swipeContent(app, towardsNext: false, y: y)
-        XCTExpectFailure("Profile: swiping right over a review card doesn't go to the previous tab") {
-            XCTAssertTrue(selected(app, "Library"), "Swiping right over the review didn't go back to Library")
-        }
+        XCTAssertTrue(selected(app, "Library"), "Swiping right over the review didn't go back to Library")
+        XCTAssertTrue(app.navigationBars["Ana"].exists, "The swipe left the profile instead of switching tabs")
         snapshot(app, "profile-review-swiped-right")
+    }
+
+    @MainActor
+    func testSwipeRightOnTheFirstTabGoesBack() {
+        // On Library there's no previous tab, so a right swipe is iOS's full-width back swipe.
+        let app = launch(route: "profile", open: "profile.library")
+        profileTab(app, "Library").waitOrFail(timeout, "No profile tabs")
+        XCTAssertTrue(app.staticTexts["Hmmm… nothing here"].waitForExistence(timeout: timeout), "Ana's library isn't the empty state")
+        Flow.pause(1.5)
+        swipeContent(app, towardsNext: false, y: 0.6)
+        snapshot(app, "profile-first-tab-swiped-back")
+        // The tab swipe leaves the drag to iOS: nothing switches.
+        XCTAssertFalse(profileTab(app, "Reviews").exists && profileTab(app, "Reviews").isSelected, "A right swipe on the first tab switched tabs")
+        // The profile is pushed with a zoom transition (`sharedAvatarDestination`), which iOS
+        // dismisses with its own gesture; synthesized drags don't drive it (not even the edge one,
+        // while they pop a plain push such as Privacy), so the pop itself is checked on a device.
+        XCTExpectFailure("Not driven by XCUITest: synthesized drags don't dismiss the zoom-pushed profile", options: .nonStrict()) {
+            XCTAssertTrue(app.navigationBars["Friends"].waitForExistence(timeout: 3), "Swiping right on the first tab didn't go back")
+        }
+    }
+
+    @MainActor
+    func testEdgeSwipeGoesBackFromALaterTab() {
+        // The edge back swipe wins over the tab swipe on every tab.
+        let app = launch(route: "profile", open: "profile.reviews")
+        app.staticTexts["Best open world I have ever played."].waitOrFail(timeout, "Ana's review never showed")
+        XCTAssertTrue(selected(app, "Reviews"), "The profile didn't open on Reviews")
+        Flow.pause(1.5)
+        Flow.drag(app, from: CGVector(dx: 0.003, dy: 0.6), to: CGVector(dx: 0.9, dy: 0.6), hold: 0.01)
+        snapshot(app, "profile-edge-swiped-back")
+        XCTAssertFalse(profileTab(app, "Library").exists && profileTab(app, "Library").isSelected, "The edge swipe switched to Library instead of being left to iOS")
+        // See `testSwipeRightOnTheFirstTabGoesBack`: the zoom-pushed profile's dismissal isn't driven here.
+        XCTExpectFailure("Not driven by XCUITest: synthesized drags don't dismiss the zoom-pushed profile", options: .nonStrict()) {
+            XCTAssertTrue(app.navigationBars["Friends"].waitForExistence(timeout: 3), "The edge swipe on Reviews didn't go back")
+        }
     }
 
     @MainActor
@@ -68,9 +102,8 @@ final class ProfileUITests: HydraUITestCase {
         Flow.pause(1.5)
         swipeContent(app, towardsNext: true, y: 0.75)
         snapshot(app, "profile-swipe-blank")
-        // Android puts the swipe on the whole LazyColumn (`Modifier.tabSwipe`), so it works anywhere
-        // on the page; here it's only on the tab's content, not the filler under it.
-        XCTExpectFailure("Profile: tab swipe works only over the tab's own content, not the blank filler under a short tab (Android: anywhere on the page)")
+        // Android puts the swipe on the whole LazyColumn (`Modifier.tabSwipe`); here it covers the
+        // tab row down, the filler under a short tab included.
         XCTAssertTrue(selected(app, "Reviews"), "Swiping left over the blank under an empty Library didn't move to Reviews")
     }
 
@@ -105,17 +138,13 @@ final class ProfileUITests: HydraUITestCase {
         XCTAssertTrue(app.textFields["Display name"].exists || app.textFields.firstMatch.exists, "The edit sheet has no name field")
         snapshot(app, "profile-edit-sheet")
 
-        let hint = Flow.labelled(app.staticTexts, beginsWith: "Who can see your profile is set in")
-        XCTAssertTrue(hint.waitForExistence(timeout: timeout), "No privacy hint in the edit sheet")
-        let link = hint.links["Settings"]
-        XCTAssertTrue(link.exists, "\"Settings\" in the hint isn't a link")
-        if link.frame.width > 0 {
-            link.tap()
-        } else {
-            // The link comes with an empty frame (interpolated into the hint's Text), so tap
-            // where the word is drawn: the end of the line.
-            hint.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        }
+        // The privacy hint is one button, so VoiceOver can reach it.
+        let link = app.buttons["profile.edit.settingsLink"]
+        XCTAssertTrue(link.waitForExistence(timeout: timeout), "No Settings link in the edit sheet's privacy hint")
+        XCTAssertTrue(link.label.hasPrefix("Who can see your profile is set in"), "The link lost its words: \(link.label)")
+        XCTAssertTrue(link.frame.width > 0 && link.frame.height > 0, "The link has no frame: \(link.frame)")
+        XCTAssertTrue(link.isHittable, "The Settings link isn't hittable")
+        link.tap()
         XCTAssertTrue(Flow.until { app.tab("Settings").isSelected }, "The Settings link didn't switch to the Settings tab")
         XCTAssertFalse(app.staticTexts["Edit profile"].exists, "The edit sheet stayed open")
         XCTAssertTrue(app.buttons["Privacy"].waitForExistence(timeout: timeout), "The Settings list isn't showing")

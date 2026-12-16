@@ -323,3 +323,39 @@ struct ProfileTextLimitTests {
         #expect(report.prefix(utf16Units: 255).utf16Length == 255)
     }
 }
+
+/// The tab swipe and iOS 26's full-width back swipe split rightward drags: a drag towards a tab
+/// that exists switches, towards none it's left to the back swipe.
+struct TabSwipeRuleTests {
+    @Test func aRightwardDragOnALaterTabSwitchesBack() {
+        #expect(TabSwipeRule.begins(tab: .reviews, vx: 400, vy: 20, rightToLeft: false))
+        #expect(TabSwipeRule.begins(tab: .gallery, vx: 400, vy: 20, rightToLeft: false))
+    }
+
+    @Test func aRightwardDragOnTheFirstTabIsLeftToTheBackSwipe() {
+        #expect(!TabSwipeRule.begins(tab: .library, vx: 400, vy: 20, rightToLeft: false))
+        #expect(TabSwipeRule.begins(tab: .library, vx: -400, vy: 20, rightToLeft: false), "left still moves on")
+    }
+
+    @Test func aLeftwardDragOnTheLastTabDoesNothing() {
+        #expect(!TabSwipeRule.begins(tab: .gallery, vx: -400, vy: 0, rightToLeft: false))
+    }
+
+    @Test func aMostlyVerticalDragScrolls() {
+        #expect(!TabSwipeRule.begins(tab: .reviews, vx: 100, vy: 300, rightToLeft: false))
+        #expect(!TabSwipeRule.begins(tab: .reviews, vx: 0, vy: 0, rightToLeft: false))
+    }
+
+    @Test func rightToLeftMirrorsTheDirections() {
+        #expect(!TabSwipeRule.begins(tab: .library, vx: -400, vy: 0, rightToLeft: true), "back is leftward in RTL")
+        #expect(TabSwipeRule.begins(tab: .library, vx: 400, vy: 0, rightToLeft: true))
+        #expect(TabSwipeRule.step(dx: 120, dy: 0, rightToLeft: true) == 1)
+    }
+
+    @Test func aFinishedDragStepsOnlyPastTheDistanceAndMostlySideways() {
+        #expect(TabSwipeRule.step(dx: -ProfileLayout.tabSwipeDistance, dy: 0, rightToLeft: false) == 1)
+        #expect(TabSwipeRule.step(dx: 200, dy: 30, rightToLeft: false) == -1)
+        #expect(TabSwipeRule.step(dx: 60, dy: 0, rightToLeft: false) == nil)
+        #expect(TabSwipeRule.step(dx: 120, dy: 80, rightToLeft: false) == nil)
+    }
+}

@@ -216,15 +216,20 @@ struct EditProfileSheet: View {
         }
     }
 
-    /// "Who can see your profile is set in Settings", Settings being a link to that tab.
+    /// "Who can see your profile is set in Settings", Settings drawn as Android's link. The whole
+    /// line is the button: a link inside a `Text` gets no frame of its own, so VoiceOver and Voice
+    /// Control couldn't reach it, and one word is too small to tap.
     private var privacyHint: some View {
-        Text("Who can see your profile is set in \(Text("[Settings](hydra-settings:)").fontWeight(.semibold).foregroundStyle(HydraColors.muted))")
-            .foregroundStyle(HydraColors.secondary)
-            .tint(HydraColors.muted)
-            .environment(\.openURL, OpenURLAction { _ in
-                onPrivacyClick()
-                return .handled
-            })
+        Button(action: onPrivacyClick) {
+            Text("Who can see your profile is set in \(Text("Settings").fontWeight(.semibold).foregroundStyle(HydraColors.muted))")
+                .foregroundStyle(HydraColors.secondary)
+                .multilineTextAlignment(.leading)
+                .frame(minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens Settings")
+        .accessibilityIdentifier("profile.edit.settingsLink")
     }
 
     private func pick(_ target: ProfileImageTarget) {

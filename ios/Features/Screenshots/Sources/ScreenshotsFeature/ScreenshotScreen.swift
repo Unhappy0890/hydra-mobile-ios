@@ -746,7 +746,16 @@ private struct CommentBar: View {
                     .disabled(draft.submitting)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
-                    .hydraGlass(in: RoundedRectangle(cornerRadius: 22, style: .continuous), interactive: false)
+                    .contentShape(.rect)
+                    // The glass goes behind the field, not over it: applied to the field itself it
+                    // wraps the field in a layer that takes the hit test, so the field couldn't be
+                    // found under a finger (or by XCUITest).
+                    .background {
+                        Color.clear
+                            .hydraGlass(in: RoundedRectangle(cornerRadius: 22, style: .continuous), interactive: false)
+                            .allowsHitTesting(false)
+                    }
+                    .accessibilityIdentifier("screenshot.commentField")
                     Button(action: onSubmit) {
                         Label(draft.editing != nil ? "Save comment" : "Comment", hydraIcon: .send).labelStyle(.iconOnly)
                     }

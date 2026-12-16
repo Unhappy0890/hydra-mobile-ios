@@ -1,6 +1,7 @@
 import CloudFeature
 import Combine
 import SwiftUI
+import UIKit
 import HydraData
 import HydraDesign
 import HydraUI
@@ -254,6 +255,11 @@ struct TabShell: View {
                     }
             }
         }
+        // In every tab, since a tab's screens load when it's first shown; the bar gets one observer.
+        .background(MinimizedTabBarTaps(
+            reportedTaps: { navigation.reportedTaps },
+            onUnreportedTap: { navigation.tapMinimizedBar(reportedBefore: $0) }
+        ))
         .environment(\.bannerClearance, bannerClearance(tab))
         .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { contentBottom[tab] = $0 }
         .environment(\.navigate, NavigateAction { route in navigation.push(route, on: tab) })
@@ -285,6 +291,77 @@ private struct BannerClearance: ViewModifier {
 
 private extension EnvironmentValues {
     @Entry var bannerClearance: CGFloat = 0
+}
+
+/// Reports taps on the tab bar that iOS selects nothing for. Once scrolling has minimized the bar
+/// (`tabBarMinimizeBehavior(.onScrollDown)`), iOS spends the next tap on growing it back and never
+/// calls the TabView's selection, so a re-tap of the selected tab went unseen and only the second
+/// one scrolled. A tap recognizer on the bar, beside the system's, sees every tap: one that iOS
+/// hasn't reported a moment later is handed to `TabNavigation.tapMinimizedBar`.
+private struct MinimizedTabBarTaps: UIViewControllerRepresentable {
+    let reportedTaps: @MainActor () -> Int
+    let onUnreportedTap: @MainActor (Int) -> Void
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.reportedTaps = reportedTaps
+        controller.onUnreportedTap = onUnreportedTap
+    }
+
+    final class Controller: UIViewController {
+        var reportedTaps: @MainActor () -> Int = { 0 }
+        var onUnreportedTap: @MainActor (Int) -> Void = { _ in }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            guard let bar = tabBarController?.tabBar,
+                  !(bar.gestureRecognizers ?? []).contains(where: { $0 is BarTapRecognizer })
+            else { return }
+            bar.addGestureRecognizer(BarTapRecognizer(
+                reportedTaps: { [weak self] in self?.reportedTaps() },
+                onUnreportedTap: { [weak self] in self?.onUnreportedTap($0) }
+            ))
+        }
+    }
+
+    /// Never in the system's way: it neither delays nor cancels the touches the bar's buttons get.
+    final class BarTapRecognizer: UITapGestureRecognizer, UIGestureRecognizerDelegate {
+        private let reportedTaps: @MainActor () -> Int?
+        private let onUnreportedTap: @MainActor (Int) -> Void
+        private var reportedAtTouch: Int?
+
+        init(reportedTaps: @escaping @MainActor () -> Int?, onUnreportedTap: @escaping @MainActor (Int) -> Void) {
+            self.reportedTaps = reportedTaps
+            self.onUnreportedTap = onUnreportedTap
+            super.init(target: nil, action: nil)
+            addTarget(self, action: #selector(tapped))
+            cancelsTouchesInView = false
+            delaysTouchesEnded = false
+            delegate = self
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            // Only on the bar's drawn items: its own bounds are wider than the glass.
+            guard let bar = view, let hit = touch.view, hit !== bar, hit.isDescendant(of: bar) else { return false }
+            reportedAtTouch = reportedTaps()
+            return true
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            true
+        }
+
+        @objc private func tapped() {
+            guard state == .ended, let before = reportedAtTouch else { return }
+            reportedAtTouch = nil
+            // iOS reports a selection as the finger lifts, about when this fires: wait a beat.
+            Task { @MainActor [onUnreportedTap] in
+                try? await Task.sleep(for: .milliseconds(120))
+                onUnreportedTap(before)
+            }
+        }
+    }
 }
 
 /// One shared-transition namespace per tab stack, for the avatar and search-header zooms.

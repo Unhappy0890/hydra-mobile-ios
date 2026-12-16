@@ -463,9 +463,22 @@ private struct HorizontalSwipe: UIGestureRecognizerRepresentable {
         var towardsStart = false
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-            guard enabled, let pan = recognizer as? UIPanGestureRecognizer else { return false }
+            // A drag from the leading edge's strip is back, as on Android, even over a bubble's
+            // hit area (it reaches left of the bubble) and however fast it runs.
+            guard enabled, let pan = recognizer as? UIPanGestureRecognizer, !pan.startedInBackSwipeZone else { return false }
             let velocity = pan.velocity(in: pan.view)
             return abs(velocity.x) > abs(velocity.y) * 1.5 && (towardsStart ? velocity.x < 0 : velocity.x > 0)
+        }
+
+        /// The same order as the profile's tab swipe (`BackSwipeOrder`): the full-width back swipe
+        /// waits for this one and takes the drags it declines (the edge strip's); the edge back
+        /// swipe goes first.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            BackSwipeOrder.contentBackSwipeWaits(for: recognizer, other: other)
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRequireFailureOf other: UIGestureRecognizer) -> Bool {
+            BackSwipeOrder.waitsForEdgeBackSwipe(recognizer, other: other)
         }
     }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import HydraDesign
 import HydraModel
 
@@ -36,17 +37,29 @@ struct MessageActionsMenu: ViewModifier {
 private struct MessageActionsMenuItems: View {
     let message: ChatMessage
     let actions: MessageActions
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         let mine = message.reactions.first { $0.fromMe }?.emoji
         if actions.canSend {
             ControlGroup {
                 ForEach(quickReactions, id: \.self) { emoji in
-                    // A toggle, so the palette marks the reaction that's already yours.
-                    Toggle(isOn: Binding(get: { emoji == mine }, set: { _ in actions.onReact(emoji) })) {
-                        Text(emoji)
+                    // Android closes the sheet on a reaction (`actionsFor = null`), but a
+                    // palette's items keep the menu open, toggles and buttons alike, so the
+                    // reaction closes it. The one that's yours keeps a selected look: drawn on a
+                    // filled circle.
+                    Button {
+                        actions.onReact(emoji)
+                        dismissContextMenus()
+                    } label: {
+                        if emoji == mine, let selected = selectedReaction(emoji) {
+                            Label { Text(emoji) } icon: { selected }
+                        } else {
+                            Text(emoji)
+                        }
                     }
                     .accessibilityLabel("React with \(emoji)")
+                    .accessibilityAddTraits(emoji == mine ? .isSelected : [])
                 }
                 Button("More reactions", systemImage: symbol(.smilePlus)) { actions.onMoreReactions() }
             }
@@ -60,6 +73,33 @@ private struct MessageActionsMenuItems: View {
         if !message.fromMe {
             Button("Report message", systemImage: symbol(.flag)) { actions.onReport() }
         }
+    }
+}
+
+extension MessageActionsMenuItems {
+    /// The reaction that's yours as a picture, the emoji on a filled circle, since a menu draws
+    /// a button's label in its own style.
+    fileprivate func selectedReaction(_ emoji: String) -> Image? {
+        let renderer = ImageRenderer(content:
+            Text(emoji)
+                .font(.title2)
+                .frame(width: 36, height: 36)
+                .background(HydraColors.surfaceHighest, in: Circle())
+        )
+        renderer.scale = displayScale
+        return renderer.uiImage.map { Image(uiImage: $0).renderingMode(.original) }
+    }
+}
+
+/// Closes the open context menu: a palette item doesn't, and SwiftUI has no call for it.
+@MainActor
+private func dismissContextMenus() {
+    func dismiss(in view: UIView) {
+        for case let interaction as UIContextMenuInteraction in view.interactions { interaction.dismissMenu() }
+        view.subviews.forEach(dismiss(in:))
+    }
+    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+        scene.windows.forEach(dismiss(in:))
     }
 }
 

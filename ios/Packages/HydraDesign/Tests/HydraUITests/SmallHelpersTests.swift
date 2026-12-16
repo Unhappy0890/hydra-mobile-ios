@@ -99,3 +99,20 @@ import Testing
         #expect(TabReselect().next().next() != TabReselect().next())
     }
 }
+
+/// The leading strip sideways content swipes leave to back (chat's swipe to reply, the profile's
+/// tab swipe).
+@Suite struct BackSwipeZoneTests {
+    @Test func theLeadingTwentyPointsAreBacks() {
+        #expect(BackSwipeZone.contains(x: 0, windowWidth: 402, rightToLeft: false))
+        #expect(BackSwipeZone.contains(x: 10, windowWidth: 402, rightToLeft: false), "left of a friend's bubble, which starts at 12 pt")
+        #expect(BackSwipeZone.contains(x: 20, windowWidth: 402, rightToLeft: false))
+        #expect(!BackSwipeZone.contains(x: 24, windowWidth: 402, rightToLeft: false))
+        #expect(!BackSwipeZone.contains(x: 395, windowWidth: 402, rightToLeft: false), "the trailing edge isn't back")
+    }
+
+    @Test func rightToLeftTheZoneIsOnTheRight() {
+        #expect(BackSwipeZone.contains(x: 395, windowWidth: 402, rightToLeft: true))
+        #expect(!BackSwipeZone.contains(x: 10, windowWidth: 402, rightToLeft: true))
+    }
+}

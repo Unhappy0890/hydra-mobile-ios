@@ -45,6 +45,7 @@ public struct TabNavigation: Sendable {
     /// pops its stack to the root, or, already at the root, scrolls it to the top (Android's
     /// `LocalTabReselects`), as in Apple's own apps.
     public mutating func tapTab(_ next: AppTab) {
+        reportedTaps += 1
         guard next == tab else {
             tab = next
             return
@@ -54,6 +55,21 @@ public struct TabNavigation: Sendable {
         } else {
             paths[next] = []
         }
+    }
+
+    /// How many tab bar taps iOS has reported through `tapTab`, so a tap it didn't report can be
+    /// told apart (`tapMinimizedBar`).
+    public private(set) var reportedTaps = 0
+
+    /// A tap on the tab bar that iOS reported no selection for: `reportedTaps` is still `before`,
+    /// the count when the finger came down. The bar was minimized (`tabBarMinimizeBehavior
+    /// (.onScrollDown)`), and iOS spends that tap on growing it back. The minimized bar shows only
+    /// the selected tab, so at the tab's root this is a re-tap and scrolls to the top, as Android's
+    /// first re-tap does. On a pushed stack it only grows the bar back: popping there would drop
+    /// screens when the person most likely wants to reach another tab.
+    public mutating func tapMinimizedBar(reportedBefore before: Int) {
+        guard reportedTaps == before, path(tab).isEmpty else { return }
+        reselects[tab] = reselect(tab).next()
     }
 
     /// A shortcut to a tab from content: Home's "See library", a profile's "Friends" or

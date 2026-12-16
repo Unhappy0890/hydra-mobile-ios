@@ -77,14 +77,8 @@ final class FriendsChatUITests: HydraUITestCase {
         let reacted = app.descendants(matching: .any)["You reacted with ❤️"]
         XCTAssertTrue(reacted.waitForExistence(timeout: timeout), "The reaction didn't show on the message")
         snapshot(app, "chat-reacted-menu-open")
-        expectFailure("Reacting from the long-press palette leaves the context menu open (the emoji turns selected); Android closes the actions sheet on a reaction (ConversationScreen.kt, onReact sets actionsFor = null)") {
-            XCTAssertTrue(heart.waitUntilGone(3), "The palette stayed after reacting")
-        }
-        if heart.exists {
-            // Close the menu the way a user would: a tap on the dimmed thread above it.
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
-            XCTAssertTrue(heart.waitUntilGone(timeout), "A tap outside didn't close the menu")
-        }
+        // Android closes the actions sheet on a reaction (`ConversationScreen.kt`, `actionsFor = null`).
+        XCTAssertTrue(heart.waitUntilGone(3), "The palette stayed after reacting")
         XCTAssertTrue(reacted.exists, "The reaction went away with the menu")
         snapshot(app, "chat-reacted")
 
@@ -143,15 +137,20 @@ final class FriendsChatUITests: HydraUITestCase {
     }
 
     /// A swipe right that starts in the edge zone (10 pt in, left of the bubble, which starts at
-    /// 12 pt) on a friend's message row should go back too; today the reply pan takes it.
+    /// 12 pt) on a friend's message row goes back too: the reply pan leaves the leading 20 pt to
+    /// back (`BackSwipeZone`), as the profile's tab swipe does.
     @MainActor
     func testSwipeFromTheEdgeZoneOnAFriendMessageGoesBack() {
         let app = launch(route: "conversation")
         let message = app.settledChatMessage("Ana: Up for Hades tonight?")
         app.dragRight(fromX: 10, y: message.frame.midY)
         snapshot(app, "chat-swipe-edge-zone")
-        XCTExpectFailure("Chat swipe to reply takes back swipes that start 6 pt or more from the left edge on a friend's message row (only 0-4 pt goes back); Android leaves the edge's system gesture zone to Back")
-        XCTAssertTrue(app.navigationBars["Friends"].waitForExistence(timeout: 3), "A swipe from 10 pt in on a friend's message started a reply instead of going back")
+        XCTAssertFalse(app.buttons["Cancel reply"].waitForExistence(timeout: 2), "A swipe from 10 pt in on a friend's message started a reply")
+        // The reply pan declines it and the full-width back swipe waits for the reply pan
+        // (`BackSwipeOrder`), yet iOS doesn't pop this screen for a synthesized drag from 10 pt.
+        expectFailure("Chat: a swipe from 10 pt in no longer starts a reply, but iOS's full-width back swipe doesn't take it over either (synthesized drag; unverified on a device)") {
+            XCTAssertTrue(app.navigationBars["Friends"].waitForExistence(timeout: 3), "A swipe from 10 pt in on a friend's message didn't go back")
+        }
     }
 
     /// Typing and sending puts the message in the thread and empties the field; a reply typed and

@@ -67,22 +67,23 @@ final class ScreenshotsUITests: HydraUITestCase {
     @MainActor
     func testCommentBarTypesAndPosts() {
         let app = openFirstScreenshot()
-        // The page's only text field; its placeholder goes once there's a draft, so don't query by it.
-        let field = app.textFields.firstMatch
+        // By identifier: its placeholder goes once there's a draft.
+        let field = app.textFields["screenshot.commentField"]
         field.waitOrFail(timeout, "No comment field")
         XCTAssertEqual(field.placeholderValue, "Write a comment")
         let send = app.buttons["Comment"]
         XCTAssertFalse(send.isEnabled, "Comment is enabled with an empty draft")
 
+        XCTAssertTrue(field.isHittable, "The comment field isn't hittable: something is drawn over it")
         field.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: timeout), "Tapping the comment field didn't raise the keyboard")
         field.typeText("Great light")
         XCTAssertTrue(Flow.until { send.isEnabled }, "Comment stayed disabled with a draft")
         XCTAssertTrue(Flow.labelled(app.staticTexts, beginsWith: "11/").waitForExistence(timeout: timeout), "No character counter for the draft")
         snapshot(app, "screenshots-comment-typing")
-        // The bar rides above the keyboard. (Not `isHittable`: the glass drawn over the field
-        // takes the hit test, though the field is in plain sight.)
+        // The bar rides above the keyboard.
         let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(field.isHittable, "The comment field isn't hittable over the keyboard")
         XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY, "The keyboard covers the comment field (field \(field.frame), keyboard \(keyboard.frame))")
         XCTAssertLessThanOrEqual(send.frame.maxY, keyboard.frame.minY, "The keyboard covers the Comment button")
 

@@ -390,6 +390,13 @@ struct ProfileBody: View {
                     }
                 }
                 .coordinateSpace(.named(Self.contentSpace))
+                // Android's `tabSwipe` sits on the whole list. Here it covers everything from the
+                // tab row down, the blank under a short tab included, as the hero's strips scroll
+                // sideways themselves.
+                .contentShape(.rect)
+                .gesture(TabSwipe(enabled: !profile.isPrivate, tab: tab, tabsTop: tabsTop) { step in
+                    if let next = ProfileTab(rawValue: tab.rawValue + step) { tab = next }
+                })
                 .padding(.bottom, 24)
             }
             .trackHeroBar($bar)
@@ -522,9 +529,6 @@ struct ProfileBody: View {
                 )
             }
         }
-        .modifier(TabSwipe(enabled: !profile.isPrivate) { step in
-            if let next = ProfileTab(rawValue: tab.rawValue + step) { tab = next }
-        })
         // Library and the gallery load a page at a time as the list nears its end.
         Color.clear
             .frame(height: 1)
@@ -745,23 +749,105 @@ private struct GameActionsItem: Identifiable {
     var id: String { game.game.id }
 }
 
-/// Swiping sideways across a tab's content moves to the next or previous tab, as on Android.
-private struct TabSwipe: ViewModifier {
+/// Swiping sideways from the tab row down moves to the next or previous tab, as on Android.
+///
+/// A UIKit pan, so it can settle things with iOS 26's full-width back swipe
+/// (`interactiveContentPopGestureRecognizer`), which otherwise took every rightward drag and, with
+/// SwiftUI's drag also claiming it, neither popped nor switched. The back swipe waits for this one:
+/// towards a tab that exists, this one switches; towards none (right on the first tab) it fails,
+/// so the screen pops. The edge back swipe always goes first, and a sideways strip in a tab (the
+/// gallery's filters) scrolls rather than switching, as Android's inner rows consume the drag.
+/// A drag that starts in the leading edge's strip (`BackSwipeZone`) never switches.
+struct TabSwipe: UIGestureRecognizerRepresentable {
     let enabled: Bool
+    let tab: ProfileTab
+    /// Where the tab row starts, in the list's content coordinates: drags above it don't switch.
+    let tabsTop: CGFloat
     let onStep: @MainActor (Int) -> Void
     @Environment(\.layoutDirection) private var layoutDirection
 
-    func body(content: Content) -> some View {
-        content.simultaneousGesture(
-            DragGesture(minimumDistance: 24)
-                .onEnded { value in
-                    let dx = value.translation.width
-                    guard enabled, abs(dx) >= ProfileLayout.tabSwipeDistance, abs(dx) > abs(value.translation.height) * 2 else { return }
-                    let towardsNext = layoutDirection == .rightToLeft ? dx > 0 : dx < 0
-                    onStep(towardsNext ? 1 : -1)
-                },
-            isEnabled: enabled
-        )
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(converter: converter) }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.enabled = enabled
+        coordinator.tab = tab
+        coordinator.tabsTop = tabsTop
+        coordinator.rightToLeft = layoutDirection == .rightToLeft
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        guard recognizer.state == .ended else { return }
+        let translation = recognizer.translation(in: recognizer.view)
+        guard let step = TabSwipeRule.step(dx: translation.x, dy: translation.y, rightToLeft: context.coordinator.rightToLeft) else { return }
+        onStep(step)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var enabled = true
+        var tab = ProfileTab.library
+        var tabsTop: CGFloat = 0
+        var rightToLeft = false
+        private let converter: CoordinateSpaceConverter
+
+        init(converter: CoordinateSpaceConverter) {
+            self.converter = converter
+        }
+
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            // The edge's strip is back's (`BackSwipeZone`), as for chat's swipe to reply.
+            guard enabled, let pan = recognizer as? UIPanGestureRecognizer, !pan.startedInBackSwipeZone,
+                  converter.localLocation.y >= tabsTop
+            else { return false }
+            // Which way it's heading: the speed, or the distance when the finger moves too slowly to tell.
+            let velocity = pan.velocity(in: pan.view)
+            let heading = abs(velocity.x) + abs(velocity.y) > 1 ? velocity : pan.translation(in: pan.view)
+            return TabSwipeRule.begins(tab: tab, vx: heading.x, vy: heading.y, rightToLeft: rightToLeft)
+        }
+
+        /// The full-width back swipe waits for this one to fail.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            BackSwipeOrder.contentBackSwipeWaits(for: recognizer, other: other)
+        }
+
+        /// This one waits for the edge back swipe, and for a sideways strip's own scrolling.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRequireFailureOf other: UIGestureRecognizer) -> Bool {
+            if BackSwipeOrder.waitsForEdgeBackSwipe(recognizer, other: other) { return true }
+            guard let strip = other.view as? UIScrollView, other === strip.panGestureRecognizer else { return false }
+            return strip.contentSize.width > strip.bounds.width + 1
+        }
+
+        /// The page keeps scrolling up and down under a sideways drag, as SwiftUI's drag let it.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            guard let page = other.view as? UIScrollView, other === page.panGestureRecognizer else { return false }
+            return page.contentSize.width <= page.bounds.width + 1
+        }
+    }
+}
+
+/// The swipe's rules, apart from UIKit so they're tested.
+enum TabSwipeRule {
+    /// Whether a drag starting this way is a tab switch: mostly sideways, towards a tab that
+    /// exists. Towards none it isn't, so the back swipe can have it on the first tab.
+    static func begins(tab: ProfileTab, vx: CGFloat, vy: CGFloat, rightToLeft: Bool) -> Bool {
+        guard abs(vx) > abs(vy), vx != 0 else { return false }
+        let towardsNext = rightToLeft ? vx > 0 : vx < 0
+        return ProfileTab(rawValue: tab.rawValue + (towardsNext ? 1 : -1)) != nil
+    }
+
+    /// The step a finished drag takes: at least `tabSwipeDistance` sideways and mostly sideways.
+    static func step(dx: CGFloat, dy: CGFloat, rightToLeft: Bool) -> Int? {
+        guard abs(dx) >= ProfileLayout.tabSwipeDistance, abs(dx) > abs(dy) * 2 else { return nil }
+        let towardsNext = rightToLeft ? dx > 0 : dx < 0
+        return towardsNext ? 1 : -1
     }
 }
 

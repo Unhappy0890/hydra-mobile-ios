@@ -58,6 +58,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [ ] Detail screens sit above the shell (bar hidden, tab selection untouched) — `HydraTabsShell.kt:22`
   ↳ iOS: by decision the tab bar stays on pushed screens (each tab has its own NavigationStack); only chat and full-screen media hide it with `.toolbarVisibility(.hidden, for: .tabBar)`. Tab selection is untouched, as on Android
 - [x] ⚠︎ Tapping the already-selected tab emits a "reselect" for that tab only → screen scrolls to top (see `ScrollToTopOnTabReselect`) — `HydraTabsShell.kt:54`
+  ↳ iOS: a re-tap on a pushed stack pops it to the root first, as in Apple's apps; at the root it scrolls to the top. Once scrolling has minimized the bar (`tabBarMinimizeBehavior(.onScrollDown)`), iOS spends the next tap on growing it back without reporting a selection, so the shell watches the bar's taps itself (`MinimizedTabBarTaps`, `TabNavigation.tapMinimizedBar`): at a tab's root that first tap scrolls to the top, as Android's does; over a pushed screen it only grows the bar back, so reaching for another tab never drops screens.
 - [ ] ⚠︎ Back on a non-Home tab returns to Home (tab's own back handlers win, e.g. search/overlays) — `HydraTabsShell.kt:43`
   ↳ iOS: dropped: iOS has no system back (see Platform mapping)
 - [x] Friends tab badge = received friend requests + chat `totalUnread` + official chat unread; red badge, shows "99+" above 99; a11y `nav_friends_badge` "%1$d new"; hidden at 0 — `HydraAppViewModel.kt:77`, `HydraNavigationBar.kt:56`
@@ -154,7 +155,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 ### Navigation helpers
 - [x] Settled-navigation guard (see shell) — `SettledNavigation.kt:7`
 - [ ] `ScrollToTopOnTabReselect`: no-op if list empty; if first visible index > 6 jump to item 6 first, then animate to 0 — `TabReselect.kt:14`, `TabReselect.kt:19`
-  ↳ iOS: animates straight to the top edge (status-bar-tap style) without the jump-to-item-6 step; a reselect on a pushed screen first pops to the root — `TabReselect.swift` (shell-owned). A `List` ignores `ScrollPosition`, so it uses `scrollToTopOnTabReselect(firstRow:)`, which scrolls the row with that `.id` to the top (nothing while no row has it, as Android's no-op on an empty list)
+  ↳ iOS: animates straight to the top edge (status-bar-tap style) without the jump-to-item-6 step; a reselect on a pushed screen first pops to the root, and a tap on the minimized bar counts at the root (see the shell) — `TabReselect.swift` (shell-owned). A `List` ignores `ScrollPosition`, so it uses `scrollToTopOnTabReselect(firstRow:)`, which scrolls the row with that `.id` to the top (nothing while no row has it, as Android's no-op on an empty list)
 - [ ] Shared avatar (flies between destinations, key `avatar-<userId>`, once per user per screen, never inside sheet/dialog) and `search-header` shared bounds, 400 ms emphasized — `SharedAvatar.kt:39`, `SharedAvatar.kt:26`
   ↳ iOS: no shared-element flight; the zoom navigation transition (system timing, not 400 ms emphasized) grows the pushed screen out of the marked avatar/search field, off under Reduce Motion — needs `sharedAvatarDestination`/`sharedSearchHeaderDestination` on the destination screens
 
@@ -1058,7 +1059,7 @@ Part A: ProfileScreen, ProfileViewModel, ProfileSortSheet, ProfileFriends*, Prof
 - [x] ⚠︎ Tabs filler item keeps content tall enough that the tab row can reach the bar — `ProfileScreen.kt:1007`, `ProfileScreen.kt:885`
   ↳ iOS: worked out from the scroll content height and the row's content position, so it needs no offscreen measurement
 - [x] Horizontal swipe on list switches tab: drag >= 72pt, direction RTL-aware, clamped at ends; disabled for private — `ProfileScreen.kt:990`, `ProfileScreen.kt:188`
-  ↳ iOS: over the tab's content only: the hero's strips scroll sideways and the left edge is system back
+  ↳ iOS: from the tab row down, the blank under a short tab included (the hero's strips scroll sideways themselves); a sideways strip inside a tab (the gallery's filters) scrolls rather than switching, as Android's inner rows consume the drag. iOS 26's full-width back swipe waits for it: towards a tab that exists it switches; on the first tab a right swipe has no previous tab, so it pops the screen (Android does nothing there, its back being an edge gesture). The left-edge back swipe always goes first, on every tab. A UIKit pan (`TabSwipe`, a `UIGestureRecognizerRepresentable`) so the two gestures can be ordered
 - [x] Tab selection, sheets (`showSort`, `showBadges`, dialogs ids) saved across recreation — `ProfileScreen.kt:411`
   ↳ iOS: no rotation recreation on iOS: `@State` lives as long as the screen. After iOS ends the app the profile comes back with its tab's stack, but on its first tab with no sheet open (this `rememberSaveable` state isn't kept; `@RouteSaved` could hold it).
 
@@ -1166,7 +1167,7 @@ Part A: ProfileScreen, ProfileViewModel, ProfileSortSheet, ProfileFriends*, Prof
 - `onSettingsClick` from EditProfileSheet privacy link (`ProfileScreen.kt:374`, `ProfileNavigation.kt:46`): AppRoute has `settingsSection(.privacy)`; sheet must dismiss then push it (no standalone case).
 - Friends tab root switch from "View all"/"Add" on own profile (`onFriendsClick`, `ProfileScreen.kt:937`, `ProfileScreen.kt:944`): AppRoute has no case; needs tab selection (`AppTab.friends`), not a push.
 - Shared-element avatar transition (`sharedAvatar`, `ProfileScreen.kt:1174`, `ProvideNavTransition` `ProfileNavigation.kt:49`): Android-only transition system; iOS needs `matchedTransitionSource`/zoom or accept a gap.
-- Edge-to-edge navigation-bar insets / `tabSwipe` custom gesture (`ProfileScreen.kt:990`): conflicts with iOS back-swipe and a TabView-style pager; likely differs (swipe from the left edge is system back).
+- Edge-to-edge navigation-bar insets / `tabSwipe` custom gesture (`ProfileScreen.kt:990`): resolved: the tab swipe and iOS's back swipes are ordered (see the tab swipe line above).
 ### Edit profile sheet (own profile only)
 Invoked from ProfileScreen.kt:361-377 only when `editingProfile && relation == Self`; props: displayName, hasBanner (`backgroundUrl != null`), isCloudSubscriber, saving (`profileSaving`), avatarUrl, bannerUrl.
 - [x] Bottom sheet titled "Edit profile" (`profile_edit`, 20sp titleLarge); small 20dp spinner at the trailing edge while `saving` — `EditProfileSheet.kt:151-157`

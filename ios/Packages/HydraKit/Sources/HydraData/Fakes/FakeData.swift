@@ -422,11 +422,21 @@ public enum FakeData {
         return shot
     }
 
+    /// Your `s-1` on the wall clock, half an hour ago: the newest of yours, so My Screenshots opens on it
+    /// (the others in `screenshots` keep their dates).
+    private static func dated(_ shot: Screenshot) -> Screenshot {
+        guard shot.id == "s-1" else { return shot }
+        var shot = shot
+        shot.capturedAt = wallClock - 30 * 60_000
+        shot.createdAt = shot.capturedAt
+        return shot
+    }
+
     /// What `FakeScreenshotsRepository` starts with: `screenshots`, then yours across four days (today,
     /// yesterday, six days back, besides `s-1`), the community's with likes, comments and a spoiler, and
     /// ten more of the community's, the four newest all spoilers, so the feed pages with a first page
     /// of spoilers. All of them are The Witcher 3.
-    public static let screenshotFeed: [Screenshot] = screenshots + [
+    public static let screenshotFeed: [Screenshot] = screenshots.map(dated) + [
         seededShot("s-4", me, likes: 1),
         seededShot("s-5", me, daysAgo: 1, likes: 12, comments: 2),
         seededShot("s-6", me, daysAgo: 6),

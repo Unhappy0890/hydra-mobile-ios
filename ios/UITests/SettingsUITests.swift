@@ -1,7 +1,7 @@
 import XCTest
 
 /// Settings on the fakes: the tab root, the Privacy page (`-HydraRoute settings.privacy`) and the
-/// blocked list (`-HydraRoute blockedUsers`, Dan).
+/// blocked list (`-HydraRoute blockedUsers`, Vera: the fakes' social graph blocks her).
 final class SettingsUITests: HydraUITestCase {
     @MainActor
     func testChoiceMenuPicksAValueAndShowsIt() {
@@ -33,8 +33,8 @@ final class SettingsUITests: HydraUITestCase {
         snapshot(app, "settings-switch-off")
 
         // Android's `SettingsSwitchRow` is `toggleable` across the whole row: a tap on the title
-        // flips it too. Here only the switch itself does.
-        XCTExpectFailure("Settings: SettingsSwitchRow toggles only from its switch; Android's whole row (title and subtitle) toggles")
+        // flips it too. Here only the switch itself does, as in iOS Settings.
+        XCTExpectFailure("Accepted iOS deviation: SettingsSwitchRow toggles only from its switch, as in iOS Settings (Android's whole row toggles)")
         gifts.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
         XCTAssertTrue(Flow.until(4) { (gifts.value as? String) == "1" }, "Tapping the row's title didn't toggle the switch")
     }
@@ -42,11 +42,11 @@ final class SettingsUITests: HydraUITestCase {
     @MainActor
     func testUnblockRemovesTheUser() {
         let app = launch(route: "blockedUsers")
-        let dan = Flow.labelled(app.buttons, beginsWith: "Dan, Blocked on")
-        dan.waitOrFail(timeout, "Dan isn't on the blocked list")
+        let vera = Flow.labelled(app.buttons, beginsWith: "Vera, Blocked on")
+        vera.waitOrFail(timeout, "Vera isn't on the blocked list")
         app.buttons["Unblock"].tap()
-        XCTAssertTrue(app.staticTexts["Dan is unblocked"].waitForExistence(timeout: timeout), "No toast after unblocking")
-        XCTAssertTrue(Flow.until { !dan.exists }, "Dan stayed on the blocked list")
+        XCTAssertTrue(app.staticTexts["Vera is unblocked"].waitForExistence(timeout: timeout), "No toast after unblocking")
+        XCTAssertTrue(Flow.until { !vera.exists }, "Vera stayed on the blocked list")
         XCTAssertTrue(app.staticTexts["No blocked users"].waitForExistence(timeout: timeout), "The empty list doesn't say so")
         snapshot(app, "settings-unblocked")
     }
@@ -64,18 +64,11 @@ final class SettingsUITests: HydraUITestCase {
         XCTAssertTrue(signOut.exists && signOut.isHittable && !(account.exists && account.isHittable), "The settings list didn't scroll down to Sign out")
         snapshot(app, "settings-scrolled")
 
+        // Scrolling down minimized the tab bar, and iOS spends this tap on growing it back without
+        // reporting a selection; it still counts as a re-tap (Android's `LocalTabReselects`).
         let atTop = { account.exists && account.isHittable && account.frame.minY < 200 }
         app.tab("Settings").tap()
-        let firstTap = Flow.until(3) { atTop() }
+        XCTAssertTrue(Flow.until(3) { atTop() }, "The first re-tap of Settings didn't scroll back to the top")
         snapshot(app, "settings-reselected-once")
-        if !firstTap {
-            app.tab("Settings").tap()
-            XCTAssertTrue(Flow.until(3) { atTop() }, "Re-tapping Settings never scrolled back to the top")
-            snapshot(app, "settings-reselected-twice")
-        }
-        // Android scrolls on the first re-tap (`LocalTabReselects`). Here the first re-tap at a
-        // tab's root does nothing and the second scrolls: Home does the same, so it's the shell.
-        XCTExpectFailure("App shell: the first re-tap of the selected tab at its root doesn't scroll to the top; only the second does (Settings and Home alike)")
-        XCTAssertTrue(firstTap, "The first re-tap of Settings didn't scroll back to the top")
     }
 }
