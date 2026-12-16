@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -270,6 +271,8 @@ internal fun SettingsRow(
     trailingText: String? = null,
     showChevron: Boolean = true,
     trailingIcon: ImageVector = HydraIcons.ChevronRight,
+    /** Paints the icon and title in the error colour, for actions that can't be undone. */
+    destructive: Boolean = false,
 ) {
     Row(
         modifier = Modifier
@@ -280,9 +283,9 @@ internal fun SettingsRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = if (destructive) HydraColors.ErrorText else HydraColors.Body, modifier = Modifier.size(20.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (destructive) HydraColors.ErrorText else Color.Unspecified)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
         }
         if (trailingText != null) Text(trailingText, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)

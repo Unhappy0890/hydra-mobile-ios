@@ -183,6 +183,7 @@ private fun AccountRows(state: SettingsUiState.Success, onAccountPage: (AccountP
         title = stringResource(R.string.settings_delete_account),
         subtitle = stringResource(R.string.settings_delete_account_subtitle),
         onClick = { onAccountPage(AccountPage.Delete) },
+        destructive = true,
     )
 }
 
