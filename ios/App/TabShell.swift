@@ -25,15 +25,13 @@ struct TabShell: View {
     @SceneStorage("hydra.tab") private var savedTab = AppTab.home.rawValue
     @State private var toast: Toast?
     @State private var bannerHeight: CGFloat = 0
+    /// Each tab's bottom safe area (the tab bar's included while it shows) and the window's.
+    @State private var contentBottom: [AppTab: CGFloat] = [:]
+    @State private var windowBottom: CGFloat = 0
     @Environment(\.screen) private var screen
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(PushCenter.self) private var push: PushCenter?
-
-    /// Where the offline banner rests: on the floating tab bar.
-    private static let bannerInset: CGFloat = 62
-    /// Where toasts rest without the banner, as on the "Sheets, dialogs & toasts" artboard.
-    private static let toastInset: CGFloat = 96
 
     var body: some View {
         TabView(selection: selection) {
@@ -58,19 +56,24 @@ struct TabShell: View {
             }
         }
         .tint(HydraColors.muted)
+        .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { windowBottom = $0 }
         .tabBarMinimizeBehavior(.onScrollDown)
         // Android's CloudGiftPrompt sits above the tabs: an unclaimed gift asks once, on any tab.
         .cloudGiftPrompt(dependencies: dependencies)
         .overlay(alignment: .bottom) {
             OfflineBanner(isVisible: model.offline)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { bannerHeight = $0 }
-                .padding(.bottom, Self.bannerInset)
+                .padding(.bottom, insets.banner)
                 .allowsHitTesting(false)
+                // Android's banner stays put behind the keyboard rather than riding over the composer.
+                .ignoresSafeArea(.keyboard)
+                .animation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion), value: insets)
         }
         .overlay(alignment: .bottom) {
             // Toasts stack on the offline banner while it shows (Android's `bottomInset + bannerHeight`).
-            ToastHost(toast: $toast, bottomInset: Self.toastInset + (model.offline ? bannerHeight : 0))
+            ToastHost(toast: $toast, bottomInset: insets.toast + (model.offline ? bannerHeight : 0))
                 .animation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion), value: model.offline)
+                .animation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion), value: insets)
         }
         .environment(\.selectTab, SelectTabAction { navigation.show($0) })
         .environment(\.navigate, NavigateAction { route in navigation.push(route, on: navigation.tab) })
@@ -116,6 +119,11 @@ struct TabShell: View {
         #endif
     }
 
+    /// On the tab bar while the selected tab shows it, else on the safe area (Android's `bottomInset`).
+    private var insets: ShellInsets {
+        ShellInsets.resting(contentBottom: contentBottom[navigation.tab] ?? windowBottom, windowBottom: windowBottom)
+    }
+
     private var friendsBadge: Text? {
         let count = model.friendsBadge
         return AppShellModel.badgeText(count).map { Text($0).accessibilityLabel(AppShellModel.badgeAccessibilityLabel(count)) }
@@ -148,6 +156,7 @@ struct TabShell: View {
                     }
             }
         }
+        .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { contentBottom[tab] = $0 }
         .environment(\.navigate, NavigateAction { route in navigation.push(route, on: tab) })
         .environment(\.tabReselect, navigation.reselect(tab))
         .environment(\.stack, StackAction(

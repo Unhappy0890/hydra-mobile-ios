@@ -382,3 +382,14 @@ private final class ForegroundOfficialChat: OfficialChatRepository, @unchecked S
         #expect(urls.contains(FakeData.witcher.coverUrl))
     }
 }
+
+@Suite struct ShellInsetsTests {
+    /// Android's `bottomInset`: the bar's height on tabs, the navigation bar's on detail screens.
+    @Test func restOnTheTabBarOnlyWhileItShows() {
+        #expect(ShellInsets.resting(contentBottom: 83, windowBottom: 34) == .onTabBar)
+        #expect(ShellInsets.resting(contentBottom: 34, windowBottom: 34) == .onSafeArea)
+        // iPad's tab bar sits at the top: nothing at the bottom to rest on.
+        #expect(ShellInsets.resting(contentBottom: 20, windowBottom: 20) == .onSafeArea)
+        #expect(ShellInsets.onTabBar.banner > ShellInsets.onSafeArea.banner)
+    }
+}
