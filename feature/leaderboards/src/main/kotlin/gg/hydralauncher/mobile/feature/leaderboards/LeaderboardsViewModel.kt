@@ -15,6 +15,9 @@ import gg.hydralauncher.mobile.core.model.LeaderboardUser
 import gg.hydralauncher.mobile.core.model.MyGameRanking
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +67,9 @@ class LeaderboardsViewModel @Inject constructor(
 
     private val reloads = MutableStateFlow(0)
 
+    /** The last good load of each signed-in state and filter pair, touched only by the loader below. */
+    private val snapshots = mutableMapOf<Pair<Boolean, BoardFilters>, BoardsSnapshot>()
+
     init {
         viewModelScope.launch {
             repository.features.collect { features -> state.update { it.copy(enabled = features.enabled) } }
@@ -84,24 +90,39 @@ class LeaderboardsViewModel @Inject constructor(
             combine(
                 state.map { Triple(it.enabled, it.signedIn, it.filters) }.distinctUntilChanged(),
                 reloads,
-            ) { key, _ -> key }
-                .collectLatest { (enabled, signedIn, filters) ->
+            ) { key, reload -> key to reload }
+                .collectLatest { (key, reload) ->
+                    val (enabled, signedIn, filters) = key
                     if (!enabled) {
                         state.update { it.copy(boards = Load.Unavailable, games = Load.Unavailable) }
                         return@collectLatest
                     }
-                    state.update { it.copy(boards = Load.Loading, games = Load.Loading) }
+                    // Switching back to a period or scope shows what it loaded before; a retry starts over.
+                    val cacheKey = signedIn to filters
+                    val cached = snapshots[cacheKey]?.takeIf { it.reload == reload }
+                    if (cached != null) {
+                        state.update { it.copy(boards = cached.boards, games = cached.games) }
+                        if (cached.loadedAt.elapsedNow() < SNAPSHOT_FRESH_FOR) return@collectLatest
+                    } else {
+                        state.update { it.copy(boards = Load.Loading, games = Load.Loading) }
+                    }
+                    var boards: Load<LeaderboardBundle> = Load.Loading
+                    var games: Load<List<MyGameRanking>> = Load.Loading
                     coroutineScope {
+                        // Refreshing a stale snapshot keeps it on screen if the refresh fails.
                         launch {
-                            val boards = load { repository.globalBoards(filters.period, filters.scope) }
-                            state.update { it.copy(boards = boards) }
+                            boards = load { repository.globalBoards(filters.period, filters.scope) }
+                            if (cached == null || boards is Load.Ready) state.update { it.copy(boards = boards) }
                         }
                         if (signedIn) {
                             launch {
-                                val games = load { repository.myGames(filters.period, filters.scope) }
-                                state.update { it.copy(games = games) }
+                                games = load { repository.myGames(filters.period, filters.scope) }
+                                if (cached == null || games is Load.Ready) state.update { it.copy(games = games) }
                             }
                         }
+                    }
+                    if (boards is Load.Ready && (!signedIn || games is Load.Ready)) {
+                        snapshots[cacheKey] = BoardsSnapshot(boards, games, reload, TimeSource.Monotonic.markNow())
                     }
                 }
         }
@@ -129,6 +150,16 @@ class LeaderboardsViewModel @Inject constructor(
         displayPreferences.setLeaderboardFilters(current.filters.period, scope)
     }
 }
+
+private class BoardsSnapshot(
+    val boards: Load<LeaderboardBundle>,
+    val games: Load<List<MyGameRanking>>,
+    val reload: Int,
+    val loadedAt: TimeMark,
+)
+
+/** A snapshot this young is shown as is; an older one is shown while it refreshes. */
+private val SNAPSHOT_FRESH_FOR = 5.minutes
 
 internal suspend fun viewerOrNull(repository: LeaderboardsRepository): LeaderboardUser? =
     (load { repository.viewer() } as? Load.Ready)?.value

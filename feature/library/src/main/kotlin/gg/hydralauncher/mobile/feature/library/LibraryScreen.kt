@@ -78,6 +78,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.component.Overline
 import gg.hydralauncher.mobile.core.designsystem.component.WideLayoutMinWidth
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraTheme
@@ -576,6 +577,7 @@ private fun LibrarySearch(
 @Composable
 private fun CategoryTabs(selected: LibraryCategory, onSelect: (LibraryCategory) -> Unit, scrollable: Boolean) {
     val index = LibraryCategory.entries.indexOf(selected)
+    val haptics = rememberHydraHaptics()
     val indicator: @Composable TabIndicatorScope.() -> Unit = {
         TabRowDefaults.SecondaryIndicator(
             modifier = Modifier.tabIndicatorOffset(index, matchContentSize = false),
@@ -588,7 +590,10 @@ private fun CategoryTabs(selected: LibraryCategory, onSelect: (LibraryCategory) 
             val isSelected = category == selected
             Tab(
                 selected = isSelected,
-                onClick = { onSelect(category) },
+                onClick = {
+                    haptics.tap()
+                    onSelect(category)
+                },
                 modifier = Modifier.height(48.dp),
                 selectedContentColor = HydraColors.Muted,
                 unselectedContentColor = HydraColors.Secondary,

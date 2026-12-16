@@ -96,6 +96,7 @@ import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
 import gg.hydralauncher.mobile.core.ui.rememberScreenshotReveal
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
+import gg.hydralauncher.mobile.core.ui.rememberVoteHaptic
 import gg.hydralauncher.mobile.core.ui.screenshotGameTitle
 import gg.hydralauncher.mobile.core.ui.screenshotImageCacheKey
 import java.text.DateFormat
@@ -584,8 +585,12 @@ private fun PillButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
 ) {
+    val voteHaptic = rememberVoteHaptic()
     OutlinedButton(
-        onClick = onClick,
+        onClick = {
+            voteHaptic(selected)
+            onClick()
+        },
         enabled = enabled,
         modifier = Modifier.heightIn(min = PillHeight),
         shape = RoundedCornerShape(8.dp),

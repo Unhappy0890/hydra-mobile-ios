@@ -60,6 +60,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.OverlayPill
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.GameMedia
@@ -199,6 +200,7 @@ internal fun MediaCarousel(
                     .padding(start = ThumbStripPadding, end = ThumbStripPadding, top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(ThumbSpacing),
             ) {
+                val haptics = rememberHydraHaptics()
                 media.forEachIndexed { index, item ->
                     val active = pagerState.currentPage == index
                     Box(
@@ -209,6 +211,7 @@ internal fun MediaCarousel(
                             .border(if (active) 2.dp else 1.dp, if (active) HydraColors.Muted else HydraColors.Border, ThumbShape)
                             .semantics { selected = active }
                             .clickable(role = Role.Tab, onClickLabel = item.title) {
+                                if (!active) haptics.tap()
                                 scope.launch { pagerState.showPage(index) }
                             },
                         contentAlignment = Alignment.Center,

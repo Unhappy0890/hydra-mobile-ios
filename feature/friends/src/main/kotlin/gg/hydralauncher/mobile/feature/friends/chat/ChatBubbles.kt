@@ -41,12 +41,10 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -71,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.zIndex
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ChatImage
@@ -492,7 +491,7 @@ private fun NotSentLine(onRetry: () -> Unit) {
 private fun SwipeToReply(enabled: Boolean, towardsStart: Boolean, onReply: () -> Unit, content: @Composable () -> Unit) {
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHydraHaptics()
     val density = LocalDensity.current
     val threshold = with(density) { 64.dp.toPx() }
     val limit = with(density) { 96.dp.toPx() }
@@ -517,7 +516,7 @@ private fun SwipeToReply(enabled: Boolean, towardsStart: Boolean, onReply: () ->
                 ) { change, amount ->
                     val next = (offset.value + amount) * direction
                     val clamped = next.coerceIn(0f, limit) * direction
-                    if (!armed && abs(clamped) >= threshold) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (!armed && abs(clamped) >= threshold) haptics.threshold()
                     armed = abs(clamped) >= threshold
                     change.consume()
                     scope.launch { offset.snapTo(clamped) }

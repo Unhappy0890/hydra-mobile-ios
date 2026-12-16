@@ -77,6 +77,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBar
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarRow
 import gg.hydralauncher.mobile.core.designsystem.component.Overline
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.CatalogueEntry
@@ -108,6 +109,7 @@ internal fun SearchScreen(
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
+    val haptics = rememberHydraHaptics()
     val account = LocalAccountAccess.current
     val promptSignIn = rememberSignInSnackbar()
     var surprising by remember { mutableStateOf(false) }
@@ -148,6 +150,7 @@ internal fun SearchScreen(
             if (!account.signedIn) return@add promptSignIn(resources.getString(R.string.search_sign_in_to_add))
             scope.launch {
                 val added = viewModel.addToLibrary(entry.game)
+                if (added) haptics.success() else haptics.error()
                 val message = if (added) R.string.search_added_to_library else R.string.search_add_to_library_failed
                 snackbar.showSnackbar(resources.getString(message, entry.game.title))
             }

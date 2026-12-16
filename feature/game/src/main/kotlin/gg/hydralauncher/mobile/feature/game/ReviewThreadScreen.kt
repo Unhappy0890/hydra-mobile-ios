@@ -91,6 +91,7 @@ import gg.hydralauncher.mobile.core.ui.formatRelativeTime
 import gg.hydralauncher.mobile.core.ui.formatReviewDate
 import gg.hydralauncher.mobile.core.ui.messageRes
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
+import gg.hydralauncher.mobile.core.ui.rememberVoteHaptic
 import kotlinx.coroutines.launch
 
 @Composable
@@ -591,8 +592,12 @@ private fun YouTag() {
 private fun VotePill(vote: Vote, count: Int, selected: Boolean, onClick: () -> Unit) {
     val label = voteLabel(vote, count)
     val state = stringResource(if (selected) R.string.thread_voted else R.string.thread_not_voted)
+    val voteHaptic = rememberVoteHaptic()
     OutlinedButton(
-        onClick = onClick,
+        onClick = {
+            voteHaptic(selected)
+            onClick()
+        },
         modifier = Modifier
             .heightIn(min = 36.dp)
             .semantics {

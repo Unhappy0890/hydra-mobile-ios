@@ -252,9 +252,7 @@
     <string name="game_last_played">Last played %1$s</string>
     <string name="game_playtime_manual">Set manually</string>
     <string name="game_ranking_title">Ranking</string>
-    <string name="game_cloud_title">Cloud saves</string>
     <string name="game_pc_versions">PC versions</string>
-    <string name="game_cloud_subtitle">This game\'s saves and backups in Hydra Cloud</string>
     <string name="game_ranking_global">Global</string>
     <string name="game_ranking_friends">Friends</string>
     <string name="game_ranking_week">This week</string>
