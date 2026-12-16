@@ -1,6 +1,7 @@
 import Foundation
 import HydraModel
 import HydraNetwork
+import Synchronization
 import Testing
 @testable import HydraData
 
@@ -322,6 +323,40 @@ import Testing
         #expect(try await repo.cardStats(gameId: "steam:3") == nil)
         #expect(try await repo.cardStats(gameId: "steam:3") == nil)
         #expect(harness.server.requests(path: "/games/steam/3/stats").count == 1)
+    }
+
+    @Test func cardStatsBackOffForAsLongAsRetryAfterAsks() async throws {
+        let clock = Mutex<Int64>(1_000_000)
+        let harness = CatalogueHarness()
+        let repo = harness.repository(now: { clock.withLock { $0 } })
+        harness.server.on(where: { $0.path == "/games/steam/1/stats" }) { _ in .json("{}", status: 429, headers: ["Retry-After": "120"]) }
+        harness.server.on(where: { $0.path == "/games/steam/2/stats" }) { _ in .json("{}", status: 429) }
+
+        #expect(try await repo.cardStats(gameId: "steam:1") == nil)
+        #expect(try await repo.cardStats(gameId: "steam:2") == nil)
+        clock.withLock { $0 += 119_000 }
+        #expect(try await repo.cardStats(gameId: "steam:1") == nil)
+        #expect(harness.server.requests(path: "/games/steam/1/stats").count == 1)
+        // Without a header the wait is a minute, so game 2 is asked again by now.
+        #expect(try await repo.cardStats(gameId: "steam:2") == nil)
+        #expect(harness.server.requests(path: "/games/steam/2/stats").count == 2)
+
+        clock.withLock { $0 += 2_000 }
+        #expect(try await repo.cardStats(gameId: "steam:1") == nil)
+        #expect(harness.server.requests(path: "/games/steam/1/stats").count == 2)
+    }
+
+    @Test func theBackoffIsClampedAndFallsBackToAMinute() {
+        let minute: Int64 = 60_000
+        #expect(catalogueCardStatsBackoffMillis(retryAfter: nil) == minute)
+        #expect(catalogueCardStatsBackoffMillis(retryAfter: .seconds(120)) == 120_000)
+        #expect(catalogueCardStatsBackoffMillis(retryAfter: .seconds(0)) == 1_000)
+        #expect(catalogueCardStatsBackoffMillis(retryAfter: .seconds(-30)) == 1_000)
+        #expect(catalogueCardStatsBackoffMillis(retryAfter: .seconds(1)) == 1_000)
+        #expect(catalogueCardStatsBackoffMillis(retryAfter: .seconds(30 * 60)) == 30 * 60 * 1_000)
+        #expect(catalogueCardStatsBackoffMillis(retryAfter: .seconds(31 * 60)) == 30 * 60 * 1_000)
+        #expect(catalogueCardStatsBackoffMillis(retryAfter: .seconds(Int64.max)) == 30 * 60 * 1_000)
+        #expect(catalogueCardStatsBackoffMillis(retryAfter: .seconds(Int64.min)) == 1_000)
     }
 
     // MARK: Surprise

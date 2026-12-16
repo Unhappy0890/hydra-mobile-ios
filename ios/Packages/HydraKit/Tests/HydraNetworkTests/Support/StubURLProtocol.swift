@@ -5,11 +5,20 @@ import HydraNetwork
 /// Each test gets its own `URLSession` keyed by a token, so tests run in parallel safely.
 final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     typealias Handler = @Sendable (URLRequest) throws -> (Int, Data)
+    typealias HeaderHandler = @Sendable (URLRequest) throws -> (Int, Data, [String: String])
 
     private static let lock = NSLock()
-    nonisolated(unsafe) private static var handlers: [String: Handler] = [:]
+    nonisolated(unsafe) private static var handlers: [String: HeaderHandler] = [:]
 
     static func session(_ handler: @escaping Handler) -> URLSession {
+        sessionWithHeaders { request in
+            let (status, data) = try handler(request)
+            return (status, data, [:])
+        }
+    }
+
+    /// Like `session`, for answers that carry response headers.
+    static func sessionWithHeaders(_ handler: @escaping HeaderHandler) -> URLSession {
         let token = UUID().uuidString
         lock.withLock { handlers[token] = handler }
         let configuration = URLSessionConfiguration.ephemeral
@@ -26,8 +35,8 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         let handler = Self.lock.withLock { Self.handlers[token] }
         do {
             guard let handler else { throw URLError(.unsupportedURL) }
-            let (status, data) = try handler(request)
-            let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil)!
+            let (status, data, headers) = try handler(request)
+            let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data)
             client?.urlProtocolDidFinishLoading(self)

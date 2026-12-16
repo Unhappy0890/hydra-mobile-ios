@@ -169,7 +169,7 @@ public final class NetworkScreenshotsRepository: ScreenshotsRepository {
             throw CancellationError()
         } catch let error as APIError {
             var rateLimited = error.status == 429
-            if case let .http(_, body) = error, String(decoding: body, as: UTF8.self).contains(Self.gameDeletionRateLimited) {
+            if case let .http(_, body, _) = error, String(decoding: body, as: UTF8.self).contains(Self.gameDeletionRateLimited) {
                 rateLimited = true
             }
             return rateLimited ? .rateLimited : .failed

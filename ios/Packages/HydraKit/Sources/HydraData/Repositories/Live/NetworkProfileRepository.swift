@@ -413,7 +413,7 @@ public final class NetworkProfileRepository: ProfileRepository {
     }
 
     private static func isSubscriptionError(_ error: any Error) -> Bool {
-        guard case let .http(_, body)? = error as? APIError else { return false }
+        guard case let .http(_, body, _)? = error as? APIError else { return false }
         return String(decoding: body, as: UTF8.self).contains("subscription/")
     }
 

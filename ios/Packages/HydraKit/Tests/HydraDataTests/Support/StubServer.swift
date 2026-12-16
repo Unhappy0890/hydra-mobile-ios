@@ -56,9 +56,10 @@ struct StubRequest: Sendable {
 struct StubResponse: Sendable {
     var status: Int
     var body: Data
+    var headers: [String: String] = [:]
 
-    static func json(_ text: String, status: Int = 200) -> StubResponse {
-        StubResponse(status: status, body: Data(text.utf8))
+    static func json(_ text: String, status: Int = 200, headers: [String: String] = [:]) -> StubResponse {
+        StubResponse(status: status, body: Data(text.utf8), headers: headers)
     }
 
     static func data(_ data: Data, status: Int = 200) -> StubResponse {
@@ -96,14 +97,14 @@ final class StubServer: Sendable {
 
     init(environment: HydraEnvironment = .staging, tokens: (any AuthTokenProvider)? = nil) {
         let store = store
-        let session = StubURLProtocol.session { urlRequest in
+        let session = StubURLProtocol.sessionWithHeaders { urlRequest in
             let request = StubRequest(urlRequest)
             let route = store.state.withLock { state -> Route? in
                 state.requests.append(request)
                 return state.routes.first { $0.matches(request) }
             }
             let response = route?.respond(request) ?? .notFound
-            return (response.status, response.body)
+            return (response.status, response.body, response.headers)
         }
         let client = HTTPClient(environment: environment, session: session, tokens: tokens)
         self.client = client

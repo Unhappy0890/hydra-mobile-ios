@@ -118,7 +118,7 @@ public final class HTTPClient: Sendable {
             (data, response) = try await perform(urlRequest)
         }
         guard (200..<300).contains(response.statusCode) else {
-            throw APIError.http(status: response.statusCode, body: data)
+            throw APIError.http(status: response.statusCode, body: data, headers: Self.headers(of: response))
         }
         return (data, response.statusCode)
     }
@@ -168,6 +168,14 @@ public final class HTTPClient: Sendable {
             urlRequest.setValue(value, forHTTPHeaderField: name)
         }
         return urlRequest
+    }
+
+    private static func headers(of response: HTTPURLResponse) -> [String: String] {
+        var headers: [String: String] = [:]
+        for (name, value) in response.allHeaderFields {
+            if let name = name as? String, let value = value as? String { headers[name] = value }
+        }
+        return headers
     }
 
     private func perform(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {

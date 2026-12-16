@@ -96,6 +96,41 @@ private struct Echo: Decodable, Equatable { let ok: Bool }
         #expect(result.data == Data(#"{"status":"pending"}"#.utf8))
     }
 
+    @Test func httpErrorsCarryTheResponseHeaders() async throws {
+        let session = StubURLProtocol.sessionWithHeaders { _ in (429, Data("{}".utf8), ["Retry-After": "120", "X-Other": "1"]) }
+        let client = HTTPClient(environment: .staging, session: session)
+        let error = try await #require(throws: APIError.self) { try await client.send(HTTPRequest(.get, "games/steam/1/stats")) }
+        #expect(error.status == 429)
+        #expect(error.header("retry-after") == "120")
+        #expect(error.header("X-OTHER") == "1")
+        #expect(error.header("Missing") == nil)
+        #expect(error.retryAfter == .seconds(120))
+    }
+
+    @Test(arguments: [
+        ("120", Duration?.some(.seconds(120))),
+        (" 7 ", .some(.seconds(7))),
+        ("+5", .some(.seconds(5))),
+        ("0", .some(.zero)),
+        ("-3", .some(.seconds(-3))),
+        // Android reads whole seconds only; a date or fraction is no Retry-After.
+        ("Wed, 21 Oct 2026 07:28:00 GMT", nil),
+        ("1.5", nil),
+        ("", nil),
+        ("soon", nil),
+        ("99999999999999999999", nil),
+    ])
+    func retryAfterReadsWholeSecondsLikeAndroid(header: String, expected: Duration?) {
+        let error = APIError.http(status: 429, body: Data(), headers: ["retry-after": header])
+        #expect(error.retryAfter == expected)
+    }
+
+    @Test func retryAfterIsNilWithoutTheHeaderOrAnHttpAnswer() {
+        #expect(APIError.http(status: 429, body: Data()).retryAfter == nil)
+        #expect(APIError.offline.retryAfter == nil)
+        #expect(APIError.offline.header("Retry-After") == nil)
+    }
+
     @Test func nullBodyDecodesAsNil() async throws {
         let session = StubURLProtocol.session { _ in (200, Data("null".utf8)) }
         let client = HTTPClient(environment: .staging, session: session)

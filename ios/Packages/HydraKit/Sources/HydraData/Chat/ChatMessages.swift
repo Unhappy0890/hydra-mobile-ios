@@ -227,7 +227,7 @@ enum ChatErrorCode {
 
 /// The API's error code (`chat/rate-limited`, …) from a failed call, when it sent one.
 func chatErrorCode(_ error: (any Error)?) -> String? {
-    guard case let .http(status, body)? = error as? APIError else { return nil }
+    guard case let .http(status, body, _)? = error as? APIError else { return nil }
     let text = String(decoding: body, as: UTF8.self)
     if let match = text.firstMatch(of: /chat\/[a-z-]+/) { return String(match.output) }
     return status == 429 ? ChatErrorCode.rateLimited : nil

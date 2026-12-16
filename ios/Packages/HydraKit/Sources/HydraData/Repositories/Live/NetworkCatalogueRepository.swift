@@ -160,10 +160,9 @@ public final class NetworkCatalogueRepository: CatalogueRepository, Sendable {
     }
 
     /// How long to leave a throttled game alone: the server's `Retry-After` in seconds, kept between
-    /// a second and the cache's lifetime, or a minute without one. `APIError.http` doesn't carry
-    /// response headers, so the header can't be read yet and every throttle waits the default.
+    /// a second and the cache's lifetime, or a minute without one.
     private func retryAfterMillis(_ failure: any Error) -> Int64 {
-        catalogueCardStatsBackoffMillis
+        catalogueCardStatsBackoffMillis(retryAfter: (failure as? APIError)?.retryAfter)
     }
 
     // MARK: Browse

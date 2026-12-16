@@ -222,7 +222,7 @@ public final class NetworkCloudRepository: CloudRepository {
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as APIError {
-            guard case let .http(_, body) = error else { return .failed }
+            guard case let .http(_, body, _) = error else { return .failed }
             let text = String(decoding: body, as: UTF8.self)
             if text.contains(Self.frozenLimit) { return .pinLimitReached }
             if text.contains(Self.frozenUndeletable) { return .pinnedCannotBeDeleted }

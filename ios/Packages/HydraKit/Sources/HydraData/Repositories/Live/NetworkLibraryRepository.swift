@@ -552,7 +552,7 @@ public final class NetworkLibraryRepository: LibraryRepository {
             return .saved(collection: collection)
         } catch is CancellationError {
             throw CancellationError()
-        } catch let APIError.http(_, body) {
+        } catch let APIError.http(_, body, _) {
             let text = String(decoding: body, as: UTF8.self)
             if text.contains("collection-name-already-in-use") { return .nameInUse }
             if text.contains("collection-limit-reached") { return .limitReached }

@@ -216,7 +216,7 @@ extension NetworkCatalogueRepository {
         do {
             body = try await api.comparedAchievements(userId: userId, shop: shop, objectId: objectId, language: language)
         } catch let failure as APIError {
-            guard case let .http(_, data) = failure else { throw failure }
+            guard case let .http(_, data, _) = failure else { throw failure }
             let error = String(decoding: data, as: UTF8.self)
             if error.contains(catalogueSubscriptionRequired) { return .needsCloud }
             if error.contains(catalogueProfileNotVisible) { return .profileHidden }

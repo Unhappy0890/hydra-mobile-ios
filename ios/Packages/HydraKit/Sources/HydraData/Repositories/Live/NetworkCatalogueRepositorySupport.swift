@@ -19,6 +19,16 @@ let catalogueCardStatsTTLMillis: Int64 = 30 * 60 * 1000
 let catalogueDetailsTTLMillis: Int64 = 15 * 60 * 1000
 let catalogueCardStatsCacheSize = 200
 let catalogueCardStatsBackoffMillis: Int64 = 60 * 1000
+
+/// Kotlin's `HttpException.retryAfterMillis()`: the server's `Retry-After`, kept between a second
+/// and the cache's lifetime; a minute without one.
+func catalogueCardStatsBackoffMillis(retryAfter: Duration?) -> Int64 {
+    guard let retryAfter else { return catalogueCardStatsBackoffMillis }
+    let (seconds, _) = retryAfter.components
+    let (millis, overflow) = seconds.multipliedReportingOverflow(by: 1_000)
+    let asked = overflow ? (seconds < 0 ? Int64.min : Int64.max) : millis
+    return min(max(asked, 1_000), catalogueCardStatsTTLMillis)
+}
 let catalogueTransientHTTPCodes: Set<Int> = [408, 429]
 let catalogueCombinedShops: Set<String> = ["steam", "epic"]
 let catalogueSteamMetadataLanguages: Set<String> = ["en", "es", "pt", "ru", "fr"]
@@ -230,6 +240,6 @@ func catalogueStream<T: Sendable>(
 /// Kotlin's `Throwable.isNotFound()`: unknown to the API (400 or 404) or to the repository.
 func catalogueIsNotFound(_ error: any Error) -> Bool {
     if error is NotFoundError { return true }
-    if case let .http(status, _) = error as? APIError { return status == 400 || status == 404 }
+    if case let .http(status, _, _) = error as? APIError { return status == 400 || status == 404 }
     return false
 }
