@@ -86,14 +86,16 @@ class GameRankingViewModel @Inject constructor(
             repository.gameBoards(gameId, period, scope, LeaderboardsRepository.CARD_BOARD_SIZE)
         }
         val scopes = LeaderboardScope.entries.filter { it == LeaderboardScope.Global || (viewer != null && access.extended) }
-        val offered = coroutineScope {
-            scopes.map { scope -> async { scope to periodsOrAll(bundles, scope) } }.awaitAll()
-        }.filter { (_, periods) -> periods.isNotEmpty() }.toMap()
-        if (offered.isEmpty()) {
-            state.value = GameRankingUiState()
-            return
-        }
-        filters.collectLatest { (wantedPeriod, wantedScope) ->
+        val available = coroutineScope {
+            scopes.map { scope -> async { scope to (attempt { bundles.periods(scope) } ?: LeaderboardPeriod.entries) } }.awaitAll()
+        }.toMap()
+        val offers = MutableStateFlow(available.filterValues { it.isNotEmpty() })
+        combine(filters, offers, ::Pair).collectLatest { (wanted, offered) ->
+            if (offered.isEmpty()) {
+                state.value = GameRankingUiState()
+                return@collectLatest
+            }
+            val (wantedPeriod, wantedScope) = wanted
             val scope = wantedScope.takeIf { it in offered } ?: offered.keys.first()
             val periods = offered.getValue(scope)
             val period = wantedPeriod.takeIf { it in periods } ?: periods.first()
@@ -105,7 +107,11 @@ class GameRankingViewModel @Inject constructor(
                 periods = periods,
                 scopes = offered.keys.toList(),
             )
-            val bundle = attempt { bundles.get(period, scope) }
+            val bundle = attempt { bundles.take(period, scope) }
+            if (bundle != null && bundle.boards.isEmpty()) {
+                offers.value = (offered + (scope to periods - period)).filterValues { it.isNotEmpty() }
+                return@collectLatest
+            }
             boards = bundle?.boards.orEmpty()
             val metrics = bundle?.metrics.orEmpty().filter { it.id in boards }
             val metric = metrics.firstOrNull { it.id == metricId }
@@ -118,17 +124,6 @@ class GameRankingViewModel @Inject constructor(
                 )
             }
         }
-    }
-
-    private suspend fun periodsOrAll(bundles: RankingBundles, scope: LeaderboardScope): List<LeaderboardPeriod> =
-        attempt { bundles.periods(scope) } ?: LeaderboardPeriod.entries
-
-    private suspend fun <T> attempt(block: suspend () -> T): T? = try {
-        block()
-    } catch (cancellation: CancellationException) {
-        throw cancellation
-    } catch (_: Exception) {
-        null
     }
 
     fun setPeriod(period: LeaderboardPeriod) = filters.update { it.copy(first = period) }
@@ -152,23 +147,36 @@ class GameRankingViewModel @Inject constructor(
     )
 }
 
+private suspend fun <T> attempt(block: suspend () -> T): T? = try {
+    block()
+} catch (cancellation: CancellationException) {
+    throw cancellation
+} catch (_: Exception) {
+    null
+}
+
 internal class RankingBundles(
     private val viewerId: String?,
     private val load: suspend (LeaderboardPeriod, LeaderboardScope) -> LeaderboardBundle,
 ) {
-    private val loaded = mutableMapOf<Pair<LeaderboardPeriod, LeaderboardScope>, LeaderboardBundle>()
+    private val probed = mutableMapOf<Pair<LeaderboardPeriod, LeaderboardScope>, LeaderboardBundle>()
 
-    suspend fun get(period: LeaderboardPeriod, scope: LeaderboardScope): LeaderboardBundle =
-        loaded.getOrPut(period to scope) {
-            val bundle = load(period, scope)
-            val metricIds = bundle.metrics.map { it.id }
-            bundle.copy(boards = bundle.boards.filter { (id, board) -> id in metricIds && board.hasPlayers(scope) })
-        }
+    suspend fun take(period: LeaderboardPeriod, scope: LeaderboardScope): LeaderboardBundle =
+        probed.remove(period to scope) ?: fetch(period, scope)
 
     suspend fun periods(scope: LeaderboardScope): List<LeaderboardPeriod> = when {
-        get(LeaderboardPeriod.Week, scope).boards.isNotEmpty() -> LeaderboardPeriod.entries
-        get(LeaderboardPeriod.AllTime, scope).boards.isNotEmpty() -> listOf(LeaderboardPeriod.AllTime)
-        else -> emptyList()
+        probe(LeaderboardPeriod.Week, scope).boards.isNotEmpty() -> LeaderboardPeriod.entries
+        attempt { probe(LeaderboardPeriod.AllTime, scope) }?.boards?.isEmpty() == true -> emptyList()
+        else -> listOf(LeaderboardPeriod.AllTime)
+    }
+
+    private suspend fun probe(period: LeaderboardPeriod, scope: LeaderboardScope): LeaderboardBundle =
+        fetch(period, scope).also { probed[period to scope] = it }
+
+    private suspend fun fetch(period: LeaderboardPeriod, scope: LeaderboardScope): LeaderboardBundle {
+        val bundle = load(period, scope)
+        val metricIds = bundle.metrics.map { it.id }
+        return bundle.copy(boards = bundle.boards.filter { (id, board) -> id in metricIds && board.hasPlayers(scope) })
     }
 
     private fun Leaderboard.hasPlayers(scope: LeaderboardScope): Boolean = when (scope) {
