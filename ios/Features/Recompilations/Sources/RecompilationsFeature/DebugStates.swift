@@ -2,6 +2,7 @@
 import Foundation
 import HydraData
 import HydraModel
+import HydraUI
 
 /// `-HydraOpen recompilation.<state>` (Debug only), with `-HydraRoute recompilation`: states the
 /// simulator can't reach on the fakes, so they can be screenshotted.
@@ -15,8 +16,7 @@ enum DebugRecompilationState: String {
     case readme, pinned, collapse, releases, notes
 
     static var requested: DebugRecompilationState? {
-        guard let open = UserDefaults.standard.string(forKey: "HydraOpen"), open.hasPrefix("recompilation.") else { return nil }
-        return DebugRecompilationState(rawValue: String(open.dropFirst("recompilation.".count)))
+        DebugOpen.state(in: "recompilation").flatMap(DebugRecompilationState.init(rawValue:))
     }
 
     static func wrap(_ repository: any RecompilationsRepository) -> any RecompilationsRepository {

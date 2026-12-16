@@ -2,6 +2,7 @@
 import Foundation
 import HydraData
 import HydraModel
+import HydraUI
 import Synchronization
 
 /// `-HydraOpen notifications.<state>` (Debug only): inbox states the simulator can't reach on the
@@ -18,8 +19,7 @@ enum DebugNotificationsState: String {
     case loading, failed, empty, loadMoreFailed, refreshFailed
 
     static var requested: DebugNotificationsState? {
-        guard let open = UserDefaults.standard.string(forKey: "HydraOpen"), open.hasPrefix("notifications.") else { return nil }
-        return DebugNotificationsState(rawValue: String(open.dropFirst("notifications.".count)))
+        DebugOpen.state(in: "notifications").flatMap(DebugNotificationsState.init(rawValue:))
     }
 
     static func wrap(_ repository: any NotificationsRepository) -> any NotificationsRepository {

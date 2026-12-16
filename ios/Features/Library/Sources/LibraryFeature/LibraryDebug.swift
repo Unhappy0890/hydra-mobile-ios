@@ -20,8 +20,7 @@ enum LibraryDebug {
     }
 
     private static func open(prefix: String) -> String? {
-        guard let open = UserDefaults.standard.string(forKey: "HydraOpen"), open.hasPrefix(prefix) else { return nil }
-        return String(open.dropFirst(prefix.count))
+        DebugOpen.state(in: String(prefix.dropLast()))
     }
 
     /// `library.restored`: what scene storage would hand back after iOS ended the app mid-search.

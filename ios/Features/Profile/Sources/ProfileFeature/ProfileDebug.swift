@@ -3,6 +3,7 @@ import Foundation
 import UIKit
 import HydraData
 import HydraModel
+import HydraUI
 
 /// `-HydraOpen profile.<state>` for screenshots. Tap-only states are opened by the screens
 /// (ProfileScreen.swift lists them); the states here change whose profile shows and how it
@@ -21,8 +22,7 @@ import HydraModel
 enum ProfileDebug {
     /// The state after `profile.`, if the launch asked for one.
     static var openState: String? {
-        guard let open = UserDefaults.standard.string(forKey: "HydraOpen"), open.hasPrefix("profile.") else { return nil }
-        return String(open.dropFirst("profile.".count))
+        DebugOpen.state(in: "profile")
     }
 
     static func scenario(userId: String, dependencies: HydraDependencies) -> (userId: String, dependencies: HydraDependencies) {

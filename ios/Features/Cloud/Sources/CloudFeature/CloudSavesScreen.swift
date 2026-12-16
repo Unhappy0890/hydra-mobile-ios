@@ -11,8 +11,8 @@ import HydraUI
 // - `cloud.deleteSnapshot`: "Delete the cloud copy?".
 // - `cloud.files`: the "Files in the cloud" sheet.
 // - `cloud.renameBackup`, `cloud.deleteBackup`: the rename alert and delete confirmation of a backup.
-// - `cloud.emulatorRename`, `cloud.emulatorDelete`: the same for an emulator save; these swap the
-//   route's game for the fake Hydra Classics game, which has one.
+// With `-HydraRoute gameCloudClassics` (the fake Hydra Classics game, which has an emulator save):
+// - `cloud.emulatorRename`, `cloud.emulatorDelete`: the rename alert and delete confirmation of a save.
 // The backup and save option menus are system menus and can't be opened without a tap.
 // Load states, on any cloud screen (`cloudSaves`, `gameCloud`, `cloudGift`):
 // - `cloud.loading`, `cloud.failed`, `cloud.empty`: every load hangs, fails, or finds nothing.

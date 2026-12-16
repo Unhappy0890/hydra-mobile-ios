@@ -193,7 +193,7 @@ private struct FriendCodeField: View {
             if new != text { text = new }
         }
         #if DEBUG
-        .task { if UserDefaults.standard.string(forKey: "HydraOpen") == "friends.addFriend.keyboard" { focused = true } }
+        .task { if DebugOpen.contains("friends.addFriend.keyboard") { focused = true } }
         #endif
     }
 }

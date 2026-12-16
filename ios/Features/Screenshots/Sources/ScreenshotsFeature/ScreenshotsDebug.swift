@@ -2,12 +2,13 @@
 import Foundation
 import HydraData
 import HydraModel
+import HydraUI
 
 /// `-HydraOpen screenshots.<state>` / `screenshot.<state>` (Debug only): data and taps the default
 /// fakes can't give. Both entry screens swap in the same seeded repository, so a grid opened with
 /// one of these states and the screenshot it opens agree. States are listed on the entry screens.
 enum ScreenshotsDebug {
-    static var state: String? { UserDefaults.standard.string(forKey: "HydraOpen") }
+    static var state: String? { DebugOpen.states.first { $0.hasPrefix("screenshot") } }
 
     /// The states that need `seeded` rather than the app's repository.
     private static let seededStates: Set<String> = [

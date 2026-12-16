@@ -85,16 +85,15 @@ struct NotificationsContent: View {
             .onAppear { model.onEvent = show }
             #if DEBUG
             .task {
-                switch UserDefaults.standard.string(forKey: "HydraOpen") {
-                case "notifications.unread": model.setUnreadOnly(true)
-                case "notifications.clear":
+                if DebugOpen.contains("notifications.unread") { model.setUnreadOnly(true) }
+                if DebugOpen.contains("notifications.clear") {
                     // After the push settles: an alert asked for mid-transition never shows.
                     try? await Task.sleep(for: .seconds(1))
                     confirmClear = true
-                case "notifications.refreshFailed":
+                }
+                if DebugOpen.contains("notifications.refreshFailed") {
                     try? await Task.sleep(for: .seconds(1))
                     await model.pullToRefresh()
-                default: break
                 }
             }
             #endif
@@ -282,7 +281,6 @@ private struct NotificationPicture: View {
             // Fixed, like the 40 pt tile and the avatar beside it (Android's 20dp icon): a glyph
             // that grows with Dynamic Type spills out of its tile.
             HydraIconImage(notification.kind.icon, size: 20)
-                .font(.system(size: 17))
                 .dynamicTypeSize(.large)
                 .foregroundStyle(HydraColors.body)
                 .frame(width: 40, height: 40)

@@ -33,7 +33,7 @@ final class HomeDebug {
     }
 
     static var launchArgument: HomeDebug {
-        HomeDebug(UserDefaults.standard.string(forKey: "HydraOpen"))
+        HomeDebug(DebugOpen.state(in: "home").map { "home.\($0)" })
     }
 
     /// The state Home shows: the model's, with the requested section forced.

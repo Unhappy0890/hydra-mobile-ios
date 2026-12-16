@@ -73,7 +73,7 @@ struct OnboardingDebug: Equatable {
 
     static var launchArguments: OnboardingDebug {
         #if DEBUG
-        open(UserDefaults.standard.string(forKey: "HydraOpen"))
+        open(DebugOpen.state(in: "onboarding").map { "onboarding.\($0)" })
         #else
         OnboardingDebug()
         #endif

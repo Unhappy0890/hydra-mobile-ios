@@ -316,14 +316,9 @@ func profileRoute(_ user: UserSummary) -> AppRoute {
 }
 
 #if DEBUG
-/// `-HydraOpen <state>[,<state>…]` (Debug only): the tap-only states a screenshot asks for.
-func debugOpenStates() -> [String] {
-    (UserDefaults.standard.string(forKey: "HydraOpen") ?? "").split(separator: ",").map(String.init)
-}
-
 /// Whether `-HydraOpen` asks for `state`.
 func debugOpens(_ state: String) -> Bool {
-    debugOpenStates().contains(state)
+    DebugOpen.contains(state)
 }
 #endif
 

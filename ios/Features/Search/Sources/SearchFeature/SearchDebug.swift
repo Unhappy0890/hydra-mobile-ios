@@ -2,13 +2,13 @@
 import Foundation
 import HydraData
 import HydraModel
+import HydraUI
 
 /// `-HydraOpen search.<state>` (Debug only): opens a state that needs taps, or a network answer the
 /// fakes don't give, so it can be screenshot. The list is at the top of `SearchScreen.swift`.
 enum SearchDebug {
     static var state: String? {
-        guard let open = UserDefaults.standard.string(forKey: "HydraOpen"), open.hasPrefix("search.") else { return nil }
-        return String(open.dropFirst("search.".count))
+        DebugOpen.state(in: "search")
     }
 
     /// The catalogue the state needs: more games than one page, a failing API, one that never answers.

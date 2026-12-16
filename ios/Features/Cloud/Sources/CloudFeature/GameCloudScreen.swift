@@ -10,13 +10,6 @@ public struct GameCloudScreen: View {
     @State private var model: GameCloudViewModel
 
     public init(gameId: String, title: String, recompilationSlug: String?, dependencies: HydraDependencies) {
-        var gameId = gameId, title = title
-        #if DEBUG
-        // `-HydraOpen cloud.emulator*` needs a Hydra Classics game, which `-HydraRoute gameCloud` isn't.
-        if UserDefaults.standard.string(forKey: "HydraOpen")?.hasPrefix("cloud.emulator") == true {
-            (gameId, title) = (FakeData.classic.id, FakeData.classic.title)
-        }
-        #endif
         var cloud = dependencies.cloud
         #if DEBUG
         cloud = DebugCloudRepository.wrap(cloud)

@@ -76,7 +76,7 @@ struct BoardContent: View {
         }
         #if DEBUG
         .task(id: model.boards.isReady && model.me != nil) {
-            guard UserDefaults.standard.string(forKey: "HydraOpen") == "leaderboards.report", reporting == nil,
+            guard DebugOpen.contains("leaderboards.report"), reporting == nil,
                   let entry = players.first(where: { $0.user.id != model.me?.id }) else { return }
             reporting = ReportTarget(entry: entry)
         }

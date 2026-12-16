@@ -2,6 +2,7 @@
 import Foundation
 import HydraData
 import HydraModel
+import HydraUI
 
 /// `-HydraOpen leaderboards.<state>` (Debug only): load states the simulator can't reach on the
 /// fakes, so they can be screenshotted. Every ranking screen reads it:
@@ -14,8 +15,7 @@ enum DebugLeaderboardState: String {
     case loading, failed, unavailable, empty
 
     static var requested: DebugLeaderboardState? {
-        guard let open = UserDefaults.standard.string(forKey: "HydraOpen"), open.hasPrefix("leaderboards.") else { return nil }
-        return DebugLeaderboardState(rawValue: String(open.dropFirst("leaderboards.".count)))
+        DebugOpen.state(in: "leaderboards").flatMap(DebugLeaderboardState.init(rawValue:))
     }
 
     /// `repository` as the requested state needs it, or unchanged.

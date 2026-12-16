@@ -343,7 +343,7 @@ struct ConversationContent: View {
     /// `-HydraOpen chat.<state>`: the states listed at the top of ConversationScreen.swift.
     private func openDebugState() async {
         // Once: the task runs again each time the screen comes back from a push or the viewer.
-        guard !debugStateOpened, let state = UserDefaults.standard.string(forKey: "HydraOpen"), state.hasPrefix("chat.") else { return }
+        guard !debugStateOpened, let state = DebugOpen.states.first(where: { $0.hasPrefix("chat.") }) else { return }
         debugStateOpened = true
         // Let the thread load and the list settle first.
         try? await Task.sleep(for: .milliseconds(600))

@@ -21,7 +21,7 @@ struct GamePage: View {
     @State private var bookmarkPlayed = false
     @State private var optionsOpen = false
     @State private var pegiOpen = false
-    @State private var debugOpen = DebugOpen()
+    @State private var debugOpen = DebugState()
     @State private var scroll = ScrollPosition(edge: .top)
 
     @Environment(\.navigate) private var navigate
@@ -327,7 +327,7 @@ struct GamePage: View {
     // MARK: Debug
 
     /// What `-HydraOpen` asked to show once the page loaded.
-    struct DebugOpen {
+    struct DebugState {
         var opened = false
         var fullscreen = false
         var about = false
@@ -345,14 +345,16 @@ struct GamePage: View {
                 scroll.scrollTo(y: CGFloat(defaults.double(forKey: "HydraGameScroll")))
             }
         }
-        switch UserDefaults.standard.string(forKey: "HydraOpen") {
-        case "game.reviewSheet": model.openReview(score: 4)
-        case "game.options": optionsOpen = true
-        case "game.pegi": pegiOpen = true
-        case "game.fullscreen": debugOpen.fullscreen = true
-        case "game.about": debugOpen.about = true
-        case "game.requirements": debugOpen.requirements = true
-        default: break
+        for state in DebugOpen.states {
+            switch state {
+            case "game.reviewSheet": model.openReview(score: 4)
+            case "game.options": optionsOpen = true
+            case "game.pegi": pegiOpen = true
+            case "game.fullscreen": debugOpen.fullscreen = true
+            case "game.about": debugOpen.about = true
+            case "game.requirements": debugOpen.requirements = true
+            default: break
+            }
         }
     }
     #endif

@@ -2,13 +2,13 @@
 import Foundation
 import HydraData
 import HydraModel
+import HydraUI
 
 /// `-HydraOpen friends.<state>` (Debug only): states of the Friends tab that need a tap, or data
 /// the default fakes don't have. The list is at the top of `FriendsScreen.swift`.
 enum FriendsDebug {
     static var state: String? {
-        guard let name = UserDefaults.standard.string(forKey: "HydraOpen"), name.hasPrefix("friends.") else { return nil }
-        return String(name.dropFirst("friends.".count))
+        DebugOpen.state(in: "friends")
     }
 
     /// The friends repository, swapped for one seeded for `state` when the fakes can't show it.

@@ -1,25 +1,8 @@
 #if DEBUG
 import Foundation
-
-/// `-HydraOpen <feature>.<state>` (Debug only): opens a state that's normally behind a tap, once
-/// per launch, so it can be screenshotted. The states this feature supports are listed at the top
-/// of `CloudSavesScreen.swift`.
-@MainActor
-enum DebugOpen {
-    private static var opened: Set<String> = []
-
-    /// True the first time it's asked for the state the launch arguments name.
-    static func take(_ state: String) -> Bool {
-        guard UserDefaults.standard.string(forKey: "HydraOpen") == state, !opened.contains(state) else { return false }
-        opened.insert(state)
-        return true
-    }
-}
-#endif
-
-#if DEBUG
 import HydraData
 import HydraModel
+import HydraUI
 
 /// `-HydraOpen cloud.<state>` for the load states the fakes never reach. Wraps the screens'
 /// repository (not the gift prompt's), changing only what the state needs.
@@ -38,7 +21,7 @@ struct DebugCloudRepository: CloudRepository {
     let mode: Mode
 
     static func wrap(_ inner: any CloudRepository) -> any CloudRepository {
-        guard let state = UserDefaults.standard.string(forKey: "HydraOpen"), let mode = Mode(rawValue: state) else { return inner }
+        guard let mode = DebugOpen.first(Mode.self) else { return inner }
         return DebugCloudRepository(inner: inner, mode: mode)
     }
 

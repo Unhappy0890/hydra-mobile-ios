@@ -31,7 +31,6 @@ struct SettingsContent: View {
     let onSignOut: () async -> Void
 
     @State private var showSignOutDialog = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
@@ -64,43 +63,36 @@ struct SettingsContent: View {
         let sections = SettingsSection.allCases.filter { state.signedIn || !$0.needsAccount }
         // The first row, for the tab reselect to scroll back to.
         let top: AnyHashable = state.signedIn ? AnyHashable(Self.accountRowId) : AnyHashable(sections[0])
-        return ScrollViewReader { proxy in
-            List {
-                if state.signedIn {
-                    Section {
-                        AccountRow(state: state)
-                            .id(Self.accountRowId)
-                            .listRowBackground(accountBackground(state))
-                        CloudRow(settings: state.settings)
-                            .settingsRowBackground()
-                    }
-                }
+        return List {
+            if state.signedIn {
                 Section {
-                    ForEach(sections, id: \.self) { section in
-                        SettingsLinkRow(icon: section.icon, title: section.title, value: AppRoute.settingsSection(section))
-                    }
-                    .settingsRowBackground()
-                }
-                Section {
-                    Button(role: .destructive) {
-                        showSignOutDialog = true
-                    } label: {
-                        Label("Sign out", hydraIcon: .logOut)
-                            .font(HydraFont.labelLarge)
-                            .foregroundStyle(HydraColors.errorText)
-                            .frame(maxWidth: .infinity, minHeight: 28)
-                    }
-                    .settingsRowBackground()
+                    AccountRow(state: state)
+                        .id(Self.accountRowId)
+                        .listRowBackground(accountBackground(state))
+                    CloudRow(settings: state.settings)
+                        .settingsRowBackground()
                 }
             }
-            .settingsListStyle()
-            // `scrollToTopOnTabReselect()` moves a ScrollView's position, which a List ignores.
-            .onTabReselect {
-                withAnimation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion)) {
-                    proxy.scrollTo(top, anchor: .top)
+            Section {
+                ForEach(sections, id: \.self) { section in
+                    SettingsLinkRow(icon: section.icon, title: section.title, value: AppRoute.settingsSection(section))
                 }
+                .settingsRowBackground()
+            }
+            Section {
+                Button(role: .destructive) {
+                    showSignOutDialog = true
+                } label: {
+                    Label("Sign out", hydraIcon: .logOut)
+                        .font(HydraFont.labelLarge)
+                        .foregroundStyle(HydraColors.errorText)
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                }
+                .settingsRowBackground()
             }
         }
+        .settingsListStyle()
+        .scrollToTopOnTabReselect(firstRow: top)
     }
 
     private static let accountRowId = "settings.account"
