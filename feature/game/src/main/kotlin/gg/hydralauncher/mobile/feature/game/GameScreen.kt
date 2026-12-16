@@ -283,7 +283,7 @@ internal fun GameScreen(
             },
             onGameClick = onGameClick,
             onAddToLibrary = {
-                val restoring = viewModel.isHiddenGame
+                val restoring = viewModel.isRestorable
                 if (!account.signedIn) {
                     promptSignIn(signInToAdd)
                 } else if (viewModel.isOffline) {
@@ -296,7 +296,7 @@ internal fun GameScreen(
             onToggleFavorite = { if (viewModel.isOffline) showSnackbar(offlineMessage) else viewModel.toggleFavorite() },
             // Favoriting a game that isn't in the library adds it first, so the heart always works.
             onAddAsFavorite = {
-                val restoring = viewModel.isHiddenGame
+                val restoring = viewModel.isRestorable
                 if (!account.signedIn) {
                     promptSignIn(signInToFavorite)
                 } else if (viewModel.isOffline) {

@@ -214,7 +214,7 @@ interface LibraryRepository {
 
     fun beginRemove(gameId: String): PendingRemoval?
 
-    fun isHiddenGame(gameId: String): Boolean
+    fun isRestorable(gameId: String): Boolean
     suspend fun toggleFavorite(gameId: String): Boolean
     /** [CollectionResult.Failed] when signed out or the API refused for another reason. */
     suspend fun createCollection(name: String): CollectionResult

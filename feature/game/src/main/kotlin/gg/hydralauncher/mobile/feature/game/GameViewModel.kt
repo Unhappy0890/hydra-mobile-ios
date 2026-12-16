@@ -169,7 +169,7 @@ class GameViewModel @Inject constructor(
     /** Library edits aren't tried offline: they'd only show and then roll back. */
     val isOffline: Boolean get() = !networkMonitor.isOnline.value
 
-    val isHiddenGame: Boolean get() = libraryRepository.isHiddenGame(gameId)
+    val isRestorable: Boolean get() = libraryRepository.isRestorable(gameId)
 
     val unmetered: StateFlow<Boolean> = networkMonitor.unmetered
 

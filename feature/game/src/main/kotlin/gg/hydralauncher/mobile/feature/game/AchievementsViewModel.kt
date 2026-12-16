@@ -175,7 +175,7 @@ class AchievementsViewModel @Inject constructor(
         if (achievementId !in current) savedStateHandle[KEY_REVEALED] = ArrayList(current + achievementId)
     }
 
-    val isHiddenGame: Boolean get() = libraryRepository.isHiddenGame(gameId)
+    val isRestorable: Boolean get() = libraryRepository.isRestorable(gameId)
 
     fun addToLibrary() {
         val game = (uiState.value as? AchievementsUiState.Success)?.game ?: return

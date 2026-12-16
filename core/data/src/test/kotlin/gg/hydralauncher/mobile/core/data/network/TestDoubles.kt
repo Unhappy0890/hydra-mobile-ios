@@ -43,7 +43,7 @@ internal class EmptyLibrary : LibraryRepository {
     override suspend fun addToLibrary(game: Game) = true
     override suspend fun removeFromLibrary(gameId: String) = false
     override fun beginRemove(gameId: String): PendingRemoval? = null
-    override fun isHiddenGame(gameId: String) = false
+    override fun isRestorable(gameId: String) = false
     override suspend fun toggleFavorite(gameId: String) = false
     override suspend fun createCollection(name: String): CollectionResult = CollectionResult.Failed
     override suspend fun renameCollection(collectionId: String, name: String): CollectionResult = CollectionResult.Failed

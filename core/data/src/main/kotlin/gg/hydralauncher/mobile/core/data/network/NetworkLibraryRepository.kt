@@ -113,7 +113,9 @@ internal class NetworkLibraryRepository @Inject constructor(
 
     override suspend fun addToLibrary(game: Game): Boolean {
         if (!session.signedIn.value) return false
-        if (isHiddenGame(game.id) || pendingRemovals.values.any { it.entry.includes(game.id) }) departures.withLock {}
+        val generation = accountGeneration.get()
+        if (isRestorable(game.id)) departures.withLock {}
+        if (generation != accountGeneration.get()) return false
         if (gameState.value.any { it.includes(game.id) }) return true
         pendingRemovals.values.firstOrNull { it.entry.includes(game.id) }?.let { removal ->
             removal.undo()
@@ -139,7 +141,6 @@ internal class NetworkLibraryRepository @Inject constructor(
             platform = game.platform,
             defaultArtwork = LibraryArtwork(cover = game.coverUrl, hero = game.heroUrl, logo = game.logoUrl, icon = game.iconUrl),
         )
-        val generation = accountGeneration.get()
         gameState.update { it + entry }
         return scope.async {
             val added = attempt { api.addGame(addGameBody(game.shop, game.objectId)) } != null
@@ -175,6 +176,7 @@ internal class NetworkLibraryRepository @Inject constructor(
             val generation = accountGeneration.get()
             return scope.async(start = CoroutineStart.UNDISPATCHED) {
                 departures.withLock {
+                    if (generation != accountGeneration.get()) return@withLock true
                     val saved = forEachCopy(entry) { shop, objectId -> api.removeGame(shop, objectId) }
                     pendingRemovals.remove(entry.game.id, this@Removal)
                     if (generation != accountGeneration.get()) return@withLock saved
@@ -194,7 +196,8 @@ internal class NetworkLibraryRepository @Inject constructor(
         gameState.update { games -> if (games.any { it.game.id == entry.game.id }) games else games + entry }
     }
 
-    override fun isHiddenGame(gameId: String): Boolean = hiddenCard(gameId) != null
+    override fun isRestorable(gameId: String): Boolean =
+        hiddenCard(gameId) != null || pendingRemovals.values.any { it.entry.includes(gameId) }
 
     private fun hiddenCard(gameId: String): LibraryGame? = hiddenCards.values.firstOrNull { it.includes(gameId) }
 
@@ -305,9 +308,14 @@ internal class NetworkLibraryRepository @Inject constructor(
 
     override suspend fun moveToHiddenGames(gameId: String): Boolean {
         val entry = find(gameId) ?: return false
+        val generation = accountGeneration.get()
         gameState.update { games -> games.filterNot { it.game.id == entry.game.id } }
         hiddenCards[entry.game.id] = entry
-        val saved = departures.withLock { forEachCopy(entry) { shop, objectId -> api.concealGame(shop, objectId) } }
+        val saved = departures.withLock {
+            if (generation != accountGeneration.get()) return false
+            forEachCopy(entry) { shop, objectId -> api.concealGame(shop, objectId) }
+        }
+        if (generation != accountGeneration.get()) return saved
         if (saved) {
             resyncSoon()
         } else {

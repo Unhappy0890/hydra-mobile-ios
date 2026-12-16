@@ -135,7 +135,7 @@ internal fun AchievementsScreen(
         onQueryChange = viewModel::setQuery,
         onAddToLibrary = {
             if (account.signedIn) {
-                val restoring = viewModel.isHiddenGame
+                val restoring = viewModel.isRestorable
                 viewModel.addToLibrary()
                 scope.launch {
                     val result = snackbar.showSnackbar(addedMessage, undoLabel.takeUnless { restoring }, duration = SnackbarDuration.Short)
