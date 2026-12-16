@@ -61,7 +61,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -123,7 +122,7 @@ import gg.hydralauncher.mobile.core.model.ScreenshotRef
 import gg.hydralauncher.mobile.core.model.SystemRequirements
 import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.model.UserSummary
-import gg.hydralauncher.mobile.core.ui.ClassicsCover
+import gg.hydralauncher.mobile.core.ui.ClassicsArt
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
@@ -812,17 +811,7 @@ private fun ClassicsHero(game: Game, bar: HeroBarState, bookmark: (@Composable (
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            val coverShape = RoundedCornerShape(4.dp)
-            Box(
-                Modifier
-                    .size(width = 110.dp, height = 132.dp)
-                    .shadow(6.dp, coverShape)
-                    .clip(coverShape)
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), coverShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                ClassicsCover(game.coverUrl, artFraction = 1f)
-            }
+            if (game.coverUrl.isNotBlank()) ClassicsArt(game.coverUrl, Modifier.size(width = 110.dp, height = 132.dp))
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     game.title,

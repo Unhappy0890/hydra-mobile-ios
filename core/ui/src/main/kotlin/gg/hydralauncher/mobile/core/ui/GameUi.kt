@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -80,7 +81,7 @@ fun GameCover(
         contentAlignment = Alignment.Center,
     ) {
         if (classic) {
-            ClassicsCover(url, artFraction = if (width != null && width <= SmallCoverWidth) 1f else ClassicsArtFraction)
+            ClassicsCover(url)
             return@Box
         }
         CoverPlaceholderIcon()
@@ -96,8 +97,6 @@ fun GameCover(
         }
     }
 }
-
-private val SmallCoverWidth = 56.dp
 
 private const val STEAM_COVER = "library_600x900.jpg"
 private const val STEAM_COVER_2X = "library_600x900_2x.jpg"
@@ -120,7 +119,7 @@ private fun CoverPlaceholderIcon(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ClassicsCover(url: String, artFraction: Float = ClassicsArtFraction) {
+private fun ClassicsCover(url: String) {
     Box(Modifier.fillMaxSize().background(ClassicsCoverBackground), contentAlignment = Alignment.Center) {
         CoverPlaceholderIcon()
         val backdrop = Modifier
@@ -140,24 +139,33 @@ fun ClassicsCover(url: String, artFraction: Float = ClassicsArtFraction) {
         } else {
             TinyBackdrop(url, backdrop)
         }
-        var ratio by remember(url) { mutableStateOf<Float?>(null) }
-        val shape = RoundedCornerShape(ClassicsArtCorner)
-        AsyncImage(
-            model = url,
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            onSuccess = { success ->
-                val size = success.painter.intrinsicSize
-                if (size.isSpecified && size.width > 0f && size.height > 0f) ratio = size.width / size.height
-            },
-            modifier = Modifier
-                .fillMaxSize(artFraction)
-                .then(
-                    ratio?.takeIf { artFraction < 1f }?.let { Modifier.wrapContentSize().aspectRatio(it).clip(shape).border(1.dp, ClassicsArtBorder, shape) }
-                        ?: Modifier,
-                ),
-        )
+        ClassicsArt(url, Modifier.fillMaxSize(ClassicsArtFraction))
     }
+}
+
+@Composable
+fun ClassicsArt(url: String, modifier: Modifier = Modifier) {
+    var ratio by remember(url) { mutableStateOf<Float?>(null) }
+    val shape = RoundedCornerShape(ClassicsArtCorner)
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        onSuccess = { success ->
+            val size = success.painter.intrinsicSize
+            if (size.isSpecified && size.width > 0f && size.height > 0f) ratio = size.width / size.height
+        },
+        modifier = modifier.then(
+            ratio?.let {
+                Modifier
+                    .wrapContentSize()
+                    .aspectRatio(it)
+                    .shadow(ClassicsArtShadow, shape)
+                    .clip(shape)
+                    .border(1.dp, ClassicsArtBorder, shape)
+            } ?: Modifier,
+        ),
+    )
 }
 
 @Composable
@@ -176,6 +184,7 @@ private const val ClassicsBackdropAlpha = 0.65f
 private val ClassicsBackdropBlur = 16.dp
 private const val ClassicsArtFraction = 0.8f
 private val ClassicsArtCorner = 4.dp
+private val ClassicsArtShadow = 6.dp
 private val ClassicsArtBorder = Color.White.copy(alpha = 0.12f)
 
 val LibraryGame.hasClassicCover: Boolean get() = isClassic && customArtwork.cover == null
