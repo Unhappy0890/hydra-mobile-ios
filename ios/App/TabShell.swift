@@ -1,3 +1,4 @@
+import CloudFeature
 import SwiftUI
 import HydraData
 import HydraDesign
@@ -43,8 +44,11 @@ struct TabShell: View {
         }
         .tint(HydraColors.muted)
         .tabBarMinimizeBehavior(.onScrollDown)
+        // Android's CloudGiftPrompt sits above the tabs: an unclaimed gift asks once, on any tab.
+        .cloudGiftPrompt(dependencies: dependencies)
         .overlay(alignment: .bottom) { ToastHost(toast: $toast) }
         .environment(\.selectTab, SelectTabAction { tab = $0 })
+        .environment(\.navigate, NavigateAction { route in paths[tab, default: []].append(route) })
         .environment(\.account, AccountAccess(signedIn: model.signedIn, requestSignIn: { model.requestSignIn() }))
         .environment(\.toast, ToastAction { toast = $0 })
         .environment(\.isOffline, model.offline)
@@ -53,12 +57,18 @@ struct TabShell: View {
         .onChange(of: push?.pending, initial: true) {
             if let pending = push?.pending { open(pending) }
         }
-        .task { await push?.notificationPermissionEffect() }
+        .task {
+            #if DEBUG
+            // Fake runs are for screenshots: no system permission alert over them.
+            if UserDefaults.standard.bool(forKey: "HydraFakes") { return }
+            #endif
+            await push?.notificationPermissionEffect()
+        }
         #if DEBUG
         .task {
             if let (debugTab, route) = DebugRoutes.requested {
                 tab = debugTab
-                paths[debugTab] = [route]
+                paths[debugTab] = route.map { [$0] } ?? []
             }
         }
         #endif

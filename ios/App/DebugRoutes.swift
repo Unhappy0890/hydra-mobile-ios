@@ -7,8 +7,11 @@ import HydraUI
 /// `FakeData` ids. Pair it with `-HydraFakes YES` to screenshot any screen, pushed ones included:
 /// `shot.sh "Hydra 2" out.png -HydraFakes YES -HydraRoute achievements`.
 enum DebugRoutes {
-    static var requested: (AppTab, AppRoute)? {
-        UserDefaults.standard.string(forKey: "HydraRoute").flatMap(route(named:))
+    static var requested: (AppTab, AppRoute?)? {
+        guard let name = UserDefaults.standard.string(forKey: "HydraRoute") else { return nil }
+        // `tab.<home|library|friends|ranking|settings>`: that tab's root, nothing pushed.
+        if name.hasPrefix("tab."), let tab = AppTab(rawValue: String(name.dropFirst(4))) { return (tab, nil) }
+        return route(named: name).map { ($0.0, Optional($0.1)) }
     }
 
     static func route(named name: String) -> (AppTab, AppRoute)? {
@@ -27,7 +30,7 @@ enum DebugRoutes {
         case "screenshot": return (.home, .screenshot(ownerId: FakeData.me.id, screenshotId: "s-1"))
         case "cloudSaves": return (.settings, .cloudSaves)
         case "gameCloud": return (.library, .gameCloud(gameId: game.id, title: game.title))
-        case "cloudGift": return (.home, .cloudGift(giftId: "g-1"))
+        case "cloudGift": return (.home, .cloudGift(giftId: "gift-1"))
         case "recompilation": return (.home, .recompilation(objectId: "r-1", slug: "fake"))
         case "profile": return (.friends, .profile(userId: friend.id, displayName: friend.displayName))
         case "myProfile": return (.settings, .profile(userId: FakeData.me.id))
