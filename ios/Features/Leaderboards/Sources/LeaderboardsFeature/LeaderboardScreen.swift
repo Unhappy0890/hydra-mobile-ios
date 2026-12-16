@@ -10,20 +10,25 @@ private let timelineHeight: CGFloat = 202
 
 /// One metric's board, global or a game's. Entry point the app target routes to. Keep this
 /// initializer's signature: `ios/App` calls it.
+///
+/// `-HydraOpen` states (Debug): `leaderboards.report` opens the report sheet for the first
+/// player who isn't the viewer; the load states are listed on `LeaderboardsScreen`.
 public struct LeaderboardScreen: View {
     @State private var model: BoardViewModel
-    private let notifications: any NotificationsRepository
 
     public init(period: String, scope: String, metricId: String, gameId: String?, title: String, coverURL: URL?, dependencies: HydraDependencies) {
+        var repository = dependencies.leaderboards
+        #if DEBUG
+        repository = DebugLeaderboardState.wrap(repository)
+        #endif
         _model = State(initialValue: BoardViewModel(
             period: period, scope: scope, metricId: metricId, gameId: gameId, title: title, coverURL: coverURL,
-            repository: dependencies.leaderboards, session: dependencies.session
+            repository: repository, session: dependencies.session
         ))
-        notifications = dependencies.notifications
     }
 
     public var body: some View {
-        BoardContent(model: model, notifications: notifications)
+        BoardContent(model: model)
             .task { await model.start() }
     }
 }
@@ -35,8 +40,8 @@ private struct ReportTarget: Identifiable {
 
 struct BoardContent: View {
     let model: BoardViewModel
-    let notifications: any NotificationsRepository
     @Environment(\.navigate) private var navigate
+    @Environment(\.stack) private var stack
     @Environment(\.selectTab) private var selectTab
     @Environment(\.toast) private var toast
     @State private var reporting: ReportTarget?
@@ -60,18 +65,23 @@ struct BoardContent: View {
         }
         .background(HydraColors.background)
         .navigationBarTitleDisplayMode(.inline)
-        .rankingToolbar(signedIn: model.signedIn, notifications: notifications)
+        .rankingToolbar(signedIn: model.signedIn)
         .weekClock(weekRange(board.map { [$0] } ?? []), now: $now, onWeekEnd: { if model.filters.period == .week { model.retry() } })
         .task {
-            for await outcome in model.reports {
-                toast(Toast(
-                    outcome == .sent ? "Report sent. Thanks for keeping rankings fair."
-                        : outcome == .rateLimited ? "You've sent too many reports. Try again later." : "Couldn't send the report.",
-                    style: outcome == .sent ? .success : .failure
-                ))
+            // A fresh subscription each time the board shows: outcomes that arrived while it was
+            // covered (a profile pushed on top) wait in the model, as in Android's buffered channel.
+            for await outcome in model.reportOutcomes.stream() {
+                toast(Toast(reportOutcomeText(outcome), style: outcome == .sent ? .success : .failure))
             }
         }
-        .hydraSheet(item: $reporting, detents: [.large]) { target in
+        #if DEBUG
+        .task(id: model.boards.isReady && model.me != nil) {
+            guard UserDefaults.standard.string(forKey: "HydraOpen") == "leaderboards.report", reporting == nil,
+                  let entry = players.first(where: { $0.user.id != model.me?.id }) else { return }
+            reporting = ReportTarget(entry: entry)
+        }
+        #endif
+        .hydraSheet(item: $reporting) { target in
             if let metric {
                 ReportCheaterSheet(entry: target.entry, metric: metric, period: model.filters.period) { details in
                     model.report(
@@ -85,7 +95,13 @@ struct BoardContent: View {
         }
     }
 
-    private func openGame(_ id: String) { navigate(.game(gameId: id)) }
+    /// Android's `navigateBackToGame`: back to the game page when the board was opened from it,
+    /// else a new one.
+    private func openGame(_ id: String) {
+        stack.back(to: { route in
+            if case let .game(gameId, _) = route { gameId == id } else { false }
+        }, orPush: .game(gameId: id))
+    }
 
     private func openProfile(_ user: LeaderboardUser) {
         let summary = user.toSummary()
@@ -184,32 +200,36 @@ private struct BoardHero<Content: View>: View {
         case .week: friends ? "This week among friends" : "This week"
         case .allTime: friends ? "All time among friends" : "All time"
         }
+        let heading = HStack(alignment: .bottom, spacing: 12) {
+            if let cover {
+                GameCover(url: cover, width: 56, cornerRadius: 4)
+                    .shadow(color: .black.opacity(0.5), radius: 8, y: 8)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(game?.title ?? metricName)
+                    .font(HydraFont.headline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .accessibilityAddTraits(.isHeader)
+                Text(game == nil ? span : "\(metricName) \(span.prefix(1).lowercased() + span.dropFirst())")
+                    .font(HydraFont.titleSmall)
+                    .foregroundStyle(HydraColors.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 28) {
-                Button { if let game { onGameClick(game.id) } } label: {
-                    HStack(alignment: .bottom, spacing: 12) {
-                        if let cover {
-                            GameCover(url: cover, width: 56, cornerRadius: 4)
-                                .shadow(color: .black.opacity(0.5), radius: 8, y: 8)
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(game?.title ?? metricName)
-                                .font(.largeTitle.bold())
-                                .foregroundStyle(.white)
-                                .accessibilityAddTraits(.isHeader)
-                            Text(game == nil ? span : "\(metricName) \(span.prefix(1).lowercased() + span.dropFirst())")
-                                .font(HydraFont.titleSmall)
-                                .foregroundStyle(HydraColors.muted)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
-                    .contentShape(.rect)
+                // Only a game's hero opens something (Android's `clickable(onClickLabel = "Open game
+                // page")`); a metric's is a plain heading, not a button that does nothing.
+                if let game {
+                    Button { onGameClick(game.id) } label: { heading.contentShape(.rect) }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint("Open game page")
+                } else {
+                    heading
                 }
-                .buttonStyle(.plain)
-                .allowsHitTesting(game != nil)
-                .accessibilityHint(game == nil ? "" : "Open game page")
                 content
             }
             .padding(.top, 8)
@@ -241,6 +261,18 @@ private struct GameBackdrop: View {
                         .init(color: HydraColors.background.opacity(0.8), location: 1),
                     ], startPoint: .top, endPoint: .bottom)
                 }
+                // Android's TopFade: the first 120 pt melt into the page, so the cover rises out of
+                // the bar instead of starting on a hard edge under it.
+                .overlay(alignment: .top) {
+                    LinearGradient(stops: [
+                        .init(color: HydraColors.background, location: 0),
+                        .init(color: HydraColors.background.opacity(0.85), location: 0.18),
+                        .init(color: HydraColors.background.opacity(0.5), location: 0.45),
+                        .init(color: HydraColors.background.opacity(0.18), location: 0.75),
+                        .init(color: HydraColors.background.opacity(0), location: 1),
+                    ], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 120)
+                }
         }
         .accessibilityHidden(true)
     }
@@ -256,9 +288,13 @@ private struct PlayerRow: View {
     let onClick: () -> Void
     let onReport: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The rank pill's text line, to push the row's content down by what the pill grows with
+    /// larger type (Android's `pillOverflow`).
+    @ScaledMetric(relativeTo: .caption2) private var pillText: CGFloat = 18
 
     var body: some View {
         let stacked = typeSize >= .xxxLarge
+        let pillOverflow = max(pillText - 18, 0)
         ZStack(alignment: .topLeading) {
             Button(action: onClick) {
                 HStack(spacing: 12) {
@@ -277,7 +313,7 @@ private struct PlayerRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if !stacked { amount.frame(minWidth: 56, alignment: .trailing) }
                 }
-                .padding(.leading, 12).padding(.trailing, 16).padding(.top, 12).padding(.bottom, stacked ? 8 : 4)
+                .padding(.leading, 12).padding(.trailing, 16).padding(.top, 4 + pillOverflow).padding(.bottom, stacked ? 8 : 0)
                 .frame(maxWidth: .infinity, minHeight: rowHeight)
                 .background(isViewer ? BoardStyle.rowHighlight : BoardStyle.rowSurface)
                 .clipShape(BoardStyle.rowShape)
@@ -286,9 +322,7 @@ private struct PlayerRow: View {
             }
             .buttonStyle(RowPressStyle())
             .padding(.top, 8)
-            .contextMenu {
-                if let onReport { Button("Report for cheating", systemImage: "flag", action: onReport) }
-            }
+            .reportMenu(onReport)
             .accessibilityValue(rankText(entry.rank))
             RankPill(rank: entry.rank).offset(x: 8, y: -3).accessibilityHidden(true)
         }
@@ -296,6 +330,18 @@ private struct PlayerRow: View {
 
     private var amount: some View {
         Text(value).font(HydraFont.titleSmall.weight(.bold)).foregroundStyle(HydraColors.muted)
+    }
+}
+
+private extension View {
+    /// Android's long-press on another player's row, as iOS's long-press menu with one item. No
+    /// menu at all (not even the lift) on rows that can't be reported.
+    @ViewBuilder func reportMenu(_ onReport: (() -> Void)?) -> some View {
+        if let onReport {
+            contextMenu { Button("Report for cheating", systemImage: "flag", action: onReport) }
+        } else {
+            self
+        }
     }
 }
 
@@ -321,11 +367,11 @@ private struct RankPill: View {
     var body: some View {
         let medal = RankMedal.of(rank)
         Text(rankText(rank))
-            .font(HydraFont.labelSmall)
+            .font(HydraFont.labelSmall.weight(.bold))
             .foregroundStyle(medal != nil ? medalInk : HydraColors.body)
             .lineLimit(1)
             .padding(.horizontal, 8).padding(.vertical, 1)
-            .background { if let medal { Capsule().fill(medal.brush) } else { Capsule().fill(HydraColors.surfaceLow) } }
+            .background { if let medal { Capsule().fill(medal.shine) } else { Capsule().fill(HydraColors.surfaceLow) } }
             .overlay(Capsule().strokeBorder(BoardStyle.rowHighlight, lineWidth: 1))
             .padding(2)
             .background(HydraColors.background, in: .capsule)
@@ -384,7 +430,7 @@ private struct EmptyBoard: View {
         title: FakeData.witcher.title, coverURL: URL(string: FakeData.witcher.coverUrl),
         repository: dependencies.leaderboards, session: dependencies.session
     )
-    return NavigationStack { BoardContent(model: model, notifications: dependencies.notifications).task { await model.start() } }
+    return NavigationStack { BoardContent(model: model).task { await model.start() } }
         .preferredColorScheme(.dark)
 }
 

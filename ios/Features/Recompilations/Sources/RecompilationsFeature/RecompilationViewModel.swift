@@ -47,7 +47,6 @@ final class RecompilationViewModel {
     @ObservationIgnored private let languageTag: String
     @ObservationIgnored private var loadJob: Task<Void, Never>?
     @ObservationIgnored private var releasesJob: Task<Void, Never>?
-    @ObservationIgnored private var started = false
 
     init(
         objectId: String,
@@ -63,35 +62,45 @@ final class RecompilationViewModel {
         self.languageTag = languageTag
     }
 
+    /// Loads what isn't loaded yet and follows the library until the screen goes away. Going away
+    /// (popped, or covered by a pushed screen) drops the requests still running; coming back
+    /// starts those again, and keeps what already arrived.
     func start() async {
-        if !started {
-            started = true
-            load()
-        }
+        fetchMissing()
         let gameId = Game.id(shop: LibraryGame.classicsShop, objectId: objectId)
         for await games in library.games() {
             libraryEntry = games.first { $0.includes(gameId: gameId) }
         }
+        loadJob?.cancel()
+        releasesJob?.cancel()
     }
 
     func load() {
-        loadJob?.cancel()
-        releasesJob?.cancel()
         uiState.details = .loading
         uiState.readme = .loading
         uiState.releases = .loading
-        loadJob = Task {
-            async let details: Void = loadDetails()
-            async let readme: Void = loadReadme()
-            async let releases: Void = fetchReleases()
-            _ = await (details, readme, releases)
-        }
+        fetchMissing()
     }
 
     func loadReleases() {
         releasesJob?.cancel()
         uiState.releases = .loading
         releasesJob = Task { await fetchReleases() }
+    }
+
+    /// The three requests of `load`, for the parts still `.loading`.
+    private func fetchMissing() {
+        loadJob?.cancel()
+        releasesJob?.cancel()
+        let details = uiState.details.isLoading, readme = uiState.readme.isLoading, releases = uiState.releases.isLoading
+        guard details || readme || releases else { return }
+        loadJob = Task {
+            await withDiscardingTaskGroup { group in
+                if details { group.addTask { await self.loadDetails() } }
+                if readme { group.addTask { await self.loadReadme() } }
+                if releases { group.addTask { await self.fetchReleases() } }
+            }
+        }
     }
 
     func selectTab(_ tab: RecompilationTab) { uiState.tab = tab }

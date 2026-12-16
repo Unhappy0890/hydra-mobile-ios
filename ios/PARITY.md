@@ -1491,104 +1491,115 @@ No analytics events are fired anywhere in this module (grep for analytics/postho
 
 ### Rankings tab (`LeaderboardsScreen`, tab `AppTab.ranking`)
 - [ ] Top bar (56dp): Hydra logo left (34x30, muted); right: Search icon (a11y `leaderboards_search` "Search") -> `AppRoute.search`; shares the search-header shared-element transition (`sharesSearchHeader = true`) — `LeaderboardsScreen.kt:109`, `BoardUi.kt:141`
-- [ ] Bell icon only when signed in (a11y `leaderboards_notifications` "Notifications"; with badge>0 a11y plural `leaderboards_notifications_unread` "Notifications, %d unread") -> `AppRoute.notifications`; CountBadge shows min(count, 99) — `BoardUi.kt:169-186`
-- [ ] Header: title `leaderboards_title` "Rankings" (bold headlineMedium, heading trait) + period menu button on the right (wraps below on narrow/large text via FlowRow) — `LeaderboardsScreen.kt:176`
-- [ ] Period menu button: Week -> title = UTC date range (`MMM d – d`, day only if same month; end = weekEnd minus 1ms), detail = `leaderboards_resets_in` "Resets in %1$s"; AllTime -> title `leaderboards_period_all` "All time", detail `leaderboards_all_time_subtitle` "Never resets"; chevron-down; a11y click label `leaderboards_change_period` "Change period" — `LeaderboardsScreen.kt:194-225`
-- [ ] Period dropdown lists Week ("This week" `leaderboards_period_week`) and AllTime ("All time"), checkmark on the current one; selecting closes menu and calls setPeriod — `LeaderboardsScreen.kt:226-246`
-- [ ] ⚠︎ Countdown format: days>0 -> `leaderboards_countdown_days` "%1$d d %2$d h"; else hours>0 -> `leaderboards_duration_hours_minutes` "%1$,d h %2$d min"; else `leaderboards_duration_minutes` "%1$d min"; negative clamps to 0 — `LeaderboardsScreen.kt:262-273`
-- [ ] ⚠︎ Week clock: ticks every 30s (`COUNTDOWN_TICK_MILLIS`); when now >= week end it calls retry (reload) with backoff 30s, doubling up to x16 capped 300s; backoff state resets when weekEnd changes — `BoardUi.kt:57-60,203-234`
-- [ ] ⚠︎ WeekRange: taken from the first board having weekStart+weekEnd; fallback = previous-or-same Monday 00:00 UTC + 7 days — `BoardLogic.kt:123-132`
-- [ ] Scope tab row (Friends / Global: `leaderboards_scope_friends` "Friends", `leaderboards_scope_global` "Global") only when signed in; signed out shows a divider only — `LeaderboardsScreen.kt:129-140`
-- [ ] ⚠︎ Filters persisted: setPeriod/setScope save (period, scope) via DisplayPreferences; initial period from prefs (default Week); scope from prefs when signed in, else forced Global; signed-out saving keeps the previously stored scope — `LeaderboardsViewModel.kt:51-60,104-124`
-- [ ] ⚠︎ setScope is ignored when signed out — `LeaderboardsViewModel.kt:110`
-- [ ] ⚠︎ Session change (sign in/out) resets scope to saved scope (signed in) or Global, clears `me`, and fetches viewer (`repository.viewer()`) when signed in — `LeaderboardsViewModel.kt:69-76`
-- [ ] ⚠︎ Reload key = (features.enabled, signedIn, filters) distinct + manual retry counter; collectLatest cancels in-flight loads; each reload sets boards+games to Loading — `LeaderboardsViewModel.kt:77-101`
-- [ ] Feature disabled (`features.enabled == false`) -> boards and games = Unavailable — `LeaderboardsViewModel.kt:83-86`
-- [ ] Load result mapping: success Ready, `LeaderboardUnavailableException` -> Unavailable, any other exception -> Failed, cancellation rethrown — `LeaderboardsViewModel.kt:130-138`
-- [ ] Loading: section title `leaderboards_overall` "Overall" + 4 skeleton rows (92dp, RowSurface) — `LeaderboardsScreen.kt:149-152`
-- [ ] Failed: empty state (trophy icon) `leaderboards_error_title` "Couldn't load this ranking" / `leaderboards_error_message` "Check your connection and try again." / button `leaderboards_retry` "Try again" -> reload — `BoardUi.kt:251-265`
-- [ ] Unavailable: empty state `leaderboards_unavailable_title` "Rankings aren't available" / `leaderboards_unavailable_message` "They're not turned on for your account right now." (no button) — `BoardUi.kt:252-257`
-- [ ] Overall section (Ready): rows for bundle.metrics that have a board (playtime, games, achievements, streak known ids; unknown ids use server label and no art) — `LeaderboardsScreen.kt:287`
-- [ ] Metric row: pixel icon 44dp (nearest-neighbour, `FilterQuality.None`) + diagonal dither background art per metric (angle -43deg, 2px/dp, 148dp length, left -7dp, rise 98dp, pivot 37.5/74dp) — `LeaderboardsScreen.kt:80-91,524-551`
-- [ ] Metric row title = `leaderboards_metric_playtime` "Playtime" / `_games` "Games played" / `_achievements` "Achievements" / `_streak` "Streak" / else server label; value text next to it = standing amount (achievements: `leaderboards_achievements_unlocked` "%1$s unlocked") — `BoardUi.kt:66-72`, `LeaderboardsScreen.kt:480-486`
-- [ ] Row right side: rank text (`#N` via locale integer format) or "–" when unranked, or `leaderboards_top_percent` "Top %1$d%%"; medal gradient text for ranks 1-3 (gold/silver/bronze shine stops); chevron-right — `LeaderboardsScreen.kt:431-444`, `BoardUi.kt:82,114-138`
-- [ ] ⚠︎ Top-percent shown only when scope=Global, standing is tied(gap==0 with rival), rank>3, total known and >= rank, and ceil(rank*100/total) <= 50 — `BoardLogic.kt:110-113`
-- [ ] Row tap -> `AppRoute.leaderboard(period:, scope:, metricId:)` (gameId nil) with the currently selected period/scope api values — `LeaderboardsNavigation.kt:31`
-- [ ] ⚠︎ Race line per row: rival avatars (rival + me, 16dp) and text: tied `leaderboards_race_tied` "Tied with %1$s"; leading `leaderboards_race_ahead` "Ahead of %1$s by %2$s"; behind `leaderboards_race_behind` "%1$s behind %2$s"; alone (total==1) `leaderboards_race_alone` "You're the only one here" — `LeaderboardsScreen.kt:448-468`
-- [ ] ⚠︎ Rival = player at rank-1, else rank+1 from {entries + me + viewer neighbors}; gap = abs of amounts; `leading` = rival is below me — `BoardLogic.kt:103-108`
-- [ ] ⚠︎ Gap units: achievements -> plural `leaderboards_achievements_count` "%1$s achievement(s)"; games -> plural `leaderboards_games_count`; duration -> hours/min; streak days -> plural `leaderboards_days` — `BoardUi.kt:88-101`
-- [ ] ⚠︎ "Closest race" row (smallest gap/amount ratio for metrics; smallest gap for games), excluding tied rows in Global scope, gets bold race text; row gets RowHighlight background only if closest AND tied — `LeaderboardsScreen.kt:289,301`, `BoardLogic.kt:115-121`
-- [ ] Unranked/signed-out text when no standing: signed in or no leader -> `unrankedText` ("Play a game to join this ranking" `leaderboards_unranked`; achievements "Unlock one to join this ranking" `leaderboards_unranked_achievements`; empty board "Nobody is here yet" `leaderboards_nobody_here` / "Nobody has one yet" `leaderboards_nobody_yet`); signed out with leader -> leader avatar + `leaderboards_race_leads` "%1$s leads" — `LeaderboardsScreen.kt:318-325,488-497`
-- [ ] Signed in and boards Ready: divider + section title `leaderboards_playtime_by_game` "Playtime by game"; Loading 2 skeleton rows (86dp); Failed/Unavailable -> same BoardFailure with retry — `LeaderboardsScreen.kt:337-346`
-- [ ] Games empty: `leaderboards_games_empty` "Play a game from your library for at least 5 minutes to join its ranking." — `LeaderboardsScreen.kt:347-355`
-- [ ] Game row: cover 44dp (coverUrl else heroUrl), title (max 2 lines), duration value, race line, rank/top%; tap -> `AppRoute.leaderboard(period:, scope:, metricId: "playtime", gameId:, title:, coverURL:)` (blank cover -> nil) — `LeaderboardsScreen.kt:359-374`, `LeaderboardsNavigation.kt:34-41`
-- [ ] "Your stats" row (signed in + boards Ready): divider, card `leaderboards_stats_title` "Your stats" / `leaderboards_stats_subtitle` "Streaks among friends and your activity" -> `AppRoute.leaderboardStats` — `LeaderboardsScreen.kt:155-160,499-522`
-- [ ] Signed out: footer text `leaderboards_signed_out_hint` "Sign in to see your position, your games and your friends' ranking." — `LeaderboardsScreen.kt:161-170`
-- [ ] List scrolls to top on re-tapping the Rankings tab (`ScrollToTopOnTabReselect`) — `LeaderboardsScreen.kt:106`
-- [ ] Duration text: <1h "N min", exact hours "N h", else "N h M min"; durations are minutes = round(seconds/60) with min 1 when value>0 — `BoardUi.kt:103-112`, `BoardLogic.kt:33-37`
+  ↳ iOS: every tab root uses a large navigation title, so "Rankings" replaces the logo row; Search is a toolbar button (→ `AppRoute.search`) that the search screen zooms out of (`.sharedSearchHeader()`, on the Rankings root only, as Android's `sharesSearchHeader`).
+- [x] Bell icon only when signed in (a11y `leaderboards_notifications` "Notifications"; with badge>0 a11y plural `leaderboards_notifications_unread` "Notifications, %d unread") -> `AppRoute.notifications`; CountBadge shows min(count, 99) — `BoardUi.kt:169-186`
+- [x] Header: title `leaderboards_title` "Rankings" (bold headlineMedium, heading trait) + period menu button on the right (wraps below on narrow/large text via FlowRow) — `LeaderboardsScreen.kt:176`
+  ↳ iOS: the title is the large `.navigationTitle("Rankings")` (header trait from the system); the period switch is a toolbar `Menu`, so nothing needs to wrap (accepted deviation).
+- [x] Period menu button: Week -> title = UTC date range (`MMM d – d`, day only if same month; end = weekEnd minus 1ms), detail = `leaderboards_resets_in` "Resets in %1$s"; AllTime -> title `leaderboards_period_all` "All time", detail `leaderboards_all_time_subtitle` "Never resets"; chevron-down; a11y click label `leaderboards_change_period` "Change period" — `LeaderboardsScreen.kt:194-225`
+  ↳ iOS: the Menu label shows the dates (or "All time") with a chevron; "Resets in …" / "Never resets" is the `.navigationSubtitle` (accepted deviation). Dates use the fixed `MMM d` pattern.
+- [x] Period dropdown lists Week ("This week" `leaderboards_period_week`) and AllTime ("All time"), checkmark on the current one; selecting closes menu and calls setPeriod — `LeaderboardsScreen.kt:226-246`
+- [x] ⚠︎ Countdown format: days>0 -> `leaderboards_countdown_days` "%1$d d %2$d h"; else hours>0 -> `leaderboards_duration_hours_minutes` "%1$,d h %2$d min"; else `leaderboards_duration_minutes` "%1$d min"; negative clamps to 0 — `LeaderboardsScreen.kt:262-273`
+- [x] ⚠︎ Week clock: ticks every 30s (`COUNTDOWN_TICK_MILLIS`); when now >= week end it calls retry (reload) with backoff 30s, doubling up to x16 capped 300s; backoff state resets when weekEnd changes — `BoardUi.kt:57-60,203-234`
+- [x] ⚠︎ WeekRange: taken from the first board having weekStart+weekEnd; fallback = previous-or-same Monday 00:00 UTC + 7 days — `BoardLogic.kt:123-132`
+- [x] Scope tab row (Friends / Global: `leaderboards_scope_friends` "Friends", `leaderboards_scope_global` "Global") only when signed in; signed out shows a divider only — `LeaderboardsScreen.kt:129-140`
+- [x] ⚠︎ Filters persisted: setPeriod/setScope save (period, scope) via DisplayPreferences; initial period from prefs (default Week); scope from prefs when signed in, else forced Global; signed-out saving keeps the previously stored scope — `LeaderboardsViewModel.kt:51-60,104-124`
+- [x] ⚠︎ setScope is ignored when signed out — `LeaderboardsViewModel.kt:110`
+- [x] ⚠︎ Session change (sign in/out) resets scope to saved scope (signed in) or Global, clears `me`, and fetches viewer (`repository.viewer()`) when signed in — `LeaderboardsViewModel.kt:69-76`
+- [x] ⚠︎ Reload key = (features.enabled, signedIn, filters) distinct + manual retry counter; collectLatest cancels in-flight loads; each reload sets boards+games to Loading — `LeaderboardsViewModel.kt:77-101`
+- [x] Feature disabled (`features.enabled == false`) -> boards and games = Unavailable — `LeaderboardsViewModel.kt:83-86`
+- [x] Load result mapping: success Ready, `LeaderboardUnavailableException` -> Unavailable, any other exception -> Failed, cancellation rethrown — `LeaderboardsViewModel.kt:130-138`
+- [x] Loading: section title `leaderboards_overall` "Overall" + 4 skeleton rows (92dp, RowSurface) — `LeaderboardsScreen.kt:149-152`
+- [x] Failed: empty state (trophy icon) `leaderboards_error_title` "Couldn't load this ranking" / `leaderboards_error_message` "Check your connection and try again." / button `leaderboards_retry` "Try again" -> reload — `BoardUi.kt:251-265`
+- [x] Unavailable: empty state `leaderboards_unavailable_title` "Rankings aren't available" / `leaderboards_unavailable_message` "They're not turned on for your account right now." (no button) — `BoardUi.kt:252-257`
+- [x] Overall section (Ready): rows for bundle.metrics that have a board (playtime, games, achievements, streak known ids; unknown ids use server label and no art) — `LeaderboardsScreen.kt:287`
+- [x] Metric row: pixel icon 44dp (nearest-neighbour, `FilterQuality.None`) + diagonal dither background art per metric (angle -43deg, 2px/dp, 148dp length, left -7dp, rise 98dp, pivot 37.5/74dp) — `LeaderboardsScreen.kt:80-91,524-551`
+- [x] Metric row title = `leaderboards_metric_playtime` "Playtime" / `_games` "Games played" / `_achievements` "Achievements" / `_streak` "Streak" / else server label; value text next to it = standing amount (achievements: `leaderboards_achievements_unlocked` "%1$s unlocked") — `BoardUi.kt:66-72`, `LeaderboardsScreen.kt:480-486`
+- [x] Row right side: rank text (`#N` via locale integer format) or "–" when unranked, or `leaderboards_top_percent` "Top %1$d%%"; medal gradient text for ranks 1-3 (gold/silver/bronze shine stops); chevron-right — `LeaderboardsScreen.kt:431-444`, `BoardUi.kt:82,114-138`
+- [x] ⚠︎ Top-percent shown only when scope=Global, standing is tied(gap==0 with rival), rank>3, total known and >= rank, and ceil(rank*100/total) <= 50 — `BoardLogic.kt:110-113`
+- [x] Row tap -> `AppRoute.leaderboard(period:, scope:, metricId:)` (gameId nil) with the currently selected period/scope api values — `LeaderboardsNavigation.kt:31`
+- [x] ⚠︎ Race line per row: rival avatars (rival + me, 16dp) and text: tied `leaderboards_race_tied` "Tied with %1$s"; leading `leaderboards_race_ahead` "Ahead of %1$s by %2$s"; behind `leaderboards_race_behind` "%1$s behind %2$s"; alone (total==1) `leaderboards_race_alone` "You're the only one here" — `LeaderboardsScreen.kt:448-468`
+- [x] ⚠︎ Rival = player at rank-1, else rank+1 from {entries + me + viewer neighbors}; gap = abs of amounts; `leading` = rival is below me — `BoardLogic.kt:103-108`
+- [x] ⚠︎ Gap units: achievements -> plural `leaderboards_achievements_count` "%1$s achievement(s)"; games -> plural `leaderboards_games_count`; duration -> hours/min; streak days -> plural `leaderboards_days` — `BoardUi.kt:88-101`
+- [x] ⚠︎ "Closest race" row (smallest gap/amount ratio for metrics; smallest gap for games), excluding tied rows in Global scope, gets bold race text; row gets RowHighlight background only if closest AND tied — `LeaderboardsScreen.kt:289,301`, `BoardLogic.kt:115-121`
+- [x] Unranked/signed-out text when no standing: signed in or no leader -> `unrankedText` ("Play a game to join this ranking" `leaderboards_unranked`; achievements "Unlock one to join this ranking" `leaderboards_unranked_achievements`; empty board "Nobody is here yet" `leaderboards_nobody_here` / "Nobody has one yet" `leaderboards_nobody_yet`); signed out with leader -> leader avatar + `leaderboards_race_leads` "%1$s leads" — `LeaderboardsScreen.kt:318-325,488-497`
+- [x] Signed in and boards Ready: divider + section title `leaderboards_playtime_by_game` "Playtime by game"; Loading 2 skeleton rows (86dp); Failed/Unavailable -> same BoardFailure with retry — `LeaderboardsScreen.kt:337-346`
+- [x] Games empty: `leaderboards_games_empty` "Play a game from your library for at least 5 minutes to join its ranking." — `LeaderboardsScreen.kt:347-355`
+- [x] Game row: cover 44dp (coverUrl else heroUrl), title (max 2 lines), duration value, race line, rank/top%; tap -> `AppRoute.leaderboard(period:, scope:, metricId: "playtime", gameId:, title:, coverURL:)` (blank cover -> nil) — `LeaderboardsScreen.kt:359-374`, `LeaderboardsNavigation.kt:34-41`
+- [x] "Your stats" row (signed in + boards Ready): divider, card `leaderboards_stats_title` "Your stats" / `leaderboards_stats_subtitle` "Streaks among friends and your activity" -> `AppRoute.leaderboardStats` — `LeaderboardsScreen.kt:155-160,499-522`
+- [x] Signed out: footer text `leaderboards_signed_out_hint` "Sign in to see your position, your games and your friends' ranking." — `LeaderboardsScreen.kt:161-170`
+- [x] List scrolls to top on re-tapping the Rankings tab (`ScrollToTopOnTabReselect`) — `LeaderboardsScreen.kt:106`
+- [x] Duration text: <1h "N min", exact hours "N h", else "N h M min"; durations are minutes = round(seconds/60) with min 1 when value>0 — `BoardUi.kt:103-112`, `BoardLogic.kt:33-37`
 - [ ] Large text (fontScale > 1.3): period menu stacks left-aligned — `BoardUi.kt:125`, `LeaderboardsScreen.kt:196`
+  ↳ iOS: the period switch lives in the toolbar, which the system handles at large sizes (large-content viewer); there is no header row to stack.
 
 ### Board detail (`BoardScreen`, `AppRoute.leaderboard`)
-- [ ] Route params: period, scope (api strings; unknown -> Week/Global), metricId (default playtime), gameId?, title, coverUrl? — `LeaderboardsNavigation.kt:18-26`, `BoardViewModel.kt:55-57,189-199`
-- [ ] Top bar: back (a11y `leaderboards_back` "Back"), search -> `AppRoute.search`, bell+badge (signed in) -> `AppRoute.notifications` (no shared search header here) — `BoardScreen.kt:132-137`
-- [ ] ⚠︎ Signed-out forces scope to Global; period/scope changes here are NOT persisted (only changeable via empty-state buttons) — `BoardViewModel.kt:81-90,116-118`
-- [ ] ⚠︎ Reload on (enabled, signedIn, filters)/retry: extraRows reset to 0; global board -> `globalBoards(period, scope)`; game board -> `gameBoards(gameId, period, scope, 100)` (FULL_BOARD_SIZE=100) — `BoardViewModel.kt:93-110`, `Repositories.kt:473`
-- [ ] Week-period clock (30s tick / retry on rollover) runs when period==Week — `BoardScreen.kt:127-129`
+- [x] Route params: period, scope (api strings; unknown -> Week/Global), metricId (default playtime), gameId?, title, coverUrl? — `LeaderboardsNavigation.kt:18-26`, `BoardViewModel.kt:55-57,189-199`
+- [x] Top bar: back (a11y `leaderboards_back` "Back"), search -> `AppRoute.search`, bell+badge (signed in) -> `AppRoute.notifications` (no shared search header here) — `BoardScreen.kt:132-137`
+- [x] ⚠︎ Signed-out forces scope to Global; period/scope changes here are NOT persisted (only changeable via empty-state buttons) — `BoardViewModel.kt:81-90,116-118`
+- [x] ⚠︎ Reload on (enabled, signedIn, filters)/retry: extraRows reset to 0; global board -> `globalBoards(period, scope)`; game board -> `gameBoards(gameId, period, scope, 100)` (FULL_BOARD_SIZE=100) — `BoardViewModel.kt:93-110`, `Repositories.kt:473`
+- [x] Week-period clock (30s tick / retry on rollover) runs when period==Week — `BoardScreen.kt:127-129`
 - [ ] Hero: game -> blurred cover backdrop (scale 1.12, saturation 1.15, alpha 0.9, blur 14dp, align y -0.4; vertical shading stops 0.25/0.45/0.8, top fade 120dp; dot grid 16dp spacing r=1.1dp alpha 0.08) else plain dot grid alpha 0.055 + elliptical glow — `BoardScreen.kt:85-105,276-332`
-- [ ] Hero text: title = game title or metric name; subtitle = span ("This week"/"All time"/"This week among friends" `leaderboards_week_friends`/"All time among friends" `leaderboards_all_friends`); for a game it is "<metricName> <span lowercased first char>" — `BoardScreen.kt:214-267`
-- [ ] Game hero is tappable (a11y click label `leaderboards_open_game` "Open game page") -> opens game via `navigateBackToGame` (pops if previous entry is the same game, else `AppRoute.game(gameId:)`) — `BoardScreen.kt:229-239`, `GameNavigation.kt:49-56`
-- [ ] Game hero shows 56dp cover with drop shadow — `BoardScreen.kt:243-253`
-- [ ] Hero timeline slot: Loading -> 202dp placeholder; no board/empty entries -> nothing; me ranked -> `BoardTimeline`; signed in but unranked -> `unrankedText(... oneGame = game != null)` ("Play this game to join its ranking" `leaderboards_unranked_game` for game boards) — `BoardScreen.kt:143-161`
-- [ ] Loading: 5 skeleton rows (56dp) — `BoardScreen.kt:163`
-- [ ] Failed/Unavailable -> same BoardFailure (retry) — `BoardScreen.kt:164`
-- [ ] Ready but metric/board missing -> `leaderboards_games_none_title` "No ranking for this game" / `leaderboards_games_none_message` "This game doesn't have a ranking yet." — `BoardScreen.kt:166-171`
-- [ ] ⚠︎ If requested metricId not in bundle, falls back to the first metric — `BoardScreen.kt:123`
-- [ ] ⚠︎ Empty board = entries empty OR (scope Friends and no entries other than me) — `BoardScreen.kt:172`
-- [ ] Empty variants (icon trophy): friends+game: "No friends in this ranking" `leaderboards_empty_game_friends_title` / "When a friend plays this game, they show up here so you can compare your ranks." + button `leaderboards_see_global` "See global ranking" -> setScope(Global) — `BoardScreen.kt:481-486`
-- [ ] friends (no game): "None of your friends are here yet" `leaderboards_empty_friends_title` / "Friends show up once they play through Hydra." + `leaderboards_find_friends` "Find friends" -> pop to tabs and select Friends tab (`AppTab.friends`) — `BoardScreen.kt:487-492`, `HydraApp.kt:304-306`
-- [ ] Week: "No one played this week yet" `leaderboards_empty_week_title` / "Rankings fill up as people play through Hydra." + `leaderboards_see_all_time` "See all time" -> setPeriod(AllTime) — `BoardScreen.kt:493-498`
-- [ ] All-time game: "No one on this ranking yet" `leaderboards_empty_all_title` / "Nobody has scored on this ranking so far. Open the game page and play to be the first." + `leaderboards_open_game` -> game — `BoardScreen.kt:499-504`
-- [ ] All-time metric: same title / "Nobody has scored on this metric so far. Open your library and start playing to be the first." + `leaderboards_go_to_library` "Go to library" -> pop to tabs and select Library (`AppTab.library`) — `BoardScreen.kt:505-510`, `HydraApp.kt:307-309`
-- [ ] Ranking list: heading `leaderboards_ranking` "Ranking"; `players` = entries + me (from viewer standing) + viewer neighbors, distinct by user id, sorted by rank — `BoardScreen.kt:345-353`, `BoardLogic.kt:39-46`
-- [ ] ⚠︎ Visible rows: first N (10 if unranked; 5 if my rank <=3; 3 otherwise) + extra, PLUS always rows within rank +-1 of mine; "Load more" (`leaderboards_load_more`, outline, 40dp) adds 10 (BOARD_STEP) each tap, shown while shown < players — `BoardLogic.kt:18-23,52-59`, `BoardScreen.kt:368-379`
-- [ ] ⚠︎ Rank gap marker (RankGapMarker) between rows when rank jumps by more than 1 — `BoardScreen.kt:357`
-- [ ] Player row: rank pill overlapping top-left (medal gradient for 1-3, `#N`), 32dp avatar, display name (1 line; 2 when large text), YouChip for viewer, 3dp share bar (value/best, clamped 0..1; viewer bar alpha .85 vs .45), value right-aligned (min 56dp; stacked under bar on large text); viewer row highlighted — `BoardScreen.kt:383-467`
-- [ ] Player row tap -> `AppRoute.profile(userId:, displayName:, avatarURL:)`; a11y state = rank text — `BoardScreen.kt:188,412-413`
-- [ ] ⚠︎ Long-press a row (not mine) opens report sheet only if `features.reports && signedIn && me != null` — `BoardScreen.kt:189-190,364`
-- [ ] Metric value text: duration / plural days (streak, `leaderboards_days`) / plural games / plain integer — `BoardUi.kt:84-93`
-- [ ] Board Reload on ranked user: me must come from `repository.viewer()`; without `me` the viewer is not highlighted/timeline absent — `BoardScreen.kt:125-126`
+  ↳ iOS: the cover backdrop matches (scale, saturation, alpha, blur, shading, 120 pt top fade). The dot grid (both heroes) and the plain hero's elliptical glow are dropped on purpose: decorative texture the product owner asked to keep out.
+- [x] Hero text: title = game title or metric name; subtitle = span ("This week"/"All time"/"This week among friends" `leaderboards_week_friends`/"All time among friends" `leaderboards_all_friends`); for a game it is "<metricName> <span lowercased first char>" — `BoardScreen.kt:214-267`
+- [x] Game hero is tappable (a11y click label `leaderboards_open_game` "Open game page") -> opens game via `navigateBackToGame` (pops if previous entry is the same game, else `AppRoute.game(gameId:)`) — `BoardScreen.kt:229-239`, `GameNavigation.kt:49-56`
+- [x] Game hero shows 56dp cover with drop shadow — `BoardScreen.kt:243-253`
+- [x] Hero timeline slot: Loading -> 202dp placeholder; no board/empty entries -> nothing; me ranked -> `BoardTimeline`; signed in but unranked -> `unrankedText(... oneGame = game != null)` ("Play this game to join its ranking" `leaderboards_unranked_game` for game boards) — `BoardScreen.kt:143-161`
+- [x] Loading: 5 skeleton rows (56dp) — `BoardScreen.kt:163`
+- [x] Failed/Unavailable -> same BoardFailure (retry) — `BoardScreen.kt:164`
+- [x] Ready but metric/board missing -> `leaderboards_games_none_title` "No ranking for this game" / `leaderboards_games_none_message` "This game doesn't have a ranking yet." — `BoardScreen.kt:166-171`
+- [x] ⚠︎ If requested metricId not in bundle, falls back to the first metric — `BoardScreen.kt:123`
+- [x] ⚠︎ Empty board = entries empty OR (scope Friends and no entries other than me) — `BoardScreen.kt:172`
+- [x] Empty variants (icon trophy): friends+game: "No friends in this ranking" `leaderboards_empty_game_friends_title` / "When a friend plays this game, they show up here so you can compare your ranks." + button `leaderboards_see_global` "See global ranking" -> setScope(Global) — `BoardScreen.kt:481-486`
+- [x] friends (no game): "None of your friends are here yet" `leaderboards_empty_friends_title` / "Friends show up once they play through Hydra." + `leaderboards_find_friends` "Find friends" -> pop to tabs and select Friends tab (`AppTab.friends`) — `BoardScreen.kt:487-492`, `HydraApp.kt:304-306`
+  ↳ iOS: `selectTab(.friends)` without popping the board (per-tab stacks; accepted).
+- [x] Week: "No one played this week yet" `leaderboards_empty_week_title` / "Rankings fill up as people play through Hydra." + `leaderboards_see_all_time` "See all time" -> setPeriod(AllTime) — `BoardScreen.kt:493-498`
+- [x] All-time game: "No one on this ranking yet" `leaderboards_empty_all_title` / "Nobody has scored on this ranking so far. Open the game page and play to be the first." + `leaderboards_open_game` -> game — `BoardScreen.kt:499-504`
+- [x] All-time metric: same title / "Nobody has scored on this metric so far. Open your library and start playing to be the first." + `leaderboards_go_to_library` "Go to library" -> pop to tabs and select Library (`AppTab.library`) — `BoardScreen.kt:505-510`, `HydraApp.kt:307-309`
+  ↳ iOS: `selectTab(.library)` without popping the board (per-tab stacks; accepted).
+- [x] Ranking list: heading `leaderboards_ranking` "Ranking"; `players` = entries + me (from viewer standing) + viewer neighbors, distinct by user id, sorted by rank — `BoardScreen.kt:345-353`, `BoardLogic.kt:39-46`
+- [x] ⚠︎ Visible rows: first N (10 if unranked; 5 if my rank <=3; 3 otherwise) + extra, PLUS always rows within rank +-1 of mine; "Load more" (`leaderboards_load_more`, outline, 40dp) adds 10 (BOARD_STEP) each tap, shown while shown < players — `BoardLogic.kt:18-23,52-59`, `BoardScreen.kt:368-379`
+- [x] ⚠︎ Rank gap marker (RankGapMarker) between rows when rank jumps by more than 1 — `BoardScreen.kt:357`
+- [x] Player row: rank pill overlapping top-left (medal gradient for 1-3, `#N`), 32dp avatar, display name (1 line; 2 when large text), YouChip for viewer, 3dp share bar (value/best, clamped 0..1; viewer bar alpha .85 vs .45), value right-aligned (min 56dp; stacked under bar on large text); viewer row highlighted — `BoardScreen.kt:383-467`
+- [x] Player row tap -> `AppRoute.profile(userId:, displayName:, avatarURL:)`; a11y state = rank text — `BoardScreen.kt:188,412-413`
+- [x] ⚠︎ Long-press a row (not mine) opens report sheet only if `features.reports && signedIn && me != null` — `BoardScreen.kt:189-190,364`
+  ↳ iOS: the long-press is the row's context menu with one item, "Report for cheating" (VoiceOver reaches it through the actions rotor); rows that can't be reported have no menu.
+- [x] Metric value text: duration / plural days (streak, `leaderboards_days`) / plural games / plain integer — `BoardUi.kt:84-93`
+- [x] Board Reload on ranked user: me must come from `repository.viewer()`; without `me` the viewer is not highlighted/timeline absent — `BoardScreen.kt:125-126`
 
 ### Board timeline (hero of Board detail)
-- [ ] Horizontal scrolling row: [edge "N people ahead"] -- up to 3 players ahead -- ME -- up to 3 behind -- [edge "N people behind"]; ahead = ranks mine-3..mine (excluding me), behind = mine+1..mine+3 — `BoardLogic.kt:61-86`, `BoardTimeline.kt:104-166`
-- [ ] Edge node counts: aheadCount = firstAhead.rank-1; behindCount = max(total - lastBehind.rank, 0) (total = global total, or entries.size for friends); shown only if >0; label `leaderboards_people_ahead` "people ahead" / `leaderboards_people_behind` "people behind"; up to 3 faces (19dp, alpha .55/.75/.55, overlapped -9dp) or friends icon if none; dashed outline 60dp box — `BoardTimeline.kt:224-262`, `BoardLogic.kt:48,83-84`
-- [ ] Gap chips between nodes: `abs(amount(player)-amount(me))` as metric amount, or `leaderboards_tied` "Tied" when 0; nearest neighbors emphasized (ahead red #FF6B81, behind green #4ADE80, 16% alpha bg vs 8%), shifted +-9dp — `BoardTimeline.kt:75-85,226-246`
-- [ ] Connector lines: quiet solid, dashed toward edges, tinted 50% near ahead/behind — `BoardTimeline.kt:80-85,264-290`
-- [ ] ⚠︎ Initial scroll offset centres ME; side padding >= 24dp; scroll position saved across config change; edge fade 28dp on both sides — `BoardTimeline.kt:104-125`
-- [ ] Node sizes: player 96dp, link 64dp, edge 104dp, avatar area 104dp; widths scale with font scale (14sp/14dp) — `BoardTimeline.kt:62-72,104-110`
+- [x] Horizontal scrolling row: [edge "N people ahead"] -- up to 3 players ahead -- ME -- up to 3 behind -- [edge "N people behind"]; ahead = ranks mine-3..mine (excluding me), behind = mine+1..mine+3 — `BoardLogic.kt:61-86`, `BoardTimeline.kt:104-166`
+- [x] Edge node counts: aheadCount = firstAhead.rank-1; behindCount = max(total - lastBehind.rank, 0) (total = global total, or entries.size for friends); shown only if >0; label `leaderboards_people_ahead` "people ahead" / `leaderboards_people_behind` "people behind"; up to 3 faces (19dp, alpha .55/.75/.55, overlapped -9dp) or friends icon if none; dashed outline 60dp box — `BoardTimeline.kt:224-262`, `BoardLogic.kt:48,83-84`
+- [x] Gap chips between nodes: `abs(amount(player)-amount(me))` as metric amount, or `leaderboards_tied` "Tied" when 0; nearest neighbors emphasized (ahead red #FF6B81, behind green #4ADE80, 16% alpha bg vs 8%), shifted +-9dp — `BoardTimeline.kt:75-85,226-246`
+- [x] Connector lines: quiet solid, dashed toward edges, tinted 50% near ahead/behind — `BoardTimeline.kt:80-85,264-290`
+- [x] ⚠︎ Initial scroll offset centres ME; side padding >= 24dp; scroll position saved across config change; edge fade 28dp on both sides — `BoardTimeline.kt:104-125`
+- [x] Node sizes: player 96dp, link 64dp, edge 104dp, avatar area 104dp; widths scale with font scale (14sp/14dp) — `BoardTimeline.kt:62-72,104-110`
 - [ ] Player node: 60dp avatar (viewer: 84dp avatar in 3dp muted ring + glow + "You" chip), name (15sp, 1 line), value, rank text (medal gradient for 1-3); tap -> `AppRoute.profile(...)` (includes me) — `BoardTimeline.kt:170-250`
+  ↳ iOS: everything but the viewer's soft muted glow (two 6 % / 14 % halos); dropped with the hero glow, same reason.
 
 ### Report cheater sheet (Board detail, long-press)
-- [ ] Bottom sheet title `leaderboards_report_title` "Report for cheating"; card with avatar 40dp, name, and `leaderboards_report_context` "%1$s · %2$s · #%3$d · %4$s" (metric, period label, rank, value) — `ReportSheet.kt:69-88`
-- [ ] Message `leaderboards_report_message` "%1$s will be reported for cheating on this ranking (#%2$d, %3$s). A moderator will review it." — `ReportSheet.kt:89-93`
-- [ ] Details field: label `leaderboards_report_details` "Details (optional)", placeholder `leaderboards_report_placeholder` "What looks wrong about this record?", sentence capitalization, 3-6 lines, hard cap 255 chars (`take(255)`), counter "n/255", text saved across rotation — `ReportSheet.kt:46,58,94-125`
-- [ ] Buttons: `leaderboards_report_cancel` "Cancel" (outline) -> dismiss; `leaderboards_report_submit` "Report" (flag icon) -> `report(entry, context(metricId, period, scope, gameId), details)` then closes the sheet immediately — `ReportSheet.kt:126-139`, `BoardScreen.kt:198-210`
-- [ ] ⚠︎ Result snackbar via global snackbar host: Sent `leaderboards_report_sent` "Report sent. Thanks for keeping rankings fair."; RateLimited `leaderboards_report_rate_limited` "You've sent too many reports. Try again later."; Failed `leaderboards_report_failed` "Couldn't send the report." (buffered channel; outcome delivered even if sheet closed) — `ReportSheet.kt:144-161`, `BoardViewModel.kt:71-72,124-128`
+- [x] Bottom sheet title `leaderboards_report_title` "Report for cheating"; card with avatar 40dp, name, and `leaderboards_report_context` "%1$s · %2$s · #%3$d · %4$s" (metric, period label, rank, value) — `ReportSheet.kt:69-88`
+- [x] Message `leaderboards_report_message` "%1$s will be reported for cheating on this ranking (#%2$d, %3$s). A moderator will review it." — `ReportSheet.kt:89-93`
+- [x] Details field: label `leaderboards_report_details` "Details (optional)", placeholder `leaderboards_report_placeholder` "What looks wrong about this record?", sentence capitalization, 3-6 lines, hard cap 255 chars (`take(255)`), counter "n/255", text saved across rotation — `ReportSheet.kt:46,58,94-125`
+- [x] Buttons: `leaderboards_report_cancel` "Cancel" (outline) -> dismiss; `leaderboards_report_submit` "Report" (flag icon) -> `report(entry, context(metricId, period, scope, gameId), details)` then closes the sheet immediately — `ReportSheet.kt:126-139`, `BoardScreen.kt:198-210`
+  ↳ iOS: Cancel and Report (flag) sit in the sheet's toolbar (cancellation / confirmation placements), the iOS form-sheet layout.
+- [x] ⚠︎ Result snackbar via global snackbar host: Sent `leaderboards_report_sent` "Report sent. Thanks for keeping rankings fair."; RateLimited `leaderboards_report_rate_limited` "You've sent too many reports. Try again later."; Failed `leaderboards_report_failed` "Couldn't send the report." (buffered channel; outcome delivered even if sheet closed) — `ReportSheet.kt:144-161`, `BoardViewModel.kt:71-72,124-128`
 
 ### Your stats (`LeaderboardStatsScreen`, `AppRoute.leaderboardStats`)
-- [ ] Top app bar title `leaderboards_stats_title` "Your stats" with back (`leaderboards_back`) — `LeaderboardStats.kt:88`
-- [ ] Loads on init and on retry: viewer, playActivity, friendStreaks in parallel; retry cancels the previous job and resets states (keeps `me`) — `LeaderboardStatsViewModel.kt:34-52`
-- [ ] Streaks card: title `leaderboards_streaks_title` "Streaks among friends"; Loading 3 skeletons (72dp); Failed/Unavailable -> BoardFailure (retry reloads both cards) — `LeaderboardStats.kt:94-103`
-- [ ] ⚠︎ Streaks list excludes me (`user.id != me.id`) — `LeaderboardStats.kt:100`
-- [ ] Streaks empty: `leaderboards_streaks_empty` "No friend is on a streak right now. A day counts after 15 minutes of play." + outline button `leaderboards_find_friends` "Find friends" (full width) -> pop to tabs, select Friends (`AppTab.friends`) — `LeaderboardStats.kt:132-141`
-- [ ] Streak rows 72dp: banner background with horizontal black gradient, avatar 40dp with presence (online/offline, ring #121212), name, `leaderboards_online` "Online"/`leaderboards_offline` "Offline", plural days (`leaderboards_days` "%d day(s)"); tap -> `AppRoute.profile(...)` — `LeaderboardStats.kt:159-190`
-- [ ] ⚠︎ Paging: 5 shown (STREAKS_PAGE), "Show more" (`leaderboards_show_more`, outline, full width) adds 5; count saved across rotation — `LeaderboardStats.kt:67,143-155`
-- [ ] Activity card: Loading 180dp skeleton; failure -> BoardFailure; header `leaderboards_activity_title` "Activity" + "Current N day(s)" (`leaderboards_activity_current`, plural `leaderboards_days_word`) + "Best N days" (`leaderboards_activity_best`) — `LeaderboardStats.kt:104-111,193-199,239-246`
-- [ ] ⚠︎ Heatmap: columns = floor((width - 30dp label - 6dp)/(12+6dp)) clamped 1..53; weeks end at the current UTC week (Monday start), cells 12dp gap 6dp; future days not drawn; everything uses UTC "today" — `LeaderboardStats.kt:200-231,68,74-76`
-- [ ] Heat levels by seconds: 0 -> level0, <1h -> 1, <3h -> 2, else 3 (colors 0x0FFFFFFF, 0x4722C7EE, 0x9E6A8CFF, 0xFFC98DFF) — `LeaderboardStats.kt:77,357-362`
-- [ ] Month labels at the first column of each month, dropping labels closer than 3 columns to the next; day labels only for Mon, Wed, Fri (index 0,2,4) — `LeaderboardStats.kt:248-296`
-- [ ] Tap a cell selects that day (1dp muted border); default selected = today — `LeaderboardStats.kt:202,224-225`
-- [ ] Legend: total text (`leaderboards_activity_total` "%1$s in %2$s": minutes under 1h else whole hours, plus plural days played in the visible range) or `leaderboards_activity_empty` "No activity in this period"; "Less" `leaderboards_activity_less` + 4 swatches + "More" `leaderboards_activity_more` — `LeaderboardStats.kt:298-325`
-- [ ] Selected-day readout: date label "Today" `leaderboards_activity_today` / "Yesterday" `leaderboards_activity_yesterday` / `EEE, d MMM`; played text "Didn't play" `leaderboards_activity_no_play` or minutes (min 1)/hours/h+min; plus games list joined ", "; parts joined " · " — `LeaderboardStats.kt:327-354`
+- [x] Top app bar title `leaderboards_stats_title` "Your stats" with back (`leaderboards_back`) — `LeaderboardStats.kt:88`
+- [x] Loads on init and on retry: viewer, playActivity, friendStreaks in parallel; retry cancels the previous job and resets states (keeps `me`) — `LeaderboardStatsViewModel.kt:34-52`
+- [x] Streaks card: title `leaderboards_streaks_title` "Streaks among friends"; Loading 3 skeletons (72dp); Failed/Unavailable -> BoardFailure (retry reloads both cards) — `LeaderboardStats.kt:94-103`
+- [x] ⚠︎ Streaks list excludes me (`user.id != me.id`) — `LeaderboardStats.kt:100`
+- [x] Streaks empty: `leaderboards_streaks_empty` "No friend is on a streak right now. A day counts after 15 minutes of play." + outline button `leaderboards_find_friends` "Find friends" (full width) -> pop to tabs, select Friends (`AppTab.friends`) — `LeaderboardStats.kt:132-141`
+  ↳ iOS: `selectTab(.friends)` without popping (per-tab stacks; accepted).
+- [x] Streak rows 72dp: banner background with horizontal black gradient, avatar 40dp with presence (online/offline, ring #121212), name, `leaderboards_online` "Online"/`leaderboards_offline` "Offline", plural days (`leaderboards_days` "%d day(s)"); tap -> `AppRoute.profile(...)` — `LeaderboardStats.kt:159-190`
+- [x] ⚠︎ Paging: 5 shown (STREAKS_PAGE), "Show more" (`leaderboards_show_more`, outline, full width) adds 5; count saved across rotation — `LeaderboardStats.kt:67,143-155`
+- [x] Activity card: Loading 180dp skeleton; failure -> BoardFailure; header `leaderboards_activity_title` "Activity" + "Current N day(s)" (`leaderboards_activity_current`, plural `leaderboards_days_word`) + "Best N days" (`leaderboards_activity_best`) — `LeaderboardStats.kt:104-111,193-199,239-246`
+- [x] ⚠︎ Heatmap: columns = floor((width - 30dp label - 6dp)/(12+6dp)) clamped 1..53; weeks end at the current UTC week (Monday start), cells 12dp gap 6dp; future days not drawn; everything uses UTC "today" — `LeaderboardStats.kt:200-231,68,74-76`
+- [x] Heat levels by seconds: 0 -> level0, <1h -> 1, <3h -> 2, else 3 (colors 0x0FFFFFFF, 0x4722C7EE, 0x9E6A8CFF, 0xFFC98DFF) — `LeaderboardStats.kt:77,357-362`
+- [x] Month labels at the first column of each month, dropping labels closer than 3 columns to the next; day labels only for Mon, Wed, Fri (index 0,2,4) — `LeaderboardStats.kt:248-296`
+- [x] Tap a cell selects that day (1dp muted border); default selected = today — `LeaderboardStats.kt:202,224-225`
+- [x] Legend: total text (`leaderboards_activity_total` "%1$s in %2$s": minutes under 1h else whole hours, plus plural days played in the visible range) or `leaderboards_activity_empty` "No activity in this period"; "Less" `leaderboards_activity_less` + 4 swatches + "More" `leaderboards_activity_more` — `LeaderboardStats.kt:298-325`
+- [x] Selected-day readout: date label "Today" `leaderboards_activity_today` / "Yesterday" `leaderboards_activity_yesterday` / `EEE, d MMM`; played text "Didn't play" `leaderboards_activity_no_play` or minutes (min 1)/hours/h+min; plus games list joined ", "; parts joined " · " — `LeaderboardStats.kt:327-354`
 
 ### Possible gaps (no iOS equivalent planned)
 none found
@@ -1600,56 +1611,65 @@ none found
 No analytics events fired in this module. Page size `NOTIFICATION_PAGE_SIZE = 20` (`Repositories.kt:536`).
 
 ### Notifications screen (`NotificationsScreen`, `AppRoute.notifications`)
-- [ ] Top app bar title `notifications_title` "Notifications" + back (a11y `notifications_back` "Back") — `NotificationsScreen.kt:117-129`
-- [ ] ⚠︎ "Mark all as read" action (check-circle, a11y `notifications_mark_all_read`) visible only if any loaded item is unread OR `unreadCount > 0` — `NotificationsScreen.kt:131-141`
-- [ ] "More options" (`notifications_more`) menu visible only when list non-empty; single item `notifications_clear_all` "Clear all" (trash icon, error colour) -> confirm dialog — `NotificationsScreen.kt:142-165`
-- [ ] Clear confirmation dialog: title `notifications_clear_title` "Clear all notifications?" / text `notifications_clear_text` "Every notification will be removed. This can't be undone." / confirm `notifications_clear_all` "Clear all" (error colour) / dismiss `notifications_cancel` "Cancel"; dialog state survives rotation — `NotificationsScreen.kt:87,244-263`
-- [ ] Tab row: `notifications_tab_all` "All" | `notifications_tab_unread` "Unread" with count badge when unreadCount > 0; selecting calls setUnreadOnly — `NotificationsScreen.kt:168-175`
-- [ ] ⚠︎ setUnreadOnly: no-op if unchanged; otherwise clears list, nextSkip=0, reloads (spinner) — `NotificationsViewModel.kt:88-92`
-- [ ] Loading (list empty + loading): centred spinner — `NotificationsScreen.kt:178-180`
-- [ ] Failed (list empty + failed): info icon, `notifications_error_title` "Couldn't load notifications" / `notifications_error_message` "Check your connection and try again." / outline button `notifications_retry` "Retry" (sync icon) -> reload — `NotificationsScreen.kt:181-194`
-- [ ] Empty: bell icon, `notifications_empty_title` "You're all caught up" + message `notifications_empty_message` "Friend requests, badges, review replies and likes show up here." (All tab) or `notifications_empty_unread` "No notifications match this filter." (Unread tab) — `NotificationsScreen.kt:195-199`
-- [ ] Pull to refresh on the list; ignored if already refreshing or loading; refreshing flag clears when the reload job completes — `NotificationsScreen.kt:200-203`, `NotificationsViewModel.kt:116-121`
-- [ ] ⚠︎ Reload keeps existing list on failure: if page fails and list non-empty -> keep list, snackbar `notifications_refresh_failed` "Couldn't refresh notifications" (event RefreshFailed); if list empty -> failed state — `NotificationsViewModel.kt:94-113`
-- [ ] After each successful reload/refreshTop: `notificationsRepository.refreshCount()` (updates unread badge); reload also calls `friendsRepository.refreshRequests()` — `NotificationsViewModel.kt:97,112,128,143`
-- [ ] ⚠︎ Live updates: on `notificationsRepository.changes` (push/websocket) -> `refreshTop`: if loaded <= 20 items do a full reload; else fetch page 0, prepend only new ids, update existing items in place, keep nextSkip + fresh.size, and ignore if unreadOnly changed meanwhile — `NotificationsViewModel.kt:85,123-145`
-- [ ] Infinite paging: footer shown while `nextSkip != null`; spinner footer triggers `loadMore()` (LaunchedEffect keyed on list size); skip guard: no-op if loading, list empty or nextSkip null; results appended with distinct-by-id — `NotificationsScreen.kt:215-237`, `NotificationsViewModel.kt:147-167`
-- [ ] Load-more failure: footer replaced by text `notifications_load_more_failed` "Couldn't load more notifications" + text button `notifications_retry` "Retry" -> loadMore — `NotificationsScreen.kt:217-229`
-- [ ] Row layout: 40dp picture, text (max 3 lines; read: normal weight + body colour, unread: semi-bold + muted colour), relative time (`formatRelativeTime`, shown only if createdAt > 0), trailing dismiss X (a11y `notifications_dismiss` "Dismiss") — `NotificationsScreen.kt:268-328`
-- [ ] Unread row: SurfaceLow background + 3dp brand-teal left edge bar; read row plain background — `NotificationsScreen.kt:281-282,331`
-- [ ] Picture: friend-request kinds -> user avatar; else `pictureUrl` image (8dp radius) if present; else tile with per-kind icon (UserPlus, Trophy, ThumbsUp, Message, Heart, Hydra logo (cloud gift), AlertTriangle (RA sync failed/credentials invalid), CheckCircle (RA restored), Bell (other)) — `NotificationsScreen.kt:333-371`
-- [ ] Row tap: `open(notification)` (mark read) then navigate to target; navigation fails silently (returns false) when no target data — `NotificationsScreen.kt:102-114`, `NotificationTargets.kt:32-67`
-- [ ] ⚠︎ Optimistic mark read: item flips to read immediately; on repo failure it reverts (and skip is restored); on success in Unread tab the item is removed, total-1, and if the list becomes empty while nextSkip != null -> reload; in Unread tab nextSkip shifts -1 immediately (rolled back +1 on failure only if still unreadOnly) — `NotificationsViewModel.kt:169-195`
-- [ ] Tapping an already-read notification does not call markRead — `NotificationsViewModel.kt:170`
-- [ ] ⚠︎ Mark all read: optimistic (all items read); on success in Unread tab removes the previously unread items and sets nextSkip=null; snackbar `notifications_all_read` "All notifications marked as read"; on failure revert only those ids and snackbar `notifications_action_failed` "Couldn't do that. Try again." — `NotificationsViewModel.kt:197-211`
-- [ ] ⚠︎ Delete (X): optimistic remove, total-1, nextSkip-1 (>=0); no confirmation; on failure re-insert at the original index (if not already present), total+1, nextSkip+1, snackbar `notifications_action_failed`; repo call passes `wasUnread` so the unread count adjusts — `NotificationsViewModel.kt:213-239`
-- [ ] ⚠︎ Clear all: cancels in-flight page job, optimistic empty list, nextSkip=null; success -> snackbar `notifications_cleared` "Notifications cleared"; failure -> reload + snackbar `notifications_action_failed` — `NotificationsViewModel.kt:241-252`
-- [ ] Snackbars shown through the global snackbar host (`LocalSnackbarHostState`) — `NotificationsScreen.kt:85-99`
+- [x] Top app bar title `notifications_title` "Notifications" + back (a11y `notifications_back` "Back") — `NotificationsScreen.kt:117-129`
+  ↳ iOS: inline navigation title; Back is the system back button (VoiceOver "Back").
+- [x] ⚠︎ "Mark all as read" action (check-circle, a11y `notifications_mark_all_read`) visible only if any loaded item is unread OR `unreadCount > 0` — `NotificationsScreen.kt:131-141`
+- [x] "More options" (`notifications_more`) menu visible only when list non-empty; single item `notifications_clear_all` "Clear all" (trash icon, error colour) -> confirm dialog — `NotificationsScreen.kt:142-165`
+  ↳ iOS: a toolbar `Menu` (label "More options"); Clear all is a destructive item, so it draws red.
+- [x] Clear confirmation dialog: title `notifications_clear_title` "Clear all notifications?" / text `notifications_clear_text` "Every notification will be removed. This can't be undone." / confirm `notifications_clear_all` "Clear all" (error colour) / dismiss `notifications_cancel` "Cancel"; dialog state survives rotation — `NotificationsScreen.kt:87,244-263`
+  ↳ iOS: a system `.alert` with Cancel and a destructive Clear all; `@State` survives rotation. `-HydraOpen notifications.clear` opens it.
+- [x] Tab row: `notifications_tab_all` "All" | `notifications_tab_unread` "Unread" with count badge when unreadCount > 0; selecting calls setUnreadOnly — `NotificationsScreen.kt:168-175`
+- [x] ⚠︎ setUnreadOnly: no-op if unchanged; otherwise clears list, nextSkip=0, reloads (spinner) — `NotificationsViewModel.kt:88-92`
+- [x] Loading (list empty + loading): centred spinner — `NotificationsScreen.kt:178-180`
+- [x] Failed (list empty + failed): info icon, `notifications_error_title` "Couldn't load notifications" / `notifications_error_message` "Check your connection and try again." / outline button `notifications_retry` "Retry" (sync icon) -> reload — `NotificationsScreen.kt:181-194`
+- [x] Empty: bell icon, `notifications_empty_title` "You're all caught up" + message `notifications_empty_message` "Friend requests, badges, review replies and likes show up here." (All tab) or `notifications_empty_unread` "No notifications match this filter." (Unread tab) — `NotificationsScreen.kt:195-199`
+- [x] Pull to refresh on the list; ignored if already refreshing or loading; refreshing flag clears when the reload job completes — `NotificationsScreen.kt:200-203`, `NotificationsViewModel.kt:116-121`
+- [x] ⚠︎ Reload keeps existing list on failure: if page fails and list non-empty -> keep list, snackbar `notifications_refresh_failed` "Couldn't refresh notifications" (event RefreshFailed); if list empty -> failed state — `NotificationsViewModel.kt:94-113`
+- [x] After each successful reload/refreshTop: `notificationsRepository.refreshCount()` (updates unread badge); reload also calls `friendsRepository.refreshRequests()` — `NotificationsViewModel.kt:97,112,128,143`
+- [x] ⚠︎ Live updates: on `notificationsRepository.changes` (push/websocket) -> `refreshTop`: if loaded <= 20 items do a full reload; else fetch page 0, prepend only new ids, update existing items in place, keep nextSkip + fresh.size, and ignore if unreadOnly changed meanwhile — `NotificationsViewModel.kt:85,123-145`
+  ↳ iOS: also runs `refreshTop` when the screen comes back from being covered, because `changes` (and the unread and friend streams) are followed only while it's on screen. A page still loading when it is covered is dropped, and the screen loads it again on return (accepted).
+- [x] Infinite paging: footer shown while `nextSkip != null`; spinner footer triggers `loadMore()` (LaunchedEffect keyed on list size); skip guard: no-op if loading, list empty or nextSkip null; results appended with distinct-by-id — `NotificationsScreen.kt:215-237`, `NotificationsViewModel.kt:147-167`
+- [x] Load-more failure: footer replaced by text `notifications_load_more_failed` "Couldn't load more notifications" + text button `notifications_retry` "Retry" -> loadMore — `NotificationsScreen.kt:217-229`
+- [x] Row layout: 40dp picture, text (max 3 lines; read: normal weight + body colour, unread: semi-bold + muted colour), relative time (`formatRelativeTime`, shown only if createdAt > 0), trailing dismiss X (a11y `notifications_dismiss` "Dismiss") — `NotificationsScreen.kt:268-328`
+  ↳ iOS: the trailing X is a trailing swipe action (a full swipe dismisses at once, with no confirmation, as the X did) plus a context-menu "Dismiss". VoiceOver lists both as actions (accepted deviation). The row text is one VoiceOver button, and Accept and Refuse stay separate buttons. The icon tile stays at 20 pt in 40 pt under Dynamic Type, like Android's dp.
+- [x] Unread row: SurfaceLow background + 3dp brand-teal left edge bar; read row plain background — `NotificationsScreen.kt:281-282,331`
+- [x] Picture: friend-request kinds -> user avatar; else `pictureUrl` image (8dp radius) if present; else tile with per-kind icon (UserPlus, Trophy, ThumbsUp, Message, Heart, Hydra logo (cloud gift), AlertTriangle (RA sync failed/credentials invalid), CheckCircle (RA restored), Bell (other)) — `NotificationsScreen.kt:333-371`
+- [x] Row tap: `open(notification)` (mark read) then navigate to target; navigation fails silently (returns false) when no target data — `NotificationsScreen.kt:102-114`, `NotificationTargets.kt:32-67`
+- [x] ⚠︎ Optimistic mark read: item flips to read immediately; on repo failure it reverts (and skip is restored); on success in Unread tab the item is removed, total-1, and if the list becomes empty while nextSkip != null -> reload; in Unread tab nextSkip shifts -1 immediately (rolled back +1 on failure only if still unreadOnly) — `NotificationsViewModel.kt:169-195`
+- [x] Tapping an already-read notification does not call markRead — `NotificationsViewModel.kt:170`
+- [x] ⚠︎ Mark all read: optimistic (all items read); on success in Unread tab removes the previously unread items and sets nextSkip=null; snackbar `notifications_all_read` "All notifications marked as read"; on failure revert only those ids and snackbar `notifications_action_failed` "Couldn't do that. Try again." — `NotificationsViewModel.kt:197-211`
+- [x] ⚠︎ Delete (X): optimistic remove, total-1, nextSkip-1 (>=0); no confirmation; on failure re-insert at the original index (if not already present), total+1, nextSkip+1, snackbar `notifications_action_failed`; repo call passes `wasUnread` so the unread count adjusts — `NotificationsViewModel.kt:213-239`
+  ↳ iOS: started by swipe or the context menu (see Row layout).
+- [x] ⚠︎ Clear all: cancels in-flight page job, optimistic empty list, nextSkip=null; success -> snackbar `notifications_cleared` "Notifications cleared"; failure -> reload + snackbar `notifications_action_failed` — `NotificationsViewModel.kt:241-252`
+- [x] Snackbars shown through the global snackbar host (`LocalSnackbarHostState`) — `NotificationsScreen.kt:85-99`
 
 ### Friend-request notifications (inline actions)
-- [ ] Status by `requestStatus`: answeredRequests[id] (true -> Accepted, false -> Refused) takes precedence; else sender id in pending received requests -> Pending (Accept/Refuse buttons); else sender in friends -> Accepted; else Answered — `NotificationsViewModel.kt:40-48`
-- [ ] Pending: buttons `notifications_accept` "Accept" (filled, 34dp) and `notifications_refuse` "Refuse" (outline, 34dp) — `NotificationsScreen.kt:300-312`
-- [ ] Status labels: `notifications_request_accepted` "Friend request accepted", `notifications_request_refused` "Friend request refused", `notifications_request_answered` "Friend request already answered" — `NotificationsScreen.kt:313-315`
-- [ ] ⚠︎ answerRequest: ignored if id already in answeredRequests; optimistic status; success -> `open(notification)` (marks read) + snackbar `notifications_request_accepted`/`notifications_request_refused` (same copy as status labels); failure -> removes optimistic status, snackbar `notifications_action_failed` — `NotificationsViewModel.kt:254-268`
-- [ ] Pending/friend sets combine live from `friendsRepository.requests` (direction Received) and `friends`; unread count from `notificationsRepository.unreadCount` — `NotificationsViewModel.kt:62-73`
+- [x] Status by `requestStatus`: answeredRequests[id] (true -> Accepted, false -> Refused) takes precedence; else sender id in pending received requests -> Pending (Accept/Refuse buttons); else sender in friends -> Accepted; else Answered — `NotificationsViewModel.kt:40-48`
+- [x] Pending: buttons `notifications_accept` "Accept" (filled, 34dp) and `notifications_refuse` "Refuse" (outline, 34dp) — `NotificationsScreen.kt:300-312`
+  ↳ iOS: `.hydraButton(.primary/.outline, size: .small)`; the buttons stack when they don't fit side by side (Dynamic Type).
+- [x] Status labels: `notifications_request_accepted` "Friend request accepted", `notifications_request_refused` "Friend request refused", `notifications_request_answered` "Friend request already answered" — `NotificationsScreen.kt:313-315`
+- [x] ⚠︎ answerRequest: ignored if id already in answeredRequests; optimistic status; success -> `open(notification)` (marks read) + snackbar `notifications_request_accepted`/`notifications_request_refused` (same copy as status labels); failure -> removes optimistic status, snackbar `notifications_action_failed` — `NotificationsViewModel.kt:254-268`
+- [x] Pending/friend sets combine live from `friendsRepository.requests` (direction Received) and `friends`; unread count from `notificationsRepository.unreadCount` — `NotificationsViewModel.kt:62-73`
 
 ### Notification text and navigation targets (`NotificationTargets.kt`)
-- [ ] FriendRequestReceived `notifications_friend_request_received` "%1$s sent you a friend request" -> `AppRoute.profile(userId:...)` (sender) — `NotificationTargets.kt:10,48`
-- [ ] FriendRequestAccepted `notifications_friend_request_accepted` "%1$s accepted your friend request" -> `AppRoute.profile` (user) — `NotificationTargets.kt:11,49`
-- [ ] BadgeReceived `notifications_badge_received` "You earned a new badge: %1$s" -> my profile (`AppRoute.profile(userId: "self")`; Android passes `ProfileRepository.SELF`) — `NotificationTargets.kt:12,53`, `HydraApp.kt:178`
-- [ ] ReviewUpvoted plural `notifications_review_upvoted` ("Your review of %2$s got an upvote" / "...got %1$d upvotes") -> `AppRoute.reviewThread(gameId:, reviewId:)` — `NotificationTargets.kt:13,50`
-- [ ] ReviewReplied `notifications_review_replied` "%1$s replied to your review of %2$s" -> `AppRoute.reviewThread` — `NotificationTargets.kt:14,51`
-- [ ] ReplyUpvoted plural `notifications_reply_upvoted` ("Your reply on %2$s got an upvote" / "...got %1$d upvotes") -> `AppRoute.reviewThread` — `NotificationTargets.kt:15,52`
-- [ ] SouvenirLiked plural `notifications_souvenir_liked` ("Someone liked your souvenir of %2$s" / "%1$d people liked your souvenir of %2$s"; name = achievementName ?: gameTitle) -> `AppRoute.profile(userId: owner, souvenirId: souvenir)`; if owner or souvenir missing -> my profile — `NotificationTargets.kt:16-21,54-58`, `HydraApp.kt:179`
-- [ ] ScreenshotLiked plural `notifications_screenshot_liked` ("Someone liked your screenshot" / "%1$d people liked your screenshot") -> `AppRoute.screenshot(ownerId:, screenshotId:, browse: [])`; no target -> nothing happens — `NotificationTargets.kt:22,60`
-- [ ] ScreenshotCommented `notifications_screenshot_commented` "%1$s commented on your screenshot" -> `AppRoute.screenshot` (empty browse list) — `NotificationTargets.kt:23,61`
-- [ ] ScreenshotCommentUpvoted plural `notifications_screenshot_comment_upvoted` ("Your comment got an upvote" / "...%1$d upvotes") -> `AppRoute.screenshot` — `NotificationTargets.kt:24,62`
-- [ ] CloudGiftReceived plural `notifications_cloud_gift` ("%1$s gifted you %2$d month of Hydra Cloud" / "...months...") -> `AppRoute.cloudGift(giftId:)`; no giftId -> nothing — `NotificationTargets.kt:25,63`
-- [ ] RetroAchievementsSyncFailed `notifications_ra_sync_failed` "Couldn't sync RetroAchievements for %1$s" -> `AppRoute.game(gameId:)`; no gameId -> nothing — `NotificationTargets.kt:26,59`
-- [ ] RetroAchievementsCredentialsInvalid `notifications_ra_credentials_invalid` "Your RetroAchievements login stopped working. Reconnect it on desktop." (no target; still marks read) — `NotificationTargets.kt:27`
-- [ ] RetroAchievementsCredentialsRestored `notifications_ra_credentials_restored` "Your RetroAchievements connection works again" (no target) — `NotificationTargets.kt:28`
-- [ ] Other `notifications_other` "You have a new notification" (no target) — `NotificationTargets.kt:29`
-- [ ] ⚠︎ `openNotificationTarget` returns Boolean (handled or not) used by push-tap handling: if a push tap isn't handled it falls back to `AppRoute.notifications` — `NotificationTargets.kt:32-67`, `PushEffects.kt:60`
+- [x] FriendRequestReceived `notifications_friend_request_received` "%1$s sent you a friend request" -> `AppRoute.profile(userId:...)` (sender) — `NotificationTargets.kt:10,48`
+- [x] FriendRequestAccepted `notifications_friend_request_accepted` "%1$s accepted your friend request" -> `AppRoute.profile` (user) — `NotificationTargets.kt:11,49`
+- [x] BadgeReceived `notifications_badge_received` "You earned a new badge: %1$s" -> my profile (`AppRoute.profile(userId: "self")`; Android passes `ProfileRepository.SELF`) — `NotificationTargets.kt:12,53`, `HydraApp.kt:178`
+  ↳ iOS: `AppRoute.profile(userId: ProfileRepositoryConstants.selfId)`, which is "me", the same as Android's `ProfileRepository.SELF`.
+- [x] ReviewUpvoted plural `notifications_review_upvoted` ("Your review of %2$s got an upvote" / "...got %1$d upvotes") -> `AppRoute.reviewThread(gameId:, reviewId:)` — `NotificationTargets.kt:13,50`
+- [x] ReviewReplied `notifications_review_replied` "%1$s replied to your review of %2$s" -> `AppRoute.reviewThread` — `NotificationTargets.kt:14,51`
+- [x] ReplyUpvoted plural `notifications_reply_upvoted` ("Your reply on %2$s got an upvote" / "...got %1$d upvotes") -> `AppRoute.reviewThread` — `NotificationTargets.kt:15,52`
+- [x] SouvenirLiked plural `notifications_souvenir_liked` ("Someone liked your souvenir of %2$s" / "%1$d people liked your souvenir of %2$s"; name = achievementName ?: gameTitle) -> `AppRoute.profile(userId: owner, souvenirId: souvenir)`; if owner or souvenir missing -> my profile — `NotificationTargets.kt:16-21,54-58`, `HydraApp.kt:179`
+- [x] ScreenshotLiked plural `notifications_screenshot_liked` ("Someone liked your screenshot" / "%1$d people liked your screenshot") -> `AppRoute.screenshot(ownerId:, screenshotId:, browse: [])`; no target -> nothing happens — `NotificationTargets.kt:22,60`
+- [x] ScreenshotCommented `notifications_screenshot_commented` "%1$s commented on your screenshot" -> `AppRoute.screenshot` (empty browse list) — `NotificationTargets.kt:23,61`
+- [x] ScreenshotCommentUpvoted plural `notifications_screenshot_comment_upvoted` ("Your comment got an upvote" / "...%1$d upvotes") -> `AppRoute.screenshot` — `NotificationTargets.kt:24,62`
+- [x] CloudGiftReceived plural `notifications_cloud_gift` ("%1$s gifted you %2$d month of Hydra Cloud" / "...months...") -> `AppRoute.cloudGift(giftId:)`; no giftId -> nothing — `NotificationTargets.kt:25,63`
+- [x] RetroAchievementsSyncFailed `notifications_ra_sync_failed` "Couldn't sync RetroAchievements for %1$s" -> `AppRoute.game(gameId:)`; no gameId -> nothing — `NotificationTargets.kt:26,59`
+- [x] RetroAchievementsCredentialsInvalid `notifications_ra_credentials_invalid` "Your RetroAchievements login stopped working. Reconnect it on desktop." (no target; still marks read) — `NotificationTargets.kt:27`
+- [x] RetroAchievementsCredentialsRestored `notifications_ra_credentials_restored` "Your RetroAchievements connection works again" (no target) — `NotificationTargets.kt:28`
+- [x] Other `notifications_other` "You have a new notification" (no target) — `NotificationTargets.kt:29`
+- [x] ⚠︎ `openNotificationTarget` returns Boolean (handled or not) used by push-tap handling: if a push tap isn't handled it falls back to `AppRoute.notifications` — `NotificationTargets.kt:32-67`, `PushEffects.kt:60`
+  ↳ iOS: `notificationRoute(for:)` returns `AppRoute?`. Push taps (`PushTarget.route(for:)`) fall back to `.notifications` on nil, and `everyKindRoutesAsAndroid` checks every kind.
 
 ### Possible gaps (no iOS equivalent planned)
 - Push notification tap routing (`PushNavigationEffect` opens target via `openNotificationTarget`, falls back to the notifications list) — `PushEffects.kt:60`. ios/AGENTS.md only says "Push goes through APNs directly"; no route/tap-handling spec; verify iOS wires push taps to the same targets.
@@ -1772,39 +1792,50 @@ Files: `GameScreenshotsScreen.kt`, `GameScreenshotsViewModel.kt`, `ScreenshotScr
 Files: `RecompilationScreen.kt`, `RecompilationViewModel.kt`, `MarkdownImages.kt`, `navigation/RecompilationNavigation.kt`. No analytics, no haptics. Tested level label and medal come from core/ui (`RecompilationUi.kt:61`).
 
 ### Navigation
-- [ ] `AppRoute.recompilation(objectId:slug:)` = `RecompilationRoute` — `RecompilationNavigation.kt:11-14`
-- [ ] Reviews card opens `AppRoute.reviews(gameId: "<CLASSICS_SHOP>:<objectId>", recompilationSlug: slug, recompilationName: name)` — `RecompilationScreen.kt:176`, `GameNavigation.kt:65-66`
-- [ ] About "Game" row opens `AppRoute.game(gameId: "launchbox:<objectId>")` using back-to-game navigation (pops to an existing Game entry if present) — `RecompilationScreen.kt:583-585,685`, `HydraApp.kt:292`
-- [ ] GitHub buttons open the repository URL externally (system URL handler) — `RecompilationScreen.kt:422-428,595-598`
+- [x] `AppRoute.recompilation(objectId:slug:)` = `RecompilationRoute` — `RecompilationNavigation.kt:11-14`
+- [x] Reviews card opens `AppRoute.reviews(gameId: "<CLASSICS_SHOP>:<objectId>", recompilationSlug: slug, recompilationName: name)` — `RecompilationScreen.kt:176`, `GameNavigation.kt:65-66`
+- [x] About "Game" row opens `AppRoute.game(gameId: "launchbox:<objectId>")` using back-to-game navigation (pops to an existing Game entry if present) — `RecompilationScreen.kt:583-585,685`, `HydraApp.kt:292`
+  ↳ iOS: `stack.back(to:orPush:)` pops to the game page when that's the screen below, else pushes it (was a plain push).
+- [x] GitHub buttons open the repository URL externally (system URL handler) — `RecompilationScreen.kt:422-428,595-598`
+  ↳ iOS: `openURL`, which opens Safari or the GitHub app.
 
 ### Recompilation screen
-- [ ] Single LazyColumn: hero first, then state-dependent content (no top bar; hero has a back arrow, a11y "Back") — `RecompilationScreen.kt:132-137,243-251`
-- [ ] Hero: blurred hero banner at 0.7 alpha with vertical scrim, 72 dp rounded icon, project name, "by %s" (`recomp_by`), PC note "A PC version of this game. Install and play it from Hydra on your PC." (`recomp_pc_note`) — shown once details are loaded — `RecompilationScreen.kt:235-296`
-- [ ] ⚠︎ Playtime line in hero only if the classics library entry exists (`libraryGames.includes("<classics>:<objectId>")`): playtime <= 0 -> "You haven't played %s yet" (game title); else "Played for %s" (formatted playtime); clock icon — `RecompilationScreen.kt:271-283`, `RecompilationViewModel.kt:64-66`
-- [ ] Loading details: three 120 dp skeleton cards — `RecompilationScreen.kt:154-158`
-- [ ] NotFound: monitor icon "Project not found" / "This PC version isn't available right now." (no retry) — `RecompilationScreen.kt:139-145`
-- [ ] Failed: "Couldn't load this project" / "Check your connection and try again." + "Try again" (reloads all three requests) — `RecompilationScreen.kt:146-153`
-- [ ] ⚠︎ Load fires three parallel requests (details, README in device locale language tag, releases); each updates independently; README and notes markdown are parsed off-main — `RecompilationViewModel.kt:79-96,116-118`
-- [ ] ⚠︎ Error mapping per request: `NotFoundException` -> NotFound, any other -> Failed; cancellation propagates — `RecompilationViewModel.kt:120-128`
-- [ ] Tabs: "Overview" and "Releases" (count badge = release count, only when > 0 and loaded); tab state not persisted across recreation — `RecompilationScreen.kt:160-169`, `RecompilationViewModel.kt:40,113`
+- [x] Single LazyColumn: hero first, then state-dependent content (no top bar; hero has a back arrow, a11y "Back") — `RecompilationScreen.kt:132-137,243-251`
+  ↳ iOS: one `ScrollView` + `LazyVStack`. The back arrow is the system back button on a transparent navigation bar, with swipe-back; VoiceOver says "Back".
+- [x] Hero: blurred hero banner at 0.7 alpha with vertical scrim, 72 dp rounded icon, project name, "by %s" (`recomp_by`), PC note "A PC version of this game. Install and play it from Hydra on your PC." (`recomp_pc_note`) — shown once details are loaded — `RecompilationScreen.kt:235-296`
+  ↳ iOS: `BannerBackground` at 0.7 with the same three-stop scrim. It now runs up under the bars to the top of the screen, as Android's edge-to-edge hero (it used to stop at the bar).
+- [x] ⚠︎ Playtime line in hero only if the classics library entry exists (`libraryGames.includes("<classics>:<objectId>")`): playtime <= 0 -> "You haven't played %s yet" (game title); else "Played for %s" (formatted playtime); clock icon — `RecompilationScreen.kt:271-283`, `RecompilationViewModel.kt:64-66`
+- [x] Loading details: three 120 dp skeleton cards — `RecompilationScreen.kt:154-158`
+- [x] NotFound: monitor icon "Project not found" / "This PC version isn't available right now." (no retry) — `RecompilationScreen.kt:139-145`
+- [x] Failed: "Couldn't load this project" / "Check your connection and try again." + "Try again" (reloads all three requests) — `RecompilationScreen.kt:146-153`
+- [x] ⚠︎ Load fires three parallel requests (details, README in device locale language tag, releases); each updates independently; README and notes markdown are parsed off-main — `RecompilationViewModel.kt:79-96,116-118`
+  ↳ iOS: a task group for the parts still loading; parsing is `@concurrent`. Leaving drops the requests still running, and coming back fetches only those, so nothing is fetched twice and nothing blanks.
+- [x] ⚠︎ Error mapping per request: `NotFoundException` -> NotFound, any other -> Failed; cancellation propagates — `RecompilationViewModel.kt:120-128`
+- [x] Tabs: "Overview" and "Releases" (count badge = release count, only when > 0 and loaded); tab state not persisted across recreation — `RecompilationScreen.kt:160-169`, `RecompilationViewModel.kt:40,113`
 
 ### Overview tab
-- [ ] "Tested on Hydra" card: tested medal (28 dp) + level label + plural "%1$d of %2$d features work" (working count of total) — `RecompilationScreen.kt:327-342`
-- [ ] Feature rows (divider above when any): Launches from Hydra / Tracks playtime / Cloud saves / Controller; status circle: Works = filled check, Testing = clock + trailing "Testing", Unsupported = close; works text is brighter — `RecompilationScreen.kt:343-391`
-- [ ] Reviews card (tappable, chevron): star icon, average rating formatted "%.1f" or "No rating yet", plural "%d review(s)" — `RecompilationScreen.kt:298-319`
-- [ ] README section: title "README", subtitle "From %s" (repository name, only if not blank), outline "GitHub" button when repository URL exists; while loading a 160 dp skeleton; no markdown -> "README unavailable." — `RecompilationScreen.kt:398-469`
-- [ ] ⚠︎ README collapse: preview = first 8 non-invisible markdown blocks, also clipped to 260 dp with a 64 dp fade-out gradient; "Show full README" button only when content is taller than 260 dp or has more than 8 blocks; HTML blocks, EOL, whitespace nodes ignored — `RecompilationScreen.kt:97-101,471-526`
-- [ ] ⚠︎ README expanded: header becomes a sticky header with a chevron-up "Show less" button, and is un-pinned again right after the README body (a second sticky spacer ends the pin); collapsing scrolls the README header back into view if it scrolled off — `RecompilationScreen.kt:116-131,180-193,394-396`
-- [ ] ⚠︎ Expanded choice only counts while a README document exists (reset if README reloads empty); stored saveable — `RecompilationScreen.kt:116-117`
-- [ ] Markdown rendering: headings h1-h6, paragraphs, bullets, ordered lists, quotes (secondary colour), code blocks, inline code, tables, dividers; links styled but INERT (taps do nothing); raw HTML blocks dropped; images loaded at screen width with remembered sizes (LRU 256) to avoid layout jumps; failed image takes 1x1 size — `RecompilationScreen.kt:528-574`, `MarkdownImages.kt:25-69`
-- [ ] "About the project" card rows: Game (gamepad, tappable) — game title; Version (only if `versionName`): "<version> · <medium date>" when release date known; Systems (only non-empty): "Windows"/"Linux"/"macOS" (unknown strings shown raw) joined ", "; License; Requires (rom requirement); divider + "GitHub repository" row (external-link, value = repo name) when URL exists; values right-aligned max 3 lines — `RecompilationScreen.kt:577-637`
-- [ ] Own-copy note below card, only if rom requirement present: "You need your own legally obtained copy of the original game. Hydra doesn't provide game files." — `RecompilationScreen.kt:601-603`
+- [x] "Tested on Hydra" card: tested medal (28 dp) + level label + plural "%1$d of %2$d features work" (working count of total) — `RecompilationScreen.kt:327-342`
+- [x] Feature rows (divider above when any): Launches from Hydra / Tracks playtime / Cloud saves / Controller; status circle: Works = filled check, Testing = clock + trailing "Testing", Unsupported = close; works text is brighter — `RecompilationScreen.kt:343-391`
+- [x] Reviews card (tappable, chevron): star icon, average rating formatted "%.1f" or "No rating yet", plural "%d review(s)" — `RecompilationScreen.kt:298-319`
+- [x] README section: title "README", subtitle "From %s" (repository name, only if not blank), outline "GitHub" button when repository URL exists; while loading a 160 dp skeleton; no markdown -> "README unavailable." — `RecompilationScreen.kt:398-469`
+- [x] ⚠︎ README collapse: preview = first 8 non-invisible markdown blocks, also clipped to 260 dp with a 64 dp fade-out gradient; "Show full README" button only when content is taller than 260 dp or has more than 8 blocks; HTML blocks, EOL, whitespace nodes ignored — `RecompilationScreen.kt:97-101,471-526`
+  ↳ iOS: `MarkdownDocument.previewBlocks` counts top-level blocks after HTML blocks are dropped.
+- [x] ⚠︎ README expanded: header becomes a sticky header with a chevron-up "Show less" button, and is un-pinned again right after the README body (a second sticky spacer ends the pin); collapsing scrolls the README header back into view if it scrolled off — `RecompilationScreen.kt:116-131,180-193,394-396`
+  ↳ iOS: a pinned `Section` header around the README body, so it unpins where the body ends. Show less while it is pinned collapses without animation and scrolls the header back under the bar; animated, it landed under the back button.
+- [x] ⚠︎ Expanded choice only counts while a README document exists (reset if README reloads empty); stored saveable — `RecompilationScreen.kt:116-117`
+- [x] Markdown rendering: headings h1-h6, paragraphs, bullets, ordered lists, quotes (secondary colour), code blocks, inline code, tables, dividers; links styled but INERT (taps do nothing); raw HTML blocks dropped; images loaded at screen width with remembered sizes (LRU 256) to avoid layout jumps; failed image takes 1x1 size — `RecompilationScreen.kt:528-574`, `MarkdownImages.kt:25-69`
+  ↳ iOS: parsed with Foundation's `AttributedString(markdown:)` (`MarkdownParser`). Links are plain text (inert). HTML blocks are dropped with CommonMark's rules: comments, `<?…?>`, `<!…>`, CDATA and script/pre/style/textarea end at their closing marker, and block-level tags may cut into a paragraph (before, a one-line comment swallowed the next paragraph, and a `<div>` right after text leaked its contents). Images take the column width at most, are cached by `RemoteImageLoader`, and a failed one takes no room. Deviation: a `#gh-light-mode-only` picture is skipped, since Hydra is always dark. GitHub alerts (`> [!NOTE]`) show as plain quotes, as on Android. Fixtures typed from memory of the Zelda64Recomp, sm64-port, Ship of Harkinian and UnleashedRecomp READMEs are in `ReadmeFixtureTests`.
+- [x] "About the project" card rows: Game (gamepad, tappable) — game title; Version (only if `versionName`): "<version> · <medium date>" when release date known; Systems (only non-empty): "Windows"/"Linux"/"macOS" (unknown strings shown raw) joined ", "; License; Requires (rom requirement); divider + "GitHub repository" row (external-link, value = repo name) when URL exists; values right-aligned max 3 lines — `RecompilationScreen.kt:577-637`
+  ↳ iOS: at accessibility text sizes, a row's value goes under its label instead of beside it.
+- [x] Own-copy note below card, only if rom requirement present: "You need your own legally obtained copy of the original game. Hydra doesn't provide game files." — `RecompilationScreen.kt:601-603`
 
 ### Releases tab
-- [ ] Loading: single 120 dp skeleton; Failed/NotFound: download icon "Couldn't load this project" / "Check your connection and try again." + "Try again" (reloads releases only) — `RecompilationScreen.kt:198-209`, `RecompilationViewModel.kt:98-104`
-- [ ] Empty: download icon "No releases yet" / "This project hasn't published a release." — `RecompilationScreen.kt:210-217`
-- [ ] Release card: title (semibold) + "Latest" pill when `isLatest`, medium-format publish date, notes markdown; no notes -> "No release notes." — `RecompilationScreen.kt:640-683`
-- [ ] ⚠︎ Notes collapse at 140 dp (same 8-block rule, fade to card colour) with "Show more" / "Show less"; expanded state per card (saveable); collapsing scrolls the card top into view (accounting for status-bar inset) — `RecompilationScreen.kt:98,222,668-679`
+- [x] Loading: single 120 dp skeleton; Failed/NotFound: download icon "Couldn't load this project" / "Check your connection and try again." + "Try again" (reloads releases only) — `RecompilationScreen.kt:198-209`, `RecompilationViewModel.kt:98-104`
+- [x] Empty: download icon "No releases yet" / "This project hasn't published a release." — `RecompilationScreen.kt:210-217`
+- [x] Release card: title (semibold) + "Latest" pill when `isLatest`, medium-format publish date, notes markdown; no notes -> "No release notes." — `RecompilationScreen.kt:640-683`
+  ↳ iOS: the card fills the width with or without notes (it used to hug a card with no notes), and the Latest pill never truncates.
+- [x] ⚠︎ Notes collapse at 140 dp (same 8-block rule, fade to card colour) with "Show more" / "Show less"; expanded state per card (saveable); collapsing scrolls the card top into view (accounting for status-bar inset) — `RecompilationScreen.kt:98,222,668-679`
+  ↳ iOS: same collapse-and-scroll as the README header. Expanded state is per card (`@State`).
 
 ### Possible gaps (no iOS equivalent planned)
 - Markdown renderer (multiplatform-markdown) with inert links and async image sizing has no counterpart listed in AGENTS.md; iOS needs its own markdown view that drops HTML blocks and ignores link taps — `RecompilationScreen.kt:528-574`, `MarkdownImages.kt`

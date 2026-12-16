@@ -5,12 +5,22 @@ import HydraModel
 import HydraUI
 
 /// Entry point the app target routes to. Keep this initializer's signature: `ios/App` calls it.
+///
+/// `-HydraOpen` states (Debug): `notifications.loading`, `notifications.failed`,
+/// `notifications.empty`, `notifications.loadMoreFailed` (a long inbox whose second page fails)
+/// and `notifications.refreshFailed` (pull to refresh failing over a loaded list) shape the data;
+/// `notifications.unread` opens the Unread tab, `notifications.clear` the Clear all alert (see
+/// `DebugStates.swift`).
 public struct NotificationsScreen: View {
     @State private var model: NotificationsViewModel
 
     public init(dependencies: HydraDependencies) {
+        var notifications = dependencies.notifications
+        #if DEBUG
+        notifications = DebugNotificationsState.wrap(notifications)
+        #endif
         _model = State(initialValue: NotificationsViewModel(
-            notifications: dependencies.notifications,
+            notifications: notifications,
             friends: dependencies.friends
         ))
     }
@@ -73,6 +83,21 @@ struct NotificationsContent: View {
                 Text("Every notification will be removed. This can't be undone.")
             }
             .onAppear { model.onEvent = show }
+            #if DEBUG
+            .task {
+                switch UserDefaults.standard.string(forKey: "HydraOpen") {
+                case "notifications.unread": model.setUnreadOnly(true)
+                case "notifications.clear":
+                    // After the push settles: an alert asked for mid-transition never shows.
+                    try? await Task.sleep(for: .seconds(1))
+                    confirmClear = true
+                case "notifications.refreshFailed":
+                    try? await Task.sleep(for: .seconds(1))
+                    await model.pullToRefresh()
+                default: break
+                }
+            }
+            #endif
     }
 
     @ViewBuilder
@@ -107,19 +132,21 @@ struct NotificationsContent: View {
                 NotificationRow(
                     notification: notification,
                     requestStatus: state.requestStatus(for: notification),
+                    onOpen: { openTarget(notification) },
                     onAnswer: { model.answerRequest(notification, accept: $0) }
                 )
                 .contentShape(.rect)
                 .onTapGesture { openTarget(notification) }
-                .accessibilityAddTraits(.isButton)
+                // Android's trailing X: swipe (a full swipe dismisses at once, as the X did, with
+                // no confirmation) and the long-press menu. VoiceOver lists both as actions.
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     Button(role: .destructive) { model.delete(notification) } label: {
-                        Label("Dismiss", systemImage: HydraIcon.trash.systemName ?? "trash")
+                        Label("Dismiss", systemImage: "xmark")
                     }
                 }
                 .contextMenu {
                     Button(role: .destructive) { model.delete(notification) } label: {
-                        Label("Dismiss", systemImage: HydraIcon.trash.systemName ?? "trash")
+                        Label("Dismiss", systemImage: "xmark")
                     }
                 }
                 .listRowInsets(EdgeInsets())
@@ -182,34 +209,42 @@ struct NotificationsContent: View {
 private struct NotificationRow: View {
     let notification: HydraNotification
     let requestStatus: FriendRequestStatus?
+    let onOpen: () -> Void
     let onAnswer: (_ accept: Bool) -> Void
 
     var body: some View {
         let unread = !notification.isRead
         HStack(alignment: .top, spacing: 12) {
-            NotificationPicture(notification: notification)
+            NotificationPicture(notification: notification).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(notificationText(for: notification.kind))
-                    .font(unread ? HydraFont.body.weight(.semibold) : HydraFont.body)
-                    .foregroundStyle(unread ? HydraColors.muted : HydraColors.body)
-                    .lineLimit(3)
-                if notification.createdAt > 0 {
-                    Text(formatRelativeTime(notification.createdAt))
-                        .font(HydraFont.labelSmall)
-                        .foregroundStyle(HydraColors.secondary)
+                // One VoiceOver button for what the row says (Android's clickable Row with role
+                // Button, merged text); Accept and Refuse stay their own buttons.
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(notificationText(for: notification.kind))
+                        .font(unread ? HydraFont.body.weight(.semibold) : HydraFont.body)
+                        .foregroundStyle(unread ? HydraColors.muted : HydraColors.body)
+                        .lineLimit(3)
+                    if notification.createdAt > 0 {
+                        Text(formatRelativeTime(notification.createdAt))
+                            .font(HydraFont.labelSmall)
+                            .foregroundStyle(HydraColors.secondary)
+                    }
+                    switch requestStatus {
+                    case .accepted: requestStatusText("Friend request accepted")
+                    case .refused: requestStatusText("Friend request refused")
+                    case .answered: requestStatusText("Friend request already answered")
+                    case nil, .pending: EmptyView()
+                    }
                 }
-                switch requestStatus {
-                case nil:
-                    EmptyView()
-                case .pending:
-                    HStack(spacing: 8) {
-                        Button("Accept") { onAnswer(true) }.hydraButton(.primary, size: .small)
-                        Button("Refuse") { onAnswer(false) }.hydraButton(.outline, size: .small)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, onOpen)
+                if requestStatus == .pending {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { answerButtons }
+                        VStack(alignment: .leading, spacing: 8) { answerButtons }
                     }
                     .padding(.top, 4)
-                case .accepted: requestStatusText("Friend request accepted")
-                case .refused: requestStatusText("Friend request refused")
-                case .answered: requestStatusText("Friend request already answered")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -221,6 +256,11 @@ private struct NotificationRow: View {
             if unread { HydraColors.brandTeal.frame(width: 3) }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder private var answerButtons: some View {
+        Button("Accept") { onAnswer(true) }.hydraButton(.primary, size: .small)
+        Button("Refuse") { onAnswer(false) }.hydraButton(.outline, size: .small)
     }
 
     private func requestStatusText(_ text: String) -> some View {
@@ -239,7 +279,11 @@ private struct NotificationPicture: View {
                 .frame(width: 40, height: 40)
                 .clipShape(.hydraRounded(HydraRadius.medium))
         } else {
+            // Fixed, like the 40 pt tile and the avatar beside it (Android's 20dp icon): a glyph
+            // that grows with Dynamic Type spills out of its tile.
             HydraIconImage(notification.kind.icon, size: 20)
+                .font(.system(size: 17))
+                .dynamicTypeSize(.large)
                 .foregroundStyle(HydraColors.body)
                 .frame(width: 40, height: 40)
                 .background(HydraColors.surfaceHigh, in: .hydraRounded(HydraRadius.medium))

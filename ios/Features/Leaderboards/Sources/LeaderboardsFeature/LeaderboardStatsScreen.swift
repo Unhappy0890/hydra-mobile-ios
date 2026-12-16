@@ -26,12 +26,16 @@ public struct LeaderboardStatsScreen: View {
     @State private var model: LeaderboardStatsViewModel
 
     public init(dependencies: HydraDependencies) {
-        _model = State(initialValue: LeaderboardStatsViewModel(repository: dependencies.leaderboards))
+        var repository = dependencies.leaderboards
+        #if DEBUG
+        repository = DebugLeaderboardState.wrap(repository)
+        #endif
+        _model = State(initialValue: LeaderboardStatsViewModel(repository: repository))
     }
 
     public var body: some View {
         StatsContent(model: model)
-            .task { await model.start() }
+            .task(id: model.reloads) { await model.load() }
     }
 }
 
@@ -102,9 +106,9 @@ private struct FriendStreaks: View {
             Text("No friend is on a streak right now. A day counts after 15 minutes of play.")
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.body)
-            Button("Find friends", action: onFindFriends)
+            // Full width, as Android's `Modifier.fillMaxWidth()` buttons: the label fills, not the frame.
+            Button(action: onFindFriends) { Text("Find friends").frame(maxWidth: .infinity) }
                 .hydraButton(.outline, size: .regular)
-                .frame(maxWidth: .infinity)
         } else {
             VStack(spacing: 8) {
                 ForEach(friends.prefix(shown), id: \.user.id) { friend in
@@ -112,9 +116,8 @@ private struct FriendStreaks: View {
                 }
             }
             if friends.count > shown {
-                Button("Show more") { shown += streaksPage }
+                Button { shown += streaksPage } label: { Text("Show more").frame(maxWidth: .infinity) }
                     .hydraButton(.outline, size: .regular)
-                    .frame(maxWidth: .infinity)
             }
         }
     }
@@ -123,17 +126,27 @@ private struct FriendStreaks: View {
 private struct FriendStreakRow: View {
     let friend: FriendStreak
     let onClick: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var streak: some View {
+        Text(daysText(friend.days)).font(HydraFont.body.weight(.bold)).foregroundStyle(HydraColors.muted)
+    }
 
     var body: some View {
         Button(action: onClick) {
             HStack(spacing: 8) {
                 UserAvatar(user: friend.user.toSummary(), size: 40, presence: friend.online ? .online : .offline, ringColor: cardSurface)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(friend.user.displayName).font(HydraFont.bodySmall).foregroundStyle(HydraColors.muted).lineLimit(1)
+                    Text(friend.user.displayName).font(HydraFont.bodySmall).foregroundStyle(HydraColors.muted)
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                     Text(friend.online ? "Online" : "Offline").font(HydraFont.labelSmall.weight(.regular)).foregroundStyle(HydraColors.body.opacity(0.7))
+                    // At accessibility sizes the streak goes under the name: beside it, it left the
+                    // name a few letters and split "Online" in two.
+                    if typeSize.isAccessibilitySize { streak }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(daysText(friend.days)).font(HydraFont.body.weight(.bold)).foregroundStyle(HydraColors.muted)
+                // Measured before the name, as Android's unweighted Row child: the streak never wraps.
+                if !typeSize.isAccessibilitySize { streak.layoutPriority(1) }
             }
             .padding(.horizontal, 16).padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 72)
@@ -199,10 +212,23 @@ private struct ActivityHeatmap: View {
         let today = LocalDate(utc: Date())
         let byDate = Dictionary(activity.days.map { ($0.date, $0) }, uniquingKeysWith: { first, _ in first })
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .center) {
-                Text("Activity").font(HydraFont.titleSmall.weight(.bold)).foregroundStyle(HydraColors.muted).frame(maxWidth: .infinity, alignment: .leading)
-                StreakStat(label: "Current", days: activity.currentStreak)
-                StreakStat(label: "Best", days: activity.bestStreak).padding(.leading, 12)
+            // Title and streaks share a line while they fit; with large type the streaks drop
+            // under the title instead of being squeezed a letter per line.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center) {
+                    activityTitle.frame(maxWidth: .infinity, alignment: .leading)
+                    streakStats
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    activityTitle
+                    ViewThatFits(in: .horizontal) {
+                        streakStats
+                        VStack(alignment: .leading, spacing: 4) {
+                            StreakStat(label: "Current", days: activity.currentStreak)
+                            StreakStat(label: "Best", days: activity.bestStreak)
+                        }
+                    }
+                }
             }
             VStack(alignment: .leading, spacing: 4) {
                 grid(columns: columns, today: today, byDate: byDate)
@@ -213,6 +239,18 @@ private struct ActivityHeatmap: View {
                 min(max(Int((proxy.size.width - dayLabelWidth - cellGap) / (cellSize + cellGap)), 1), maxWeeks)
             } action: { columns = $0 }
         }
+    }
+
+    private var activityTitle: some View {
+        Text("Activity").font(HydraFont.titleSmall.weight(.bold)).foregroundStyle(HydraColors.muted)
+    }
+
+    private var streakStats: some View {
+        HStack(spacing: 12) {
+            StreakStat(label: "Current", days: activity.currentStreak)
+            StreakStat(label: "Best", days: activity.bestStreak)
+        }
+        .fixedSize()
     }
 
     private func firstMonday(columns: Int, today: LocalDate) -> Date {
@@ -227,9 +265,10 @@ private struct ActivityHeatmap: View {
         let labelled = monthLabelColumns(mondays)
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: cellGap) {
-                Color.clear.frame(width: dayLabelWidth, height: 14)
+                // An invisible label sizes the row's height to the month names at any text size.
+                Text("M").font(HydraFont.labelSmall.weight(.regular)).hidden().frame(width: dayLabelWidth, alignment: .leading)
                 ForEach(mondays.indices, id: \.self) { index in
-                    Color.clear.frame(width: cellSize, height: 14)
+                    Color.clear.frame(width: cellSize)
                         .overlay(alignment: .leading) {
                             if labelled.contains(index) {
                                 Text(monthName(weeks[index]))
@@ -263,7 +302,9 @@ private struct ActivityHeatmap: View {
                                         .frame(width: cellSize, height: cellSize)
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel(date.iso)
+                                // The day as the readout under the grid says it, not an ISO date.
+                                .accessibilityLabel(selectedDayText(date: date, today: today, day: byDate[date]))
+                                .accessibilityAddTraits(date == selected ? .isSelected : [])
                             }
                         }
                     }
@@ -328,10 +369,15 @@ private struct SelectedDay: View {
     }
 }
 
-func selectedDayText(date: LocalDate, today: LocalDate, day: PlayDay?) -> String {
+/// The heatmap's readout. Dates other than today and yesterday use Android's fixed `EEE, d MMM`
+/// pattern ("Wed, 17 Dec"): the order stays put in every locale, only the names translate.
+func selectedDayText(date: LocalDate, today: LocalDate, day: PlayDay?, locale: Locale = .current) -> String {
+    let dayMonth = Date.VerbatimFormatStyle(
+        format: "\(weekday: .abbreviated), \(day: .defaultDigits) \(month: .abbreviated)",
+        locale: locale, timeZone: utc.timeZone, calendar: utc
+    )
     let yesterday = utc.date(byAdding: .day, value: -1, to: today.utcDate).map { LocalDate(utc: $0) }
-    let label = date == today ? "Today" : date == yesterday ? "Yesterday"
-        : date.utcDate.formatted(Date.FormatStyle(timeZone: utc.timeZone).weekday(.abbreviated).day().month(.abbreviated))
+    let label = date == today ? "Today" : date == yesterday ? "Yesterday" : dayMonth.format(date.utcDate)
     let seconds = day?.seconds ?? 0
     let hours = Int(seconds / 3_600)
     let minutes = Int((seconds % 3_600) / 60)
@@ -347,11 +393,11 @@ func selectedDayText(date: LocalDate, today: LocalDate, day: PlayDay?) -> String
 #Preview("Stats") {
     let dependencies = HydraDependencies.fake()
     let model = LeaderboardStatsViewModel(repository: dependencies.leaderboards)
-    NavigationStack { StatsContent(model: model).task { await model.start() } }.preferredColorScheme(.dark)
+    NavigationStack { StatsContent(model: model).task(id: model.reloads) { await model.load() } }.preferredColorScheme(.dark)
 }
 
 #Preview("Unavailable") {
     let repository = FakeLeaderboardsRepository(features: LeaderboardFeatures(known: true, enabled: false, extended: false, reports: false))
     let model = LeaderboardStatsViewModel(repository: repository)
-    NavigationStack { StatsContent(model: model).task { await model.start() } }.preferredColorScheme(.dark)
+    NavigationStack { StatsContent(model: model).task(id: model.reloads) { await model.load() } }.preferredColorScheme(.dark)
 }

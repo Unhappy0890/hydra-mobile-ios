@@ -66,6 +66,13 @@ final class NotificationsViewModel {
         async let unread: Void = observeUnreadCount()
         async let changes: Void = observeChanges()
         _ = await (requests, friends, unread, changes)
+        // Covered or gone: drop the page in flight. Coming back refreshes (`refreshTop`), and an
+        // interrupted "load more" is asked for again by the footer.
+        if let pageJob {
+            pageJob.cancel()
+            self.pageJob = nil
+            uiState.loading = false
+        }
     }
 
     private func observeRequests() async {

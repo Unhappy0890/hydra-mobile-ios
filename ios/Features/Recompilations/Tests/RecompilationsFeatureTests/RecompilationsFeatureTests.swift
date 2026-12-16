@@ -83,12 +83,19 @@ private func paragraphs(_ blocks: [MarkdownBlock]) -> [String] { blocks.map { St
     }
 }
 
+/// Counts README requests, and can hold them until a test lets go.
+private final class ReadmeGate: @unchecked Sendable {
+    var calls = 0
+    var hold = true
+}
+
 /// A repository that fails the way a test says.
 private struct StubRecompilations: RecompilationsRepository {
     var base = FakeRecompilationsRepository()
     var detailsError: (any Error)?
     var readmeMarkdown: String?? = .none
     var releasesError: (any Error)?
+    var readmeGate: ReadmeGate?
     struct Boom: Error {}
 
     var enabled: AsyncStream<Bool> { base.enabled }
@@ -99,6 +106,10 @@ private struct StubRecompilations: RecompilationsRepository {
         return try await base.details(objectId: objectId, slug: slug)
     }
     func readme(objectId: String, slug: String, language: String) async throws -> RecompilationReadme {
+        if let readmeGate {
+            readmeGate.calls += 1
+            while readmeGate.hold { try await Task.sleep(for: .milliseconds(5)) }
+        }
         if let readmeMarkdown { return RecompilationReadme(markdown: readmeMarkdown, translatedTo: nil) }
         return try await base.readme(objectId: objectId, slug: slug, language: language)
     }
@@ -187,5 +198,45 @@ private func model(_ repo: StubRecompilations, library: FakeLibraryRepository = 
         await wait { model.libraryEntry != nil }
         #expect(model.libraryEntry?.playtimeMinutes == 90)
         task.cancel()
+    }
+
+    /// A pushed screen covers it while the README is still loading: that request is dropped, and
+    /// coming back asks for the README again but keeps the details and releases it already has.
+    @Test func leavingMidLoadRestartsOnlyWhatWasMissing() async {
+        let gate = ReadmeGate()
+        let model = model(StubRecompilations(readmeGate: gate))
+        let shown = Task { await model.start() }
+        await wait { model.uiState.details.value != nil && model.uiState.releases.value != nil && gate.calls == 1 }
+        shown.cancel()
+        await shown.value
+        #expect(model.uiState.readme.isLoading)
+        gate.hold = false
+        let back = Task { await model.start() }
+        await wait { !model.uiState.readme.isLoading }
+        #expect(gate.calls == 2)
+        #expect((model.uiState.readme.value ?? nil) != nil)
+        #expect(model.uiState.details.value != nil)
+        back.cancel()
+    }
+
+    /// Back from Reviews or the game page: everything is still there and nothing is fetched again
+    /// (Android loads once, in the ViewModel's init).
+    @Test func returningAfterLoadFetchesNothing() async {
+        let gate = ReadmeGate()
+        gate.hold = false
+        let model = model(StubRecompilations(readmeGate: gate))
+        model.selectTab(.releases)
+        let shown = Task { await model.start() }
+        await wait { !model.uiState.details.isLoading && !model.uiState.readme.isLoading && !model.uiState.releases.isLoading }
+        shown.cancel()
+        await shown.value
+        let back = Task { await model.start() }
+        await Task.yield()
+        #expect(model.uiState.details.value != nil)
+        #expect(model.uiState.releases.value?.count == 2)
+        #expect(model.uiState.tab == .releases)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(gate.calls == 1)
+        back.cancel()
     }
 }

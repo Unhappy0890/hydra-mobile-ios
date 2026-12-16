@@ -9,31 +9,39 @@ private let gameRowHeight: CGFloat = 86
 private let metricSkeletons = 4
 private let unranked = "–"
 private let gamePlaytime = LeaderboardMetric(id: LeaderboardMetric.playtime, label: "", kind: .duration)
+/// Metric rows set their title a size above titleSmall (Android's 15 sp over 14 sp); still a text
+/// style, so it follows Dynamic Type.
+private let metricTitleFont = Font.callout.weight(.semibold)
 
 /// The Ranking tab: every metric's standing, the viewer's games, and a way into their stats.
 /// Entry point the app target routes to. Keep this initializer's signature: `ios/App` calls it.
+///
+/// `-HydraOpen` states (Debug), on every ranking screen: `leaderboards.loading`,
+/// `leaderboards.failed`, `leaderboards.unavailable`, `leaderboards.empty` (see `DebugStates.swift`)
+/// and, on a board, `leaderboards.report`.
 public struct LeaderboardsScreen: View {
     @State private var model: LeaderboardsViewModel
-    private let notifications: any NotificationsRepository
 
     public init(dependencies: HydraDependencies) {
+        var repository = dependencies.leaderboards
+        #if DEBUG
+        repository = DebugLeaderboardState.wrap(repository)
+        #endif
         _model = State(initialValue: LeaderboardsViewModel(
-            repository: dependencies.leaderboards,
+            repository: repository,
             session: dependencies.session,
             displayPreferences: dependencies.displayPreferences
         ))
-        notifications = dependencies.notifications
     }
 
     public var body: some View {
-        LeaderboardsContent(model: model, notifications: notifications)
+        LeaderboardsContent(model: model)
             .task { await model.start() }
     }
 }
 
 struct LeaderboardsContent: View {
     let model: LeaderboardsViewModel
-    let notifications: any NotificationsRepository
     @Environment(\.navigate) private var navigate
     @State private var now = Date()
 
@@ -64,7 +72,7 @@ struct LeaderboardsContent: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { PeriodMenu(period: filters.period, range: range, onPeriod: model.setPeriod) }
         }
-        .rankingToolbar(signedIn: model.signedIn, notifications: notifications)
+        .rankingToolbar(signedIn: model.signedIn, sharesSearchHeader: true)
         .weekClock(range, now: $now, onWeekEnd: model.retry)
     }
 
@@ -108,7 +116,7 @@ struct LeaderboardsContent: View {
                 highlighted: metric.id == nearest && standing?.tied == true,
                 art: MetricArt.of(metric.id),
                 minHeight: metricRowHeight,
-                titleSize: 15,
+                titleFont: metricTitleFont,
                 lineGap: 4,
                 leading: {
                     if let art = MetricArt.of(metric.id) {
@@ -164,7 +172,7 @@ struct LeaderboardsContent: View {
                     highlighted: game.gameId == nearest && standing.tied,
                     art: nil,
                     minHeight: gameRowHeight,
-                    titleSize: 14,
+                    titleFont: HydraFont.titleSmall,
                     lineGap: 2,
                     leading: { GameCover(url: game.coverUrl ?? game.heroUrl ?? "", width: 44, cornerRadius: 4) },
                     race: { RaceLine(standing: standing, metric: gamePlaytime, me: model.me, closest: game.gameId == nearest) },
@@ -234,7 +242,7 @@ private struct RankingRow<Leading: View, Race: View>: View {
     let highlighted: Bool
     let art: MetricArt?
     let minHeight: CGFloat
-    let titleSize: CGFloat
+    let titleFont: Font
     let lineGap: CGFloat
     @ViewBuilder let leading: Leading
     @ViewBuilder let race: Race
@@ -246,13 +254,16 @@ private struct RankingRow<Leading: View, Race: View>: View {
             HStack(spacing: 12) {
                 leading
                 VStack(alignment: .leading, spacing: lineGap) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(title)
-                            .font(.system(size: titleSize, weight: .semibold))
-                            .foregroundStyle(HydraColors.muted)
-                            .lineLimit(2)
-                        if let value {
-                            Text(value).font(HydraFont.labelMedium.weight(.regular)).foregroundStyle(BoardStyle.dimmed)
+                    // Android's FlowRow: the value sits after the title while both fit on a line,
+                    // and drops under it once they don't (long titles, large type).
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            titleText.lineLimit(1).fixedSize()
+                            valueText.fixedSize()
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            titleText.lineLimit(2)
+                            valueText
                         }
                     }
                     HStack(spacing: 6) { race }
@@ -278,6 +289,16 @@ private struct RankingRow<Leading: View, Race: View>: View {
             .contentShape(BoardStyle.rowShape)
         }
         .buttonStyle(RowPressStyle())
+    }
+
+    private var titleText: some View {
+        Text(title).font(titleFont).foregroundStyle(HydraColors.muted)
+    }
+
+    @ViewBuilder private var valueText: some View {
+        if let value {
+            Text(value).font(HydraFont.labelMedium.weight(.regular)).foregroundStyle(BoardStyle.dimmed)
+        }
     }
 }
 
@@ -390,25 +411,25 @@ private struct StatsRow: View {
 
 // MARK: - Previews
 
-@MainActor private func previewModel(signedIn: Bool = true, features: LeaderboardFeatures = LeaderboardFeatures(known: true, enabled: true, extended: true, reports: true)) -> (LeaderboardsViewModel, HydraDependencies) {
+@MainActor private func previewModel(signedIn: Bool = true, features: LeaderboardFeatures = LeaderboardFeatures(known: true, enabled: true, extended: true, reports: true)) -> LeaderboardsViewModel {
     let dependencies = HydraDependencies.fake(signedIn: signedIn)
-    return (LeaderboardsViewModel(repository: FakeLeaderboardsRepository(features: features), session: dependencies.session, displayPreferences: dependencies.displayPreferences), dependencies)
+    return LeaderboardsViewModel(repository: FakeLeaderboardsRepository(features: features), session: dependencies.session, displayPreferences: dependencies.displayPreferences)
 }
 
 #Preview("Signed in") {
-    let (model, dependencies) = previewModel()
-    NavigationStack { LeaderboardsContent(model: model, notifications: dependencies.notifications).task { await model.start() } }
+    let model = previewModel()
+    NavigationStack { LeaderboardsContent(model: model).task { await model.start() } }
         .preferredColorScheme(.dark)
 }
 
 #Preview("Signed out") {
-    let (model, dependencies) = previewModel(signedIn: false)
-    NavigationStack { LeaderboardsContent(model: model, notifications: dependencies.notifications).task { await model.start() } }
+    let model = previewModel(signedIn: false)
+    NavigationStack { LeaderboardsContent(model: model).task { await model.start() } }
         .preferredColorScheme(.dark)
 }
 
 #Preview("Unavailable") {
-    let (model, dependencies) = previewModel(features: LeaderboardFeatures(known: true, enabled: false, extended: false, reports: false))
-    NavigationStack { LeaderboardsContent(model: model, notifications: dependencies.notifications).task { await model.start() } }
+    let model = previewModel(features: LeaderboardFeatures(known: true, enabled: false, extended: false, reports: false))
+    NavigationStack { LeaderboardsContent(model: model).task { await model.start() } }
         .preferredColorScheme(.dark)
 }

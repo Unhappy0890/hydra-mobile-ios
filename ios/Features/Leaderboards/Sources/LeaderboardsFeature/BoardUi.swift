@@ -14,6 +14,7 @@ enum BoardStyle {
     static let dimmed = Color(hex: 0x8E919B)
 }
 
+private let shinePositions: [CGFloat] = [0, 0.11, 0.16, 0.34, 0.45, 0.56, 0.82, 0.97]
 private let countdownTick: Duration = .seconds(30)
 private let firstRolloverRetry: TimeInterval = 30
 private let maxRolloverRetry: TimeInterval = 300
@@ -85,15 +86,19 @@ func unrankedText(_ metricId: String, nobodyYet: Bool, oneGame: Bool = false) ->
 }
 
 /// "Jan 5 – 11", or "Jan 29 – Feb 4" across a month: the week's days in UTC, as Android shows them.
+/// A fixed `MMM d` pattern (Android's `DateTimeFormatter.ofPattern("MMM d", locale)`), so the
+/// month leads in every locale and only its name is translated.
 func weekDates(_ range: WeekRange, locale: Locale = .current) -> String {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(identifier: "UTC")!
     let last = range.end.addingTimeInterval(-0.001)
-    let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).month(.abbreviated).day()
+    let monthDay = Date.VerbatimFormatStyle(
+        format: "\(month: .abbreviated) \(day: .defaultDigits)", locale: locale, timeZone: calendar.timeZone, calendar: calendar
+    )
     let end = calendar.component(.month, from: range.start) == calendar.component(.month, from: last)
         ? String(calendar.component(.day, from: last))
-        : last.formatted(style)
-    return "\(range.start.formatted(style)) – \(end)"
+        : monthDay.format(last)
+    return "\(monthDay.format(range.start)) – \(end)"
 }
 
 func countdown(until end: Date, from now: Date) -> String {
@@ -104,6 +109,15 @@ func countdown(until end: Date, from now: Date) -> String {
     if days > 0 { return "\(days) d \(hours) h" }
     if hours > 0 { return "\(groupedInt(hours)) h \(minutes) min" }
     return "\(minutes) min"
+}
+
+/// The snackbar for a report's outcome (ReportSheet.kt `ReportOutcomeSnackbars`).
+func reportOutcomeText(_ outcome: LeaderboardReportResult) -> String {
+    switch outcome {
+    case .sent: "Report sent. Thanks for keeping rankings fair."
+    case .rateLimited: "You've sent too many reports. Try again later."
+    case .failed: "Couldn't send the report."
+    }
 }
 
 // MARK: - Week clock
@@ -155,6 +169,24 @@ extension View {
 
 // MARK: - Pieces
 
+extension RankMedal {
+    /// The rankings' own podium shine (BoardUi.kt `RankMedal.shine()`): eight stops at fixed
+    /// positions. Android keeps it apart from core/ui's evenly spread seven-stop `brush`, which
+    /// the shared rows still use, so it lives here too.
+    var shine: LinearGradient {
+        let colors: [UInt32] = switch self {
+        case .gold: [0xE8AD15, 0xD5900F, 0xE8AD15, 0xCA890E, 0xECBE1A, 0xB3790D, 0x664710, 0x3E2D08]
+        case .silver: [0xE3E3E3, 0xCDCDCD, 0xE8E8E8, 0xBEBEBE, 0xEEEEEE, 0xA7A7A7, 0x626262, 0x363636]
+        case .bronze: [0xE86615, 0xD5790F, 0xE87F15, 0xCA5D0E, 0xEC831A, 0xB33F0D, 0x662A0A, 0x3E1408]
+        }
+        return LinearGradient(
+            stops: zip(shinePositions, colors).map { Gradient.Stop(color: Color(hex: $1), location: $0) },
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+}
+
 /// A rank in its medal's gold, silver or bronze on the podium, plain `color` after.
 struct RankText: View {
     let text: String
@@ -164,7 +196,7 @@ struct RankText: View {
 
     var body: some View {
         if let rank, let medal = RankMedal.of(rank) {
-            Text(text).font(font.weight(.bold)).foregroundStyle(medal.brush).lineLimit(1)
+            Text(text).font(font.weight(.bold)).foregroundStyle(medal.shine).lineLimit(1)
         } else {
             Text(text).font(font).foregroundStyle(color).lineLimit(1)
         }
@@ -234,44 +266,46 @@ struct SectionLabel: View {
 /// ranking screen (Android's `LeaderboardsTopBar`).
 private struct RankingToolbar: ViewModifier {
     let signedIn: Bool
-    let notifications: any NotificationsRepository
+    /// The Rankings tab's search button is where the search screen grows from (Android's
+    /// `sharesSearchHeader`, true on the tab root only).
+    let sharesSearchHeader: Bool
     @Environment(\.navigate) private var navigate
-    @State private var unread = 0
+    /// The shell's unread count (Android's `notificationsBadge`, passed down from the app).
+    @Environment(\.notificationsBadge) private var unread
+
+    private var searchButton: some View {
+        Button("Search", systemImage: "magnifyingglass") { navigate(.search) }
+    }
 
     func body(content: Content) -> some View {
         content
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Search", systemImage: "magnifyingglass") { navigate(.search) }
+                    if sharesSearchHeader {
+                        searchButton.sharedSearchHeader()
+                    } else {
+                        searchButton
+                    }
                 }
                 if signedIn {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button(unread > 0 ? "Notifications, \(unread) unread" : "Notifications", systemImage: "bell") { navigate(.notifications) }
-                            .badgeOverlay(unread)
+                        // The toolbar's own count bubble ("Top bars" artboard: `.badge(unread)`);
+                        // Android caps its CountBadge at 99.
+                        Button(notificationsLabel(unread: unread), systemImage: "bell") { navigate(.notifications) }
+                            .badge(min(unread, CountBadge.max))
                     }
                 }
             }
-            .task(id: signedIn) {
-                guard signedIn else { unread = 0; return }
-                for await count in notifications.unreadCount { unread = count }
-            }
     }
 }
 
-private extension View {
-    @ViewBuilder func badgeOverlay(_ count: Int) -> some View {
-        if count > 0 {
-            overlay(alignment: .topTrailing) {
-                CountBadge(min(count, CountBadge.max)).offset(x: 6, y: -6).allowsHitTesting(false).accessibilityHidden(true)
-            }
-        } else {
-            self
-        }
-    }
+/// The bell's spoken name: Android's `leaderboards_notifications` / `leaderboards_notifications_unread`.
+func notificationsLabel(unread: Int) -> String {
+    unread > 0 ? "Notifications, \(unread) unread" : "Notifications"
 }
 
 extension View {
-    func rankingToolbar(signedIn: Bool, notifications: any NotificationsRepository) -> some View {
-        modifier(RankingToolbar(signedIn: signedIn, notifications: notifications))
+    func rankingToolbar(signedIn: Bool, sharesSearchHeader: Bool = false) -> some View {
+        modifier(RankingToolbar(signedIn: signedIn, sharesSearchHeader: sharesSearchHeader))
     }
 }

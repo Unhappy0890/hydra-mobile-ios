@@ -82,6 +82,9 @@ enum MarkdownParser {
             flushTable()
 
             if let url = run.imageURL {
+                // GitHub's light-theme twin of a picture (`#gh-light-mode-only`): Hydra is dark,
+                // so only the `#gh-dark-mode-only` one shows, as on github.com in dark mode.
+                if url.fragment == "gh-light-mode-only" { return }
                 flushCurrent()
                 var block = context(MarkdownBlock(id: 0, top: top, kind: .image(url: url.absoluteString, alt: String(slice.characters))), components)
                 block.id = blocks.count
@@ -194,26 +197,30 @@ enum MarkdownParser {
     }
 
     /// Android hides `HTML_BLOCK` nodes (centered logos, badges, `<details>`): this drops them from
-    /// the source, CommonMark-style. A block starts after a blank line; one of the block-level tags,
-    /// or a lone tag on its line, or a comment, runs to the next blank line. Code fences are left alone.
+    /// the source with CommonMark's rules. Comments, `<?…?>`, `<!…>`, CDATA and `script`, `pre`,
+    /// `style` or `textarea` run to their closing marker; a block-level tag (`div`, `p`, `details`…)
+    /// to the next blank line, and may cut into a paragraph; any other tag alone on its line also runs
+    /// to a blank line, but only where a block can start. Code fences are left alone.
     static func dropHTMLBlocks(_ markdown: String) -> String {
         var kept: [Substring] = []
         var fence: String?
         var atBlockStart = true
-        var skipping = false
-        var inComment = false
+        /// The open HTML block: the marker that ends it, or nil for "the next blank line".
+        var html: (end: String?, open: Bool) = (nil, false)
         for line in markdown.split(separator: "\n", omittingEmptySubsequences: false) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if skipping {
-                if inComment {
-                    if trimmed.contains("-->") { inComment = false; skipping = false; atBlockStart = false }
-                    continue
+            if html.open {
+                if let end = html.end {
+                    if trimmed.lowercased().contains(end) { html.open = false; atBlockStart = true }
+                } else if trimmed.isEmpty {
+                    html.open = false
+                    atBlockStart = true
+                    kept.append(line)
                 }
-                if trimmed.isEmpty { skipping = false; atBlockStart = true; kept.append(line) }
                 continue
             }
             if let open = fence {
-                if trimmed.hasPrefix(open) { fence = nil }
+                if trimmed.hasPrefix(open) { fence = nil; atBlockStart = true }
                 kept.append(line)
                 continue
             }
@@ -228,16 +235,29 @@ enum MarkdownParser {
                 kept.append(line)
                 continue
             }
-            if atBlockStart, startsHTMLBlock(String(line)) {
-                skipping = true
-                if trimmed.hasPrefix("<!--"), !trimmed.dropFirst(4).contains("-->") { inComment = true }
+            if let start = htmlBlockStart(String(line), atBlockStart: atBlockStart) {
+                // The closing marker may sit on the opening line: `<!-- note -->`.
+                let rest = line.lowercased().dropFirst(start.skip)
+                if let end = start.end, rest.contains(end) {
+                    atBlockStart = true
+                } else {
+                    html = (start.end, true)
+                }
                 continue
             }
-            atBlockStart = false
+            atBlockStart = endsBlock(trimmed)
             // Inline tags (an `<img>` between words, `<br>`, `<b>`) would show as raw text.
             kept.append(line.contains("`") ? line : Substring(line.replacing(inlineTag, with: "")))
         }
         return kept.joined(separator: "\n")
+    }
+
+    /// An ATX heading, a thematic break or a setext underline: the next line starts a new block.
+    private static func endsBlock(_ trimmed: String) -> Bool {
+        if trimmed.wholeMatch(of: /#{1,6}(\s.*)?/) != nil { return true }
+        let marks = trimmed.filter { $0 != " " }
+        guard let mark = marks.first, "-*_=".contains(mark), marks.allSatisfy({ $0 == mark }) else { return false }
+        return mark == "=" || marks.count >= 3
     }
 
     private static var inlineTag: Regex<(Substring, Substring?)> { /<\/?[A-Za-z][A-Za-z0-9-]*(\s[^<>]*)?\/?>/ }
@@ -248,19 +268,31 @@ enum MarkdownParser {
         "footer", "form", "frame", "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr",
         "html", "iframe", "legend", "li", "link", "main", "menu", "menuitem", "nav", "noframes", "ol",
         "optgroup", "option", "p", "param", "search", "section", "summary", "table", "tbody", "td", "tfoot",
-        "th", "thead", "title", "tr", "track", "ul", "script", "pre", "style", "textarea",
+        "th", "thead", "title", "tr", "track", "ul",
     ]
 
-    private static func startsHTMLBlock(_ line: String) -> Bool {
+    /// Where an HTML block starts on `line`: the marker that ends it (nil for a blank line) and how
+    /// far into the line to look for it. Nil when the line doesn't start one.
+    private static func htmlBlockStart(_ line: String, atBlockStart: Bool) -> (end: String?, skip: Int)? {
         let indent = line.prefix { $0 == " " }.count
-        guard indent < 4 else { return false }
-        let text = line.dropFirst(indent)
-        guard text.hasPrefix("<") else { return false }
-        if text.hasPrefix("<!--") || text.hasPrefix("<?") || text.hasPrefix("<!") { return true }
-        let name = text.dropFirst().drop { $0 == "/" }.prefix { $0.isLetter || $0.isNumber || $0 == "-" }.lowercased()
-        if blockTags.contains(name) { return true }
-        // Any other tag only starts a block when it's alone on its line.
-        return text.trimmingCharacters(in: .whitespaces).wholeMatch(of: inlineTag) != nil
+        guard indent < 4 else { return nil }
+        let text = line.dropFirst(indent).lowercased()
+        guard text.hasPrefix("<") else { return nil }
+        if text.hasPrefix("<!--") { return ("-->", indent + 4) }
+        if text.hasPrefix("<?") { return ("?>", indent + 2) }
+        if text.hasPrefix("<![cdata[") { return ("]]>", indent + 9) }
+        if text.hasPrefix("<!"), text.dropFirst(2).first?.isLetter == true { return (">", indent + 2) }
+        let closing = text.dropFirst().hasPrefix("/")
+        let name = text.dropFirst(closing ? 2 : 1).prefix { $0.isLetter || $0.isNumber || $0 == "-" }
+        let after = text.dropFirst((closing ? 2 : 1) + name.count).first
+        let endsName = after == nil || after == " " || after == ">" || after == "/" || after == "\t"
+        if !closing, ["script", "pre", "style", "textarea"].contains(String(name)), endsName {
+            return ("</\(name)>", indent + 1)
+        }
+        if blockTags.contains(String(name)), endsName { return (nil, 0) }
+        // Any other tag starts a block only alone on its line, and can't cut into a paragraph.
+        guard atBlockStart else { return nil }
+        return line.trimmingCharacters(in: .whitespaces).wholeMatch(of: inlineTag) != nil ? (nil, 0) : nil
     }
 }
 

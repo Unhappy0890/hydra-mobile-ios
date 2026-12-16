@@ -59,12 +59,17 @@ private func entry(_ rank: Int, _ id: String, value: Double = 0) -> LeaderboardE
         let players = [entry(9, "a", value: 60), entry(10, "me", value: 60)]
         let standing = Standing.make(rank: 10, total: 100, value: 60, players: players, kind: .duration)
         #expect(standing.tied)
-        #expect(standing.topPercent(scope: .global) == nil)
-        let solo = Standing(rank: 10, total: 100, amount: 5, race: nil)
-        #expect(solo.topPercent(scope: .global) == 10)
-        #expect(solo.topPercent(scope: .friends) == nil)
-        #expect(Standing(rank: 3, total: 100, amount: 5, race: nil).topPercent(scope: .global) == nil)
-        #expect(Standing(rank: 80, total: 100, amount: 5, race: nil).topPercent(scope: .global) == nil)
+        // BoardLogic.kt:110-113: only a tied global standing shows a percentage.
+        #expect(standing.topPercent(scope: .global) == 10)
+        #expect(standing.topPercent(scope: .friends) == nil)
+        let tie = Race(rival: user("a"), gap: 0, leading: false)
+        #expect(Standing(rank: 3, total: 100, amount: 5, race: tie).topPercent(scope: .global) == nil)
+        #expect(Standing(rank: 80, total: 100, amount: 5, race: tie).topPercent(scope: .global) == nil)
+        #expect(Standing(rank: 10, total: nil, amount: 5, race: tie).topPercent(scope: .global) == nil)
+        #expect(Standing(rank: 10, total: 9, amount: 5, race: tie).topPercent(scope: .global) == nil)
+        // Not tied (or nobody to race): the place number, not a percentage.
+        #expect(Standing(rank: 10, total: 100, amount: 5, race: nil).topPercent(scope: .global) == nil)
+        #expect(Standing(rank: 10, total: 100, amount: 5, race: Race(rival: user("a"), gap: 3, leading: false)).topPercent(scope: .global) == nil)
     }
 
     @Test func closestSkipsGlobalTiesAndPicksTheSmallestDistance() {
@@ -105,6 +110,12 @@ private func entry(_ rank: Int, _ id: String, value: Double = 0) -> LeaderboardE
         #expect(countdown(until: Date(timeIntervalSince1970: 3_900), from: Date(timeIntervalSince1970: 0)) == "1 h 5 min")
         #expect(countdown(until: Date(timeIntervalSince1970: 0), from: Date(timeIntervalSince1970: 50)) == "0 min")
         #expect(daysText(1) == "1 day")
+        // LeaderboardsScreen.kt:249-256: a fixed "MMM d" pattern, month first in every locale.
+        let british = Locale(identifier: "en_GB")
+        let week = WeekRange(start: Date(timeIntervalSince1970: 1_765_756_800), end: Date(timeIntervalSince1970: 1_766_361_600))
+        #expect(weekDates(week, locale: british) == "Dec 15 – 21")
+        let straddling = WeekRange(start: Date(timeIntervalSince1970: 1_766_966_400), end: Date(timeIntervalSince1970: 1_767_571_200))
+        #expect(weekDates(straddling, locale: british) == "Dec 29 – Jan 4")
         #expect(unrankedText(LeaderboardMetric.achievements, nobodyYet: true) == "Nobody has one yet")
     }
 
@@ -116,5 +127,8 @@ private func entry(_ rank: Int, _ id: String, value: Double = 0) -> LeaderboardE
         #expect(selectedDayText(date: today, today: today, day: nil) == "Today · Didn't play")
         let played = PlayDay(date: LocalDate(year: 2025, month: 12, day: 14), seconds: 5_400, games: ["A", "B"])
         #expect(selectedDayText(date: played.date, today: today, day: played) == "Yesterday · 1 h 30 min · A, B")
+        // LeaderboardStats.kt:333: "EEE, d MMM", day before month even where the locale says otherwise.
+        let older = PlayDay(date: LocalDate(year: 2025, month: 12, day: 12), seconds: 30, games: [])
+        #expect(selectedDayText(date: older.date, today: today, day: older, locale: Locale(identifier: "en_US")) == "Fri, 12 Dec · 1 min")
     }
 }

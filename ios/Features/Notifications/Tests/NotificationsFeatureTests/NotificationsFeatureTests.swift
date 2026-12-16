@@ -16,6 +16,8 @@ private final class FlakyNotifications: NotificationsRepository {
     let base: FakeNotificationsRepository
     nonisolated(unsafe) var failWrites = false
     nonisolated(unsafe) var failPages = false
+    /// Pages wait this long first, so a test can leave mid-load.
+    nonisolated(unsafe) var pageDelay: Duration = .zero
     init(_ items: [HydraNotification]) { base = FakeNotificationsRepository(notifications: items) }
 
     struct Failure: Error {}
@@ -25,6 +27,7 @@ private final class FlakyNotifications: NotificationsRepository {
     func refreshCount() async throws { try await base.refreshCount() }
     func page(skip: Int, take: Int, unreadOnly: Bool) async throws -> NotificationPage {
         if failPages { throw Failure() }
+        if pageDelay > .zero { try await Task.sleep(for: pageDelay) }
         return try await base.page(skip: skip, take: take, unreadOnly: unreadOnly)
     }
     func markRead(id: String) async throws -> Bool { failWrites ? false : try await base.markRead(id: id) }
@@ -97,6 +100,23 @@ private func makeModel(_ repo: FlakyNotifications, friends: FakeFriendsRepositor
         #expect(notificationRoute(for: .cloudGiftReceived(buyerName: "A", months: 1)) == nil)
         #expect(notificationRoute(for: .retroAchievementsCredentialsInvalid) == nil)
         #expect(notificationRoute(for: .other(type: "x")) == nil)
+    }
+
+    /// NotificationTargets.kt:46-66, kind by kind; push taps use the same table.
+    @Test func everyKindRoutesAsAndroid() {
+        let shot = ScreenshotTarget(ownerId: "o", screenshotId: "s")
+        let profile = AppRoute.profile(userId: "u-dan", displayName: "Dan", avatarURL: URL(string: "https://x/a.png"), isCloudSubscriber: false)
+        #expect(notificationRoute(for: .friendRequestAccepted(user: dan)) == profile)
+        #expect(notificationRoute(for: .reviewUpvoted(gameId: "g", gameTitle: "T", reviewId: "r", count: 2)) == .reviewThread(gameId: "g", reviewId: "r"))
+        #expect(notificationRoute(for: .replyUpvoted(gameId: "g", gameTitle: "T", reviewId: "r", count: 1)) == .reviewThread(gameId: "g", reviewId: "r"))
+        #expect(notificationRoute(for: .souvenirLiked(gameTitle: "G", achievementName: "A", count: 1, souvenirId: "s"))
+            == .profile(userId: ProfileRepositoryConstants.selfId))
+        #expect(notificationRoute(for: .screenshotCommented(gameTitle: nil, commenterName: "A", target: shot)) == .screenshot(ownerId: "o", screenshotId: "s", browse: []))
+        #expect(notificationRoute(for: .screenshotCommentUpvoted(gameTitle: "T", count: 3, target: shot)) == .screenshot(ownerId: "o", screenshotId: "s"))
+        #expect(notificationRoute(for: .screenshotCommentUpvoted(gameTitle: "T", count: 3)) == nil)
+        #expect(notificationRoute(for: .screenshotLiked(gameTitle: nil, count: 1)) == nil)
+        #expect(notificationRoute(for: .retroAchievementsCredentialsRestored) == nil)
+        #expect(ProfileRepositoryConstants.selfId == "me")
     }
 }
 
@@ -234,5 +254,64 @@ private func makeModel(_ repo: FlakyNotifications, friends: FakeFriendsRepositor
         await wait { !events.isEmpty }
         #expect(events == [.requestAccepted])
         task.cancel()
+    }
+
+    /// Covered mid-load: the page in flight is dropped, nothing stays stuck on a spinner, and
+    /// coming back loads the inbox.
+    @Test func leavingMidLoadDropsThePageAndReturningReloads() async {
+        let repo = FlakyNotifications([notification("a"), notification("b", read: true)])
+        repo.pageDelay = .seconds(60)
+        let model = makeModel(repo)
+        let shown = Task { await model.start() }
+        await wait { model.uiState.loading }
+        shown.cancel()
+        await shown.value
+        #expect(!model.uiState.loading)
+        #expect(model.uiState.notifications.isEmpty)
+        repo.pageDelay = .zero
+        let back = Task { await model.start() }
+        await wait { model.uiState.notifications.count == 2 }
+        #expect(model.uiState.notifications.map(\.id) == ["a", "b"])
+        #expect(!model.uiState.loading)
+        back.cancel()
+    }
+
+    /// Back from a pushed profile: the inbox catches up on what it missed (it doesn't follow
+    /// `changes` while covered) without blanking: the list stays up the whole time, no spinner.
+    @Test func returningRefreshesQuietly() async {
+        let repo = FlakyNotifications([notification("a"), notification("b", read: true)])
+        let model = makeModel(repo)
+        let shown = Task { await model.start() }
+        await wait { !model.uiState.loading && model.uiState.notifications.count == 2 }
+        model.setUnreadOnly(false)
+        shown.cancel()
+        await shown.value
+        repo.pageDelay = .milliseconds(100)
+        let back = Task { await model.start() }
+        await Task.yield()
+        #expect(model.uiState.notifications.map(\.id) == ["a", "b"])
+        #expect(!model.uiState.failed)
+        await wait { !model.uiState.loading }
+        #expect(model.uiState.notifications.map(\.id) == ["a", "b"])
+        back.cancel()
+    }
+
+    /// Android follows `changes` for the ViewModel's lifetime; iOS stops while a pushed screen
+    /// covers the inbox, so it catches up on return. A notification read elsewhere meanwhile
+    /// (a push tap, another device) shows as read once the inbox is back.
+    @Test func changesMadeWhileCoveredShowOnReturn() async throws {
+        let repo = FlakyNotifications([notification("a"), notification("b", read: true)])
+        let model = makeModel(repo)
+        let shown = Task { await model.start() }
+        await wait { !model.uiState.loading && model.uiState.notifications.count == 2 }
+        #expect(model.uiState.notifications[0].isRead == false)
+        shown.cancel()
+        await shown.value
+        _ = try await repo.base.markRead(id: "a")
+        #expect(model.uiState.notifications[0].isRead == false)
+        let back = Task { await model.start() }
+        await wait { model.uiState.notifications.first?.isRead == true }
+        #expect(model.uiState.notifications.map(\.isRead) == [true, true])
+        back.cancel()
     }
 }

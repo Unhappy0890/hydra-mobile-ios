@@ -5,14 +5,23 @@ import HydraModel
 import HydraUI
 
 /// Entry point the app target routes to. Keep this initializer's signature: `ios/App` calls it.
+///
+/// `-HydraOpen` states (Debug, with `-HydraRoute recompilation`): `recompilation.loading`,
+/// `.failed`, `.notFound`, `.noReadme`, `.releasesFailed`, `.releasesEmpty` shape the data;
+/// `.readme`, `.pinned`, `.collapse`, `.releases` and `.notes` drive the screen (see
+/// `DebugStates.swift`).
 public struct RecompilationScreen: View {
     @State private var model: RecompilationViewModel
 
     public init(objectId: String, slug: String, dependencies: HydraDependencies) {
+        var repository = dependencies.recompilations
+        #if DEBUG
+        repository = DebugRecompilationState.wrap(repository)
+        #endif
         _model = State(initialValue: RecompilationViewModel(
             objectId: objectId,
             slug: slug,
-            repository: dependencies.recompilations,
+            repository: repository,
             library: dependencies.library
         ))
     }
@@ -27,11 +36,13 @@ private enum Layout {
     static let readmePreview: CGFloat = 260
     static let notesPreview: CGFloat = 140
     static let readmeHeaderID = "readme-header"
+    static let aboutID = "about"
 }
 
 struct RecompilationContent: View {
     let model: RecompilationViewModel
     @Environment(\.navigate) private var navigate
+    @Environment(\.stack) private var stack
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var readmeExpandedChoice = false
@@ -45,7 +56,7 @@ struct RecompilationContent: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    Hero(details: details, libraryEntry: model.libraryEntry)
+                    Hero(details: details, libraryEntry: model.libraryEntry, topInset: topInset)
                     switch state.details {
                     case .notFound:
                         EmptyState(
@@ -79,6 +90,9 @@ struct RecompilationContent: View {
                 .padding(.bottom, 24)
             }
             .coordinateSpace(.named("scroll"))
+            #if DEBUG
+            .task(id: state.details.value != nil && state.readme.value != nil) { await debugOpen(proxy) }
+            #endif
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
         .background(HydraColors.background)
@@ -126,9 +140,18 @@ struct RecompilationContent: View {
             readmeHeader(details, expanded: false, collapse: collapse)
             readmeBody(state.readme, expanded: false, collapse: collapse)
         }
-        AboutCard(details: details) { navigate(.game(gameId: $0)) }
+        AboutCard(details: details, onGameClick: openGame)
             .padding(.horizontal, 16)
             .padding(.top, 24)
+            .id(Layout.aboutID)
+    }
+
+    /// Android's `navigateBackToGame`: back to the game page when this was opened from it, else a
+    /// new one.
+    private func openGame(_ id: String) {
+        stack.back(to: { route in
+            if case let .game(gameId, _) = route { gameId == id } else { false }
+        }, orPush: .game(gameId: id))
     }
 
     private func readmeHeader(_ details: RecompilationDetails, expanded: Bool, collapse: @escaping () -> Void) -> some View {
@@ -193,16 +216,43 @@ struct RecompilationContent: View {
     /// Android's `keepInView`: a collapsed README that was scrolled past brings its header back.
     private func collapseReadme(_ proxy: ScrollViewProxy) {
         let pinned = readmeHeaderTop <= topInset + 1
-        withAnimation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion)) {
-            readmeExpandedChoice = false
-        }
-        if pinned {
-            Task {
-                await Task.yield()
-                proxy.scrollTo(Layout.readmeHeaderID, anchor: .top)
+        guard pinned else {
+            withAnimation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion)) {
+                readmeExpandedChoice = false
             }
+            return
+        }
+        // Scrolled past: the README shrinks at once and the header comes back to the top, as
+        // Android's `scrollToItem`. Animating the collapse would move the header mid-scroll.
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { readmeExpandedChoice = false }
+        Task {
+            try? await Task.sleep(for: .milliseconds(50))
+            proxy.scrollTo(Layout.readmeHeaderID, anchor: .top)
         }
     }
+
+    #if DEBUG
+    private func debugOpen(_ proxy: ScrollViewProxy) async {
+        guard model.uiState.details.value != nil, model.uiState.readme.value != nil,
+              let state = DebugRecompilationState.requested else { return }
+        switch state {
+        case .releases, .notes, .releasesFailed, .releasesEmpty:
+            model.selectTab(.releases)
+        case .readme, .pinned, .collapse:
+            readmeExpandedChoice = true
+            guard state != .readme else { return }
+            try? await Task.sleep(for: .milliseconds(600))
+            proxy.scrollTo(Layout.aboutID, anchor: .bottom)
+            guard state == .collapse else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            collapseReadme(proxy)
+        default:
+            break
+        }
+    }
+    #endif
 
     // MARK: Releases
 
@@ -228,12 +278,10 @@ struct RecompilationContent: View {
                 )
             } else {
                 ForEach(entries, id: \.release.tag) { entry in
-                    ReleaseCard(entry: entry) { cardTop in
-                        if cardTop <= topInset + 1 {
-                            Task {
-                                await Task.yield()
-                                proxy.scrollTo(entry.release.tag, anchor: .top)
-                            }
+                    ReleaseCard(entry: entry, topInset: topInset) {
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(50))
+                            proxy.scrollTo(entry.release.tag, anchor: .top)
                         }
                     }
                     .id(entry.release.tag)
@@ -274,6 +322,9 @@ private struct SectionTitle: View {
 private struct Hero: View {
     let details: RecompilationDetails?
     let libraryEntry: LibraryGame?
+    /// The bars' height: the banner runs up under them to the top of the screen, as Android's
+    /// edge-to-edge hero does.
+    let topInset: CGFloat
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -322,7 +373,7 @@ private struct Hero: View {
                 ),
                 imageOpacity: 0.7
             )
-            .ignoresSafeArea(edges: .top)
+            .padding(.top, -topInset)
         }
     }
 }
@@ -372,6 +423,7 @@ private struct TestedCard: View {
                             .foregroundStyle(HydraColors.body)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
                 if !tested.features.isEmpty {
                     HydraDivider().padding(.vertical, 14)
@@ -484,6 +536,19 @@ private struct AboutRow: View {
     let label: String
     let value: String
     var action: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var labelText: some View {
+        Text(label)
+            .font(HydraFont.bodySmall.weight(.semibold))
+            .foregroundStyle(HydraColors.muted)
+    }
+
+    private var valueText: some View {
+        Text(value)
+            .font(HydraFont.bodySmall)
+            .foregroundStyle(action != nil ? HydraColors.muted : HydraColors.body)
+    }
 
     var body: some View {
         if let action {
@@ -497,15 +562,21 @@ private struct AboutRow: View {
     private var row: some View {
         HStack(alignment: .top, spacing: 10) {
             HydraIconImage(icon, size: 16).foregroundStyle(HydraColors.body).padding(.top, 1)
-            Text(label)
-                .font(HydraFont.bodySmall.weight(.semibold))
-                .foregroundStyle(HydraColors.muted)
-            Text(value)
-                .font(HydraFont.bodySmall)
-                .foregroundStyle(action != nil ? HydraColors.muted : HydraColors.body)
-                .multilineTextAlignment(.trailing)
-                .lineLimit(3)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+            // At accessibility sizes the value goes under its label instead of splitting both
+            // into hyphenated scraps beside each other.
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) {
+                    labelText
+                    valueText.lineLimit(3)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                labelText
+                valueText
+                    .multilineTextAlignment(.trailing)
+                    .lineLimit(3)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
         .frame(minHeight: action != nil ? 32 : nil)
         .contentShape(.rect)
@@ -515,8 +586,9 @@ private struct AboutRow: View {
 
 private struct ReleaseCard: View {
     let entry: ReleaseEntry
-    /// Called with where the card's top sits when it collapses.
-    let onCollapse: (CGFloat) -> Void
+    let topInset: CGFloat
+    /// Brings the card's top back into view (Android's `keepInView`).
+    let scrollToTop: () -> Void
     @State private var expanded = false
     @State private var top: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -529,14 +601,18 @@ private struct ReleaseCard: View {
                     .font(HydraFont.bodyLarge.weight(.semibold))
                     .foregroundStyle(HydraColors.muted)
                 if release.isLatest {
+                    // Android's `weight(1f, fill = false)` title: a long title wraps, the pill stays whole.
                     Text("Latest")
                         .font(HydraFont.labelSmall)
                         .foregroundStyle(HydraColors.muted)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2)
                         .background(HydraColors.border, in: .capsule)
+                        .fixedSize()
                 }
             }
+            // HydraCard hugs its content; Android's card is `fillMaxWidth`, notes or not.
+            .frame(maxWidth: .infinity, alignment: .leading)
             if let publishedAt = release.publishedAt {
                 Text(Date(epochMillis: publishedAt).formatted(date: .abbreviated, time: .omitted))
                     .font(HydraFont.bodySmall)
@@ -553,11 +629,18 @@ private struct ReleaseCard: View {
                         expanded: expanded,
                         fadeColor: HydraColors.surfaceLow
                     ) { wantsExpanded in
-                        let cardTop = top
-                        withAnimation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion)) {
-                            expanded = wantsExpanded
+                        // Collapsing a card whose top scrolled under the bars: shrink it at once
+                        // and bring its top back, as the README does.
+                        if !wantsExpanded, top <= topInset + 1 {
+                            var transaction = Transaction()
+                            transaction.disablesAnimations = true
+                            withTransaction(transaction) { expanded = false }
+                            scrollToTop()
+                        } else {
+                            withAnimation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion)) {
+                                expanded = wantsExpanded
+                            }
                         }
-                        if !wantsExpanded { onCollapse(cardTop) }
                     }
                 } else {
                     Text("No release notes.").font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
@@ -566,6 +649,9 @@ private struct ReleaseCard: View {
             .padding(.top, 12)
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("scroll")).minY } action: { top = $0 }
+        #if DEBUG
+        .task { if entry.release.isLatest, DebugRecompilationState.requested == .notes { expanded = true } }
+        #endif
     }
 }
 

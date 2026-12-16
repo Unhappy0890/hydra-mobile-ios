@@ -29,6 +29,7 @@ struct BoardTimeline: View {
     let onPlayerClick: (LeaderboardUser) -> Void
 
     @ScaledMetric(relativeTo: .subheadline) private var stretch: CGFloat = 1
+    @State private var width: CGFloat = 0
 
     var body: some View {
         let playerWidth = 96 * stretch
@@ -36,31 +37,32 @@ struct BoardTimeline: View {
         let edgeWidth = 104 * stretch
         let step = playerWidth + linkWidth
         let edgeSpan = edgeWidth + linkWidth
-        GeometryReader { proxy in
-            let before = step * CGFloat(timeline.ahead.count) + (timeline.aheadCount > 0 ? edgeSpan : 0)
-            let after = step * CGFloat(timeline.behind.count) + (timeline.behindCount > 0 ? edgeSpan : 0)
-            let centered = (proxy.size.width - playerWidth) / 2
-            ScrollViewReader { reader in
-                ScrollView(.horizontal) {
-                    HStack(spacing: 0) {
-                        nodes(playerWidth: playerWidth, linkWidth: linkWidth, edgeWidth: edgeWidth)
-                    }
-                    .padding(.leading, max(centered - before, sidePadding))
-                    .padding(.trailing, max(centered - after, sidePadding))
-                    .padding(.vertical, 8)
+        let before = step * CGFloat(timeline.ahead.count) + (timeline.aheadCount > 0 ? edgeSpan : 0)
+        let after = step * CGFloat(timeline.behind.count) + (timeline.behindCount > 0 ? edgeSpan : 0)
+        let centered = (width - playerWidth) / 2
+        // A horizontal scroll view takes its content's height, so names, values and ranks keep
+        // their lines at every text size; only the width is read from the container.
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 0) {
+                    nodes(playerWidth: playerWidth, linkWidth: linkWidth, edgeWidth: edgeWidth)
                 }
-                .scrollIndicators(.hidden)
-                .onAppear { reader.scrollTo("viewer", anchor: .center) }
+                .padding(.leading, max(centered - before, sidePadding))
+                .padding(.trailing, max(centered - after, sidePadding))
+                .padding(.vertical, 8)
             }
-            .mask {
-                HStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: edgeFade)
-                    Color.black
-                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: edgeFade)
-                }
+            .scrollIndicators(.hidden)
+            .onChange(of: width) { reader.scrollTo("viewer", anchor: .center) }
+        }
+        .mask {
+            HStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: edgeFade)
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: edgeFade)
             }
         }
-        .frame(height: avatarArea + 16 + 4 + 10 + 3 * 20)
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
     @ViewBuilder private func nodes(playerWidth: CGFloat, linkWidth: CGFloat, edgeWidth: CGFloat) -> some View {
@@ -117,7 +119,7 @@ private struct PlayerNode: View {
                 }
                 .frame(height: avatarArea)
                 Text(player.user.displayName)
-                    .font(.system(size: 15, weight: isViewer ? .bold : .semibold))
+                    .font(Font.callout.weight(isViewer ? .bold : .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .padding(.top, 10)
@@ -175,7 +177,7 @@ private struct GapLink: View {
 
     var body: some View {
         Text(gap == 0 ? "Tied" : metricAmount(metric, gap))
-            .font(HydraFont.labelSmall)
+            .font(HydraFont.labelSmall.weight(.bold))
             .foregroundStyle(color.opacity(near ? 1 : 0.7))
             .lineLimit(1)
             .fixedSize()
@@ -218,7 +220,7 @@ private struct EdgeNode: View {
             }
             .frame(width: 60, height: 60)
             .frame(height: avatarArea)
-            Text(groupedInt(count)).font(.system(size: 15, weight: .bold)).foregroundStyle(.white).padding(.top, 10)
+            Text(groupedInt(count)).font(Font.callout.weight(.bold)).foregroundStyle(.white).padding(.top, 10)
             Text(label).font(HydraFont.labelMedium.weight(.regular)).foregroundStyle(BoardStyle.dimmed).multilineTextAlignment(.center)
         }
         .frame(width: width)

@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import HydraData
 import HydraModel
+import HydraUI
 
 struct BoardGame: Equatable, Sendable {
     var id: String
@@ -22,8 +23,9 @@ final class BoardViewModel {
     private(set) var extraRows = 0
 
     /// Outcomes of reports the person sent, for the screen to toast.
-    let reports: AsyncStream<LeaderboardReportResult>
-    private let reportSink: AsyncStream<LeaderboardReportResult>.Continuation
+    /// Report outcomes for the screen's toasts. A fresh subscription per appearance; outcomes that
+    /// land while the board is covered wait for it (Android's buffered channel).
+    let reportOutcomes = EventQueue<LeaderboardReportResult>()
 
     private let repository: any LeaderboardsRepository
     private let session: any SessionRepository
@@ -59,14 +61,19 @@ final class BoardViewModel {
             period: LeaderboardPeriod.allCases.first { $0.apiValue == period } ?? .week,
             scope: LeaderboardScope.allCases.first { $0.apiValue == scope } ?? .global
         )
-        (reports, reportSink) = AsyncStream.makeStream(of: LeaderboardReportResult.self, bufferingPolicy: .unbounded)
     }
 
+    /// Runs while the board is on screen. When it goes away mid-load the load is dropped, and the
+    /// next appearance starts it again.
     func start() async {
         reloadIfNeeded()
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.observeFeatures() }
             group.addTask { await self.observeSession() }
+        }
+        if boards.isLoading {
+            reloadTask?.cancel()
+            loadedKey = nil
         }
     }
 
@@ -85,7 +92,8 @@ final class BoardViewModel {
                 filters.scope = .global
             }
             reloadIfNeeded()
-            if signedIn, let viewer = try? await viewerOrNil(repository) { me = viewer }
+            // The session replays itself to every appearance: the viewer is fetched once per sign-in.
+            if signedIn, me == nil, let viewer = try? await viewerOrNil(repository) { me = viewer }
         }
     }
 
@@ -111,7 +119,7 @@ final class BoardViewModel {
     func report(_ entry: LeaderboardEntry, context: LeaderboardReportContext, description: String) {
         Task {
             let result = (try? await repository.report(entry: entry, context: context, description: description)) ?? .failed
-            reportSink.yield(result)
+            reportOutcomes.send(result)
         }
     }
 

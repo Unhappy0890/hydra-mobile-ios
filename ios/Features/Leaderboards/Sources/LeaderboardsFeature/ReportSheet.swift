@@ -68,7 +68,6 @@ struct ReportCheaterSheet: View {
                 }
             }
         }
-        .presentationBackground(HydraColors.background)
     }
 }
 

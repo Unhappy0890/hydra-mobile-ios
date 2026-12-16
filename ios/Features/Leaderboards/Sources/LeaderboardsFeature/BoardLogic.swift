@@ -156,9 +156,10 @@ struct Standing: Equatable {
         return Standing(rank: rank, total: total, amount: amount, race: race)
     }
 
-    /// "Top 12%" for a tied-looking global rank outside the podium; nil when it wouldn't flatter.
+    /// "Top 12%" for a global rank tied with its rival outside the podium (the place number would
+    /// pick a side of the tie); nil when it wouldn't flatter.
     func topPercent(scope: LeaderboardScope) -> Int? {
-        guard scope == .global, !tied, rank > podiumSize, let total, total >= rank else { return nil }
+        guard scope == .global, tied, rank > podiumSize, let total, total >= rank else { return nil }
         let percent = Int((Double(rank) * 100.0 / Double(total)).rounded(.up))
         return percent <= highestShownPercent ? percent : nil
     }

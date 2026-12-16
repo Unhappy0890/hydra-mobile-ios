@@ -44,12 +44,18 @@ final class LeaderboardsViewModel {
         )
     }
 
-    /// Observes the feature flag and the session for as long as the screen is up.
+    /// Observes the feature flag and the session for as long as the screen is up. Leaving
+    /// mid-load (another tab, a pushed board) drops the load; the next appearance starts it again.
     func start() async {
         reloadIfNeeded()
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.observeFeatures() }
             group.addTask { await self.observeSession() }
+        }
+        // Signed out, games never load (they stay `.loading`), so only a signed-in key waits on them.
+        if boards.isLoading || (loadedKey?.signedIn == true && games.isLoading) {
+            reloadTask?.cancel()
+            loadedKey = nil
         }
     }
 
@@ -62,11 +68,13 @@ final class LeaderboardsViewModel {
 
     private func observeSession() async {
         for await signedIn in session.signedIn {
+            // The session replays itself to every appearance; only a change resets the scope.
+            let changed = signedIn != self.signedIn
             self.signedIn = signedIn
             if !signedIn { me = nil }
-            filters.scope = savedScope(signedIn: signedIn)
+            if changed { filters.scope = savedScope(signedIn: signedIn) }
             reloadIfNeeded()
-            if signedIn, let viewer = try? await viewerOrNil(repository) { me = viewer }
+            if signedIn, me == nil, let viewer = try? await viewerOrNil(repository) { me = viewer }
         }
     }
 
