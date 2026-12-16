@@ -181,8 +181,7 @@ public struct LibraryGameCard: View {
             }
             .clipShape(shape)
             .overlay(shape.strokeBorder(HydraColors.border, lineWidth: 1))
-            .contentShape(shape)
-            .modifier(LibraryCardClicks(entry: entry, platinum: platinum, onClick: onClick, onLongClick: onLongClick))
+            .modifier(LibraryCardClicks(entry: entry, platinum: platinum, shape: shape, onClick: onClick, onLongClick: onLongClick))
     }
 
     @ViewBuilder private var cover: some View {
@@ -261,8 +260,7 @@ public struct LibraryGameLargeCard: View {
             }
             .clipShape(shape)
             .overlay(shape.strokeBorder(HydraColors.border, lineWidth: 1))
-            .contentShape(shape)
-            .modifier(LibraryCardClicks(entry: entry, platinum: entry.isPlatinum, onClick: onClick, onLongClick: onLongClick))
+            .modifier(LibraryCardClicks(entry: entry, platinum: entry.isPlatinum, shape: shape, onClick: onClick, onLongClick: onLongClick))
     }
 }
 
@@ -271,42 +269,15 @@ public struct LibraryGameLargeCard: View {
 private struct LibraryCardClicks: ViewModifier {
     let entry: LibraryGame
     let platinum: Bool
+    let shape: RoundedRectangle
     let onClick: @MainActor () -> Void
     let onLongClick: (@MainActor () -> Void)?
-    @State private var pressed = false
-    @State private var longPresses = 0
 
     func body(content: Content) -> some View {
-        Group {
-            if let onLongClick {
-                content
-                    .overlay { if pressed { HydraColors.indicator.allowsHitTesting(false) } }
-                    .onTapGesture { onClick() }
-                    .onLongPressGesture(minimumDuration: 0.45) {
-                        longPresses += 1
-                        onLongClick()
-                    } onPressingChanged: { pressing in
-                        withAnimation(.easeOut(duration: 0.12)) { pressed = pressing }
-                    }
-                    .sensoryFeedback(.impact, trigger: longPresses)
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { onClick() }
-                    .accessibilityAction(named: Text("Game actions")) { onLongClick() }
-            } else {
-                Button(action: onClick) { content }
-                    .buttonStyle(LibraryCardButtonStyle())
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(libraryCardDescription(entry, platinum: platinum))
-    }
-}
-
-private struct LibraryCardButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .overlay { if configuration.isPressed { HydraColors.indicator.allowsHitTesting(false) } }
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+        content
+            .combinedClickable(shape: shape, onClick: onClick, onLongClick: onLongClick, onLongClickLabel: "Game actions")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(libraryCardDescription(entry, platinum: platinum))
     }
 }
 
