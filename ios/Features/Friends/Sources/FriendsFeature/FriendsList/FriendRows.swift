@@ -82,6 +82,8 @@ struct FriendRow: View {
     let onClick: () -> Void
     let onMoreClick: () -> Void
     let onMessageClick: () -> Void
+    /// Android's 72 dp, grown with Dynamic Type so the name and game line never clip.
+    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 72
 
     var body: some View {
         let offline = friend.presence == .offline
@@ -113,7 +115,7 @@ struct FriendRow: View {
             .labelStyle(.iconOnly)
             .hydraIconButton(.plain, tint: actionTint(offline: offline, onBanner: onBanner))
         }
-        .frame(height: 72)
+        .frame(height: height)
         .background {
             if let banner = friend.bannerUrl { FriendBanner(url: banner) }
         }

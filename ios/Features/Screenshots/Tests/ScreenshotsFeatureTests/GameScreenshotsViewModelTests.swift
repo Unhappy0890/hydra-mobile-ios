@@ -145,7 +145,7 @@ import HydraModel
         await model.settle()
         #expect(model.state.community.screenshots[0].likedByMe == shot.likedByMe)
         #expect(model.state.community.screenshots[0].likes == shot.likes)
-        var events = model.events.makeAsyncIterator()
+        var events = model.events.stream().makeAsyncIterator()
         #expect(await events.next() == .likeFailed)
         task.cancel()
     }
@@ -170,8 +170,44 @@ import HydraModel
         await model.settle()
         #expect(!model.state.deletingMine)
         #expect(model.state.mine.screenshots.isEmpty)
-        var events = model.events.makeAsyncIterator()
+        var events = model.events.stream().makeAsyncIterator()
         #expect(await events.next() == .mineDeleted(.deleted(count: 1)))
+        task.cancel()
+    }
+
+    @Test func deleteAllMineReportsWithoutWaitingForTheReload() async {
+        let repository = StubScreenshotsRepository()
+        let model = model(mine: true, repository: repository)
+        model.begin()
+        let task = Task { await model.start() }
+        await model.settle()
+        repository.failures.mineDelay = .seconds(30)
+        model.deleteAllMine()
+        var events = model.events.stream().makeAsyncIterator()
+        #expect(await events.next() == .mineDeleted(.deleted(count: 1)))
+        #expect(!model.state.deletingMine)
+        #expect(model.state.mine.loading)
+        #expect(model.state.mine.screenshots.isEmpty)
+        task.cancel()
+    }
+
+    /// The grid's `.task` is cancelled on every push (opening a screenshot). With an `AsyncStream`
+    /// that finished the events, so a failed like after coming back showed nothing.
+    @Test func eventsStillArriveAfterTheScreenStopsListening() async {
+        let repository = StubScreenshotsRepository()
+        repository.failures.setLiked = true
+        let model = model(repository: repository)
+        model.begin()
+        let task = Task { await model.start() }
+        await model.settle()
+        let screen = Task { for await _ in model.events.stream() {} }
+        await Task.yield()
+        screen.cancel()
+        await screen.value
+        model.toggleLike(model.state.community.screenshots[0])
+        await model.settle()
+        var events = model.events.stream().makeAsyncIterator()
+        #expect(await events.next() == .likeFailed)
         task.cancel()
     }
 
@@ -185,7 +221,7 @@ import HydraModel
         model.deleteAllMine()
         await model.settle()
         #expect(model.state.mine.screenshots.count == 1)
-        var events = model.events.makeAsyncIterator()
+        var events = model.events.stream().makeAsyncIterator()
         #expect(await events.next() == .mineDeleted(.rateLimited))
         task.cancel()
     }
@@ -200,6 +236,40 @@ import HydraModel
         for _ in 0..<20 where model.state.community.screenshots.contains(where: { $0.id == "s-3" }) { await Task.yield() }
         #expect(!model.state.community.screenshots.contains { $0.id == "s-3" })
         task.cancel()
+    }
+
+    /// Opening a screenshot covers the grid and stops its `.task`. A like or a delete made there
+    /// must still reach the grid, as Kotlin's view-model-scoped `changes` collector does.
+    @Test func editsMadeWhileCoveredStillReachTheGrid() async {
+        let repository = StubScreenshotsRepository()
+        let model = model(repository: repository)
+        model.begin()
+        let screen = Task { await model.start() }
+        await model.settle()
+        screen.cancel()
+        await screen.value
+        _ = try? await repository.delete(screenshotId: "s-3")
+        for _ in 0..<50 where model.state.community.screenshots.contains(where: { $0.id == "s-3" }) { await Task.yield() }
+        #expect(!model.state.community.screenshots.contains { $0.id == "s-3" })
+    }
+
+    /// Coming back from a screenshot restarts the `.task`: no reload, no blank feed.
+    @Test func comingBackDoesNotReload() async {
+        let repository = StubScreenshotsRepository()
+        let model = model(repository: repository)
+        model.begin()
+        let first = Task { await model.start() }
+        await model.settle()
+        first.cancel()
+        await first.value
+        let shown = model.state.community.screenshots
+        let again = Task { await model.start() }
+        await Task.yield()
+        #expect(model.state.community.screenshots == shown)
+        #expect(!model.state.community.loading)
+        await model.settle()
+        #expect(repository.fetches.list == 1)
+        again.cancel()
     }
 
     @Test func bulkDeleteMessages() {

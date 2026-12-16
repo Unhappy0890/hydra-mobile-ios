@@ -55,8 +55,11 @@ enum ScreenshotExport {
 
     static func saveToPhotos(url: String) async throws {
         guard canSaveToPhotos else { throw Failure.notAllowed }
+        // Ask first, so the prompt follows the tap and a refusal costs no download. Restricted
+        // (parental controls) can't add either.
+        let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+        guard status == .authorized || status == .limited else { throw Failure.notAllowed }
         let file = try await download(url)
-        guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) != .denied else { throw Failure.notAllowed }
         try await PHPhotoLibrary.shared().performChanges {
             PHAssetCreationRequest.forAsset().addResource(with: .photo, data: file.data, options: nil)
         }

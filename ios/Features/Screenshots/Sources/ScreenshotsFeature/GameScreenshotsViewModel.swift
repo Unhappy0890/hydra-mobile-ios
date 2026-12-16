@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import HydraData
 import HydraModel
+import HydraUI
 
 enum GameScreenshotsTab: Int, CaseIterable, Sendable { case mine, community }
 
@@ -71,12 +72,12 @@ final class GameScreenshotsViewModel {
     private(set) var refreshing = false
 
     /// One-shot messages for the screen to show (Kotlin's `likeFailed` and `mineDeleted` flows).
-    let events: AsyncStream<GameScreenshotsEvent>
-    private let eventSink: AsyncStream<GameScreenshotsEvent>.Continuation
+    let events = EventQueue<GameScreenshotsEvent>()
 
     private let gameId: String
     private let initialMine: Bool
     private let repository: any ScreenshotsRepository
+    private var changesTask: Task<Void, Never>?
     private var communityTask: Task<Void, Never>?
     private var mineTask: Task<Void, Never>?
     private var pending: [Task<Void, Never>] = []
@@ -89,23 +90,36 @@ final class GameScreenshotsViewModel {
         self.repository = repository
         state = GameScreenshotsUiState(title: title, tab: mine ? .mine : .community)
         features = repository.currentFeatures
-        (events, eventSink) = AsyncStream.makeStream()
     }
 
-    /// Loads the first page once, then follows edits and feature flags until the screen goes away.
+    /// Loads the first page once, then follows feature flags until the screen goes away.
     func start() async {
         begin()
-        async let followFeatures: Void = observeFeatures()
-        for await change in repository.changes { apply(change) }
-        await followFeatures
+        await observeFeatures()
     }
 
-    /// Starts the first load, once. `start()` calls it; tests call it alone.
+    /// Starts the first load and the edit feed, once. `start()` calls it; tests call it alone.
     func begin() {
         guard !started else { return }
         started = true
+        followChanges()
         if initialMine { loadMine(reset: true) } else { loadCommunity(reset: true) }
     }
+
+    /// Kotlin collects `changes` in the view model's scope, for as long as it lives. Following
+    /// them in the screen's `.task` missed every like, edit and delete made on a screenshot opened
+    /// from here, since that task stops while the screenshot covers the grid.
+    private func followChanges() {
+        let changes = repository.changes
+        changesTask = Task { [weak self] in
+            for await change in changes {
+                guard let self else { return }
+                apply(change)
+            }
+        }
+    }
+
+    isolated deinit { changesTask?.cancel() }
 
     private func observeFeatures() async {
         for await next in repository.features { features = next }
@@ -176,7 +190,7 @@ final class GameScreenshotsViewModel {
                 latest?.likedByMe = screenshot.likedByMe
                 latest?.likes = screenshot.likes
                 if let latest { replace(latest) }
-                eventSink.yield(.likeFailed)
+                events.send(.likeFailed)
             }
         }
     }
@@ -186,9 +200,10 @@ final class GameScreenshotsViewModel {
         state.deletingMine = true
         run { [self] in
             let result = (try? await repository.deleteMyGameScreenshots(gameId: gameId)) ?? .failed
-            if case .deleted = result { await loadMine(reset: true).value }
+            // Kotlin starts the reload and reports at once; the feed shows its own loading.
+            if case .deleted = result { loadMine(reset: true) }
             state.deletingMine = false
-            eventSink.yield(.mineDeleted(result))
+            events.send(.mineDeleted(result))
         }
     }
 

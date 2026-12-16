@@ -8,6 +8,8 @@ struct RequestsBar: View {
     let pending: Int
     let onRequestsClick: () -> Void
     let onAddFriendClick: () -> Void
+    /// Android's 52 dp, grown with Dynamic Type.
+    @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 52
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: HydraRadius.medium, style: .continuous)
@@ -48,7 +50,7 @@ struct RequestsBar: View {
             }
             .buttonStyle(.plain)
         }
-        .frame(height: 52)
+        .frame(height: height)
         .background(HydraColors.surfaceLow, in: shape)
         .overlay(shape.strokeBorder(HydraColors.border, lineWidth: 1))
         .padding(.horizontal, 16)

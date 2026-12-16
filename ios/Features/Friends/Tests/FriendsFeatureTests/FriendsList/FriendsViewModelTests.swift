@@ -80,6 +80,18 @@ struct FriendsStateTests {
         #expect(!state.isEmpty)
     }
 
+    @Test func searchIgnoresCaseButNotAccentsLikeKotlin() {
+        let jose = friend("José", .online)
+        func names(_ query: String) -> [String] {
+            FriendsViewModel.makeState(friends: [jose], requests: [], me: me, conversations: [], query: query).online.map(\.user.displayName)
+        }
+        #expect(names("JOSÉ") == ["José"])
+        #expect(names("jose").isEmpty)
+        #expect(FriendsViewModel.nameMatches("Hydra", "hyd"))
+        #expect(FriendsViewModel.nameMatches("Hydra", ""))
+        #expect(!FriendsViewModel.nameMatches("Hydra", "x"))
+    }
+
     @Test func emptyWithoutFriendsOrRequests() {
         let state = FriendsViewModel.makeState(friends: [], requests: [], me: me, conversations: [], query: "")
         #expect(state.isEmpty)
@@ -96,13 +108,33 @@ struct FriendsStateTests {
         #expect(model.state.success?.offline.map(\.user.displayName) == ["Bruno"])
         task.cancel()
     }
+
+    /// A pushed chat or profile stops the tab's `.task`; coming back restarts it. The list must
+    /// stay as it was (no spinner flash, so the scroll position survives) and stay live.
+    @Test func comingBackKeepsTheListAndStaysLive() async {
+        let repository = FakeFriendsRepository()
+        let model = FriendsViewModel(
+            friends: repository, profile: FakeProfileRepository(), networkMonitor: FakeNetworkMonitor(online: true), chat: FakeChatRepository()
+        )
+        let first = Task { await model.start() }
+        for _ in 0..<200 where model.state == .loading { await Task.yield() }
+        first.cancel()
+        await first.value
+        let shown = model.state
+        let again = Task { await model.start() }
+        #expect(model.state == shown)
+        _ = try? await repository.undoFriendship(userId: FakeData.carla.id)
+        for _ in 0..<200 where model.state.success?.online.count == 2 { await Task.yield() }
+        #expect(model.state.success?.online.map(\.user.id) == [FakeData.ana.id])
+        again.cancel()
+    }
 }
 
 @Suite("FriendsViewModel actions") @MainActor
 struct FriendsActionTests {
     private func nextEvent(_ model: FriendsViewModel) async -> FriendsEvent? {
         await model.actionTask?.value
-        for await event in model.events { return event }
+        for await event in model.events.stream() { return event }
         return nil
     }
 
@@ -123,6 +155,44 @@ struct FriendsActionTests {
         #expect(await nextEvent(model) == .removed)
         model.blockUser(FakeData.bruno.id)
         #expect(await nextEvent(model) == .blocked)
+    }
+
+    /// SwiftUI cancels the screen's `.task` on every push or tab switch. With an `AsyncStream`
+    /// that finished the events for good, so no toast showed after the first trip away.
+    @Test func eventsStillArriveAfterTheScreenStopsListening() async {
+        let (model, _, _) = makeModel()
+        let screen = Task { for await _ in model.events.stream() {} }
+        await Task.yield()
+        screen.cancel()
+        await screen.value
+        model.acceptRequest("fr-1")
+        #expect(await nextEvent(model) == .accepted)
+        // And again, after a second listener came and went.
+        let again = Task { for await _ in model.events.stream() {} }
+        await Task.yield()
+        again.cancel()
+        await again.value
+        model.undoFriendship(FakeData.ana.id)
+        #expect(await nextEvent(model) == .removed)
+    }
+
+    @Test func eventsWaitForTheScreenInOrder() async {
+        let (model, _, _) = makeModel(online: false)
+        model.acceptRequest("fr-1")
+        model.blockUser(FakeData.ana.id)
+        #expect(model.events.hasPending)
+        var events = model.events.stream().makeAsyncIterator()
+        #expect(await events.next() == .offline)
+        #expect(await events.next() == .offline)
+    }
+
+    @Test func aSecondActionWhileOneRunsIsDropped() async {
+        let (model, _, _) = makeModel()
+        model.acceptRequest("fr-1")
+        model.refuseRequest("fr-1")
+        model.blockUser(FakeData.ana.id)
+        #expect(await nextEvent(model) == .accepted)
+        #expect(!model.events.hasPending)
     }
 
     @Test func unknownRequestFails() async {
@@ -203,8 +273,34 @@ struct AddFriendTests {
         await model.settleLookup()
         network.setOnline(false)
         model.sendFriendRequest()
-        for await event in model.events { #expect(event == .offline); break }
+        for await event in model.events.stream() { #expect(event == .offline); break }
         #expect(!model.addFriendState.requestSent)
+    }
+
+    @Test func searchingShowsAtOnceAndAResetBeforeTheLookupRunsSticks() async {
+        let (model, _, _) = makeModel()
+        model.onFriendCodeChange(code(of: FakeData.ana))
+        #expect(model.addFriendState.lookup == .searching)
+        model.resetAddFriend()
+        await model.settleLookup()
+        #expect(model.addFriendState == AddFriendUiState())
+    }
+
+    @Test func aRequestThatLandsAfterTheSheetClosedLeavesItClosed() async {
+        let (model, _, _) = makeModel(requests: [])
+        model.onFriendCodeChange(code(of: FakeData.stranger))
+        await model.settleLookup()
+        model.sendFriendRequest()
+        model.resetAddFriend()
+        await model.actionTask?.value
+        #expect(model.addFriendState == AddFriendUiState())
+    }
+
+    @Test func foundButtonsFollowAndroidPrecedence() {
+        #expect(AddFriendSheet.actionTitle(requestSent: true, relation: .pending) == "Friend request sent")
+        #expect(AddFriendSheet.actionTitle(requestSent: false, relation: .friends) == "Already friends")
+        #expect(AddFriendSheet.actionTitle(requestSent: false, relation: .pending) == "Request pending")
+        #expect(AddFriendSheet.actionTitle(requestSent: false, relation: .unrelated) == "Send request")
     }
 
     @Test func changingTheCodeClearsTheResultAndResetClearsEverything() async {
@@ -234,13 +330,15 @@ struct RecentRowsTests {
     }
 
     @Test func listTimeFollowsAndroid() {
-        func label(_ millis: Int64) -> String { recentListTime(millis, now: now, calendar: calendar, locale: locale) }
+        func label(_ millis: Int64) -> String { recentListTime(millis, now: now, calendar: calendar, locale: locale, timeLocale: locale) }
         #expect(label(0) == "")
         #expect(label(time(daysAgo: 0, hour: 1)).contains("2:00"))
         #expect(label(time(daysAgo: 1)) == "Yesterday")
         #expect(label(time(daysAgo: 3)) == "Sun")
         #expect(label(time(daysAgo: 10)) == "Dec 7")
         #expect(label(time(daysAgo: 400)) == "Nov 12, 2024")
+        // Dates follow the device's language, as Kotlin's `Locale.getDefault()` patterns do.
+        #expect(recentListTime(time(daysAgo: 10), now: now, calendar: calendar) == recentListTime(time(daysAgo: 10), now: now, calendar: calendar, locale: DeviceLocale.current))
     }
 
     @Test func plurals() {
@@ -264,6 +362,16 @@ struct RecentRowsTests {
         #expect(undo.title == "Undo friendship?")
         #expect(undo.confirmLabel == "Undo friendship")
     }
+
+    @Test func confirmationOnlyShowsWhileThePersonIsStillAFriend() {
+        let asked = FriendConfirmation(type: .block, user: FakeData.ana)
+        #expect(asked.live(in: FakeData.friends) == asked)
+        #expect(asked.live(in: FakeData.friends.filter { $0.user.id != FakeData.ana.id }) == nil)
+        // Renamed meanwhile: the dialog names them as the list does now.
+        var renamed = FakeData.friends
+        renamed[0].user.displayName = "Ana B."
+        #expect(asked.live(in: renamed)?.title == "Block Ana B.?")
+    }
 }
 
 @Suite("Recent model") @MainActor
@@ -278,5 +386,18 @@ struct RecentModelTests {
         #expect(rows.first { $0.id == FakeData.ana.id }?.presence == .online)
         #expect(model.paging.firstPageLoaded)
         task.cancel()
+    }
+
+    @Test func comingBackKeepsTheRows() async {
+        let model = FriendsRecentModel(chat: FakeChatRepository(), friends: FakeFriendsRepository(), officialChat: FakeOfficialChatRepository())
+        let first = Task { await model.start() }
+        for _ in 0..<200 where model.conversations == nil || model.official == nil { await Task.yield() }
+        first.cancel()
+        await first.value
+        let rows = model.conversations
+        let again = Task { await model.start() }
+        #expect(model.conversations == rows)
+        #expect(model.official != nil)
+        again.cancel()
     }
 }

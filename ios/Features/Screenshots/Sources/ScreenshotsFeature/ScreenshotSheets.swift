@@ -94,10 +94,10 @@ struct ScreenshotSettingsSheet: View {
             Text(title).font(HydraFont.labelLarge).foregroundStyle(HydraColors.secondary)
             SheetTextField(text: text, placeholder: placeholder, multiline: false)
                 .onChange(of: text.wrappedValue) { _, value in
-                    let clean = String(value.replacingOccurrences(of: "\n", with: " ").prefix(max))
+                    let clean = value.replacingOccurrences(of: "\n", with: " ").kotlinPrefix(max)
                     if clean != value { text.wrappedValue = clean }
                 }
-            Counter(count: text.wrappedValue.count, max: max)
+            Counter(count: text.wrappedValue.kotlinLength, max: max)
         }
     }
 
@@ -156,9 +156,10 @@ struct ScreenshotReportSheet: View {
                 }
                 SheetTextField(text: $description, placeholder: "Details (optional)", multiline: true)
                     .onChange(of: description) { _, value in
-                        if value.count > reportDescriptionMax { description = String(value.prefix(reportDescriptionMax)) }
+                        let clean = value.kotlinPrefix(reportDescriptionMax)
+                        if clean != value { description = clean }
                     }
-                Counter(count: description.count, max: reportDescriptionMax)
+                Counter(count: description.kotlinLength, max: reportDescriptionMax)
                 Button { onSubmit(reason, description) } label: {
                     Label("Report", hydraIcon: .flag).frame(maxWidth: .infinity)
                 }

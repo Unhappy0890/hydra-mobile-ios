@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import HydraData
 import HydraModel
+import HydraUI
 
 enum ScreenshotLoad: Equatable {
     case loading
@@ -31,9 +32,8 @@ struct CommentDraft: Equatable {
     var submitting = false
 
     var canSubmit: Bool {
-        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && text.trimmingCharacters(in: .whitespacesAndNewlines).count <= commentMaxLength
-            && !submitting
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && trimmed.kotlinLength <= commentMaxLength && !submitting
     }
 }
 
@@ -71,13 +71,17 @@ enum ScreenshotEvent: Equatable {
         }
     }
 
-    var isSuccess: Bool {
+    /// How the toast reads: done, worth knowing (saved, but only you see it), or failed.
+    var tone: ScreenshotEventTone {
         switch self {
-        case .reported, .saved, .deleted, .commentPosted, .commentUpdated, .commentDeleted, .commentReported, .descriptionHidden, .commentHidden: true
-        default: false
+        case .reported, .saved, .deleted, .commentPosted, .commentUpdated, .commentDeleted, .commentReported: .success
+        case .descriptionHidden, .commentHidden, .alreadyReported: .notice
+        default: .failure
         }
     }
 }
+
+enum ScreenshotEventTone { case success, notice, failure }
 
 let commentMaxLength = 500
 
@@ -91,8 +95,7 @@ final class ScreenshotViewModel {
 
     let browseKeys: [String]
     let position: Int
-    let events: AsyncStream<ScreenshotEvent>
-    private let eventSink: AsyncStream<ScreenshotEvent>.Continuation
+    let events = EventQueue<ScreenshotEvent>()
 
     private let ownerId: String
     private let screenshotId: String
@@ -110,11 +113,10 @@ final class ScreenshotViewModel {
         self.screenshotId = screenshotId
         self.repository = repository
         browseKeys = browse
-        let key = BrowseKeys.key(ownerId: ownerId, screenshotId: screenshotId)
+        let key = ScreenshotBrowse.key(ownerId: ownerId, screenshotId: screenshotId)
         position = browse.firstIndex(of: key) ?? -1
         load = repository.cached(ownerId: ownerId, screenshotId: screenshotId).map(ScreenshotLoad.ready) ?? .loading
         features = repository.currentFeatures
-        (events, eventSink) = AsyncStream.makeStream()
     }
 
     var current: Screenshot? { load.screenshot }
@@ -122,7 +124,7 @@ final class ScreenshotViewModel {
     func neighbor(_ offset: Int) -> ScreenshotRef? {
         let index = position + offset
         guard position >= 0, browseKeys.indices.contains(index) else { return nil }
-        return BrowseKeys.ref(browseKeys[index])
+        return ScreenshotBrowse.ref(browseKeys[index])
     }
 
     /// Loads once (quietly when the screenshot was already cached), then follows the comments flag.
@@ -215,7 +217,7 @@ final class ScreenshotViewModel {
                 latest.likedByMe = shot.likedByMe
                 latest.likes = shot.likes
                 replace(latest)
-                eventSink.yield(.likeFailed)
+                events.send(.likeFailed)
             }
         }
     }
@@ -223,7 +225,7 @@ final class ScreenshotViewModel {
     func report(reason: ScreenshotReportReason, description: String) {
         run { [self] in
             let result = (try? await repository.report(ownerId: ownerId, screenshotId: screenshotId, reason: reason, description: description)) ?? .failed
-            eventSink.yield(Self.reportEvent(result))
+            events.send(Self.reportEvent(result))
         }
     }
 
@@ -237,9 +239,9 @@ final class ScreenshotViewModel {
                 next.likedByMe = shot.likedByMe
                 next.owner = shot.owner
                 replace(next)
-                eventSink.yield(titleHidden ? .titleNotAllowed : descriptionHidden ? .descriptionHidden : .saved)
-            case .rateLimited: eventSink.yield(.saveRateLimited)
-            case .failed: eventSink.yield(.saveFailed)
+                events.send(titleHidden ? .titleNotAllowed : descriptionHidden ? .descriptionHidden : .saved)
+            case .rateLimited: events.send(.saveRateLimited)
+            case .failed: events.send(.saveFailed)
             }
         }
     }
@@ -247,7 +249,7 @@ final class ScreenshotViewModel {
     func delete() {
         run { [self] in
             let deleted = (try? await repository.delete(screenshotId: screenshotId)) ?? false
-            eventSink.yield(deleted ? .deleted : .deleteFailed)
+            events.send(deleted ? .deleted : .deleteFailed)
         }
     }
 
@@ -293,7 +295,7 @@ final class ScreenshotViewModel {
         }
     }
 
-    func updateDraft(_ text: String) { draft.text = String(text.prefix(commentMaxLength)) }
+    func updateDraft(_ text: String) { draft.text = text.kotlinPrefix(commentMaxLength) }
 
     func startEditing(_ comment: ScreenshotComment) {
         draft = CommentDraft(text: commentText(comment.bodyHtml), editing: comment)
@@ -335,7 +337,7 @@ final class ScreenshotViewModel {
                         replace(shot)
                     }
                 }
-                eventSink.yield(hidden ? .commentHidden : editing != nil ? .commentUpdated : .commentPosted)
+                events.send(hidden ? .commentHidden : editing != nil ? .commentUpdated : .commentPosted)
             case .rateLimited: fail(.commentRateLimited)
             case .notAllowed: fail(.commentNotAllowed)
             case .failed: fail(.commentFailed)
@@ -345,13 +347,13 @@ final class ScreenshotViewModel {
 
     private func fail(_ event: ScreenshotEvent) {
         draft.submitting = false
-        eventSink.yield(event)
+        events.send(event)
     }
 
     func deleteComment(_ comment: ScreenshotComment) {
         run { [self] in
             guard (try? await repository.deleteComment(ownerId: ownerId, screenshotId: screenshotId, commentId: comment.id)) == true else {
-                eventSink.yield(.commentDeleteFailed)
+                events.send(.commentDeleteFailed)
                 return
             }
             feed.comments.removeAll { $0.id == comment.id }
@@ -361,7 +363,7 @@ final class ScreenshotViewModel {
                 replace(shot)
             }
             if draft.editing?.id == comment.id { draft = CommentDraft() }
-            eventSink.yield(.commentDeleted)
+            events.send(.commentDeleted)
         }
     }
 
@@ -376,7 +378,7 @@ final class ScreenshotViewModel {
                 replaceComment(comment.id) { $0.votes = tally }
             } else {
                 replaceComment(comment.id) { $0.votes = before }
-                eventSink.yield(.voteFailed)
+                events.send(.voteFailed)
             }
         }
     }
@@ -384,14 +386,16 @@ final class ScreenshotViewModel {
     func reportComment(_ comment: ScreenshotComment, reason: ScreenshotReportReason, description: String) {
         run { [self] in
             let result = (try? await repository.reportComment(ownerId: ownerId, screenshotId: screenshotId, commentId: comment.id, reason: reason, description: description)) ?? .failed
-            eventSink.yield(result == .sent ? .commentReported : Self.reportEvent(result))
+            events.send(result == .sent ? .commentReported : Self.reportEvent(result))
         }
     }
 
     // MARK: Helpers
 
     private func replace(_ screenshot: Screenshot) {
-        if case .ready = load { load = .ready(screenshot) }
+        // Through `setLoad`, so a quiet refresh that started before this (a like, an edit)
+        // drops its older copy instead of undoing it, as Kotlin's identity check does.
+        if case .ready = load { setLoad(.ready(screenshot)) }
         repository.publish(screenshot: screenshot)
     }
 

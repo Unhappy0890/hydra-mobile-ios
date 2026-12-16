@@ -13,6 +13,10 @@ struct AddFriendSheet: View {
     let onSendRequest: () -> Void
     let onSeeProfile: (UserSummary) -> Void
     let onCopyCode: () -> Void
+    /// Bumped on each copy: the button shows a check for a moment. The list's toast would sit
+    /// under this sheet, and iOS, unlike Android 13+, shows nothing of its own on copy.
+    @State private var copies = 0
+    @State private var showCopied = false
 
     var body: some View {
         ScrollView {
@@ -62,11 +66,23 @@ struct AddFriendSheet: View {
                             .textSelection(.enabled)
                     }
                     Spacer(minLength: 0)
-                    Button(action: onCopyCode) {
-                        Label("Copy friend code", hydraIcon: .copy)
+                    Button {
+                        onCopyCode()
+                        copies += 1
+                    } label: {
+                        Label(showCopied ? "Friend code copied" : "Copy friend code", hydraIcon: showCopied ? .check : .copy)
+                            .contentTransition(.symbolEffect(.replace))
                     }
                     .labelStyle(.iconOnly)
                     .hydraIconButton(.glass)
+                    .sensoryFeedback(.success, trigger: copies)
+                    .task(id: copies) {
+                        guard copies > 0 else { return }
+                        showCopied = true
+                        AccessibilityNotification.Announcement("Friend code copied").post()
+                        try? await Task.sleep(for: .seconds(2))
+                        if !Task.isCancelled { showCopied = false }
+                    }
                     ShareLink(item: "Add me on Hydra! My friend code is \(myFriendCode)") {
                         Label("Share friend code", hydraIcon: .share)
                     }
@@ -82,20 +98,28 @@ struct AddFriendSheet: View {
         .scrollBounceBehavior(.basedOnSize)
     }
 
+    /// The button under a found user, by Android's precedence: a request just sent, then the relation.
+    static func actionTitle(requestSent: Bool, relation: FoundRelation) -> String {
+        if requestSent { return "Friend request sent" }
+        switch relation {
+        case .friends: return "Already friends"
+        case .pending: return "Request pending"
+        case .unrelated: return "Send request"
+        }
+    }
+
     @ViewBuilder
     private func foundAction(_ relation: FoundRelation) -> some View {
-        if state.requestSent {
-            doneButton("Request sent", icon: .check, iconTint: HydraColors.successText)
+        let title = Self.actionTitle(requestSent: state.requestSent, relation: relation)
+        if state.requestSent || relation == .friends {
+            doneButton(title, icon: .check, iconTint: HydraColors.successText)
+        } else if relation == .pending {
+            doneButton(title, icon: .clock, iconTint: nil)
         } else {
-            switch relation {
-            case .friends: doneButton("Already friends", icon: .check, iconTint: HydraColors.successText)
-            case .pending: doneButton("Request pending", icon: .clock, iconTint: nil)
-            case .unrelated:
-                Button(action: onSendRequest) {
-                    Label("Send request", hydraIcon: .userPlus).frame(maxWidth: .infinity)
-                }
-                .hydraButton(.primary)
+            Button(action: onSendRequest) {
+                Label(title, hydraIcon: .userPlus).frame(maxWidth: .infinity)
             }
+            .hydraButton(.primary)
         }
     }
 
@@ -135,7 +159,7 @@ private struct FriendCodeField: View {
         let shape = RoundedRectangle(cornerRadius: HydraRadius.medium, style: .continuous)
         HStack(spacing: 0) {
             TextField("", text: $text, prompt: Text(verbatim: "XXXXXXXX").foregroundStyle(HydraColors.disabled))
-                .font(.system(.body, design: .monospaced).weight(.semibold))
+                .font(HydraFont.mono)
                 .tracking(2)
                 .foregroundStyle(HydraColors.muted)
                 .tint(HydraColors.muted)
@@ -168,6 +192,9 @@ private struct FriendCodeField: View {
         .onChange(of: code) { _, new in
             if new != text { text = new }
         }
+        #if DEBUG
+        .task { if UserDefaults.standard.string(forKey: "HydraOpen") == "friends.addFriend.keyboard" { focused = true } }
+        #endif
     }
 }
 

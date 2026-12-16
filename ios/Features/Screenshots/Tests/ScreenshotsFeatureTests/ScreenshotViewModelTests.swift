@@ -123,6 +123,73 @@ import HydraModel
         task.cancel()
     }
 
+    /// Kotlin drops a quiet refresh's answer when `load` changed meanwhile. `replace` changed it
+    /// without telling, so a slow refresh put back the screenshot as it was before the like.
+    @Test func aSlowQuietRefreshDoesNotUndoALike() async {
+        let repository = StubScreenshotsRepository()
+        repository.failures.screenshotDelay = .milliseconds(200)
+        let (model, _) = make(repository: repository)
+        let before = model.current!
+        model.begin()
+        model.toggleLike()
+        await model.settle()
+        #expect(model.current?.likedByMe == !before.likedByMe)
+        #expect(model.current?.likes == before.likes + 1)
+        #expect(repository.cached(ownerId: me.id, screenshotId: "s-1")?.likedByMe == !before.likedByMe)
+    }
+
+    /// The detail's `.task` is cancelled whenever the image viewer covers it or a profile is
+    /// pushed. With an `AsyncStream` that finished the events, so Delete neither toasted nor popped.
+    @Test func eventsStillArriveAfterTheScreenStopsListening() async {
+        let (model, _) = make()
+        let task = await started(model)
+        let screen = Task { for await _ in model.events.stream() {} }
+        await Task.yield()
+        screen.cancel()
+        await screen.value
+        model.delete()
+        await model.settle()
+        var events = model.events.stream().makeAsyncIterator()
+        #expect(await events.next() == .deleted)
+        task.cancel()
+    }
+
+    /// The image viewer or a pushed profile stops the detail's `.task`; coming back restarts it.
+    /// Android loads once in `init`: no second fetch, and the comments stay as they were.
+    @Test func comingBackDoesNotReload() async {
+        let (model, repository) = make(comments: [comment("c-1")])
+        let first = await started(model)
+        first.cancel()
+        await first.value
+        let again = Task { await model.start() }
+        await Task.yield()
+        #expect(model.feed.loaded && model.feed.comments.count == 1)
+        await model.settle()
+        #expect(repository.fetches.screenshot == 1)
+        #expect(model.feed.comments.count == 1)
+        again.cancel()
+    }
+
+    @Test func toastTones() {
+        #expect(ScreenshotEvent.saved.tone == .success)
+        #expect(ScreenshotEvent.commentPosted.tone == .success)
+        #expect(ScreenshotEvent.descriptionHidden.tone == .notice)
+        #expect(ScreenshotEvent.commentHidden.tone == .notice)
+        #expect(ScreenshotEvent.alreadyReported.tone == .notice)
+        #expect(ScreenshotEvent.saveFailed.tone == .failure)
+        #expect(ScreenshotEvent.commentHidden.toastStyle == .info)
+    }
+
+    /// Kotlin and the API count UTF-16 units: 250 emoji fill a 500 comment.
+    @Test func draftLimitCountsLikeKotlin() {
+        let (model, _) = make()
+        model.updateDraft(String(repeating: "😀", count: 251))
+        #expect(model.draft.text == String(repeating: "😀", count: 250))
+        #expect(model.draft.text.kotlinLength == 500)
+        #expect(model.draft.canSubmit)
+        #expect(!CommentDraft(text: String(repeating: "é😀", count: 167)).canSubmit)
+    }
+
     @Test func failedLikeRollsBack() async {
         let (model, repository) = make()
         repository.failures.setLiked = true
@@ -132,7 +199,7 @@ import HydraModel
         await model.settle()
         #expect(model.current?.likedByMe == before.likedByMe)
         #expect(model.current?.likes == before.likes)
-        var events = model.events.makeAsyncIterator()
+        var events = model.events.stream().makeAsyncIterator()
         #expect(await events.next() == .likeFailed)
         task.cancel()
     }
@@ -150,7 +217,7 @@ import HydraModel
         #expect(model.feed.comments[0].bodyHtml == "<p>Nice shot &amp; &lt;b&gt;wow&lt;/b&gt;</p>")
         #expect(model.feed.total == 1)
         #expect(model.current?.comments == 1)
-        var events = model.events.makeAsyncIterator()
+        var events = model.events.stream().makeAsyncIterator()
         #expect(await events.next() == .commentPosted)
         task.cancel()
     }
@@ -166,7 +233,7 @@ import HydraModel
         #expect(model.feed.comments.count == 1)
         #expect(model.feed.total == 0)
         #expect(model.current?.comments == 0)
-        var events = model.events.makeAsyncIterator()
+        var events = model.events.stream().makeAsyncIterator()
         #expect(await events.next() == .commentHidden)
         task.cancel()
     }
@@ -181,7 +248,7 @@ import HydraModel
         #expect(model.draft.text == "hi")
         #expect(!model.draft.submitting)
         #expect(model.feed.comments.isEmpty)
-        var events = model.events.makeAsyncIterator()
+        var events = model.events.stream().makeAsyncIterator()
         #expect(await events.next() == .commentRateLimited)
         task.cancel()
     }
@@ -204,7 +271,7 @@ import HydraModel
         #expect(model.feed.comments.count == 1)
         #expect(model.feed.comments[0].bodyHtml == "<p>edited</p>")
         #expect(model.draft == CommentDraft())
-        var events = model.events.makeAsyncIterator()
+        var events = model.events.stream().makeAsyncIterator()
         #expect(await events.next() == .commentUpdated)
         task.cancel()
     }
@@ -219,7 +286,7 @@ import HydraModel
         #expect(model.feed.comments.isEmpty)
         #expect(model.feed.total == 0)
         #expect(model.draft == CommentDraft())
-        var events = model.events.makeAsyncIterator()
+        var events = model.events.stream().makeAsyncIterator()
         #expect(await events.next() == .commentDeleted)
         task.cancel()
     }
@@ -237,7 +304,7 @@ import HydraModel
         model.vote(model.feed.comments[0], .down)
         await model.settle()
         #expect(model.feed.comments[0].votes.myVote == .up)
-        var events = model.events.makeAsyncIterator()
+        var events = model.events.stream().makeAsyncIterator()
         #expect(await events.next() == .voteFailed)
         task.cancel()
     }
@@ -250,7 +317,7 @@ import HydraModel
         #expect(model.current?.description == "Changed")
         #expect(model.current?.isSpoiler == true)
         #expect(model.current?.owner == me)
-        var events = model.events.makeAsyncIterator()
+        var events = model.events.stream().makeAsyncIterator()
         #expect(await events.next() == .saved)
         task.cancel()
     }
@@ -260,7 +327,7 @@ import HydraModel
         let task = await started(model)
         model.delete()
         await model.settle()
-        var events = model.events.makeAsyncIterator()
+        var events = model.events.stream().makeAsyncIterator()
         #expect(await events.next() == .deleted)
         #expect(repository.cached(ownerId: me.id, screenshotId: "s-1") == nil)
         task.cancel()
@@ -271,7 +338,7 @@ import HydraModel
         let task = await started(model)
         model.report(reason: .spam, description: "")
         await model.settle()
-        var events = model.events.makeAsyncIterator()
+        var events = model.events.stream().makeAsyncIterator()
         #expect(await events.next() == .reported)
         task.cancel()
     }

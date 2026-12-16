@@ -24,30 +24,22 @@ import HydraModel
         #expect(commentHtml("a\r\nb") == "<p>a</p><p>b</p>")
     }
 
+    @Test func kotlinLengthAndPrefixCountUtf16WithoutSplittingCharacters() {
+        #expect("abc".kotlinLength == 3)
+        #expect("😀".kotlinLength == 2)
+        #expect("abc".kotlinPrefix(5) == "abc")
+        #expect("ab😀c".kotlinPrefix(3) == "ab")
+        #expect("ab😀c".kotlinPrefix(4) == "ab😀")
+        #expect("👍🏽x".kotlinPrefix(3) == "")
+        #expect("".kotlinPrefix(0) == "")
+    }
+
     @Test func draftCanSubmit() {
         #expect(!CommentDraft().canSubmit)
         #expect(!CommentDraft(text: "   \n").canSubmit)
         #expect(CommentDraft(text: "hi").canSubmit)
         #expect(!CommentDraft(text: "hi", submitting: true).canSubmit)
         #expect(!CommentDraft(text: String(repeating: "a", count: commentMaxLength + 1)).canSubmit)
-    }
-}
-
-@Suite struct BrowseKeysTests {
-    @Test func keysRoundTrip() {
-        let ref = ScreenshotRef(ownerId: "u-1", screenshotId: "s-9")
-        #expect(BrowseKeys.key(ref) == "u-1/s-9")
-        #expect(BrowseKeys.ref("u-1/s-9") == ref)
-    }
-
-    @Test func aroundKeepsAWindow() {
-        let keys = (0..<200).map { "u/\($0)" }
-        let window = BrowseKeys.around(keys, "u/100")
-        #expect(window.count == 101)
-        #expect(window.first == "u/50" && window.last == "u/150")
-        #expect(BrowseKeys.around(keys, "u/2").first == "u/0")
-        #expect(BrowseKeys.around(keys, "u/199").last == "u/199")
-        #expect(BrowseKeys.around(keys, "u/missing").isEmpty)
     }
 }
 

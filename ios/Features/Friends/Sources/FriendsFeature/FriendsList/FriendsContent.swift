@@ -19,7 +19,7 @@ private enum FriendsSheet: Identifiable, Equatable {
 }
 
 /// The Friends tab: requests and add friend up top, then Recent conversations, then friends by
-/// presence. Debug states (`-HydraOpen`): friends.requests, addFriend, picker, actions, undo, block.
+/// presence. Debug states (`-HydraOpen friends.…`) are listed in `FriendsScreen.swift`.
 /// Port of Android's `FriendsContent` and `FriendsList`.
 struct FriendsContent: View {
     let model: FriendsViewModel
@@ -40,6 +40,7 @@ struct FriendsContent: View {
     var body: some View {
         let success = account.signedIn ? model.state.success : nil
         let allFriends = success.map { $0.online + $0.offline } ?? []
+        let shownConfirmation = confirmation?.live(in: allFriends)
         Group {
             if !account.signedIn {
                 // Friends, requests and friend codes all need a Hydra account.
@@ -60,7 +61,6 @@ struct FriendsContent: View {
                     onRequestsClick: { sheet = .requests },
                     onAddFriendClick: { sheet = .addFriend }
                 )
-                .searchable(text: query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search friends")
                 .refreshable { await model.refresh() }
             } else {
                 ProgressView()
@@ -68,6 +68,9 @@ struct FriendsContent: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        // On the whole tab, not only the loaded list: added once the list arrives, the search
+        // drawer reshaped the bar and left the title large or small depending on timing.
+        .friendsSearch(account.signedIn, text: query)
         .background(HydraColors.background)
         .navigationTitle("Friends")
         .toolbar {
@@ -91,9 +94,9 @@ struct FriendsContent: View {
             sheetContent(sheet, success: success, allFriends: allFriends)
         }
         .alert(
-            confirmation?.title ?? "",
-            isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }),
-            presenting: confirmation
+            shownConfirmation?.title ?? "",
+            isPresented: Binding(get: { shownConfirmation != nil }, set: { if !$0 { confirmation = nil } }),
+            presenting: shownConfirmation
         ) { confirmation in
             Button(confirmation.confirmLabel, role: .destructive) {
                 switch confirmation.type {
@@ -109,7 +112,7 @@ struct FriendsContent: View {
             if !signedIn { sheet = nil }
         }
         .task {
-            for await event in model.events { toast(event.toast) }
+            for await event in model.events.stream() { toast(event.toast) }
         }
         #if DEBUG
         .task { await openDebugState() }
@@ -117,19 +120,33 @@ struct FriendsContent: View {
     }
 
     #if DEBUG
-    /// `-HydraOpen friends.<requests|addFriend|picker|actions|undo|block>`, once the list has loaded.
+    /// `-HydraOpen friends.<state>` (listed in `FriendsScreen.swift`), once the list has loaded.
     private func openDebugState() async {
-        guard let name = UserDefaults.standard.string(forKey: "HydraOpen"), name.hasPrefix("friends.") else { return }
+        guard let state = FriendsDebug.state else { return }
         for _ in 0..<100 where model.state.success == nil { try? await Task.sleep(for: .milliseconds(50)) }
         guard let success = model.state.success, let friend = (success.online + success.offline).first else { return }
-        switch name {
-        case "friends.requests": sheet = .requests
-        case "friends.addFriend": sheet = .addFriend
-        case "friends.picker": sheet = .picker
-        case "friends.actions": sheet = .actions(friendId: friend.user.id)
-        case "friends.undo": confirmation = FriendConfirmation(type: .undoFriendship, user: friend.user)
-        case "friends.block": confirmation = FriendConfirmation(type: .block, user: friend.user)
-        default: break
+        switch state {
+        case "requests": sheet = .requests
+        case "accept":
+            // Accepts, then closes the sheet: toasts show under sheets (ToastHost is in TabShell).
+            sheet = .requests
+            try? await Task.sleep(for: .seconds(1))
+            if let request = success.received.first { model.acceptRequest(request.id) }
+            try? await Task.sleep(for: .milliseconds(300))
+            sheet = nil
+        case "addFriend", "addFriend.keyboard": sheet = .addFriend
+        case "picker": sheet = .picker
+        case "actions": sheet = .actions(friendId: friend.user.id)
+        case "undo": confirmation = FriendConfirmation(type: .undoFriendship, user: friend.user)
+        case "block": confirmation = FriendConfirmation(type: .block, user: friend.user)
+        default:
+            guard let code = FriendsDebug.lookupCode else { return }
+            sheet = .addFriend
+            try? await Task.sleep(for: .milliseconds(600))
+            model.onFriendCodeChange(code)
+            guard state == "lookup.sent" else { return }
+            try? await Task.sleep(for: .seconds(1))
+            model.sendFriendRequest()
         }
     }
     #endif
@@ -186,10 +203,8 @@ struct FriendsContent: View {
                     },
                     onSendRequest: model.sendFriendRequest,
                     onSeeProfile: { user in later { openProfile(user) } },
-                    onCopyCode: {
-                        UIPasteboard.general.string = success.myFriendCode
-                        toast(Toast("Friend code copied"))
-                    }
+                    // The sheet confirms the copy itself: a toast would show under it.
+                    onCopyCode: { UIPasteboard.general.string = success.myFriendCode }
                 )
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
@@ -272,10 +287,8 @@ private struct FriendsList: View {
     var body: some View {
         let needle = model.query.trimmingCharacters(in: .whitespacesAndNewlines)
         let conversations = recent.conversations ?? []
-        let shownRecent = needle.isEmpty
-            ? conversations
-            : conversations.filter { $0.conversation.friend.displayName.localizedCaseInsensitiveContains(needle) }
-        let shownOfficial = recent.official.flatMap { needle.isEmpty || "Hydra".localizedCaseInsensitiveContains(needle) ? $0 : nil }
+        let shownRecent = conversations.filter { FriendsViewModel.nameMatches($0.conversation.friend.displayName, needle) }
+        let shownOfficial = recent.official.flatMap { FriendsViewModel.nameMatches("Hydra", needle) ? $0 : nil }
         let chatting = Set(conversations.map(\.conversation.friend.id))
         let online = state.online.filter { !chatting.contains($0.user.id) }
         let offline = state.offline.filter { !chatting.contains($0.user.id) }
@@ -402,4 +415,15 @@ private struct FriendsList: View {
 private struct LoadMoreTrigger: Hashable {
     var rowCount: Int
     var autoLoad: Bool
+}
+
+private extension View {
+    @ViewBuilder
+    func friendsSearch(_ enabled: Bool, text: Binding<String>) -> some View {
+        if enabled {
+            searchable(text: text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search friends")
+        } else {
+            self
+        }
+    }
 }

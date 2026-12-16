@@ -32,6 +32,12 @@ struct FriendConfirmation: Equatable, Sendable {
         case .block: "Block"
         }
     }
+
+    /// The dialog as it should show now: only while that person is still in `friends`, and named
+    /// as the list has them (Android looks the user up again on every frame).
+    func live(in friends: [Friend]) -> FriendConfirmation? {
+        friends.first { $0.user.id == user.id }.map { FriendConfirmation(type: type, user: $0.user) }
+    }
 }
 
 /// The actions available for a friend (⋮ on a row). The presenter dismisses the sheet before it

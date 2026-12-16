@@ -13,11 +13,19 @@ final class StubScreenshotsRepository: ScreenshotsRepository {
         var postComment: ScreenshotCommentResult?
         var deleteMine: ScreenshotBulkDeleteResult?
         var vote = false
+        /// `screenshot` reads the screenshot at once, then answers this much later: a slow quiet refresh.
+        var screenshotDelay: Duration?
+        /// `myGameScreenshots` answers this much later.
+        var mineDelay: Duration?
     }
 
     let base: FakeScreenshotsRepository
     private let failureState = Mutex(Failures())
     private let pages = Mutex<[[Screenshot]]>([])
+    private let fetchCounts = Mutex((screenshot: 0, list: 0))
+
+    /// How many times `screenshot` and the game feeds were fetched.
+    var fetches: (screenshot: Int, list: Int) { fetchCounts.withLock { $0 } }
 
     init(base: FakeScreenshotsRepository = FakeScreenshotsRepository()) { self.base = base }
 
@@ -42,11 +50,15 @@ final class StubScreenshotsRepository: ScreenshotsRepository {
     func userScreenshotGames(userId: String) async throws -> [ScreenshotGameFilter] { try await base.userScreenshotGames(userId: userId) }
 
     func screenshot(ownerId: String, screenshotId: String) async throws -> Screenshot {
+        fetchCounts.withLock { $0.screenshot += 1 }
         if let error = failures.screenshot { throw error }
-        return try await base.screenshot(ownerId: ownerId, screenshotId: screenshotId)
+        let shot = try await base.screenshot(ownerId: ownerId, screenshotId: screenshotId)
+        if let delay = failures.screenshotDelay { try await Task.sleep(for: delay) }
+        return shot
     }
 
     func gameScreenshots(gameId: String, sort: ScreenshotSort, cursor: String?) async throws -> ScreenshotPage {
+        fetchCounts.withLock { $0.list += 1 }
         if failures.list { throw Failure() }
         let paged = pages.withLock { $0 }
         guard !paged.isEmpty else { return try await base.gameScreenshots(gameId: gameId, sort: sort, cursor: cursor) }
@@ -55,7 +67,9 @@ final class StubScreenshotsRepository: ScreenshotsRepository {
     }
 
     func myGameScreenshots(gameId: String, cursor: String?) async throws -> ScreenshotPage? {
+        fetchCounts.withLock { $0.list += 1 }
         if failures.list { throw Failure() }
+        if let delay = failures.mineDelay { try await Task.sleep(for: delay) }
         return try await base.myGameScreenshots(gameId: gameId, cursor: cursor)
     }
 

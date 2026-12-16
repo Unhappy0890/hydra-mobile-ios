@@ -42,6 +42,9 @@ final class FriendsRecentModel {
         self.friends = friends
         self.officialChat = officialChat
         paging = chat.currentConversationPaging
+        #if DEBUG
+        if let forced = FriendsDebug.paging { paging = forced }
+        #endif
     }
 
     func start() async {
@@ -50,7 +53,10 @@ final class FriendsRecentModel {
         let typing = chat.typing
         let officialThread = officialChat.thread
         let officialUnread = officialChat.unreadCount
-        let paging = chat.conversationPaging
+        var pagingUpdates: AsyncStream<ConversationPaging>? = chat.conversationPaging
+        #if DEBUG
+        if FriendsDebug.paging != nil { pagingUpdates = nil }
+        #endif
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await observe(conversations) { self.chatList = $0; self.rebuild() } }
             group.addTask {
@@ -62,7 +68,7 @@ final class FriendsRecentModel {
             group.addTask { await observe(typing) { self.typing = $0; self.rebuild() } }
             group.addTask { await observe(officialThread) { self.officialThread = $0; self.rebuildOfficial() } }
             group.addTask { await observe(officialUnread) { self.officialUnread = $0; self.rebuildOfficial() } }
-            group.addTask { await observe(paging) { self.paging = $0 } }
+            if let pagingUpdates { group.addTask { await observe(pagingUpdates) { self.paging = $0 } } }
         }
     }
 

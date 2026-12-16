@@ -6,7 +6,11 @@ import HydraUI
 
 /// Entry point the app target routes to. Keep this initializer's signature: `ios/App` calls it.
 ///
-/// Debug `-HydraOpen` states: screenshot.settings, screenshot.report, screenshot.delete.
+/// Debug `-HydraOpen` states, with `-HydraRoute screenshot` (your `s-1`): `screenshot.settings`,
+/// `screenshot.report` (needs someone else's screenshot: open one with `screenshots.open`),
+/// `screenshot.delete`; seeded by `ScreenshotsDebug`: `screenshot.comments`, `screenshot.typing`
+/// (a draft near the limit), `screenshot.editComment`, `screenshot.reportComment`,
+/// `screenshot.browse` (neighbours to swipe or arrow to).
 ///
 /// One screenshot with its details and comments. With `browse` keys you can swipe (or tap the
 /// arrows) to the screenshot before or after it, as Android's replace-and-slide navigation does.
@@ -17,12 +21,20 @@ public struct ScreenshotScreen: View {
     @State private var forward = true
 
     public init(ownerId: String, screenshotId: String, browse: [String], dependencies: HydraDependencies) {
-        self.init(ownerId: ownerId, screenshotId: screenshotId, browse: browse, repository: dependencies.screenshots)
+        var repository = dependencies.screenshots
+        var browse = browse
+        #if DEBUG
+        repository = ScreenshotsDebug.repository(replacing: repository)
+        if browse.isEmpty && ScreenshotsDebug.state == "screenshot.browse" {
+            browse = ["s-1", "s-4", "s-5"].map { ScreenshotBrowse.key(ownerId: FakeData.me.id, screenshotId: $0) }
+        }
+        #endif
+        self.init(ownerId: ownerId, screenshotId: screenshotId, browse: browse, repository: repository)
     }
 
     init(ownerId: String, screenshotId: String, browse: [String], repository: any ScreenshotsRepository) {
-        let key = BrowseKeys.key(ownerId: ownerId, screenshotId: screenshotId)
-        self.browse = BrowseKeys.around(browse, key)
+        let key = ScreenshotBrowse.key(ownerId: ownerId, screenshotId: screenshotId)
+        self.browse = ScreenshotBrowse.around(browse, key)
         self.repository = repository
         _current = State(initialValue: ScreenshotRef(ownerId: ownerId, screenshotId: screenshotId))
     }
@@ -30,14 +42,14 @@ public struct ScreenshotScreen: View {
     public var body: some View {
         ZStack {
             ScreenshotDetailPage(ref: current, browse: browse, repository: repository, onBrowse: show)
-                .id(BrowseKeys.key(current))
+                .id(ScreenshotBrowse.key(current))
                 .transition(.push(from: forward ? .trailing : .leading))
         }
     }
 
     private func show(_ next: ScreenshotRef) {
-        let from = browse.firstIndex(of: BrowseKeys.key(current)) ?? 0
-        let to = browse.firstIndex(of: BrowseKeys.key(next)) ?? 0
+        let from = browse.firstIndex(of: ScreenshotBrowse.key(current)) ?? 0
+        let to = browse.firstIndex(of: ScreenshotBrowse.key(next)) ?? 0
         forward = to > from
         Task {
             // The leaving page reads the direction as it was last drawn, so let it draw first.
@@ -72,6 +84,16 @@ private enum ScreenshotSheet: Identifiable {
         case .settings: "settings"
         case .report: "report"
         case let .reportComment(comment): "report-\(comment.id)"
+        }
+    }
+}
+
+extension ScreenshotEvent {
+    var toastStyle: Toast.Style {
+        switch tone {
+        case .success: .success
+        case .notice: .info
+        case .failure: .failure
         }
     }
 }
@@ -124,18 +146,27 @@ struct ScreenshotContent: View {
             }
         }
         .task {
-            for await event in model.events {
-                toast(Toast(event.message, style: event.isSuccess ? .success : .failure))
+            for await event in model.events.stream() {
+                toast(Toast(event.message, style: event.toastStyle))
                 if event == .deleted { dismiss() }
             }
         }
         #if DEBUG
         .task(id: model.current?.id) {
             guard model.current != nil else { return }
-            switch UserDefaults.standard.string(forKey: "HydraOpen") {
+            switch ScreenshotsDebug.state {
             case "screenshot.settings": sheet = .settings
             case "screenshot.report": sheet = .report
             case "screenshot.delete": confirmDelete = true
+            case "screenshot.typing":
+                model.updateDraft("Ultra with the next-gen patch. " + String(repeating: "Velen at dusk is something else. ", count: 14))
+            case "screenshot.editComment", "screenshot.reportComment":
+                for _ in 0..<100 where !model.feed.loaded { try? await Task.sleep(for: .milliseconds(50)) }
+                if ScreenshotsDebug.state == "screenshot.editComment" {
+                    if let own = model.feed.comments.first(where: \.isOwn) { model.startEditing(own) }
+                } else if let other = model.feed.comments.first(where: { !$0.isOwn }) {
+                    sheet = .reportComment(other)
+                }
             default: break
             }
         }
@@ -232,6 +263,9 @@ struct ScreenshotContent: View {
                 try await ScreenshotExport.saveToPhotos(url: url)
                 toast(Toast("Saved to Photos", style: .success))
             } catch is CancellationError {
+            } catch ScreenshotExport.Failure.notAllowed {
+                // iOS only: Android's MediaStore needs no permission, so it has no copy for this.
+                toast(Toast("Allow Hydra to add photos in Settings to save screenshots.", style: .failure))
             } catch {
                 toast(Toast("Couldn't get the image. Try again.", style: .failure))
             }
@@ -301,7 +335,9 @@ private struct ScreenshotBody: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .scrollEdgeEffectStyle(.soft, for: .top)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        // A bar, not a plain inset, like the chat composer: the scroll edge effect sits under it,
+        // so the edit header, the counter and the sign-in line don't print over the comments.
+        .safeAreaBar(edge: .bottom, spacing: 0) {
             if model.features.comments {
                 CommentBar(screenshot: screenshot, draft: model.draft, onTextChange: model.updateDraft, onCancelEdit: model.cancelEditing, onSubmit: model.submit)
             }
@@ -419,8 +455,10 @@ private struct ScreenshotDetails: View {
 
     @ViewBuilder private var gameLabel: some View {
         let label = HStack(spacing: 8) {
+            // Kotlin draws the icon on SurfaceLow, so a missing or loading one is still a tile.
             RemoteImage(screenshot.game.iconUrl)
                 .frame(width: 18, height: 18)
+                .background(HydraColors.surfaceLow)
                 .clipShape(.rect(cornerRadius: HydraRadius.extraSmall))
             Text(screenshotGameTitle(screenshot)).font(HydraFont.body).foregroundStyle(HydraColors.body).lineLimit(1)
         }
@@ -594,8 +632,10 @@ private struct CommentRow: View {
                         .foregroundStyle(HydraColors.warning)
                         .padding(.top, 8)
                 }
+                // Kotlin: bodyMedium with bodyLarge's line height, so the same size as other body text.
                 Text(AttributedString.fromHtml(comment.bodyHtml).trimmingWhitespace())
-                    .font(HydraFont.bodyLarge.weight(.regular))
+                    .font(HydraFont.body)
+                    .lineSpacing(2)
                     .foregroundStyle(HydraColors.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 8)
@@ -715,7 +755,7 @@ private struct CommentBar: View {
                 }
             }
             if !draft.text.isEmpty {
-                Text(verbatim: "\(draft.text.count)/\(commentMaxLength)")
+                Text(verbatim: "\(draft.text.kotlinLength)/\(commentMaxLength)")
                     .font(HydraFont.labelMedium)
                     .foregroundStyle(HydraColors.placeholder)
                     .frame(maxWidth: .infinity, alignment: .trailing)

@@ -565,144 +565,160 @@ Opened from a profile's game list when the viewer can compare, else that tap ope
 Part A: everything except `chat/` (conversation row/list items, MessagesViewModel, ConversationScreen, OfficialChatScreen are Part B). Files: FriendsScreen.kt (FS), FriendsViewModel.kt (VM), AddFriendSheet.kt (AF), FriendActionsSheet.kt (FA), navigation/FriendsNavigation.kt (FN), navigation/ConversationNavigation.kt (CN). No analytics events, no haptics anywhere in Part A.
 
 ### Friends tab (root, FriendsScreen)
-- [ ] Tab root is hosted by the tab shell, not a nav destination; callbacks: profile, my profile, game, message, official chat — `FriendsNavigation.kt:9`
-- [ ] Top bar title "Friends" (`friends_title`) — `FriendsScreen.kt:285`
-- [ ] ⚠︎ Signed out (`LocalAccountAccess.signedIn == false`): no top-bar actions; centered SignInPrompt, icon friends, title "Sign in to add friends" (`friends_sign_in_title`), message "See what your friends are playing and share your friend code." (`friends_sign_in_message`) — `FriendsScreen.kt:315`
-- [ ] ⚠︎ Signed-out check wins over uiState; Success is ignored when signed out (`takeIf { signedIn }`), so sheets/actions never show — `FriendsScreen.kt:257`
-- [ ] Loading (`FriendsUiState.Loading`, initial value of the combined flow): centered spinner tinted Muted, no top-bar actions — `FriendsScreen.kt:322`
-- [ ] Success: pull-to-refresh list; refresh calls `friendsRepository.refresh()`; re-entrant pulls ignored while one is running (compareAndSet) — `FriendsViewModel.kt:134`
-- [ ] Refresh indicator offset by top padding of the scaffold — `FriendsScreen.kt:329`
-- [ ] Tab reselect scrolls list to top (`ScrollToTopOnTabReselect`) — `FriendsScreen.kt:248`
+- [x] Tab root is hosted by the tab shell, not a nav destination; callbacks: profile, my profile, game, message, official chat — `FriendsNavigation.kt:9`
+- [x] Top bar title "Friends" (`friends_title`) — `FriendsScreen.kt:285`
+- [x] ⚠︎ Signed out (`LocalAccountAccess.signedIn == false`): no top-bar actions; centered SignInPrompt, icon friends, title "Sign in to add friends" (`friends_sign_in_title`), message "See what your friends are playing and share your friend code." (`friends_sign_in_message`) — `FriendsScreen.kt:315`
+- [x] ⚠︎ Signed-out check wins over uiState; Success is ignored when signed out (`takeIf { signedIn }`), so sheets/actions never show — `FriendsScreen.kt:257`
+- [x] Loading (`FriendsUiState.Loading`, initial value of the combined flow): centered spinner tinted Muted, no top-bar actions — `FriendsScreen.kt:322`
+- [x] Success: pull-to-refresh list; refresh calls `friendsRepository.refresh()`; re-entrant pulls ignored while one is running (compareAndSet) — `FriendsViewModel.kt:134`
+- [x] Refresh indicator offset by top padding of the scaffold — `FriendsScreen.kt:329`
+- [x] Tab reselect scrolls list to top (`ScrollToTopOnTabReselect`) — `FriendsScreen.kt:248`
 - [ ] Top bar actions only when Success+signed in: Search toggle, "New conversation" pencil (`messages_new_conversation`), my-avatar button — `FriendsScreen.kt:287`
+  ↳ iOS: search is the system `.searchable` drawer (Inputs artboard), on the whole signed-in tab, loading included, so the bar keeps one shape; the pencil and avatar still need Success.
 - [ ] Search icon a11y label toggles "Search friends" (`friends_search_placeholder`) / "Close search" (`friends_close_search`) — `FriendsScreen.kt:290`
-- [ ] Pencil is disabled when there are no friends (`allFriends.isEmpty()`; allFriends = online + offline AFTER the search filter) — `FriendsScreen.kt:305`
-- [ ] ⚠︎ Pencil enabled state follows the active search filter (filtering to zero matches disables it) — `FriendsScreen.kt:258`
-- [ ] Pencil opens the friend picker sheet (see below) — `FriendsScreen.kt:301`
+  ↳ iOS: there is no search toggle; the drawer field is labelled "Search friends" and its Cancel closes search.
+- [x] Pencil is disabled when there are no friends (`allFriends.isEmpty()`; allFriends = online + offline AFTER the search filter) — `FriendsScreen.kt:305`
+- [x] ⚠︎ Pencil enabled state follows the active search filter (filtering to zero matches disables it) — `FriendsScreen.kt:258`
+- [x] Pencil opens the friend picker sheet (see below) — `FriendsScreen.kt:301`
 - [ ] My-avatar button (a11y "Your profile", `friends_your_profile_cd`): 48 box, 12 radius, avatar 40 with corner radius 8, shared-element avatar; opens `AppRoute.profile(userId: me.id, displayName: me.displayName, avatarURL: me.avatarUrl, isCloudSubscriber: me.isCloudSubscriber)` — `FriendsScreen.kt:726`
+  ↳ iOS: a 30 pt circular avatar without its own glass, per the TopBars artboard; label, shared avatar and route match.
 - [ ] Search: top-bar toggle opens an inline search field as first list item ("Search friends" placeholder), auto-focuses + raises keyboard, list scrolls to item 0 when opened — `FriendsScreen.kt:467`
+  ↳ iOS: `.searchable(placement: .navigationBarDrawer(displayMode: .always))`: always visible, no auto-focus or scroll-to-top on open.
 - [ ] ⚠︎ Search open state is restored open while a query exists (initial `searchOpen = query.isNotEmpty()`) — `FriendsScreen.kt:261`
-- [ ] Closing search (icon or system back while open and Success) clears focus, hides keyboard, resets query to "" — `FriendsScreen.kt:270`, `FriendsScreen.kt:277`
+  ↳ iOS: the drawer is always shown, so a query is always visible.
+- [x] Closing search (icon or system back while open and Success) clears focus, hides keyboard, resets query to "" — `FriendsScreen.kt:270`, `FriendsScreen.kt:277`
 - [ ] ⚠︎ Back handler is only active while search is open and state is Success — `FriendsScreen.kt:277`
-- [ ] Search filter: trimmed query, case-insensitive substring match on displayName; applied to friends AND requests (VM) and to conversations (Recent) and official chat name "Hydra" — `FriendsViewModel.kt:96`, `FriendsScreen.kt:469`
-- [ ] `isFiltering` = trimmed query non-empty; hides the Requests/Add-friend bar while filtering — `FriendsScreen.kt:513`
-- [ ] Query state is held immediately (no debounce) — `FriendsViewModel.kt:82`
-- [ ] Lists: Requests bar, Recent section, Online section, Offline section, 16dp bottom spacer — `FriendsScreen.kt:487`
+  ↳ iOS: no system back; the drawer's Cancel closes search.
+- [x] Search filter: trimmed query, case-insensitive substring match on displayName; applied to friends AND requests (VM) and to conversations (Recent) and official chat name "Hydra" — `FriendsViewModel.kt:96`, `FriendsScreen.kt:469`
+- [x] `isFiltering` = trimmed query non-empty; hides the Requests/Add-friend bar while filtering — `FriendsScreen.kt:513`
+- [x] Query state is held immediately (no debounce) — `FriendsViewModel.kt:82`
+- [x] Lists: Requests bar, Recent section, Online section, Offline section, 16dp bottom spacer — `FriendsScreen.kt:487`
 
 #### Requests / Add friend bar
-- [ ] Rounded (8) 52dp bar, SurfaceLow, 1dp border, split by 1x24 divider; left half "Requests" (`friends_section_requests`) with user-plus icon, right half "+ Add friend" (`friends_add_friend`) — `FriendsScreen.kt:625`
-- [ ] ⚠︎ Count badge on Requests = number of RECEIVED requests only (sent not counted), capped via `coerceAtMost(99)`, hidden at 0; a11y label "Requests, N" (or "Requests") — `FriendsScreen.kt:515`, `FriendsScreen.kt:644`, `FriendsScreen.kt:653`
-- [ ] Requests half opens Requests sheet; Add friend half opens Add friend sheet — `FriendsScreen.kt:348`
+- [x] Rounded (8) 52dp bar, SurfaceLow, 1dp border, split by 1x24 divider; left half "Requests" (`friends_section_requests`) with user-plus icon, right half "+ Add friend" (`friends_add_friend`) — `FriendsScreen.kt:625`
+- [x] ⚠︎ Count badge on Requests = number of RECEIVED requests only (sent not counted), capped via `coerceAtMost(99)`, hidden at 0; a11y label "Requests, N" (or "Requests") — `FriendsScreen.kt:515`, `FriendsScreen.kt:644`, `FriendsScreen.kt:653`
+- [x] Requests half opens Requests sheet; Add friend half opens Add friend sheet — `FriendsScreen.kt:348`
 
 #### Sections, ordering, empty states
-- [ ] ⚠︎ Friends who already have a conversation are removed from Online/Offline (shown only under Recent) — `FriendsScreen.kt:473`
-- [ ] Recent section (header "Recent", `friends_section_recent`, expandable, default expanded): official Hydra conversation row first (if present and matches search), then conversation rows (rows are Part B); tapping a conversation row = message click `AppRoute.conversation(...)`; tapping official row = `AppRoute.officialChat` — `FriendsScreen.kt:547`
-- [ ] Recent header shown only when there is the official row or any conversation after filtering — `FriendsScreen.kt:476`
-- [ ] ⚠︎ Conversation paging: `RECENT_END_KEY` sentinel item; when it becomes visible AND recent expanded AND firstPageLoaded AND !olderFailed AND rowCount>0, calls `loadMore` (re-fires when rowCount changes) — `FriendsScreen.kt:478`
-- [ ] Sentinel shows: loadingOlder -> OlderLoading; olderFailed -> OlderFailed(retry = loadMore) (copy "Couldn't load older conversations" `messages_older_failed`, Part B component); firstPageFailed -> OlderFailed with "Couldn't load conversations" (`messages_load_failed`) and retry = loadMore — `FriendsScreen.kt:566`
-- [ ] Online section: header "Online" (`friends_section_online`), green StatusDot leading, count at trailing (titleSmall, Secondary), expandable, default expanded; hidden when empty — `FriendsScreen.kt:574`
-- [ ] Offline section: header "Offline" (`friends_section_offline`), Offline-colour StatusDot, count, expandable default expanded; hidden when empty — `FriendsScreen.kt:596`
-- [ ] Section expand/collapse state per section (Recent/Online/Offline) survives rotation (rememberSaveable) — `FriendsScreen.kt:464`
-- [ ] ⚠︎ Online = presence Online or InGame; Offline = everything else INCLUDING unknown presence (offline-copy list) — `FriendsViewModel.kt:106`, `FriendsViewModel.kt:238`
-- [ ] ⚠︎ Online sort: friends with unread messages first (ordered by that conversation's lastMessageAt desc), then InGame before Online (stable) — `FriendsViewModel.kt:94`, `FriendsViewModel.kt:108`
-- [ ] ⚠︎ Offline sort: unread first (by lastMessageAt desc), then displayName lowercased ascending — `FriendsViewModel.kt:112`
-- [ ] ⚠︎ Unread map = conversations with unreadCount>0 keyed by friend id; `totalFriends` = unfiltered friends count — `FriendsViewModel.kt:92`, `FriendsViewModel.kt:103`
-- [ ] Empty (filtering, nothing in recent/online/offline, not still loading): EmptyState search icon, "No friends found" (`friends_no_results`), "Try a different name." (`friends_no_results_text`) — `FriendsScreen.kt:524`
-- [ ] Empty (no filter, no requests of any kind): EmptyState friends icon, "No friends yet" (`friends_empty_title`), "You haven't added any friends yet. Share your friend code to get started." (`friends_empty_text`), button "Add friend" with user-plus icon -> opens Add friend sheet — `FriendsScreen.kt:530`
-- [ ] ⚠︎ Empty-state is suppressed when requests exist (bar remains) and while `stillLoading`: loadingOlder || (first page not loaded and not failed) || (query non-empty and hasOlder and !olderFailed) — `FriendsScreen.kt:519`
-- [ ] ⚠︎ Empty-state also suppressed when filtering is false but only requests exist (no friends) — `FriendsScreen.kt:530`
+- [x] ⚠︎ Friends who already have a conversation are removed from Online/Offline (shown only under Recent) — `FriendsScreen.kt:473`
+- [x] Recent section (header "Recent", `friends_section_recent`, expandable, default expanded): official Hydra conversation row first (if present and matches search), then conversation rows (rows are Part B); tapping a conversation row = message click `AppRoute.conversation(...)`; tapping official row = `AppRoute.officialChat` — `FriendsScreen.kt:547`
+- [x] Recent header shown only when there is the official row or any conversation after filtering — `FriendsScreen.kt:476`
+- [x] ⚠︎ Conversation paging: `RECENT_END_KEY` sentinel item; when it becomes visible AND recent expanded AND firstPageLoaded AND !olderFailed AND rowCount>0, calls `loadMore` (re-fires when rowCount changes) — `FriendsScreen.kt:478`
+- [x] Sentinel shows: loadingOlder -> OlderLoading; olderFailed -> OlderFailed(retry = loadMore) (copy "Couldn't load older conversations" `messages_older_failed`, Part B component); firstPageFailed -> OlderFailed with "Couldn't load conversations" (`messages_load_failed`) and retry = loadMore — `FriendsScreen.kt:566`
+- [x] Online section: header "Online" (`friends_section_online`), green StatusDot leading, count at trailing (titleSmall, Secondary), expandable, default expanded; hidden when empty — `FriendsScreen.kt:574`
+- [x] Offline section: header "Offline" (`friends_section_offline`), Offline-colour StatusDot, count, expandable default expanded; hidden when empty — `FriendsScreen.kt:596`
+- [x] Section expand/collapse state per section (Recent/Online/Offline) survives rotation (rememberSaveable) — `FriendsScreen.kt:464`
+- [x] ⚠︎ Online = presence Online or InGame; Offline = everything else INCLUDING unknown presence (offline-copy list) — `FriendsViewModel.kt:106`, `FriendsViewModel.kt:238`
+- [x] ⚠︎ Online sort: friends with unread messages first (ordered by that conversation's lastMessageAt desc), then InGame before Online (stable) — `FriendsViewModel.kt:94`, `FriendsViewModel.kt:108`
+- [x] ⚠︎ Offline sort: unread first (by lastMessageAt desc), then displayName lowercased ascending — `FriendsViewModel.kt:112`
+- [x] ⚠︎ Unread map = conversations with unreadCount>0 keyed by friend id; `totalFriends` = unfiltered friends count — `FriendsViewModel.kt:92`, `FriendsViewModel.kt:103`
+- [x] Empty (filtering, nothing in recent/online/offline, not still loading): EmptyState search icon, "No friends found" (`friends_no_results`), "Try a different name." (`friends_no_results_text`) — `FriendsScreen.kt:524`
+- [x] Empty (no filter, no requests of any kind): EmptyState friends icon, "No friends yet" (`friends_empty_title`), "You haven't added any friends yet. Share your friend code to get started." (`friends_empty_text`), button "Add friend" with user-plus icon -> opens Add friend sheet — `FriendsScreen.kt:530`
+- [x] ⚠︎ Empty-state is suppressed when requests exist (bar remains) and while `stillLoading`: loadingOlder || (first page not loaded and not failed) || (query non-empty and hasOlder and !olderFailed) — `FriendsScreen.kt:519`
+- [x] ⚠︎ Empty-state also suppressed when filtering is false but only requests exist (no friends) — `FriendsScreen.kt:530`
 
 #### Friend row (FriendRow)
-- [ ] Inset card: 72dp tall, 8dp horizontal / 2dp vertical padding, 8 radius, tap = open profile `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:)` — `FriendsScreen.kt:834`, `FriendsScreen.kt:588`
-- [ ] Avatar 40 with presence orb, shared-element transition with the profile — `FriendsScreen.kt:849`
-- [ ] Name (bodyLarge, SemiBold, Muted; offline = Medium + Body colour, 1 line ellipsis) — `FriendsScreen.kt:927`
-- [ ] Status line only when presence InGame and currentGame != null: 16dp game icon (`iconUrl` else `game.coverUrl`, top-aligned crop, 3dp radius) + game title (bodySmall Medium, Body colour, 1 line) — `FriendsScreen.kt:945`, `FriendsScreen.kt:951`
-- [ ] Offline/online text labels (`friends_online`, `friends_offline`) are defined but not rendered in Part A
-- [ ] ⚠︎ Cloud banner: when `friend.bannerUrl != null` render image behind row (crop, still frame decode so animated banners do not animate, cache key `url#still`) with horizontal scrim SurfaceLowest alpha 0.78 -> 0.45 (at 55%) -> 0.40; name white, text shadow (black 0.5, 1dp y, 2dp blur); offline name on banner = Body colour — `FriendsScreen.kt:891`, `FriendsScreen.kt:915`, `FriendsScreen.kt:933`
-- [ ] Trailing icon buttons (48dp, 20 icons): Message (a11y "Message %1$s", `friends_message_cd`) -> `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)`; More vertical (a11y "More options for %1$s", `friends_more_cd`) -> friend actions sheet — `FriendsScreen.kt:864`, `FriendsScreen.kt:873`
-- [ ] Action icon tint: on banner white 0.72 (offline) / 0.88; else offline Placeholder, online Secondary — `FriendsScreen.kt:859`
+- [x] Inset card: 72dp tall, 8dp horizontal / 2dp vertical padding, 8 radius, tap = open profile `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:)` — `FriendsScreen.kt:834`, `FriendsScreen.kt:588`
+- [x] Avatar 40 with presence orb, shared-element transition with the profile — `FriendsScreen.kt:849`
+- [x] Name (bodyLarge, SemiBold, Muted; offline = Medium + Body colour, 1 line ellipsis) — `FriendsScreen.kt:927`
+- [x] Status line only when presence InGame and currentGame != null: 16dp game icon (`iconUrl` else `game.coverUrl`, top-aligned crop, 3dp radius) + game title (bodySmall Medium, Body colour, 1 line) — `FriendsScreen.kt:945`, `FriendsScreen.kt:951`
+- [x] Offline/online text labels (`friends_online`, `friends_offline`) are defined but not rendered in Part A
+- [x] ⚠︎ Cloud banner: when `friend.bannerUrl != null` render image behind row (crop, still frame decode so animated banners do not animate, cache key `url#still`) with horizontal scrim SurfaceLowest alpha 0.78 -> 0.45 (at 55%) -> 0.40; name white, text shadow (black 0.5, 1dp y, 2dp blur); offline name on banner = Body colour — `FriendsScreen.kt:891`, `FriendsScreen.kt:915`, `FriendsScreen.kt:933`
+- [x] Trailing icon buttons (48dp, 20 icons): Message (a11y "Message %1$s", `friends_message_cd`) -> `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)`; More vertical (a11y "More options for %1$s", `friends_more_cd`) -> friend actions sheet — `FriendsScreen.kt:864`, `FriendsScreen.kt:873`
+- [x] Action icon tint: on banner white 0.72 (offline) / 0.88; else offline Placeholder, online Secondary — `FriendsScreen.kt:859`
 
 #### Friend picker sheet ("New conversation")
-- [ ] Bottom sheet title "New conversation" (`messages_new_conversation`, titleLarge 20sp); scrollable list max 480dp — `FriendsScreen.kt:977`
-- [ ] Lists the (search-filtered) online+offline friends, key = user id; row min 64dp: avatar 40 w/ presence, name, game line if InGame, message icon trailing — `FriendsScreen.kt:985`
-- [ ] Pick: closes sheet, opens `AppRoute.conversation(...)` for that friend — `FriendsScreen.kt:372`
-- [ ] ⚠︎ Picker ordering = online (sorted) then offline (sorted), not alphabetical — `FriendsScreen.kt:258`
+- [x] Bottom sheet title "New conversation" (`messages_new_conversation`, titleLarge 20sp); scrollable list max 480dp — `FriendsScreen.kt:977`
+- [x] Lists the (search-filtered) online+offline friends, key = user id; row min 64dp: avatar 40 w/ presence, name, game line if InGame, message icon trailing — `FriendsScreen.kt:985`
+- [x] Pick: closes sheet, opens `AppRoute.conversation(...)` for that friend — `FriendsScreen.kt:372`
+- [x] ⚠︎ Picker ordering = online (sorted) then offline (sorted), not alphabetical — `FriendsScreen.kt:258`
 
 #### Friend actions sheet (FriendActionsSheet, opened by More)
-- [ ] ⚠︎ Sheet looks up the friend by id from the live list; disappears if friend no longer in the (filtered) list — `FriendsScreen.kt:380`
-- [ ] Header: avatar 48 w/ presence orb (ring SurfaceLow, orb 14), name (titleMedium, 1 line), game line when InGame — `FriendActionsSheet.kt:70`
-- [ ] Skip-partially-expanded sheet; every action first animates the sheet hidden, THEN dismisses and runs the action — `FriendActionsSheet.kt:51`, `FriendActionsSheet.kt:55`
-- [ ] "Send message" (`friends_send_message`, message icon; `showSendMessage` default true) -> `AppRoute.conversation(...)` — `FriendActionsSheet.kt:90`
-- [ ] "View profile" (`friends_view_profile`) -> `AppRoute.profile(...)` — `FriendActionsSheet.kt:97`
-- [ ] ⚠︎ "Open %1$s" with game title (`friends_open_game`) only when presence InGame and currentGame != null; -> `AppRoute.game(gameId: currentGame.game.id)` — `FriendActionsSheet.kt:102`
-- [ ] Divider, then destructive items: "Undo friendship" (`friends_undo_friendship`, user-minus), "Block user" (`friends_block_user`, ban) — `FriendActionsSheet.kt:113`
-- [ ] Undo/Block do not act directly; they set confirmation type + user id (rememberSaveable) after the sheet hides — `FriendsScreen.kt:388`
+- [x] ⚠︎ Sheet looks up the friend by id from the live list; disappears if friend no longer in the (filtered) list — `FriendsScreen.kt:380`
+- [x] Header: avatar 48 w/ presence orb (ring SurfaceLow, orb 14), name (titleMedium, 1 line), game line when InGame — `FriendActionsSheet.kt:70`
+- [x] Skip-partially-expanded sheet; every action first animates the sheet hidden, THEN dismisses and runs the action — `FriendActionsSheet.kt:51`, `FriendActionsSheet.kt:55`
+  ↳ iOS: the sheet dismisses, then `onDismiss` runs the action.
+- [x] "Send message" (`friends_send_message`, message icon; `showSendMessage` default true) -> `AppRoute.conversation(...)` — `FriendActionsSheet.kt:90`
+- [x] "View profile" (`friends_view_profile`) -> `AppRoute.profile(...)` — `FriendActionsSheet.kt:97`
+- [x] ⚠︎ "Open %1$s" with game title (`friends_open_game`) only when presence InGame and currentGame != null; -> `AppRoute.game(gameId: currentGame.game.id)` — `FriendActionsSheet.kt:102`
+- [x] Divider, then destructive items: "Undo friendship" (`friends_undo_friendship`, user-minus), "Block user" (`friends_block_user`, ban) — `FriendActionsSheet.kt:113`
+- [x] Undo/Block do not act directly; they set confirmation type + user id (rememberSaveable) after the sheet hides — `FriendsScreen.kt:388`
 
 #### Confirmation dialogs (ConfirmationDialog)
 - [ ] Alert with centered 56dp avatar icon, centered title and body, destructive-colour confirm button, muted "Cancel" (`friends_cancel`) — `FriendActionsSheet.kt:149`
-- [ ] Undo friendship: title "Undo friendship?" (`friends_undo_friendship_title`); body "This will undo your friendship with %1$s. You can send a new request later." (`friends_undo_friendship_text`); confirm "Undo friendship" — `FriendActionsSheet.kt:138`
-- [ ] Block: title "Block %1$s?" (`friends_block_title`); body "This will block %1$s. They won't be able to see your profile or send you friend requests." (`friends_block_text`); confirm "Block" (`friends_block`) — `FriendActionsSheet.kt:143`
-- [ ] Dialog shows only while the target user still exists in the friends list — `FriendsScreen.kt:400`
-- [ ] Confirm clears dialog state, then calls `undoFriendship(userId)` / `blockUser(userId)`; dismiss clears state — `FriendsScreen.kt:409`
+  ↳ iOS: a system `.alert` (the Sheets artboard maps this dialog 1:1 to `.alert`), so no avatar; title, body, destructive confirm and Cancel match.
+- [x] Undo friendship: title "Undo friendship?" (`friends_undo_friendship_title`); body "This will undo your friendship with %1$s. You can send a new request later." (`friends_undo_friendship_text`); confirm "Undo friendship" — `FriendActionsSheet.kt:138`
+- [x] Block: title "Block %1$s?" (`friends_block_title`); body "This will block %1$s. They won't be able to see your profile or send you friend requests." (`friends_block_text`); confirm "Block" (`friends_block`) — `FriendActionsSheet.kt:143`
+- [x] Dialog shows only while the target user still exists in the friends list — `FriendsScreen.kt:400`
+- [x] Confirm clears dialog state, then calls `undoFriendship(userId)` / `blockUser(userId)`; dismiss clears state — `FriendsScreen.kt:409`
 
 #### Requests sheet
-- [ ] Bottom sheet title "Requests" (`friends_section_requests`, titleLarge 20sp); only openable when Success — `FriendsScreen.kt:355`, `FriendsScreen.kt:681`
-- [ ] Empty (no received and no sent): "No pending requests" (`friends_requests_empty`, Secondary) — `FriendsScreen.kt:687`
-- [ ] List (max 480dp): all RECEIVED rows first, then SENT rows — `FriendsScreen.kt:695`
-- [ ] ⚠︎ Requests list respects the search filter (VM filters requests) — `FriendsViewModel.kt:98`
-- [ ] Received row (72dp): avatar 40, name, "Wants to be your friend · %1$s" (`friends_request_received`) with `formatRelativeTime(createdAt)` first letter lowercased; Refuse (X icon button, a11y "Refuse request from %1$s", `friends_refuse_cd`), Accept button "Accept" (`friends_accept`, 40dp) — `FriendsScreen.kt:741`, `FriendsScreen.kt:766`
-- [ ] Sent row: avatar, name, "Request sent" (`friends_request_sent`), text button "Cancel" (`friends_cancel`) — `FriendsScreen.kt:790`
-- [ ] Tapping the left part of a row closes the sheet and opens `AppRoute.profile(...)` for that user — `FriendsScreen.kt:359`
-- [ ] Accept/Refuse/Cancel do NOT close the sheet; row disappears via live list — `FriendsScreen.kt:363`
+- [x] Bottom sheet title "Requests" (`friends_section_requests`, titleLarge 20sp); only openable when Success — `FriendsScreen.kt:355`, `FriendsScreen.kt:681`
+- [x] Empty (no received and no sent): "No pending requests" (`friends_requests_empty`, Secondary) — `FriendsScreen.kt:687`
+- [x] List (max 480dp): all RECEIVED rows first, then SENT rows — `FriendsScreen.kt:695`
+- [x] ⚠︎ Requests list respects the search filter (VM filters requests) — `FriendsViewModel.kt:98`
+- [x] Received row (72dp): avatar 40, name, "Wants to be your friend · %1$s" (`friends_request_received`) with `formatRelativeTime(createdAt)` first letter lowercased; Refuse (X icon button, a11y "Refuse request from %1$s", `friends_refuse_cd`), Accept button "Accept" (`friends_accept`, 40dp) — `FriendsScreen.kt:741`, `FriendsScreen.kt:766`
+- [x] Sent row: avatar, name, "Request sent" (`friends_request_sent`), text button "Cancel" (`friends_cancel`) — `FriendsScreen.kt:790`
+- [x] Tapping the left part of a row closes the sheet and opens `AppRoute.profile(...)` for that user — `FriendsScreen.kt:359`
+- [x] Accept/Refuse/Cancel do NOT close the sheet; row disappears via live list — `FriendsScreen.kt:363`
 
 #### Actions, offline guard, snackbars (FriendsViewModel.act)
-- [ ] ⚠︎ Every action (accept, refuse, cancel, undo friendship, block) first checks `networkMonitor.isOnline`; if offline emits Offline event WITHOUT trying — `FriendsViewModel.kt:223`
-- [ ] ⚠︎ Single-flight guard (`actionRunning` compareAndSet): second action while one runs is silently dropped — `FriendsViewModel.kt:227`
-- [ ] Repo returns Bool; true -> success event, false -> Failed event; flag released in finally — `FriendsViewModel.kt:230`
-- [ ] Snackbar copy: Accepted "Friend request accepted" (`friends_request_accepted`), Refused "Friend request refused" (`friends_request_refused`), Cancelled "Request cancelled" (`friends_request_cancelled`), Removed "Friend removed" (`friends_friendship_removed`), Blocked "User blocked successfully" (`friends_user_blocked`), Failed "That didn't go through. Try again." (`friends_action_failed`), Offline "You're offline. Try again once you're connected." (`friends_action_offline`) — `FriendsScreen.kt:150`
+- [x] ⚠︎ Every action (accept, refuse, cancel, undo friendship, block) first checks `networkMonitor.isOnline`; if offline emits Offline event WITHOUT trying — `FriendsViewModel.kt:223`
+- [x] ⚠︎ Single-flight guard (`actionRunning` compareAndSet): second action while one runs is silently dropped — `FriendsViewModel.kt:227`
+- [x] Repo returns Bool; true -> success event, false -> Failed event; flag released in finally — `FriendsViewModel.kt:230`
+- [x] Snackbar copy: Accepted "Friend request accepted" (`friends_request_accepted`), Refused "Friend request refused" (`friends_request_refused`), Cancelled "Request cancelled" (`friends_request_cancelled`), Removed "Friend removed" (`friends_friendship_removed`), Blocked "User blocked successfully" (`friends_user_blocked`), Failed "That didn't go through. Try again." (`friends_action_failed`), Offline "You're offline. Try again once you're connected." (`friends_action_offline`) — `FriendsScreen.kt:150`
 - [ ] Events are one-shot (buffered channel); shown via the shared snackbar host, each queued — `FriendsViewModel.kt:127`
-- [ ] No optimistic updates; lists refresh from the repository flows after the action — `FriendsViewModel.kt:147`
-- [ ] Sheets/dialog state (add friend, requests, selected friend, confirmation, picker) is saved across rotation — `FriendsScreen.kt:249`
+  ↳ iOS: one-shot through HydraUI `EventQueue` (kept while the tab is covered); the shell's ToastHost shows the newest toast, replacing one on screen, rather than queueing them (ios/App).
+- [x] No optimistic updates; lists refresh from the repository flows after the action — `FriendsViewModel.kt:147`
+- [x] Sheets/dialog state (add friend, requests, selected friend, confirmation, picker) is saved across rotation — `FriendsScreen.kt:249`
 
 ### Add friend sheet (AddFriendSheet)
-- [ ] Opened from the bar's Add friend half or the empty-state button; requires Success (needs `myFriendCode`) — `FriendsScreen.kt:420`
-- [ ] Skip-partially-expanded sheet, content padded for keyboard (imePadding) — `AddFriendSheet.kt:77`, `AddFriendSheet.kt:82`
-- [ ] Title "Add friend" (`add_friend_title`, heading semantics); helper "Ask your friend for their 8-character friend code." (`add_friend_helper`); label "Friend code" (`add_friend_code_label`) — `AddFriendSheet.kt:85`
-- [ ] Code field: 48dp, mono (Noto Sans Mono) SemiBold 16sp, letterSpacing 2sp, placeholder "XXXXXXXX", single line, no autocap, autocorrect off, ASCII keyboard, return key = Search, focused border Muted else BorderStrong — `AddFriendSheet.kt:208`
-- [ ] Clipboard (paste) trailing button (a11y "Paste from clipboard", `add_friend_paste_cd`) — `AddFriendSheet.kt:261`
-- [ ] ⚠︎ Paste: reads first clipboard item as text; if non-blank feeds it through `onFriendCodeChange` (so it is sanitized/truncated/auto-looked-up); blank clipboard does nothing — `FriendsScreen.kt:191`
-- [ ] ⚠︎ Code sanitising: keep only letters/digits (`isLetterOrDigit`, Unicode letters included), max 8 (`FRIEND_CODE_LENGTH`), case preserved (ids are case-sensitive) — `FriendsViewModel.kt:157`, `FriendsViewModel.kt:71`
-- [ ] ⚠︎ Changing the code to a different value cancels in-flight lookup and resets state (lookup Idle, requestSent false); unchanged value is ignored — `FriendsViewModel.kt:160`
-- [ ] ⚠︎ Auto lookup fires as soon as the code reaches 8 chars; return/Search key calls `lookUpFriendCode` (no-op unless exactly 8) — `FriendsViewModel.kt:163`, `FriendsViewModel.kt:168`
-- [ ] Lookup states: Searching (16dp spinner + "Searching…", `add_friend_searching`), NotFound ("User not found", `add_friend_not_found`, error colour), Self ("That's your own friend code", `add_friend_self`, Secondary), Found card — `AddFriendSheet.kt:282`
-- [ ] ⚠︎ Lookup order: findByFriendCode -> null = NotFound; same id as `me` = Self; else relation = Friends if in friends list, else Pending if ANY request (sent or received) with that user, else None — `FriendsViewModel.kt:172`
-- [ ] ⚠︎ Lookup relation read from current repo snapshots (`first()`), not live — `FriendsViewModel.kt:178`
-- [ ] Found card (tap): avatar 40, displayName (bodyLarge SemiBold), "See profile" (`add_friend_see_profile`), chevron; tap closes sheet, resets add-friend state, opens `AppRoute.profile(...)` for that user — `AddFriendSheet.kt:318`, `FriendsScreen.kt:432`
-- [ ] Primary button below the card (full width) by state: requestSent -> outline "Friend request sent" with green check; Friends -> outline "Already friends" green check; Pending -> outline "Request pending" clock; None -> filled "Send request" with user-plus — `AddFriendSheet.kt:120`
-- [ ] Outline states are inert (empty onClick) — `AddFriendSheet.kt:122`
-- [ ] Send request: only when Found and relation None; offline -> Offline snackbar event ("You're offline…"); single-flight; success -> `requestSent = true` and relation becomes Pending; failure -> Failed snackbar ("That didn't go through. Try again.") — `FriendsViewModel.kt:194`
-- [ ] ⚠︎ Send request is a separate offline/single-flight path from `act` (shares `actionRunning`) — `FriendsViewModel.kt:201`
-- [ ] Divider with centered "or share yours" (`add_friend_or_share`) — `AddFriendSheet.kt:152`
-- [ ] Own code block: label "Your friend code" (`add_friend_your_code`), code in mono SemiBold 18sp, letterSpacing 2sp, Muted — `AddFriendSheet.kt:171`
+- [x] Opened from the bar's Add friend half or the empty-state button; requires Success (needs `myFriendCode`) — `FriendsScreen.kt:420`
+- [x] Skip-partially-expanded sheet, content padded for keyboard (imePadding) — `AddFriendSheet.kt:77`, `AddFriendSheet.kt:82`
+  ↳ iOS: a `.large` sheet; the system keeps the field above the keyboard.
+- [x] Title "Add friend" (`add_friend_title`, heading semantics); helper "Ask your friend for their 8-character friend code." (`add_friend_helper`); label "Friend code" (`add_friend_code_label`) — `AddFriendSheet.kt:85`
+- [x] Code field: 48dp, mono (Noto Sans Mono) SemiBold 16sp, letterSpacing 2sp, placeholder "XXXXXXXX", single line, no autocap, autocorrect off, ASCII keyboard, return key = Search, focused border Muted else BorderStrong — `AddFriendSheet.kt:208`
+  ↳ iOS: `HydraFont.mono` (SF Mono) stands in for Noto Sans Mono.
+- [x] Clipboard (paste) trailing button (a11y "Paste from clipboard", `add_friend_paste_cd`) — `AddFriendSheet.kt:261`
+- [x] ⚠︎ Paste: reads first clipboard item as text; if non-blank feeds it through `onFriendCodeChange` (so it is sanitized/truncated/auto-looked-up); blank clipboard does nothing — `FriendsScreen.kt:191`
+- [x] ⚠︎ Code sanitising: keep only letters/digits (`isLetterOrDigit`, Unicode letters included), max 8 (`FRIEND_CODE_LENGTH`), case preserved (ids are case-sensitive) — `FriendsViewModel.kt:157`, `FriendsViewModel.kt:71`
+- [x] ⚠︎ Changing the code to a different value cancels in-flight lookup and resets state (lookup Idle, requestSent false); unchanged value is ignored — `FriendsViewModel.kt:160`
+- [x] ⚠︎ Auto lookup fires as soon as the code reaches 8 chars; return/Search key calls `lookUpFriendCode` (no-op unless exactly 8) — `FriendsViewModel.kt:163`, `FriendsViewModel.kt:168`
+- [x] Lookup states: Searching (16dp spinner + "Searching…", `add_friend_searching`), NotFound ("User not found", `add_friend_not_found`, error colour), Self ("That's your own friend code", `add_friend_self`, Secondary), Found card — `AddFriendSheet.kt:282`
+- [x] ⚠︎ Lookup order: findByFriendCode -> null = NotFound; same id as `me` = Self; else relation = Friends if in friends list, else Pending if ANY request (sent or received) with that user, else None — `FriendsViewModel.kt:172`
+- [x] ⚠︎ Lookup relation read from current repo snapshots (`first()`), not live — `FriendsViewModel.kt:178`
+- [x] Found card (tap): avatar 40, displayName (bodyLarge SemiBold), "See profile" (`add_friend_see_profile`), chevron; tap closes sheet, resets add-friend state, opens `AppRoute.profile(...)` for that user — `AddFriendSheet.kt:318`, `FriendsScreen.kt:432`
+- [x] Primary button below the card (full width) by state: requestSent -> outline "Friend request sent" with green check; Friends -> outline "Already friends" green check; Pending -> outline "Request pending" clock; None -> filled "Send request" with user-plus — `AddFriendSheet.kt:120`
+- [x] Outline states are inert (empty onClick) — `AddFriendSheet.kt:122`
+- [x] Send request: only when Found and relation None; offline -> Offline snackbar event ("You're offline…"); single-flight; success -> `requestSent = true` and relation becomes Pending; failure -> Failed snackbar ("That didn't go through. Try again.") — `FriendsViewModel.kt:194`
+- [x] ⚠︎ Send request is a separate offline/single-flight path from `act` (shares `actionRunning`) — `FriendsViewModel.kt:201`
+- [x] Divider with centered "or share yours" (`add_friend_or_share`) — `AddFriendSheet.kt:152`
+- [x] Own code block: label "Your friend code" (`add_friend_your_code`), code in mono SemiBold 18sp, letterSpacing 2sp, Muted — `AddFriendSheet.kt:171`
 - [ ] Copy button (a11y "Copy friend code", `add_friend_copy_cd`): copies plain text (label "Hydra friend code") to clipboard then snackbar "Friend code copied" (`add_friend_code_copied`) — `FriendsScreen.kt:198`
-- [ ] Share button (a11y "Share friend code", `add_friend_share_cd`): system share sheet with text "Add me on Hydra! My friend code is %1$s" (`add_friend_share_text`) — `FriendsScreen.kt:204`
-- [ ] ⚠︎ Share launch guarded by `rememberLaunchGuard` (ignores re-taps until the app returns after leaving, or released) — `FriendsScreen.kt:135`, `LaunchGuard.kt:25`
-- [ ] ⚠︎ Dismissing the sheet (swipe/scrim/back) resets add-friend state (code, lookup, requestSent) and cancels lookup — `FriendsScreen.kt:424`, `FriendsViewModel.kt:217`
+  ↳ iOS: copies, then the sheet confirms it (the icon turns to a check for 2 s, success haptic, VoiceOver announcement) instead of a toast: the shell's ToastHost sits under sheets, and iOS has no system copy confirmation like Android 13+.
+- [x] Share button (a11y "Share friend code", `add_friend_share_cd`): system share sheet with text "Add me on Hydra! My friend code is %1$s" (`add_friend_share_text`) — `FriendsScreen.kt:204`
+- [x] ⚠︎ Share launch guarded by `rememberLaunchGuard` (ignores re-taps until the app returns after leaving, or released) — `FriendsScreen.kt:135`, `LaunchGuard.kt:25`
+- [x] ⚠︎ Dismissing the sheet (swipe/scrim/back) resets add-friend state (code, lookup, requestSent) and cancels lookup — `FriendsScreen.kt:424`, `FriendsViewModel.kt:217`
 
 ### Navigation (FN / CN)
-- [ ] Profile (friend row, request rows, found user, action sheet): `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:)` — `FriendsNavigation.kt:10`
-- [ ] My profile: `AppRoute.profile(...)` with `me` summary — `FriendsNavigation.kt:11`
-- [ ] Open game from friend's actions: `AppRoute.game(gameId:)` — `FriendsNavigation.kt:12`
-- [ ] Message: `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)`; `navigateToConversation` uses launchSingleTop (reopening same conversation from its profile pops back to it) — `ConversationNavigation.kt:27`
-- [ ] Official chat: `AppRoute.officialChat`, launchSingleTop — `ConversationNavigation.kt:25`
-- [ ] `ConversationRoute(friendId, displayName, avatarUrl, isCloudSubscriber)` matches `AppRoute.conversation` params; `OfficialChatRoute` = `AppRoute.officialChat` — `ConversationNavigation.kt:14`
-- [ ] `navigateOnce` de-dupes rapid double navigations — `ConversationNavigation.kt:27`
-- [ ] Both routes wrapped in ProvideNavTransition (shared-element/nav transition for avatars) — `ConversationNavigation.kt:39`
+- [x] Profile (friend row, request rows, found user, action sheet): `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:)` — `FriendsNavigation.kt:10`
+- [x] My profile: `AppRoute.profile(...)` with `me` summary — `FriendsNavigation.kt:11`
+- [x] Open game from friend's actions: `AppRoute.game(gameId:)` — `FriendsNavigation.kt:12`
+- [x] Message: `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)`; `navigateToConversation` uses launchSingleTop (reopening same conversation from its profile pops back to it) — `ConversationNavigation.kt:27`
+- [x] Official chat: `AppRoute.officialChat`, launchSingleTop — `ConversationNavigation.kt:25`
+- [x] `ConversationRoute(friendId, displayName, avatarUrl, isCloudSubscriber)` matches `AppRoute.conversation` params; `OfficialChatRoute` = `AppRoute.officialChat` — `ConversationNavigation.kt:14`
+- [x] `navigateOnce` de-dupes rapid double navigations — `ConversationNavigation.kt:27`
+- [x] Both routes wrapped in ProvideNavTransition (shared-element/nav transition for avatars) — `ConversationNavigation.kt:39`
 
 ### Possible gaps (no iOS equivalent planned)
 - System back handler closing the search field (`BackHandler`): iOS has no hardware back; needs a Cancel / toggle-only equivalent — `FriendsScreen.kt:277`
+  ↳ iOS: the search drawer's Cancel.
 - Clipboard ClipData label "Hydra friend code": UIPasteboard has no label, drop silently — `FriendsScreen.kt:200`
+  ↳ iOS: dropped.
 - Still-frame banner decode (`BitmapFactoryDecoder`, cache key `#still`, so animated banners do not animate): not mentioned in AGENTS.md; RemoteImage must show the first frame only — `FriendsScreen.kt:893`
+  ↳ iOS: `RemoteImageLoader` decodes with `UIImage(data:)`, which keeps one frame, so banners never animate.
 - (Equivalents exist in HydraUI: LaunchGuard.swift, TabReselect.swift, SharedAvatar.swift cover share guard, tab-reselect scroll, shared avatar transition; verify they are used.) — `FriendsScreen.kt:135`, `FriendsScreen.kt:248`, `FriendsScreen.kt:736`
+  ↳ iOS: `scrollToTopOnTabReselect()` and shared avatars are used; the share guard is ShareLink's own modal sheet.
 ### Conversation (direct chat) — `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)`
 Paths: `chat/` = feature/friends/src/main/kotlin/.../friends/chat/. Entry: `ConversationNavigation.kt:15,27` (launchSingleTop: reopening same chat from a profile pops back to it).
 - [ ] Route params build a placeholder `UserSummary(friendId, displayName, avatarUrl, isCloudSubscriber)`; live friend (`friendState?.user`) overrides it once the friends list has them — `ConversationViewModel.kt:53`, `ConversationScreen.kt:174`
@@ -837,14 +853,15 @@ Paths: `chat/` = feature/friends/src/main/kotlin/.../friends/chat/. Entry: `Conv
 - [ ] Footer (below divider): `chat_official_read_only` "Only Hydra can send messages here." centered, bodySmall Secondary — `OfficialChat.kt:197-207`
 
 ### Messages list rows (chat/MessagesList.kt, used by the Messages tab)
-- [ ] ConversationItem = conversation + friend presence from friends list (null if no longer friends) + typing flag; list is null until first emission so the empty state doesn't flash — `MessagesList.kt:61-79`
-- [ ] Official conversation row appears when official thread has a last message: shows last text first line, or plural images, or subtitle; time; unread badge — `MessagesList.kt:81-84`, `OfficialChat.kt:325-370`
-- [ ] Conversation paging via `chat.conversationPaging` / `loadMoreConversations()` (page size 50 `CONVERSATIONS_PAGE_SIZE`) — `MessagesList.kt:86-88`, `NetworkChatRepository.kt:723,743,896`
-- [ ] Older-loading row (48, spinner 20, a11y `messages_loading_older_cd` "Loading older conversations") and older-failed row (`messages_older_failed` "Couldn't load older conversations" + text button `chat_retry` "Retry") — `MessagesList.kt:91-127`
-- [ ] Row: avatar 48 (radius 6, presence), name (bold if unread else semibold), preview: typing -> green dots + "typing…"; last message: hidden -> `chat_message_removed`; text empty+images -> plural `chat_images`; else text; own prefixed `messages_you_prefix` "You: %1$s"; no last message -> plural `messages_new` "%d new message(s)" — `MessagesList.kt:130-188`
-- [ ] Right column: `listTime` (today = time; yesterday = `chat_yesterday`; within 7 days = short weekday; same year `MMM d`; else `MMM d, yyyy`; empty if millis<=0) + count badge capped at `CountBadgeMax` — `MessagesList.kt:190-222`
-- [ ] A11y: `messages_unread_cd` "%1$s, %2$d unread" when unread else name — `MessagesList.kt:147`
-- [ ] Row tap -> `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)` (Messages screen itself is covered by the other friends section; empty/error copy `messages_empty_title`, `messages_load_failed` etc. live there)
+- [x] ConversationItem = conversation + friend presence from friends list (null if no longer friends) + typing flag; list is null until first emission so the empty state doesn't flash — `MessagesList.kt:61-79`
+- [x] Official conversation row appears when official thread has a last message: shows last text first line, or plural images, or subtitle; time; unread badge — `MessagesList.kt:81-84`, `OfficialChat.kt:325-370`
+- [x] Conversation paging via `chat.conversationPaging` / `loadMoreConversations()` (page size 50 `CONVERSATIONS_PAGE_SIZE`) — `MessagesList.kt:86-88`, `NetworkChatRepository.kt:723,743,896`
+- [x] Older-loading row (48, spinner 20, a11y `messages_loading_older_cd` "Loading older conversations") and older-failed row (`messages_older_failed` "Couldn't load older conversations" + text button `chat_retry` "Retry") — `MessagesList.kt:91-127`
+- [x] Row: avatar 48 (radius 6, presence), name (bold if unread else semibold), preview: typing -> green dots + "typing…"; last message: hidden -> `chat_message_removed`; text empty+images -> plural `chat_images`; else text; own prefixed `messages_you_prefix` "You: %1$s"; no last message -> plural `messages_new` "%d new message(s)" — `MessagesList.kt:130-188`
+- [x] Right column: `listTime` (today = time; yesterday = `chat_yesterday`; within 7 days = short weekday; same year `MMM d`; else `MMM d, yyyy`; empty if millis<=0) + count badge capped at `CountBadgeMax` — `MessagesList.kt:190-222`
+  ↳ iOS: day and date patterns are the device language's (`DeviceLocale`), like `Locale.getDefault()`; order follows that language, not Kotlin's fixed `MMM d, yyyy`.
+- [x] A11y: `messages_unread_cd` "%1$s, %2$d unread" when unread else name — `MessagesList.kt:147`
+- [x] Row tap -> `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)` (Messages screen itself is covered by the other friends section; empty/error copy `messages_empty_title`, `messages_load_failed` etc. live there)
 
 ### Realtime / repository behaviours the chat UI depends on (core/data, for the Swift port of ChatRepository)
 - [ ] Thread = `chat.thread(friendId)` StateFlow of `ChatThread` (messages, load state, canSend, lastReadSeq, latestSeq, hasMoreBefore, loadingOlder) — `ConversationViewModel.kt:55`
@@ -1635,101 +1652,108 @@ No analytics events fired in this module. Page size `NOTIFICATION_PAGE_SIZE = 20
 Files: `GameScreenshotsScreen.kt`, `GameScreenshotsViewModel.kt`, `ScreenshotScreen.kt`, `ScreenshotViewModel.kt`, `ScreenshotSheets.kt`, `ScreenshotExport.kt`, `navigation/ScreenshotsNavigation.kt`. No analytics events, no haptics in this module.
 
 ### Routes and navigation
-- [ ] `AppRoute.gameScreenshots(gameId:title:mine:)` = `GameScreenshotsRoute`; `AppRoute.screenshot(ownerId:screenshotId:browse:)` = `ScreenshotRoute` — `ScreenshotsNavigation.kt:22-26`
-- [ ] ⚠︎ `browse` is a list of `"ownerId/screenshotId"` keys, trimmed to a window of ±50 around the opened item; if the opened item is not in the list, browse becomes empty (no prev/next) — `ScreenshotsNavigation.kt:28-42`
-- [ ] ⚠︎ Prev/next REPLACES the current screenshot entry (pop current inclusive, push new) so Back always returns to the list, not the previous screenshot — `ScreenshotsNavigation.kt:31-34`, `HydraApp.kt:370`
-- [ ] ⚠︎ Browse step transition: horizontal slide 400 ms, cubic-bezier(0.2,0,0,1), direction from index change (next slides in from the right, prev from the left); non-browse pushes use the normal transition — `ScreenshotsNavigation.kt:44-55,74-80`
-- [ ] Screenshot detail: owner row tap opens `AppRoute.profile(userId:...)` (owner UserSummary), commenter avatar/name opens `AppRoute.profile` of comment author — `ScreenshotScreen.kt:516,392,682`
-- [ ] Screenshot detail: game row tap opens `AppRoute.game(gameId:)` (plain push `navigateToGame`, not back-to-game) only when `game.gameId != null`; otherwise row is not clickable — `ScreenshotScreen.kt:524-528`, `HydraApp.kt:368`
-- [ ] Game screenshots list: card tap opens `AppRoute.screenshot(...)` with the browse list = currently shown items in display order (after spoiler filter / day grouping) — `GameScreenshotsScreen.kt:229-237`
+- [x] `AppRoute.gameScreenshots(gameId:title:mine:)` = `GameScreenshotsRoute`; `AppRoute.screenshot(ownerId:screenshotId:browse:)` = `ScreenshotRoute` — `ScreenshotsNavigation.kt:22-26`
+- [x] ⚠︎ `browse` is a list of `"ownerId/screenshotId"` keys, trimmed to a window of ±50 around the opened item; if the opened item is not in the list, browse becomes empty (no prev/next) — `ScreenshotsNavigation.kt:28-42`
+- [x] ⚠︎ Prev/next REPLACES the current screenshot entry (pop current inclusive, push new) so Back always returns to the list, not the previous screenshot — `ScreenshotsNavigation.kt:31-34`, `HydraApp.kt:370`
+  ↳ iOS: paging happens inside one `ScreenshotScreen` (one route), so Back returns to the list as `popUpTo` does.
+- [x] ⚠︎ Browse step transition: horizontal slide 400 ms, cubic-bezier(0.2,0,0,1), direction from index change (next slides in from the right, prev from the left); non-browse pushes use the normal transition — `ScreenshotsNavigation.kt:44-55,74-80`
+- [x] Screenshot detail: owner row tap opens `AppRoute.profile(userId:...)` (owner UserSummary), commenter avatar/name opens `AppRoute.profile` of comment author — `ScreenshotScreen.kt:516,392,682`
+- [x] Screenshot detail: game row tap opens `AppRoute.game(gameId:)` (plain push `navigateToGame`, not back-to-game) only when `game.gameId != null`; otherwise row is not clickable — `ScreenshotScreen.kt:524-528`, `HydraApp.kt:368`
+- [x] Game screenshots list: card tap opens `AppRoute.screenshot(...)` with the browse list = currently shown items in display order (after spoiler filter / day grouping) — `GameScreenshotsScreen.kt:229-237`
 
 ### Game screenshots list (`GameScreenshotsRoute`)
-- [ ] Top bar title "Screenshots" (`screenshots_title`), subtitle = game title from route, back arrow (a11y "Back" `screenshots_back`) — `GameScreenshotsScreen.kt:133-147`
-- [ ] Two tabs: "My Screenshots" (`screenshots_tab_mine`), "Community Screenshots" (`screenshots_tab_community`); default tab Community unless route `mine=true` — `GameScreenshotsScreen.kt:148-155`, `GameScreenshotsViewModel.kt:58-63`
-- [ ] ⚠︎ Initial load only for the starting tab; the other tab loads lazily on first select if `!loaded && !loading` — `GameScreenshotsViewModel.kt:92-106`
-- [ ] Pull to refresh on active tab; ignored if already refreshing or feed loading; keeps current items visible while reloading — `GameScreenshotsViewModel.kt:132-139`, `GameScreenshotsScreen.kt:156-160`
-- [ ] Infinite scroll: load more when last visible index >= totalItems - 3, not while hidden/loading/failed, only if `nextCursor != null` — `GameScreenshotsScreen.kt:121-130`, `GameScreenshotsViewModel.kt:116-122`
-- [ ] Community toolbar (hidden when community is hidden): chips "Recent" (clock/history icon) and "Top" (filled star) (`screenshots_sort_recent/top`), plus "Hide spoilers" checkbox (`screenshots_hide_spoilers`) — `GameScreenshotsScreen.kt:167-202`
-- [ ] ⚠︎ Changing sort refetches from the start (reset); selecting the already-selected sort is a no-op — `GameScreenshotsViewModel.kt:108-112`
-- [ ] ⚠︎ "Hide spoilers" defaults ON, applies only to Community tab, filters client-side (`isSpoiler`); Mine tab always shows spoilers — `GameScreenshotsViewModel.kt:43`, `GameScreenshotsScreen.kt:116-120`
-- [ ] All loaded items are spoilers + filter on: footer text "Every screenshot loaded so far is marked as a spoiler" (`screenshots_all_spoilers`) — `GameScreenshotsScreen.kt:283-287`
-- [ ] ⚠︎ Community hidden state when user pref `hideCommunityScreenshots` is on and not overridden: empty state (eye-off) "Community screenshots are hidden" / "You have disabled community screenshots in settings." (`screenshots_community_hidden[_message]`) with outline button "Proceed anyway" (`screenshots_community_show_anyway`); override is per-screen-instance (saveable), no toolbar, no paging while hidden — `GameScreenshotsScreen.kt:112-114,211-226`
-- [ ] Mine tab signed out: sign-in prompt (image icon) "Sign in to see your screenshots" / "Screenshots you publish from Hydra on your PC show up here." (`screenshots_mine_sign_in[_message]`) — `GameScreenshotsScreen.kt:203-210`
-- [ ] ⚠︎ Mine tab groups by capture day (sorted by `capturedAt` desc, device time zone) with headings "Today" / "Yesterday" (`screenshots_day_today/yesterday`) else full weekday+month+day (adds year when not current year), first letter capitalised; Community is a flat list — `GameScreenshotsScreen.kt:228-233,297-323`
-- [ ] Card: `ScreenshotCard` with comment count shown only if `features.comments`; author shown only on Community tab; like button — `GameScreenshotsScreen.kt:235-241`
-- [ ] Like from list: signed out -> sign-in snackbar "Sign in to like screenshots" (`screenshots_sign_in_to_like`); signed in -> optimistic toggle — `GameScreenshotsScreen.kt:240`
-- [ ] ⚠︎ Like rules: ignored when screenshot not approved (`isApproved`) or a like for that id is already in flight; likes floor at 0; on success server `likedByMe`/`likes` win (keep local likes when server omits); on failure roll back to pre-tap values and snackbar "Could not update your like" (`screenshots_like_failed`) — `GameScreenshotsViewModel.kt:141-156`, `GameScreenshotsScreen.kt:86-88`
-- [ ] Every like/edit is published to the shared repository (`repository.publish`) and incoming `repository.changes` are applied to both feeds (so edits/deletes/likes made on detail reflect in the list) — `GameScreenshotsViewModel.kt:94-96,182-192`
-- [ ] Footer states per feed: loading spinner (24 dp); failed -> empty state (wifi-off) "Could not load screenshots" / "Check your connection and try again." + "Try again" (`screenshots_list_failed`, `screenshots_load_failed_message`, `screenshots_retry`); loaded+empty -> (image) Mine: "No screenshots for this game yet" / "Take screenshots while playing in Hydra on your PC and publish them to see them here."; Community: "No community screenshots yet" / "No one has shared screenshots of this game yet." — `GameScreenshotsScreen.kt:257-290`
-- [ ] ⚠︎ Retry: reset only if never successfully loaded, otherwise just fetch next page and keep items shown — `GameScreenshotsViewModel.kt:124-130`
-- [ ] ⚠︎ Failed page does not clear existing items (`loaded` stays true unless it was a reset); duplicates across pages are removed by id — `GameScreenshotsViewModel.kt:202-214`
-- [ ] ⚠︎ Reset load cancels the in-flight job of that tab; each tab has its own job/cursor — `GameScreenshotsViewModel.kt:162-180`
-- [ ] Mine tab "Delete all published screenshots" danger button (trash icon, full width) shown only if `features.enabled && loaded && non-empty && !loading`; disabled while a delete runs (`deletingMine`) — `GameScreenshotsScreen.kt:244-256`
-- [ ] Delete-all confirm dialog: title "Delete published screenshots?", text "Your published screenshots of this game, with their likes and comments, will be deleted. This can't be undone.", confirm "Delete" (red), cancel "Cancel" (`screenshots_delete_all_title/text/confirm`, `screenshots_cancel`) — `GameScreenshotsScreen.kt:99-111`
-- [ ] ⚠︎ Delete-all result snackbars: Deleted -> plural "Deleted %d screenshot(s)" (`screenshots_deleted_count`) and Mine feed reloads from scratch; RateLimited -> "You've deleted screenshots too often, so nothing was deleted. Try again in a few minutes."; Failed -> "Your published screenshots weren't removed, so nothing was deleted. Try again." — `GameScreenshotsViewModel.kt:74-83`, `GameScreenshotsScreen.kt:89-98`
-- [ ] Screen shows feature flag gate: `features.enabled` (server feature) hides delete-all; `features.comments` gates comment UI everywhere — `GameScreenshotsScreen.kt:244`, `ScreenshotViewModel.kt:129`
+- [x] Top bar title "Screenshots" (`screenshots_title`), subtitle = game title from route, back arrow (a11y "Back" `screenshots_back`) — `GameScreenshotsScreen.kt:133-147`
+- [x] Two tabs: "My Screenshots" (`screenshots_tab_mine`), "Community Screenshots" (`screenshots_tab_community`); default tab Community unless route `mine=true` — `GameScreenshotsScreen.kt:148-155`, `GameScreenshotsViewModel.kt:58-63`
+- [x] ⚠︎ Initial load only for the starting tab; the other tab loads lazily on first select if `!loaded && !loading` — `GameScreenshotsViewModel.kt:92-106`
+- [x] Pull to refresh on active tab; ignored if already refreshing or feed loading; keeps current items visible while reloading — `GameScreenshotsViewModel.kt:132-139`, `GameScreenshotsScreen.kt:156-160`
+- [x] Infinite scroll: load more when last visible index >= totalItems - 3, not while hidden/loading/failed, only if `nextCursor != null` — `GameScreenshotsScreen.kt:121-130`, `GameScreenshotsViewModel.kt:116-122`
+- [x] Community toolbar (hidden when community is hidden): chips "Recent" (clock/history icon) and "Top" (filled star) (`screenshots_sort_recent/top`), plus "Hide spoilers" checkbox (`screenshots_hide_spoilers`) — `GameScreenshotsScreen.kt:167-202`
+- [x] ⚠︎ Changing sort refetches from the start (reset); selecting the already-selected sort is a no-op — `GameScreenshotsViewModel.kt:108-112`
+- [x] ⚠︎ "Hide spoilers" defaults ON, applies only to Community tab, filters client-side (`isSpoiler`); Mine tab always shows spoilers — `GameScreenshotsViewModel.kt:43`, `GameScreenshotsScreen.kt:116-120`
+- [x] All loaded items are spoilers + filter on: footer text "Every screenshot loaded so far is marked as a spoiler" (`screenshots_all_spoilers`) — `GameScreenshotsScreen.kt:283-287`
+- [x] ⚠︎ Community hidden state when user pref `hideCommunityScreenshots` is on and not overridden: empty state (eye-off) "Community screenshots are hidden" / "You have disabled community screenshots in settings." (`screenshots_community_hidden[_message]`) with outline button "Proceed anyway" (`screenshots_community_show_anyway`); override is per-screen-instance (saveable), no toolbar, no paging while hidden — `GameScreenshotsScreen.kt:112-114,211-226`
+- [x] Mine tab signed out: sign-in prompt (image icon) "Sign in to see your screenshots" / "Screenshots you publish from Hydra on your PC show up here." (`screenshots_mine_sign_in[_message]`) — `GameScreenshotsScreen.kt:203-210`
+- [x] ⚠︎ Mine tab groups by capture day (sorted by `capturedAt` desc, device time zone) with headings "Today" / "Yesterday" (`screenshots_day_today/yesterday`) else full weekday+month+day (adds year when not current year), first letter capitalised; Community is a flat list — `GameScreenshotsScreen.kt:228-233,297-323`
+- [x] Card: `ScreenshotCard` with comment count shown only if `features.comments`; author shown only on Community tab; like button — `GameScreenshotsScreen.kt:235-241`
+- [x] Like from list: signed out -> sign-in snackbar "Sign in to like screenshots" (`screenshots_sign_in_to_like`); signed in -> optimistic toggle — `GameScreenshotsScreen.kt:240`
+- [x] ⚠︎ Like rules: ignored when screenshot not approved (`isApproved`) or a like for that id is already in flight; likes floor at 0; on success server `likedByMe`/`likes` win (keep local likes when server omits); on failure roll back to pre-tap values and snackbar "Could not update your like" (`screenshots_like_failed`) — `GameScreenshotsViewModel.kt:141-156`, `GameScreenshotsScreen.kt:86-88`
+- [x] Every like/edit is published to the shared repository (`repository.publish`) and incoming `repository.changes` are applied to both feeds (so edits/deletes/likes made on detail reflect in the list) — `GameScreenshotsViewModel.kt:94-96,182-192`
+- [x] Footer states per feed: loading spinner (24 dp); failed -> empty state (wifi-off) "Could not load screenshots" / "Check your connection and try again." + "Try again" (`screenshots_list_failed`, `screenshots_load_failed_message`, `screenshots_retry`); loaded+empty -> (image) Mine: "No screenshots for this game yet" / "Take screenshots while playing in Hydra on your PC and publish them to see them here."; Community: "No community screenshots yet" / "No one has shared screenshots of this game yet." — `GameScreenshotsScreen.kt:257-290`
+- [x] ⚠︎ Retry: reset only if never successfully loaded, otherwise just fetch next page and keep items shown — `GameScreenshotsViewModel.kt:124-130`
+- [x] ⚠︎ Failed page does not clear existing items (`loaded` stays true unless it was a reset); duplicates across pages are removed by id — `GameScreenshotsViewModel.kt:202-214`
+- [x] ⚠︎ Reset load cancels the in-flight job of that tab; each tab has its own job/cursor — `GameScreenshotsViewModel.kt:162-180`
+- [x] Mine tab "Delete all published screenshots" danger button (trash icon, full width) shown only if `features.enabled && loaded && non-empty && !loading`; disabled while a delete runs (`deletingMine`) — `GameScreenshotsScreen.kt:244-256`
+- [x] Delete-all confirm dialog: title "Delete published screenshots?", text "Your published screenshots of this game, with their likes and comments, will be deleted. This can't be undone.", confirm "Delete" (red), cancel "Cancel" (`screenshots_delete_all_title/text/confirm`, `screenshots_cancel`) — `GameScreenshotsScreen.kt:99-111`
+- [x] ⚠︎ Delete-all result snackbars: Deleted -> plural "Deleted %d screenshot(s)" (`screenshots_deleted_count`) and Mine feed reloads from scratch; RateLimited -> "You've deleted screenshots too often, so nothing was deleted. Try again in a few minutes."; Failed -> "Your published screenshots weren't removed, so nothing was deleted. Try again." — `GameScreenshotsViewModel.kt:74-83`, `GameScreenshotsScreen.kt:89-98`
+- [x] Screen shows feature flag gate: `features.enabled` (server feature) hides delete-all; `features.comments` gates comment UI everywhere — `GameScreenshotsScreen.kt:244`, `ScreenshotViewModel.kt:129`
 
 ### Screenshot detail (`ScreenshotRoute`)
-- [ ] Top bar: back arrow ("Back"); title = game title of the screenshot once loaded, empty while Loading, else "Screenshots" — `ScreenshotScreen.kt:167-183`
-- [ ] ⚠︎ Opens instantly from the repository cache if present (state Ready), then refreshes quietly in the background; a quiet refresh that errors keeps the cached content; a quiet result is dropped if state changed meanwhile (but still publishes current) — `ScreenshotViewModel.kt:117-182`
-- [ ] Loading: skeleton (16:9 media block + 4 text/pill blocks) still showing prev/next buttons and swipe — `ScreenshotScreen.kt:426-443`
-- [ ] Unavailable (not found): lock icon "This screenshot is no longer available" / "It may have been deleted, or its owner made it private." — `ScreenshotScreen.kt:194-198`
-- [ ] Withheld (`ContentWithheldException`, sensitive): eye-off "This screenshot isn't available on mobile" / "It's marked as sensitive. You can see it in Hydra on your PC." — `ScreenshotScreen.kt:199-203`, `ScreenshotViewModel.kt:163`
-- [ ] Error: wifi-off "Could not load the screenshot" / "Check your connection and try again." + outline "Try again" (sync icon) reloads with Loading state — `ScreenshotScreen.kt:204-217`
-- [ ] Media: large screenshot image; tap opens fullscreen zoom viewer (close label "Close") only if `imageUrl != null`; a11y description = description — `ScreenshotScreen.kt:365-374,415-423`
-- [ ] ⚠︎ Spoiler screenshots are covered until tapped (`rememberScreenshotReveal`, per-open state) — `ScreenshotScreen.kt:356`, `ScreenshotUi.kt:53`
-- [ ] Prev/next: scrim circle chevron buttons (36 dp, a11y "Previous"/"Next") overlaid left/right of media, shown only when a neighbor exists in `browse`; both open the neighbor via replace — `ScreenshotScreen.kt:190-191,446-494`
-- [ ] ⚠︎ Horizontal swipe on media: accumulated drag > 64 dp right = previous, < -64 dp left = next (evaluated on drag end) — `ScreenshotScreen.kt:453-468`
-- [ ] Details block: description (semibold, if any); owner-only warning "Only you can see this description" (`screenshots_description_hidden`) when `descriptionHiddenFromOthers` — `ScreenshotScreen.kt:508-513`
-- [ ] Owner avatar (20 dp) + display name, "·", game icon (18 dp) + game title (ellipsis, 1 line) — `ScreenshotScreen.kt:514-541`
-- [ ] "Taken on %s" with medium date + short time (`screenshots_taken_on`); owner also sees a visibility tag: Everyone (globe) / Friends only (friends icon) / Only me (lock) — `ScreenshotScreen.kt:542-549,562-579`
-- [ ] Like pill: heart / filled heart + count, selected styling when liked, disabled if screenshot not approved — `ScreenshotScreen.kt:550-558`
-- [ ] Like: signed out -> snackbar "Sign in to like screenshots"; else optimistic toggle with same rules as list (single in-flight flag, floor 0, rollback + "Could not update your like") — `ScreenshotScreen.kt:380`, `ScreenshotViewModel.kt:184-200`
-- [ ] Overflow menu (more-vertical, a11y "More options") hidden if it would be empty; items: Share (share icon) and "Save to device" (only when `canSaveToGallery`, API 29+) if `imageUrl != null && (owner || approved)`; owner: "Screenshot settings" + red "Delete screenshot"; non-owner: "Report screenshot" only when signed in and approved — `ScreenshotScreen.kt:285-332`
-- [ ] ⚠︎ Export guard: one export at a time (`exporting`); download via HTTP with 15 s connect / 30 s read timeouts, 2xx only, aborts above 32 MiB; sniffs PNG/WEBP/else JPEG for extension/mime — `ScreenshotScreen.kt:141-164`, `ScreenshotExport.kt:22-53`
+- [x] Top bar: back arrow ("Back"); title = game title of the screenshot once loaded, empty while Loading, else "Screenshots" — `ScreenshotScreen.kt:167-183`
+- [x] ⚠︎ Opens instantly from the repository cache if present (state Ready), then refreshes quietly in the background; a quiet refresh that errors keeps the cached content; a quiet result is dropped if state changed meanwhile (but still publishes current) — `ScreenshotViewModel.kt:117-182`
+- [x] Loading: skeleton (16:9 media block + 4 text/pill blocks) still showing prev/next buttons and swipe — `ScreenshotScreen.kt:426-443`
+- [x] Unavailable (not found): lock icon "This screenshot is no longer available" / "It may have been deleted, or its owner made it private." — `ScreenshotScreen.kt:194-198`
+- [x] Withheld (`ContentWithheldException`, sensitive): eye-off "This screenshot isn't available on mobile" / "It's marked as sensitive. You can see it in Hydra on your PC." — `ScreenshotScreen.kt:199-203`, `ScreenshotViewModel.kt:163`
+- [x] Error: wifi-off "Could not load the screenshot" / "Check your connection and try again." + outline "Try again" (sync icon) reloads with Loading state — `ScreenshotScreen.kt:204-217`
+- [x] Media: large screenshot image; tap opens fullscreen zoom viewer (close label "Close") only if `imageUrl != null`; a11y description = description — `ScreenshotScreen.kt:365-374,415-423`
+- [x] ⚠︎ Spoiler screenshots are covered until tapped (`rememberScreenshotReveal`, per-open state) — `ScreenshotScreen.kt:356`, `ScreenshotUi.kt:53`
+- [x] Prev/next: scrim circle chevron buttons (36 dp, a11y "Previous"/"Next") overlaid left/right of media, shown only when a neighbor exists in `browse`; both open the neighbor via replace — `ScreenshotScreen.kt:190-191,446-494`
+- [x] ⚠︎ Horizontal swipe on media: accumulated drag > 64 dp right = previous, < -64 dp left = next (evaluated on drag end) — `ScreenshotScreen.kt:453-468`
+- [x] Details block: description (semibold, if any); owner-only warning "Only you can see this description" (`screenshots_description_hidden`) when `descriptionHiddenFromOthers` — `ScreenshotScreen.kt:508-513`
+- [x] Owner avatar (20 dp) + display name, "·", game icon (18 dp) + game title (ellipsis, 1 line) — `ScreenshotScreen.kt:514-541`
+- [x] "Taken on %s" with medium date + short time (`screenshots_taken_on`); owner also sees a visibility tag: Everyone (globe) / Friends only (friends icon) / Only me (lock) — `ScreenshotScreen.kt:542-549,562-579`
+- [x] Like pill: heart / filled heart + count, selected styling when liked, disabled if screenshot not approved — `ScreenshotScreen.kt:550-558`
+- [x] Like: signed out -> snackbar "Sign in to like screenshots"; else optimistic toggle with same rules as list (single in-flight flag, floor 0, rollback + "Could not update your like") — `ScreenshotScreen.kt:380`, `ScreenshotViewModel.kt:184-200`
+- [x] Overflow menu (more-vertical, a11y "More options") hidden if it would be empty; items: Share (share icon) and "Save to device" (only when `canSaveToGallery`, API 29+) if `imageUrl != null && (owner || approved)`; owner: "Screenshot settings" + red "Delete screenshot"; non-owner: "Report screenshot" only when signed in and approved — `ScreenshotScreen.kt:285-332`
+  ↳ iOS: "Save to device" shows when the app can add to Photos (`NSPhotoLibraryAddUsageDescription` present), the API 29 gate's counterpart.
+- [x] ⚠︎ Export guard: one export at a time (`exporting`); download via HTTP with 15 s connect / 30 s read timeouts, 2xx only, aborts above 32 MiB; sniffs PNG/WEBP/else JPEG for extension/mime — `ScreenshotScreen.kt:141-164`, `ScreenshotExport.kt:22-53`
+  ↳ iOS: one 30 s request timeout; the guard covers Save, and ShareLink's own sheet covers Share.
 - [ ] Share: downloads image then opens system share sheet titled "Share" (`screenshots_share`), file named `screenshot-<id>.<ext>`, shared-cache files older than 24 h are purged on each share — `ScreenshotExport.kt:55-71`
+  ↳ iOS: `ShareLink` with a `FileRepresentation`: the sheet opens at once and the image downloads when a destination is picked, so a failed download shows in the share sheet, not as a toast. Name `screenshot-<id>.<ext>` and the 24 h purge match.
 - [ ] Save to device: writes `hydra-<id>.<ext>` into Pictures/Hydra (pending flag, deleted on failure); success snackbar "Saved to Pictures/Hydra" (`screenshots_saved_to_device`); any failure snackbar "Couldn't get the image. Try again." (`screenshots_export_failed`) — `ScreenshotExport.kt:73-92`, `ScreenshotScreen.kt:147-163`
-- [ ] Delete flow: confirm "Delete screenshot?" / "This screenshot, its likes and its comments will be removed. This can't be undone." / confirm "Delete screenshot" (red) / Cancel; success -> pop back AND snackbar "Screenshot deleted" shown on the app-level scope (survives the pop); failure -> "Could not delete the screenshot" — `ScreenshotScreen.kt:128-130,245-254`, `ScreenshotViewModel.kt:228-232`
-- [ ] Snackbars for events: "Screenshot reported", "You already reported this", "You have sent too many reports. Please try again later.", "Could not send the report"; "Changes saved", "This title isn't allowed", "Only you can see this description" (after save when description got hidden), "Another change is still being checked, try again in a moment", "Could not save your changes" — `ScreenshotScreen.kt:913-937`
-- [ ] ⚠︎ Save-result precedence: titleHidden ("This title isn't allowed") > descriptionHidden > "Changes saved"; on success the saved screenshot replaces local state but keeps local `likedByMe` and `owner` — `ScreenshotViewModel.kt:208-226`
+  ↳ iOS: adds the image to Photos (add-only access asked on the first save, before downloading): "Saved to Photos"; access refused or restricted: "Allow Hydra to add photos in Settings to save screenshots."; any other failure: "Couldn't get the image. Try again."
+- [x] Delete flow: confirm "Delete screenshot?" / "This screenshot, its likes and its comments will be removed. This can't be undone." / confirm "Delete screenshot" (red) / Cancel; success -> pop back AND snackbar "Screenshot deleted" shown on the app-level scope (survives the pop); failure -> "Could not delete the screenshot" — `ScreenshotScreen.kt:128-130,245-254`, `ScreenshotViewModel.kt:228-232`
+- [x] Snackbars for events: "Screenshot reported", "You already reported this", "You have sent too many reports. Please try again later.", "Could not send the report"; "Changes saved", "This title isn't allowed", "Only you can see this description" (after save when description got hidden), "Another change is still being checked, try again in a moment", "Could not save your changes" — `ScreenshotScreen.kt:913-937`
+- [x] ⚠︎ Save-result precedence: titleHidden ("This title isn't allowed") > descriptionHidden > "Changes saved"; on success the saved screenshot replaces local state but keeps local `likedByMe` and `owner` — `ScreenshotViewModel.kt:208-226`
 
 ### Screenshot settings sheet (owner)
-- [ ] Bottom sheet "Screenshot settings"; fields prefilled from the screenshot, saveable across rotation — `ScreenshotSheets.kt:53-81`
-- [ ] "Game title" field only for custom games (`game.isCustom`), placeholder "Custom Game", single line, newlines -> space, max 100 chars, counter "n/100" — `ScreenshotSheets.kt:82-98`
-- [ ] "Description" field, placeholder "Add description", single line, newlines -> space, max 200, counter "n/200" — `ScreenshotSheets.kt:99-113`
-- [ ] "Visibility" radio rows: Everyone / Friends only / Only me (default Everyone when null) — `ScreenshotSheets.kt:114-123`
-- [ ] "Mark as spoiler" switch with hint "Blurred until someone taps it" — `ScreenshotSheets.kt:124-129`
-- [ ] "Allow comments" switch only when `features.comments` — `ScreenshotSheets.kt:130-137`
-- [ ] ⚠︎ Save sends a diff: each field is non-nil only if changed (description trimmed, title trimmed and only for custom games, comments only when feature on); Save button disabled when nothing changed; Cancel dismisses — `ScreenshotSheets.kt:64-71,138-151`
+- [x] Bottom sheet "Screenshot settings"; fields prefilled from the screenshot, saveable across rotation — `ScreenshotSheets.kt:53-81`
+- [x] "Game title" field only for custom games (`game.isCustom`), placeholder "Custom Game", single line, newlines -> space, max 100 chars, counter "n/100" — `ScreenshotSheets.kt:82-98`
+- [x] "Description" field, placeholder "Add description", single line, newlines -> space, max 200, counter "n/200" — `ScreenshotSheets.kt:99-113`
+- [x] "Visibility" radio rows: Everyone / Friends only / Only me (default Everyone when null) — `ScreenshotSheets.kt:114-123`
+- [x] "Mark as spoiler" switch with hint "Blurred until someone taps it" — `ScreenshotSheets.kt:124-129`
+- [x] "Allow comments" switch only when `features.comments` — `ScreenshotSheets.kt:130-137`
+- [x] ⚠︎ Save sends a diff: each field is non-nil only if changed (description trimmed, title trimmed and only for custom games, comments only when feature on); Save button disabled when nothing changed; Cancel dismisses — `ScreenshotSheets.kt:64-71,138-151`
 
 ### Report sheet (screenshot and comment)
-- [ ] Sheet title "Report screenshot" / "Report comment"; subtitle "Why are you reporting this screenshot?" / "Why are you reporting this comment?" — `ScreenshotSheets.kt:179-187`
-- [ ] Radio reasons: Hate speech, Not a game screenshot, Personal information, Sexual content, Spam, Violence, Other; the comment report omits "Not a game screenshot"; first reason preselected — `ScreenshotSheets.kt:163-168,282-290`
-- [ ] Optional multiline "Details (optional)" field (3-6 lines), max 255, counter "n/255"; "Report" button (flag icon) submits reason+description and closes — `ScreenshotSheets.kt:193-210`
-- [ ] Comment report success snackbar "Comment reported"; other outcomes reuse screenshot report messages — `ScreenshotViewModel.kt:360-365`
+- [x] Sheet title "Report screenshot" / "Report comment"; subtitle "Why are you reporting this screenshot?" / "Why are you reporting this comment?" — `ScreenshotSheets.kt:179-187`
+- [x] Radio reasons: Hate speech, Not a game screenshot, Personal information, Sexual content, Spam, Violence, Other; the comment report omits "Not a game screenshot"; first reason preselected — `ScreenshotSheets.kt:163-168,282-290`
+- [x] Optional multiline "Details (optional)" field (3-6 lines), max 255, counter "n/255"; "Report" button (flag icon) submits reason+description and closes — `ScreenshotSheets.kt:193-210`
+- [x] Comment report success snackbar "Comment reported"; other outcomes reuse screenshot report messages — `ScreenshotViewModel.kt:360-365`
 
 ### Comments (only when `features.comments`)
-- [ ] Header: divider, message icon, "Comments" or plural "%d comment(s)" when total > 0; "Recent"/"Top" sort chips only when total > 1 — `ScreenshotScreen.kt:612-634`
-- [ ] ⚠︎ Changing sort refetches from page 1 (cleared list); same sort is a no-op — `ScreenshotViewModel.kt:234-238,248-251`
-- [ ] Comments reload on screenshot load / when feature flag flips on; flag flip off cancels the load — `ScreenshotViewModel.kt:141-150,178-180`
-- [ ] Footer: loading spinner; failed -> "Could not load comments" + "Try again"; loaded+empty -> "No comments yet"; `nextCursor != null` -> outline "Load more comments" button (manual, not auto) — `ScreenshotScreen.kt:636-654`
-- [ ] ⚠︎ Pages append deduped by id; `total` taken from each page — `ScreenshotViewModel.kt:260-271`
-- [ ] Comment row: author banner background (scrim) behind avatar/name header; author name + "Author" badge when commenter is the screenshot owner; relative time, or "%s · edited" when `editedAt != null`; HTML body rendered; vote pills — `ScreenshotScreen.kt:657-746`
-- [ ] Hidden comment (own, moderated) shows warning "Only you can see this comment" — `ScreenshotScreen.kt:714-721`
-- [ ] Vote pills: thumbs-up / thumbs-down with counts, filled when mine; signed out -> snackbar "Sign in to vote on comments"; optimistic toggle, one in-flight vote per comment id, on success server tally replaces, on failure rollback + "Could not register your vote" — `ScreenshotScreen.kt:393`, `ScreenshotViewModel.kt:344-358`
-- [ ] Comment menu (more-vertical, "Comment options", 40 dp): Edit (own), Report (signed in and not own), red Delete (`canDelete`); no menu if none apply — `ScreenshotScreen.kt:749-791`
-- [ ] Delete comment confirm: "Delete comment?" / "This comment will be removed for everyone." / "Delete comment" (red) / Cancel; success removes from list, decrements totals (not for hidden comments), clears draft if it was being edited, snackbar "Comment deleted"; failure "Could not delete the comment" — `ScreenshotScreen.kt:271-280`, `ScreenshotViewModel.kt:331-342`
-- [ ] Comment bar (bottom, above IME): signed out -> "Sign in to join the conversation." + "Sign in" button (account sign-in action) — `ScreenshotScreen.kt:822-830`
-- [ ] ⚠︎ Comment bar notices, in priority: not approved "Comments are unavailable right now."; `!commentsEnabled` "Comments are turned off for this screenshot."; `!canComment` "The owner has limited who can comment on this screenshot." (replaces input) — `ScreenshotScreen.kt:814-836`
-- [ ] Input: placeholder "Write a comment", sentence caps, up to 5 lines, hard cap 500 chars (input truncated), counter "n/500" once non-empty, disabled while submitting; send button (a11y "Comment" or "Save comment" when editing) enabled only if non-blank, trimmed length <= 500, not submitting — `ScreenshotScreen.kt:850-892`, `ScreenshotViewModel.kt:59-65,99,276`
-- [ ] Edit mode: banner "Editing your comment" + "Cancel"; draft prefilled from comment HTML converted to plain text (`<br>`/`</p><p>` -> newline, tags stripped, entities decoded); cancel clears draft — `ScreenshotScreen.kt:838-849`, `ScreenshotViewModel.kt:278-281,388-400`
-- [ ] ⚠︎ Submit encodes text as one `<p>` per line with `& < >` escaped — `ScreenshotViewModel.kt:383-386`
-- [ ] ⚠︎ Post success: new comment inserted at TOP, draft cleared; totals and screenshot comment count +1 unless the new comment is hidden; edit success: comment replaced, totals shift by (hidden change); snackbar: hidden -> "Only you can see this comment", edit -> "Comment updated", new -> "Comment posted" — `ScreenshotViewModel.kt:296-318`
-- [ ] Post failures keep draft and re-enable input: RateLimited "You're commenting too fast. Please wait a moment.", NotAllowed "You can't comment on this screenshot", Failed "Could not post the comment" — `ScreenshotViewModel.kt:319-329`
+- [x] Header: divider, message icon, "Comments" or plural "%d comment(s)" when total > 0; "Recent"/"Top" sort chips only when total > 1 — `ScreenshotScreen.kt:612-634`
+- [x] ⚠︎ Changing sort refetches from page 1 (cleared list); same sort is a no-op — `ScreenshotViewModel.kt:234-238,248-251`
+- [x] Comments reload on screenshot load / when feature flag flips on; flag flip off cancels the load — `ScreenshotViewModel.kt:141-150,178-180`
+- [x] Footer: loading spinner; failed -> "Could not load comments" + "Try again"; loaded+empty -> "No comments yet"; `nextCursor != null` -> outline "Load more comments" button (manual, not auto) — `ScreenshotScreen.kt:636-654`
+- [x] ⚠︎ Pages append deduped by id; `total` taken from each page — `ScreenshotViewModel.kt:260-271`
+- [x] Comment row: author banner background (scrim) behind avatar/name header; author name + "Author" badge when commenter is the screenshot owner; relative time, or "%s · edited" when `editedAt != null`; HTML body rendered; vote pills — `ScreenshotScreen.kt:657-746`
+- [x] Hidden comment (own, moderated) shows warning "Only you can see this comment" — `ScreenshotScreen.kt:714-721`
+- [x] Vote pills: thumbs-up / thumbs-down with counts, filled when mine; signed out -> snackbar "Sign in to vote on comments"; optimistic toggle, one in-flight vote per comment id, on success server tally replaces, on failure rollback + "Could not register your vote" — `ScreenshotScreen.kt:393`, `ScreenshotViewModel.kt:344-358`
+- [x] Comment menu (more-vertical, "Comment options", 40 dp): Edit (own), Report (signed in and not own), red Delete (`canDelete`); no menu if none apply — `ScreenshotScreen.kt:749-791`
+- [x] Delete comment confirm: "Delete comment?" / "This comment will be removed for everyone." / "Delete comment" (red) / Cancel; success removes from list, decrements totals (not for hidden comments), clears draft if it was being edited, snackbar "Comment deleted"; failure "Could not delete the comment" — `ScreenshotScreen.kt:271-280`, `ScreenshotViewModel.kt:331-342`
+- [x] Comment bar (bottom, above IME): signed out -> "Sign in to join the conversation." + "Sign in" button (account sign-in action) — `ScreenshotScreen.kt:822-830`
+- [x] ⚠︎ Comment bar notices, in priority: not approved "Comments are unavailable right now."; `!commentsEnabled` "Comments are turned off for this screenshot."; `!canComment` "The owner has limited who can comment on this screenshot." (replaces input) — `ScreenshotScreen.kt:814-836`
+- [x] Input: placeholder "Write a comment", sentence caps, up to 5 lines, hard cap 500 chars (input truncated), counter "n/500" once non-empty, disabled while submitting; send button (a11y "Comment" or "Save comment" when editing) enabled only if non-blank, trimmed length <= 500, not submitting — `ScreenshotScreen.kt:850-892`, `ScreenshotViewModel.kt:59-65,99,276`
+- [x] Edit mode: banner "Editing your comment" + "Cancel"; draft prefilled from comment HTML converted to plain text (`<br>`/`</p><p>` -> newline, tags stripped, entities decoded); cancel clears draft — `ScreenshotScreen.kt:838-849`, `ScreenshotViewModel.kt:278-281,388-400`
+- [x] ⚠︎ Submit encodes text as one `<p>` per line with `& < >` escaped — `ScreenshotViewModel.kt:383-386`
+- [x] ⚠︎ Post success: new comment inserted at TOP, draft cleared; totals and screenshot comment count +1 unless the new comment is hidden; edit success: comment replaced, totals shift by (hidden change); snackbar: hidden -> "Only you can see this comment", edit -> "Comment updated", new -> "Comment posted" — `ScreenshotViewModel.kt:296-318`
+- [x] Post failures keep draft and re-enable input: RateLimited "You're commenting too fast. Please wait a moment.", NotAllowed "You can't comment on this screenshot", Failed "Could not post the comment" — `ScreenshotViewModel.kt:319-329`
 
 ### Possible gaps (no iOS equivalent planned)
 - Android saves to `Pictures/Hydra` via MediaStore (API 29+ gate `canSaveToGallery`) and shares via FileProvider chooser; iOS needs `PHPhotoLibrary` add-only permission + `ShareLink`/share sheet and copy "Saved to Pictures/Hydra" must change (not covered in AGENTS.md or AppRoute) — `ScreenshotExport.kt:18,55-92`
+  ↳ iOS: done; see the Share and Save to device lines.
 - "Replace" navigation for prev/next (`popUpTo<ScreenshotRoute> inclusive`) has no AppRoute case; it is stack behaviour (replace last element of the path) that `AppRoute.screenshot` alone cannot express — `ScreenshotsNavigation.kt:31-34`
+  ↳ iOS: paging inside `ScreenshotScreen` instead of a stack replace; Back returns to the list.
 - Spoiler/mature cover and reveal live in core/ui (`rememberScreenshotReveal`, fullscreen `FullscreenImageViewer`), cross-check the core/ui section — `ScreenshotScreen.kt:356,415`
 
 ## recompilations (`feature/recompilations`)
@@ -2124,6 +2148,7 @@ Android behaviour with no iOS plan evident in `ios/AGENTS.md` / `AppRoute.swift`
 - [x] Cloud gift prompt is an app-root overlay, not a route (`CloudGiftPrompt.kt:47`, `HydraApp.kt:392`); onboarding gate is `LaunchState.Onboarding` (`HydraApp.kt:129`).
   ↳ iOS: `.cloudGiftPrompt` sits over the tabs; `AppShellModel.launch` gates onboarding.
 - [ ] Save-to-photos and share for screenshots (`ScreenshotExport.kt:18,55-92`, copy "Saved to Pictures/Hydra" must change); share profile (`ProfileScreen.kt:1612`); photo pickers (profile, chat, artwork); chat paste of GIFs/stickers (`ConversationScreen.kt:930-942`).
+  ↳ iOS: screenshots part done: Photos add-only access and `ShareLink`, copy "Saved to Photos".
 - [ ] Image crop pipeline: 2048 px downsample, EXIF fix, PNG if alpha else JPEG q0.9 (`ImageCrop.kt:82-133`).
 - [ ] Artwork-derived accent for Add-to-library button (`ArtworkAccent.kt:41`); trailer player + `autoplayTrailers` unmetered rule (`TrailerPlayer.kt:42`); fullscreen media orientation unlock (`MediaCarousel.kt:244`); home hero gyroscope tilt (`DeviceTilt.kt:32`).
 - [ ] HTML rendering (system requirements `GameScreen.kt:1308`, gift message `CloudScreens.kt:975-984`) and Markdown renderer for recompilations (`RecompilationScreen.kt:528-574`).
@@ -2131,5 +2156,5 @@ Android behaviour with no iOS plan evident in `ios/AGENTS.md` / `AppRoute.swift`
   ↳ iOS: an ephemeral `ASWebAuthenticationSession` catches every `hydralauncher:` URL and starts with no cookies or storage (`SignInPresenter`). It can't tell which page sent the callback, so Android's "only from the auth page" check can't be made.
 - [ ] Chat keyboard-height emoji panel (`ConversationScreen.kt:1019-1065`); `BackHandler` closers (search, emoji panel, badges sheet, onboarding) need explicit controls.
 - [ ] Image prefetch rules: unmetered only, 3 s settle, 70% cache share (`ImagePrefetcher.kt:40`); portrait lock (`AndroidManifest.xml:24`); animated banners shown as still frame (`FriendsScreen.kt:893`).
-  ↳ iOS: prefetch is done and started at launch (`ImagePrefetchURLs`, `RemoteImagePrefetcher`). iPhone is portrait only, but iPad can't be locked (iPadOS 26 windows must resize). Still-frame banners belong to the friends feature.
+  ↳ iOS: prefetch is done and started at launch (`ImagePrefetchURLs`, `RemoteImagePrefetcher`). iPhone is portrait only, but iPad can't be locked (iPadOS 26 windows must resize). Still-frame banners belong to the friends feature. Friends: done, `UIImage(data:)` keeps one frame.
 - [ ] VoiceOver equivalents of TalkBack custom actions (`LibraryScreen.kt:489`, `CollectionOrderSheet.kt:91`); Dynamic Type equivalent of the large-text layout (`BoardUi.kt:125`); filter/search state restoration after process death (`LibraryViewModel.kt:100`).

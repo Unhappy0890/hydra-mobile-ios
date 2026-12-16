@@ -1,6 +1,7 @@
 import Foundation
 import HydraData
 import HydraModel
+import HydraUI
 
 /// What the Friends tab shows. Port of Android's `FriendsUiState`.
 enum FriendsUiState: Equatable, Sendable {
@@ -58,13 +59,12 @@ final class FriendsViewModel {
     private(set) var addFriendState = AddFriendUiState()
     private(set) var refreshing = false
     /// One-off results to tell the person about (Android's `events` channel).
-    let events: AsyncStream<FriendsEvent>
+    let events = EventQueue<FriendsEvent>()
 
     private let friendsRepository: any FriendsRepository
     private let profileRepository: any ProfileRepository
     private let networkMonitor: any NetworkMonitor
     private let chatRepository: any ChatRepository
-    private let eventContinuation: AsyncStream<FriendsEvent>.Continuation
 
     private var friends: [Friend]?
     private var requests: [FriendRequest]?
@@ -85,7 +85,6 @@ final class FriendsViewModel {
         profileRepository = profile
         self.networkMonitor = networkMonitor
         chatRepository = chat
-        (events, eventContinuation) = AsyncStream.makeStream(bufferingPolicy: .unbounded)
     }
 
     /// Keeps `state` current until cancelled.
@@ -154,9 +153,11 @@ final class FriendsViewModel {
         let code = addFriendState.code
         guard code.count == friendCodeLength else { return }
         lookupTask?.cancel()
+        // Set before the task runs, as Android's immediate dispatch does: a task cancelled before
+        // it starts would otherwise mark a reset sheet as searching.
+        addFriendState.lookup = .searching
+        addFriendState.requestSent = false
         lookupTask = Task { [friendsRepository, profileRepository] in
-            addFriendState.lookup = .searching
-            addFriendState.requestSent = false
             let user = try? await friendsRepository.findByFriendCode(code: code)
             let myId = await Self.first(of: profileRepository.me())?.user.id
             let friends = await Self.first(of: friendsRepository.friends()) ?? []
@@ -183,7 +184,7 @@ final class FriendsViewModel {
     func sendFriendRequest() {
         guard case let .found(user, relation) = addFriendState.lookup, relation == .unrelated else { return }
         guard networkMonitor.currentIsOnline else {
-            eventContinuation.yield(.offline)
+            events.send(.offline)
             return
         }
         guard !actionRunning else { return }
@@ -192,10 +193,12 @@ final class FriendsViewModel {
             defer { actionRunning = false }
             let sent = (try? await friendsRepository.sendRequest(userId: user.id)) ?? false
             if sent {
+                // Only onto the lookup it was sent from: the sheet may have closed or moved on.
+                guard case let .found(shown, _) = addFriendState.lookup, shown.id == user.id else { return }
                 addFriendState.requestSent = true
                 addFriendState.lookup = .found(user: user, relation: .pending)
             } else if !Task.isCancelled {
-                eventContinuation.yield(.failed)
+                events.send(.failed)
             }
         }
     }
@@ -210,7 +213,7 @@ final class FriendsViewModel {
 
     private func act(_ success: FriendsEvent, _ action: @escaping @Sendable (any FriendsRepository) async throws -> Bool) {
         guard networkMonitor.currentIsOnline else {
-            eventContinuation.yield(.offline)
+            events.send(.offline)
             return
         }
         guard !actionRunning else { return }
@@ -218,7 +221,7 @@ final class FriendsViewModel {
         actionTask = Task { [friendsRepository] in
             defer { actionRunning = false }
             let done = (try? await action(friendsRepository)) ?? false
-            if !Task.isCancelled { eventContinuation.yield(done ? success : .failed) }
+            if !Task.isCancelled { events.send(done ? success : .failed) }
         }
     }
 
@@ -245,9 +248,7 @@ final class FriendsViewModel {
             lastMessageAt[conversation.friend.id] = conversation.lastMessageAt
         }
         let q = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        func matches(_ user: UserSummary) -> Bool {
-            q.isEmpty || user.displayName.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-        }
+        func matches(_ user: UserSummary) -> Bool { nameMatches(user.displayName, q) }
         func hasUnread(_ friend: Friend) -> Bool { (unread[friend.user.id] ?? 0) > 0 }
         /// Unread first, newest message first among them. Nil when neither is ahead.
         func byUnread(_ a: Friend, _ b: Friend) -> Bool? {
@@ -278,6 +279,12 @@ final class FriendsViewModel {
             isFiltering: !q.isEmpty,
             unread: unread
         )
+    }
+
+    /// The search filter for one name, `needle` already trimmed: Kotlin's
+    /// `contains(needle, ignoreCase = true)`, so case doesn't count but accents do.
+    nonisolated static func nameMatches(_ name: String, _ needle: String) -> Bool {
+        needle.isEmpty || name.range(of: needle, options: .caseInsensitive) != nil
     }
 
     private static func first<Value: Sendable>(of stream: AsyncStream<Value>) async -> Value? {

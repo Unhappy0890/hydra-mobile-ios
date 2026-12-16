@@ -6,11 +6,20 @@ import HydraUI
 
 /// Entry point the app target routes to. Keep this initializer's signature: `ios/App` calls it.
 /// A game's screenshots: the community's, or your own grouped by the day you took them.
+///
+/// Debug `-HydraOpen` states (see `ScreenshotsDebug`), with `-HydraRoute gameScreenshots`:
+/// `screenshots.rich` (seeded feeds), `screenshots.mine` (the same, on My Screenshots with day
+/// headers), `screenshots.open` (opens the first card, with neighbours to browse),
+/// `screenshots.spoilers` (a first page of only spoilers, paged four at a time).
 public struct GameScreenshotsScreen: View {
     @State private var model: GameScreenshotsViewModel
 
     public init(gameId: String, title: String, mine: Bool, dependencies: HydraDependencies) {
-        _model = State(initialValue: GameScreenshotsViewModel(gameId: gameId, title: title, mine: mine, repository: dependencies.screenshots))
+        var repository = dependencies.screenshots
+        #if DEBUG
+        repository = ScreenshotsDebug.repository(replacing: repository)
+        #endif
+        _model = State(initialValue: GameScreenshotsViewModel(gameId: gameId, title: title, mine: mine, repository: repository))
     }
 
     public var body: some View {
@@ -61,8 +70,11 @@ struct GameScreenshotsContent: View {
         } message: {
             Text("Your published screenshots of this game, with their likes and comments, will be deleted. This can't be undone.")
         }
+        #if DEBUG
+        .task { await openDebugState() }
+        #endif
         .task {
-            for await event in model.events {
+            for await event in model.events.stream() {
                 switch event {
                 case .likeFailed: toast(Toast("Could not update your like", style: .failure))
                 case let .mineDeleted(result): toast(Toast(Self.message(for: result), style: result.isDeleted ? .success : .failure))
@@ -111,8 +123,7 @@ struct GameScreenshotsContent: View {
         let days: [(day: Date?, screenshots: [Screenshot])] = state.tab == .mine
             ? CaptureDays.group(shown).map { ($0.day, $0.screenshots) }
             : [(nil, shown)]
-        let ordered = days.flatMap(\.screenshots)
-        let browse = ordered.map { BrowseKeys.key($0.ref) }
+        let ordered = days.flatMap(\.screenshots).map(\.ref)
         ForEach(days.indices, id: \.self) { index in
             let group = days[index]
             if let day = group.day {
@@ -126,12 +137,12 @@ struct GameScreenshotsContent: View {
                 ForEach(group.screenshots, id: \.id) { screenshot in
                     ScreenshotCard(
                         screenshot: screenshot,
-                        onClick: { navigate(.screenshot(ownerId: screenshot.owner.id, screenshotId: screenshot.id, browse: BrowseKeys.around(browse, BrowseKeys.key(screenshot.ref)))) },
+                        onClick: { navigate(ScreenshotBrowse.route(screenshot.ref, browse: ordered)) },
                         showComments: model.features.comments,
                         onLike: { if account.signedIn { model.toggleLike(screenshot) } else { promptSignIn("Sign in to like screenshots") } },
                         showAuthor: state.tab == .community
                     )
-                    .onAppear { if ordered.suffix(3).contains(where: { $0.id == screenshot.id }) { loadMoreIfIdle() } }
+                    .onAppear { if ordered.suffix(3).contains(screenshot.ref) { loadMoreIfIdle() } }
                 }
             }
         }
@@ -143,6 +154,36 @@ struct GameScreenshotsContent: View {
             .disabled(state.deletingMine)
         }
         footer
+        // Android asks for the next page whenever the end of the list is in view and the feed
+        // changes, not only when a card appears: with every card so far a hidden spoiler (or a
+        // page that adds none), cards alone would never ask again.
+        Color.clear
+            .frame(height: 1)
+            .accessibilityHidden(true)
+            .task(id: PagingTrigger(tab: state.tab, cursor: feed.nextCursor, loading: feed.loading, failed: feed.failed, hidden: communityHidden)) {
+                loadMoreIfIdle()
+            }
+    }
+
+    #if DEBUG
+    private func openDebugState() async {
+        switch ScreenshotsDebug.state {
+        case "screenshots.mine": model.selectTab(.mine)
+        case "screenshots.open":
+            for _ in 0..<100 where !state.community.loaded { try? await Task.sleep(for: .milliseconds(50)) }
+            guard let first = shown.first else { return }
+            navigate(ScreenshotBrowse.route(first.ref, browse: shown.map(\.ref)))
+        default: break
+        }
+    }
+    #endif
+
+    private struct PagingTrigger: Equatable {
+        let tab: GameScreenshotsTab
+        let cursor: String?
+        let loading: Bool
+        let failed: Bool
+        let hidden: Bool
     }
 
     private func loadMoreIfIdle() {

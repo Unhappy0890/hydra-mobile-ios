@@ -1,5 +1,6 @@
 import SwiftUI
 import HydraDesign
+import HydraData
 import HydraModel
 import HydraUI
 
@@ -7,12 +8,14 @@ import HydraUI
 // `OlderFailed`, `listTime`) and OfficialChat.kt (`OfficialConversationRow`) as the Friends tab
 // draws them.
 
-/// Today: the time. Yesterday, this week's day names, then dates.
+/// Today: the time. Yesterday, this week's day names, then dates, in the device's language as
+/// Kotlin's `Locale.getDefault()` patterns are (not the app's English with the region's order).
 func recentListTime(
     _ millis: Int64,
     now: Date = Date(),
     calendar: Calendar = .current,
-    locale: Locale = .current
+    locale: Locale = DeviceLocale.current,
+    timeLocale: Locale = .autoupdatingCurrent
 ) -> String {
     guard millis > 0 else { return "" }
     let date = Date(epochMillis: millis)
@@ -25,6 +28,8 @@ func recentListTime(
     formatter.timeZone = calendar.timeZone
     switch daysAgo {
     case 0:
+        // `DateFormat.getTimeFormat`: the person's 12/24-hour setting, which only `Locale.current` carries.
+        formatter.locale = timeLocale
         formatter.timeStyle = .short
         formatter.dateStyle = .none
     case 1:
@@ -195,7 +200,7 @@ private struct RecentTrailing: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
             Text(time)
-                .font(.caption.weight(unread > 0 ? .semibold : .regular))
+                .font(HydraFont.labelMedium.weight(unread > 0 ? .semibold : .regular))
                 .foregroundStyle(unread > 0 ? HydraColors.muted : HydraColors.placeholder)
             ZStack {
                 if unread > 0 { CountBadge(min(unread, CountBadge.max)) }
