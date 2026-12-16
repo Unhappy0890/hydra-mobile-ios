@@ -1,20 +1,57 @@
+// Debug screenshot states (see ios/AGENTS.md), with `-HydraFakes YES -HydraRoute game`:
+//
+// `-HydraOpen <state>` opens a tap-only state once the page has loaded:
+// - `game.reviewSheet`: the review composer (signed in).
+// - `game.options`: the game options dialog (games in the library, e.g. `-HydraGameFixture full`).
+// - `game.pegi`: the PEGI rating sheet.
+// - `game.fullscreen`: the full-screen media viewer.
+// - `game.requirements`: system requirements expanded (`-HydraGameFixture full`).
+// - `game.about`: the description expanded (`-HydraGameFixture full`).
+// Android's game page has no collections or share actions, so there's no `game.collections`.
+//
+// `-HydraGameFixture <name>` reshapes the fake game: `full` (trailer, logo, languages,
+// requirements, in the library), `bare` (nothing optional), `mature`, `classic`, `prompt` (the
+// review prompt), `notInLibrary`, `loading`, `error`, `notFound`. Add `-HydraSignedOut YES` or
+// `-HydraOffline YES` for a guest or no network, and `-HydraGameScroll <points>` to see further
+// down the page.
+
 import SwiftUI
 import HydraData
 import HydraUI
 
 /// Entry point the app target routes to. Keep this initializer's signature: `ios/App` calls it.
 public struct GameScreen: View {
-    let gameId: String
-    let fromSurprise: Bool
-    let dependencies: HydraDependencies
+    @State private var model: GameViewModel
+    @State private var ranking: GameRankingViewModel
+    @State private var recompilations: GameRecompilationsViewModel
+    @State private var reviewActions: ReviewActions
 
     public init(gameId: String, fromSurprise: Bool, dependencies: HydraDependencies) {
-        self.gameId = gameId
-        self.fromSurprise = fromSurprise
-        self.dependencies = dependencies
+        var catalogue = dependencies.catalogue
+        #if DEBUG
+        if let fixture = GameDebugFixture.current { catalogue = fixture.catalogue(wrapping: catalogue) }
+        #endif
+        let model = GameViewModel(
+            gameId: gameId,
+            fromSurprise: fromSurprise,
+            catalogue: catalogue,
+            library: dependencies.library,
+            networkMonitor: dependencies.networkMonitor,
+            screenshots: dependencies.screenshots,
+            cloud: dependencies.cloud,
+            displayPreferences: dependencies.displayPreferences
+        )
+        _model = State(initialValue: model)
+        _ranking = State(initialValue: GameRankingViewModel(gameId: gameId, dependencies: dependencies))
+        _recompilations = State(initialValue: GameRecompilationsViewModel(gameId: gameId, dependencies: dependencies))
+        _reviewActions = State(initialValue: ReviewActions(
+            onVote: { [model] in await model.voteReview($0, $1) },
+            onDelete: { [model] in await model.deleteReview($0) },
+            onReport: { [model] in await model.reportReview($0, $1, $2) }
+        ))
     }
 
     public var body: some View {
-        FeaturePlaceholder("Game")
+        GamePage(model: model, ranking: ranking, recompilations: recompilations, reviewActions: reviewActions)
     }
 }
