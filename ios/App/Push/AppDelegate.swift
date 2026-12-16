@@ -1,6 +1,7 @@
 import UIKit
 import UserNotifications
 import os
+import HydraUI
 
 /// UIKit's side of the app: launch, the APNs token, and notifications shown or tapped. Android's
 /// `HydraApplication.onCreate` (start push, analytics and the foreground tracker),
@@ -34,6 +35,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         services.pushCenter.open(PushMessage.data(userInfo: userInfo))
     }
     #endif
+
+    /// Portrait, except while a full-screen player unlocks rotation (`OrientationLock`).
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        OrientationLock.supported(for: window?.traitCollection.userInterfaceIdiom ?? UIDevice.current.userInterfaceIdiom)
+    }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         services.pushRegistrar.didRegister(deviceToken: deviceToken)
