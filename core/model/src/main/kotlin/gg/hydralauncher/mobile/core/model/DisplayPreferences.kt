@@ -14,6 +14,9 @@ data class DisplayPreferences(
     val leaderboardPeriod: LeaderboardPeriod = LeaderboardPeriod.Week,
     val leaderboardScope: LeaderboardScope = LeaderboardScope.Global,
     val usageAnalytics: Boolean = true,
+    val appIcon: AppIcon = AppIcon.Default,
 )
 
 enum class TrailerAutoplay { Off, WifiOnly, Always }
+
+enum class AppIcon { Default, Graphite, Bone, Cloud, CloudTeal }

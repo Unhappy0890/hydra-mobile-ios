@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -327,6 +329,8 @@ internal fun <T> ChoiceDialog(
     current: T?,
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
+    note: String? = null,
+    preview: (@Composable (T) -> Unit)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -334,12 +338,12 @@ internal fun <T> ChoiceDialog(
         titleContentColor = HydraColors.Muted,
         title = { Text(title) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 options.forEach { (option, label) ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = if (preview != null) 64.dp else 48.dp)
                             .selectable(selected = option == current, role = Role.RadioButton, onClick = { onSelect(option) }),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -348,8 +352,12 @@ internal fun <T> ChoiceDialog(
                             onClick = null,
                             colors = RadioButtonDefaults.colors(selectedColor = HydraColors.Muted, unselectedColor = HydraColors.Secondary),
                         )
+                        if (preview != null) Box(Modifier.padding(start = 12.dp)) { preview(option) }
                         Text(label, style = MaterialTheme.typography.bodyLarge, color = HydraColors.Muted, modifier = Modifier.padding(start = 12.dp))
                     }
+                }
+                if (note != null) {
+                    Text(note, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary, modifier = Modifier.padding(top = 8.dp))
                 }
             }
         },

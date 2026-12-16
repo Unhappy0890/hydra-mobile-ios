@@ -56,6 +56,13 @@
     <string name="blocked_error_title">Couldn\'t load blocked users</string>
     <string name="blocked_error_message">Check your connection and try again.</string>
     <string name="settings_section_classics">Hydra Classics</string>
+    <string name="settings_app_icon">App icon</string>
+    <string name="settings_app_icon_note">Your home screen updates a moment after you leave Hydra.</string>
+    <string name="settings_app_icon_default">Default</string>
+    <string name="settings_app_icon_graphite">Graphite</string>
+    <string name="settings_app_icon_bone">Bone</string>
+    <string name="settings_app_icon_cloud">Cloud</string>
+    <string name="settings_app_icon_cloud_teal">Cloud teal</string>
     <string name="settings_autoplay_trailers">Autoplay trailers</string>
     <string name="settings_autoplay_trailers_off">Off</string>
     <string name="settings_autoplay_trailers_wifi">On Wi-Fi only</string>
