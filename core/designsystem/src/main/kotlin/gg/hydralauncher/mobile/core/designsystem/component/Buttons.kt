@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -53,6 +54,7 @@ fun HydraButton(
     containerColor: Color? = null,
     contentColor: Color? = null,
     borderColor: Color? = null,
+    textStyle: TextStyle = MaterialTheme.typography.labelLarge,
 ) {
     val content: @Composable RowScope.() -> Unit = {
         if (leadingIcon != null) {
@@ -64,7 +66,7 @@ fun HydraButton(
             )
             Spacer(Modifier.size(8.dp))
         }
-        Text(text = text, style = MaterialTheme.typography.labelLarge)
+        Text(text = text, style = textStyle)
     }
     val padding = PaddingValues(horizontal = 16.dp)
     val sized = modifier.height(height).defaultMinSize(minWidth = 48.dp)

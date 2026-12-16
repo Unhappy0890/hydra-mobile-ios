@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.sp
 import gg.hydralauncher.mobile.core.designsystem.R
 
 val NotoSans = FontFamily(
+    Font(R.font.noto_sans_light, FontWeight.Light),
     Font(R.font.noto_sans_regular, FontWeight.Normal),
     Font(R.font.noto_sans_medium, FontWeight.Medium),
     Font(R.font.noto_sans_semibold, FontWeight.SemiBold),

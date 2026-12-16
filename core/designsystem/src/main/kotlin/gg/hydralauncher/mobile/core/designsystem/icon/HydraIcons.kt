@@ -30,6 +30,7 @@ object HydraIcons {
         )
     }
     val Monitor by lazy { stroke(rect(2f, 3f, 20f, 14f, 2f), "M8 21h8", "M12 17v4") }
+    val Smartphone by lazy { stroke(rect(6f, 2.25f, 12f, 19.5f, 2.6f), "M10.5 18.75h3") }
     /** Steam's logo (the desktop's steam-logo.svg), for games imported from a linked Steam library. */
     val SteamLibrary by lazy {
         fill(

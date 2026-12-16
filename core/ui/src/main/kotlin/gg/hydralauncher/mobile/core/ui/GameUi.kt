@@ -101,7 +101,7 @@ fun GameCover(
 private const val STEAM_COVER = "library_600x900.jpg"
 private const val STEAM_COVER_2X = "library_600x900_2x.jpg"
 
-private fun steamCoverUrls(url: String, preferSmall: Boolean): List<String> {
+fun steamCoverUrls(url: String, preferSmall: Boolean): List<String> {
     if (!url.endsWith(STEAM_COVER_2X)) return listOf(url)
     val base = url.removeSuffix(STEAM_COVER_2X)
     val sizes = if (preferSmall) listOf(base + STEAM_COVER, url) else listOf(url, base + STEAM_COVER)
