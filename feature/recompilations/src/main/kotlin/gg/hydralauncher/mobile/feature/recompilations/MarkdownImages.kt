@@ -7,11 +7,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isUnspecified
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
@@ -26,6 +26,7 @@ import com.mikepenz.markdown.model.ImageData
 import com.mikepenz.markdown.model.ImageTransformer
 import com.mikepenz.markdown.model.ImageWidth
 import com.mikepenz.markdown.model.PlaceholderConfig
+import kotlin.math.roundToInt
 
 internal object MarkdownImages : ImageTransformer {
 
@@ -59,7 +60,8 @@ internal object MarkdownImages : ImageTransformer {
 
     @Composable
     override fun transform(link: String): ImageData {
-        val widthPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
+        val density = LocalDensity.current.density
+        val widthPx = (LocalConfiguration.current.screenWidthDp * density).roundToInt()
         val context = LocalPlatformContext.current
         val request = remember(link, widthPx, context) {
             ImageRequest.Builder(context)
@@ -67,10 +69,18 @@ internal object MarkdownImages : ImageTransformer {
                 .size(CoilSize.ORIGINAL)
                 .maxBitmapSize(CoilSize(widthPx, MAX_HEIGHT_PX))
                 .decoderFactory(NaturalSizeSvgs)
-                .listener(onSuccess = { _, result -> loadedSizes.put(link, Size(result.image.width.toFloat(), result.image.height.toFloat())) })
                 .build()
         }
-        return ImageData(rememberAsyncImagePainter(request), contentDescription = null)
+        val painter = rememberAsyncImagePainter(
+            model = request,
+            transform = { state ->
+                if (state !is AsyncImagePainter.State.Success) return@rememberAsyncImagePainter state
+                val sized = if (state.result.isSampled) state.painter else DensityScaledPainter(state.painter, density)
+                loadedSizes.put(link, sized.intrinsicSize)
+                state.copy(painter = sized)
+            },
+        )
+        return ImageData(painter, contentDescription = null)
     }
 
     @Composable
@@ -94,5 +104,11 @@ internal object MarkdownImages : ImageTransformer {
     ): PlaceholderConfig {
         val known = if (imageSize.isUnspecified) loadedSizes.get(link) ?: imageSize else imageSize
         return super.placeholderConfig(link, density, containerSize, imageWidth, known, imageSizeChanged)
+    }
+
+    private class DensityScaledPainter(private val image: Painter, density: Float) : Painter() {
+        override val intrinsicSize = image.intrinsicSize * density
+
+        override fun DrawScope.onDraw() = with(image) { draw(size) }
     }
 }
