@@ -1,20 +1,625 @@
 import SwiftUI
 import HydraData
+import HydraDesign
+import HydraModel
 import HydraUI
 
 /// Entry point the app target routes to. Keep this initializer's signature: `ios/App` calls it.
 public struct RecompilationScreen: View {
-    let objectId: String
-    let slug: String
-    let dependencies: HydraDependencies
+    @State private var model: RecompilationViewModel
 
     public init(objectId: String, slug: String, dependencies: HydraDependencies) {
-        self.objectId = objectId
-        self.slug = slug
-        self.dependencies = dependencies
+        _model = State(initialValue: RecompilationViewModel(
+            objectId: objectId,
+            slug: slug,
+            repository: dependencies.recompilations,
+            library: dependencies.library
+        ))
     }
 
     public var body: some View {
-        FeaturePlaceholder("Recompilation")
+        RecompilationContent(model: model)
+            .task { await model.start() }
     }
+}
+
+private enum Layout {
+    static let readmePreview: CGFloat = 260
+    static let notesPreview: CGFloat = 140
+    static let readmeHeaderID = "readme-header"
+}
+
+struct RecompilationContent: View {
+    let model: RecompilationViewModel
+    @Environment(\.navigate) private var navigate
+    @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var readmeExpandedChoice = false
+    @State private var topInset: CGFloat = 0
+    @State private var readmeHeaderTop: CGFloat = 0
+
+    var body: some View {
+        let state = model.uiState
+        let details = state.details.value
+        let readmeExpanded = readmeExpandedChoice && (state.readme.value ?? nil) != nil
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    Hero(details: details, libraryEntry: model.libraryEntry)
+                    switch state.details {
+                    case .notFound:
+                        EmptyState(
+                            icon: .monitor,
+                            title: "Project not found",
+                            message: "This PC version isn't available right now."
+                        )
+                    case .failed:
+                        EmptyState(
+                            icon: .monitor,
+                            title: "Couldn't load this project",
+                            message: "Check your connection and try again."
+                        ) {
+                            Button("Try again") { model.load() }.hydraButton(.outline, size: .regular)
+                        }
+                    case .loading:
+                        VStack(spacing: 12) {
+                            ForEach(0..<3, id: \.self) { _ in Skeleton(height: 120) }
+                        }
+                        .padding(16)
+                    case let .ready(details):
+                        tabs(state)
+                        switch state.tab {
+                        case .overview:
+                            overview(details, state: state, readmeExpanded: readmeExpanded, proxy: proxy)
+                        case .releases:
+                            releases(state.releases, proxy: proxy)
+                        }
+                    }
+                }
+                .padding(.bottom, 24)
+            }
+            .coordinateSpace(.named("scroll"))
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
+        .background(HydraColors.background)
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func tabs(_ state: RecompilationUiState) -> some View {
+        HydraTabRow(
+            tabs: [
+                HydraTab("Overview"),
+                HydraTab("Releases", count: state.releases.value.map(\.count).flatMap { $0 > 0 ? $0 : nil }),
+            ],
+            selectedIndex: state.tab.rawValue,
+            onSelect: { model.selectTab(RecompilationTab(rawValue: $0) ?? .overview) }
+        )
+        .padding(.horizontal, 16)
+    }
+
+    // MARK: Overview
+
+    @ViewBuilder
+    private func overview(_ details: RecompilationDetails, state: RecompilationUiState, readmeExpanded: Bool, proxy: ScrollViewProxy) -> some View {
+        TestedCard(tested: details.summary.tested)
+            .padding(.horizontal, 16)
+            .padding(.top, 20)
+        ReviewsCard(details: details) {
+            navigate(.reviews(
+                gameId: Game.id(shop: LibraryGame.classicsShop, objectId: details.summary.objectId),
+                recompilationSlug: details.summary.slug,
+                recompilationName: details.summary.name
+            ))
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 24)
+        let collapse = { collapseReadme(proxy) }
+        if readmeExpanded {
+            Section {
+                readmeBody(state.readme, expanded: true, collapse: collapse)
+            } header: {
+                readmeHeader(details, expanded: true, collapse: collapse)
+            }
+        } else {
+            readmeHeader(details, expanded: false, collapse: collapse)
+            readmeBody(state.readme, expanded: false, collapse: collapse)
+        }
+        AboutCard(details: details) { navigate(.game(gameId: $0)) }
+            .padding(.horizontal, 16)
+            .padding(.top, 24)
+    }
+
+    private func readmeHeader(_ details: RecompilationDetails, expanded: Bool, collapse: @escaping () -> Void) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionTitle("README")
+                if !details.repositoryName.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Text("From \(details.repositoryName)")
+                        .font(HydraFont.bodySmall)
+                        .foregroundStyle(HydraColors.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let url = details.repositoryUrl.flatMap(URL.init(string:)) {
+                Button("GitHub") { openURL(url) }.hydraButton(.outline, size: .regular)
+            }
+            if expanded {
+                Button(action: collapse) {
+                    Label { Text("Show less") } icon: { HydraIconImage(.chevronUp, size: 18) }
+                }
+                .labelStyle(.iconOnly)
+                .hydraIconButton()
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 24)
+        .padding(.bottom, 8)
+        .background(HydraColors.background)
+        .id(Layout.readmeHeaderID)
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("scroll")).minY } action: { readmeHeaderTop = $0 }
+    }
+
+    @ViewBuilder
+    private func readmeBody(_ readme: RecompLoad<MarkdownDocument?>, expanded: Bool, collapse: @escaping () -> Void) -> some View {
+        Group {
+            switch readme {
+            case .loading:
+                Skeleton(height: 160)
+            case let .ready(.some(document)):
+                CollapsibleMarkdown(
+                    document: document,
+                    previewHeight: Layout.readmePreview,
+                    expandLabel: "Show full README",
+                    collapseLabel: "Show less",
+                    expanded: expanded,
+                    fadeColor: HydraColors.background
+                ) { wantsExpanded in
+                    if wantsExpanded { readmeExpandedChoice = true } else { collapse() }
+                }
+            case .ready(.none), .failed, .notFound:
+                Text("README unavailable.")
+                    .font(HydraFont.body)
+                    .foregroundStyle(HydraColors.secondary)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Android's `keepInView`: a collapsed README that was scrolled past brings its header back.
+    private func collapseReadme(_ proxy: ScrollViewProxy) {
+        let pinned = readmeHeaderTop <= topInset + 1
+        withAnimation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion)) {
+            readmeExpandedChoice = false
+        }
+        if pinned {
+            Task {
+                await Task.yield()
+                proxy.scrollTo(Layout.readmeHeaderID, anchor: .top)
+            }
+        }
+    }
+
+    // MARK: Releases
+
+    @ViewBuilder
+    private func releases(_ releases: RecompLoad<[ReleaseEntry]>, proxy: ScrollViewProxy) -> some View {
+        switch releases {
+        case .loading:
+            Skeleton(height: 120).padding(16)
+        case .failed, .notFound:
+            EmptyState(
+                icon: .download,
+                title: "Couldn't load this project",
+                message: "Check your connection and try again."
+            ) {
+                Button("Try again") { model.loadReleases() }.hydraButton(.outline, size: .regular)
+            }
+        case let .ready(entries):
+            if entries.isEmpty {
+                EmptyState(
+                    icon: .download,
+                    title: "No releases yet",
+                    message: "This project hasn't published a release."
+                )
+            } else {
+                ForEach(entries, id: \.release.tag) { entry in
+                    ReleaseCard(entry: entry) { cardTop in
+                        if cardTop <= topInset + 1 {
+                            Task {
+                                await Task.yield()
+                                proxy.scrollTo(entry.release.tag, anchor: .top)
+                            }
+                        }
+                    }
+                    .id(entry.release.tag)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Pieces
+
+private struct Skeleton: View {
+    let height: CGFloat
+
+    var body: some View {
+        HydraColors.surfaceLow
+            .frame(height: height)
+            .clipShape(.hydraRounded(HydraRadius.medium))
+            .accessibilityHidden(true)
+    }
+}
+
+private struct SectionTitle: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(HydraFont.titleMedium)
+            .foregroundStyle(HydraColors.muted)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct Hero: View {
+    let details: RecompilationDetails?
+    let libraryEntry: LibraryGame?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let details {
+                HStack(spacing: 16) {
+                    RemoteImage(details.summary.iconUrl, placeholderColor: HydraColors.surfaceHighest)
+                        .frame(width: 72, height: 72)
+                        .clipShape(.hydraRounded(HydraRadius.card))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(details.summary.name)
+                            .font(HydraFont.titleLarge)
+                            .foregroundStyle(HydraColors.muted)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("by \(details.summary.author)")
+                            .font(HydraFont.bodySmall)
+                            .foregroundStyle(HydraColors.body)
+                        if let libraryEntry {
+                            HStack(spacing: 6) {
+                                HydraIconImage(.clock, size: 14)
+                                Text(libraryEntry.playtimeMinutes <= 0
+                                    ? "You haven't played \(details.gameTitle) yet"
+                                    : "Played for \(formatPlaytime(libraryEntry.playtimeMinutes))")
+                                    .font(HydraFont.bodySmall)
+                            }
+                            .foregroundStyle(HydraColors.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Text("A PC version of this game. Install and play it from Hydra on your PC.")
+                    .font(HydraFont.bodySmall)
+                    .foregroundStyle(HydraColors.secondary)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .top) {
+            BannerBackground(
+                details?.heroUrl,
+                scrim: LinearGradient(
+                    colors: [HydraColors.background.opacity(0.4), HydraColors.background.opacity(0.9), HydraColors.background],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                imageOpacity: 0.7
+            )
+            .ignoresSafeArea(edges: .top)
+        }
+    }
+}
+
+private struct ReviewsCard: View {
+    let details: RecompilationDetails
+    let action: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionTitle("Reviews")
+            HydraCard(padding: 16, action: action) {
+                HStack(spacing: 12) {
+                    HydraIconImage(.starFilled, size: 18).foregroundStyle(HydraColors.muted)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(details.averageScore.map(formatRating) ?? "No rating yet")
+                            .font(HydraFont.titleSmall)
+                            .foregroundStyle(HydraColors.muted)
+                        Text("\(details.reviewCount) \(details.reviewCount == 1 ? "review" : "reviews")")
+                            .font(HydraFont.bodySmall)
+                            .foregroundStyle(HydraColors.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    HydraIconImage(.chevronRight, size: 18).foregroundStyle(HydraColors.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}
+
+private struct TestedCard: View {
+    let tested: RecompilationTested
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionTitle("Tested on Hydra")
+            HydraCard(padding: 16) {
+                HStack(spacing: 12) {
+                    TestedMedal(level: tested.level, size: 28)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(testedLevelLabel(tested.level))
+                            .font(HydraFont.bodyLarge.weight(.semibold))
+                            .foregroundStyle(HydraColors.muted)
+                        Text("\(tested.workingCount) of \(tested.features.count) features work")
+                            .font(HydraFont.bodySmall)
+                            .foregroundStyle(HydraColors.body)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                if !tested.features.isEmpty {
+                    HydraDivider().padding(.vertical, 14)
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(tested.features, id: \.feature) { entry in
+                            FeatureRow(feature: entry.feature, status: entry.status)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct FeatureRow: View {
+    let feature: TestedFeature
+    let status: TestedFeatureStatus
+
+    var body: some View {
+        let works = status == .works
+        HStack(spacing: 12) {
+            ZStack {
+                Circle().fill(works ? HydraColors.muted : HydraColors.border)
+                HydraIconImage(icon, size: 12).foregroundStyle(works ? HydraColors.background : HydraColors.secondary)
+            }
+            .frame(width: 20, height: 20)
+            .accessibilityHidden(true)
+            Text(label)
+                .font(HydraFont.body)
+                .foregroundStyle(works ? HydraColors.muted : HydraColors.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if status == .testing {
+                Text("Testing").font(HydraFont.labelSmall).foregroundStyle(HydraColors.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(works ? "Works" : status == .testing ? "Testing" : "Unsupported")
+    }
+
+    private var icon: HydraIcon {
+        switch status {
+        case .works: .check
+        case .testing: .clock
+        case .unsupported: .close
+        }
+    }
+
+    private var label: String {
+        switch feature {
+        case .launch: "Launches from Hydra"
+        case .playtime: "Tracks playtime"
+        case .cloudSaves: "Cloud saves"
+        case .controller: "Controller"
+        }
+    }
+}
+
+private struct AboutCard: View {
+    let details: RecompilationDetails
+    let onGameClick: (String) -> Void
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionTitle("About the project")
+            HydraCard(padding: 16) {
+                VStack(alignment: .leading, spacing: 12) {
+                    AboutRow(icon: .gamepad, label: "Game", value: details.gameTitle) {
+                        onGameClick(Game.id(shop: LibraryGame.classicsShop, objectId: details.summary.objectId))
+                    }
+                    if let version = details.versionName {
+                        let released = details.releasedAt.map { Date(epochMillis: $0).formatted(date: .abbreviated, time: .omitted) }
+                        AboutRow(icon: .sync, label: "Version", value: [version, released].compactMap { $0 }.joined(separator: " · "))
+                    }
+                    if !details.systems.isEmpty {
+                        AboutRow(icon: .monitor, label: "Systems", value: details.systems.map(systemName).joined(separator: ", "))
+                    }
+                    if let license = details.license {
+                        AboutRow(icon: .info, label: "License", value: license)
+                    }
+                    if let rom = details.romRequirement {
+                        AboutRow(icon: .folder, label: "Requires", value: rom)
+                    }
+                    if let url = details.repositoryUrl.flatMap(URL.init(string:)) {
+                        HydraDivider()
+                        AboutRow(icon: .externalLink, label: "GitHub repository", value: details.repositoryName) { openURL(url) }
+                    }
+                }
+            }
+            if details.romRequirement != nil {
+                Text("You need your own legally obtained copy of the original game. Hydra doesn't provide game files.")
+                    .font(HydraFont.bodySmall)
+                    .foregroundStyle(HydraColors.secondary)
+            }
+        }
+    }
+
+    private func systemName(_ system: String) -> String {
+        switch system {
+        case "windows": "Windows"
+        case "linux": "Linux"
+        case "macos": "macOS"
+        default: system
+        }
+    }
+}
+
+private struct AboutRow: View {
+    let icon: HydraIcon
+    let label: String
+    let value: String
+    var action: (() -> Void)?
+
+    var body: some View {
+        if let action {
+            Button(action: action) { row }
+                .buttonStyle(.plain)
+        } else {
+            row
+        }
+    }
+
+    private var row: some View {
+        HStack(alignment: .top, spacing: 10) {
+            HydraIconImage(icon, size: 16).foregroundStyle(HydraColors.body).padding(.top, 1)
+            Text(label)
+                .font(HydraFont.bodySmall.weight(.semibold))
+                .foregroundStyle(HydraColors.muted)
+            Text(value)
+                .font(HydraFont.bodySmall)
+                .foregroundStyle(action != nil ? HydraColors.muted : HydraColors.body)
+                .multilineTextAlignment(.trailing)
+                .lineLimit(3)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .frame(minHeight: action != nil ? 32 : nil)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct ReleaseCard: View {
+    let entry: ReleaseEntry
+    /// Called with where the card's top sits when it collapses.
+    let onCollapse: (CGFloat) -> Void
+    @State private var expanded = false
+    @State private var top: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let release = entry.release
+        HydraCard(padding: 16) {
+            HStack(spacing: 8) {
+                Text(release.title)
+                    .font(HydraFont.bodyLarge.weight(.semibold))
+                    .foregroundStyle(HydraColors.muted)
+                if release.isLatest {
+                    Text("Latest")
+                        .font(HydraFont.labelSmall)
+                        .foregroundStyle(HydraColors.muted)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background(HydraColors.border, in: .capsule)
+                }
+            }
+            if let publishedAt = release.publishedAt {
+                Text(Date(epochMillis: publishedAt).formatted(date: .abbreviated, time: .omitted))
+                    .font(HydraFont.bodySmall)
+                    .foregroundStyle(HydraColors.secondary)
+                    .padding(.top, 4)
+            }
+            Group {
+                if let notes = entry.notes {
+                    CollapsibleMarkdown(
+                        document: notes,
+                        previewHeight: Layout.notesPreview,
+                        expandLabel: "Show more",
+                        collapseLabel: "Show less",
+                        expanded: expanded,
+                        fadeColor: HydraColors.surfaceLow
+                    ) { wantsExpanded in
+                        let cardTop = top
+                        withAnimation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion)) {
+                            expanded = wantsExpanded
+                        }
+                        if !wantsExpanded { onCollapse(cardTop) }
+                    }
+                } else {
+                    Text("No release notes.").font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
+                }
+            }
+            .padding(.top, 12)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("scroll")).minY } action: { top = $0 }
+    }
+}
+
+/// Android's `CollapsibleMarkdown`: a preview that fades out where it's cut, with a button to
+/// open all of it. Short texts show whole and get no button.
+private struct CollapsibleMarkdown: View {
+    let document: MarkdownDocument
+    let previewHeight: CGFloat
+    let expandLabel: String
+    let collapseLabel: String
+    let expanded: Bool
+    let fadeColor: Color
+    let onExpandedChange: (Bool) -> Void
+    @State private var tallerThanPreview = false
+
+    var body: some View {
+        let overflows = tallerThanPreview || document.isTruncated
+        let collapsed = overflows && !expanded
+        VStack(spacing: 8) {
+            MarkdownView(blocks: expanded ? document.blocks : document.previewBlocks)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: Bool.self) { $0.size.height > previewHeight } action: { if $0 { tallerThanPreview = true } }
+                .frame(maxHeight: collapsed ? previewHeight : nil, alignment: .top)
+                .clipped()
+                .overlay(alignment: .bottom) {
+                    if collapsed {
+                        LinearGradient(colors: [fadeColor.opacity(0), fadeColor], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 64)
+                            .allowsHitTesting(false)
+                    }
+                }
+            if overflows {
+                Button(expanded ? collapseLabel : expandLabel) { onExpandedChange(!expanded) }
+                    .hydraButton(.outline, size: .regular)
+                    .padding(.top, 0)
+            }
+        }
+    }
+}
+
+// MARK: - Previews
+
+private func previewDependencies() -> HydraDependencies { .fake() }
+
+#Preview("Overview") {
+    NavigationStack {
+        RecompilationScreen(objectId: "292030", slug: "witcher3-native", dependencies: previewDependencies())
+    }
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Not found") {
+    NavigationStack {
+        RecompilationScreen(objectId: "nope", slug: "missing", dependencies: previewDependencies())
+    }
+    .preferredColorScheme(.dark)
 }

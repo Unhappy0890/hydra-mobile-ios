@@ -31,7 +31,7 @@ enum DebugRoutes {
         case "cloudSaves": return (.settings, .cloudSaves)
         case "gameCloud": return (.library, .gameCloud(gameId: game.id, title: game.title))
         case "cloudGift": return (.home, .cloudGift(giftId: "gift-1"))
-        case "recompilation": return (.home, .recompilation(objectId: "r-1", slug: "fake"))
+        case "recompilation": return (.home, .recompilation(objectId: "292030", slug: "witcher3-native"))
         case "profile": return (.friends, .profile(userId: friend.id, displayName: friend.displayName))
         case "myProfile": return (.settings, .profile(userId: FakeData.me.id))
         case "profileFriends": return (.friends, .profileFriends(userId: friend.id, displayName: friend.displayName, total: 3))

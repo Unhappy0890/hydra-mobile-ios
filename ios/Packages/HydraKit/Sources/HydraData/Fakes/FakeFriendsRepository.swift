@@ -25,8 +25,9 @@ public final class FakeFriendsRepository: FriendsRepository {
     public func refresh() async throws {}
 
     public func acceptRequest(requestId: String) async throws -> Bool {
-        guard let request = requestList.value.first(where: { $0.id == requestId && $0.direction == .received }) else { return false }
-        requestList.update { $0.removeAll { $0.id == requestId } }
+        // The live API keys a request by the other user's id; the fake data's own ids work too.
+        guard let request = requestList.value.first(where: { Self.matches($0, requestId) && $0.direction == .received }) else { return false }
+        requestList.update { $0.removeAll { Self.matches($0, requestId) } }
         friendList.update { $0.append(Friend(user: request.user, presence: .offline, currentGame: nil)) }
         return true
     }
@@ -50,9 +51,13 @@ public final class FakeFriendsRepository: FriendsRepository {
     public func blockUser(userId: String) async throws -> Bool { removeFriend(userId) }
 
     private func removeRequest(_ id: String) -> Bool {
-        guard requestList.value.contains(where: { $0.id == id }) else { return false }
-        requestList.update { $0.removeAll { $0.id == id } }
+        guard requestList.value.contains(where: { Self.matches($0, id) }) else { return false }
+        requestList.update { $0.removeAll { Self.matches($0, id) } }
         return true
+    }
+
+    private static func matches(_ request: FriendRequest, _ id: String) -> Bool {
+        request.id == id || request.user.id == id
     }
 
     private func removeFriend(_ userId: String) -> Bool {

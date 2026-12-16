@@ -5,6 +5,7 @@ import os
 import HydraData
 import HydraModel
 import HydraUI
+import NotificationsFeature
 
 /// Where a tapped push leads. Android's `PushTarget`.
 enum PushTarget: Hashable {
@@ -43,35 +44,9 @@ enum PushTarget: Hashable {
     }
 
     /// The screen a notification opens, nil for none (the inbox opens). Android's
-    /// `openNotificationTarget`, as `PushNavigationEffect` calls it.
+    /// `openNotificationTarget`, as `PushNavigationEffect` calls it, shared with the inbox.
     static func route(for kind: NotificationKind) -> AppRoute? {
-        let myProfile = AppRoute.profile(userId: ProfileRepositoryConstants.selfId)
-        switch kind {
-        case let .friendRequestReceived(user), let .friendRequestAccepted(user):
-            return .profile(
-                userId: user.id,
-                displayName: user.displayName,
-                avatarURL: user.avatarUrl.flatMap(URL.init(string:)),
-                isCloudSubscriber: user.isCloudSubscriber
-            )
-        case let .reviewUpvoted(gameId, _, reviewId, _),
-             let .reviewReplied(gameId, _, reviewId, _),
-             let .replyUpvoted(gameId, _, reviewId, _):
-            return .reviewThread(gameId: gameId, reviewId: reviewId)
-        case .badgeReceived:
-            return myProfile
-        case let .souvenirLiked(_, _, _, ownerId, souvenirId):
-            guard let ownerId, let souvenirId else { return myProfile }
-            return .profile(userId: ownerId, souvenirId: souvenirId)
-        case let .retroAchievementsSyncFailed(gameId, _):
-            return gameId.map { .game(gameId: $0) }
-        case let .screenshotLiked(_, _, target), let .screenshotCommented(_, _, target), let .screenshotCommentUpvoted(_, _, target):
-            return target.map { .screenshot(ownerId: $0.ownerId, screenshotId: $0.screenshotId) }
-        case let .cloudGiftReceived(_, _, giftId):
-            return giftId.map { .cloudGift(giftId: $0) }
-        case .retroAchievementsCredentialsInvalid, .retroAchievementsCredentialsRestored, .other:
-            return nil
-        }
+        notificationRoute(for: kind)
     }
 }
 
