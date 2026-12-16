@@ -28,8 +28,19 @@
 		C20000000000000000000045 /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000044 /* PostHog */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		B10000000000000000000050 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AD0000000000000000000006 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AC0000000000000000000005;
+			remoteInfo = Hydra;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		AB0000000000000000000004 /* Hydra.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Hydra.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AB0000000000000000000048 /* HydraUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HydraUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -49,6 +60,11 @@
 				AA0000000000000000000046 /* Exceptions for "App" folder in "Hydra" target */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000047 /* UITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = UITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -80,6 +96,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AE000000000000000000004B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -87,6 +110,7 @@
 			isa = PBXGroup;
 			children = (
 				AA0000000000000000000003 /* App */,
+				AA0000000000000000000047 /* UITests */,
 				AA0000000000000000000002 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -95,6 +119,7 @@
 			isa = PBXGroup;
 			children = (
 				AB0000000000000000000004 /* Hydra.app */,
+				AB0000000000000000000048 /* HydraUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -143,6 +168,29 @@
 			productReference = AB0000000000000000000004 /* Hydra.app */;
 			productType = "com.apple.product-type.application";
 		};
+		AC0000000000000000000049 /* HydraUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AF000000000000000000004D /* Build configuration list for PBXNativeTarget "HydraUITests" */;
+			buildPhases = (
+				AE000000000000000000004A /* Sources */,
+				AE000000000000000000004B /* Frameworks */,
+				AE000000000000000000004C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B20000000000000000000051 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				AA0000000000000000000047 /* UITests */,
+			);
+			name = HydraUITests;
+			packageProductDependencies = (
+			);
+			productName = HydraUITests;
+			productReference = AB0000000000000000000048 /* HydraUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -155,6 +203,10 @@
 				TargetAttributes = {
 					AC0000000000000000000005 = {
 						CreatedOnToolsVersion = 27.0;
+					};
+					AC0000000000000000000049 = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = AC0000000000000000000005;
 					};
 				};
 			};
@@ -191,12 +243,20 @@
 			projectRoot = "";
 			targets = (
 				AC0000000000000000000005 /* Hydra */,
+				AC0000000000000000000049 /* HydraUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		AE0000000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE000000000000000000004C /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -213,7 +273,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AE000000000000000000004A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B20000000000000000000051 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AC0000000000000000000005 /* Hydra */;
+			targetProxy = B10000000000000000000050 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		B0000000000000000000000C /* Debug */ = {
@@ -339,6 +414,38 @@
 			};
 			name = Release;
 		};
+		B0000000000000000000004E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = gg.hydralauncher.mobile.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Hydra;
+			};
+			name = Debug;
+		};
+		B0000000000000000000004F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = gg.hydralauncher.mobile.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Hydra;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -356,6 +463,15 @@
 			buildConfigurations = (
 				B0000000000000000000000E /* Debug */,
 				B0000000000000000000000F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AF000000000000000000004D /* Build configuration list for PBXNativeTarget "HydraUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B0000000000000000000004E /* Debug */,
+				B0000000000000000000004F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
