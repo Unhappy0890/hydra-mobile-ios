@@ -17,8 +17,6 @@ enum GameDebugFixture: String, CaseIterable {
     case classic
     /// In the library with an hour played and no review yet: the review prompt shows.
     case prompt
-    /// Not in the library ("Add to library"); pair with `-HydraSignedOut YES` for a guest.
-    case notInLibrary
     case loading
     case error
     case notFound
@@ -114,11 +112,6 @@ enum GameDebugFixture: String, CaseIterable {
         case .prompt:
             details.inLibrary = true
             details.playtimeMinutes = 95
-            details.reviews = details.reviews.map { var review = $0; review.isOwn = false; return review }
-        case .notInLibrary:
-            details.inLibrary = false
-            details.isFavorite = false
-            details.playtimeMinutes = 0
             details.reviews = details.reviews.map { var review = $0; review.isOwn = false; return review }
         case .loading, .error, .notFound:
             break

@@ -8,12 +8,25 @@ public final class FakeScreenshotsRepository: ScreenshotsRepository {
     private let store: ValueBroadcast<[Screenshot]>
     private let commentStore: ValueBroadcast<[String: [ScreenshotComment]]>
     private let events = EventBroadcast<ScreenshotChange>()
+    private let pageSize: Int?
+    private let latency: Duration
+
+    /// `pageSize` pages a game's community feed that many at a time, with `latency` before each page,
+    /// as the API does; the default is everything at once, at once. A screenshot's comment count is
+    /// the number of comments stored for it when there are any.
+    private let faults: FakeFaults
 
     public init(
         features: ScreenshotFeatures = ScreenshotFeatures(enabled: true, comments: true),
-        screenshots: [Screenshot] = FakeData.screenshots,
-        comments: [String: [ScreenshotComment]] = [:]
+        screenshots: [Screenshot] = FakeData.screenshotFeed,
+        comments: [String: [ScreenshotComment]] = FakeData.screenshotComments,
+        pageSize: Int? = nil,
+        latency: Duration = .zero,
+        faults: FakeFaults = .launch
     ) {
+        self.faults = faults
+        self.pageSize = pageSize
+        self.latency = latency
         featureState = ValueBroadcast(features)
         store = ValueBroadcast(screenshots)
         commentStore = ValueBroadcast(comments)
@@ -30,17 +43,19 @@ public final class FakeScreenshotsRepository: ScreenshotsRepository {
     }
 
     public func cached(ownerId: String, screenshotId: String) -> Screenshot? {
-        store.value.first { $0.owner.id == ownerId && $0.id == screenshotId }
+        store.value.first { $0.owner.id == ownerId && $0.id == screenshotId }.map(counted)
     }
 
     public func userScreenshots(userId: String, sort: ScreenshotSort, game: ScreenshotGameFilter?, cursor: String?) async throws -> ScreenshotPage {
+        try await faults.check(.screenshots)
         let shots = ordered(store.value.filter { shot in
             shot.owner.id == userId && (game.map { $0.shop == shot.game.shop && $0.objectId == shot.game.objectId } ?? true)
-        }, sort)
+        }.map(counted), sort)
         return ScreenshotPage(screenshots: shots, total: shots.count, hidden: nil, nextCursor: nil)
     }
 
     public func userScreenshotGames(userId: String) async throws -> [ScreenshotGameFilter] {
+        try await faults.check(.screenshots)
         var filters: [ScreenshotGameFilter] = []
         for shot in store.value where shot.owner.id == userId {
             if let index = filters.firstIndex(where: { $0.shop == shot.game.shop && $0.objectId == shot.game.objectId }) {
@@ -53,21 +68,29 @@ public final class FakeScreenshotsRepository: ScreenshotsRepository {
     }
 
     public func screenshot(ownerId: String, screenshotId: String) async throws -> Screenshot {
+        try await faults.check(.screenshots)
         guard let shot = cached(ownerId: ownerId, screenshotId: screenshotId) else { throw NotFoundError("Screenshot \(screenshotId) not found") }
         return shot
     }
 
     public func gameScreenshots(gameId: String, sort: ScreenshotSort, cursor: String?) async throws -> ScreenshotPage {
-        let shots = ordered(store.value.filter { $0.game.gameId == gameId }, sort)
-        return ScreenshotPage(screenshots: shots, total: shots.count, hidden: nil, nextCursor: nil)
+        try await faults.check(.screenshots)
+        if latency > .zero { try await Task.sleep(for: latency) }
+        let shots = ordered(store.value.filter { $0.game.gameId == gameId }.map(counted), sort)
+        guard let pageSize else { return ScreenshotPage(screenshots: shots, total: shots.count, hidden: nil, nextCursor: nil) }
+        let start = min(cursor.flatMap(Int.init) ?? 0, shots.count)
+        let end = min(start + pageSize, shots.count)
+        return ScreenshotPage(screenshots: Array(shots[start..<end]), total: shots.count, hidden: nil, nextCursor: end < shots.count ? String(end) : nil)
     }
 
     public func myGameScreenshots(gameId: String, cursor: String?) async throws -> ScreenshotPage? {
-        let shots = store.value.filter { $0.isMine && $0.game.gameId == gameId }
+        try await faults.check(.screenshots)
+        let shots = store.value.filter { $0.isMine && $0.game.gameId == gameId }.map(counted)
         return ScreenshotPage(screenshots: shots, total: shots.count, hidden: nil, nextCursor: nil)
     }
 
     public func setLiked(ownerId: String, screenshotId: String, liked: Bool) async throws -> ScreenshotLike? {
+        try await faults.check(.screenshots)
         guard let index = store.value.firstIndex(where: { $0.owner.id == ownerId && $0.id == screenshotId }) else { return nil }
         store.update { list in
             guard list[index].likedByMe != liked else { return }
@@ -78,9 +101,10 @@ public final class FakeScreenshotsRepository: ScreenshotsRepository {
         return ScreenshotLike(likes: shot.likes, likedByMe: shot.likedByMe)
     }
 
-    public func report(ownerId: String, screenshotId: String, reason: ScreenshotReportReason, description: String) async throws -> ScreenshotReportResult { .sent }
+    public func report(ownerId: String, screenshotId: String, reason: ScreenshotReportReason, description: String) async throws -> ScreenshotReportResult { try await faults.check(.screenshots); return .sent }
 
     public func update(screenshot: Screenshot, edit: ScreenshotEdit) async throws -> ScreenshotEditResult {
+        try await faults.check(.screenshots)
         guard let index = store.value.firstIndex(where: { $0.id == screenshot.id }) else { return .failed }
         store.update { list in
             if let description = edit.description { list[index].description = description }
@@ -95,6 +119,7 @@ public final class FakeScreenshotsRepository: ScreenshotsRepository {
     }
 
     public func delete(screenshotId: String) async throws -> Bool {
+        try await faults.check(.screenshots)
         guard store.value.contains(where: { $0.id == screenshotId }) else { return false }
         store.update { $0.removeAll { $0.id == screenshotId } }
         events.send(.deleted(screenshotId: screenshotId))
@@ -102,6 +127,7 @@ public final class FakeScreenshotsRepository: ScreenshotsRepository {
     }
 
     public func deleteMyGameScreenshots(gameId: String) async throws -> ScreenshotBulkDeleteResult {
+        try await faults.check(.screenshots)
         let mine = store.value.filter { $0.isMine && $0.game.gameId == gameId }
         guard let owner = mine.first?.owner.id else { return .deleted(count: 0) }
         store.update { $0.removeAll { $0.isMine && $0.game.gameId == gameId } }
@@ -110,6 +136,7 @@ public final class FakeScreenshotsRepository: ScreenshotsRepository {
     }
 
     public func comments(ownerId: String, screenshotId: String, sort: ScreenshotCommentSort, cursor: String?) async throws -> ScreenshotCommentPage {
+        try await faults.check(.screenshots)
         var list = commentStore.value[key(ownerId, screenshotId)] ?? []
         switch sort {
         case .newest: list.sort { $0.createdAt > $1.createdAt }
@@ -119,6 +146,7 @@ public final class FakeScreenshotsRepository: ScreenshotsRepository {
     }
 
     public func postComment(ownerId: String, screenshotId: String, bodyHtml: String) async throws -> ScreenshotCommentResult {
+        try await faults.check(.screenshots)
         guard let shot = cached(ownerId: ownerId, screenshotId: screenshotId), shot.canComment, shot.commentsEnabled else { return .notAllowed }
         let comment = ScreenshotComment(
             id: "sc-\(UUID().uuidString.prefix(8))", bodyHtml: bodyHtml, createdAt: FakeData.now, editedAt: nil,
@@ -131,6 +159,7 @@ public final class FakeScreenshotsRepository: ScreenshotsRepository {
     }
 
     public func editComment(ownerId: String, screenshotId: String, commentId: String, bodyHtml: String) async throws -> ScreenshotCommentResult {
+        try await faults.check(.screenshots)
         let id = key(ownerId, screenshotId)
         guard let index = commentStore.value[id]?.firstIndex(where: { $0.id == commentId && $0.isOwn }) else { return .notAllowed }
         commentStore.update { all in
@@ -141,6 +170,7 @@ public final class FakeScreenshotsRepository: ScreenshotsRepository {
     }
 
     public func deleteComment(ownerId: String, screenshotId: String, commentId: String) async throws -> Bool {
+        try await faults.check(.screenshots)
         let id = key(ownerId, screenshotId)
         guard commentStore.value[id]?.contains(where: { $0.id == commentId && $0.canDelete }) == true else { return false }
         commentStore.update { $0[id]?.removeAll { $0.id == commentId } }
@@ -149,6 +179,7 @@ public final class FakeScreenshotsRepository: ScreenshotsRepository {
     }
 
     public func voteComment(ownerId: String, screenshotId: String, commentId: String, vote: Vote) async throws -> VoteTally? {
+        try await faults.check(.screenshots)
         let id = key(ownerId, screenshotId)
         guard let index = commentStore.value[id]?.firstIndex(where: { $0.id == commentId }) else { return nil }
         commentStore.update { all in
@@ -169,9 +200,18 @@ public final class FakeScreenshotsRepository: ScreenshotsRepository {
 
     public func reportComment(
         ownerId: String, screenshotId: String, commentId: String, reason: ScreenshotReportReason, description: String
-    ) async throws -> ScreenshotReportResult { .sent }
+    ) async throws -> ScreenshotReportResult { try await faults.check(.screenshots); return .sent }
 
     private func key(_ ownerId: String, _ screenshotId: String) -> String { "\(ownerId)/\(screenshotId)" }
+
+    /// The screenshot with at least as many comments as are stored for it: a seeded thread shows in the
+    /// count of a screenshot seeded with none, and counts the seeded numbers (`s-5`: 2) keep standing.
+    private func counted(_ shot: Screenshot) -> Screenshot {
+        guard let stored = commentStore.value[key(shot.owner.id, shot.id)] else { return shot }
+        var shot = shot
+        shot.comments = max(shot.comments, stored.count)
+        return shot
+    }
 
     private func ordered(_ shots: [Screenshot], _ sort: ScreenshotSort) -> [Screenshot] {
         switch sort {

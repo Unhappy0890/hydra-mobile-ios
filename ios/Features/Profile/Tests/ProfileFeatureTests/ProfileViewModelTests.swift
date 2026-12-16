@@ -25,7 +25,7 @@ struct ProfileViewModelTests {
         let friends = FakeFriendsRepository()
         let network = FakeNetworkMonitor(online: online)
         let library = FakeLibraryRepository()
-        let screenshots = FakeScreenshotsRepository()
+        let screenshots = FakeScreenshotsRepository(screenshots: FakeData.screenshots, comments: [:])
         let model = ProfileViewModel(
             userId: userId,
             profile: profile,

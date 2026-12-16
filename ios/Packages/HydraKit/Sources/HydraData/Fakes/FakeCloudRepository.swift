@@ -12,6 +12,8 @@ public final class FakeCloudRepository: CloudRepository {
     private let gifts: ValueBroadcast<[String: CloudGift]>
     private let events = EventBroadcast<Void>()
 
+    private let faults: FakeFaults
+
     public init(
         active: Bool = true,
         snapshots: [String: CloudSnapshot] = [
@@ -26,8 +28,10 @@ public final class FakeCloudRepository: CloudRepository {
         emulatorSaves: [String: [EmulatorSave]] = [
             FakeData.classic.id: [EmulatorSave(id: "es-1", name: "Slot 1", fileName: "metroid.srm", sizeBytes: 8_192, hostname: nil, modifiedAt: FakeData.now - 2 * FakeData.day, label: nil)],
         ],
-        gifts: [CloudGift] = [CloudGift(id: "gift-1", months: 3, messageHtml: "<p>Enjoy!</p>", buyer: FakeData.ana, pendingAcceptance: true)]
+        gifts: [CloudGift] = [CloudGift(id: "gift-1", months: 3, messageHtml: "<p>Enjoy!</p>", buyer: FakeData.ana, pendingAcceptance: true)],
+        faults: FakeFaults = .launch
     ) {
+        self.faults = faults
         self.active = ValueBroadcast(active)
         self.snapshots = ValueBroadcast(snapshots)
         backupList = ValueBroadcast(backups)
@@ -49,11 +53,12 @@ public final class FakeCloudRepository: CloudRepository {
     public var currentCloudActive: Bool { active.value }
     public var changes: AsyncStream<Void> { events.stream() }
 
-    public func cloudGames() async throws -> [CloudGame] { gameList.value }
+    public func cloudGames() async throws -> [CloudGame] { try await faults.check(.cloud); return gameList.value }
 
-    public func snapshot(gameId: String, recompilationSlug: String?) async throws -> CloudSnapshot? { snapshots.value[gameId] }
+    public func snapshot(gameId: String, recompilationSlug: String?) async throws -> CloudSnapshot? { try await faults.check(.cloud); return snapshots.value[gameId] }
 
     public func deleteSnapshot(gameId: String, recompilationSlug: String?) async throws -> Bool {
+        try await faults.check(.cloud)
         guard snapshots.value[gameId] != nil else { return false }
         snapshots.update { $0[gameId] = nil }
         gameList.update { games in
@@ -63,19 +68,22 @@ public final class FakeCloudRepository: CloudRepository {
         return true
     }
 
-    public func backups(gameId: String) async throws -> [CloudBackup] { backupList.value[gameId] ?? [] }
+    public func backups(gameId: String) async throws -> [CloudBackup] { try await faults.check(.cloud); return backupList.value[gameId] ?? [] }
 
     public func snapshotFiles(snapshotId: String) async throws -> [CloudSnapshotFile] {
-        [CloudSnapshotFile(variant: .default, rawPath: "%USERPROFILE%/Documents/save.sav", relativePath: "save.sav", sizeBytes: 1_024, modifiedAt: FakeData.now - FakeData.day)]
+        try await faults.check(.cloud)
+        return [CloudSnapshotFile(variant: .default, rawPath: "%USERPROFILE%/Documents/save.sav", relativePath: "save.sav", sizeBytes: 1_024, modifiedAt: FakeData.now - FakeData.day)]
     }
 
-    public func emulatorSaves(gameId: String) async throws -> [EmulatorSave] { saves.value[gameId] ?? [] }
+    public func emulatorSaves(gameId: String) async throws -> [EmulatorSave] { try await faults.check(.cloud); return saves.value[gameId] ?? [] }
 
     public func renameEmulatorSave(saveId: String, label: String) async throws -> Bool {
-        mutateSave(saveId) { $0.label = label }
+        try await faults.check(.cloud)
+        return mutateSave(saveId) { $0.label = label }
     }
 
     public func deleteEmulatorSave(saveId: String) async throws -> Bool {
+        try await faults.check(.cloud)
         guard saves.value.values.contains(where: { $0.contains { $0.id == saveId } }) else { return false }
         saves.update { all in for key in all.keys { all[key]?.removeAll { $0.id == saveId } } }
         events.send(())
@@ -83,10 +91,12 @@ public final class FakeCloudRepository: CloudRepository {
     }
 
     public func renameBackup(backupId: String, label: String) async throws -> Bool {
-        mutateBackup(backupId) { $0.label = label }
+        try await faults.check(.cloud)
+        return mutateBackup(backupId) { $0.label = label }
     }
 
     public func setBackupPinned(backupId: String, pinned: Bool) async throws -> CloudBackupResult {
+        try await faults.check(.cloud)
         // The real limit is decided by the API; this one just gives screens a way to hit it.
         let siblings = backupList.value.values.first { $0.contains { $0.id == backupId } } ?? []
         if pinned, siblings.filter(\.isPinned).count >= CloudRepositoryConstants.backupsPerGame - 1 { return .pinLimitReached }
@@ -94,6 +104,7 @@ public final class FakeCloudRepository: CloudRepository {
     }
 
     public func deleteBackup(backupId: String) async throws -> CloudBackupResult {
+        try await faults.check(.cloud)
         guard let backup = backupList.value.values.joined().first(where: { $0.id == backupId }) else { return .failed }
         if backup.isPinned { return .pinnedCannotBeDeleted }
         backupList.update { all in for key in all.keys { all[key]?.removeAll { $0.id == backupId } } }
@@ -102,11 +113,13 @@ public final class FakeCloudRepository: CloudRepository {
     }
 
     public func gift(giftId: String) async throws -> CloudGift {
+        try await faults.check(.cloud)
         guard let gift = gifts.value[giftId] else { throw NotFoundError("Gift \(giftId) not found") }
         return gift
     }
 
     public func acceptGift(giftId: String) async throws -> Bool {
+        try await faults.check(.cloud)
         guard gifts.value[giftId]?.pendingAcceptance == true else { return false }
         gifts.update { $0[giftId]?.pendingAcceptance = false }
         active.send(true)

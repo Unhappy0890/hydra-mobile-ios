@@ -8,18 +8,14 @@ import HydraUI
 /// A game's screenshots: the community's, or your own grouped by the day you took them.
 ///
 /// Debug `-HydraOpen` states (see `ScreenshotsDebug`), with `-HydraRoute gameScreenshots`:
-/// `screenshots.rich` (seeded feeds), `screenshots.mine` (the same, on My Screenshots with day
-/// headers), `screenshots.open` (opens the first card, with neighbours to browse),
-/// `screenshots.spoilers` (a first page of only spoilers, paged four at a time).
+/// `screenshots.mine` (My Screenshots, with day headers), `screenshots.open` (opens the first card,
+/// with neighbours to browse). The community feed is the fake's: a first page of only spoilers,
+/// paged four at a time.
 public struct GameScreenshotsScreen: View {
     @State private var model: GameScreenshotsViewModel
 
     public init(gameId: String, title: String, mine: Bool, dependencies: HydraDependencies) {
-        var repository = dependencies.screenshots
-        #if DEBUG
-        repository = ScreenshotsDebug.repository(replacing: repository)
-        #endif
-        _model = State(initialValue: GameScreenshotsViewModel(gameId: gameId, title: title, mine: mine, repository: repository))
+        _model = State(initialValue: GameScreenshotsViewModel(gameId: gameId, title: title, mine: mine, repository: dependencies.screenshots))
     }
 
     public var body: some View {
@@ -170,7 +166,8 @@ struct GameScreenshotsContent: View {
         switch ScreenshotsDebug.state {
         case "screenshots.mine": model.selectTab(.mine)
         case "screenshots.open":
-            for _ in 0..<100 where !state.community.loaded { try? await Task.sleep(for: .milliseconds(50)) }
+            // The fake's first page is all spoilers, hidden here: wait for paging to bring a card.
+            for _ in 0..<200 where shown.isEmpty { try? await Task.sleep(for: .milliseconds(50)) }
             guard let first = shown.first else { return }
             navigate(ScreenshotBrowse.route(first.ref, browse: shown.map(\.ref)))
         default: break

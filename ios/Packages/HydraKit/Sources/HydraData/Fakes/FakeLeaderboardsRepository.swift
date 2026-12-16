@@ -11,10 +11,14 @@ public final class FakeLeaderboardsRepository: LeaderboardsRepository {
         LeaderboardUser(id: user.id, displayName: user.displayName, avatarUrl: user.avatarUrl, bannerUrl: user.isCloudSubscriber ? "https://cdn.hydralauncher.gg/banners/\(user.id)" : nil)
     }
 
+    private let faults: FakeFaults
+
     public init(
         features: LeaderboardFeatures = LeaderboardFeatures(known: true, enabled: true, extended: true, reports: true),
-        viewer: LeaderboardUser? = FakeLeaderboardsRepository.leaderboardUser(FakeData.me)
+        viewer: LeaderboardUser? = FakeLeaderboardsRepository.leaderboardUser(FakeData.me),
+        faults: FakeFaults = .launch
     ) {
+        self.faults = faults
         featureState = ValueBroadcast(features)
         you = viewer
     }
@@ -24,17 +28,20 @@ public final class FakeLeaderboardsRepository: LeaderboardsRepository {
     public var features: AsyncStream<LeaderboardFeatures> { featureState.stream() }
     public var currentFeatures: LeaderboardFeatures { featureState.value }
 
-    public func viewer() async throws -> LeaderboardUser? { you }
+    public func viewer() async throws -> LeaderboardUser? { try await faults.check(.leaderboards); return you }
 
     public func globalBoards(period: LeaderboardPeriod, scope: LeaderboardScope) async throws -> LeaderboardBundle {
-        try bundle(scope: scope, take: LeaderboardsRepositoryConstants.fullBoardSize)
+        try await faults.check(.leaderboards)
+        return try bundle(scope: scope, take: LeaderboardsRepositoryConstants.fullBoardSize)
     }
 
     public func gameBoards(gameId: String, period: LeaderboardPeriod, scope: LeaderboardScope, take: Int) async throws -> LeaderboardBundle {
-        try bundle(scope: scope, take: take)
+        try await faults.check(.leaderboards)
+        return try bundle(scope: scope, take: take)
     }
 
     public func myGames(period: LeaderboardPeriod, scope: LeaderboardScope) async throws -> [MyGameRanking] {
+        try await faults.check(.leaderboards)
         try requireEnabled()
         return FakeData.libraryGames.prefix(2).enumerated().map { offset, library in
             MyGameRanking(
@@ -46,6 +53,7 @@ public final class FakeLeaderboardsRepository: LeaderboardsRepository {
     }
 
     public func playActivity() async throws -> PlayActivity {
+        try await faults.check(.leaderboards)
         try requireEnabled()
         let days = (1...5).compactMap { offset in
             LocalDate(iso: "2025-12-\(String(format: "%02d", 15 - offset))").map {
@@ -56,6 +64,7 @@ public final class FakeLeaderboardsRepository: LeaderboardsRepository {
     }
 
     public func friendStreaks() async throws -> [FriendStreak] {
+        try await faults.check(.leaderboards)
         try requireEnabled()
         return [
             FriendStreak(user: Self.leaderboardUser(FakeData.ana), days: 8, bestDays: 14, active: true, online: true),
@@ -64,7 +73,8 @@ public final class FakeLeaderboardsRepository: LeaderboardsRepository {
     }
 
     public func report(entry: LeaderboardEntry, context: LeaderboardReportContext, description: String) async throws -> LeaderboardReportResult {
-        featureState.value.reports ? .sent : .failed
+        try await faults.check(.leaderboards)
+        return featureState.value.reports ? .sent : .failed
     }
 
     private func requireEnabled() throws {

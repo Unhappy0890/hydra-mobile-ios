@@ -187,6 +187,14 @@ Add `-HydraRoute <case>` to open a pushed screen directly (`achievements`, `lead
 Add `-HydraSignedOut YES` to see a guest, `-HydraOffline YES` to see no network, `-HydraOnboarded NO`
 to see onboarding.
 
+Add `-HydraFail <area>[,<area>]` to make those fake repositories throw (a "no connection" error; streams of
+data finish without a value), or `-HydraHang <area>[,<area>]` to make them never answer, to reach error and
+loading states: `-HydraFail library,friends`, `-HydraHang notifications`. Areas: `library`, `hiddenGames` (only the
+library's hidden games), `catalogue`, `friends`, `chat`, `officialChat`, `profile`, `recompilations`, `cloud`,
+`leaderboards`, `screenshots`, `notifications`, `settings`, or `all`. HydraKit reads both itself (`FakeFaults`,
+Debug only), and tests pass a `FakeFaults` to a fake's `init`. Add `-HydraGift YES` to put a cloud gift in the fake inbox, so
+the gift prompt opens over the tabs on launch.
+
 Screenshots from the command line can't tap, so a state behind a tap (a sheet, a dialog, a menu,
 a selected tab or segment) is opened with `-HydraOpen <feature>.<state>`, for example
 `-HydraOpen search.filter`. Several states combine with commas (`-HydraOpen

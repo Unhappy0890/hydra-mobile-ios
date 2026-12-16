@@ -80,8 +80,10 @@ struct FakeCatalogueRepositoryTests {
         let catalogue = FakeCatalogueRepository()
         let review = try #require(FakeData.reviews.first)
         _ = try await catalogue.postReply(gameId: review.game.id, reviewId: review.id, text: "Same!")
-        #expect(catalogue.currentReviewUpdates[review.id]?.replyCount == review.replyCount + 1)
-        #expect(try await catalogue.replyPage(gameId: review.game.id, reviewId: review.id, skip: 0).totalCount == 2)
+        // rv-1's thread is the seeded reply plus nine more, ten; the review's count follows the thread.
+        let thread = FakeData.replyThreads[review.id]?.count ?? 0
+        #expect(catalogue.currentReviewUpdates[review.id]?.replyCount == thread + 1)
+        #expect(try await catalogue.replyPage(gameId: review.game.id, reviewId: review.id, skip: 0).totalCount == thread + 1)
     }
 
     @Test func unknownGamesThrowNotFound() async {
@@ -143,12 +145,15 @@ struct FakeChatRepositoryTests {
 struct FakeNotificationsRepositoryTests {
     @Test func unreadCountTracksReadsDeletesAndClear() async throws {
         let inbox = FakeNotificationsRepository()
+        // n-1, n-2 and the gift (n-4) are unread.
+        #expect(inbox.currentUnreadCount == 3)
+        #expect(try await inbox.markRead(id: "n-1"))
         #expect(inbox.currentUnreadCount == 2)
         #expect(try await inbox.markRead(id: "n-1"))
-        #expect(inbox.currentUnreadCount == 1)
-        #expect(try await inbox.markRead(id: "n-1"))
-        #expect(inbox.currentUnreadCount == 1)
+        #expect(inbox.currentUnreadCount == 2)
         #expect(try await inbox.delete(id: "n-2", wasUnread: true))
+        #expect(inbox.currentUnreadCount == 1)
+        #expect(try await inbox.delete(id: "n-4", wasUnread: true))
         #expect(inbox.currentUnreadCount == 0)
         #expect(try await inbox.page(skip: 0, unreadOnly: true).notifications.isEmpty)
         #expect(try await inbox.clearAll())

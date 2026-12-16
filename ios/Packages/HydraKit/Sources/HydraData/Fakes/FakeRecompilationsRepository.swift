@@ -16,14 +16,18 @@ public final class FakeRecompilationsRepository: RecompilationsRepository {
         ])
     )
 
+    private let faults: FakeFaults
+
     public init(
         enabled: Bool = true,
         summaries: [String: [RecompilationSummary]] = [FakeData.witcher.id: [FakeRecompilationsRepository.sample]],
         releases: [RecompilationRelease] = [
             RecompilationRelease(tag: "v1.32", title: "Version 1.32", notesMarkdown: "Fixes crashes on launch.", publishedAt: FakeData.now - 10 * FakeData.day, isLatest: true, assetCount: 3),
             RecompilationRelease(tag: "v1.31", title: "Version 1.31", notesMarkdown: nil, publishedAt: FakeData.now - 40 * FakeData.day, isLatest: false, assetCount: 2),
-        ]
+        ],
+        faults: FakeFaults = .launch
     ) {
+        self.faults = faults
         isEnabled = ValueBroadcast(enabled)
         self.summaries = summaries
         releaseList = releases
@@ -32,9 +36,10 @@ public final class FakeRecompilationsRepository: RecompilationsRepository {
     public var enabled: AsyncStream<Bool> { isEnabled.stream() }
     public var currentEnabled: Bool { isEnabled.value }
 
-    public func forGame(gameId: String) async throws -> [RecompilationSummary] { summaries[gameId] ?? [] }
+    public func forGame(gameId: String) async throws -> [RecompilationSummary] { try await faults.check(.recompilations); return summaries[gameId] ?? [] }
 
     public func details(objectId: String, slug: String) async throws -> RecompilationDetails {
+        try await faults.check(.recompilations)
         guard let summary = summaries.values.joined().first(where: { $0.objectId == objectId && $0.slug == slug }) else {
             throw NotFoundError("Recompilation \(slug) not found")
         }
@@ -47,8 +52,9 @@ public final class FakeRecompilationsRepository: RecompilationsRepository {
     }
 
     public func readme(objectId: String, slug: String, language: String) async throws -> RecompilationReadme {
-        RecompilationReadme(markdown: "# \(slug)\n\nA native build.", translatedTo: nil)
+        try await faults.check(.recompilations)
+        return RecompilationReadme(markdown: "# \(slug)\n\nA native build.", translatedTo: nil)
     }
 
-    public func releases(objectId: String, slug: String) async throws -> [RecompilationRelease] { releaseList }
+    public func releases(objectId: String, slug: String) async throws -> [RecompilationRelease] { try await faults.check(.recompilations); return releaseList }
 }

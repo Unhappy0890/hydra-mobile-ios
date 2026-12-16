@@ -15,12 +15,16 @@ public final class FakeChatRepository: ChatRepository {
     private let incoming = EventBroadcast<String>()
     private let visible = ValueBroadcast<String?>(nil)
 
+    private let faults: FakeFaults
+
     public init(
         friends: [UserSummary] = [FakeData.ana, FakeData.bruno],
         threads: [String: [ChatMessage]] = [FakeData.ana.id: FakeData.anaMessages],
         unread: [String: Int] = [FakeData.bruno.id: 2],
-        imagesEnabled: Bool = true
+        imagesEnabled: Bool = true,
+        faults: FakeFaults = .launch
     ) {
+        self.faults = faults
         var byFriend: [String: ChatThread] = [:]
         var conversations: [ChatConversation] = []
         for friend in friends {
@@ -48,7 +52,7 @@ public final class FakeChatRepository: ChatRepository {
         incoming.send(friend.id)
     }
 
-    public func conversations() -> AsyncStream<[ChatConversation]> { conversationList.stream() }
+    public func conversations() -> AsyncStream<[ChatConversation]> { faults.stream(.chat, conversationList.stream()) }
     public func incomingMessages() -> AsyncStream<String> { incoming.stream() }
 
     public var conversationPaging: AsyncStream<ConversationPaging> { paging.stream() }
@@ -64,7 +68,7 @@ public final class FakeChatRepository: ChatRepository {
     public var currentTyping: Set<String> { typingNow.value }
 
     public func thread(friendId: String) -> AsyncStream<ChatThread> {
-        threads.stream { $0[friendId] ?? ChatThread(friendId: friendId) }
+        faults.stream(.chat, threads.stream { $0[friendId] ?? ChatThread(friendId: friendId) })
     }
 
     public func currentThread(friendId: String) -> ChatThread {
@@ -72,6 +76,7 @@ public final class FakeChatRepository: ChatRepository {
     }
 
     public func open(friend: UserSummary) async throws {
+        try await faults.check(.chat)
         threads.update { threads in
             var thread = threads[friend.id] ?? ChatThread(friendId: friend.id)
             thread.load = .loaded
@@ -81,9 +86,10 @@ public final class FakeChatRepository: ChatRepository {
         clearUnread(friend.id)
     }
 
-    public func loadOlder(friendId: String) async throws {}
+    public func loadOlder(friendId: String) async throws { try await faults.check(.chat) }
 
     public func send(friend: UserSummary, text: String, replyToSeq: Int?, images: [ChatDraftImage]) async throws -> ChatSendResult {
+        try await faults.check(.chat)
         let seq = (threads.value[friend.id]?.latestSeq ?? 0) + 1
         let message = ChatMessage(
             id: "m-\(UUID().uuidString.prefix(8))", seq: seq, fromMe: true, text: text, createdAt: FakeData.now,
@@ -95,6 +101,7 @@ public final class FakeChatRepository: ChatRepository {
     }
 
     public func retry(friendId: String, messageId: String) async throws -> ChatSendResult {
+        try await faults.check(.chat)
         threads.update { threads in
             guard let index = threads[friendId]?.messages.firstIndex(where: { $0.id == messageId }) else { return }
             threads[friendId]?.messages[index].status = .sent
@@ -103,12 +110,14 @@ public final class FakeChatRepository: ChatRepository {
     }
 
     public func dismiss(friendId: String, messageId: String) async throws -> Bool {
+        try await faults.check(.chat)
         guard threads.value[friendId]?.messages.contains(where: { $0.id == messageId }) == true else { return false }
         threads.update { $0[friendId]?.messages.removeAll { $0.id == messageId } }
         return true
     }
 
     public func prepareImages(uris: [String], held: [ChatDraftImage]) async throws -> ChatImagePick {
+        try await faults.check(.chat)
         let prepared = uris.enumerated().map { offset, uri in
             ChatDraftImage(id: "img-\(held.count + offset)", path: uri, contentType: "image/jpeg", width: 1200, height: 800, bytes: 250_000, spoiler: false)
         }
@@ -118,9 +127,10 @@ public final class FakeChatRepository: ChatRepository {
 
     public func discardImages(images: [ChatDraftImage]) {}
 
-    public func report(friendId: String, seq: Int, reason: ChatReportReason, details: String) async throws -> ChatReportResult { .sent }
+    public func report(friendId: String, seq: Int, reason: ChatReportReason, details: String) async throws -> ChatReportResult { try await faults.check(.chat); return .sent }
 
     public func react(friendId: String, seq: Int, emoji: String?) async throws -> ChatReactResult {
+        try await faults.check(.chat)
         threads.update { threads in
             guard let index = threads[friendId]?.messages.firstIndex(where: { $0.seq == seq }) else { return }
             threads[friendId]?.messages[index].reactions.removeAll { $0.fromMe }

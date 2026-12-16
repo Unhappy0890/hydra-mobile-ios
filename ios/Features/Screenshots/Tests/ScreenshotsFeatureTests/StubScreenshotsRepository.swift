@@ -27,7 +27,8 @@ final class StubScreenshotsRepository: ScreenshotsRepository {
     /// How many times `screenshot` and the game feeds were fetched.
     var fetches: (screenshot: Int, list: Int) { fetchCounts.withLock { $0 } }
 
-    init(base: FakeScreenshotsRepository = FakeScreenshotsRepository()) { self.base = base }
+    /// The tests count on the three seeded screenshots and no comments, not the fake's richer default feed.
+    init(base: FakeScreenshotsRepository = FakeScreenshotsRepository(screenshots: FakeData.screenshots, comments: [:])) { self.base = base }
 
     var failures: Failures {
         get { failureState.withLock { $0 } }

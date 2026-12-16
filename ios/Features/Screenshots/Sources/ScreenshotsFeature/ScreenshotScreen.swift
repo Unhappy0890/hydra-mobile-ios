@@ -8,7 +8,7 @@ import HydraUI
 ///
 /// Debug `-HydraOpen` states, with `-HydraRoute screenshot` (your `s-1`): `screenshot.settings`,
 /// `screenshot.report` (needs someone else's screenshot: open one with `screenshots.open`),
-/// `screenshot.delete`, `screenshot.save` (Save to device, as if picked from the menu); seeded by `ScreenshotsDebug`: `screenshot.comments`, `screenshot.typing`
+/// `screenshot.delete`, `screenshot.save` (Save to device, as if picked from the menu), and on the fake's comments: `screenshot.comments`, `screenshot.typing`
 /// (a draft near the limit), `screenshot.editComment`, `screenshot.reportComment`,
 /// `screenshot.browse` (neighbours to swipe or arrow to).
 ///
@@ -21,15 +21,13 @@ public struct ScreenshotScreen: View {
     @State private var forward = true
 
     public init(ownerId: String, screenshotId: String, browse: [String], dependencies: HydraDependencies) {
-        var repository = dependencies.screenshots
         var browse = browse
         #if DEBUG
-        repository = ScreenshotsDebug.repository(replacing: repository)
         if browse.isEmpty && ScreenshotsDebug.state == "screenshot.browse" {
             browse = ["s-1", "s-4", "s-5"].map { ScreenshotBrowse.key(ownerId: FakeData.me.id, screenshotId: $0) }
         }
         #endif
-        self.init(ownerId: ownerId, screenshotId: screenshotId, browse: browse, repository: repository)
+        self.init(ownerId: ownerId, screenshotId: screenshotId, browse: browse, repository: dependencies.screenshots)
     }
 
     init(ownerId: String, screenshotId: String, browse: [String], repository: any ScreenshotsRepository) {
