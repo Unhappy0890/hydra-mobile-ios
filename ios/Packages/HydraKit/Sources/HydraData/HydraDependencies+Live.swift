@@ -28,16 +28,19 @@ extension HydraDependencies {
         let flags = FeatureFlags(api: api, session: session, network: network, store: preferences)
 
         let pending = PendingRepository()
+        // Presigned uploads go to storage hosts, unsigned.
+        let uploadClient = HTTPClient(environment: environment)
+        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         return HydraDependencies(
             environment: environment,
             api: api,
             catalogue: pending,
-            library: pending,
+            library: NetworkLibraryRepository(api: api, session: session, uploadClient: uploadClient, offline: offline, network: network),
             librarySearchHistory: PreferencesLibrarySearchHistoryRepository(store: preferences),
             friends: pending,
             chat: pending,
             officialChat: pending,
-            profile: pending,
+            profile: NetworkProfileRepository(api: api, account: account, friends: pending, session: session, offline: offline, uploadClient: uploadClient),
             recompilations: NetworkRecompilationsRepository(api: api, featureFlags: flags),
             cloud: NetworkCloudRepository(api: api, account: account),
             leaderboards: NetworkLeaderboardsRepository(api: api, session: session, account: account, featureFlags: flags),
@@ -45,7 +48,7 @@ extension HydraDependencies {
             notifications: pending,
             displayPreferences: PreferencesDisplayRepository(store: preferences),
             searchHistory: PreferencesSearchHistoryRepository(store: preferences),
-            settings: pending,
+            settings: NetworkSettingsRepository(api: api, account: account, featureFlags: flags, appVersion: appVersion),
             session: session,
             onboarding: onboarding,
             networkMonitor: network
