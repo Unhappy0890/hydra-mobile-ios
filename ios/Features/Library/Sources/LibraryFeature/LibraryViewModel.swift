@@ -1,0 +1,522 @@
+import Foundation
+import Observation
+import HydraData
+import HydraModel
+import HydraUI
+
+struct LibraryUiState {
+    var isLoading = true
+    var me: UserSummary?
+    var query = ""
+    var category = LibraryCategory.all
+    var consoles: Set<String> = []
+    var sources: Set<LibrarySource> = []
+    /// Consoles the classics in the library run on, A–Z.
+    var availableConsoles: [String] = []
+    var sort = LibrarySort.titleAsc
+    var favoritesFirst = true
+    var collectionFilter = CollectionFilter.all
+    var viewMode = LibraryViewMode.compact
+    /// Filtered and sorted games shown in the grid.
+    var games: [LibraryGame] = []
+    /// Every library game, used by sheets and collection counts.
+    var allGames: [LibraryGame] = []
+    var collections: [GameCollection] = []
+    var recentSearches: [String] = []
+    var isSyncing = false
+
+    var hasActiveFilters: Bool {
+        !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || category != .all || !consoles.isEmpty
+            || !sources.isEmpty || collectionFilter != .all
+    }
+
+    var showConsoles: Bool { !availableConsoles.isEmpty && category.showsConsoles }
+    var showSources: Bool { category.showsSources }
+
+    /// A collection or console narrows the grid; the Sort & filter button shows a dot.
+    var sheetFiltersActive: Bool { collectionFilter != .all || !consoles.isEmpty || !sources.isEmpty }
+}
+
+/// A toast line the screen shows: Android's `LibraryMessage`, with the text already resolved.
+struct LibraryMessage: Identifiable, Equatable {
+    let id = UUID()
+    let text: String
+    var style: Toast.Style = .info
+
+    static func == (lhs: LibraryMessage, rhs: LibraryMessage) -> Bool { lhs.id == rhs.id }
+}
+
+enum LibraryCopy {
+    static let offline = "You're offline. Try again once you're connected."
+    static let hideFailed = "Couldn't change that. Try again."
+}
+
+@MainActor @Observable
+final class LibraryViewModel {
+    private enum Input: CaseIterable { case games, collections, me, recent, preferences }
+
+    private(set) var uiState = LibraryUiState()
+    /// Toasts waiting to be shown; the screen drains them with `takeMessages()`.
+    private(set) var messages: [LibraryMessage] = []
+
+    private let library: any LibraryRepository
+    private let searchHistory: any LibrarySearchHistoryRepository
+    private let profile: any ProfileRepository
+    private let networkMonitor: any NetworkMonitor
+    private let displayPreferences: any DisplayPreferencesRepository
+
+    // What the screen is built from. Android keeps the filters in a `SavedStateHandle`; here they
+    // live as long as this view model does.
+    private var received: Set<Input> = []
+    private var games: [LibraryGame] = []
+    private var collections: [GameCollection] = []
+    private var me: UserSummary?
+    private var recent: [String] = []
+    private var favoritesFirst = true
+    private var syncing = false
+    /// Games hidden while their "removed" toast can still be undone.
+    private var pendingRemovals: Set<String> = []
+    private var removalTimers: [String: Task<Void, Never>] = [:]
+
+    private var query = ""
+    private var category = LibraryCategory.all
+    private var consoles: Set<String> = []
+    private var sources: Set<LibrarySource> = []
+    private var sort: LibrarySort
+    private var collectionKey = collectionAll
+    private var viewMode: LibraryViewMode
+
+    private struct EditKey: Hashable {
+        let gameId: String
+        let action: String
+    }
+
+    private var runningEdits: Set<EditKey> = []
+    private var gameTails: [String: Task<Void, Never>] = [:]
+
+    private static let collectionAll = "all"
+    private static let collectionFavorites = "favorites"
+    private static let searchMaxLength = 255
+    /// How long the "removed" toast offers Undo (the toast holds for 4 s).
+    static let undoWindow: Duration = .seconds(4)
+
+    init(
+        library: any LibraryRepository,
+        searchHistory: any LibrarySearchHistoryRepository,
+        profile: any ProfileRepository,
+        networkMonitor: any NetworkMonitor,
+        displayPreferences: any DisplayPreferencesRepository
+    ) {
+        self.library = library
+        self.searchHistory = searchHistory
+        self.profile = profile
+        self.networkMonitor = networkMonitor
+        self.displayPreferences = displayPreferences
+        let preferences = displayPreferences.currentPreferences
+        sort = preferences.librarySort.flatMap(LibrarySort.init(rawValue:)) ?? .titleAsc
+        viewMode = preferences.libraryView.flatMap(LibraryViewMode.init(rawValue:)) ?? .compact
+        favoritesFirst = preferences.libraryFavoritesFirst
+    }
+
+    /// Observes the library, collections, profile, search history and preferences until cancelled.
+    func start() async {
+        let games = library.games()
+        let collections = library.collections()
+        let me = profile.me()
+        let recent = searchHistory.recentSearches
+        let preferences = displayPreferences.preferences
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.observeGames(games) }
+            group.addTask { await self.observeCollections(collections) }
+            group.addTask { await self.observeMe(me) }
+            group.addTask { await self.observeRecent(recent) }
+            group.addTask { await self.observePreferences(preferences) }
+        }
+    }
+
+    private func observeGames(_ stream: AsyncStream<[LibraryGame]>) async {
+        for await value in stream { games = value; got(.games) }
+    }
+
+    private func observeCollections(_ stream: AsyncStream<[GameCollection]>) async {
+        for await value in stream { collections = value; got(.collections) }
+    }
+
+    private func observeMe(_ stream: AsyncStream<UserProfile>) async {
+        for await value in stream { me = value.user; got(.me) }
+    }
+
+    private func observeRecent(_ stream: AsyncStream<[String]>) async {
+        for await value in stream { recent = value; got(.recent) }
+    }
+
+    private func observePreferences(_ stream: AsyncStream<DisplayPreferences>) async {
+        for await value in stream { favoritesFirst = value.libraryFavoritesFirst; got(.preferences) }
+    }
+
+    func takeMessages() -> [LibraryMessage] {
+        defer { messages = [] }
+        return messages
+    }
+
+    // MARK: Search and filters
+
+    func onQueryChange(_ query: String) {
+        self.query = String(query.prefix(Self.searchMaxLength))
+        recompute()
+    }
+
+    /// Remembers a search once it's submitted or a suggestion is picked.
+    func rememberSearch(_ query: String) async { await searchHistory.add(query) }
+    func forgetSearch(_ query: String) async { await searchHistory.remove(query) }
+    func clearSearchHistory() async { await searchHistory.clear() }
+
+    func onCategorySelect(_ category: LibraryCategory) {
+        self.category = category
+        if !category.showsConsoles { consoles = [] }
+        if !category.showsSources { sources = [] }
+        recompute()
+    }
+
+    func onSourcesChange(_ sources: Set<LibrarySource>) {
+        self.sources = sources
+        recompute()
+    }
+
+    func onConsolesChange(_ consoles: Set<String>) {
+        self.consoles = consoles
+        recompute()
+    }
+
+    func onSortSelect(_ sort: LibrarySort) {
+        self.sort = sort
+        if sort != .custom { displayPreferences.setLibrarySort(sort.rawValue) }
+        recompute()
+    }
+
+    func onFavoritesFirstToggle() {
+        displayPreferences.setLibraryFavoritesFirst(!displayPreferences.currentPreferences.libraryFavoritesFirst)
+    }
+
+    func onCollectionSelect(_ filter: CollectionFilter) {
+        collectionKey = switch filter {
+        case .all: Self.collectionAll
+        case .favorites: Self.collectionFavorites
+        case let .custom(id, _): id
+        }
+        recompute()
+    }
+
+    func onViewModeSelect(_ mode: LibraryViewMode) {
+        viewMode = mode
+        displayPreferences.setLibraryView(mode.rawValue)
+        recompute()
+    }
+
+    /// The Sort & filter sheet's Reset. The view mode is a display preference, so it stays.
+    func resetSortAndFilters() {
+        sort = .titleAsc
+        displayPreferences.setLibrarySort(LibrarySort.titleAsc.rawValue)
+        displayPreferences.setLibraryFavoritesFirst(true)
+        collectionKey = Self.collectionAll
+        consoles = []
+        sources = []
+        recompute()
+    }
+
+    func clearFilters() {
+        query = ""
+        category = .all
+        consoles = []
+        sources = []
+        collectionKey = Self.collectionAll
+        recompute()
+    }
+
+    // MARK: Sync and edits
+
+    /// Reloads from the API (pull to refresh). Runs on its own task so a cancelled refresh gesture
+    /// doesn't abandon the request.
+    func sync() async {
+        if syncing { return }
+        if isOffline {
+            send(LibraryCopy.offline)
+            return
+        }
+        syncing = true
+        recompute()
+        let task = Task { @MainActor in
+            let synced: Bool?
+            do {
+                synced = try await library.sync()
+            } catch is CancellationError {
+                synced = nil
+            } catch {
+                synced = false
+            }
+            syncing = false
+            recompute()
+            if let synced {
+                if synced { send("Library synced", style: .success) } else { send("Failed to sync library", style: .failure) }
+            }
+        }
+        await task.value
+    }
+
+    @discardableResult
+    func toggleFavorite(_ gameId: String) -> Task<Void, Never>? {
+        guard let wasFavorite = gameFor(gameId)?.isFavorite else { return nil }
+        return launchEdit(
+            ok: wasFavorite ? "Game removed from favorites" : "Game added to favorites",
+            failed: "Failed to update favorites",
+            edit: EditKey(gameId: gameId, action: "favorite")
+        ) { [library] in try await library.toggleFavorite(gameId: gameId) }
+    }
+
+    @discardableResult
+    func toggleCollection(gameId: String, collectionId: String) -> Task<Void, Never>? {
+        guard gameFor(gameId) != nil else { return nil }
+        return launchEdit(
+            ok: "Collection updated",
+            failed: "Failed to update collection",
+            edit: EditKey(gameId: gameId, action: "collection:\(collectionId)")
+        ) { [weak self, library] in
+            guard let current = await self?.gameFor(gameId)?.collectionIds else { return false }
+            var next = current
+            if next.contains(collectionId) { next.remove(collectionId) } else { next.insert(collectionId) }
+            return try await library.setCollections(gameId: gameId, collectionIds: next)
+        }
+    }
+
+    @discardableResult
+    func togglePin(_ gameId: String) -> Task<Void, Never>? {
+        guard let pinned = gameFor(gameId)?.isPinned else { return nil }
+        return launchEdit(
+            ok: pinned ? "Game removed from pinned" : "Game added to pinned",
+            failed: "Failed to update pin",
+            edit: EditKey(gameId: gameId, action: "pin")
+        ) { [library] in try await library.setPinned(gameId: gameId, pinned: !pinned) }
+    }
+
+    /// Creates a collection; `addGameId`, when set, goes straight into it. The result says whether
+    /// to show "name in use" inline; the rest become toasts.
+    func createCollection(name: String, addGameId: String?) async -> CollectionResult {
+        if isOffline {
+            send(LibraryCopy.offline)
+            return .failed
+        }
+        let result = await collectionResult { try await self.library.createCollection(name: name) }
+        switch result {
+        case let .saved(collection):
+            if let addGameId, let game = gameFor(addGameId) {
+                var ids = game.collectionIds
+                ids.insert(collection.id)
+                _ = try? await library.setCollections(gameId: addGameId, collectionIds: ids)
+            }
+            send("Collection created", style: .success)
+        case .limitReached: send("Collection limit reached", style: .failure)
+        case .failed: send("Failed to create collection", style: .failure)
+        case .nameInUse: break
+        }
+        return result
+    }
+
+    func renameCollection(collectionId: String, name: String) async -> CollectionResult {
+        if isOffline {
+            send(LibraryCopy.offline)
+            return .failed
+        }
+        let result = await collectionResult { try await self.library.renameCollection(collectionId: collectionId, name: name) }
+        switch result {
+        case .saved: send("Collection renamed", style: .success)
+        case .nameInUse: break
+        case .limitReached, .failed: send("Failed to rename collection", style: .failure)
+        }
+        return result
+    }
+
+    @discardableResult
+    func deleteCollection(_ collectionId: String) -> Task<Void, Never> {
+        launchEdit(ok: "Collection deleted", failed: "Failed to delete collection") { [library] in
+            try await library.deleteCollection(collectionId: collectionId)
+        }
+    }
+
+    @discardableResult
+    func saveCollectionOrder(collectionId: String, gameIds: [String]) -> Task<Void, Never> {
+        if uiState.collectionFilter.customID == collectionId { onSortSelect(.custom) }
+        return launchEdit(ok: "Order saved", failed: "Couldn't save the new order") { [library] in
+            try await library.setCollectionOrder(collectionId: collectionId, gameIds: gameIds)
+        }
+    }
+
+    @discardableResult
+    func resetCollectionOrder(_ collectionId: String) -> Task<Void, Never> {
+        launchEdit(ok: "Custom order reset", failed: "Couldn't save the new order") { [library] in
+            try await library.setCollectionOrder(collectionId: collectionId, gameIds: [])
+        }
+    }
+
+    @discardableResult
+    func updatePlaytime(gameId: String, hydraMinutes: Int) -> Task<Void, Never> {
+        launchEdit(ok: "Playtime updated successfully", failed: "Failed to update playtime") { [library] in
+            try await library.updatePlaytime(gameId: gameId, hydraMinutes: hydraMinutes)
+        }
+    }
+
+    @discardableResult
+    func resetPlaytime(_ gameId: String) -> Task<Void, Never> {
+        launchEdit(ok: "Playtime reset successfully", failed: "Failed to reset playtime") { [library] in
+            try await library.resetPlaytime(gameId: gameId)
+        }
+    }
+
+    @discardableResult
+    func resetAchievements(_ gameId: String) -> Task<Void, Never> {
+        launchEdit(ok: "Achievements successfully reset", failed: "Failed to reset achievements") { [library] in
+            try await library.resetAchievements(gameId: gameId)
+        }
+    }
+
+    /// Hides the game at once and removes it for real once the Undo window passes, even if the
+    /// screen has gone by then (Android commits in a `finally`).
+    func requestRemove(_ gameId: String) {
+        pendingRemovals.insert(gameId)
+        recompute()
+        removalTimers[gameId]?.cancel()
+        removalTimers[gameId] = Task { @MainActor in
+            try? await Task.sleep(for: Self.undoWindow)
+            guard !Task.isCancelled else { return }
+            removalTimers[gameId] = nil
+            await commitRemove(gameId)
+        }
+    }
+
+    func undoRemove(_ gameId: String) {
+        removalTimers[gameId]?.cancel()
+        removalTimers[gameId] = nil
+        pendingRemovals.remove(gameId)
+        recompute()
+    }
+
+    func commitRemove(_ gameId: String) async {
+        let offline = isOffline
+        var removed = false
+        if !offline { removed = (try? await library.removeFromLibrary(gameId: gameId)) ?? false }
+        pendingRemovals.remove(gameId)
+        recompute()
+        if !removed { send(offline ? LibraryCopy.offline : "Failed to remove from library", style: .failure) }
+    }
+
+    @discardableResult
+    func toggleHiddenFromOthers(_ gameId: String) -> Task<Void, Never>? {
+        guard let hidden = gameFor(gameId)?.isHiddenFromOthers else { return nil }
+        return launchEdit(
+            ok: hidden ? "Visible to other people again" : "Hidden from other people",
+            failed: LibraryCopy.hideFailed,
+            edit: EditKey(gameId: gameId, action: "hide-from-others")
+        ) { [library] in try await library.setHiddenFromOthers(gameId: gameId, hidden: !hidden) }
+    }
+
+    @discardableResult
+    func moveToHiddenGames(_ gameId: String) -> Task<Void, Never> {
+        launchEdit(
+            ok: "Moved to Hidden games",
+            failed: LibraryCopy.hideFailed,
+            edit: EditKey(gameId: gameId, action: "move-to-hidden")
+        ) { [library] in try await library.moveToHiddenGames(gameId: gameId) }
+    }
+
+    // MARK: Internals
+
+    private var isOffline: Bool { !networkMonitor.currentIsOnline }
+
+    func gameFor(_ gameId: String) -> LibraryGame? {
+        uiState.allGames.first { $0.game.id == gameId }
+    }
+
+    private func send(_ text: String, style: Toast.Style = .info) {
+        messages.append(LibraryMessage(text: text, style: style))
+    }
+
+    private func collectionResult(_ request: () async throws -> CollectionResult) async -> CollectionResult {
+        (try? await request()) ?? .failed
+    }
+
+    /// Offline, edits aren't tried: they'd only show and then roll back. Edits to one game run one
+    /// after another so a quick second tap can't overwrite the first with stale data.
+    private func launchEdit(
+        ok: String,
+        failed: String,
+        edit: EditKey? = nil,
+        change: @escaping @Sendable () async throws -> Bool
+    ) -> Task<Void, Never> {
+        if let edit, !runningEdits.insert(edit).inserted { return Task {} }
+        let previous = edit.flatMap { gameTails[$0.gameId] }
+        let task = Task { @MainActor in
+            defer { if let edit { runningEdits.remove(edit) } }
+            await previous?.value
+            let result: Bool?
+            if isOffline {
+                result = nil
+            } else {
+                do { result = try await change() } catch is CancellationError { return } catch { result = false }
+            }
+            switch result {
+            case nil: send(LibraryCopy.offline, style: .failure)
+            case true?: send(ok, style: .success)
+            case false?: send(failed, style: .failure)
+            }
+        }
+        if let edit { gameTails[edit.gameId] = task }
+        return task
+    }
+
+    private func got(_ input: Input) {
+        received.insert(input)
+        recompute()
+    }
+
+    /// A collection that no longer exists (deleted elsewhere) falls back to all games.
+    private func resolveCollection(_ key: String, _ collections: [GameCollection]) -> CollectionFilter {
+        switch key {
+        case Self.collectionAll: .all
+        case Self.collectionFavorites: .favorites
+        default: collections.first { $0.id == key }.map { .custom(id: $0.id, name: $0.name) } ?? .all
+        }
+    }
+
+    private func recompute() {
+        let visible = games.filter { !pendingRemovals.contains($0.game.id) }
+        let collection = resolveCollection(collectionKey, collections)
+        let effectiveSort = sort == .custom && collection.customID == nil ? LibrarySort.titleAsc : sort
+        let availableConsoles = visible.consoles()
+        let activeConsoles = consoles.intersection(availableConsoles)
+        uiState = LibraryUiState(
+            isLoading: received.count < Input.allCases.count,
+            me: me,
+            query: query,
+            category: category,
+            consoles: activeConsoles,
+            sources: sources,
+            availableConsoles: availableConsoles,
+            sort: effectiveSort,
+            favoritesFirst: favoritesFirst,
+            collectionFilter: collection,
+            viewMode: viewMode,
+            games: visible.filterAndSort(LibraryFilters(
+                query: query,
+                category: category,
+                consoles: activeConsoles,
+                sources: sources,
+                collection: collection,
+                sort: effectiveSort,
+                favoritesFirst: favoritesFirst && effectiveSort != .custom
+            )),
+            allGames: visible,
+            collections: collections,
+            recentSearches: recent,
+            isSyncing: syncing
+        )
+    }
+}

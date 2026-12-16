@@ -1,16 +1,595 @@
 import SwiftUI
 import HydraData
+import HydraDesign
+import HydraModel
 import HydraUI
+
+/// Bottom sheets the Library tab can show; one at a time. Android's `LibrarySheet`, plus the form
+/// dialogs (name, playtime, reset achievements) that need inline validation and so can't be alerts.
+enum LibrarySheet: Identifiable, Hashable {
+    case gameActions(String)
+    case gameCollection(String)
+    case sortFilter
+    case collectionOptions(String)
+    case reorderCollection(String)
+    case createCollection(addGameId: String?)
+    case renameCollection(String)
+    case resetAchievements(String)
+    case updatePlaytime(String)
+    case resetPlaytime(String)
+
+    var id: Self { self }
+}
+
+/// Plain yes/no questions, shown as system alerts.
+enum LibraryAlert: Identifiable, Hashable {
+    case removeGame(String)
+    case deleteCollection(String)
+    case resetCollectionOrder(String)
+
+    var id: Self { self }
+}
+
+/// What's open on the Library tab. Android's `sheet`, `dialog` and `properties` state.
+@MainActor @Observable
+final class LibraryNav {
+    var sheet: LibrarySheet?
+    var alert: LibraryAlert?
+    /// The game whose Properties page is pushed.
+    var properties: String?
+    private var afterSheet: (() -> Void)?
+
+    /// Android's `dismiss(then)`: closes the sheet, then runs `then` once it's gone, so an alert or
+    /// the next sheet never fights the one leaving.
+    func closeSheet(then: @escaping () -> Void = {}) {
+        afterSheet = then
+        if sheet == nil { sheetDismissed() } else { sheet = nil }
+    }
+
+    func sheetDismissed() {
+        let next = afterSheet
+        afterSheet = nil
+        next?()
+    }
+}
+
+typealias SheetDismiss = @MainActor (@escaping () -> Void) -> Void
 
 /// Entry point the app target routes to. Keep this initializer's signature: `ios/App` calls it.
 public struct LibraryScreen: View {
-    let dependencies: HydraDependencies
+    @State private var model: LibraryViewModel
+    @State private var nav = LibraryNav()
+    private let dependencies: HydraDependencies
 
     public init(dependencies: HydraDependencies) {
+        self.init(dependencies: dependencies, library: dependencies.library)
+    }
+
+    /// `library` is swappable so previews can show an empty library.
+    init(dependencies: HydraDependencies, library: any LibraryRepository) {
         self.dependencies = dependencies
+        _model = State(initialValue: LibraryViewModel(
+            library: library,
+            searchHistory: dependencies.librarySearchHistory,
+            profile: dependencies.profile,
+            networkMonitor: dependencies.networkMonitor,
+            displayPreferences: dependencies.displayPreferences
+        ))
     }
 
     public var body: some View {
-        FeaturePlaceholder("Library")
+        LibraryRoot(model: model, nav: nav, dependencies: dependencies)
+            .task { await model.start() }
     }
+}
+
+/// The tab's content plus everything it presents.
+struct LibraryRoot: View {
+    let model: LibraryViewModel
+    @Bindable var nav: LibraryNav
+    let dependencies: HydraDependencies
+    @Environment(\.navigate) private var navigate
+    @Environment(\.toast) private var toast
+
+    var body: some View {
+        LibraryContent(model: model, nav: nav)
+            .libraryPresentations(model: model, nav: nav, active: nav.properties == nil)
+            .navigationDestination(item: $nav.properties) { gameId in
+                GamePropertiesPage(gameId: gameId, model: model, nav: nav, dependencies: dependencies)
+            }
+            .onChange(of: model.messages, initial: true) {
+                for message in model.takeMessages() { toast(Toast(message.text, style: message.style)) }
+            }
+    }
+}
+
+// MARK: - Presentations
+
+extension View {
+    /// Sheets and alerts for the Library tab. Attached to the tab root while it's on screen and to
+    /// the Properties page while that is, so what opens always opens over what the person sees.
+    func libraryPresentations(model: LibraryViewModel, nav: LibraryNav, active: Bool) -> some View {
+        modifier(LibraryPresentations(model: model, nav: nav, active: active))
+    }
+}
+
+private struct LibraryPresentations: ViewModifier {
+    let model: LibraryViewModel
+    @Bindable var nav: LibraryNav
+    let active: Bool
+    @Environment(\.navigate) private var navigate
+    @Environment(\.toast) private var toast
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: sheetBinding, onDismiss: { if active { nav.sheetDismissed() } }) { sheet in
+                sheetContent(sheet)
+                    .presentationDetents(detents(sheet))
+                    .presentationDragIndicator(.visible)
+                    .presentationBackground(HydraColors.background)
+            }
+            .alert(alertTitle, isPresented: alertShown, presenting: alertBinding.wrappedValue) { alert in
+                alertActions(alert)
+            } message: { alert in
+                Text(alertMessage(alert))
+            }
+    }
+
+    private var sheetBinding: Binding<LibrarySheet?> {
+        Binding(get: { active ? nav.sheet : nil }, set: { if active { nav.sheet = $0 } })
+    }
+
+    private var alertBinding: Binding<LibraryAlert?> {
+        Binding(get: { active ? nav.alert : nil }, set: { if active { nav.alert = $0 } })
+    }
+
+    private var alertShown: Binding<Bool> {
+        Binding(get: { alertBinding.wrappedValue != nil }, set: { if !$0 { alertBinding.wrappedValue = nil } })
+    }
+
+    private var dismiss: SheetDismiss {
+        { [nav] then in nav.closeSheet(then: then) }
+    }
+
+    private func detents(_ sheet: LibrarySheet) -> Set<PresentationDetent> {
+        switch sheet {
+        case .sortFilter, .reorderCollection: [.large]
+        default: [.medium, .large]
+        }
+    }
+
+    // MARK: Sheets
+
+    @ViewBuilder
+    private func sheetContent(_ sheet: LibrarySheet) -> some View {
+        let state = model.uiState
+        switch sheet {
+        case let .gameActions(gameId):
+            if let game = model.gameFor(gameId) {
+                GameActionsSheet(
+                    game: game,
+                    collections: state.collections,
+                    dismiss: dismiss,
+                    onOpenGame: { navigate(.game(gameId: gameId)) },
+                    onCollection: { nav.sheet = .gameCollection(gameId) },
+                    onTogglePin: { model.togglePin(gameId) },
+                    onToggleHiddenFromOthers: { model.toggleHiddenFromOthers(gameId) },
+                    onMoveToHidden: { model.moveToHiddenGames(gameId) },
+                    onProperties: { nav.properties = gameId },
+                    onRemove: { nav.alert = .removeGame(gameId) }
+                )
+            } else {
+                Color.clear.onAppear { nav.sheet = nil }
+            }
+        case let .gameCollection(gameId):
+            if let game = model.gameFor(gameId) {
+                GameCollectionSheet(
+                    game: game,
+                    collections: state.collections,
+                    dismiss: dismiss,
+                    onToggleFavorite: { model.toggleFavorite(gameId) },
+                    onToggleCollection: { model.toggleCollection(gameId: gameId, collectionId: $0) },
+                    onCreate: { nav.sheet = .createCollection(addGameId: gameId) }
+                )
+            } else {
+                Color.clear.onAppear { nav.sheet = nil }
+            }
+        case .sortFilter:
+            SortFilterSheet(
+                state: state,
+                model: model,
+                dismiss: dismiss,
+                onCollectionOptions: { nav.sheet = .collectionOptions($0.id) },
+                onCreateCollection: { nav.sheet = .createCollection(addGameId: nil) },
+                onHiddenGames: { navigate(.hiddenGames) },
+                onReorder: {
+                    if let id = state.collectionFilter.customID { nav.sheet = .reorderCollection(id) }
+                }
+            )
+        case let .collectionOptions(collectionId):
+            if let collection = state.collections.first(where: { $0.id == collectionId }) {
+                CollectionOptionsSheet(
+                    collection: collection,
+                    gameCount: state.allGames.filter { $0.collectionIds.contains(collection.id) }.count,
+                    hasCustomOrder: state.allGames.contains { $0.collectionPositions[collection.id] != nil },
+                    dismiss: dismiss,
+                    onRename: { nav.sheet = .renameCollection(collection.id) },
+                    onReorder: { nav.sheet = .reorderCollection(collection.id) },
+                    onResetOrder: { nav.alert = .resetCollectionOrder(collection.id) },
+                    onDelete: { nav.alert = .deleteCollection(collection.id) }
+                )
+            } else {
+                Color.clear.onAppear { nav.sheet = nil }
+            }
+        case let .reorderCollection(collectionId):
+            if let collection = state.collections.first(where: { $0.id == collectionId }) {
+                let order = areInOrder(.custom, collection: .custom(id: collection.id, name: collection.name))
+                CollectionOrderSheet(
+                    collectionName: collection.name,
+                    games: state.allGames.filter { $0.collectionIds.contains(collection.id) }.sorted(by: order),
+                    onSave: { ids in
+                        nav.sheet = nil
+                        model.saveCollectionOrder(collectionId: collection.id, gameIds: ids)
+                    },
+                    onCancel: { nav.sheet = nil }
+                )
+            } else {
+                Color.clear.onAppear { nav.sheet = nil }
+            }
+        case let .createCollection(addGameId):
+            CollectionNameDialog(
+                title: "Create collection",
+                description: "Create a new collection to organize your games",
+                confirmLabel: "Create",
+                busyLabel: "Creating…",
+                takenNames: state.collections.map(\.name),
+                onSubmit: { await model.createCollection(name: $0, addGameId: addGameId) },
+                onDismiss: { nav.sheet = nil }
+            )
+        case let .renameCollection(collectionId):
+            if let collection = state.collections.first(where: { $0.id == collectionId }) {
+                CollectionNameDialog(
+                    title: "Rename collection",
+                    description: "Choose a new name for this collection.",
+                    confirmLabel: "Rename collection",
+                    busyLabel: "Renaming…",
+                    takenNames: state.collections.filter { $0.id != collection.id }.map(\.name),
+                    onSubmit: { await model.renameCollection(collectionId: collection.id, name: $0) },
+                    onDismiss: { nav.sheet = nil },
+                    initialName: collection.name
+                )
+            } else {
+                Color.clear.onAppear { nav.sheet = nil }
+            }
+        case let .resetAchievements(gameId):
+            if let game = model.gameFor(gameId) {
+                ResetAchievementsDialog(game: game, onConfirm: {
+                    nav.sheet = nil
+                    model.resetAchievements(gameId)
+                }, onDismiss: { nav.sheet = nil })
+            } else {
+                Color.clear.onAppear { nav.sheet = nil }
+            }
+        case let .updatePlaytime(gameId):
+            if let game = model.gameFor(gameId) {
+                UpdatePlaytimeDialog(game: game, onSubmit: { minutes in
+                    nav.sheet = nil
+                    model.updatePlaytime(gameId: gameId, hydraMinutes: minutes)
+                }, onDismiss: { nav.sheet = nil })
+            } else {
+                Color.clear.onAppear { nav.sheet = nil }
+            }
+        case let .resetPlaytime(gameId):
+            if let game = model.gameFor(gameId) {
+                ResetPlaytimeDialog(game: game, onConfirm: {
+                    nav.sheet = nil
+                    model.resetPlaytime(gameId)
+                }, onDismiss: { nav.sheet = nil })
+            } else {
+                Color.clear.onAppear { nav.sheet = nil }
+            }
+        }
+    }
+
+    // MARK: Alerts
+
+    private var alertTitle: String {
+        switch alertBinding.wrappedValue {
+        case .removeGame: "Are you sure?"
+        case .deleteCollection: "Delete collection?"
+        case .resetCollectionOrder: "Reset custom order?"
+        case nil: ""
+        }
+    }
+
+    private func alertMessage(_ alert: LibraryAlert) -> String {
+        switch alert {
+        case let .removeGame(id): "This will remove \(model.gameFor(id)?.game.title ?? "this game") from your library"
+        case let .deleteCollection(id):
+            "Are you sure you want to delete “\(collectionName(id))”? Games will stay in your library and will only be removed from this collection."
+        case .resetCollectionOrder: "Your games will go back to alphabetical order. This can't be undone."
+        }
+    }
+
+    private func collectionName(_ id: String) -> String {
+        model.uiState.collections.first { $0.id == id }?.name ?? ""
+    }
+
+    @ViewBuilder
+    private func alertActions(_ alert: LibraryAlert) -> some View {
+        switch alert {
+        case let .removeGame(id):
+            Button("Remove", role: .destructive) {
+                nav.properties = nil
+                model.requestRemove(id)
+                toast(Toast("Game removed from library", action: .init("Undo") { model.undoRemove(id) }))
+            }
+        case let .deleteCollection(id):
+            Button("Delete collection", role: .destructive) { model.deleteCollection(id) }
+        case let .resetCollectionOrder(id):
+            Button("Reset", role: .destructive) { model.resetCollectionOrder(id) }
+        }
+        Button("Cancel", role: .cancel) {}
+    }
+}
+
+// MARK: - Content
+
+struct LibraryContent: View {
+    let model: LibraryViewModel
+    let nav: LibraryNav
+    @Environment(\.account) private var account
+    @Environment(\.navigate) private var navigate
+    @State private var searchPresented = false
+    @State private var gridWidth: CGFloat = 390
+    @State private var position = ScrollPosition(edge: .top)
+
+    private var state: LibraryUiState { model.uiState }
+    private var ready: Bool { account.signedIn && !state.isLoading }
+
+    var body: some View {
+        Group {
+            if !account.signedIn {
+                SignInPrompt(icon: .library, title: "Sign in to see your library", message: "Your games, favorites and collections from Hydra show up here.")
+            } else if state.isLoading {
+                ProgressView().tint(HydraColors.body).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityLabel("Loading")
+            } else {
+                VStack(spacing: 0) {
+                    categoryTabs
+                    grid
+                }
+            }
+        }
+        .background(HydraColors.background)
+        .navigationTitle("Library")
+        .navigationSubtitle(ready ? subtitle : "")
+        .toolbar {
+            if ready {
+                ToolbarItem(placement: .topBarTrailing) {
+                    SortFilterAction(active: state.sheetFiltersActive) { nav.sheet = .sortFilter }
+                }
+            }
+            if account.signedIn, let me = state.me {
+                ToolbarItem(placement: .topBarTrailing) { profileButton(me) }
+            }
+        }
+        .modifier(LibrarySearchable(model: model, enabled: ready, presented: $searchPresented))
+    }
+
+    private var subtitle: String {
+        let count = state.games.count
+        return "\(count) \(count == 1 ? "game" : "games") · \(state.sort.label)"
+    }
+
+    private func profileButton(_ me: UserSummary) -> some View {
+        Button {
+            navigate(.profile(
+                userId: me.id,
+                displayName: me.displayName,
+                avatarURL: me.avatarUrl.flatMap(URL.init(string:)),
+                isCloudSubscriber: me.isCloudSubscriber
+            ))
+        } label: {
+            UserAvatar(user: me, size: 30, cornerRadius: HydraRadius.medium, shared: true)
+        }
+        .accessibilityLabel("Your profile")
+    }
+
+    // MARK: Tabs
+
+    private var categoryTabs: some View {
+        HydraTabRow(
+            tabs: LibraryCategory.allCases.map { HydraTab($0.label) },
+            selectedIndex: LibraryCategory.allCases.firstIndex(of: state.category) ?? 0,
+            scrollable: gridWidth >= AdaptiveLayout.wideLayoutMinWidth
+        ) { model.onCategorySelect(LibraryCategory.allCases[$0]) }
+    }
+
+    // MARK: Grid
+
+    private var grid: some View {
+        let mode = state.viewMode
+        let gap: CGFloat = mode == .compact ? 10 : 12
+        let columns = Array(repeating: GridItem(.flexible(), spacing: gap), count: libraryColumns(mode, width: gridWidth))
+        return ScrollView {
+            if state.games.isEmpty {
+                LibraryEmptyState(state: state, onClearFilters: model.clearFilters)
+            } else {
+                LazyVGrid(columns: columns, spacing: gap) {
+                    ForEach(state.games, id: \.game.id) { entry in card(entry, mode: mode) }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
+                .animation(HydraMotion.standard, value: state.games.map(\.game.id))
+            }
+        }
+        .scrollPosition($position)
+        .scrollToTopOnTabReselect($position)
+        .onChange(of: state.category) { position.scrollTo(edge: .top) }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
+        .refreshable { await model.sync() }
+    }
+
+    @ViewBuilder
+    private func card(_ entry: LibraryGame, mode: LibraryViewMode) -> some View {
+        let open: @MainActor @Sendable () -> Void = { [navigate] in navigate(.game(gameId: entry.game.id)) }
+        let actions: @MainActor @Sendable () -> Void = { [nav] in nav.sheet = .gameActions(entry.game.id) }
+        Group {
+            if mode == .large {
+                LibraryGameLargeCard(entry: entry, onClick: open, onLongClick: actions, height: gridWidth >= 900 ? 300 : 188)
+            } else {
+                LibraryGameCard(entry: entry, onClick: open, onLongClick: actions)
+            }
+        }
+        // VoiceOver can't pull to refresh, so each card offers the sync as an action too.
+        .accessibilityAction(named: Text("Sync library")) { Task { await model.sync() } }
+    }
+}
+
+/// The desktop's empty states: no games, no favorites, an empty collection, or nothing matching.
+struct LibraryEmptyState: View {
+    let state: LibraryUiState
+    let onClearFilters: () -> Void
+
+    var body: some View {
+        let (icon, title, message) = content
+        EmptyState(icon: icon, title: title, message: message) {
+            if icon == .search && state.hasActiveFilters {
+                Button("Clear filters", action: onClearFilters).hydraButton(.outline, size: .regular)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 48)
+    }
+
+    private var content: (HydraIcon, String, String) {
+        let filter = state.collectionFilter
+        if state.allGames.isEmpty {
+            return (.library, "Your library is empty", "Add games from the catalogue to get started")
+        }
+        if filter == .favorites, !state.allGames.contains(where: \.isFavorite) {
+            return (.heart, "No favorite games", "Mark games as favorites to keep them handy here.")
+        }
+        if let id = filter.customID, !state.allGames.contains(where: { $0.collectionIds.contains(id) }) {
+            return (.folder, "This collection is empty", "Long-press any game, open Collection, and add it here.")
+        }
+        return (.search, "No results found", "Try a different search or adjust your filters.")
+    }
+}
+
+// MARK: - Search
+
+/// The desktop's library search: fuzzy title match, up to 3 recent searches and, from 2
+/// characters, up to 3 of your games as suggestions. `.searchable` draws the field (it folds into
+/// a toolbar button until opened, like Android's top bar search) and Cancel clears the query.
+private struct LibrarySearchable: ViewModifier {
+    let model: LibraryViewModel
+    let enabled: Bool
+    @Binding var presented: Bool
+    @Environment(\.navigate) private var navigate
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .searchable(text: query, isPresented: $presented, placement: .toolbar, prompt: "Search library")
+                .searchToolbarBehavior(.minimize)
+                .searchSuggestions { suggestions }
+                .onSubmit(of: .search) { submit(model.uiState.query) }
+        } else {
+            content
+        }
+    }
+
+    private var query: Binding<String> {
+        Binding(get: { model.uiState.query }, set: { model.onQueryChange($0) })
+    }
+
+    private func submit(_ text: String) {
+        model.onQueryChange(text)
+        Task { await model.rememberSearch(text) }
+    }
+
+    @ViewBuilder
+    private var suggestions: some View {
+        let state = model.uiState
+        let trimmed = state.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let recents = state.recentSearches
+            .filter { trimmed.isEmpty || $0.localizedCaseInsensitiveContains(trimmed) }
+            .prefix(3)
+        let games = trimmed.count >= 2
+            ? Array(state.allGames.filter { fuzzyMatches($0.game.title, trimmed) }.sorted(by: areInOrder(state.sort)).prefix(3))
+            : []
+        if !recents.isEmpty {
+            Section {
+                ForEach(Array(recents), id: \.self) { recent in
+                    HStack {
+                        Button { submit(recent) } label: {
+                            Label(recent, hydraIcon: .history).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        Button { Task { await model.forgetSearch(recent) } } label: {
+                            Label("Remove from history", hydraIcon: .close).labelStyle(.iconOnly)
+                        }
+                        .foregroundStyle(HydraColors.placeholder)
+                    }
+                    .buttonStyle(.plain)
+                }
+            } header: {
+                HStack {
+                    Text("Recent searches")
+                    Spacer()
+                    Button("Clear") { Task { await model.clearSearchHistory() } }
+                }
+            }
+        }
+        if !games.isEmpty {
+            Section("Suggestions") {
+                ForEach(games, id: \.game.id) { entry in
+                    Button {
+                        submit(state.query)
+                        navigate(.game(gameId: entry.game.id))
+                    } label: {
+                        HStack(spacing: 12) {
+                            GameCover(url: entry.game.coverUrl, width: 26, cornerRadius: 3)
+                            Text(entry.game.title).font(HydraFont.body.weight(.medium)).lineLimit(1)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Previews
+
+extension HydraIcon {
+    /// The SF Symbol for icons that have one (custom glyphs use `HydraIconImage`).
+    var symbol: String { systemName ?? "circle" }
+}
+
+private struct LibraryPreviewHost: View {
+    var dependencies = HydraDependencies.fake()
+    var library: (any LibraryRepository)?
+    var signedIn = true
+
+    var body: some View {
+        NavigationStack { LibraryScreen(dependencies: dependencies, library: library ?? dependencies.library) }
+            .environment(\.account, AccountAccess(signedIn: signedIn, requestSignIn: {}))
+            .tint(HydraColors.muted)
+            .preferredColorScheme(.dark)
+    }
+}
+
+#Preview("Loaded") {
+    LibraryPreviewHost()
+}
+
+#Preview("Signed out") {
+    LibraryPreviewHost(dependencies: .fake(signedIn: false), signedIn: false)
+}
+
+#Preview("Empty library") {
+    LibraryPreviewHost(library: FakeLibraryRepository(games: [], collections: []))
 }

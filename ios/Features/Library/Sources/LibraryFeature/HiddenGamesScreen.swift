@@ -1,16 +1,160 @@
 import SwiftUI
 import HydraData
+import HydraDesign
+import HydraModel
 import HydraUI
+
+enum HiddenGamesUiState {
+    case loading
+    case error
+    case success(games: [LibraryGame], restoring: Set<String> = [])
+}
+
+@MainActor @Observable
+final class HiddenGamesViewModel {
+    private(set) var uiState = HiddenGamesUiState.loading
+    /// Toasts waiting to be shown; the screen drains them with `takeMessages()`.
+    private(set) var messages: [LibraryMessage] = []
+    private let library: any LibraryRepository
+
+    /// Previews pin a state here so the screen doesn't load over it.
+    private let pinned: Bool
+
+    init(library: any LibraryRepository, pinned state: HiddenGamesUiState? = nil) {
+        self.library = library
+        pinned = state != nil
+        if let state { uiState = state }
+    }
+
+    /// Tests put the model in a state the fake repository can't produce.
+    func pinForTest(_ state: HiddenGamesUiState) { uiState = state }
+
+    func load() async {
+        if pinned { return }
+        uiState = .loading
+        do {
+            let games = try await library.hiddenGames()
+            uiState = .success(games: games.sorted { $0.game.title.lowercased() < $1.game.title.lowercased() })
+        } catch is CancellationError {
+            return
+        } catch {
+            uiState = .error
+        }
+    }
+
+    func restore(_ game: LibraryGame) async {
+        let id = game.game.id
+        guard case let .success(games, restoring) = uiState, !restoring.contains(id) else { return }
+        uiState = .success(games: games, restoring: restoring.union([id]))
+        let restored = (try? await library.restoreFromHiddenGames(game: game)) ?? false
+        if case let .success(latest, latestRestoring) = uiState {
+            uiState = .success(
+                games: restored ? latest.filter { $0.game.id != id } : latest,
+                restoring: latestRestoring.subtracting([id])
+            )
+        }
+        messages.append(restored
+            ? LibraryMessage(text: "\(game.game.title) is back in your library", style: .success)
+            : LibraryMessage(text: LibraryCopy.hideFailed, style: .failure))
+    }
+
+    func takeMessages() -> [LibraryMessage] {
+        defer { messages = [] }
+        return messages
+    }
+}
 
 /// Entry point the app target routes to. Keep this initializer's signature: `ios/App` calls it.
 public struct HiddenGamesScreen: View {
-    let dependencies: HydraDependencies
+    @State private var model: HiddenGamesViewModel
 
     public init(dependencies: HydraDependencies) {
-        self.dependencies = dependencies
+        _model = State(initialValue: HiddenGamesViewModel(library: dependencies.library))
     }
 
     public var body: some View {
-        FeaturePlaceholder("HiddenGames")
+        HiddenGamesContent(model: model)
+            .task { await model.load() }
     }
 }
+
+struct HiddenGamesContent: View {
+    let model: HiddenGamesViewModel
+    @Environment(\.navigate) private var navigate
+    @Environment(\.toast) private var toast
+
+    var body: some View {
+        Group {
+            switch model.uiState {
+            case .loading:
+                ProgressView().tint(HydraColors.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityLabel("Loading")
+            case .error:
+                EmptyState(icon: .info, title: "Couldn't load hidden games", message: "Check your connection and try again.") {
+                    Button { Task { await model.load() } } label: { Label("Retry", hydraIcon: .sync) }
+                        .hydraButton(.outline, size: .regular)
+                }
+            case let .success(games, restoring):
+                if games.isEmpty {
+                    EmptyState(
+                        icon: .lock, title: "No hidden games",
+                        message: "Games you move to Hidden games leave your library and show up here."
+                    )
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(games, id: \.game.id) { game in
+                                row(game, restoring: restoring.contains(game.game.id))
+                            }
+                        }
+                        .padding(.vertical, 8)
+                    }
+                    .scrollToTopOnTabReselect()
+                }
+            }
+        }
+        .background(HydraColors.background)
+        .navigationTitle("Hidden games")
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: model.messages, initial: true) {
+            for message in model.takeMessages() { toast(Toast(message.text, style: message.style)) }
+        }
+    }
+
+    private func row(_ game: LibraryGame, restoring: Bool) -> some View {
+        HStack(spacing: 14) {
+            Button { navigate(.game(gameId: game.game.id)) } label: {
+                HStack(spacing: 14) {
+                    GameCover(url: game.game.coverUrl, width: 44, cornerRadius: HydraRadius.small)
+                    Text(game.game.title)
+                        .font(HydraFont.bodyLarge)
+                        .foregroundStyle(HydraColors.muted)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            Button("Unhide") { Task { await model.restore(game) } }
+                .hydraButton(.outline, size: .small)
+                .disabled(restoring)
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 12)
+        .padding(.vertical, 8)
+    }
+}
+
+// MARK: - Previews
+
+@MainActor private func previewHidden(_ state: HiddenGamesUiState) -> some View {
+    NavigationStack { HiddenGamesContent(model: HiddenGamesViewModel(library: FakeLibraryRepository(), pinned: state)) }
+        .tint(HydraColors.muted)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Hidden games") { previewHidden(.success(games: FakeData.libraryGames)) }
+#Preview("Empty") { previewHidden(.success(games: [])) }
+#Preview("Error") { previewHidden(.error) }
+#Preview("Loading") { previewHidden(.loading) }
