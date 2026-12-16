@@ -162,11 +162,29 @@ import HydraData
         #expect(clampedReportDescription("short") == "short")
     }
 
+    @Test func descriptionsCountUTF16UnitsAsAndroidAndTheAPIDo() {
+        // "👍" is two UTF-16 units: Android's `String.length` counts it twice.
+        #expect(reportDescriptionLength("👍👍") == 4)
+        #expect(reportDescriptionLength("Olá") == 3)
+        // 128 thumbs are 256 units: one too many, and the cut doesn't leave half an emoji.
+        let thumbs = String(repeating: "👍", count: 128)
+        let clamped = clampedReportDescription(thumbs)
+        #expect(clamped == String(repeating: "👍", count: 127))
+        #expect(reportDescriptionLength(clamped) == 254)
+        let mixed = String(repeating: "a", count: 254) + "👍b"
+        #expect(clampedReportDescription(mixed) == String(repeating: "a", count: 254))
+        #expect(reportDescriptionLength(clampedReportDescription(String(repeating: "é", count: 300))) == 255)
+    }
+
     @Test func socialLabels() {
         #expect(reviewRepliesLabel(0) == "Reply")
         #expect(reviewRepliesLabel(1) == "1 reply")
         #expect(reviewRepliesLabel(4) == "4 replies")
         let utc = TimeZone(identifier: "UTC")!
         #expect(formatReviewDate(FakeData.now, locale: Locale(identifier: "en_US"), timeZone: utc) == "Dec 15, 2025")
+        // Android's `DateFormat` follows the device's language, not the app's English.
+        #expect(formatReviewDate(FakeData.now, timeZone: utc) == formatReviewDate(FakeData.now, locale: DeviceLocale.current, timeZone: utc))
+        #expect(formatReviewDate(FakeData.now, locale: Locale(identifier: "pt_BR"), timeZone: utc).contains("2025"))
+        #expect(formatReviewDate(FakeData.now, locale: Locale(identifier: "pt_BR"), timeZone: utc) != "Dec 15, 2025")
     }
 }

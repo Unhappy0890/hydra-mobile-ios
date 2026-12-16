@@ -78,7 +78,10 @@ public struct ReviewCard: View {
         // The card opens the thread; its buttons keep their own taps and stay reachable by VoiceOver.
         .contentShape(.rect)
         .onTapGesture { onClick?() }
-        .accessibilityAction(named: Text("Open review")) { onClick?() }
+        // Android's card is clickable, with its "Open review" label, only when there's a thread to open.
+        .accessibilityActions {
+            if let onClick { Button("Open review", action: onClick) }
+        }
         .alert("Delete your review?", isPresented: $confirmDelete) {
             Button("Delete review", role: .destructive) { onDelete?() }
             Button("Cancel", role: .cancel) {}
@@ -198,8 +201,9 @@ public struct ReviewScoreTag: View {
     }
 }
 
-/// A review's date, Java's `DateFormat.MEDIUM`: "Dec 15, 2025".
-public func formatReviewDate(_ epochMillis: Int64, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+/// A review's date, Java's `DateFormat.MEDIUM`: "Dec 15, 2025". Like Android it follows the
+/// device's language ("15 de dez. de 2025"), not the app's English.
+public func formatReviewDate(_ epochMillis: Int64, locale: Locale = DeviceLocale.current, timeZone: TimeZone = .current) -> String {
     let formatter = DateFormatter()
     formatter.locale = locale
     formatter.timeZone = timeZone

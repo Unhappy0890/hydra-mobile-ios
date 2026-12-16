@@ -42,7 +42,7 @@ public struct ReviewReportSheet: View {
                     }
                 }
                 DetailsField(text: $description, focused: $detailsFocused)
-                Text(verbatim: "\(description.count)/\(reportDescriptionMax)")
+                Text(verbatim: "\(reportDescriptionLength(description))/\(reportDescriptionMax)")
                     .font(HydraFont.labelMedium)
                     .foregroundStyle(HydraColors.placeholder)
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -89,9 +89,24 @@ extension ReviewReportResult {
     }
 }
 
-/// Keeps a report description within what the API takes.
+/// A report description's length as Android counts it (`String.length`, UTF-16 units) and the
+/// API limits it: an emoji can count two or more.
+func reportDescriptionLength(_ text: String) -> Int {
+    text.utf16.count
+}
+
+/// Keeps a report description within what the API takes: Kotlin's `take(255)` in UTF-16 units,
+/// without splitting a character (a cut emoji drops whole).
 func clampedReportDescription(_ text: String) -> String {
-    String(text.prefix(reportDescriptionMax))
+    guard reportDescriptionLength(text) > reportDescriptionMax else { return text }
+    var kept = ""
+    var units = 0
+    for character in text {
+        units += character.utf16.count
+        if units > reportDescriptionMax { break }
+        kept.append(character)
+    }
+    return kept
 }
 
 private struct ReasonRow: View {
@@ -141,7 +156,7 @@ private struct DetailsField: View {
                 if clamped != value { text = clamped }
             }
             .accessibilityLabel("Details (optional)")
-            .accessibilityValue("\(text.count)/\(reportDescriptionMax)")
+            .accessibilityValue("\(reportDescriptionLength(text))/\(reportDescriptionMax)")
     }
 }
 
