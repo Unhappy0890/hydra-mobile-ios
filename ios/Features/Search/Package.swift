@@ -1,0 +1,27 @@
+// swift-tools-version: 6.2
+import PackageDescription
+
+let package = Package(
+    name: "SearchFeature",
+    defaultLocalization: "en",
+    platforms: [.iOS(.v26)],
+    products: [
+        .library(name: "SearchFeature", targets: ["SearchFeature"]),
+    ],
+    dependencies: [
+        .package(path: "../../Packages/HydraKit"),
+        .package(path: "../../Packages/HydraDesign"),
+    ],
+    targets: [
+        .target(
+            name: "SearchFeature",
+            dependencies: [
+                .product(name: "HydraModel", package: "HydraKit"),
+                .product(name: "HydraData", package: "HydraKit"),
+                .product(name: "HydraDesign", package: "HydraDesign"),
+                .product(name: "HydraUI", package: "HydraDesign"),
+            ]
+        ),
+        .testTarget(name: "SearchFeatureTests", dependencies: ["SearchFeature"]),
+    ]
+)
