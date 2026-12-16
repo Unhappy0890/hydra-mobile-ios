@@ -28,19 +28,34 @@ extension HydraDependencies {
         let flags = FeatureFlags(api: api, session: session, network: network, store: preferences)
 
         let pending = PendingRepository()
-        // Presigned uploads go to storage hosts, unsigned.
+        // Unsigned client for other hosts: presigned uploads and Steam.
         let uploadClient = HTTPClient(environment: environment)
         let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let friends: any FriendsRepository = pending
+        let library = NetworkLibraryRepository(api: api, session: session, uploadClient: uploadClient, offline: offline, network: network)
+        let language = DeviceLocale.languageCode
+        let catalogue = NetworkCatalogueRepository(
+            api: api,
+            steam: SteamStoreAPI(client: uploadClient),
+            steamWeb: SteamWebAPI(client: uploadClient),
+            steam250: Steam250API(client: uploadClient),
+            library: library,
+            friends: friends,
+            account: account,
+            offline: offline,
+            language: language,
+            steamMetadataLanguage: NetworkCatalogueRepository.steamMetadataLanguage(for: language)
+        )
         return HydraDependencies(
             environment: environment,
             api: api,
-            catalogue: pending,
-            library: NetworkLibraryRepository(api: api, session: session, uploadClient: uploadClient, offline: offline, network: network),
+            catalogue: catalogue,
+            library: library,
             librarySearchHistory: PreferencesLibrarySearchHistoryRepository(store: preferences),
-            friends: pending,
+            friends: friends,
             chat: pending,
             officialChat: pending,
-            profile: NetworkProfileRepository(api: api, account: account, friends: pending, session: session, offline: offline, uploadClient: uploadClient),
+            profile: NetworkProfileRepository(api: api, account: account, friends: friends, session: session, offline: offline, uploadClient: uploadClient),
             recompilations: NetworkRecompilationsRepository(api: api, featureFlags: flags),
             cloud: NetworkCloudRepository(api: api, account: account),
             leaderboards: NetworkLeaderboardsRepository(api: api, session: session, account: account, featureFlags: flags),
