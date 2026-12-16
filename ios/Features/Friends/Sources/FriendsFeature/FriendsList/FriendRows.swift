@@ -135,7 +135,9 @@ private struct FriendBanner: View {
     let url: String
 
     var body: some View {
-        RemoteImage(url, fadeIn: false)
+        // A still frame, as Android's friend row forces (`FriendsScreen.kt:893`): banners play
+        // everywhere else.
+        RemoteImage(url, still: true, fadeIn: false)
             .overlay {
                 LinearGradient(
                     stops: [

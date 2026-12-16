@@ -423,6 +423,12 @@ private struct ImagesSample: View {
                 Text("Failure").font(HydraFont.labelSmall).foregroundStyle(HydraColors.secondary)
             }
             VStack(alignment: .leading, spacing: 6) {
+                RemoteImage(PreviewAnimation.gifURL())
+                    .aspectRatio(2 / 3, contentMode: .fit)
+                    .clipShape(.hydraRounded(HydraRadius.medium))
+                Text("Animated").font(HydraFont.labelSmall).foregroundStyle(HydraColors.secondary)
+            }
+            VStack(alignment: .leading, spacing: 6) {
                 Text("A banner row")
                     .padding(12)
                     .frame(maxWidth: .infinity, minHeight: 90, alignment: .bottomLeading)

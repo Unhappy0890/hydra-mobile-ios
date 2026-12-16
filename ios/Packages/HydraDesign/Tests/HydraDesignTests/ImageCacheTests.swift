@@ -170,7 +170,7 @@ private actor Counter {
 // MARK: - Loader
 
 /// A tiny PNG, decodable by UIKit.
-private func pngData(_ color: UIColor = .systemTeal, side: CGFloat = 4) -> Data {
+func pngData(_ color: UIColor = .systemTeal, side: CGFloat = 4) -> Data {
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
     return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).pngData { context in
@@ -180,7 +180,7 @@ private func pngData(_ color: UIColor = .systemTeal, side: CGFloat = 4) -> Data 
 }
 
 /// Answers each URL with scripted statuses, one per attempt; the last repeats.
-private final class FakeFetcher: RemoteImageFetching {
+final class FakeFetcher: RemoteImageFetching {
     private let script: [String: [Int]]
     private let delay: Duration
     private let log = Mutex<[URL]>([])
@@ -207,7 +207,7 @@ private final class FakeFetcher: RemoteImageFetching {
     }
 }
 
-private final class FakeDisk: RemoteImageDiskCache {
+final class FakeDisk: RemoteImageDiskCache {
     private let store = Mutex<[String: Data]>([:])
     let capacity: Int
 

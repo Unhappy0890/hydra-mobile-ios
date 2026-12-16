@@ -123,6 +123,8 @@ private struct MarkdownImage: View {
     @State private var phase: Phase = .loading
 
     private enum Phase { case loading, loaded(UIImage), failed }
+    @State private var animation: RemoteAnimatedImage?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
@@ -130,24 +132,47 @@ private struct MarkdownImage: View {
             case .loading:
                 HydraColors.surfaceLow.frame(height: 120).clipShape(.hydraRounded(HydraRadius.medium))
             case let .loaded(image):
-                Image(uiImage: image)
-                    .resizable()
-                    .aspectRatio(image.size, contentMode: .fit)
-                    .frame(maxWidth: image.size.width)
-                    .accessibilityLabel(alt)
-                    .accessibilityHidden(alt.isEmpty)
+                Group {
+                    if let animation {
+                        // Android's Coil plays README GIFs and animated WebPs (`coil-gif`).
+                        AnimatedImage(animation)
+                    } else {
+                        Image(uiImage: image).resizable()
+                    }
+                }
+                .aspectRatio(image.size, contentMode: .fit)
+                .frame(maxWidth: image.size.width)
+                .accessibilityElement()
+                .accessibilityAddTraits(.isImage)
+                .accessibilityLabel(alt)
+                .accessibilityHidden(alt.isEmpty)
             case .failed:
                 EmptyView()
             }
         }
         .task(id: url) {
             guard let request = RemoteImageRequest(url) else { phase = .failed; return }
-            if let cached = RemoteImageLoader.shared.cachedImage(for: request) { phase = .loaded(cached); return }
+            if let cached = RemoteImageLoader.shared.cachedImage(for: request) {
+                phase = .loaded(cached)
+                await loadAnimation(request, still: cached)
+                return
+            }
             if let image = await RemoteImageLoader.shared.firstImage(from: [request]) {
                 phase = .loaded(image)
+                await loadAnimation(request, still: image)
             } else if !Task.isCancelled {
                 phase = .failed
             }
         }
+    }
+
+    /// The frames, when the picture is animated and motion is allowed. Decoded at the still's
+    /// pixel size (the README never draws it larger), capped so a huge GIF stays affordable.
+    private func loadAnimation(_ request: RemoteImageRequest, still image: UIImage) async {
+        animation = nil
+        guard !reduceMotion else { return }
+        let pixels = max(image.size.width, image.size.height) * image.scale
+        let longSide = min(Int(pixels.rounded(.up)), 1200)
+        animation = try? await RemoteImageLoader.shared.animation(for: request, longSide: longSide)
     }
 }

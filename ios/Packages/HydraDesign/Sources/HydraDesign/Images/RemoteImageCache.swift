@@ -8,60 +8,85 @@ import UIKit
 public struct RemoteImageRequest: Hashable, Sendable {
     public let url: URL
     public let cacheKey: String?
+    /// Show the first frame of an animation instead of playing it (Android's friend row banner).
+    public let still: Bool
 
-    public init(url: URL, cacheKey: String? = nil) {
+    public init(url: URL, cacheKey: String? = nil, still: Bool = false) {
         self.url = url
         self.cacheKey = cacheKey
+        self.still = still
     }
 
     /// Nil for a missing, blank or malformed URL string.
-    public init?(_ string: String?, cacheKey: String? = nil) {
+    public init?(_ string: String?, cacheKey: String? = nil, still: Bool = false) {
         guard let trimmed = string?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty,
               let url = URL(string: trimmed), url.scheme != nil
         else { return nil }
-        self.init(url: url, cacheKey: cacheKey)
+        self.init(url: url, cacheKey: cacheKey, still: still)
     }
 
-    /// The key in both caches.
+    /// The key on disk. A still shares its animation's bytes.
     public var key: String { cacheKey ?? url.absoluteString }
+
+    /// The key in memory: a still is its own entry, `<key>#still`, as Android's friend banner
+    /// caches its forced still frame under `"$url#still"` (`FriendsScreen.kt:897`).
+    public var memoryKey: String { still ? key + "#still" : key }
 }
 
 // MARK: - Memory
 
 /// Decoded images in memory: an `NSCache` (purged by the system under memory pressure) whose
-/// eviction under the cost budget follows `LRUCostLedger`, least recently used first.
+/// eviction under the cost budget follows `LRUCostLedger`, least recently used first. Animations
+/// live beside the stills under their own, smaller budget: each holds every frame as a bitmap.
 public final class RemoteImageMemoryCache: Sendable {
     /// A tenth of the device's memory, at most 256 MB.
     public static let defaultCostLimit = min(Int(ProcessInfo.processInfo.physicalMemory / 10), 256 << 20)
 
-    private let storage: ImageStorage
-    private let ledger: Mutex<LRUCostLedger<String>>
+    /// A thirty-second of the device's memory, at most 96 MB.
+    public static let defaultAnimatedCostLimit = min(Int(ProcessInfo.processInfo.physicalMemory / 32), 96 << 20)
 
-    public init(costLimit: Int = RemoteImageMemoryCache.defaultCostLimit) {
-        storage = ImageStorage(costLimit: costLimit)
+    /// The most one animation's frames may cost: half the animated budget, so the one on screen and
+    /// the last one seen both stay in memory. Bigger animations decode smaller to fit.
+    public let animationBudget: Int
+
+    private let storage: ObjectStorage<UIImage>
+    private let ledger: Mutex<LRUCostLedger<String>>
+    private let animations: ObjectStorage<RemoteAnimatedImage>
+    private let animationLedger: Mutex<LRUCostLedger<String>>
+
+    public init(
+        costLimit: Int = RemoteImageMemoryCache.defaultCostLimit,
+        animatedCostLimit: Int = RemoteImageMemoryCache.defaultAnimatedCostLimit
+    ) {
+        storage = ObjectStorage(costLimit: costLimit)
         ledger = Mutex(LRUCostLedger(costLimit: costLimit))
+        animations = ObjectStorage(costLimit: animatedCostLimit)
+        animationLedger = Mutex(LRUCostLedger(costLimit: animatedCostLimit))
+        animationBudget = max(animatedCostLimit / 2, 0)
     }
 
     public func image(forKey key: String) -> UIImage? {
-        if let image = storage.object(forKey: key) {
-            ledger.withLock { $0.touch(key) }
-            return image
-        }
-        // The system may have purged it.
-        ledger.withLock { $0.remove(key) }
-        return nil
+        Self.object(forKey: key, in: storage, ledger: ledger)
     }
 
     public func insert(_ image: UIImage, forKey key: String) {
-        let cost = Self.cost(of: image)
-        let evicted = ledger.withLock { $0.insert(key, cost: cost) }
-        if !evicted.contains(key) { storage.set(image, forKey: key, cost: cost) }
-        for old in evicted { storage.remove(forKey: old) }
+        Self.insert(image, cost: Self.cost(of: image), forKey: key, in: storage, ledger: ledger)
+    }
+
+    public func animation(forKey key: String) -> RemoteAnimatedImage? {
+        Self.object(forKey: key, in: animations, ledger: animationLedger)
+    }
+
+    /// Keeps `animation` under the animated budget, replacing what `key` held.
+    public func insert(_ animation: RemoteAnimatedImage, forKey key: String) {
+        Self.insert(animation, cost: animation.cost, forKey: key, in: animations, ledger: animationLedger)
     }
 
     public func removeAll() {
         ledger.withLock { $0.removeAll() }
         storage.removeAll()
+        animationLedger.withLock { $0.removeAll() }
+        animations.removeAll()
     }
 
     /// Bytes of the decoded bitmap.
@@ -70,18 +95,34 @@ public final class RemoteImageMemoryCache: Sendable {
         let pixels = image.size.width * image.scale * image.size.height * image.scale
         return Int(pixels) * 4
     }
+
+    private static func object<Object>(forKey key: String, in storage: ObjectStorage<Object>, ledger: borrowing Mutex<LRUCostLedger<String>>) -> Object? {
+        if let object = storage.object(forKey: key) {
+            ledger.withLock { $0.touch(key) }
+            return object
+        }
+        // The system may have purged it.
+        ledger.withLock { $0.remove(key) }
+        return nil
+    }
+
+    private static func insert<Object>(_ object: Object, cost: Int, forKey key: String, in storage: ObjectStorage<Object>, ledger: borrowing Mutex<LRUCostLedger<String>>) {
+        let evicted = ledger.withLock { $0.insert(key, cost: cost) }
+        if !evicted.contains(key) { storage.set(object, forKey: key, cost: cost) }
+        for old in evicted { storage.remove(forKey: old) }
+    }
 }
 
 /// `NSCache` is thread-safe; this box only states it for Swift's checker.
-private final class ImageStorage: @unchecked Sendable {
-    private let cache = NSCache<NSString, UIImage>()
+private final class ObjectStorage<Object: AnyObject>: @unchecked Sendable {
+    private let cache = NSCache<NSString, Object>()
 
     init(costLimit: Int) {
         cache.totalCostLimit = costLimit
     }
 
-    func object(forKey key: String) -> UIImage? { cache.object(forKey: key as NSString) }
-    func set(_ image: UIImage, forKey key: String, cost: Int) { cache.setObject(image, forKey: key as NSString, cost: cost) }
+    func object(forKey key: String) -> Object? { cache.object(forKey: key as NSString) }
+    func set(_ object: Object, forKey key: String, cost: Int) { cache.setObject(object, forKey: key as NSString, cost: cost) }
     func remove(forKey key: String) { cache.removeObject(forKey: key as NSString) }
     func removeAll() { cache.removeAllObjects() }
 }
