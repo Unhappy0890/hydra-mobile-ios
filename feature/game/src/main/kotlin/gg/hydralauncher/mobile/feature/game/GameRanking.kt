@@ -51,30 +51,32 @@ internal fun GameRankingSection(
     onViewFull: () -> Unit,
 ) {
     Column(Modifier.padding(top = SectionGap)) {
-        SectionHeader(stringResource(R.string.game_ranking_title))
+        SectionHeader(stringResource(R.string.game_ranking_title), count = state.periods.singleOrNull()?.label())
         Column(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SideBySideOrStacked(Modifier.fillMaxWidth().padding(bottom = 4.dp), spacing = 8.dp) {
-                if (state.extended && state.signedIn) {
-                    HydraSegmented(
-                        options = LeaderboardScope.entries,
-                        selected = state.scope,
-                        label = { scope ->
-                            stringResource(if (scope == LeaderboardScope.Global) R.string.game_ranking_global else R.string.game_ranking_friends)
-                        },
-                        onSelect = onScope,
-                    )
+            if (state.scopes.size > 1 || state.periods.size > 1) {
+                SideBySideOrStacked(Modifier.fillMaxWidth().padding(bottom = 4.dp), spacing = 8.dp) {
+                    if (state.scopes.size > 1) {
+                        HydraSegmented(
+                            options = state.scopes,
+                            selected = state.scope,
+                            label = { scope ->
+                                stringResource(if (scope == LeaderboardScope.Global) R.string.game_ranking_global else R.string.game_ranking_friends)
+                            },
+                            onSelect = onScope,
+                        )
+                    }
+                    if (state.periods.size > 1) {
+                        HydraSegmented(
+                            options = state.periods,
+                            selected = state.period,
+                            label = { it.label() },
+                            onSelect = onPeriod,
+                        )
+                    }
                 }
-                HydraSegmented(
-                    options = LeaderboardPeriod.entries,
-                    selected = state.period,
-                    label = { period ->
-                        stringResource(if (period == LeaderboardPeriod.Week) R.string.game_ranking_week else R.string.game_ranking_all_time)
-                    },
-                    onSelect = onPeriod,
-                )
             }
             val selectedMetric = (state.board as? GameRankingBoard.Ready)?.metric?.id
             if (state.metrics.size > 1) {
@@ -108,7 +110,6 @@ internal fun GameRankingSection(
                     kind = board.metric.kind,
                     state = state,
                     onProfileClick = onProfileClick,
-                    onSeeAllTime = { onPeriod(LeaderboardPeriod.AllTime) },
                 )
             }
             HydraButton(
@@ -128,23 +129,10 @@ private fun RankingRows(
     kind: LeaderboardValueKind,
     state: GameRankingUiState,
     onProfileClick: (LeaderboardUser) -> Unit,
-    onSeeAllTime: () -> Unit,
 ) {
     val viewer = state.viewer
     val viewerId = viewer?.id
     val others = board.entries.filter { it.user.id != viewerId }
-    if (board.entries.isEmpty() && board.viewer?.rank == null) {
-        when {
-            state.scope == LeaderboardScope.Friends -> RankingMessage(stringResource(R.string.game_ranking_empty_friends))
-            state.period == LeaderboardPeriod.Week -> RankingMessage(
-                stringResource(R.string.game_ranking_empty_week),
-                stringResource(R.string.game_ranking_see_all_time),
-                onSeeAllTime,
-            )
-            else -> RankingMessage(stringResource(R.string.game_ranking_empty_all))
-        }
-        return
-    }
     val top = board.entries.take(CARD_ROWS)
     val viewerRow = viewer?.takeIf { me -> top.none { it.user.id == me.id } }?.let { me ->
         board.entries.firstOrNull { it.user.id == me.id }
@@ -157,10 +145,7 @@ private fun RankingRows(
             RankingRow(viewerRow, board, kind, state, onProfileClick)
         }
     }
-    when {
-        state.scope == LeaderboardScope.Friends && others.isEmpty() -> RankingMessage(stringResource(R.string.game_ranking_empty_friends))
-        others.isEmpty() -> RankingMessage(stringResource(R.string.game_ranking_solo))
-    }
+    if (others.isEmpty()) RankingMessage(stringResource(R.string.game_ranking_solo))
 }
 
 @Composable
@@ -207,6 +192,10 @@ private fun RankingMessage(text: String, action: String? = null, onAction: () ->
         if (action != null) HydraButton(text = action, onClick = onAction, style = HydraButtonStyle.Outline, height = 40.dp)
     }
 }
+
+@Composable
+private fun LeaderboardPeriod.label(): String =
+    stringResource(if (this == LeaderboardPeriod.Week) R.string.game_ranking_week else R.string.game_ranking_all_time)
 
 @Composable
 private fun gameMetricTitle(metric: LeaderboardMetric): String = when (metric.id) {

@@ -71,6 +71,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraPullToRefreshBox
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Review
@@ -211,14 +212,10 @@ internal fun ReviewThreadContent(
             title = gameTitle ?: stringResource(R.string.thread_title),
             overline = gameTitle?.let { stringResource(R.string.thread_title) },
             navigationIcon = {
-                HydraIconButton(
+                HydraTopBarButton(
                     icon = HydraIcons.ArrowBack,
                     contentDescription = stringResource(R.string.game_back),
                     onClick = onBack,
-                    style = HydraIconButtonStyle.Plain,
-                    size = 48.dp,
-                    iconSize = 22.dp,
-                    tint = HydraColors.Muted,
                 )
             },
         )

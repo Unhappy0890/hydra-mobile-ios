@@ -7,8 +7,8 @@ import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
-import android.webkit.WebView
 import android.webkit.WebStorage
+import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
@@ -48,8 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 
@@ -104,14 +103,10 @@ internal fun SignInSheet(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            HydraIconButton(
+            HydraTopBarButton(
                 icon = HydraIcons.Close,
                 contentDescription = stringResource(R.string.onboarding_close_sign_in),
                 onClick = onClose,
-                style = HydraIconButtonStyle.Plain,
-                size = 48.dp,
-                iconSize = 22.dp,
-                tint = HydraColors.Muted,
             )
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.onboarding_sign_in_title), fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = HydraColors.Muted)

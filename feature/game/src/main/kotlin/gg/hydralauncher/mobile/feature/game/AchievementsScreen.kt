@@ -68,9 +68,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -81,16 +81,17 @@ import gg.hydralauncher.mobile.core.designsystem.component.FullscreenImageViewer
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchLauncher
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
-import gg.hydralauncher.mobile.core.designsystem.component.StatusBadge
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarRow
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.StatItem
 import gg.hydralauncher.mobile.core.designsystem.component.StatsCard
+import gg.hydralauncher.mobile.core.designsystem.component.StatusBadge
 import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -180,7 +181,7 @@ internal fun AchievementsContent(
             }
 
             AchievementsUiState.NotFound, AchievementsUiState.Error -> {
-                Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 64.dp)) {
+                Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = HydraTopBar.Height)) {
                     if (uiState == AchievementsUiState.NotFound) {
                         EmptyState(
                             icon = HydraIcons.Search,
@@ -201,7 +202,7 @@ internal fun AchievementsContent(
 
             is AchievementsUiState.Success -> {
                 val listState = rememberLazyListState()
-                val bar = rememberHeroBarState(listState, GameTopBarHeight)
+                val bar = rememberHeroBarState(listState, HydraTopBar.Height)
                 val locale = LocalConfiguration.current.locales[0]
                 val numbers = remember(locale) { NumberFormat.getIntegerInstance(locale) }
                 val dates = remember(locale) { DateFormat.getDateInstance(DateFormat.MEDIUM, locale) }
@@ -309,26 +310,21 @@ private fun AchievementSearch(
     }
     BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize().statusBarsPadding().consumeWindowInsets(WindowInsets.navigationBars).imePadding()) {
-        Row(
-            modifier = Modifier.height(GameTopBarHeight).padding(start = 8.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            HydraIconButton(
+        HydraTopBarRow {
+            HydraTopBarButton(
                 icon = HydraIcons.ArrowBack,
                 contentDescription = stringResource(R.string.achievements_close_search),
                 onClick = onClose,
-                style = HydraIconButtonStyle.Plain,
-                size = 40.dp,
-                iconSize = 22.dp,
-                tint = HydraColors.Muted,
             )
             HydraSearchField(
                 value = query,
                 onValueChange = onQueryChange,
                 placeholder = stringResource(R.string.achievements_search),
                 onSearch = { focusManager.clearFocus() },
-                modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = HydraTopBar.TitlePadding, end = HydraTopBar.ContentInset)
+                    .focusRequester(focusRequester),
             )
         }
         tabs()

@@ -51,6 +51,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -93,14 +94,10 @@ internal fun ProfileFriendsScreen(
             title = stringResource(R.string.profile_friends),
             subtitle = stringResource(R.string.profile_friends_of, viewModel.ownerName, state.total),
             navigationIcon = {
-                HydraIconButton(
+                HydraTopBarButton(
                     icon = HydraIcons.ArrowBack,
                     contentDescription = stringResource(R.string.profile_back),
                     onClick = onBack,
-                    style = HydraIconButtonStyle.Plain,
-                    size = 48.dp,
-                    iconSize = 22.dp,
-                    tint = HydraColors.Muted,
                 )
             },
         )

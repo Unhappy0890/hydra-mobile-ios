@@ -69,6 +69,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraProgressBar
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTag
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBar
 import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -127,7 +128,7 @@ internal fun CompareAchievementsContent(
             }
 
             CompareUiState.Error, CompareUiState.NeedsCloud, CompareUiState.ProfileHidden, CompareUiState.GameHidden -> {
-                Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 64.dp)) {
+                Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = HydraTopBar.Height)) {
                     when (uiState) {
                         CompareUiState.NeedsCloud -> EmptyState(
                             icon = HydraIcons.Cloud,
@@ -180,7 +181,7 @@ private fun CompareList(
     onReveal: (String) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val bar = rememberHeroBarState(listState, GameTopBarHeight)
+    val bar = rememberHeroBarState(listState, HydraTopBar.Height)
     val locale = LocalConfiguration.current.locales[0]
     val numbers = remember(locale) { NumberFormat.getIntegerInstance(locale) }
     val dates = remember(locale) { DateFormat.getDateInstance(DateFormat.SHORT, locale) }
@@ -202,7 +203,7 @@ private fun CompareList(
                 Text(
                     overline,
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 72.dp),
+                    modifier = Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = HydraTopBar.Height + 8.dp),
                 )
             }
         }

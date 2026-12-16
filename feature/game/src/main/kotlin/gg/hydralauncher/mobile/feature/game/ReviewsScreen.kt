@@ -48,6 +48,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraPullToRefreshBox
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBar
 import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -159,7 +160,7 @@ internal fun ReviewsContent(
             }
 
             ReviewsUiState.NotFound, ReviewsUiState.Error -> {
-                Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 64.dp)) {
+                Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = HydraTopBar.Height)) {
                     if (uiState == ReviewsUiState.NotFound) {
                         EmptyState(
                             icon = HydraIcons.Search,
@@ -180,7 +181,7 @@ internal fun ReviewsContent(
 
             is ReviewsUiState.Success -> {
                 val listState = rememberLazyListState()
-                val bar = rememberHeroBarState(listState, GameTopBarHeight)
+                val bar = rememberHeroBarState(listState, HydraTopBar.Height)
                 val feed = uiState.feed
 
                 LaunchedEffect(listState) {
@@ -203,7 +204,7 @@ internal fun ReviewsContent(
                     isRefreshing = isRefreshing,
                     onRefresh = onRefresh,
                     modifier = Modifier.fillMaxSize(),
-                    indicatorModifier = Modifier.statusBarsPadding().padding(top = GameTopBarHeight),
+                    indicatorModifier = Modifier.statusBarsPadding().padding(top = HydraTopBar.Height),
                 ) {
                     LazyColumn(
                         state = listState,

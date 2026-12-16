@@ -50,6 +50,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import coil3.compose.AsyncImage
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBar
 import gg.hydralauncher.mobile.core.designsystem.component.heroScrollFade
 import gg.hydralauncher.mobile.core.designsystem.component.rememberAnimationsEnabled
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -110,7 +111,7 @@ internal fun FeaturedHero(
     val fadeStart = with(density) { CaptionFadeStart.toPx() }
     val fadeLength = with(density) { CaptionFadeLength.toPx() }
     // The artwork is gone by the time the bar turns solid over it.
-    val artworkFade = HeroHeight - TopBarHeight - WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val artworkFade = HeroHeight - HydraTopBar.Height - WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     Box(
         modifier

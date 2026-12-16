@@ -42,11 +42,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -57,7 +56,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -77,6 +75,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraPullToRefreshBox
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.component.Overline
 import gg.hydralauncher.mobile.core.designsystem.component.WideLayoutMinWidth
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
@@ -90,10 +89,10 @@ import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LibraryGameCard
 import gg.hydralauncher.mobile.core.ui.LibraryGameLargeCard
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
+import gg.hydralauncher.mobile.core.ui.MyAvatarButton
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.SignInPrompt
 import gg.hydralauncher.mobile.core.ui.SortFilterAction
-import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.hasClassicCover
 
 /** Bottom sheets the Library tab can show; one at a time. */
@@ -284,19 +283,17 @@ internal fun LibraryContent(
             actions = {
                 if (ready) {
                     if (!showSearch) {
-                        HydraIconButton(
+                        HydraTopBarButton(
                             icon = HydraIcons.Search,
                             contentDescription = stringResource(R.string.library_search_placeholder),
                             onClick = { searchOpen = true },
-                            style = HydraIconButtonStyle.Plain,
-                            size = 48.dp,
-                            iconSize = 22.dp,
+                            tint = HydraColors.Body,
                         )
                     }
                     SortFilterAction(active = uiState.sheetFiltersActive, onClick = onSortFilterClick)
                 }
                 if (signedIn) {
-                    uiState.me?.let { me -> ProfileAction(me, onClick = { onMyProfileClick(me) }) }
+                    uiState.me?.let { me -> MyAvatarButton(me, stringResource(R.string.library_your_profile), onClick = { onMyProfileClick(me) }) }
                 }
             },
         )
@@ -441,21 +438,6 @@ private fun LazyGridScope.fullWidthItem(
     content: @Composable () -> Unit,
 ) {
     item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
-}
-
-@Composable
-private fun ProfileAction(me: UserSummary, onClick: () -> Unit) {
-    val label = stringResource(R.string.library_your_profile)
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        UserAvatar(user = me, size = 40.dp, cornerRadius = 8.dp, shared = true)
-    }
 }
 
 /**

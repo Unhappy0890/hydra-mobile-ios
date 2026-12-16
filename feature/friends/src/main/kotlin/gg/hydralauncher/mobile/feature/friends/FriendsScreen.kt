@@ -63,7 +63,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,6 +85,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraPullToRefreshBox
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.StatusDot
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
@@ -98,6 +98,7 @@ import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.MyAvatarButton
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.SignInPrompt
 import gg.hydralauncher.mobile.core.ui.UserAvatar
@@ -285,26 +286,26 @@ internal fun FriendsContent(
                 title = stringResource(R.string.friends_title),
                 actions = {
                     if (success != null) {
-                        HydraIconButton(
+                        HydraTopBarButton(
                             icon = HydraIcons.Search,
                             contentDescription = stringResource(
                                 if (searchOpen) R.string.friends_close_search else R.string.friends_search_placeholder,
                             ),
                             onClick = { if (searchOpen) closeSearch() else openSearch() },
-                            style = HydraIconButtonStyle.Plain,
-                            size = 48.dp,
-                            iconSize = 22.dp,
+                            tint = HydraColors.Body,
                         )
-                        HydraIconButton(
+                        HydraTopBarButton(
                             icon = HydraIcons.Pencil,
                             contentDescription = stringResource(R.string.messages_new_conversation),
                             onClick = { pickingFriend = true },
-                            style = HydraIconButtonStyle.Plain,
-                            size = 48.dp,
-                            iconSize = 22.dp,
                             enabled = allFriends.isNotEmpty(),
+                            tint = HydraColors.Body,
                         )
-                        MyAvatarButton(user = success.me, onClick = { onMyProfileClick(success.me) })
+                        MyAvatarButton(
+                            user = success.me,
+                            contentDescription = stringResource(R.string.friends_your_profile_cd),
+                            onClick = { onMyProfileClick(success.me) },
+                        )
                     }
                 },
             )
@@ -720,21 +721,6 @@ internal fun SectionCount(count: Int) {
         fontWeight = FontWeight.Medium,
         color = HydraColors.Secondary,
     )
-}
-
-@Composable
-private fun MyAvatarButton(user: UserSummary, onClick: () -> Unit) {
-    val description = stringResource(R.string.friends_your_profile_cd)
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        UserAvatar(user = user, size = 40.dp, cornerRadius = 8.dp, shared = true)
-    }
 }
 
 @Composable

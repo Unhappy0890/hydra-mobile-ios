@@ -37,8 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.component.Overline
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -48,14 +47,12 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 fun SortFilterAction(active: Boolean, onClick: () -> Unit) {
     val filtersOn = stringResource(R.string.core_ui_filters_on)
     Box {
-        HydraIconButton(
+        HydraTopBarButton(
             icon = HydraIcons.Sliders,
             contentDescription = stringResource(R.string.core_ui_sort_and_filter),
             onClick = onClick,
-            style = HydraIconButtonStyle.Plain,
-            size = 48.dp,
-            iconSize = 22.dp,
             modifier = if (active) Modifier.semantics { stateDescription = filtersOn } else Modifier,
+            tint = HydraColors.Body,
         )
         if (active) {
             Box(
