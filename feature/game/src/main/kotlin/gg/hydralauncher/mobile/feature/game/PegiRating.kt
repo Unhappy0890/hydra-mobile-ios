@@ -51,7 +51,7 @@ import gg.hydralauncher.mobile.core.model.PegiRating
 private const val PEGI_LABELS_URL = "https://pegi.info/what-do-the-labels-mean"
 
 /** The label colors: green for 3 and 7, amber for 12 and 16, red for 18. */
-private fun pegiTone(age: Int): Color = when {
+internal fun pegiTone(age: Int): Color = when {
     age >= 18 -> PegiRed
     age >= 12 -> PegiAmber
     else -> PegiGreen

@@ -288,4 +288,10 @@
     <string name="compare_needs_cloud_message">Comparing achievements needs Hydra Cloud on their account.</string>
     <string name="compare_hidden">Achievements hidden</string>
     <string name="compare_hidden_message">This player keeps this game or their profile private.</string>
+    <string name="game_cover_open">View the cover</string>
+    <string name="game_cover_close">Close</string>
+    <string name="game_cover_flip">Turn over</string>
+    <string name="game_cover_hint">Drag to tilt · Tap to turn over</string>
+    <string name="game_cover_front">%1$s, front cover</string>
+    <string name="game_cover_back">%1$s, back cover</string>
 </resources>

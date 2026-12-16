@@ -47,6 +47,10 @@ struct GameHero<Bookmark: View>: View {
 struct ClassicsHero<Bookmark: View>: View {
     let game: Game
     let bar: HeroBarState
+    /// While the cover viewer holds the art, so it's never in two places.
+    var coverHidden = false
+    var onCoverTap: (@MainActor () -> Void)?
+    var onCoverFrame: (@MainActor (CGRect) -> Void)?
     @ViewBuilder let bookmark: Bookmark
 
     var body: some View {
@@ -63,11 +67,20 @@ struct ClassicsHero<Bookmark: View>: View {
                 .allowsHitTesting(false)
             HStack(spacing: 20) {
                 let shape = RoundedRectangle(cornerRadius: HydraRadius.extraSmall, style: .continuous)
-                RemoteImage(game.coverUrl.isEmpty ? nil : game.coverUrl, contentMode: .fit, placeholderColor: HydraColors.surfaceLow)
-                    .frame(width: 110, height: 132)
-                    .clipShape(shape)
-                    .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
-                    .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
+                Button {
+                    onCoverTap?()
+                } label: {
+                    RemoteImage(game.coverUrl.isEmpty ? nil : game.coverUrl, contentMode: .fit, placeholderColor: HydraColors.surfaceLow)
+                        .frame(width: 110, height: 132)
+                        .clipShape(shape)
+                        .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+                        .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
+                }
+                .buttonStyle(CoverPressStyle())
+                .disabled(game.coverUrl.isEmpty || onCoverTap == nil)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onCoverFrame?($0) }
+                .opacity(coverHidden ? 0 : 1)
+                .accessibilityLabel("View the cover")
                 VStack(alignment: .leading, spacing: 12) {
                     Text(game.title)
                         .font(.title2.bold())
@@ -97,6 +110,15 @@ struct ClassicsHero<Bookmark: View>: View {
         .frame(height: GameLayout.heroHeight)
         .frame(maxWidth: .infinity)
         .clipped()
+    }
+}
+
+/// The hero's cover gives a little under the finger before it lifts into the cover viewer.
+private struct CoverPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }
 

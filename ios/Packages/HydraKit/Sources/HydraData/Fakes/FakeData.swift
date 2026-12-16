@@ -72,8 +72,9 @@ public enum FakeData {
         description: "Help Madeline survive her inner demons on the climb up Celeste Mountain."
     )
     public static let classic = Game(
-        id: "launchbox:1001", title: "Super Metroid", coverUrl: "https://images.launchbox-app.com/super-metroid.jpg",
-        genres: ["Action", "Adventure"], developer: "Nintendo R&D1", releaseYear: 1994,
+        id: "launchbox:1001", title: "Super Metroid", coverUrl: "https://cdn.losbroxas.org/launchbox/resized/w512/04b21221-341d-4024-8d3a-0f4d280c17cb.jpg.webp",
+        genres: ["Action", "Adventure"], developer: "Nintendo R&D1", publisher: "Nintendo", releaseYear: 1994,
+        description: "Samus Aran returns to planet Zebes to recover the last Metroid. Explore a vast underground world, find new powers and face Mother Brain once more.", pegi: PegiRating(age: 7),
         platform: "Super Nintendo Entertainment System"
     )
     // The rest of the catalogue, after the first five so their positions stay put.

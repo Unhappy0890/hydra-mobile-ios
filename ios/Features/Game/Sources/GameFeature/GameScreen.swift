@@ -7,6 +7,8 @@
 // - `game.fullscreen`: the full-screen media viewer.
 // - `game.requirements`: system requirements expanded (`-HydraGameFixture full`).
 // - `game.about`: the description expanded (`-HydraGameFixture full`).
+// - `game.cover`: the classics cover viewer, lifted out of the hero (`-HydraGameFixture classic`);
+//   add `game.coverTilt` to hold it tilted toward the top right, or `game.coverBack` to open it turned over.
 // Android's game page has no collections or share actions, so there's no `game.collections`.
 //
 // `-HydraGameFixture <name>` reshapes the fake game: `full` (trailer, logo, languages,

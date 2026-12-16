@@ -147,6 +147,14 @@ import gg.hydralauncher.mobile.core.ui.matureCover
 import gg.hydralauncher.mobile.core.ui.rememberReviewActions
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import kotlinx.coroutines.launch
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.animateFloatAsState
+import gg.hydralauncher.mobile.core.model.GameMedia
+import androidx.compose.ui.semantics.contentDescription
 
 private val HeroHeight = 280.dp
 
@@ -553,6 +561,20 @@ private fun GameDetailsList(
     } else {
         null
     }
+    var coverOpen by rememberSaveable(details.game.id) { mutableStateOf(false) }
+    var coverOrigin by remember { mutableStateOf<Rect?>(null) }
+    var coverLifted by remember { mutableStateOf(false) }
+    if (coverOpen && classicsLayout) {
+        ClassicsCoverViewer(
+            game = details.game,
+            screenshots = details.media
+                .filter { it.type == GameMedia.Type.Screenshot }
+                .map { it.thumbnailUrl.ifBlank { it.fullUrl } },
+            origin = coverOrigin,
+            onSourceHiddenChange = { coverLifted = it },
+            onDismiss = { coverOpen = false },
+        )
+    }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -561,7 +583,14 @@ private fun GameDetailsList(
     ) {
         item(key = "hero") {
             if (classicsLayout) {
-                ClassicsHero(details.game, bar, bookmark)
+                ClassicsHero(
+                    game = details.game,
+                    bar = bar,
+                    bookmark = bookmark,
+                    coverHidden = coverLifted,
+                    onCoverClick = { coverOpen = true },
+                    onCoverPlaced = { coverOrigin = it },
+                )
             } else {
                 GameHero(details.game, bar, onLogoError = { logoFailed = true }, bookmark = bookmark)
             }
@@ -776,7 +805,14 @@ private fun GameHero(game: Game, bar: HeroBarState, onLogoError: () -> Unit, boo
 }
 
 @Composable
-private fun ClassicsHero(game: Game, bar: HeroBarState, bookmark: (@Composable () -> Unit)?) {
+private fun ClassicsHero(
+    game: Game,
+    bar: HeroBarState,
+    bookmark: (@Composable () -> Unit)?,
+    coverHidden: Boolean,
+    onCoverClick: () -> Unit,
+    onCoverPlaced: (Rect) -> Unit,
+) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -812,7 +848,26 @@ private fun ClassicsHero(game: Game, bar: HeroBarState, bookmark: (@Composable (
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            if (game.coverUrl.isNotBlank()) ClassicsArt(game.coverUrl, Modifier.size(width = 110.dp, height = 132.dp))
+            if (game.coverUrl.isNotBlank()) {
+                val press = remember { MutableInteractionSource() }
+                val pressed by press.collectIsPressedAsState()
+                val pressScale by animateFloatAsState(if (pressed) 0.95f else 1f, label = "coverPress")
+                val openLabel = stringResource(R.string.game_cover_open)
+                ClassicsArt(
+                    game.coverUrl,
+                    Modifier
+                        .size(width = 110.dp, height = 132.dp)
+                        .onGloballyPositioned { onCoverPlaced(Rect(it.localToScreen(Offset.Zero), it.size.toSize())) }
+                        .graphicsLayer {
+                            // The cover viewer holds the art while it's out, so it's never in two places.
+                            alpha = if (coverHidden) 0f else 1f
+                            scaleX = pressScale
+                            scaleY = pressScale
+                        }
+                        .semantics { contentDescription = openLabel }
+                        .clickable(interactionSource = press, indication = null, role = Role.Button, onClick = onCoverClick),
+                )
+            }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     game.title,

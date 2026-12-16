@@ -7,10 +7,10 @@ import Observation
 /// touch; the resting angle slowly follows the phone, so only movement shows. Stays at zero while
 /// stopped or on devices without the sensor (the simulator).
 @MainActor @Observable
-final class DeviceTilt {
-    private(set) var offset: CGPoint = .zero
+public final class DeviceTilt {
+    public private(set) var offset: CGPoint = .zero
 
-    /// Made on the first start: SwiftUI builds a `DeviceTilt` each time it re-creates the hero's
+    /// Made on the first start: SwiftUI builds a `DeviceTilt` each time it re-creates the view's
     /// struct and keeps only the first, so `init` stays free.
     @ObservationIgnored private var manager: CMMotionManager?
     @ObservationIgnored private var filter = TiltFilter()
@@ -19,7 +19,9 @@ final class DeviceTilt {
     /// Android's `SENSOR_DELAY_GAME`.
     private static let updateInterval = 1.0 / 50
 
-    func start() {
+    public init() {}
+
+    public func start() {
         guard !running else { return }
         let manager = manager ?? CMMotionManager()
         self.manager = manager
@@ -34,7 +36,7 @@ final class DeviceTilt {
         }
     }
 
-    func stop() {
+    public func stop() {
         guard running else { return }
         manager?.stopDeviceMotionUpdates()
         running = false
@@ -48,28 +50,30 @@ final class DeviceTilt {
 }
 
 /// The smoothing behind `DeviceTilt`, kept pure for tests.
-struct TiltFilter: Equatable {
+public struct TiltFilter: Equatable {
     /// Tilt that reaches full strength (±1) at this many radians away from the resting angle.
-    static let maxTiltRadians = 0.35
+    public static let maxTiltRadians = 0.35
     /// How fast the resting angle follows the phone, so a new grip settles back to neutral.
-    static let restFollow = 0.02
+    public static let restFollow = 0.02
     /// Smoothing of the output; lower is calmer.
-    static let smoothing = 0.15
+    public static let smoothing = 0.15
 
     /// Core Motion's attitude as Android's `SensorManager.getOrientation` reads it. Core Motion
     /// follows the right-hand rule: pitch grows as the top edge lifts (+π/2 held upright), roll as
     /// the right edge dips. Android's pitch, `asin(-R[7])`, grows as the top edge dips, so it
     /// flips; its roll, `atan2(-R[6], R[8])`, grows as the right edge dips, so it doesn't.
-    static func androidAngles(pitch: Double, roll: Double) -> (pitch: Double, roll: Double) {
+    public static func androidAngles(pitch: Double, roll: Double) -> (pitch: Double, roll: Double) {
         (-pitch, roll)
     }
 
     private var restPitch: Double?
     private var restRoll: Double?
-    private(set) var x = 0.0
-    private(set) var y = 0.0
+    public private(set) var x = 0.0
+    public private(set) var y = 0.0
 
-    mutating func update(pitch: Double, roll: Double) -> CGPoint {
+    public init() {}
+
+    public mutating func update(pitch: Double, roll: Double) -> CGPoint {
         var restPitch = restPitch ?? pitch
         var restRoll = restRoll ?? roll
         restPitch += (pitch - restPitch) * Self.restFollow

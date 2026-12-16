@@ -1,4 +1,4 @@
-package gg.hydralauncher.mobile.feature.home
+package gg.hydralauncher.mobile.core.ui
 
 import android.content.Context
 import android.hardware.Sensor
@@ -29,7 +29,7 @@ private const val SMOOTHING = 0.15f
  * [enabled] is false or on devices without the sensor, and stops listening when disposed.
  */
 @Composable
-internal fun rememberDeviceTilt(enabled: Boolean): State<Offset> {
+fun rememberDeviceTilt(enabled: Boolean): State<Offset> {
     val context = LocalContext.current
     val tilt = remember { mutableStateOf(Offset.Zero) }
     DisposableEffect(context, enabled) {
