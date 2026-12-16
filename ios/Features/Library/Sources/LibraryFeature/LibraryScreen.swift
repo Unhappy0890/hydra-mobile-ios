@@ -70,10 +70,13 @@ typealias SheetDismiss = @MainActor (@escaping () -> Void) -> Void
 /// `deleteCollection`, `resetOrder`, `removeGame`, `removed` (the Undo toast), `properties`,
 /// `properties.<cover|hero|logo|icon>`, `updatePlaytime`, `resetPlaytime`, `resetAchievements`,
 /// `resetAchievementsRA` (a classic), `propertiesRemove`, `search`, `suggestions`, `searchSubmitted` (a recent search picked), `noResults`,
-/// `emptyCollection` (Backlog, which holds no games). Hidden games: `-HydraOpen hiddenGames.<loading|error>`.
+/// `emptyCollection` (Backlog, which holds no games), `restored` (filters and a query brought back
+/// after iOS ended the app). Hidden games: `-HydraOpen hiddenGames.<loading|error>`.
 public struct LibraryScreen: View {
     @State private var model: LibraryViewModel
     @State private var nav = LibraryNav()
+    /// The filters, kept when iOS ends the app in the background (Android's `SavedStateHandle`).
+    @SceneStorage("library.filters") private var savedFilters = Data()
     private let dependencies: HydraDependencies
 
     public init(dependencies: HydraDependencies) {
@@ -94,7 +97,18 @@ public struct LibraryScreen: View {
 
     public var body: some View {
         LibraryRoot(model: model, nav: nav, dependencies: dependencies)
-            .task { await model.start() }
+            .task {
+                model.restore(restoredFilters)
+                await model.start()
+            }
+            .onChange(of: model.savedFilters) { _, filters in savedFilters = filters.encoded }
+    }
+
+    private var restoredFilters: LibrarySavedFilters? {
+        #if DEBUG
+        if let filters = LibraryDebug.restoredFilters { return filters }
+        #endif
+        return LibrarySavedFilters.decoded(savedFilters)
     }
 }
 

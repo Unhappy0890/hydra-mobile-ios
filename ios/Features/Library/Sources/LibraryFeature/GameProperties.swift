@@ -1,6 +1,5 @@
 import PhotosUI
 import SwiftUI
-import UniformTypeIdentifiers
 import HydraData
 import HydraDesign
 import HydraModel
@@ -285,26 +284,19 @@ extension ArtworkKind {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Uploads the picked image. The API takes png, jpeg, webp or gif; anything else (HEIC) goes up as JPEG.
+    /// Uploads the picked image, typed by its own bytes (`artworkUpload`).
     private func upload() {
         guard let item = picked else { return }
         picked = nil
         let target = kind
         let gameId = game.game.id
         Task {
-            guard let data = try? await item.loadTransferable(type: Data.self) else {
+            guard let data = try? await item.loadTransferable(type: Data.self),
+                  let body = await Task.detached(priority: .userInitiated, operation: { artworkUpload(data) }).value else {
                 model.reportUploadFailed()
                 return
             }
-            let accepted: [UTType] = [.png, .jpeg, .webP, .gif]
-            if let type = item.supportedContentTypes.first(where: { type in accepted.contains { type.conforms(to: $0) } }),
-               let mime = accepted.first(where: { type.conforms(to: $0) })?.preferredMIMEType {
-                await model.upload(gameId: gameId, kind: target, bytes: data, mimeType: mime)
-            } else if let jpeg = UIImage(data: data)?.jpegData(compressionQuality: 0.92) {
-                await model.upload(gameId: gameId, kind: target, bytes: jpeg, mimeType: "image/jpeg")
-            } else {
-                model.reportUploadFailed()
-            }
+            await model.upload(gameId: gameId, kind: target, bytes: body.bytes, mimeType: body.mimeType)
         }
     }
 
@@ -393,6 +385,22 @@ private struct ArtworkGrid: View {
 }
 
 // MARK: - Previews
+
+
+/// What a picked picture goes up as. The API takes PNG, JPEG, WebP or GIF; those go up as they
+/// are, typed by their own first bytes. The picker's list of types can name a format the loaded
+/// data isn't in (a RAW photo with a JPEG beside it loads as the RAW), so it isn't trusted.
+/// Anything else (HEIC, RAW) is redrawn as a JPEG; nil when it can't be read at all.
+func artworkUpload(_ data: Data) -> (bytes: Data, mimeType: String)? {
+    let bytes = [UInt8](data.prefix(12))
+    func starts(_ prefix: [UInt8]) -> Bool { bytes.starts(with: prefix) }
+    if starts([0x89, 0x50, 0x4E, 0x47]) { return (data, "image/png") }
+    if starts([0xFF, 0xD8, 0xFF]) { return (data, "image/jpeg") }
+    if starts(Array("GIF8".utf8)) { return (data, "image/gif") }
+    if starts(Array("RIFF".utf8)), bytes.count >= 12, Array(bytes[8..<12]) == Array("WEBP".utf8) { return (data, "image/webp") }
+    guard let jpeg = UIImage(data: data)?.jpegData(compressionQuality: 0.92) else { return nil }
+    return (jpeg, "image/jpeg")
+}
 
 #Preview("Properties") {
     let dependencies = HydraDependencies.fake()

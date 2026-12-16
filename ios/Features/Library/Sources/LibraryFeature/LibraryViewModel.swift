@@ -46,6 +46,28 @@ struct LibraryMessage: Identifiable, Equatable {
     static func == (lhs: LibraryMessage, rhs: LibraryMessage) -> Bool { lhs.id == rhs.id }
 }
 
+/// The filters Android keeps in the view model's `SavedStateHandle`, so they come back when the
+/// system ends the app in the background (`LibraryViewModel.kt:100`). The screen keeps them in
+/// `@SceneStorage`, which iOS restores in the same case and drops when the person closes the app
+/// from the app switcher, as Android drops saved state when the task is swiped away. Raw values,
+/// so a renamed case falls back to its default instead of failing the whole decode.
+struct LibrarySavedFilters: Codable, Equatable, Sendable {
+    var query = ""
+    var category = LibraryCategory.all.rawValue
+    var consoles: [String] = []
+    var sources: [String] = []
+    var sort: String?
+    var collection = "all"
+    var viewMode: String?
+
+    /// What `@SceneStorage` holds: JSON, or empty before anything was saved.
+    var encoded: Data { (try? JSONEncoder().encode(self)) ?? Data() }
+
+    static func decoded(_ data: Data) -> LibrarySavedFilters? {
+        data.isEmpty ? nil : try? JSONDecoder().decode(LibrarySavedFilters.self, from: data)
+    }
+}
+
 enum LibraryCopy {
     static let offline = "You're offline. Try again once you're connected."
     static let hideFailed = "Couldn't change that. Try again."
@@ -159,6 +181,40 @@ final class LibraryViewModel {
     func takeMessages() -> [LibraryMessage] {
         defer { messages = [] }
         return messages
+    }
+
+    // MARK: Saved filters
+
+    private var restored = false
+
+    /// The filters as they'd be saved now; the screen writes this to scene storage on every change.
+    var savedFilters: LibrarySavedFilters {
+        LibrarySavedFilters(
+            query: query,
+            category: category.rawValue,
+            consoles: consoles.sorted(),
+            sources: LibrarySource.allCases.filter(sources.contains).map(\.rawValue),
+            sort: sort.rawValue,
+            collection: collectionKey,
+            viewMode: viewMode.rawValue
+        )
+    }
+
+    /// Puts back what `savedFilters` held when iOS ended the app. Only the first call counts: it
+    /// runs before `start`, and the tab coming back on screen must not undo later changes. An
+    /// unknown value keeps its default (sort and view mode: the saved display preference).
+    func restore(_ saved: LibrarySavedFilters?) {
+        guard !restored else { return }
+        restored = true
+        guard let saved else { return }
+        query = String(saved.query.prefix(Self.searchMaxLength))
+        category = LibraryCategory(rawValue: saved.category) ?? .all
+        consoles = category.showsConsoles ? Set(saved.consoles) : []
+        sources = category.showsSources ? Set(saved.sources.compactMap(LibrarySource.init(rawValue:))) : []
+        if let restoredSort = saved.sort.flatMap(LibrarySort.init(rawValue:)) { sort = restoredSort }
+        collectionKey = saved.collection
+        if let mode = saved.viewMode.flatMap(LibraryViewMode.init(rawValue:)) { viewMode = mode }
+        recompute()
     }
 
     // MARK: Search and filters

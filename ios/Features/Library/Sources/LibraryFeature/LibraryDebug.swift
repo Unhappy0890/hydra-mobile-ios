@@ -24,6 +24,12 @@ enum LibraryDebug {
         return String(open.dropFirst(prefix.count))
     }
 
+    /// `library.restored`: what scene storage would hand back after iOS ended the app mid-search.
+    static var restoredFilters: LibrarySavedFilters? {
+        guard state == "restored" else { return nil }
+        return LibrarySavedFilters(query: "ha", category: LibraryCategory.all.rawValue, sort: LibrarySort.titleAsc.rawValue, viewMode: LibraryViewMode.grid.rawValue)
+    }
+
     /// The artwork kind `library.properties.<kind>` asks for.
     static var artworkKind: ArtworkKind? {
         guard let state, state.hasPrefix("properties.") else { return nil }

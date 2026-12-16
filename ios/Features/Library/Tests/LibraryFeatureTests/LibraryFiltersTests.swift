@@ -1,4 +1,7 @@
 import Testing
+import ImageIO
+import UIKit
+import UniformTypeIdentifiers
 import HydraModel
 import HydraUI
 @testable import LibraryFeature
@@ -108,5 +111,41 @@ struct LibraryFiltersTests {
         #expect(classicsBadgeLabel(platform: "Nintendo Game Boy Advance") == "GBA")
         #expect(classicsBadgeLabel(platform: "Super Nintendo Entertainment System") == "SNES")
         #expect(classicsBadgeLabel(platform: "Sega Genesis") == nil)
+    }
+}
+
+/// A picked artwork goes up typed by its own bytes, whatever the picker says it is.
+struct ArtworkUploadTests {
+    @Test func acceptedFormatsGoUpAsTheyAre() throws {
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10])
+        let gif = Data("GIF89a....".utf8)
+        let webp = Data("RIFF\u{0}\u{0}\u{0}\u{0}WEBPVP8 ".utf8)
+        for (data, mime) in [(png, "image/png"), (jpeg, "image/jpeg"), (gif, "image/gif"), (webp, "image/webp")] {
+            let body = try #require(artworkUpload(data))
+            #expect(body.bytes == data)
+            #expect(body.mimeType == mime)
+        }
+    }
+
+    @Test func otherPicturesAreRedrawnAsJPEG() throws {
+        // A TIFF stands in for HEIC and RAW: readable, but not a format the API takes.
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        }
+        let data = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(data, UTType.tiff.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, try #require(picture.cgImage), nil)
+        #expect(CGImageDestinationFinalize(destination))
+
+        let body = try #require(artworkUpload(data as Data))
+        #expect(body.mimeType == "image/jpeg")
+        #expect(body.bytes.starts(with: [0xFF, 0xD8, 0xFF]))
+    }
+
+    @Test func unreadableBytesAreRefused() {
+        #expect(artworkUpload(Data([1, 2, 3, 4])) == nil)
+        #expect(artworkUpload(Data()) == nil)
     }
 }

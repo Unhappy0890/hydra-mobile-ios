@@ -8,7 +8,7 @@ import HydraUI
 ///
 /// Debug `-HydraOpen` states, with `-HydraRoute screenshot` (your `s-1`): `screenshot.settings`,
 /// `screenshot.report` (needs someone else's screenshot: open one with `screenshots.open`),
-/// `screenshot.delete`; seeded by `ScreenshotsDebug`: `screenshot.comments`, `screenshot.typing`
+/// `screenshot.delete`, `screenshot.save` (Save to device, as if picked from the menu); seeded by `ScreenshotsDebug`: `screenshot.comments`, `screenshot.typing`
 /// (a draft near the limit), `screenshot.editComment`, `screenshot.reportComment`,
 /// `screenshot.browse` (neighbours to swipe or arrow to).
 ///
@@ -158,6 +158,8 @@ struct ScreenshotContent: View {
             case "screenshot.settings": sheet = .settings
             case "screenshot.report": sheet = .report
             case "screenshot.delete": confirmDelete = true
+            // The menu's Save to device, end to end: the Photos prompt, the download, the toast.
+            case "screenshot.save": if let url = model.current?.imageUrl { save(url) }
             case "screenshot.typing":
                 model.updateDraft("Ultra with the next-gen patch. " + String(repeating: "Velen at dusk is something else. ", count: 14))
             case "screenshot.editComment", "screenshot.reportComment":

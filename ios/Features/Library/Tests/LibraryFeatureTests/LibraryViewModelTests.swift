@@ -13,7 +13,7 @@ struct LibraryViewModelTests {
         let network: FakeNetworkMonitor
     }
 
-    private func rig(online: Bool = true) async -> Rig {
+    private func rig(online: Bool = true, restoring saved: LibrarySavedFilters? = nil) async -> Rig {
         let library = FakeLibraryRepository()
         let store = InMemoryKeyValueStore()
         let network = FakeNetworkMonitor(online: online)
@@ -24,6 +24,7 @@ struct LibraryViewModelTests {
             networkMonitor: network,
             displayPreferences: PreferencesDisplayRepository(store: store)
         )
+        if let saved { model.restore(saved) }
         Task { await model.start() }
         await until { !model.uiState.isLoading }
         return Rig(model: model, library: library, store: store, network: network)
@@ -57,6 +58,49 @@ struct LibraryViewModelTests {
         rig.model.clearFilters()
         #expect(rig.model.uiState.games.count == FakeData.libraryGames.count)
         #expect(!rig.model.uiState.hasActiveFilters)
+    }
+
+    @Test func filtersComeBackAfterIOSEndsTheApp() async throws {
+        let before = await rig()
+        let collection = try #require(before.model.uiState.collections.first)
+        before.model.onQueryChange("ha")
+        before.model.onCategorySelect(.pc)
+        before.model.onSourcesChange([.epic, .steam])
+        before.model.onCollectionSelect(.custom(id: collection.id, name: collection.name))
+        before.model.onSortSelect(.custom)
+        before.model.onViewModeSelect(.large)
+        // What `@SceneStorage` keeps, through its bytes.
+        let saved = try #require(LibrarySavedFilters.decoded(before.model.savedFilters.encoded))
+
+        let after = await rig(restoring: saved)
+        let state = after.model.uiState
+        #expect(state.query == "ha")
+        #expect(state.category == .pc)
+        #expect(state.sources == [.epic, .steam])
+        #expect(state.collectionFilter == .custom(id: collection.id, name: collection.name))
+        #expect(state.sort == .custom)
+        #expect(state.viewMode == .large)
+        #expect(state.games.map(\.game.id) == before.model.uiState.games.map(\.game.id))
+        #expect(after.model.savedFilters == before.model.savedFilters)
+    }
+
+    @Test func onlyTheFirstRestoreCounts() async {
+        let rig = await rig(restoring: LibrarySavedFilters(query: "hades"))
+        rig.model.onQueryChange("")
+        rig.model.restore(LibrarySavedFilters(query: "hades"))
+        #expect(rig.model.uiState.query.isEmpty)
+    }
+
+    @Test func unknownSavedValuesKeepTheirDefaults() async {
+        let saved = LibrarySavedFilters(category: "gone", sources: ["gone"], sort: "gone", collection: "gone", viewMode: "gone")
+        let rig = await rig(restoring: saved)
+        #expect(rig.model.uiState.category == .all)
+        #expect(rig.model.uiState.sources.isEmpty)
+        #expect(rig.model.uiState.sort == .titleAsc)
+        #expect(rig.model.uiState.collectionFilter == .all)
+        #expect(rig.model.uiState.viewMode == .compact)
+        #expect(LibrarySavedFilters.decoded(Data()) == nil)
+        #expect(LibrarySavedFilters.decoded(Data("{".utf8)) == nil)
     }
 
     @Test func queryIsCappedAtTheDesktopsLimit() async {
