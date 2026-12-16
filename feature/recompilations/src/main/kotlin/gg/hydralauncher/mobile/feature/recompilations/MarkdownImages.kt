@@ -16,7 +16,12 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
-import coil3.size.Dimension
+import coil3.request.maxBitmapSize
+import coil3.size.Size as CoilSize
+import coil3.svg.Svg
+import coil3.svg.SvgDecoder
+import coil3.svg.height
+import coil3.svg.width
 import com.mikepenz.markdown.model.ImageData
 import com.mikepenz.markdown.model.ImageTransformer
 import com.mikepenz.markdown.model.ImageWidth
@@ -30,6 +35,28 @@ internal object MarkdownImages : ImageTransformer {
 
     private const val LOADED_SIZES_CAPACITY = 256
 
+    private const val MAX_HEIGHT_PX = 4096
+
+    private val NaturalSizeParser = Svg.Parser { source ->
+        Svg.Parser.DEFAULT.parse(source).apply {
+            val box = viewBox
+            if (width <= 0f || height <= 0f) {
+                if (box != null) {
+                    width("${box.width}")
+                    height("${box.height}")
+                }
+            } else if (box == null) {
+                viewBox = Svg.ViewBox(0f, 0f, width, height)
+            }
+        }
+    }
+
+    private val NaturalSizeSvgs = SvgDecoder.Factory(
+        parser = NaturalSizeParser,
+        density = SvgDecoder.PLATFORM_DENSITY,
+        useViewBoundsAsIntrinsicSize = false,
+    )
+
     @Composable
     override fun transform(link: String): ImageData {
         val widthPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
@@ -37,7 +64,9 @@ internal object MarkdownImages : ImageTransformer {
         val request = remember(link, widthPx, context) {
             ImageRequest.Builder(context)
                 .data(link)
-                .size(coil3.size.Size(Dimension(widthPx), Dimension.Undefined))
+                .size(CoilSize.ORIGINAL)
+                .maxBitmapSize(CoilSize(widthPx, MAX_HEIGHT_PX))
+                .decoderFactory(NaturalSizeSvgs)
                 .listener(onSuccess = { _, result -> loadedSizes.put(link, Size(result.image.width.toFloat(), result.image.height.toFloat())) })
                 .build()
         }

@@ -33,6 +33,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.coil.svg)
     implementation(libs.markdown.renderer.m3)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
