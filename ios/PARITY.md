@@ -1500,18 +1500,22 @@ Analytics: none fired. Header strings: `home_title` "Hydra".
   ↳ iOS: same text, 3 lines, 18 pt above, but `HydraFont.bodyLarge` (Dynamic Type) and `HydraColors.body` (D0D1D7, the design canvas's caption colour; there's no E2E3E9 token)
 - [x] Padding 20 start/end, 16 bottom — `FeaturedHero.kt:146`
 - [x] Scroll: artwork parallax at 0.45x scroll and fades out so it is gone when bar turns solid; caption fades from 160dp over 260dp of scroll — `FeaturedHero.kt:73`, `FeaturedHero.kt:147`
-- [x] ⚠︎ Camera move: 120,000 ms per leg, cubic-bezier(0.42,0,0.58,1), there-and-back loop; focus 0.68 -> 0.42, scale 1.08 -> 1.16, Y-rotation -2.5 -> +2.5 deg, rise 12dp; scale also forced up so art always covers width + tilt margin — `FeaturedHero.kt:62`, `FeaturedHero.kt:219`
+- [ ] ⚠︎ Camera move: 120,000 ms per leg, cubic-bezier(0.42,0,0.58,1), there-and-back loop; focus 0.68 -> 0.42, scale 1.08 -> 1.16, Y-rotation -2.5 -> +2.5 deg, rise 12dp; scale also forced up so art always covers width + tilt margin — `FeaturedHero.kt:62`, `FeaturedHero.kt:219`
+  ↳ unverified: the swing direction wasn't compared on screen; constants match the Kotlin.
   ↳ iOS: the swing's direction (-2.5 -> +2.5 deg) wasn't compared on screen
-- [x] ⚠︎ Motion pauses when "remove animations" is on or app not RESUMED (iOS: respect `accessibilityReduceMotion`, pause in background) — `FeaturedHero.kt:106`
+- [ ] ⚠︎ Motion pauses when "remove animations" is on or app not RESUMED (iOS: respect `accessibilityReduceMotion`, pause in background) — `FeaturedHero.kt:106`
+  ↳ unverified: checked from the code only.
   ↳ iOS: pauses with Reduce Motion, off screen and outside `.active`; the motion manager stops with it
-- [x] Device tilt: artwork shifts against tilt (X 14dp, Y 10dp), logo with it (X 5dp, Y 4dp), logo also drifts +-4dp along camera progress; tilt = game rotation vector, full strength at 0.35 rad from a resting angle that follows the phone at 0.02/sample, output smoothing 0.15; zero when disabled/no sensor — `FeaturedHero.kt:77`, `DeviceTilt.kt:16`
+- [ ] Device tilt: artwork shifts against tilt (X 14dp, Y 10dp), logo with it (X 5dp, Y 4dp), logo also drifts +-4dp along camera progress; tilt = game rotation vector, full strength at 0.35 rad from a resting angle that follows the phone at 0.02/sample, output smoothing 0.15; zero when disabled/no sensor — `FeaturedHero.kt:77`, `DeviceTilt.kt:16`
+  ↳ unverified: the roll sign fix is unit-tested; the tilt itself needs a device.
   ↳ iOS: Core Motion roll already matches Android's getOrientation roll; only pitch flips (it was mirrored sideways before). Not felt on a device
 
 ### Recently played row
 - [x] Source: library games with `lastPlayedAt != null`, newest first, max 8; section hidden if empty — `HomeViewModel.kt:75`, `HomeViewModel.kt:116`
 - [x] Header "Recently played" with text button "See library" + chevron -> switch to Library tab (`selectTab(.library)`) — `HomeScreen.kt:196`
 - [x] Card: cover (112dp wide, radius 8) with short PlaytimeBadge top-start, title (1 line, semibold bodySmall); tap -> `AppRoute.game(gameId:)`; 12dp spacing, 16dp side padding — `HomeScreen.kt:463`
-- [x] On tablets (>= WideLayoutMinWidth) item width computed from available width (min cover width) and header shows ‹ › paging buttons for the row — `HomeScreen.kt:172`, `HomeScreen.kt:455`
+- [ ] On tablets (>= WideLayoutMinWidth) item width computed from available width (min cover width) and header shows ‹ › paging buttons for the row — `HomeScreen.kt:172`, `HomeScreen.kt:455`
+  ↳ unverified: checked from the code; not seen on an iPad.
   ↳ iOS: from the code; not seen on an iPad
 
 ### Friends playing now row
@@ -2193,7 +2197,8 @@ Files: OnboardingScreen.kt (OS), OnboardingViewModel.kt (VM), SignInSheet.kt (SI
   ↳ iOS: fetched in `start()` (the screen's task), not init, per AGENTS
 - [x] ⚠︎ Preload: the first 12 (`SPLASH_COVERS`) cover thumbnails are fetched/warmed before the splash starts, thumbnail URL = coverUrl with "library_600x900_2x.jpg" -> "library_600x900.jpg" — `OnboardingViewModel.kt:67-72,108-110`
 - [x] ⚠︎ `ready` flips when covers are warmed OR after 1,200 ms (`READY_TIMEOUT_MS`) whichever first; the splash waits for `ready` — `OnboardingViewModel.kt:54-57,73-74,104`, `OnboardingScreen.kt:116-121`
-- [x] ⚠︎ Intro plays once per launch (state saved across rotation) and is skipped entirely when system animations are off (animator duration scale == 0) — `OnboardingScreen.kt:112-115`, `Motion.kt:10-15`
+- [ ] ⚠︎ Intro plays once per launch (state saved across rotation) and is skipped entirely when system animations are off (animator duration scale == 0) — `OnboardingScreen.kt:112-115`, `Motion.kt:10-15`
+  ↳ unverified: the Reduce Motion skip is checked from the code only.
   ↳ iOS: skipped with Reduce Motion, iOS's "animations off"
 - [x] Timings (ms): SPLASH 2300, REVEAL 1100, LANDING 800 (reveal-relative), END = SPLASH + 1800 = 4100; linear clock 0..END — `OnboardingMotion.kt:19-28`, `OnboardingScreen.kt:118`
 - [x] Splash overlay: near-black (SurfaceLowest) full-screen; touches blocked while clock < SPLASH; fades out 200->800 ms into reveal — `OnboardingScreen.kt:188`, `IntroOverlay.kt:68-73`
@@ -2203,13 +2208,15 @@ Files: OnboardingScreen.kt (OS), OnboardingViewModel.kt (VM), SignInSheet.kt (SI
 - [x] Step 1 enter: header fades in (900 ms start, 600 ms), ambient glow 200/1400 ms, bottom text/button slide 24dp up + fade (700/700 ms, EasePop) — `OnboardingScreen.kt:155,218,243-249`
 
 ### Pager (3 steps)
-- [x] Horizontal pager of 3 pages, `beyondViewportPageCount = 1`, swipe disabled while sign-in sheet is open — `OnboardingScreen.kt:81,134-139`
+- [ ] Horizontal pager of 3 pages, `beyondViewportPageCount = 1`, swipe disabled while sign-in sheet is open — `OnboardingScreen.kt:81,134-139`
+  ↳ unverified: swiping and the swipe lock need a gesture (UI tests); page-only VoiceOver is from the code.
   ↳ iOS: a paging ScrollView holding all three pages; VoiceOver reads only the page on show
 - [ ] System back: on page > 0 (and sign-in closed) goes to previous page; on page 0 leaves the app — `OnboardingScreen.kt:131`
   ↳ iOS: iOS has no system back: the header's Back arrow is the only way back a page
 - [x] Header (overlay): left = Hydra logo (a11y "Hydra" `onboarding_hydra`) on page 0, Back arrow (a11y "Back" `onboarding_back`) on pages 1-2; center = 3 step dots; right = "Skip" (`onboarding_skip`) on pages 0-1 only, jumps to the last page — `OnboardingScreen.kt:358-383,158`
   ↳ iOS: plain back arrow and text Skip as on Android (they were glass buttons), 8 pt side padding; VoiceOver reads the header first; its text stops growing at the largest non-accessibility size, like a system bar, with the large content viewer on Back and Skip
-- [x] Step dots: selected 22dp wide x 6dp, others 8dp, animate 300 ms; selected full Muted color vs 0.3 alpha; a11y "Step %1$d of %2$d" (`onboarding_step`); tapping a dot animates to that page — `OnboardingScreen.kt:388-408,157`
+- [ ] Step dots: selected 22dp wide x 6dp, others 8dp, animate 300 ms; selected full Muted color vs 0.3 alpha; a11y "Step %1$d of %2$d" (`onboarding_step`); tapping a dot animates to that page — `OnboardingScreen.kt:388-408,157`
+  ↳ unverified: tapping a dot needs a gesture (UI tests).
 - [x] Page art scales by min(width/ArtWidth, height/915dp) clamped 0.7..1.2 anchored top-center; ambient glow background per page — `OnboardingScreen.kt:216-228`
 - [x] Page 1 "Your library, in your pocket" (`onboarding_library_title`) / "Every game in your Hydra library, with playtime and what you played recently, synced from desktop." (`onboarding_library_body`) + "Next" (`onboarding_next`, 52dp) -> next page; art: LibraryArt (tile with logo, orbit rings, orbiting covers, pulses) — `OnboardingScreen.kt:253-259,231`, `OnboardingArt.kt:169-312`
   ↳ iOS: title 30 pt bold like Android's (it was the 28 pt headline style), Next 52 pt (it was 48)
@@ -2219,7 +2226,8 @@ Files: OnboardingScreen.kt (OS), OnboardingViewModel.kt (VM), SignInSheet.kt (SI
   ↳ iOS: Sign in opens the system sign-in sheet (`SignInPresenter`); with large text the copy scrolls instead of running under the header
 - [x] Note row (28dp tall): "Opens %1$s in a secure window" (`onboarding_sign_in_note`, %1$s = auth host from signInUrl) with lock icon; if the last attempt failed shows red "Couldn't finish signing in. Try again." (`onboarding_sign_in_failed`) instead, no icon — `OnboardingScreen.kt:322-335`
   ↳ iOS: 12 pt medium, as Android's text inherits bodyLarge's weight (it was regular); at least 28 pt tall so it grows with the text
-- [x] Legal row: "Terms of use" / "Privacy policy" text buttons (`onboarding_terms_of_use`, `onboarding_privacy_policy`) open `LegalLinks.termsOfUse()/privacyPolicy()` in browser — `OnboardingScreen.kt:305-318`
+- [ ] Legal row: "Terms of use" / "Privacy policy" text buttons (`onboarding_terms_of_use`, `onboarding_privacy_policy`) open `LegalLinks.termsOfUse()/privacyPolicy()` in browser — `OnboardingScreen.kt:305-318`
+  ↳ unverified: opening the links needs a tap (UI tests).
   ↳ iOS: 24 pt between the words, as Android's 12 dp button padding
 - [x] Sign-in URL = `sessionRepository.signInUrl(deviceLanguage)` computed at VM creation — `OnboardingViewModel.kt:50`
 - [x] Covers shown in art come from `games` (cover index 0..4 etc.); null cover = empty slot (no placeholder) — `OnboardingArt.kt:67-72,318-346`
