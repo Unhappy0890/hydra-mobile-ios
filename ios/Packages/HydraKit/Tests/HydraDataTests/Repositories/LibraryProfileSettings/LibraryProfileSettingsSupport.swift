@@ -74,7 +74,7 @@ final class ControllableFriends: FriendsRepository {
 func firstValue<Element: Sendable>(
     of stream: AsyncStream<Element>,
     timeout: Duration = .seconds(5),
-    where predicate: @escaping @Sendable (Element) -> Bool
+    where predicate: @escaping @Sendable (Element) -> Bool = { _ in true }
 ) async throws -> Element {
     try await withThrowingTaskGroup(of: Element?.self) { group in
         group.addTask { await stream.first(where: predicate) }

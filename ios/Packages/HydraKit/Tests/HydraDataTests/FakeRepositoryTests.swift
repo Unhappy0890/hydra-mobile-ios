@@ -216,16 +216,3 @@ struct FakeCloudAndProfileTests {
         }
     }
 }
-
-struct PendingRepositoryTests {
-    @Test func unportedMembersThrowAndStreamsFinishWithTheSameError() async {
-        let pending = PendingRepository()
-        await #expect(throws: PendingError.notPorted("SettingsRepository.unblock")) {
-            _ = try await pending.unblock(userId: "x")
-        }
-        await #expect(throws: PendingError.notPorted("CatalogueRepository.featured")) {
-            for try await _ in pending.featured() {}
-        }
-        #expect(await current(pending.games()) == nil)
-    }
-}

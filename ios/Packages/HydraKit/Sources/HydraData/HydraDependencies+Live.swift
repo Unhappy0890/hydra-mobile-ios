@@ -3,7 +3,6 @@ import HydraNetwork
 
 extension HydraDependencies {
     /// The real graph: one HTTP client for the API (signed by the session), the repositories on top.
-    /// Each repository port replaces its `pending` argument with the live implementation.
     public static func live(
         environment: HydraEnvironment,
         apnsEnvironment: NetworkPushRepository.APNsEnvironment
@@ -30,11 +29,22 @@ extension HydraDependencies {
         let account = AccountRepository(api: api, session: session, offline: offline, network: network)
         let flags = FeatureFlags(api: api, session: session, network: network, store: preferences)
 
-        let pending = PendingRepository()
         // Unsigned client for other hosts: presigned uploads and Steam.
         let uploadClient = HTTPClient(environment: environment)
         let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        let friends: any FriendsRepository = pending
+        let friendSignals = FriendSignals()
+        let friends = NetworkFriendsRepository(api: api, session: session, offline: offline, network: network, friendSignals: friendSignals)
+        let chat = NetworkChatRepository(
+            api: api,
+            session: session,
+            account: account,
+            friends: friends,
+            offline: offline,
+            network: network,
+            client: HTTPClient.defaultSession,
+            imagePreparer: ImageIOChatImagePreparer(),
+            friendSignals: friendSignals
+        )
         let library = NetworkLibraryRepository(api: api, session: session, uploadClient: uploadClient, offline: offline, network: network)
         let language = DeviceLocale.languageCode
         let catalogue = NetworkCatalogueRepository(
@@ -56,14 +66,14 @@ extension HydraDependencies {
             library: library,
             librarySearchHistory: PreferencesLibrarySearchHistoryRepository(store: preferences),
             friends: friends,
-            chat: pending,
-            officialChat: pending,
+            chat: chat,
+            officialChat: NetworkOfficialChatRepository(api: api, session: session, network: network, language: DeviceLocale.current.identifier(.bcp47)),
             profile: NetworkProfileRepository(api: api, account: account, friends: friends, session: session, offline: offline, uploadClient: uploadClient),
             recompilations: NetworkRecompilationsRepository(api: api, featureFlags: flags),
             cloud: NetworkCloudRepository(api: api, account: account),
             leaderboards: NetworkLeaderboardsRepository(api: api, session: session, account: account, featureFlags: flags),
             screenshots: NetworkScreenshotsRepository(api: api, account: account, featureFlags: flags),
-            notifications: pending,
+            notifications: NetworkNotificationsRepository(api: api, session: session, notificationSignals: { chat.notificationSignals }),
             displayPreferences: PreferencesDisplayRepository(store: preferences),
             searchHistory: PreferencesSearchHistoryRepository(store: preferences),
             settings: NetworkSettingsRepository(api: api, account: account, featureFlags: flags, appVersion: appVersion),
