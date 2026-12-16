@@ -7,6 +7,7 @@ import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.PendingRemoval
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.model.AccountPage
+import gg.hydralauncher.mobile.core.model.AddResult
 import gg.hydralauncher.mobile.core.model.ArtworkKind
 import gg.hydralauncher.mobile.core.model.ArtworkOption
 import gg.hydralauncher.mobile.core.model.CollectionResult
@@ -40,10 +41,9 @@ internal class EmptyLibrary : LibraryRepository {
     override val games: StateFlow<List<LibraryGame>> = MutableStateFlow(emptyList())
     override val collections: Flow<List<GameCollection>> = flowOf(emptyList())
     override fun isInLibrary(gameId: String): Flow<Boolean> = flowOf(false)
-    override suspend fun addToLibrary(game: Game) = true
+    override suspend fun addToLibrary(game: Game) = AddResult.Added
     override suspend fun removeFromLibrary(gameId: String) = false
     override fun beginRemove(gameId: String): PendingRemoval? = null
-    override fun isRestorable(gameId: String) = false
     override suspend fun toggleFavorite(gameId: String) = false
     override suspend fun createCollection(name: String): CollectionResult = CollectionResult.Failed
     override suspend fun renameCollection(collectionId: String, name: String): CollectionResult = CollectionResult.Failed

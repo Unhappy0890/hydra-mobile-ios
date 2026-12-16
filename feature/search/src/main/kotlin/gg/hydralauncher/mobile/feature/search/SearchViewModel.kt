@@ -10,6 +10,7 @@ import gg.hydralauncher.mobile.core.data.repository.RecompilationsRepository
 import gg.hydralauncher.mobile.core.data.repository.SearchHistoryRepository
 import gg.hydralauncher.mobile.core.data.util.LoadState
 import gg.hydralauncher.mobile.core.data.util.asLoadState
+import gg.hydralauncher.mobile.core.model.AddResult
 import gg.hydralauncher.mobile.core.model.CatalogueEntry
 import gg.hydralauncher.mobile.core.model.CatalogueFilter
 import gg.hydralauncher.mobile.core.model.CatalogueFilterOption
@@ -251,7 +252,7 @@ class SearchViewModel @Inject constructor(
 
     suspend fun addToLibrary(game: Game): Boolean {
         rememberQuery(query.value)
-        return libraryRepository.addToLibrary(game)
+        return libraryRepository.addToLibrary(game) != AddResult.Failed
     }
 
     private fun rememberQuery(value: String) {

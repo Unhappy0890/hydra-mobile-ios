@@ -140,6 +140,8 @@ data class GameCollection(
     val name: String,
 )
 
+enum class AddResult { Added, Restored, Failed }
+
 /** How creating or renaming a collection went. */
 sealed interface CollectionResult {
     data class Saved(val collection: GameCollection) : CollectionResult

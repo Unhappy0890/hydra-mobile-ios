@@ -111,6 +111,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.rowItemWidth
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Achievement
+import gg.hydralauncher.mobile.core.model.AddResult
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.GameDetails
 import gg.hydralauncher.mobile.core.model.GameRegion
@@ -203,6 +204,7 @@ internal fun GameScreen(
     val scope = rememberCoroutineScope()
 
     val addedMessage = stringResource(R.string.game_added_snackbar)
+    val addFailedMessage = stringResource(R.string.game_add_failed)
     val offlineMessage = stringResource(R.string.game_offline)
     val undoLabel = stringResource(R.string.game_undo)
     val submittedMessage = stringResource(R.string.game_review_submitted)
@@ -227,6 +229,15 @@ internal fun GameScreen(
                 duration = SnackbarDuration.Short,
             )
             if (result == SnackbarResult.ActionPerformed) undo?.invoke()
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.addResults.collect { result ->
+            when (result) {
+                AddResult.Added -> showSnackbar(addedMessage, undo = viewModel::undoAdd)
+                AddResult.Restored -> showSnackbar(addedMessage)
+                AddResult.Failed -> showSnackbar(addFailedMessage)
+            }
         }
     }
 
@@ -283,26 +294,24 @@ internal fun GameScreen(
             },
             onGameClick = onGameClick,
             onAddToLibrary = {
-                val restoring = viewModel.isRestorable
                 if (!account.signedIn) {
                     promptSignIn(signInToAdd)
                 } else if (viewModel.isOffline) {
                     showSnackbar(offlineMessage)
-                } else if (viewModel.addToLibrary()) {
-                    showSnackbar(addedMessage, undo = if (restoring) null else viewModel::undoAdd)
+                } else {
+                    viewModel.addToLibrary()
                 }
             },
             onOptionsClick = { menuOpen = true },
             onToggleFavorite = { if (viewModel.isOffline) showSnackbar(offlineMessage) else viewModel.toggleFavorite() },
             // Favoriting a game that isn't in the library adds it first, so the heart always works.
             onAddAsFavorite = {
-                val restoring = viewModel.isRestorable
                 if (!account.signedIn) {
                     promptSignIn(signInToFavorite)
                 } else if (viewModel.isOffline) {
                     showSnackbar(offlineMessage)
-                } else if (viewModel.addToLibrary(favorite = true)) {
-                    showSnackbar(addedMessage, undo = if (restoring) null else viewModel::undoAdd)
+                } else {
+                    viewModel.addToLibrary(favorite = true)
                 }
             },
             onProfileClick = onProfileClick,

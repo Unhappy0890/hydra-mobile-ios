@@ -45,7 +45,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -96,6 +95,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Achievement
+import gg.hydralauncher.mobile.core.model.AddResult
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
@@ -106,7 +106,6 @@ import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 private val IconSize = 52.dp
 private val IconShape = RoundedCornerShape(6.dp)
@@ -118,12 +117,20 @@ internal fun AchievementsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbarHostState.current
-    val scope = rememberCoroutineScope()
     val addedMessage = stringResource(R.string.game_added_snackbar)
+    val addFailedMessage = stringResource(R.string.game_add_failed)
     val undoLabel = stringResource(R.string.game_undo)
     val account = LocalAccountAccess.current
     val promptSignIn = rememberSignInSnackbar()
     val signInToAdd = stringResource(R.string.game_sign_in_to_add)
+
+    LaunchedEffect(viewModel) {
+        viewModel.addResults.collect { added ->
+            val message = if (added == AddResult.Failed) addFailedMessage else addedMessage
+            val result = snackbar.showSnackbar(message, undoLabel.takeIf { added == AddResult.Added }, duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) viewModel.removeFromLibrary()
+        }
+    }
 
     AchievementsContent(
         uiState = uiState,
@@ -135,12 +142,7 @@ internal fun AchievementsScreen(
         onQueryChange = viewModel::setQuery,
         onAddToLibrary = {
             if (account.signedIn) {
-                val restoring = viewModel.isRestorable
                 viewModel.addToLibrary()
-                scope.launch {
-                    val result = snackbar.showSnackbar(addedMessage, undoLabel.takeUnless { restoring }, duration = SnackbarDuration.Short)
-                    if (result == SnackbarResult.ActionPerformed) viewModel.removeFromLibrary()
-                }
             } else {
                 promptSignIn(signInToAdd)
             }

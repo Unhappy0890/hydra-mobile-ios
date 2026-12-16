@@ -1,6 +1,7 @@
 package gg.hydralauncher.mobile.core.data.repository
 
 import gg.hydralauncher.mobile.core.model.AccountPage
+import gg.hydralauncher.mobile.core.model.AddResult
 import gg.hydralauncher.mobile.core.model.ArtworkKind
 import gg.hydralauncher.mobile.core.model.ArtworkOption
 import gg.hydralauncher.mobile.core.model.BlockedUser
@@ -197,7 +198,7 @@ interface CatalogueRepository {
 }
 
 interface PendingRemoval {
-    fun undo()
+    fun undo(): Boolean
     fun commit(): Deferred<Boolean>
 }
 
@@ -209,12 +210,10 @@ interface LibraryRepository {
     val games: Flow<List<LibraryGame>>
     val collections: Flow<List<GameCollection>>
     fun isInLibrary(gameId: String): Flow<Boolean>
-    suspend fun addToLibrary(game: Game): Boolean
+    suspend fun addToLibrary(game: Game): AddResult
     suspend fun removeFromLibrary(gameId: String): Boolean
 
     fun beginRemove(gameId: String): PendingRemoval?
-
-    fun isRestorable(gameId: String): Boolean
     suspend fun toggleFavorite(gameId: String): Boolean
     /** [CollectionResult.Failed] when signed out or the API refused for another reason. */
     suspend fun createCollection(name: String): CollectionResult

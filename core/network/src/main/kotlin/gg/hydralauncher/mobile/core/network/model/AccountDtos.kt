@@ -109,6 +109,9 @@ data class LibraryGameDto(
 )
 
 @Serializable
+data class OwnedGameDto(val isConcealed: Boolean = false)
+
+@Serializable
 data class CatalogueGameDto(
     val shop: String,
     val objectId: String,
