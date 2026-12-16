@@ -128,6 +128,7 @@ internal fun LibraryWall(
     zoom: () -> Float,
     modifier: Modifier = Modifier,
 ) {
+    if (!frame.isRoomy) return
     val wall = remember(games, classics) { wallOf(games, classics) }
     val context = LocalContext.current
     val density = LocalDensity.current.density
