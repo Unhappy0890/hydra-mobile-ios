@@ -63,8 +63,10 @@ enum MatureCopy {
     }
 
     static let souvenirTitle = "This souvenir may contain inappropriate content"
+    /// A nil or blank title reads "Unknown game" (Kotlin's `ifBlank`).
     static func souvenirMessage(_ gameTitle: String?) -> String {
-        "\(gameTitle ?? "Unknown game") may contain content that is not suitable for all ages. Are you sure you want to view this souvenir?"
+        let title = gameTitle.flatMap { isBlank($0) ? nil : $0 } ?? "Unknown game"
+        return "\(title) may contain content that is not suitable for all ages. Are you sure you want to view this souvenir?"
     }
 }
 

@@ -131,8 +131,9 @@ enum GalleryViewerMath {
         (item.screenshot?.isSpoiler ?? false) && !revealed.contains(item.key)
     }
 
-    /// "2.5×", with the locale's decimal separator.
-    static func zoomLabel(_ scale: CGFloat, locale: Locale) -> String {
+    /// "2.5×", with the decimal separator of the device's language (Android formats it in
+    /// `LocalConfiguration`'s first locale, the device's, not the app's English).
+    static func zoomLabel(_ scale: CGFloat, locale: Locale = DeviceLocale.current) -> String {
         let fixed = JavaFormat.fixed(Double(scale), fractionDigits: 1)
         return fixed.replacingOccurrences(of: ".", with: locale.decimalSeparator ?? ".") + "×"
     }
@@ -148,6 +149,27 @@ enum GalleryViewerMath {
     /// Where the viewer opens: `index` kept within the items.
     static func clampedIndex(_ index: Int, count: Int) -> Int {
         min(max(index, 0), max(count - 1, 0))
+    }
+
+    /// The souvenir on the settled page that still needs the person's OK, unless they just said
+    /// Go back to it. Android asks once the pager settles (`settledPage`), not while it moves.
+    static func pendingMature(settledKey: String?, declinedKey: String?, items: [GalleryItem], warnMature: Bool, revealed: Set<String>) -> Souvenir? {
+        guard let settledKey, settledKey != declinedKey,
+              let item = items.first(where: { $0.key == settledKey }),
+              isMature(item, warnMature: warnMature, revealed: revealed) else { return nil }
+        return item.souvenir
+    }
+
+    /// Where Go back goes: the last page shown uncovered, while it's still in the gallery; nil
+    /// closes the viewer, as Android does when no page was uncovered.
+    static func goBackKey(lastUncoveredKey: String?, items: [GalleryItem]) -> String? {
+        guard let lastUncoveredKey, items.contains(where: { $0.key == lastUncoveredKey }) else { return nil }
+        return lastUncoveredKey
+    }
+
+    /// A souvenir's description shows when it isn't blank (Kotlin's `isNotBlank`).
+    static func description(_ souvenir: Souvenir?) -> String? {
+        souvenir?.achievementDescription.flatMap { isBlank($0) ? nil : $0 }
     }
 }
 
@@ -206,10 +228,7 @@ public struct GalleryViewer: View {
 
     /// The souvenir on the settled page that still needs the person's OK.
     private var pendingMature: Souvenir? {
-        guard let settledKey, settledKey != promptDeclinedKey,
-              let item = items.first(where: { $0.key == settledKey }),
-              GalleryViewerMath.isMature(item, warnMature: warnMature, revealed: revealed) else { return nil }
-        return item.souvenir
+        GalleryViewerMath.pendingMature(settledKey: settledKey, declinedKey: promptDeclinedKey, items: items, warnMature: warnMature, revealed: revealed)
     }
 
     public var body: some View {
@@ -229,6 +248,10 @@ public struct GalleryViewer: View {
             lastIndex = index
             if GalleryViewerMath.shouldLoadMore(page: index, count: items.count) { onLoadMore() }
         }
+        // A new page always opens at 1× (Android resets its one zoom on every page change). The
+        // page left behind resets its own scale, but no longer reports it, so the pager would stay
+        // locked and the zoom pill up after a filmstrip jump made while zoomed in.
+        .onChange(of: currentKey) { zoom = 1 }
         .onChange(of: items.count) {
             if GalleryViewerMath.shouldLoadMore(page: currentIndex, count: items.count) { onLoadMore() }
             if let key = currentKey, !items.contains(where: { $0.key == key }), let item = currentItem {
@@ -244,7 +267,7 @@ public struct GalleryViewer: View {
         .matureContentDialog(
             isPresented: pendingMature != nil,
             title: MatureCopy.souvenirTitle,
-            message: MatureCopy.souvenirMessage(pendingMature.flatMap { $0.game.title.isEmpty ? nil : $0.game.title })
+            message: MatureCopy.souvenirMessage(pendingMature?.game.title)
         ) {
             if let pending = pendingMature {
                 revealed.insert(GalleryItem.souvenir(pending).key)
@@ -252,7 +275,7 @@ public struct GalleryViewer: View {
             }
         } onGoBack: {
             promptDeclinedKey = settledKey
-            if let back = lastUncoveredKey, items.contains(where: { $0.key == back }) {
+            if let back = GalleryViewerMath.goBackKey(lastUncoveredKey: lastUncoveredKey, items: items) {
                 scroll(to: back)
             } else {
                 onDismiss()
@@ -296,9 +319,14 @@ public struct GalleryViewer: View {
     }
 
     private func scroll(to key: String) {
-        withAnimation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion)) { currentKey = key }
-        // A programmatic scroll may not report a phase change; settle on the target.
-        settledKey = key
+        // Settles when the scroll ends, like Android's `animateScrollToPage`: a jump onto a mature
+        // souvenir asks once it's in place. A programmatic scroll may not report a phase change,
+        // so the completion settles it.
+        withAnimation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion)) {
+            currentKey = key
+        } completion: {
+            if currentKey == key { settledKey = key }
+        }
     }
 
     // MARK: Chrome
@@ -404,8 +432,16 @@ private struct GalleryPage: View {
                 guard interactive else { return }
                 toggleZoom(at: CGPoint(x: size.width / 2, y: size.height / 2), zoomIn: action.direction == .zoomIn)
             }
-            .accessibilityAction(named: Text(chromeVisible ? "Hide details" : "Show details")) { onTap() }
-            .accessibilityAction(named: Text("Spoiler, tap to reveal")) { if spoiler { onReveal() } }
+            // Android labels the tap only where it does something: the chrome toggle on the
+            // current uncovered page, the reveal on a spoiler.
+            .accessibilityActions {
+                if interactive {
+                    Button(chromeVisible ? "Hide details" : "Show details") { onTap() }
+                }
+                if spoiler {
+                    Button("Spoiler, tap to reveal") { onReveal() }
+                }
+            }
             .onChange(of: isCurrent) { if !isCurrent { reset() } }
             .onChange(of: scale) { if isCurrent { zoom = scale } }
     }
@@ -531,12 +567,11 @@ private struct GalleryTopBar: View {
 /// "2.5×  Double-tap to reset" while zoomed.
 private struct ZoomPill: View {
     let scale: CGFloat
-    @Environment(\.locale) private var locale
 
     var body: some View {
         HStack(spacing: 8) {
             HydraIconImage(.maximize).font(.system(size: 12, weight: .semibold)).foregroundStyle(HydraColors.muted)
-            Text(GalleryViewerMath.zoomLabel(scale, locale: locale)).foregroundStyle(HydraColors.muted)
+            Text(GalleryViewerMath.zoomLabel(scale)).foregroundStyle(HydraColors.muted)
             Text("Double-tap to reset").foregroundStyle(HydraColors.secondary)
         }
         .font(HydraFont.labelMedium)
@@ -625,7 +660,7 @@ private struct GalleryInfo: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            if let description = item.souvenir?.achievementDescription, !description.trimmingCharacters(in: .whitespaces).isEmpty {
+            if let description = GalleryViewerMath.description(item.souvenir) {
                 Text(description)
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.body)
