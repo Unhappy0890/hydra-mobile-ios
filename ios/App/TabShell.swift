@@ -19,6 +19,8 @@ struct TabShell: View {
     @State private var tab: AppTab = .home
     @State private var paths: [AppTab: [AppRoute]] = [:]
     @State private var toast: Toast?
+    @Environment(\.screen) private var screen
+    @Environment(PushCenter.self) private var push: PushCenter?
 
     var body: some View {
         TabView(selection: selection) {
@@ -46,6 +48,37 @@ struct TabShell: View {
         .environment(\.account, AccountAccess(signedIn: model.signedIn, requestSignIn: { model.requestSignIn() }))
         .environment(\.toast, ToastAction { toast = $0 })
         .environment(\.isOffline, model.offline)
+        // Android reports the shown back-stack entry: the tab on the tabs, else the route on top.
+        .onChange(of: shownScreen, initial: true) { screen(shownScreen.name) }
+        .onChange(of: push?.pending, initial: true) {
+            if let pending = push?.pending { open(pending) }
+        }
+        .task { await push?.notificationPermissionEffect() }
+    }
+
+    /// What's on screen: the selected tab's top route, or its root. A new value for every push
+    /// and pop, so the same screen twice in a row (game to game) is two screen views.
+    private struct ShownScreen: Equatable {
+        let tab: AppTab
+        let depth: Int
+        let route: AppRoute?
+
+        var name: String { route.map(RouteDestination.screenName(for:)) ?? tab.rawValue }
+    }
+
+    private var shownScreen: ShownScreen {
+        let path = paths[tab] ?? []
+        return ShownScreen(tab: tab, depth: path.count, route: path.last)
+    }
+
+    /// A tapped push: its screen on its tab's stack. Android's `PushNavigationEffect`.
+    private func open(_ pending: PushCenter.Pending) {
+        let (destination, route) = pending.target.destination
+        tab = destination
+        var path = paths[destination] ?? []
+        if !(pending.target.singleTop && path.last == route) { path.append(route) }
+        paths[destination] = path
+        push?.consume(pending)
     }
 
     /// Reselecting the current tab pops it to its root.

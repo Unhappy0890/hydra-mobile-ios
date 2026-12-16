@@ -1,0 +1,63 @@
+import UIKit
+import UserNotifications
+import os
+
+/// UIKit's side of the app: launch, the APNs token, and notifications shown or tapped. Android's
+/// `HydraApplication.onCreate` (start push, analytics and the foreground tracker),
+/// `HydraMessagingService` and `MainActivity.openPush`.
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    private static let logger = Logger(subsystem: "gg.hydralauncher.mobile", category: "Push")
+
+    private var services: AppServices { .shared }
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        // Before launch finishes, or the tap that launched the app is never delivered.
+        UNUserNotificationCenter.current().delegate = self
+        services.start()
+        #if DEBUG
+        openLaunchArgumentPush()
+        #endif
+        return true
+    }
+
+    #if DEBUG
+    /// `-HydraOpenPush '<APNs payload JSON>'` (Debug only) opens the app as if that push was
+    /// tapped, to check where a payload leads without a device or a notification permission.
+    /// Read from the arguments themselves: `UserDefaults` takes a `{…}` value for a property list and drops it.
+    private func openLaunchArgumentPush() {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let flag = arguments.firstIndex(of: "-HydraOpenPush"), arguments.indices.contains(flag + 1),
+              let userInfo = try? JSONSerialization.jsonObject(with: Data(arguments[flag + 1].utf8)) as? [String: Any] else { return }
+        services.pushCenter.open(PushMessage.data(userInfo: userInfo))
+    }
+    #endif
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        services.pushRegistrar.didRegister(deviceToken: deviceToken)
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
+        services.pushRegistrar.didFailToRegister(error: error)
+    }
+
+    // MARK: UNUserNotificationCenterDelegate
+
+    /// A push arrived while Hydra is on screen. Android shows nothing then.
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        let data = PushMessage.data(userInfo: notification.request.content.userInfo)
+        Self.logger.debug("Push in the foreground, not shown: \(data[PushMessage.kind] ?? "?", privacy: .public)")
+        return services.pushNotifier.foregroundPresentation()
+    }
+
+    /// A notification was tapped. Android's `PushIntents.contentIntent` → `MainActivity.openPush`.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        services.pushCenter.open(PushMessage.data(userInfo: response.notification.request.content.userInfo))
+    }
+}

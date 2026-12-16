@@ -71,3 +71,38 @@ struct RouteDestination: View {
         }
     }
 }
+
+extension RouteDestination {
+    /// The analytics name of `route`: Android's `screenNameOf` on the Kotlin route each case ports
+    /// (`ReviewThreadRoute` → `review_thread`). `TabShell` reports it whenever the route shows.
+    static func screenName(for route: AppRoute) -> String {
+        AnalyticsRules.screenName(route: kotlinRoute(for: route))
+    }
+
+    private static func kotlinRoute(for route: AppRoute) -> String {
+        switch route {
+        case .game: "GameRoute"
+        case .achievements: "AchievementsRoute"
+        case .compareAchievements: "CompareAchievementsRoute"
+        case .reviews: "ReviewsRoute"
+        case .reviewThread: "ReviewThreadRoute"
+        case .leaderboard: "LeaderboardRoute"
+        case .leaderboardStats: "LeaderboardStatsRoute"
+        case .gameScreenshots: "GameScreenshotsRoute"
+        case .screenshot: "ScreenshotRoute"
+        case .cloudSaves: "CloudSavesRoute"
+        case .gameCloud: "GameCloudRoute"
+        case .cloudGift: "CloudGiftRoute"
+        case .recompilation: "RecompilationRoute"
+        case .profile: "ProfileRoute"
+        case .conversation: "ConversationRoute"
+        case .officialChat: "OfficialChatRoute"
+        case .profileFriends: "ProfileFriendsRoute"
+        case .notifications: "NotificationsRoute"
+        case .search: "SearchRoute"
+        case .hiddenGames: "HiddenGamesRoute"
+        case .blockedUsers: "BlockedUsersRoute"
+        case .settingsSection: "SettingsSectionRoute"
+        }
+    }
+}

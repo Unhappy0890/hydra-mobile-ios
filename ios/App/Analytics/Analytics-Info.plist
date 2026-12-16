@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Merged into the generated Info.plist (GENERATE_INFOPLIST_FILE). Android's BuildConfig.POSTHOG_TOKEN and
+  ANALYTICS_CONFIG_URL: set HYDRA_POSTHOG_TOKEN and HYDRA_ANALYTICS_CONFIG_URL (environment or xcodebuild
+  build settings). Both stay empty unless HYDRA_ENVIRONMENT=production, as Android's staging builds.
+-->
+<plist version="1.0">
+<dict>
+	<key>HydraAnalyticsConfigURL</key>
+	<string>$(HYDRA_ANALYTICS_CONFIG_URL_$(HYDRA_ENVIRONMENT))</string>
+	<key>HydraPostHogToken</key>
+	<string>$(HYDRA_POSTHOG_TOKEN_$(HYDRA_ENVIRONMENT))</string>
+</dict>
+</plist>

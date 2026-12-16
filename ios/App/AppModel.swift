@@ -31,6 +31,7 @@ final class AppModel {
     let signInPresenter: SignInPresenter
 
     @ObservationIgnored private let dependencies: HydraDependencies
+    @ObservationIgnored private let analytics: Analytics
     @ObservationIgnored private var onboardingCompleted: Bool?
     @ObservationIgnored private var restored = false
 
@@ -38,11 +39,12 @@ final class AppModel {
     private static let offlineGrace: Duration = .milliseconds(1_500)
 
     // TODO(leaderboards): hide the Ranking tab unless LeaderboardsRepository.features is enabled.
-    // Push (`pushAvailable`, `openPush`, the permission prompt) and analytics are out of scope for
-    // now; both observe `SessionRepository.signedIn` / `restored` on Android, so they need no hook here.
+    // Push (`pushAvailable`, `openPush`, the permission prompt) lives in `PushCenter`, which the
+    // tabs use; analytics follows the session itself and only needs the launch phase from here.
 
-    init(dependencies: HydraDependencies) {
+    init(dependencies: HydraDependencies, analytics: Analytics = AppServices.shared.analytics) {
         self.dependencies = dependencies
+        self.analytics = analytics
         signInPresenter = SignInPresenter(session: dependencies.session)
         displayPreferences = dependencies.displayPreferences.currentPreferences
     }
@@ -93,12 +95,20 @@ final class AppModel {
     /// Onboarding (with the first-entrance splash) until it's finished once, then the tabs. Signing
     /// out resets onboarding, so it shows again.
     private func updateLaunch() {
-        guard restored, let onboardingCompleted else {
-            launch = .loading
-            return
+        let next: Launch
+        if restored, let onboardingCompleted {
+            next = onboardingCompleted ? .main : .onboarding
+        } else {
+            next = .loading
         }
-        launch = onboardingCompleted ? .main : .onboarding
+        guard next != launch else { return }
+        launch = next
+        // Android's `launchState.collect { … }`: the first screen counts as the app's start.
+        if next != .loading { analytics.started() }
+        if next == .onboarding { analytics.screen(Self.onboardingScreen) }
     }
+
+    private static let onboardingScreen = "onboarding"
 
     private func observeSignedIn() async {
         for await signedIn in dependencies.session.signedIn {
