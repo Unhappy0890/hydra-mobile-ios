@@ -44,6 +44,8 @@ internal class NetworkCloudRepository @Inject constructor(
         .map { it?.cloudSubscription()?.active == true }
         .stateIn(scope, SharingStarted.Eagerly, account.me.value?.cloudSubscription()?.active == true)
 
+    override val confirmedMembership: StateFlow<Boolean?> = account.confirmedMembership
+
     private val changeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     override val changes: SharedFlow<Unit> = changeEvents.asSharedFlow()
 

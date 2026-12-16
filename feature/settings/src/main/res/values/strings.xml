@@ -58,6 +58,7 @@
     <string name="settings_section_classics">Hydra Classics</string>
     <string name="settings_app_icon">App icon</string>
     <string name="settings_app_icon_note">Your home screen updates a moment after you leave Hydra.</string>
+    <string name="settings_app_icon_members">Cloud members</string>
     <string name="settings_app_icon_default">Default</string>
     <string name="settings_app_icon_graphite">Graphite</string>
     <string name="settings_app_icon_bone">Bone</string>

@@ -405,6 +405,8 @@ private fun AppRows(state: SettingsUiState.Success, viewModel: SettingsViewModel
 
     if (iconDialogOpen) {
         val close = { iconDialogOpen = false }
+        val isMember = state.settings.cloud?.active == true
+        val membersOnly = stringResource(R.string.settings_app_icon_members)
         ChoiceDialog(
             title = stringResource(R.string.settings_app_icon),
             options = AppIcon.entries.map { it to it.label },
@@ -416,6 +418,7 @@ private fun AppRows(state: SettingsUiState.Success, viewModel: SettingsViewModel
             onDismiss = close,
             note = stringResource(R.string.settings_app_icon_note),
             preview = { AppIconPreview(it) },
+            unavailableReason = { if (it.cloudMembersOnly && !isMember) membersOnly else null },
         )
     }
 }

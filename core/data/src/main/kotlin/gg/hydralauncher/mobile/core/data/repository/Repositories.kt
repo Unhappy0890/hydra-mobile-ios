@@ -426,6 +426,8 @@ interface RecompilationsRepository {
 interface CloudRepository {
     val cloudActive: StateFlow<Boolean>
 
+    val confirmedMembership: StateFlow<Boolean?>
+
     val changes: SharedFlow<Unit>
 
     suspend fun cloudGames(): List<CloudGame>

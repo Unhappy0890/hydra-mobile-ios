@@ -19,4 +19,10 @@ data class DisplayPreferences(
 
 enum class TrailerAutoplay { Off, WifiOnly, Always }
 
-enum class AppIcon { Default, Graphite, Bone, Cloud, CloudTeal }
+enum class AppIcon(val cloudMembersOnly: Boolean = false) {
+    Default,
+    Graphite,
+    Bone,
+    Cloud(cloudMembersOnly = true),
+    CloudTeal(cloudMembersOnly = true),
+}
