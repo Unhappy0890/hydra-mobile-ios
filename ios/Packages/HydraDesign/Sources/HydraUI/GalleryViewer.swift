@@ -605,6 +605,8 @@ private struct Filmstrip: View {
             .contentMargins(.horizontal, 16, for: .scrollContent)
             .scrollIndicators(.hidden)
             .scrollPosition($position, anchor: .leading)
+            // A horizontal scroll view takes all the height it's offered; the strip is one row.
+            .frame(height: 45)
             .padding(.bottom, 10)
             .onAppear { position.scrollTo(id: GalleryViewerMath.filmstripLeadingIndex(selected: selected), anchor: .leading) }
             .onChange(of: selected) {

@@ -6,13 +6,19 @@ import HydraData
 /// Every HydraUI composite on fake data, on Hydra's background: the shared pieces features build
 /// screens from (core/ui on Android). A preview, and a screen a debug build can push.
 public struct HydraUICatalog: View {
-    public init() {}
+    private let sections: [UICatalogSection]
+
+    /// `only` limits the catalog to the sections with these ids (`library`, `reviews`, `gallery`…),
+    /// for snapshots; nil shows them all.
+    public init(only: [String]? = nil) {
+        sections = only.map { ids in UICatalogSection.allCases.filter { ids.contains($0.rawValue) } } ?? UICatalogSection.allCases
+    }
 
     public var body: some View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
-                    ForEach(UICatalogSection.allCases) { section in
+                    ForEach(sections) { section in
                         SectionHeader(section.title)
                         section.content
                             .padding(.horizontal, 16)
@@ -25,7 +31,7 @@ public struct HydraUICatalog: View {
             .scrollToTopOnTabReselect()
             .background(HydraColors.background)
             .navigationTitle("HydraUI")
-            .navigationSubtitle("\(UICatalogSection.allCases.count) sections")
+            .navigationSubtitle(plural(sections.count, one: "section", other: "sections"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { CatalogSortAction() }
             }
