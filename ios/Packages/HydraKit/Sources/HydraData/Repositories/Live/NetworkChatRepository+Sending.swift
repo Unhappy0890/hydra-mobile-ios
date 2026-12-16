@@ -125,21 +125,22 @@ extension NetworkChatRepository {
             let attachments = ids.enumerated().map { index, id in
                 SendChatAttachmentDTO(id: id, spoiler: index < held.spoilers.count ? held.spoilers[index] : false)
             }
-            return try await sendChatImages(
-                friendId,
-                SendChatMessageRequestDTO(body: held.text, clientNonce: messageId, replyToSeq: held.replyToSeq, attachments: attachments)
+            return try await api.sendChatImages(
+                friendId: friendId,
+                request: SendChatMessageRequestDTO(body: held.text, clientNonce: messageId, replyToSeq: held.replyToSeq, attachments: attachments)
             )
         }
         if case let .success((status, body)) = result {
+            let body = JSONValue.object(body)
             if status == 201 {
-                let delivered = try HydraJSON.decoder().decode(ChatMessageDTO.self, from: body).toMessage(myId: me)
+                let delivered = try body.decoded(ChatMessageDTO.self).toMessage(myId: me)
                 holder.update { $0.messages = $0.messages.mergedWith([delivered], keepReactions: true) }
                 settled(messageId)
                 // Sending moves your read pointer past everything before it.
                 setUnread(friendId, 0)
                 jobs.withLock { _ = $0.lastTypingPing.removeValue(forKey: friendId) }
             } else {
-                let pending = try HydraJSON.decoder().decode(ChatPendingMessageDTO.self, from: body).toMessage()
+                let pending = try body.decoded(ChatPendingMessageDTO.self).toMessage()
                 holder.update { thread in
                     thread.messages = thread.messages.map { message in
                         guard message.id == messageId else { return message }
@@ -169,20 +170,6 @@ extension NetworkChatRepository {
             }
         }
         return code == ChatErrorCode.rateLimited ? .rateLimited(untilMillis: sendWindow.rejected(), kept: true) : .failed
-    }
-
-    /// Kotlin's `api.sendChatImages` as Retrofit's `Response<JsonObject>`: the 2xx status (201
-    /// stored, 202 held) and a body that is a JSON object. `HydraAPI.sendChatImages` drops the status.
-    private func sendChatImages(_ friendId: String, _ request: SendChatMessageRequestDTO) async throws -> (status: Int, body: Data) {
-        let (data, status) = try await api.client.exchange(
-            HTTPRequest.json(.post, "profile/chats/\(friendId.pathSegment)/messages", body: request)
-        )
-        do {
-            _ = try HydraJSON.decoder().decode(JSONObject.self, from: data)
-        } catch {
-            throw APIError.decoding("POST profile/chats/…/messages: \(error)")
-        }
-        return (status, data)
     }
 
     /// Reserves and uploads the images of `held` that aren't up yet, side by side.

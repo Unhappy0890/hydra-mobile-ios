@@ -38,6 +38,29 @@ import Testing
         }
     }
 
+    @Test func aSavedNilIsACopyToo() async throws {
+        let first: [String]? = try await store.fetchOptional(.browse, key: "maybe") { nil }
+        #expect(first == nil)
+
+        // The API had nothing last time; offline, that is still the answer rather than a failure.
+        let fellBack = Mutex(false)
+        let saved: [String]? = try await store.fetchOptional(.browse, key: "maybe", onFallback: { fellBack.withLock { $0 = true } }) {
+            throw APIError.offline
+        }
+        #expect(saved == nil)
+        #expect(fellBack.withLock { $0 })
+
+        _ = try await store.fetchOptional(.browse, key: "maybe") { ["Ana"] }
+        let again: [String]? = try await store.fetchOptional(.browse, key: "maybe") { throw APIError.offline }
+        #expect(again == ["Ana"])
+    }
+
+    @Test func optionalOfflineWithoutACopyStillFails() async {
+        await #expect(throws: APIError.offline) {
+            let _: [String]? = try await store.fetchOptional(.browse, key: "never") { throw APIError.offline }
+        }
+    }
+
     @Test func anHttpErrorIsNeverMaskedByTheCopy() async throws {
         _ = try await store.fetch(.browse, key: "names") { ["Ana"] }
         let gone = APIError.http(status: 404, body: Data())

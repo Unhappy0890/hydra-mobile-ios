@@ -43,6 +43,11 @@ public enum JSONValue: Codable, Sendable, Hashable {
         }
     }
 
+    /// Kotlin's `decodeFromJsonElement`: this value read as a `T`.
+    public func decoded<T: Decodable>(_ type: T.Type = T.self) throws -> T {
+        try HydraJSON.decoder().decode(T.self, from: HydraJSON.encoder().encode(self))
+    }
+
     /// Kotlin's `JsonPrimitive.content`: the text of a string, number or boolean; nil for null and containers.
     public var content: String? {
         switch self {

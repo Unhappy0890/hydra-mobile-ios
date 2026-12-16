@@ -596,7 +596,7 @@ import Testing
         table["GET /profile/games"] = .json("[\(game("1", favorite: true))]")
         #expect(try await library.toggleFavorite(gameId: "steam:1"))
         let saved = try await eventually { () async -> [LibraryGameDTO]? in
-            let copy = await RawBodyCache.read(offline.store, .account, key: "library/games", as: [LibraryGameDTO].self)
+            let copy = await offline.store.read(.account, key: "library/games", as: [LibraryGameDTO].self)
             return copy?.single?.isFavorite == true ? copy : nil
         }
         #expect(saved.single?.objectId == "1")
@@ -611,7 +611,7 @@ import Testing
         table["GET /profile/games"] = .json(#"{"not":"a list"}"#)
         #expect(try await library.sync() == false)
 
-        let saved = await RawBodyCache.read(offline.store, .account, key: "library/games", as: [LibraryGameDTO].self)
+        let saved = await offline.store.read(.account, key: "library/games", as: [LibraryGameDTO].self)
         #expect(saved?.map(\.objectId) == ["1"])
     }
 }

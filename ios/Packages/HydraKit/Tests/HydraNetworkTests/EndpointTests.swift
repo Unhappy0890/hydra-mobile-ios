@@ -286,8 +286,26 @@ import Testing
         let recorder = EndpointRecorder(status: 202, response: #"{"clientNonce":"n","status":"checking"}"#)
         let request = SendChatMessageRequestDTO(body: "", clientNonce: "n", attachments: [SendChatAttachmentDTO(id: "a1", spoiler: true)])
         let answer = try await recorder.api.sendChatImages(friendId: "f1", request: request)
-        #expect(answer["status"] == .string("checking"))
+        #expect(answer.status == 202)
+        #expect(answer.body["status"] == .string("checking"))
         #expect(recorder.request.body == #"{"attachments":[{"id":"a1","spoiler":true}],"body":"","clientNonce":"n"}"#)
+    }
+
+    @Test func sendChatImagesReportsTheStoredStatusAndDecodesIntoTheDTO() async throws {
+        let recorder = EndpointRecorder(status: 201, response: """
+            {"seq":4,"senderId":"me","body":"","clientNonce":"n","createdAt":"2025-01-01T00:00:00.000Z"}
+            """)
+        let answer = try await recorder.api.sendChatImages(friendId: "f1", request: SendChatMessageRequestDTO(body: "", clientNonce: "n"))
+        #expect(answer.status == 201)
+        #expect(recorder.request.path == "/profile/chats/f1/messages")
+        #expect(try JSONValue.object(answer.body).decoded(ChatMessageDTO.self).seq == 4)
+    }
+
+    @Test func sendChatImagesRejectsABodyThatIsNotAnObject() async throws {
+        let recorder = EndpointRecorder(status: 201, response: "[1]")
+        await #expect(throws: APIError.self) {
+            _ = try await recorder.api.sendChatImages(friendId: "f1", request: SendChatMessageRequestDTO(body: "", clientNonce: "n"))
+        }
     }
 
     @Test func chatReactionUsesTheSeqInThePath() async throws {

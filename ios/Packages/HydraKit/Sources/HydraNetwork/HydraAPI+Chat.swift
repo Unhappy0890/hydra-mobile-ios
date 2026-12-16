@@ -59,13 +59,19 @@ extension HydraAPI {
     }
 
     /// A message with images: 201 with the stored message, or 202 with a `ChatPendingMessageDTO`
-    /// while the API checks the images. Errors throw `APIError`. `HTTPClient` doesn't expose the
-    /// status code, so tell the two apart by shape: the stored message has `seq`, the pending one
-    /// has `status`.
-    public func sendChatImages(friendId: String, request: SendChatMessageRequestDTO) async throws -> JSONObject {
-        try await client.decode(
-            HTTPRequest.json(.post, "profile/chats/\(friendId.pathSegment)/messages", body: request)
-        )
+    /// while the API checks the images. Retrofit's `Response<JsonObject>`: the 2xx `status` says
+    /// which of the two `body` is (decode it with `JSONValue.decoded`). Errors throw `APIError`.
+    public func sendChatImages(
+        friendId: String,
+        request: SendChatMessageRequestDTO
+    ) async throws -> (status: Int, body: JSONObject) {
+        let request = try HTTPRequest.json(.post, "profile/chats/\(friendId.pathSegment)/messages", body: request)
+        let (data, status) = try await client.exchange(request)
+        do {
+            return (status, try HydraJSON.decoder().decode(JSONObject.self, from: data))
+        } catch {
+            throw APIError.decoding("\(request.method.rawValue) \(request.path): \(error)")
+        }
     }
 
     /// Reserves an image upload. 503 `chat/attachments-unavailable` while images can't be checked.
