@@ -1,0 +1,81 @@
+import CoreGraphics
+import CoreMotion
+import Observation
+
+/// How far the phone is tilted from the way it's being held, as x (roll) and y (pitch) in −1…1.
+/// Uses device motion without the magnetometer (Android's game rotation vector), so it needs no
+/// touch; the resting angle slowly follows the phone, so only movement shows. Stays at zero while
+/// stopped or on devices without the sensor (the simulator).
+@MainActor @Observable
+final class DeviceTilt {
+    private(set) var offset: CGPoint = .zero
+
+    /// Made on the first start: SwiftUI builds a `DeviceTilt` each time it re-creates the hero's
+    /// struct and keeps only the first, so `init` stays free.
+    @ObservationIgnored private var manager: CMMotionManager?
+    @ObservationIgnored private var filter = TiltFilter()
+    @ObservationIgnored private var running = false
+
+    /// Android's `SENSOR_DELAY_GAME`.
+    private static let updateInterval = 1.0 / 50
+
+    func start() {
+        guard !running else { return }
+        let manager = manager ?? CMMotionManager()
+        self.manager = manager
+        guard manager.isDeviceMotionAvailable else { return }
+        running = true
+        filter = TiltFilter()
+        manager.deviceMotionUpdateInterval = Self.updateInterval
+        manager.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self] motion, _ in
+            guard let attitude = motion?.attitude else { return }
+            // Core Motion's pitch and roll turn the other way from Android's `getOrientation`.
+            let pitch = -attitude.pitch
+            let roll = -attitude.roll
+            MainActor.assumeIsolated { self?.receive(pitch: pitch, roll: roll) }
+        }
+    }
+
+    func stop() {
+        guard running else { return }
+        manager?.stopDeviceMotionUpdates()
+        running = false
+        offset = .zero
+    }
+
+    private func receive(pitch: Double, roll: Double) {
+        guard running else { return }
+        offset = filter.update(pitch: pitch, roll: roll)
+    }
+}
+
+/// The smoothing behind `DeviceTilt`, kept pure for tests.
+struct TiltFilter: Equatable {
+    /// Tilt that reaches full strength (±1) at this many radians away from the resting angle.
+    static let maxTiltRadians = 0.35
+    /// How fast the resting angle follows the phone, so a new grip settles back to neutral.
+    static let restFollow = 0.02
+    /// Smoothing of the output; lower is calmer.
+    static let smoothing = 0.15
+
+    private var restPitch: Double?
+    private var restRoll: Double?
+    private(set) var x = 0.0
+    private(set) var y = 0.0
+
+    mutating func update(pitch: Double, roll: Double) -> CGPoint {
+        var restPitch = restPitch ?? pitch
+        var restRoll = restRoll ?? roll
+        restPitch += (pitch - restPitch) * Self.restFollow
+        restRoll += (roll - restRoll) * Self.restFollow
+        self.restPitch = restPitch
+        self.restRoll = restRoll
+        let targetX = Self.clamp((roll - restRoll) / Self.maxTiltRadians)
+        let targetY = Self.clamp((pitch - restPitch) / Self.maxTiltRadians)
+        x += (targetX - x) * Self.smoothing
+        y += (targetY - y) * Self.smoothing
+        return CGPoint(x: x, y: y)
+    }
+
+    private static func clamp(_ value: Double) -> Double { min(max(value, -1), 1) }
+}
