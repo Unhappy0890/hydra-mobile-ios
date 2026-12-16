@@ -6,16 +6,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -42,10 +38,11 @@ import androidx.compose.ui.zIndex
 import gg.hydralauncher.mobile.core.designsystem.component.HydraBottomSheet
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
-import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.LibraryGame
+import gg.hydralauncher.mobile.core.ui.GameCover
+import gg.hydralauncher.mobile.core.ui.hasClassicCover
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,11 +99,7 @@ internal fun CollectionOrderSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        NetworkImage(
-                            url = game.game.coverUrl,
-                            contentDescription = null,
-                            modifier = Modifier.width(36.dp).height(48.dp).clip(RoundedCornerShape(4.dp)),
-                        )
+                        GameCover(url = game.game.coverUrl, width = 32.dp, cornerRadius = 4.dp, classic = game.hasClassicCover)
                         Text(
                             game.game.title,
                             style = MaterialTheme.typography.bodyMedium,

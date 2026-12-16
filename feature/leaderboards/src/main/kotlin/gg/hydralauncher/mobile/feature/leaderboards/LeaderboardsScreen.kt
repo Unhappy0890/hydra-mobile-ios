@@ -69,6 +69,7 @@ import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.LeaderboardUser
 import gg.hydralauncher.mobile.core.model.LeaderboardValueKind
+import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.MyGameRanking
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
@@ -369,7 +370,14 @@ private fun LazyListScope.gameRows(
                     minHeight = GAME_ROW_HEIGHT,
                     titleSize = 14,
                     lineGap = 2,
-                    art = { GameCover(url = game.coverUrl ?: game.heroUrl.orEmpty(), width = 44.dp, cornerRadius = 4.dp) },
+                    art = {
+                        GameCover(
+                            url = game.coverUrl ?: game.heroUrl.orEmpty(),
+                            width = 44.dp,
+                            cornerRadius = 4.dp,
+                            classic = game.gameId.substringBefore(':') == LibraryGame.CLASSICS_SHOP,
+                        )
+                    },
                 ) { RaceLine(standing, GamePlaytime, me, game.gameId == closest) }
             }
         }

@@ -51,6 +51,7 @@ import gg.hydralauncher.mobile.core.model.UserProfile
 import gg.hydralauncher.mobile.core.ui.GameActivityLine
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.UserAvatar
+import gg.hydralauncher.mobile.core.ui.hasClassicCover
 import gg.hydralauncher.mobile.core.ui.libraryPlaytime
 
 /** The API's limit on a report's description. */
@@ -263,7 +264,7 @@ internal fun GameActionsSheet(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            GameCover(game.game.coverUrl, width = 48.dp, cornerRadius = 4.dp)
+            GameCover(game.game.coverUrl, width = 48.dp, cornerRadius = 4.dp, classic = game.hasClassicCover)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(game.game.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(

@@ -44,6 +44,7 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.hasClassicCover
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -199,7 +200,7 @@ private fun HiddenGameRow(game: LibraryGame, restoring: Boolean, onClick: () -> 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        GameCover(url = game.game.coverUrl, width = 44.dp, cornerRadius = 6.dp)
+        GameCover(url = game.game.coverUrl, width = 44.dp, cornerRadius = 6.dp, classic = game.hasClassicCover)
         Text(
             game.game.title,
             style = MaterialTheme.typography.bodyLarge,

@@ -71,6 +71,7 @@ import gg.hydralauncher.mobile.core.ui.SheetTitle
 import gg.hydralauncher.mobile.core.ui.classicsBadgeLabel
 import gg.hydralauncher.mobile.core.ui.formatPlaytime
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
+import gg.hydralauncher.mobile.core.ui.hasClassicCover
 import kotlinx.coroutines.launch
 
 /**
@@ -130,7 +131,7 @@ internal fun GameActionsSheet(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            GameCover(url = game.game.coverUrl, width = 44.dp)
+            GameCover(url = game.game.coverUrl, width = 44.dp, classic = game.hasClassicCover)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     game.game.title,

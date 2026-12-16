@@ -125,6 +125,7 @@ import gg.hydralauncher.mobile.core.model.ScreenshotRef
 import gg.hydralauncher.mobile.core.model.SystemRequirements
 import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.core.ui.ClassicsCover
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
@@ -828,12 +829,7 @@ private fun ClassicsHero(game: Game, bar: HeroBarState, bookmark: (@Composable (
                     .border(1.dp, Color.White.copy(alpha = 0.12f), coverShape),
                 contentAlignment = Alignment.Center,
             ) {
-                NetworkImage(
-                    url = game.coverUrl.takeIf { it.isNotBlank() },
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                ClassicsCover(game.coverUrl, artFraction = 1f)
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
@@ -1370,7 +1366,7 @@ private fun SimilarGamesSection(games: List<Game>, onGameClick: (String) -> Unit
                             .clickable(role = Role.Button, onClickLabel = game.title) { onGameClick(game.id) },
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        GameCover(url = game.coverUrl, width = coverWidth)
+                        GameCover(url = game.coverUrl, width = coverWidth, classic = game.isClassic)
                         Text(
                             game.title,
                             style = MaterialTheme.typography.bodySmall,

@@ -99,6 +99,7 @@ import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.SignInPrompt
 import gg.hydralauncher.mobile.core.ui.SortFilterAction
 import gg.hydralauncher.mobile.core.ui.UserAvatar
+import gg.hydralauncher.mobile.core.ui.hasClassicCover
 import kotlinx.coroutines.launch
 
 /** Bottom sheets the Library tab can show; one at a time. */
@@ -719,7 +720,7 @@ private fun LibrarySearch(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            GameCover(url = entry.game.coverUrl, width = 26.dp, cornerRadius = 3.dp)
+                            GameCover(url = entry.game.coverUrl, width = 26.dp, cornerRadius = 3.dp, classic = entry.hasClassicCover)
                             Text(
                                 entry.game.title,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
