@@ -98,6 +98,7 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.ui.classicsBadgeLabel
 import gg.hydralauncher.mobile.core.ui.rememberDeviceTilt
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
@@ -181,7 +182,10 @@ internal fun ClassicsCoverViewer(
             // Lands face up, the way it left.
             launch { flip.animateTo((flip.value / 360f).roundToInt() * 360f, tween(if (animate) 340 else 0)) }
             launch { tilt.animateTo(Offset.Zero, tween(if (animate) 300 else 0)) }
-            if (animate && origin != null) open.animateTo(0f, tween(340, easing = CloseEasing)) else open.snapTo(0f)
+            // The lift stops once closing starts, but if anything still pre-empts this animation
+            // the viewer must leave anyway; only a real cancellation (the page going) stops it.
+            runCatching { if (animate && origin != null) open.animateTo(0f, tween(340, easing = CloseEasing)) else open.snapTo(0f) }
+            ensureActive()
             currentHidden(false)
             withFrameNanos {}
             currentDismiss()
@@ -195,9 +199,10 @@ internal fun ClassicsCoverViewer(
         scope.launch { if (animate) flip.animateTo(target, FlipSpring) else flip.snapTo(target) }
     }
 
-    // Once the art is in, draw a frame of it over the hero's, hide the hero's and lift off.
-    LaunchedEffect(ratio != null) {
-        if (ratio == null) return@LaunchedEffect
+    // Once the art is in, draw a frame of it over the hero's, hide the hero's and lift off; never
+    // once closing has started, which also cancels a lift under way.
+    LaunchedEffect(ratio != null, closing) {
+        if (ratio == null || closing) return@LaunchedEffect
         withFrameNanos {}
         currentHidden(true)
         if (animate) open.animateTo(1f, OpenSpring) else open.snapTo(1f)

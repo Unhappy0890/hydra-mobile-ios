@@ -179,6 +179,8 @@ struct ClassicsCoverViewer: View {
             onDismiss()
             return
         }
+        // Closed while the art was loading: it's already on its way out, so don't lift it.
+        guard !closing else { return }
         image = loaded
         #if DEBUG
         if DebugOpen.contains("game.coverBack") {
@@ -192,6 +194,7 @@ struct ClassicsCoverViewer: View {
         }
         #endif
         await Task.yield()
+        guard !closing else { return }
         onSourceHiddenChange(true)
         withAnimation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.8)) { open = 1 }
     }
