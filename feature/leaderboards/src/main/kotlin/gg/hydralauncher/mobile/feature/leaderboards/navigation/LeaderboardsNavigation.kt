@@ -49,6 +49,7 @@ fun LeaderboardsTab(
     onStatsClick: () -> Unit,
     onSearchClick: () -> Unit,
     onNotificationsClick: () -> Unit,
+    onMyProfileClick: (UserSummary) -> Unit,
     notificationsBadge: Int,
 ) {
     LeaderboardsScreen(
@@ -57,6 +58,7 @@ fun LeaderboardsTab(
         onStatsClick = onStatsClick,
         onSearchClick = onSearchClick,
         onNotificationsClick = onNotificationsClick,
+        onMyProfileClick = onMyProfileClick,
         notificationsBadge = notificationsBadge,
     )
 }

@@ -24,7 +24,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -55,6 +58,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.LeaderboardEntry
@@ -64,6 +68,8 @@ import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.YouChip
 import java.text.NumberFormat
 import kotlin.math.abs
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 
 private val PlayerWidth = 96.dp
 private val LinkWidth = 64.dp
@@ -106,6 +112,32 @@ internal fun BoardTimeline(
         val endPadding = (centered - after).coerceAtLeast(SidePadding)
         val initial = with(LocalDensity.current) { (startPadding + before - centered).roundToPx() }
         val scroll = rememberSaveable(initial, saver = ScrollState.Saver) { ScrollState(initial) }
+        val density = LocalDensity.current
+        val haptics = rememberHydraHaptics()
+        // Where each node's middle sits in the scrolled row, edges included, so scrolling steps
+        // through them like notches: a tick as each one reaches the middle, a tap for yours.
+        val notches = remember(timeline, startPadding, playerWidth, linkWidth, edgeWidth, density) {
+            with(density) {
+                val players = timeline.ahead.size + 1 + timeline.behind.size
+                val first = startPadding + if (timeline.aheadCount > 0) edgeSpan else 0.dp
+                buildList {
+                    if (timeline.aheadCount > 0) add((startPadding + edgeWidth / 2).toPx())
+                    repeat(players) { add((first + step * it + playerWidth / 2).toPx()) }
+                    if (timeline.behindCount > 0) add((first + step * (players - 1) + playerWidth + linkWidth + edgeWidth / 2).toPx())
+                }
+            }
+        }
+        val viewerNotch = timeline.ahead.size + if (timeline.aheadCount > 0) 1 else 0
+        val viewportMiddle = with(density) { maxWidth.toPx() } / 2
+        LaunchedEffect(scroll, notches, viewportMiddle) {
+            snapshotFlow {
+                val middle = scroll.value + viewportMiddle
+                notches.indices.minBy { abs(notches[it] - middle) }
+            }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { notch -> if (notch == viewerNotch) haptics.tap() else haptics.tick() }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()

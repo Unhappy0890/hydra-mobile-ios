@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.feature.game.navigation
 
+import androidx.compose.runtime.Composable
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
@@ -79,8 +80,8 @@ fun NavGraphBuilder.gameScreen(
     onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onScreenshotsClick: (gameId: String, title: String, mine: Boolean) -> Unit,
     onRankingClick: (gameId: String, title: String, coverUrl: String?, period: LeaderboardPeriod, scope: LeaderboardScope, metricId: String) -> Unit,
-    onCloudSavesClick: (gameId: String, title: String) -> Unit,
     onRecompilationClick: (objectId: String, slug: String) -> Unit,
+    gameMenu: @Composable (gameId: String, open: Boolean, onOpened: () -> Unit) -> Unit,
     onNextSuggestion: (gameId: String) -> Unit,
 ) {
     composable<GameRoute> {
@@ -95,8 +96,8 @@ fun NavGraphBuilder.gameScreen(
                 onScreenshotClick = onScreenshotClick,
                 onScreenshotsClick = onScreenshotsClick,
                 onRankingClick = onRankingClick,
-                onCloudSavesClick = onCloudSavesClick,
                 onRecompilationClick = onRecompilationClick,
+                gameMenu = gameMenu,
                 onNextSuggestion = onNextSuggestion,
             )
         }

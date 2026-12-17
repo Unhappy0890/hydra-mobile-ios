@@ -11,8 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -21,9 +21,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -55,17 +55,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
+import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
-import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.Overline
 import gg.hydralauncher.mobile.core.designsystem.component.StatusBadge
@@ -74,7 +75,9 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ArtworkKind
 import gg.hydralauncher.mobile.core.model.ArtworkOption
 import gg.hydralauncher.mobile.core.model.LibraryGame
+import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.hasClassicCover
 import gg.hydralauncher.mobile.core.ui.libraryPlaytime
 import gg.hydralauncher.mobile.core.ui.rememberLaunchGuard
 import java.io.IOException
@@ -100,25 +103,19 @@ internal fun GamePropertiesPage(
         viewModel.messages.collect { snackbar.showSnackbar(resources.getString(it.text)) }
     }
 
-    Column(modifier.fillMaxSize().background(HydraColors.Background).pointerInput(Unit) {}.statusBarsPadding()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(64.dp).padding(start = 4.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            HydraIconButton(
-                icon = HydraIcons.ArrowBack,
-                contentDescription = stringResource(R.string.library_back),
-                onClick = onBack,
-                style = HydraIconButtonStyle.Plain,
-                size = 48.dp,
-                iconSize = 22.dp,
-            )
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.library_action_properties), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold))
-                Text(game.game.title, style = MaterialTheme.typography.labelMedium, color = HydraColors.Secondary, maxLines = 1)
-            }
-        }
+    Column(modifier.fillMaxSize().background(HydraColors.Background).pointerInput(Unit) {}) {
+        HydraTopAppBar(
+            title = stringResource(R.string.library_action_properties),
+            subtitle = game.game.title,
+            navigationIcon = {
+                HydraTopBarButton(
+                    icon = HydraIcons.ArrowBack,
+                    contentDescription = stringResource(R.string.library_back),
+                    onClick = onBack,
+                    tint = HydraColors.Body,
+                )
+            },
+        )
         HydraDivider(color = HydraColors.Border)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -133,6 +130,7 @@ internal fun GamePropertiesPage(
                 ArtworkSection(game, viewModel)
                 Spacer(Modifier.height(4.dp))
                 DangerZoneSection(game, onRemove, onResetAchievements, onUpdatePlaytime, onResetPlaytime)
+                Spacer(Modifier.navigationBarsPadding())
             }
         }
     }
@@ -197,7 +195,7 @@ private fun ArtworkSection(game: LibraryGame, viewModel: GamePropertiesViewModel
         .padding(14.dp)
     val preview: @Composable (Modifier) -> Unit = { slot ->
         Box(slot, contentAlignment = Alignment.Center) {
-            ArtworkPreview(kind, current)
+            ArtworkPreview(kind, current, game.hasClassicCover)
             if (busy) CircularProgressIndicator(color = HydraColors.Muted, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
         }
     }
@@ -333,13 +331,17 @@ private val PreviewWidth = 98.dp
 private val PreviewHeight = 147.dp
 
 @Composable
-private fun ArtworkPreview(kind: ArtworkKind, url: String?) {
+private fun ArtworkPreview(kind: ArtworkKind, url: String?, classicCover: Boolean) {
     val shape = RoundedCornerShape(if (kind == ArtworkKind.Icon) 16.dp else 4.dp)
     val sized = when (kind) {
         ArtworkKind.Cover -> Modifier.fillMaxSize()
         ArtworkKind.Hero -> Modifier.fillMaxWidth().aspectRatio(1920f / 620f)
         ArtworkKind.Logo -> Modifier.fillMaxWidth().aspectRatio(16f / 9f)
         ArtworkKind.Icon -> Modifier.size(72.dp)
+    }
+    if (kind == ArtworkKind.Cover && classicCover) {
+        GameCover(url = url.orEmpty(), width = PreviewWidth, cornerRadius = 4.dp, classic = true)
+        return
     }
     NetworkImage(
         url = url,

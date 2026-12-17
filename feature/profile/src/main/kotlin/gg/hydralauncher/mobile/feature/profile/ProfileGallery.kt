@@ -1,12 +1,13 @@
 package gg.hydralauncher.mobile.feature.profile
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -18,17 +19,26 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -36,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
@@ -63,7 +74,13 @@ import gg.hydralauncher.mobile.core.ui.thumbnailUrl
 private const val GALLERY_COLUMNS = 3
 private val GalleryGap = 3.dp
 
-internal enum class GalleryFilter { All, Souvenirs, Screenshots }
+private val ChipFade = 16.dp
+
+internal enum class GalleryFilter(@StringRes val label: Int) {
+    All(R.string.profile_gallery_all),
+    Souvenirs(R.string.profile_tab_souvenirs),
+    Screenshots(R.string.profile_tab_screenshots),
+}
 
 internal fun mergeGallery(
     souvenirs: List<Souvenir>,
@@ -131,31 +148,14 @@ internal fun LazyListScope.galleryTab(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (showFilters) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        HydraChip(
-                            label = stringResource(R.string.profile_gallery_all),
-                            onClick = { onFilter(GalleryFilter.All) },
-                            selected = filter == GalleryFilter.All,
-                        )
-                        HydraChip(
-                            label = stringResource(R.string.profile_tab_souvenirs),
-                            onClick = { onFilter(GalleryFilter.Souvenirs) },
-                            selected = filter == GalleryFilter.Souvenirs,
-                            count = souvenirs.total.takeIf { it > 0 },
-                        )
-                        HydraChip(
-                            label = stringResource(R.string.profile_tab_screenshots),
-                            onClick = { onFilter(GalleryFilter.Screenshots) },
-                            selected = filter == GalleryFilter.Screenshots,
-                            count = screenshots.total?.takeIf { it > 0 },
-                        )
-                    }
+                    GalleryFilterChips(
+                        filter = filter,
+                        souvenirCount = souvenirs.total,
+                        screenshotCount = screenshots.total ?: 0,
+                        canSort = canSort,
+                        onFilter = onFilter,
+                        modifier = Modifier.weight(1f),
+                    )
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
@@ -204,6 +204,53 @@ internal fun LazyListScope.galleryTab(
         }
     }
 }
+
+@Composable
+private fun GalleryFilterChips(
+    filter: GalleryFilter,
+    souvenirCount: Int,
+    screenshotCount: Int,
+    canSort: Boolean,
+    onFilter: (GalleryFilter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(filter, canSort, souvenirCount, screenshotCount) { listState.animateScrollToItem(filter.ordinal) }
+    LazyRow(
+        modifier = modifier
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val ltr = layoutDirection == LayoutDirection.Ltr
+                val fade = ChipFade.toPx()
+                val moreOnLeft = if (ltr) listState.canScrollBackward else listState.canScrollForward
+                val moreOnRight = if (ltr) listState.canScrollForward else listState.canScrollBackward
+                if (moreOnLeft) fadeEdge(edge = 0f, inner = fade)
+                if (moreOnRight) fadeEdge(edge = size.width, inner = size.width - fade)
+            },
+        state = listState,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(GalleryFilter.entries) { entry ->
+            HydraChip(
+                label = stringResource(entry.label),
+                onClick = { onFilter(entry) },
+                selected = entry == filter,
+                count = when (entry) {
+                    GalleryFilter.All -> 0
+                    GalleryFilter.Souvenirs -> souvenirCount
+                    GalleryFilter.Screenshots -> screenshotCount
+                }.takeIf { it > 0 },
+            )
+        }
+    }
+}
+
+private fun DrawScope.fadeEdge(edge: Float, inner: Float) = drawRect(
+    Brush.horizontalGradient(colors = listOf(Color.Black, Color.Transparent), startX = inner, endX = edge),
+    blendMode = BlendMode.DstIn,
+)
 
 private fun LazyListScope.souvenirNotices(state: ProfileSouvenirsState, onDismissNotice: () -> Unit) {
     if (state.limitReached) {

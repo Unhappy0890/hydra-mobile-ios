@@ -1,6 +1,8 @@
 package gg.hydralauncher.mobile.core.data.repository
 
 import gg.hydralauncher.mobile.core.model.AccountPage
+import gg.hydralauncher.mobile.core.model.AddResult
+import gg.hydralauncher.mobile.core.model.AppIcon
 import gg.hydralauncher.mobile.core.model.ArtworkKind
 import gg.hydralauncher.mobile.core.model.ArtworkOption
 import gg.hydralauncher.mobile.core.model.BlockedUser
@@ -92,6 +94,7 @@ import gg.hydralauncher.mobile.core.model.UserSettings
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.model.VoteTally
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -195,6 +198,11 @@ interface CatalogueRepository {
     }
 }
 
+interface PendingRemoval {
+    fun undo(): Boolean
+    fun commit(): Deferred<Boolean>
+}
+
 /**
  * The signed-in user's library; empty when signed out. Edits that return a Boolean say whether
  * the API saved them; refused ones are rolled back.
@@ -203,8 +211,10 @@ interface LibraryRepository {
     val games: Flow<List<LibraryGame>>
     val collections: Flow<List<GameCollection>>
     fun isInLibrary(gameId: String): Flow<Boolean>
-    suspend fun addToLibrary(game: Game): Boolean
+    suspend fun addToLibrary(game: Game): AddResult
     suspend fun removeFromLibrary(gameId: String): Boolean
+
+    fun beginRemove(gameId: String): PendingRemoval?
     suspend fun toggleFavorite(gameId: String): Boolean
     /** [CollectionResult.Failed] when signed out or the API refused for another reason. */
     suspend fun createCollection(name: String): CollectionResult
@@ -416,6 +426,8 @@ interface RecompilationsRepository {
 interface CloudRepository {
     val cloudActive: StateFlow<Boolean>
 
+    val confirmedMembership: StateFlow<Boolean?>
+
     val changes: SharedFlow<Unit>
 
     suspend fun cloudGames(): List<CloudGame>
@@ -558,6 +570,7 @@ interface DisplayPreferencesRepository {
     fun setDisableMatureContentAlert(disabled: Boolean)
     fun setLeaderboardFilters(period: LeaderboardPeriod, scope: LeaderboardScope)
     fun setUsageAnalytics(enabled: Boolean)
+    fun setAppIcon(icon: AppIcon)
     fun acknowledgedSouvenirNotice(userId: String): String?
     fun acknowledgeSouvenirNotice(userId: String, visibility: String)
 }

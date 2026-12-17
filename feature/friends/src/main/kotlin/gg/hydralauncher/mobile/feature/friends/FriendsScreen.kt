@@ -63,7 +63,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,8 +85,10 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraPullToRefreshBox
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.StatusDot
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ConversationPaging
@@ -98,6 +99,7 @@ import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.MyAvatarButton
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.SignInPrompt
 import gg.hydralauncher.mobile.core.ui.UserAvatar
@@ -111,6 +113,9 @@ import gg.hydralauncher.mobile.feature.friends.chat.OfficialConversationRow
 import gg.hydralauncher.mobile.feature.friends.chat.OlderFailed
 import gg.hydralauncher.mobile.feature.friends.chat.OlderLoading
 import gg.hydralauncher.mobile.feature.friends.chat.listTime
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
@@ -147,8 +152,14 @@ internal fun FriendsScreen(
         scope.launch { snackbar.showSnackbar(message) }
     }
     val failedMessage = stringResource(R.string.friends_action_failed)
+    val haptics = rememberHydraHaptics()
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
+            when (event) {
+                FriendsEvent.Accepted -> haptics.celebrate()
+                FriendsEvent.Failed, FriendsEvent.Offline -> haptics.error()
+                else -> Unit
+            }
             notify(
                 when (event) {
                     FriendsEvent.Accepted -> acceptedMessage
@@ -161,6 +172,16 @@ internal fun FriendsScreen(
                 },
             )
         }
+    }
+    // A full code that matches nobody answers no, like a wrong answer; a sent request answers yes.
+    // Only changes count, so coming back to a sheet that already shows a result stays quiet.
+    LaunchedEffect(viewModel) {
+        viewModel.addFriendState.map { it.lookup is FriendLookup.NotFound }.distinctUntilChanged().drop(1)
+            .collect { notFound -> if (notFound) haptics.error() }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.addFriendState.map { it.requestSent }.distinctUntilChanged().drop(1)
+            .collect { sent -> if (sent) haptics.success() }
     }
 
     FriendsContent(
@@ -196,6 +217,7 @@ internal fun FriendsScreen(
             }
         },
         onCopyFriendCode = { code ->
+            haptics.success()
             scope.launch {
                 clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Hydra friend code", code)))
                 snackbar.showSnackbar(copiedMessage)
@@ -285,26 +307,26 @@ internal fun FriendsContent(
                 title = stringResource(R.string.friends_title),
                 actions = {
                     if (success != null) {
-                        HydraIconButton(
+                        HydraTopBarButton(
                             icon = HydraIcons.Search,
                             contentDescription = stringResource(
                                 if (searchOpen) R.string.friends_close_search else R.string.friends_search_placeholder,
                             ),
                             onClick = { if (searchOpen) closeSearch() else openSearch() },
-                            style = HydraIconButtonStyle.Plain,
-                            size = 48.dp,
-                            iconSize = 22.dp,
+                            tint = HydraColors.Body,
                         )
-                        HydraIconButton(
+                        HydraTopBarButton(
                             icon = HydraIcons.Pencil,
                             contentDescription = stringResource(R.string.messages_new_conversation),
                             onClick = { pickingFriend = true },
-                            style = HydraIconButtonStyle.Plain,
-                            size = 48.dp,
-                            iconSize = 22.dp,
                             enabled = allFriends.isNotEmpty(),
+                            tint = HydraColors.Body,
                         )
-                        MyAvatarButton(user = success.me, onClick = { onMyProfileClick(success.me) })
+                        MyAvatarButton(
+                            user = success.me,
+                            contentDescription = stringResource(R.string.friends_your_profile_cd),
+                            onClick = { onMyProfileClick(success.me) },
+                        )
                     }
                 },
             )
@@ -720,21 +742,6 @@ internal fun SectionCount(count: Int) {
         fontWeight = FontWeight.Medium,
         color = HydraColors.Secondary,
     )
-}
-
-@Composable
-private fun MyAvatarButton(user: UserSummary, onClick: () -> Unit) {
-    val description = stringResource(R.string.friends_your_profile_cd)
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        UserAvatar(user = user, size = 40.dp, cornerRadius = 8.dp, shared = true)
-    }
 }
 
 @Composable

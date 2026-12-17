@@ -60,6 +60,7 @@ data class RecentGame(
     val achievementsUnlocked: Int,
     val achievementsTotal: Int,
     val isPlayingNow: Boolean,
+    val hasCustomCover: Boolean = false,
 )
 
 data class Souvenir(

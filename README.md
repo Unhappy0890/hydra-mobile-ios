@@ -19,7 +19,7 @@ Native Android companion for [Hydra Launcher](https://github.com/hydralauncher/h
 | Posting reviews | `POST /games/{shop}/{objectId}/reviews` (1–5 stars) |
 | Review threads: replies, voting, replying, deleting your replies | `/games/{shop}/{objectId}/reviews/{id}/answers` (oldest first, 20 a page), `PUT …/{id}/upvote` and `…/downvote` on reviews and replies, `POST …/answers`, `DELETE …/answers/{answerId}`. Replying needs an hour of playtime, as on desktop |
 | Review languages | Reviews and replies written in another language show the API's machine translation for the device language, with desktop's "Show original (translated from …)" toggle. Base languages are compared, so pt-BR reads pt reviews as written; your own always read as written |
-| Onboarding covers | Hydra API `/catalogue/hot` |
+| Onboarding covers | Hydra API `/catalogue/hot`, plus `/catalogue/search` for the classics |
 | Your achievement unlocks | `/users/{your id}/games/achievements` (without Hydra Cloud the API only reports the current session's unlocks) |
 | Recent searches | On the device (`hydra_search` preferences) |
 
@@ -107,6 +107,7 @@ Details worth knowing:
 - Avatars are square with 4dp corners, like desktop. Presence uses the desktop status orb (`#1C9749` online, `#6D6D6D` offline).
 - Hydra Cloud subscribers get an animated sweep-gradient ring around identity avatars. It turns static when system animations are off.
 - Icons are Lucide-style strokes built from SVG path strings (`HydraIcons`).
+- The app icon has five color variants, each an `activity-alias` of `HydraActivity` in `app/src/main/AndroidManifest.xml`. Keep the `.MainActivity` alias name: icons already on people's home screens point to it. The choice is saved at once and the launcher entry changes when the app is left, because Android closes an app whose entry is disabled. The two Cloud colors are for Hydra Cloud members: the icon goes back to Default on sign-out, or once the server says the membership is over.
 
 ## Account data
 

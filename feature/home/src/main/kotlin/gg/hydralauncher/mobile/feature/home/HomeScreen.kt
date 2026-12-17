@@ -55,16 +55,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import gg.hydralauncher.mobile.core.designsystem.component.CountBadge
-import gg.hydralauncher.mobile.core.designsystem.component.CountBadgeMax
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
 import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarLogo
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarRow
 import gg.hydralauncher.mobile.core.designsystem.component.MinCoverWidth
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.SectionHeader
@@ -84,17 +85,17 @@ import gg.hydralauncher.mobile.core.ui.GameActivityLine
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.MyAvatarButton
 import gg.hydralauncher.mobile.core.ui.PlaytimeBadge
 import gg.hydralauncher.mobile.core.ui.RowPageButtons
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.UserAvatar
+import gg.hydralauncher.mobile.core.ui.hasClassicCover
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import gg.hydralauncher.mobile.core.ui.sharedSearchHeader
 import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.launch
-
-internal val TopBarHeight = 64.dp
 
 @Composable
 internal fun HomeScreen(
@@ -161,7 +162,7 @@ internal fun HomeContent(
     val heroPx = with(LocalDensity.current) { HeroHeight.roundToPx() }
     val hasHero = uiState.featured != null || uiState.featuredLoading
     // Transparent over the artwork, filling in with the scroll until the hero is under it.
-    val bar = rememberHeroBarState(listState, TopBarHeight)
+    val bar = rememberHeroBarState(listState, HydraTopBar.Height)
     val barFill = { if (hasHero) bar.fill(HeroHeight) else 1f }
     val heroScroll = { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else heroPx }
     val recentRowState = rememberLazyListState()
@@ -189,7 +190,7 @@ internal fun HomeContent(
                 uiState.featuredLoading -> item(key = "featured-loading") { FeaturedHeroPlaceholder() }
                 // Featured is optional: on error or when nothing is featured, the page starts under the bar.
                 else -> item(key = "top-bar-space") {
-                    Spacer(Modifier.statusBarsPadding().height(TopBarHeight))
+                    Spacer(Modifier.statusBarsPadding().height(HydraTopBar.Height))
                 }
             }
             if (uiState.recentlyPlayed.isNotEmpty()) {
@@ -338,74 +339,34 @@ private fun HomeTopBar(
     onMyProfileClick: (me: UserSummary) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().drawBehind { drawRect(HydraColors.Background, alpha = fill()) }) {
-        Row(
-            modifier = Modifier
-                .statusBarsPadding()
-                .fillMaxWidth()
-                .height(TopBarHeight)
-                .padding(start = 20.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = HydraIcons.HydraLogo,
-                contentDescription = stringResource(R.string.home_title),
-                tint = HydraColors.Muted,
-                modifier = Modifier.size(width = 34.dp, height = 30.dp),
-            )
+        HydraTopBarRow {
+            HydraTopBarLogo(stringResource(R.string.home_title))
             Spacer(Modifier.weight(1f))
-            HydraIconButton(
+            HydraTopBarButton(
                 icon = HydraIcons.Search,
                 contentDescription = stringResource(R.string.home_search),
                 onClick = onSearchClick,
                 modifier = Modifier.sharedSearchHeader(),
                 style = HydraIconButtonStyle.Glass,
-                size = 40.dp,
-                iconSize = 20.dp,
-                tint = HydraColors.Muted,
                 scrimAlpha = { 1f - fill() },
             )
             if (me != null && LocalAccountAccess.current.signedIn) {
-                Box(contentAlignment = Alignment.TopEnd) {
-                    HydraIconButton(
-                        icon = HydraIcons.Bell,
-                        contentDescription = if (notificationsBadge > 0) {
-                            pluralStringResource(R.plurals.home_notifications_unread, notificationsBadge, notificationsBadge)
-                        } else {
-                            stringResource(R.string.home_notifications)
-                        },
-                        onClick = onNotificationsClick,
-                        style = HydraIconButtonStyle.Glass,
-                        size = 40.dp,
-                        iconSize = 20.dp,
-                        tint = HydraColors.Muted,
-                        scrimAlpha = { 1f - fill() },
-                    )
-                    if (notificationsBadge > 0) {
-                        CountBadge(
-                            count = notificationsBadge.coerceAtMost(CountBadgeMax),
-                            modifier = Modifier.padding(top = 6.dp, end = 6.dp),
-                        )
-                    }
-                }
+                HydraTopBarButton(
+                    icon = HydraIcons.Bell,
+                    contentDescription = if (notificationsBadge > 0) {
+                        pluralStringResource(R.plurals.home_notifications_unread, notificationsBadge, notificationsBadge)
+                    } else {
+                        stringResource(R.string.home_notifications)
+                    },
+                    onClick = onNotificationsClick,
+                    style = HydraIconButtonStyle.Glass,
+                    badge = notificationsBadge,
+                    scrimAlpha = { 1f - fill() },
+                )
             }
-            if (me != null) MyAvatarButton(me, onClick = { onMyProfileClick(me) })
+            if (me != null) MyAvatarButton(me, stringResource(R.string.home_your_profile), onClick = { onMyProfileClick(me) })
         }
         Box(Modifier.fillMaxWidth().height(1.dp).drawBehind { drawRect(HydraColors.Border, alpha = fill()) })
-    }
-}
-
-@Composable
-private fun MyAvatarButton(me: UserSummary, onClick: () -> Unit) {
-    val description = stringResource(R.string.home_your_profile)
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        UserAvatar(user = me, size = 40.dp, cornerRadius = 8.dp, shared = true)
     }
 }
 
@@ -469,7 +430,7 @@ private fun RecentGameCard(entry: LibraryGame, width: Dp, onClick: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box {
-            GameCover(url = entry.game.coverUrl, width = width, cornerRadius = 8.dp)
+            GameCover(url = entry.game.coverUrl, width = width, cornerRadius = 8.dp, classic = entry.hasClassicCover)
             PlaytimeBadge(entry, short = true, modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
         }
         Text(

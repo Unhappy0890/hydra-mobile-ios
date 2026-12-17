@@ -45,7 +45,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,9 +68,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -82,20 +81,23 @@ import gg.hydralauncher.mobile.core.designsystem.component.FullscreenImageViewer
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchField
 import gg.hydralauncher.mobile.core.designsystem.component.HydraSearchLauncher
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
-import gg.hydralauncher.mobile.core.designsystem.component.StatusBadge
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarRow
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.StatItem
 import gg.hydralauncher.mobile.core.designsystem.component.StatsCard
+import gg.hydralauncher.mobile.core.designsystem.component.StatusBadge
 import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Achievement
+import gg.hydralauncher.mobile.core.model.AddResult
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalDisplayPreferences
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
@@ -106,7 +108,6 @@ import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 private val IconSize = 52.dp
 private val IconShape = RoundedCornerShape(6.dp)
@@ -118,12 +119,22 @@ internal fun AchievementsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbarHostState.current
-    val scope = rememberCoroutineScope()
     val addedMessage = stringResource(R.string.game_added_snackbar)
+    val addFailedMessage = stringResource(R.string.game_add_failed)
     val undoLabel = stringResource(R.string.game_undo)
     val account = LocalAccountAccess.current
     val promptSignIn = rememberSignInSnackbar()
     val signInToAdd = stringResource(R.string.game_sign_in_to_add)
+    val haptics = rememberHydraHaptics()
+
+    LaunchedEffect(viewModel) {
+        viewModel.addResults.collect { added ->
+            if (added == AddResult.Failed) haptics.error() else haptics.success()
+            val message = if (added == AddResult.Failed) addFailedMessage else addedMessage
+            val result = snackbar.showSnackbar(message, undoLabel.takeIf { added == AddResult.Added }, duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) viewModel.removeFromLibrary()
+        }
+    }
 
     AchievementsContent(
         uiState = uiState,
@@ -136,10 +147,6 @@ internal fun AchievementsScreen(
         onAddToLibrary = {
             if (account.signedIn) {
                 viewModel.addToLibrary()
-                scope.launch {
-                    val result = snackbar.showSnackbar(addedMessage, undoLabel, duration = SnackbarDuration.Short)
-                    if (result == SnackbarResult.ActionPerformed) viewModel.removeFromLibrary()
-                }
             } else {
                 promptSignIn(signInToAdd)
             }
@@ -177,7 +184,7 @@ internal fun AchievementsContent(
             }
 
             AchievementsUiState.NotFound, AchievementsUiState.Error -> {
-                Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 64.dp)) {
+                Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = HydraTopBar.Height)) {
                     if (uiState == AchievementsUiState.NotFound) {
                         EmptyState(
                             icon = HydraIcons.Search,
@@ -198,7 +205,7 @@ internal fun AchievementsContent(
 
             is AchievementsUiState.Success -> {
                 val listState = rememberLazyListState()
-                val bar = rememberHeroBarState(listState, GameTopBarHeight)
+                val bar = rememberHeroBarState(listState, HydraTopBar.Height)
                 val locale = LocalConfiguration.current.locales[0]
                 val numbers = remember(locale) { NumberFormat.getIntegerInstance(locale) }
                 val dates = remember(locale) { DateFormat.getDateInstance(DateFormat.MEDIUM, locale) }
@@ -306,26 +313,21 @@ private fun AchievementSearch(
     }
     BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize().statusBarsPadding().consumeWindowInsets(WindowInsets.navigationBars).imePadding()) {
-        Row(
-            modifier = Modifier.height(GameTopBarHeight).padding(start = 8.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            HydraIconButton(
+        HydraTopBarRow {
+            HydraTopBarButton(
                 icon = HydraIcons.ArrowBack,
                 contentDescription = stringResource(R.string.achievements_close_search),
                 onClick = onClose,
-                style = HydraIconButtonStyle.Plain,
-                size = 40.dp,
-                iconSize = 22.dp,
-                tint = HydraColors.Muted,
             )
             HydraSearchField(
                 value = query,
                 onValueChange = onQueryChange,
                 placeholder = stringResource(R.string.achievements_search),
                 onSearch = { focusManager.clearFocus() },
-                modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = HydraTopBar.TitlePadding, end = HydraTopBar.ContentInset)
+                    .focusRequester(focusRequester),
             )
         }
         tabs()

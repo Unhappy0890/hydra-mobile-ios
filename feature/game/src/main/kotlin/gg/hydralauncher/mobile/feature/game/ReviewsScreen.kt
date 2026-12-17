@@ -48,7 +48,9 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraPullToRefreshBox
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBar
 import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.ReviewSort
@@ -83,8 +85,10 @@ internal fun ReviewsScreen(
     val submittedMessage = stringResource(R.string.game_review_submitted)
     val submitFailedMessage = stringResource(R.string.game_review_submit_failed)
     val refreshFailedMessage = stringResource(R.string.game_reviews_failed)
+    val haptics = rememberHydraHaptics()
     LaunchedEffect(viewModel) {
         viewModel.reviewResults.collect { posted ->
+            if (posted) haptics.success() else haptics.error()
             snackbar.showSnackbar(if (posted) submittedMessage else submitFailedMessage, duration = SnackbarDuration.Short)
         }
     }
@@ -159,7 +163,7 @@ internal fun ReviewsContent(
             }
 
             ReviewsUiState.NotFound, ReviewsUiState.Error -> {
-                Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 64.dp)) {
+                Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = HydraTopBar.Height)) {
                     if (uiState == ReviewsUiState.NotFound) {
                         EmptyState(
                             icon = HydraIcons.Search,
@@ -180,7 +184,7 @@ internal fun ReviewsContent(
 
             is ReviewsUiState.Success -> {
                 val listState = rememberLazyListState()
-                val bar = rememberHeroBarState(listState, GameTopBarHeight)
+                val bar = rememberHeroBarState(listState, HydraTopBar.Height)
                 val feed = uiState.feed
 
                 LaunchedEffect(listState) {
@@ -203,7 +207,7 @@ internal fun ReviewsContent(
                     isRefreshing = isRefreshing,
                     onRefresh = onRefresh,
                     modifier = Modifier.fillMaxSize(),
-                    indicatorModifier = Modifier.statusBarsPadding().padding(top = GameTopBarHeight),
+                    indicatorModifier = Modifier.statusBarsPadding().padding(top = HydraTopBar.Height),
                 ) {
                     LazyColumn(
                         state = listState,

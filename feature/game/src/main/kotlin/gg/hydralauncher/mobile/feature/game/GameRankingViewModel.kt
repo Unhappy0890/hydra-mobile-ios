@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.LeaderboardsRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.model.Leaderboard
+import gg.hydralauncher.mobile.core.model.LeaderboardBundle
 import gg.hydralauncher.mobile.core.model.LeaderboardMetric
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
@@ -15,6 +16,9 @@ import gg.hydralauncher.mobile.core.model.LeaderboardUser
 import gg.hydralauncher.mobile.feature.game.navigation.GameRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,11 +35,11 @@ sealed interface GameRankingBoard {
 
 data class GameRankingUiState(
     val visible: Boolean = false,
-    val extended: Boolean = false,
-    val signedIn: Boolean = false,
     val viewer: LeaderboardUser? = null,
     val period: LeaderboardPeriod = LeaderboardPeriod.Week,
     val scope: LeaderboardScope = LeaderboardScope.Global,
+    val periods: List<LeaderboardPeriod> = emptyList(),
+    val scopes: List<LeaderboardScope> = emptyList(),
     val board: GameRankingBoard = GameRankingBoard.Loading,
     val metrics: List<LeaderboardMetric> = emptyList(),
 )
@@ -60,57 +64,66 @@ class GameRankingViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            combine(repository.features, session.signedIn, filters, reloads) { features, signedIn, (period, scope), _ ->
-                RankingRequest(
+            combine(repository.features, session.signedIn, reloads) { features, signedIn, _ ->
+                RankingAccess(
                     visible = features.enabled && LeaderboardsRepository.hasBoard(gameId),
                     extended = features.extended,
                     signedIn = signedIn,
-                    period = period,
-                    scope = if (signedIn && features.extended) scope else LeaderboardScope.Global,
                 )
-            }.collectLatest { request ->
+            }.collectLatest { access ->
                 boards = emptyMap()
                 state.update {
-                    it.copy(
-                        visible = request.visible,
-                        extended = request.extended,
-                        signedIn = request.signedIn,
-                        period = request.period,
-                        scope = request.scope,
-                        board = GameRankingBoard.Loading,
-                        metrics = emptyList(),
-                    )
+                    if (access.visible && it.visible) it.copy(board = GameRankingBoard.Loading, metrics = emptyList()) else GameRankingUiState()
                 }
-                if (!request.visible) return@collectLatest
-                val viewer = if (request.signedIn) attemptViewer() else null
-                val board = try {
-                    val bundle = repository.gameBoards(gameId, request.period, request.scope, LeaderboardsRepository.CARD_BOARD_SIZE)
-                    boards = bundle.boards
-                    val shown = if (request.extended) bundle.metrics.filter { it.id in bundle.boards } else emptyList()
-                    state.update { it.copy(metrics = shown) }
-                    val metric = bundle.metrics.firstOrNull { it.id == metricId }
-                        ?: bundle.metrics.firstOrNull { it.id == LeaderboardMetric.PLAYTIME }
-                        ?: bundle.metrics.firstOrNull()
-                    val leaderboard = metric?.let { bundle.boards[it.id] }
-                    if (metric != null && leaderboard != null) GameRankingBoard.Ready(metric, leaderboard) else null
-                } catch (cancellation: CancellationException) {
-                    throw cancellation
-                } catch (_: Exception) {
-                    GameRankingBoard.Failed
-                }
-                state.update {
-                    if (board == null) it.copy(visible = false) else it.copy(board = board, viewer = viewer)
-                }
+                if (access.visible) loadRanking(access)
             }
         }
     }
 
-    private suspend fun attemptViewer(): LeaderboardUser? = try {
-        repository.viewer()
-    } catch (cancellation: CancellationException) {
-        throw cancellation
-    } catch (_: Exception) {
-        null
+    private suspend fun loadRanking(access: RankingAccess) {
+        val viewer = if (access.signedIn) attempt { repository.viewer() } else null
+        val bundles = RankingBundles(viewer?.id) { period, scope ->
+            repository.gameBoards(gameId, period, scope, LeaderboardsRepository.CARD_BOARD_SIZE)
+        }
+        val scopes = LeaderboardScope.entries.filter { it == LeaderboardScope.Global || (viewer != null && access.extended) }
+        val available = coroutineScope {
+            scopes.map { scope -> async { scope to (attempt { bundles.periods(scope) } ?: LeaderboardPeriod.entries) } }.awaitAll()
+        }.toMap()
+        val offers = MutableStateFlow(available.filterValues { it.isNotEmpty() })
+        combine(filters, offers, ::Pair).collectLatest { (wanted, offered) ->
+            if (offered.isEmpty()) {
+                state.value = GameRankingUiState()
+                return@collectLatest
+            }
+            val (wantedPeriod, wantedScope) = wanted
+            val scope = wantedScope.takeIf { it in offered } ?: offered.keys.first()
+            val periods = offered.getValue(scope)
+            val period = wantedPeriod.takeIf { it in periods } ?: periods.first()
+            state.value = GameRankingUiState(
+                visible = true,
+                viewer = viewer,
+                period = period,
+                scope = scope,
+                periods = periods,
+                scopes = offered.keys.toList(),
+            )
+            val bundle = attempt { bundles.take(period, scope) }
+            if (bundle != null && bundle.boards.isEmpty()) {
+                offers.value = (offered + (scope to periods - period)).filterValues { it.isNotEmpty() }
+                return@collectLatest
+            }
+            boards = bundle?.boards.orEmpty()
+            val metrics = bundle?.metrics.orEmpty().filter { it.id in boards }
+            val metric = metrics.firstOrNull { it.id == metricId }
+                ?: metrics.firstOrNull { it.id == LeaderboardMetric.PLAYTIME }
+                ?: metrics.firstOrNull()
+            state.update {
+                it.copy(
+                    board = if (metric == null) GameRankingBoard.Failed else GameRankingBoard.Ready(metric, boards.getValue(metric.id)),
+                    metrics = if (access.extended) metrics else emptyList(),
+                )
+            }
+        }
     }
 
     fun setPeriod(period: LeaderboardPeriod) = filters.update { it.copy(first = period) }
@@ -127,11 +140,47 @@ class GameRankingViewModel @Inject constructor(
         state.update { it.copy(board = GameRankingBoard.Ready(metric, leaderboard)) }
     }
 
-    private data class RankingRequest(
+    private data class RankingAccess(
         val visible: Boolean,
         val extended: Boolean,
         val signedIn: Boolean,
-        val period: LeaderboardPeriod,
-        val scope: LeaderboardScope,
     )
+}
+
+private suspend fun <T> attempt(block: suspend () -> T): T? = try {
+    block()
+} catch (cancellation: CancellationException) {
+    throw cancellation
+} catch (_: Exception) {
+    null
+}
+
+internal class RankingBundles(
+    private val viewerId: String?,
+    private val load: suspend (LeaderboardPeriod, LeaderboardScope) -> LeaderboardBundle,
+) {
+    private val probed = mutableMapOf<Pair<LeaderboardPeriod, LeaderboardScope>, LeaderboardBundle>()
+
+    suspend fun take(period: LeaderboardPeriod, scope: LeaderboardScope): LeaderboardBundle =
+        probed.remove(period to scope) ?: fetch(period, scope)
+
+    suspend fun periods(scope: LeaderboardScope): List<LeaderboardPeriod> = when {
+        probe(LeaderboardPeriod.Week, scope).boards.isNotEmpty() -> LeaderboardPeriod.entries
+        attempt { probe(LeaderboardPeriod.AllTime, scope) }?.boards?.isEmpty() == true -> emptyList()
+        else -> listOf(LeaderboardPeriod.AllTime)
+    }
+
+    private suspend fun probe(period: LeaderboardPeriod, scope: LeaderboardScope): LeaderboardBundle =
+        fetch(period, scope).also { probed[period to scope] = it }
+
+    private suspend fun fetch(period: LeaderboardPeriod, scope: LeaderboardScope): LeaderboardBundle {
+        val bundle = load(period, scope)
+        val metricIds = bundle.metrics.map { it.id }
+        return bundle.copy(boards = bundle.boards.filter { (id, board) -> id in metricIds && board.hasPlayers(scope) })
+    }
+
+    private fun Leaderboard.hasPlayers(scope: LeaderboardScope): Boolean = when (scope) {
+        LeaderboardScope.Global -> entries.isNotEmpty() || viewer?.rank != null
+        LeaderboardScope.Friends -> entries.any { it.user.id != viewerId }
+    }
 }

@@ -9,6 +9,7 @@ import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.data.repository.SettingsRepository
 import gg.hydralauncher.mobile.core.model.AccountPage
+import gg.hydralauncher.mobile.core.model.AppIcon
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
@@ -139,6 +140,8 @@ class SettingsViewModel @Inject constructor(
     fun setClassicsUseHeroLayout(enabled: Boolean) = displayPreferences.setClassicsUseHeroLayout(enabled)
 
     fun setUsageAnalytics(enabled: Boolean) = displayPreferences.setUsageAnalytics(enabled)
+
+    fun setAppIcon(icon: AppIcon) = displayPreferences.setAppIcon(icon)
 
     private fun save(change: suspend () -> Boolean) {
         viewModelScope.launch { saveResults.emit(change()) }

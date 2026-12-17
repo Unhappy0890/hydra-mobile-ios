@@ -71,6 +71,7 @@ import gg.hydralauncher.mobile.core.ui.SheetTitle
 import gg.hydralauncher.mobile.core.ui.classicsBadgeLabel
 import gg.hydralauncher.mobile.core.ui.formatPlaytime
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
+import gg.hydralauncher.mobile.core.ui.hasClassicCover
 import kotlinx.coroutines.launch
 
 /**
@@ -110,7 +111,7 @@ internal fun GameActionsSheet(
     game: LibraryGame,
     collections: List<GameCollection>,
     onDismiss: () -> Unit,
-    onOpenGame: () -> Unit,
+    onOpenGame: (() -> Unit)?,
     onCollection: () -> Unit,
     onTogglePin: () -> Unit,
     onToggleHiddenFromOthers: () -> Unit,
@@ -124,13 +125,20 @@ internal fun GameActionsSheet(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = { dismiss(onOpenGame) })
-                .semantics(mergeDescendants = true) { contentDescription = openLabel }
+                .then(
+                    if (onOpenGame != null) {
+                        Modifier
+                            .clickable(role = Role.Button, onClick = { dismiss(onOpenGame) })
+                            .semantics(mergeDescendants = true) { contentDescription = openLabel }
+                    } else {
+                        Modifier
+                    },
+                )
                 .padding(start = 24.dp, end = 20.dp, top = 4.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            GameCover(url = game.game.coverUrl, width = 44.dp)
+            GameCover(url = game.game.coverUrl, width = 44.dp, classic = game.hasClassicCover)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     game.game.title,
@@ -140,7 +148,9 @@ internal fun GameActionsSheet(
                 )
                 Text(gameMeta(game), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
             }
-            Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(20.dp))
+            if (onOpenGame != null) {
+                Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(20.dp))
+            }
         }
         HydraDivider(Modifier.padding(bottom = 6.dp), color = HydraColors.Border)
         if (game.hasSteamImport && game.hasEpicImport) {

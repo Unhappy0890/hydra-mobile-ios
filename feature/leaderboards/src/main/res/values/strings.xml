@@ -73,6 +73,7 @@
     <string name="leaderboards_report_rate_limited">You\'ve sent too many reports. Try again later.</string>
     <string name="leaderboards_report_failed">Couldn\'t send the report.</string>
     <string name="leaderboards_search">Search</string>
+    <string name="leaderboards_your_profile">Your profile</string>
     <string name="leaderboards_notifications">Notifications</string>
     <plurals name="leaderboards_notifications_unread">
         <item quantity="one">Notifications, %d unread</item>

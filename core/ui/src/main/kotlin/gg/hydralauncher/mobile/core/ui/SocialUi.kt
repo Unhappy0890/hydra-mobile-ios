@@ -110,7 +110,7 @@ fun ReviewCard(
         ) {
             when (header) {
                 ReviewHeader.Author -> UserAvatar(review.author, size = 40.dp, shared = true)
-                ReviewHeader.Game -> GameCover(review.game.coverUrl, width = 32.dp, cornerRadius = 4.dp)
+                ReviewHeader.Game -> GameCover(review.game.coverUrl, width = 32.dp, cornerRadius = 4.dp, classic = review.game.isClassic)
             }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -277,13 +277,21 @@ private fun ReviewCount(
         else -> HydraColors.Secondary
     }
     val interactive = if (onClick != null) {
+        val voteHaptic = rememberVoteHaptic()
         val shape = RoundedCornerShape(8.dp)
         Modifier
             .heightIn(min = 36.dp)
             .clip(shape)
             .background(if (highlighted) HydraColors.Indicator else Color.Transparent, shape)
             .border(1.dp, if (highlighted) Color.White else HydraColors.Border, shape)
-            .toggleable(value = highlighted, role = Role.Button, onValueChange = { onClick() })
+            .toggleable(
+                value = highlighted,
+                role = Role.Button,
+                onValueChange = {
+                    voteHaptic(highlighted)
+                    onClick()
+                },
+            )
             .padding(horizontal = 12.dp)
     } else {
         Modifier

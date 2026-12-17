@@ -9,6 +9,7 @@ import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.repository.LibrarySearchHistoryRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
+import gg.hydralauncher.mobile.core.data.repository.PendingRemoval
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.model.CollectionResult
 import gg.hydralauncher.mobile.core.model.GameCollection
@@ -16,6 +17,7 @@ import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.LibrarySort
 import gg.hydralauncher.mobile.core.model.UserSummary
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,10 +28,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 data class LibraryUiState(
     val isLoading: Boolean = true,
@@ -90,8 +92,6 @@ class LibraryViewModel @Inject constructor(
     private val displayPreferences: DisplayPreferencesRepository,
 ) : ViewModel() {
 
-    /** Games hidden while their "removed" snackbar can still be undone. */
-    private val pendingRemovals = MutableStateFlow<Set<String>>(emptySet())
     private val syncing = MutableStateFlow(false)
     private val messageChannel = Channel<LibraryMessage>(Channel.BUFFERED)
 
@@ -119,10 +119,6 @@ class LibraryViewModel @Inject constructor(
         )
     }
 
-    private val games: Flow<List<LibraryGame>> = combine(libraryRepository.games, pendingRemovals) { games, pending ->
-        games.filterNot { it.game.id in pending }
-    }
-
     private val account = combine(
         profileRepository.me.map { it.user },
         searchHistory.recentSearches,
@@ -133,7 +129,7 @@ class LibraryViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<LibraryUiState> = combine(
-        games,
+        libraryRepository.games,
         libraryRepository.collections,
         savedFilters,
         account,
@@ -308,7 +304,11 @@ class LibraryViewModel @Inject constructor(
                 is CollectionResult.Saved -> {
                     if (addGameId != null) {
                         val game = gameFor(addGameId)
-                        if (game != null) libraryRepository.setCollections(addGameId, game.collectionIds + result.collection.id)
+                        if (game != null) {
+                            withContext(NonCancellable) {
+                                libraryRepository.setCollections(addGameId, game.collectionIds + result.collection.id)
+                            }
+                        }
                     }
                     messageChannel.send(LibraryMessage(R.string.library_collection_created))
                 }
@@ -373,20 +373,17 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    fun requestRemove(gameId: String) {
-        pendingRemovals.update { it + gameId }
-    }
+    fun requestRemove(gameId: String): PendingRemoval? = libraryRepository.beginRemove(gameId)
 
-    fun undoRemove(gameId: String) {
-        pendingRemovals.update { it - gameId }
-    }
-
-    fun commitRemove(gameId: String) {
+    fun commitRemove(pending: PendingRemoval) {
+        if (isOffline()) {
+            pending.undo()
+            messageChannel.trySend(LibraryMessage(R.string.library_offline))
+            return
+        }
+        val removal = pending.commit()
         viewModelScope.launch {
-            val offline = isOffline()
-            val removed = !offline && libraryRepository.removeFromLibrary(gameId)
-            pendingRemovals.update { it - gameId }
-            if (!removed) messageChannel.send(LibraryMessage(if (offline) R.string.library_offline else R.string.library_remove_failed))
+            if (!removal.await()) messageChannel.send(LibraryMessage(R.string.library_remove_failed))
         }
     }
 
@@ -414,7 +411,9 @@ class LibraryViewModel @Inject constructor(
             try {
                 val text = when {
                     isOffline() -> R.string.library_offline
-                    edit?.let { gameLocks.getOrPut(it.gameId) { Mutex() }.withLock { change() } } ?: change() -> ok
+                    withContext(NonCancellable) {
+                        edit?.let { gameLocks.getOrPut(it.gameId) { Mutex() }.withLock { change() } } ?: change()
+                    } -> ok
                     else -> failed
                 }
                 messageChannel.send(LibraryMessage(text))

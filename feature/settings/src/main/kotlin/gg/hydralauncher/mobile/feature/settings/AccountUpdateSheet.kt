@@ -35,8 +35,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import gg.hydralauncher.mobile.core.designsystem.component.DrawDialogUnderDisplayCutout
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 
@@ -74,14 +73,10 @@ internal fun AccountUpdateSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                HydraIconButton(
+                HydraTopBarButton(
                     icon = HydraIcons.Close,
                     contentDescription = stringResource(R.string.settings_cancel),
                     onClick = onClose,
-                    style = HydraIconButtonStyle.Plain,
-                    size = 48.dp,
-                    iconSize = 22.dp,
-                    tint = HydraColors.Muted,
                 )
                 Text(title, style = MaterialTheme.typography.titleSmall, color = HydraColors.Muted)
             }

@@ -50,6 +50,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import gg.hydralauncher.mobile.analytics.screenNameOf
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraTheme
 import gg.hydralauncher.mobile.core.ui.AccountAccess
@@ -67,10 +68,13 @@ import gg.hydralauncher.mobile.feature.cloud.navigation.cloudScreens
 import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudGift
 import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudSaves
 import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToGameCloud
+import gg.hydralauncher.mobile.feature.friends.navigation.ConversationRoute
 import gg.hydralauncher.mobile.feature.friends.navigation.FriendsTab
+import gg.hydralauncher.mobile.feature.friends.navigation.OfficialChatRoute
 import gg.hydralauncher.mobile.feature.friends.navigation.conversationScreen
 import gg.hydralauncher.mobile.feature.friends.navigation.navigateToConversation
 import gg.hydralauncher.mobile.feature.friends.navigation.navigateToOfficialChat
+import gg.hydralauncher.mobile.feature.game.navigation.ReviewThreadRoute
 import gg.hydralauncher.mobile.feature.game.navigation.gameScreen
 import gg.hydralauncher.mobile.feature.game.navigation.navigateBackToGame
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToAchievements
@@ -87,6 +91,7 @@ import gg.hydralauncher.mobile.feature.leaderboards.navigation.leaderboardScreen
 import gg.hydralauncher.mobile.feature.leaderboards.navigation.navigateToGameLeaderboard
 import gg.hydralauncher.mobile.feature.leaderboards.navigation.navigateToLeaderboard
 import gg.hydralauncher.mobile.feature.leaderboards.navigation.navigateToLeaderboardStats
+import gg.hydralauncher.mobile.feature.library.LibraryGameMenu
 import gg.hydralauncher.mobile.feature.library.navigation.LibraryTab
 import gg.hydralauncher.mobile.feature.library.navigation.hiddenGamesScreen
 import gg.hydralauncher.mobile.feature.library.navigation.navigateToHiddenGames
@@ -99,6 +104,7 @@ import gg.hydralauncher.mobile.feature.profile.navigation.navigateToProfileFrien
 import gg.hydralauncher.mobile.feature.profile.navigation.profileScreen
 import gg.hydralauncher.mobile.feature.recompilations.navigation.navigateToRecompilation
 import gg.hydralauncher.mobile.feature.recompilations.navigation.recompilationScreen
+import gg.hydralauncher.mobile.feature.screenshots.navigation.ScreenshotRoute
 import gg.hydralauncher.mobile.feature.screenshots.navigation.navigateToGameScreenshots
 import gg.hydralauncher.mobile.feature.screenshots.navigation.navigateToScreenshot
 import gg.hydralauncher.mobile.feature.screenshots.navigation.replaceScreenshot
@@ -118,6 +124,13 @@ import gg.hydralauncher.mobile.feature.settings.navigation.settingsSectionScreen
 fun HydraApp(viewModel: HydraAppViewModel = hiltViewModel()) {
     HydraTheme {
         val launchState by viewModel.launchState.collectAsStateWithLifecycle()
+        val haptics = rememberHydraHaptics()
+        var previousState by remember { mutableStateOf(launchState) }
+        LaunchedEffect(launchState) {
+            // Onboarding only gives way to the app once sign-in completes: welcome them in.
+            if (previousState == LaunchState.Onboarding && launchState == LaunchState.Main) haptics.celebrate()
+            previousState = launchState
+        }
         AnimatedContent(
             targetState = launchState,
             transitionSpec = { fadeIn(tween(400)) togetherWith fadeOut(tween(300)) },
@@ -150,6 +163,14 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     // No entry before the first frame; the start destination is the tab shell.
     val onTabs = backStackEntry?.destination?.hasRoute(TabsRoute::class) ?: true
+    // The tab bar is opaque, and these screens dock a composer or a notice over the system bar.
+    val showNavigationBarScrim = backStackEntry?.destination?.let { destination ->
+        !onTabs &&
+            !destination.hasRoute(ConversationRoute::class) &&
+            !destination.hasRoute(OfficialChatRoute::class) &&
+            !destination.hasRoute(ReviewThreadRoute::class) &&
+            !destination.hasRoute(ScreenshotRoute::class)
+    } ?: false
 
     // The tab shell's selection. Detail screens sit above the shell, so they never change it.
     var currentTab by rememberSaveable { mutableStateOf(TopLevelDestination.Home) }
@@ -276,6 +297,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                             onStatsClick = navController::navigateToLeaderboardStats,
                                             onSearchClick = navController::navigateToSearch,
                                             onNotificationsClick = navController::navigateToNotifications,
+                                            onMyProfileClick = navController::navigateToProfile,
                                             notificationsBadge = notificationsBadge,
                                         )
                                         TopLevelDestination.Settings -> SettingsTab(
@@ -326,8 +348,8 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onScreenshotClick = navController::navigateToScreenshot,
                             onScreenshotsClick = navController::navigateToGameScreenshots,
                             onRankingClick = navController::navigateToGameLeaderboard,
-                            onCloudSavesClick = { gameId, title -> navController.navigateToGameCloud(gameId, title) },
                             onRecompilationClick = navController::navigateToRecompilation,
+                            gameMenu = { gameId, open, onOpened -> LibraryGameMenu(gameId, open, onOpened) },
                             onNextSuggestion = navController::replaceWithSurpriseGame,
                         )
                         profileScreen(
@@ -382,6 +404,10 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onProfileClick = navController::navigateToProfile,
                         )
                     }
+                    NavigationBarScrim(
+                        visible = showNavigationBarScrim,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
                     OfflineBanner(
                         visible = offline,
                         modifier = Modifier

@@ -6,9 +6,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -24,7 +23,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
@@ -116,16 +114,15 @@ fun FullscreenImageViewer(
                         translationY = offset.y + dismissDrag.value
                     },
             )
-            HydraIconButton(
-                icon = HydraIcons.Close,
-                contentDescription = closeLabel,
-                onClick = onDismiss,
-                style = HydraIconButtonStyle.Scrim,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(12.dp),
-            )
+            HydraTopBarRow(Modifier.align(Alignment.TopCenter)) {
+                Spacer(Modifier.weight(1f))
+                HydraTopBarButton(
+                    icon = HydraIcons.Close,
+                    contentDescription = closeLabel,
+                    onClick = onDismiss,
+                    style = HydraIconButtonStyle.Scrim,
+                )
+            }
         }
     }
 }

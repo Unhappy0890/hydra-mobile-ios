@@ -26,6 +26,7 @@ data class Game(
 ) {
     val shop: String get() = id.substringBefore(':')
     val objectId: String get() = id.substringAfter(':')
+    val isClassic: Boolean get() = shop == LibraryGame.CLASSICS_SHOP
 
     /** "Team Cherry · 2025", skipping whatever is unknown. */
     val byline: String get() = listOfNotNull(developer, releaseYear?.toString()).joinToString(" · ")
@@ -82,7 +83,7 @@ data class LibraryGame(
         get() = if (achievementsTotal == 0) 0f else achievementsUnlocked.toFloat() / achievementsTotal
 
     /** LaunchBox ROMs, the desktop's "Classics". */
-    val isClassic: Boolean get() = game.shop == CLASSICS_SHOP
+    val isClassic: Boolean get() = game.isClassic
 
     val usesRetroAchievements: Boolean
         get() = isClassic && platform?.lowercase()?.let(TROPHY_PLATFORM::containsMatchIn) != true
@@ -138,6 +139,8 @@ data class GameCollection(
     val id: String,
     val name: String,
 )
+
+enum class AddResult { Added, Restored, Failed }
 
 /** How creating or renaming a collection went. */
 sealed interface CollectionResult {

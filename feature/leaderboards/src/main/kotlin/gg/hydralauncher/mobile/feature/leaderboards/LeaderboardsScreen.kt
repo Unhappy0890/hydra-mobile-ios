@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarLogo
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.LeaderboardBundle
@@ -69,7 +70,9 @@ import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.LeaderboardUser
 import gg.hydralauncher.mobile.core.model.LeaderboardValueKind
+import gg.hydralauncher.mobile.core.model.LibraryGame
 import gg.hydralauncher.mobile.core.model.MyGameRanking
+import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.UserAvatar
@@ -97,6 +100,7 @@ internal fun LeaderboardsScreen(
     onStatsClick: () -> Unit,
     onSearchClick: () -> Unit,
     onNotificationsClick: () -> Unit,
+    onMyProfileClick: (UserSummary) -> Unit,
     notificationsBadge: Int,
     viewModel: LeaderboardsViewModel = hiltViewModel(),
 ) {
@@ -112,13 +116,10 @@ internal fun LeaderboardsScreen(
             onSearchClick = onSearchClick,
             onNotificationsClick = onNotificationsClick,
             sharesSearchHeader = true,
+            me = state.me?.toSummary(),
+            onMyProfileClick = onMyProfileClick,
         ) {
-            Icon(
-                HydraIcons.HydraLogo,
-                contentDescription = null,
-                tint = HydraColors.Muted,
-                modifier = Modifier.padding(start = 12.dp).size(width = 34.dp, height = 30.dp),
-            )
+            HydraTopBarLogo(contentDescription = null)
         }
         RankingsHeader(
             period = filters.period,
@@ -369,7 +370,14 @@ private fun LazyListScope.gameRows(
                     minHeight = GAME_ROW_HEIGHT,
                     titleSize = 14,
                     lineGap = 2,
-                    art = { GameCover(url = game.coverUrl ?: game.heroUrl.orEmpty(), width = 44.dp, cornerRadius = 4.dp) },
+                    art = {
+                        GameCover(
+                            url = game.coverUrl ?: game.heroUrl.orEmpty(),
+                            width = 44.dp,
+                            cornerRadius = 4.dp,
+                            classic = game.gameId.substringBefore(':') == LibraryGame.CLASSICS_SHOP,
+                        )
+                    },
                 ) { RaceLine(standing, GamePlaytime, me, game.gameId == closest) }
             }
         }

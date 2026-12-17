@@ -50,6 +50,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import coil3.compose.AsyncImage
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBar
 import gg.hydralauncher.mobile.core.designsystem.component.heroScrollFade
 import gg.hydralauncher.mobile.core.designsystem.component.rememberAnimationsEnabled
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -57,14 +58,13 @@ import gg.hydralauncher.mobile.core.model.Game
 
 internal val HeroHeight = 480.dp
 
-// The camera move: one leg glides from the right of the artwork to its middle while zooming in
-// and swinging slightly; the next leg eases back. It runs on its own, like a screensaver.
+// The camera move: one leg zooms in on the middle of the artwork while swinging slightly; the next
+// leg eases back. It runs on its own, like a screensaver.
 private const val CAMERA_LEG_MILLIS = 120_000L
 private val CameraEasing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
-/** Artwork point held at the centre of the screen, 0 = left edge, 1 = right edge. */
-private const val FOCUS_START = 0.68f
-private const val FOCUS_END = 0.42f
+/** Artwork point held at the centre of the screen, 0 = left edge, 1 = right edge: its middle. */
+private const val FOCUS = 0.5f
 private const val SCALE_START = 1.08f
 private const val SCALE_END = 1.16f
 private const val SWING_DEGREES = 2.5f
@@ -110,7 +110,7 @@ internal fun FeaturedHero(
     val fadeStart = with(density) { CaptionFadeStart.toPx() }
     val fadeLength = with(density) { CaptionFadeLength.toPx() }
     // The artwork is gone by the time the bar turns solid over it.
-    val artworkFade = HeroHeight - TopBarHeight - WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val artworkFade = HeroHeight - HydraTopBar.Height - WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     Box(
         modifier
@@ -224,7 +224,7 @@ private fun HeroArtwork(
                     // Narrow artwork is scaled up until it still covers the screen with room to tilt.
                     val scale = maxOf(lerp(SCALE_START, SCALE_END, progress), (viewportWidth + tiltX * 2) / imageWidth)
                     val halfVisible = ((viewportWidth / 2 + tiltX) / (imageWidth * scale)).coerceAtMost(0.5f)
-                    val focus = lerp(FOCUS_START, FOCUS_END, progress).coerceIn(halfVisible, 1f - halfVisible)
+                    val focus = FOCUS.coerceIn(halfVisible, 1f - halfVisible)
                     scaleX = scale
                     scaleY = scale
                     rotationY = lerp(-SWING_DEGREES, SWING_DEGREES, progress)

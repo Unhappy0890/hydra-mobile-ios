@@ -1,0 +1,29 @@
+import UserNotifications
+
+/// What the app decides about showing pushes. Android's `PushNotifier`.
+///
+/// On Android the app draws every notification from the push's data: its channel, its tag (one
+/// notification per chat, notification or official message), and its text when the server sends
+/// none. On iOS the system draws a remote notification from `aps.alert` without running the app,
+/// so the server sends the finished text, `apns-collapse-id` for the tag and `thread-id` for
+/// grouping (see the backend notes in the port report). What's left for the app:
+/// - in the foreground nothing shows, as Android drops every push while Hydra is on screen;
+/// - signing out clears what's already shown.
+final class PushNotifier {
+    private let center: UNUserNotificationCenter
+
+    init(center: UNUserNotificationCenter = .current()) {
+        self.center = center
+    }
+
+    /// Android's `HydraMessagingService.onMessageReceived`: `if (foreground.isForeground) return`.
+    /// iOS only asks while Hydra is in the foreground, so the answer is always "don't show".
+    func foregroundPresentation() -> UNNotificationPresentationOptions {
+        []
+    }
+
+    /// Removes every Hydra notification on screen. Android's `clearAll`.
+    func clearAll() {
+        center.removeAllDeliveredNotifications()
+    }
+}

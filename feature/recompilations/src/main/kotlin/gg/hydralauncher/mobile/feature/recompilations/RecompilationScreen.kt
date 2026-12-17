@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -70,9 +69,10 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarRow
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -239,19 +239,17 @@ private fun Hero(details: RecompilationDetails?, onBack: () -> Unit, libraryEntr
             scrim = Brush.verticalGradient(listOf(Color(0x66151515), Color(0xE6151515), HydraColors.Background)),
             imageAlpha = 0.7f,
         )
-        Column(Modifier.statusBarsPadding().padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 20.dp)) {
-            HydraIconButton(
-                icon = HydraIcons.ArrowBack,
-                contentDescription = stringResource(R.string.recomp_back),
-                onClick = onBack,
-                style = HydraIconButtonStyle.Plain,
-                size = 48.dp,
-                iconSize = 22.dp,
-                tint = HydraColors.Muted,
-            )
+        Column(Modifier.padding(bottom = 20.dp)) {
+            HydraTopBarRow {
+                HydraTopBarButton(
+                    icon = HydraIcons.ArrowBack,
+                    contentDescription = stringResource(R.string.recomp_back),
+                    onClick = onBack,
+                )
+            }
             if (details != null) {
                 Row(
-                    modifier = Modifier.padding(start = 8.dp, top = 24.dp),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
@@ -288,7 +286,7 @@ private fun Hero(details: RecompilationDetails?, onBack: () -> Unit, libraryEntr
                     stringResource(R.string.recomp_pc_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = HydraColors.Secondary,
-                    modifier = Modifier.padding(start = 8.dp, top = 16.dp),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
                 )
             }
         }

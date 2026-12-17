@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -77,6 +77,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -95,6 +96,7 @@ import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.formatRelativeTime
 import gg.hydralauncher.mobile.core.ui.rememberScreenshotReveal
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
+import gg.hydralauncher.mobile.core.ui.rememberVoteHaptic
 import gg.hydralauncher.mobile.core.ui.screenshotGameTitle
 import gg.hydralauncher.mobile.core.ui.screenshotImageCacheKey
 import java.text.DateFormat
@@ -171,14 +173,10 @@ internal fun ScreenshotScreen(
                 else -> stringResource(R.string.screenshots_title)
             },
             navigationIcon = {
-                HydraIconButton(
+                HydraTopBarButton(
                     icon = HydraIcons.ArrowBack,
                     contentDescription = stringResource(R.string.screenshots_back),
                     onClick = onBack,
-                    style = HydraIconButtonStyle.Plain,
-                    size = 48.dp,
-                    iconSize = 22.dp,
-                    tint = HydraColors.Muted,
                 )
             },
             actions = {
@@ -290,14 +288,10 @@ private fun ScreenshotMenu(screenshot: Screenshot, onSelect: (ScreenshotDialog) 
     if (!owner && !exportable && !reportable) return
     var open by remember { mutableStateOf(false) }
     Box {
-        HydraIconButton(
+        HydraTopBarButton(
             icon = HydraIcons.MoreVertical,
             contentDescription = stringResource(R.string.screenshots_more),
             onClick = { open = true },
-            style = HydraIconButtonStyle.Plain,
-            size = 48.dp,
-            iconSize = 22.dp,
-            tint = HydraColors.Muted,
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(8.dp), containerColor = HydraColors.SurfaceHigh) {
             if (exportable) {
@@ -591,8 +585,12 @@ private fun PillButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
 ) {
+    val voteHaptic = rememberVoteHaptic()
     OutlinedButton(
-        onClick = onClick,
+        onClick = {
+            voteHaptic(selected)
+            onClick()
+        },
         enabled = enabled,
         modifier = Modifier.heightIn(min = PillHeight),
         shape = RoundedCornerShape(8.dp),

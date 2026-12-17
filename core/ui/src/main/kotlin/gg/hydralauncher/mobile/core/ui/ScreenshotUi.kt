@@ -178,10 +178,18 @@ fun ScreenshotStats(
             )
         }
         if (onLike != null && screenshot.isApproved) {
+            val likeHaptic = rememberVoteHaptic()
             Box(
                 Modifier
                     .clip(GlassShape)
-                    .toggleable(value = screenshot.likedByMe, role = Role.Switch, onValueChange = { onLike() })
+                    .toggleable(
+                        value = screenshot.likedByMe,
+                        role = Role.Switch,
+                        onValueChange = {
+                            likeHaptic(screenshot.likedByMe)
+                            onLike()
+                        },
+                    )
                     .semantics { contentDescription = "$likeLabel, $likes" },
             ) { chip() }
         } else {

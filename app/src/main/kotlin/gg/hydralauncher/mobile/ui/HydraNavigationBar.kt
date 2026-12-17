@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import gg.hydralauncher.mobile.R
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 
@@ -50,11 +51,16 @@ fun HydraNavigationBar(
         containerColor = HydraColors.NavigationBar,
         tonalElevation = 0.dp,
     ) {
+        val haptics = rememberHydraHaptics()
         destinations.forEach { tab ->
             val selected = tab == current
             NavigationBarItem(
                 selected = selected,
-                onClick = { onSelect(tab) },
+                // Reselecting taps too: it scrolls the tab back to the top.
+                onClick = {
+                    haptics.tap()
+                    onSelect(tab)
+                },
                 icon = {
                     if (tab == TopLevelDestination.Friends && friendsBadge > 0) {
                         val badgeDescription = stringResource(R.string.nav_friends_badge, friendsBadge)

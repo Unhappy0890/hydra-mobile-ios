@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -71,10 +70,14 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraSegmented
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTag
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
-import gg.hydralauncher.mobile.core.designsystem.component.HydraSegmented
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarRow
 import gg.hydralauncher.mobile.core.designsystem.component.Overline
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.CatalogueEntry
@@ -83,9 +86,9 @@ import gg.hydralauncher.mobile.core.model.CatalogueFilters
 import gg.hydralauncher.mobile.core.model.CatalogueMode
 import gg.hydralauncher.mobile.core.model.CatalogueSort
 import gg.hydralauncher.mobile.core.ui.GameCover
-import gg.hydralauncher.mobile.core.ui.classicsBadgeLabel
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.classicsBadgeLabel
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
 import gg.hydralauncher.mobile.core.ui.sharedSearchHeader
 import java.text.NumberFormat
@@ -106,6 +109,7 @@ internal fun SearchScreen(
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
+    val haptics = rememberHydraHaptics()
     val account = LocalAccountAccess.current
     val promptSignIn = rememberSignInSnackbar()
     var surprising by remember { mutableStateOf(false) }
@@ -146,6 +150,7 @@ internal fun SearchScreen(
             if (!account.signedIn) return@add promptSignIn(resources.getString(R.string.search_sign_in_to_add))
             scope.launch {
                 val added = viewModel.addToLibrary(entry.game)
+                if (added) haptics.success() else haptics.error()
                 val message = if (added) R.string.search_added_to_library else R.string.search_add_to_library_failed
                 snackbar.showSnackbar(resources.getString(message, entry.game.title))
             }
@@ -433,29 +438,19 @@ private fun SearchBar(
         if (query != field.text) field = TextFieldValue(query, TextRange(query.length))
     }
 
-    Row(
-        modifier = Modifier
+    HydraTopBarRow(
+        Modifier
             .sharedSearchHeader()
-            .fillMaxWidth()
             .background(HydraColors.SurfaceLow)
             .drawBehind {
                 val y = size.height - 0.5.dp.toPx()
                 drawLine(HydraColors.Border, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
-            }
-            .statusBarsPadding()
-            .height(64.dp)
-            .padding(start = 4.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            },
     ) {
-        HydraIconButton(
+        HydraTopBarButton(
             icon = HydraIcons.ArrowBack,
             contentDescription = stringResource(R.string.search_back),
             onClick = onBack,
-            style = HydraIconButtonStyle.Plain,
-            size = 48.dp,
-            iconSize = 24.dp,
-            tint = HydraColors.Muted,
         )
         val placeholder = stringResource(R.string.search_placeholder)
         BasicTextField(
@@ -474,6 +469,7 @@ private fun SearchBar(
             }),
             modifier = Modifier
                 .weight(1f)
+                .padding(horizontal = HydraTopBar.TitlePadding)
                 .focusRequester(focusRequester)
                 .semantics { contentDescription = placeholder },
             decorationBox = { inner ->
@@ -490,13 +486,10 @@ private fun SearchBar(
             },
         )
         if (query.isNotEmpty()) {
-            HydraIconButton(
+            HydraTopBarButton(
                 icon = HydraIcons.Close,
                 contentDescription = stringResource(R.string.search_clear),
                 onClick = onClear,
-                style = HydraIconButtonStyle.Plain,
-                size = 48.dp,
-                iconSize = 22.dp,
                 tint = HydraColors.Secondary,
             )
         }
@@ -723,7 +716,7 @@ private fun SearchResultRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        GameCover(url = game.coverUrl, width = if (compact) 40.dp else 56.dp, cornerRadius = 6.dp)
+        GameCover(url = game.coverUrl, width = if (compact) 40.dp else 56.dp, cornerRadius = 6.dp, classic = game.isClassic)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = highlightMatch(game.title, query),
@@ -807,7 +800,7 @@ private fun TrendingRow(entry: CatalogueEntry, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        GameCover(url = game.coverUrl, width = 32.dp, cornerRadius = 4.dp)
+        GameCover(url = game.coverUrl, width = 32.dp, cornerRadius = 4.dp, classic = game.isClassic)
         Column(Modifier.weight(1f)) {
             Text(game.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val genres = game.genres.take(2).joinToString(" · ")

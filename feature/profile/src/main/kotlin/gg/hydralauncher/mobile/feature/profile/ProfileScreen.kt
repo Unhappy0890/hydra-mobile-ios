@@ -26,11 +26,10 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -109,6 +108,9 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraPullToRefreshBox
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraVerticalDivider
 import gg.hydralauncher.mobile.core.designsystem.component.MinCoverWidth
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
@@ -118,6 +120,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.WithPresence
 import gg.hydralauncher.mobile.core.designsystem.component.firstItemScroll
 import gg.hydralauncher.mobile.core.designsystem.component.heroScrollFade
 import gg.hydralauncher.mobile.core.designsystem.component.rememberHeroBarState
+import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.designsystem.theme.NotoSansMono
@@ -141,26 +144,26 @@ import gg.hydralauncher.mobile.core.model.SouvenirSort
 import gg.hydralauncher.mobile.core.model.UserProfile
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.model.ref
+import gg.hydralauncher.mobile.core.ui.GalleryItem
+import gg.hydralauncher.mobile.core.ui.GalleryViewer
+import gg.hydralauncher.mobile.core.ui.GalleryViewerActions
 import gg.hydralauncher.mobile.core.ui.GameActivityLine
 import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.LibraryGameCard
 import gg.hydralauncher.mobile.core.ui.LocalAccountAccess
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.PlayingBadge
+import gg.hydralauncher.mobile.core.ui.PlaytimeBadge
 import gg.hydralauncher.mobile.core.ui.ReviewActions
 import gg.hydralauncher.mobile.core.ui.ReviewActionsHost
 import gg.hydralauncher.mobile.core.ui.ReviewCard
 import gg.hydralauncher.mobile.core.ui.ReviewHeader
 import gg.hydralauncher.mobile.core.ui.SignInPrompt
-import gg.hydralauncher.mobile.core.ui.GalleryItem
-import gg.hydralauncher.mobile.core.ui.GalleryViewer
-import gg.hydralauncher.mobile.core.ui.GalleryViewerActions
 import gg.hydralauncher.mobile.core.ui.SortFilterAction
 import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.avatarColor
 import gg.hydralauncher.mobile.core.ui.avatarImageUrl
 import gg.hydralauncher.mobile.core.ui.formatCompact
-import gg.hydralauncher.mobile.core.ui.PlayingBadge
-import gg.hydralauncher.mobile.core.ui.PlaytimeBadge
 import gg.hydralauncher.mobile.core.ui.rememberLaunchGuard
 import gg.hydralauncher.mobile.core.ui.rememberReviewActions
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
@@ -174,7 +177,6 @@ private val AvatarOverlap = 44.dp
 
 /** Scroll at which the banner is under the top bar and has faded out. */
 private val BannerFadeDistance = HeroHeight - 96.dp
-private val TopBarHeight = 48.dp
 
 /** Where the name starts in the list: below the hero and [ProfileIdentity]'s top padding. */
 private val NameTop = HeroHeight + AvatarOverlap + 12.dp
@@ -266,9 +268,20 @@ internal fun ProfileScreen(
     var editingProfile by rememberSaveable { mutableStateOf(false) }
     val snackbar = LocalSnackbarHostState.current
     val resources = LocalResources.current
+    val haptics = rememberHydraHaptics()
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
+            when (event) {
+                ProfileEvent.RequestAccepted -> haptics.celebrate()
+                ProfileEvent.RequestSent, ProfileEvent.ProfileSaved -> haptics.success()
+                ProfileEvent.Offline,
+                ProfileEvent.FriendActionFailed,
+                ProfileEvent.ProfileSaveFailed,
+                ProfileEvent.ReportFailed,
+                -> haptics.error()
+                else -> Unit
+            }
             val message = when (event) {
                 ProfileEvent.RequestSent -> R.string.profile_friend_request_sent
                 ProfileEvent.RequestCancelled -> R.string.profile_request_cancelled
@@ -515,29 +528,22 @@ internal fun ProfileContent(
         // Scrim buttons float over the hero; as it scrolls away the bar fills in and the name rises
         // into it, following the finger like the game page. The overflow menu lives in the hero's
         // action row, so the bar only offers it once that row has scrolled away (LBX-1099).
-        val bar = rememberHeroBarState(listState, TopBarHeight)
+        val bar = rememberHeroBarState(listState, HydraTopBar.Height)
         val fill = { bar.fill(HeroHeight) }
         val buttonScrim = { 1f - fill() }
         val collapsed by remember { derivedStateOf { bar.title(NameTop) > 0.5f } }
         Column(Modifier.fillMaxWidth().zIndex(1f)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
+            HydraTopBarRow(
+                Modifier
                     // Measured outside the insets and padding: the whole bar the list scrolls under.
                     .onSizeChanged { topBarHeightPx = it.height }
-                    .drawBehind { drawRect(HydraColors.Background, alpha = fill()) }
-                    .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .drawBehind { drawRect(HydraColors.Background, alpha = fill()) },
             ) {
-                HydraIconButton(
+                HydraTopBarButton(
                     icon = HydraIcons.ArrowBack,
                     contentDescription = stringResource(R.string.profile_back),
                     onClick = actions.onBack,
                     style = HydraIconButtonStyle.Scrim,
-                    size = 40.dp,
-                    iconSize = 22.dp,
-                    tint = HydraColors.Muted,
                     scrimAlpha = buttonScrim,
                 )
                 Text(
@@ -547,7 +553,7 @@ internal fun ProfileContent(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 12.dp)
+                        .padding(horizontal = HydraTopBar.TitlePadding)
                         .graphicsLayer {
                             val shown = bar.title(NameTop)
                             alpha = shown
@@ -555,24 +561,18 @@ internal fun ProfileContent(
                         },
                 )
                 if (profile != null && profile.relation == Relation.Self) {
-                    HydraIconButton(
+                    HydraTopBarButton(
                         icon = HydraIcons.Share,
                         contentDescription = stringResource(R.string.profile_share),
                         onClick = { share(profile) },
                         style = HydraIconButtonStyle.Scrim,
-                        size = 40.dp,
-                        iconSize = 20.dp,
-                        tint = HydraColors.Muted,
                         scrimAlpha = buttonScrim,
                     )
                 } else if (profile != null && collapsed) {
-                    HydraIconButton(
+                    HydraTopBarButton(
                         icon = HydraIcons.MoreVertical,
                         contentDescription = stringResource(R.string.profile_more),
                         onClick = { showMenu = true },
-                        style = HydraIconButtonStyle.Plain,
-                        size = 40.dp,
-                        tint = HydraColors.Muted,
                         modifier = Modifier.graphicsLayer { alpha = bar.title(NameTop) },
                     )
                 }
@@ -1471,7 +1471,12 @@ private fun RecentGameTile(recent: RecentGame, onClick: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box {
-            GameCover(url = recent.game.coverUrl, modifier = Modifier.fillMaxWidth(), cornerRadius = 4.dp)
+            GameCover(
+                url = recent.game.coverUrl,
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 4.dp,
+                classic = recent.game.isClassic && !recent.hasCustomCover,
+            )
             val badgeModifier = Modifier.align(Alignment.TopStart).padding(6.dp)
             if (recent.isPlayingNow) PlayingBadge(badgeModifier) else PlaytimeBadge(recent.playtimeMinutes, short = true, modifier = badgeModifier)
         }
@@ -1589,7 +1594,9 @@ private fun rememberCopyFriendCode(): (String) -> Unit {
     val scope = rememberCoroutineScope()
     val copied = stringResource(R.string.profile_friend_code_copied)
     val label = stringResource(R.string.profile_friend_code)
+    val haptics = rememberHydraHaptics()
     return { code ->
+        haptics.success()
         scope.launch {
             clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, code)))
             snackbar.showSnackbar(copied)
