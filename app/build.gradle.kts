@@ -11,7 +11,6 @@ if (file("google-services.json").exists()) {
     apply(plugin = libs.plugins.firebase.crashlytics.get().pluginId)
 }
 
-val baseVersionName = "0.1.0"
 val crashlyticsEnabled = providers.environmentVariable("CRASHLYTICS_ENABLED").orNull.toBoolean()
 
 android {
@@ -23,7 +22,6 @@ android {
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
-        versionName = baseVersionName
         manifestPlaceholders["crashlyticsCollectionEnabled"] = crashlyticsEnabled
 
         val staging = providers.gradleProperty("hydra.env").orNull == "staging"
@@ -74,13 +72,13 @@ android {
 // lazily: read during configuration, a new run number would throw away the configuration cache.
 androidComponents {
     onVariants { variant ->
-        // A local copy, so the lambda below captures a String and not the whole build script.
-        val baseName = baseVersionName
         val versionCode = providers.environmentVariable("VERSION_CODE").map { it.toInt() }
-        val versionName = providers.environmentVariable("VERSION_NAME_SUFFIX").map { "$baseName-$it" }
+        val versionName = providers.environmentVariable("VERSION_NAME")
+        val localVersionName = providers.fileContents(rootProject.layout.projectDirectory.file("VERSION"))
+            .asText.map { "${it.trim()}-local" }
         variant.outputs.forEach { output ->
             output.versionCode.set(versionCode.orElse(1))
-            output.versionName.set(versionName.orElse(baseName))
+            output.versionName.set(versionName.orElse(localVersionName))
         }
     }
 }

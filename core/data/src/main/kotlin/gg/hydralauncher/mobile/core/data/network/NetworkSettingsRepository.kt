@@ -1,6 +1,7 @@
 package gg.hydralauncher.mobile.core.data.network
 
 import android.content.Context
+import androidx.core.content.pm.PackageInfoCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import gg.hydralauncher.mobile.core.data.repository.SettingsRepository
 import gg.hydralauncher.mobile.core.model.BlockedUser
@@ -25,15 +26,19 @@ internal class NetworkSettingsRepository @Inject constructor(
     featureFlags: FeatureFlags,
 ) : SettingsRepository {
 
-    private val appVersion: String by lazy {
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
+    private val packageInfo by lazy {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
     }
+
+    private val appBuild: Int
+        get() = packageInfo?.let { PackageInfoCompat.getLongVersionCode(it).toInt() } ?: UNKNOWN_APP_BUILD
 
     override val settings: Flow<UserSettings> = combine(account.me, featureFlags.enabled) { me, enabled ->
         val screenshots = FeatureFlags.SCREENSHOTS in enabled
         UserSettings(
             profileVisibility = visibilityOf(me?.profileVisibility),
-            appVersion = appVersion,
+            appVersion = packageInfo?.versionName.orEmpty(),
+            appBuild = appBuild,
             cloud = me?.cloudSubscription(),
             souvenirsVisibility = me?.souvenirsVisibility?.let(::visibilityOf),
             screenshotsVisibility = me?.screenshotsVisibility?.takeIf { screenshots }?.let(::visibilityOf),
@@ -111,5 +116,6 @@ internal class NetworkSettingsRepository @Inject constructor(
 
     private companion object {
         const val BLOCKS_PAGE_SIZE = 100
+        const val UNKNOWN_APP_BUILD = 0
     }
 }

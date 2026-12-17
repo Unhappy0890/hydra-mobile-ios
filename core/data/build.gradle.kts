@@ -22,6 +22,7 @@ android {
 dependencies {
     api(projects.core.model)
     implementation(projects.core.network)
+    implementation(libs.androidx.core.ktx)
     implementation(libs.retrofit)
     api(libs.kotlinx.coroutines.core)
     implementation(libs.hilt.android)

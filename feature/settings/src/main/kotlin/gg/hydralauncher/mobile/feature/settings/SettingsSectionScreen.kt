@@ -343,7 +343,8 @@ private fun AppSection(state: SettingsUiState.Success, viewModel: SettingsViewMo
             SettingsRow(
                 icon = HydraIcons.Info,
                 title = stringResource(R.string.settings_about),
-                subtitle = stringResource(R.string.settings_version, state.settings.appVersion),
+                subtitle = stringResource(R.string.settings_version, state.settings.appVersion.replaceFirst('-', '\n')),
+                trailingText = stringResource(R.string.settings_build, state.settings.appBuild),
                 showChevron = false,
                 onClick = null,
             )

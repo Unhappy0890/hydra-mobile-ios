@@ -23,7 +23,8 @@ jobs:
       group: build-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
     outputs:
-      version-name-suffix: ${{ steps.version.outputs.suffix }}
+      version: ${{ steps.version.outputs.version }}
+      is-release: ${{ steps.version.outputs.is-release }}
     steps:
       - uses: actions/checkout@v7
 
@@ -41,14 +42,34 @@ jobs:
 
       - name: Version
         id: version
+        env:
+          IS_MAIN: ${{ github.ref == 'refs/heads/main' }}
         run: |
-          branch="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
-          slug="$(printf '%s' "$branch" | tr -c 'A-Za-z0-9._-' '-')"
-          suffix="$slug-${GITHUB_SHA::7}"
+          version="$(tr -d '[:space:]' < VERSION)"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::VERSION must hold a version like 0.1.9, not '$version'."
+            exit 1
+          fi
+          tags="$(git ls-remote --tags origin 'refs/tags/v*')"
+          latest="$(sed -nE 's#^.*refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$#\1#p' <<< "$tags" | sort -V | tail -n 1)"
+          if [ "$IS_MAIN" = "true" ] && [ "$version" != "$latest" ]; then
+            if [ "$(printf '%s\n' "$latest" "$version" | sort -V | tail -n 1)" != "$version" ]; then
+              echo "::error::VERSION is $version, but $latest is already released. VERSION can't go down."
+              exit 1
+            fi
+            is_release=true
+            name="$version"
+          else
+            is_release=false
+            branch="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+            slug="$(printf '%s' "$branch" | tr -c 'A-Za-z0-9._-' '-')"
+            name="$version-$slug-${GITHUB_SHA::7}"
+          fi
           echo "VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
-          echo "VERSION_NAME_SUFFIX=$suffix" >> "$GITHUB_ENV"
-          echo "APK_NAME=hydra-mobile-$suffix" >> "$GITHUB_ENV"
-          echo "suffix=$suffix" >> "$GITHUB_OUTPUT"
+          echo "VERSION_NAME=$name" >> "$GITHUB_ENV"
+          echo "APK_NAME=hydra-mobile-$name" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "is-release=$is_release" >> "$GITHUB_OUTPUT"
 
       - name: Release keystore
         env:
@@ -111,12 +132,12 @@ jobs:
         env:
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          IS_MAIN: ${{ github.ref == 'refs/heads/main' }}
+          IS_RELEASE: ${{ steps.version.outputs.is-release }}
           HYDRA_POSTHOG_TOKEN: ${{ github.ref == 'refs/heads/main' && vars.HYDRA_POSTHOG_TOKEN || '' }}
           HYDRA_ANALYTICS_CONFIG_URL: ${{ github.ref == 'refs/heads/main' && vars.HYDRA_ANALYTICS_CONFIG_URL || '' }}
         run: |
           tasks=(-Pandroid.onlyEnableUnitTestForTheTestedBuildType=false testReleaseUnitTest :app:assembleRelease)
-          if [ "$IS_MAIN" = "true" ]; then
+          if [ "$IS_RELEASE" = "true" ]; then
             tasks+=(:app:bundleRelease)
           fi
           ./gradlew "${tasks[@]}"
@@ -124,7 +145,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/dist"
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/dist/$APK_NAME.apk"
           cp app/build/outputs/mapping/release/mapping.txt "$RUNNER_TEMP/dist/$APK_NAME-mapping.txt"
-          if [ "$IS_MAIN" = "true" ]; then
+          if [ "$IS_RELEASE" = "true" ]; then
             mkdir -p "$RUNNER_TEMP/play"
             cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/play/app-release.aab"
             cp app/build/outputs/mapping/release/mapping.txt "$RUNNER_TEMP/play/mapping.txt"
@@ -158,7 +179,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload Play bundle
-        if: github.ref == 'refs/heads/main'
+        if: steps.version.outputs.is-release == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: play-bundle
@@ -183,20 +204,38 @@ jobs:
   # upload already went through reuses its number, and Play will reject it.
   play:
     needs: build
-    if: github.ref == 'refs/heads/main'
+    if: needs.build.outputs.is-release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
     # Uploads queue instead of cancelling each other, so a newer push never kills one halfway.
     concurrency:
       group: play-internal
       cancel-in-progress: false
     steps:
+      - name: Check that the version is still unreleased
+        id: unreleased
+        run: |
+          tag="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" --jq ".[].ref | select(. == \"refs/tags/v$VERSION\")")"
+          if [ -n "$tag" ]; then
+            echo "::notice::$VERSION was released while this build ran, so nothing was uploaded to Play."
+            echo "is-release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "is-release=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/download-artifact@v8
+        if: steps.unreleased.outputs.is-release == 'true'
         with:
           name: play-bundle
           path: bundle
 
       - name: Check service account
+        if: steps.unreleased.outputs.is-release == 'true'
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
@@ -206,18 +245,22 @@ jobs:
           fi
 
       - name: Upload to Play internal testing
+        if: steps.unreleased.outputs.is-release == 'true'
         uses: r0adkll/upload-google-play@v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: gg.hydralauncher.mobile
           releaseFiles: bundle/app-release.aab
-          releaseName: ${{ needs.build.outputs.version-name-suffix }}
+          releaseName: ${{ needs.build.outputs.version }}
           tracks: internal
           status: completed
           mappingFile: bundle/mapping.txt
 
+      - name: Tag the release
+        if: steps.unreleased.outputs.is-release == 'true'
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$GITHUB_SHA"
+
       - name: Summary
-        env:
-          RELEASE_NAME: ${{ needs.build.outputs.version-name-suffix }}
+        if: steps.unreleased.outputs.is-release == 'true'
         run: |
-          echo "Released \`$RELEASE_NAME\` (versionCode \`$GITHUB_RUN_NUMBER\`) to the Play internal testing track." >> "$GITHUB_STEP_SUMMARY"
+          echo "Released \`$VERSION\` (versionCode \`$GITHUB_RUN_NUMBER\`) to the Play internal testing track." >> "$GITHUB_STEP_SUMMARY"
