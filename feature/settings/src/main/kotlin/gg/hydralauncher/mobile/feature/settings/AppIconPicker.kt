@@ -151,7 +151,13 @@ private val Shake = Motion(
 )
 
 @Composable
-internal fun AppIconGrid(current: AppIcon, cloudMember: Boolean, badges: Set<String>, onPick: (AppIcon) -> Unit) {
+internal fun AppIconGrid(
+    current: AppIcon,
+    cloudMember: Boolean,
+    badges: Set<String>,
+    onPick: (AppIcon) -> Unit,
+    onLockedTap: (AppIcon) -> Unit,
+) {
     val animate = rememberAnimationsEnabled()
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
@@ -171,6 +177,7 @@ internal fun AppIconGrid(current: AppIcon, cloudMember: Boolean, badges: Set<Str
                             if (reason == null) {
                                 onPick(icon)
                             } else {
+                                onLockedTap(icon)
                                 scope.launch {
                                     snackbar.currentSnackbarData?.dismiss()
                                     snackbar.showSnackbar(reason)

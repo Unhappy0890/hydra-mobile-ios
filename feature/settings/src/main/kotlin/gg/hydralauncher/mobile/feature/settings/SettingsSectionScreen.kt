@@ -362,6 +362,7 @@ private fun AppSection(state: SettingsUiState.Success, viewModel: SettingsViewMo
             cloudMember = state.settings.cloud?.active == true,
             badges = badges,
             onPick = viewModel::setAppIcon,
+            onLockedTap = viewModel::recheckAccess,
         )
         Text(
             stringResource(R.string.settings_app_icon_note),

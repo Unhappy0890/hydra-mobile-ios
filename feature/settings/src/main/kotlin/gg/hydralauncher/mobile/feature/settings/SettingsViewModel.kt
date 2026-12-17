@@ -11,6 +11,7 @@ import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.data.repository.SettingsRepository
 import gg.hydralauncher.mobile.core.model.AccountPage
 import gg.hydralauncher.mobile.core.model.AppIcon
+import gg.hydralauncher.mobile.core.model.AppIconRequirement
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface SettingsUiState {
@@ -73,8 +75,10 @@ class SettingsViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState.Loading)
 
-    val badgeNames: StateFlow<Set<String>> = combine(sessionRepository.signedIn, networkMonitor.isOnline, ::Pair)
-        .map { (signedIn, _) -> if (signedIn) profileRepository.badgeNames() else emptySet() }
+    private val badgeChecks = MutableStateFlow(0)
+
+    val badgeNames: StateFlow<Set<String>> = combine(sessionRepository.signedIn, networkMonitor.isOnline, badgeChecks) { signedIn, _, _ -> signedIn }
+        .map { signedIn -> if (signedIn) profileRepository.badgeNames() else emptySet() }
         .filterNotNull()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
@@ -151,6 +155,10 @@ class SettingsViewModel @Inject constructor(
     fun setUsageAnalytics(enabled: Boolean) = displayPreferences.setUsageAnalytics(enabled)
 
     fun setAppIcon(icon: AppIcon) = displayPreferences.setAppIcon(icon)
+
+    fun recheckAccess(icon: AppIcon) {
+        if (icon.requirement is AppIconRequirement.Badge) badgeChecks.update { it + 1 }
+    }
 
     private fun save(change: suspend () -> Boolean) {
         viewModelScope.launch { saveResults.emit(change()) }
