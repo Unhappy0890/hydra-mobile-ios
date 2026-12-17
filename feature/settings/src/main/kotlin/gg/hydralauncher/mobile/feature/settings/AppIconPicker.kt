@@ -73,6 +73,13 @@ private val IconSize = 54.dp
 private val RingGap = 3.dp
 private val RingWidth = 2.5.dp
 private val SpringEasing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
+private const val HOP_MILLIS = 620
+private const val SHAKE_MILLIS = 450
+private const val DIM_MILLIS = 300
+private const val RING_DAMPING = 0.45f
+private const val RING_START_SCALE = 0.85f
+private const val LOCKED_DESATURATION = 0.85f
+private const val LOCKED_DARKENING = 0.55f
 
 private class Lock(val brush: Brush, val glyph: ImageVector, val tint: Color, @StringRes val reason: Int)
 
@@ -194,12 +201,12 @@ private fun AppIconCell(
     val shake = remember { Animatable(1f) }
     val ring by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = if (animate) spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow) else snap(),
+        animationSpec = if (animate) spring(dampingRatio = RING_DAMPING, stiffness = Spring.StiffnessMediumLow) else snap(),
         label = "ring",
     )
     val dim by animateFloatAsState(
         targetValue = if (lock != null) 1f else 0f,
-        animationSpec = if (animate) tween(300) else snap(),
+        animationSpec = if (animate) tween(DIM_MILLIS) else snap(),
         label = "dim",
     )
     val label = icon.label
@@ -213,7 +220,7 @@ private fun AppIconCell(
             .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button) {
                 if (animate) {
-                    val (motion, millis) = if (lock == null) hop to 620 else shake to 450
+                    val (motion, millis) = if (lock == null) hop to HOP_MILLIS else shake to SHAKE_MILLIS
                     scope.launch {
                         motion.snapTo(0f)
                         motion.animateTo(1f, tween(millis, easing = LinearEasing))
@@ -238,7 +245,7 @@ private fun AppIconCell(
                     val width = RingWidth.toPx()
                     drawCircle(
                         color = HydraColors.Muted,
-                        radius = (size.minDimension / 2 + RingGap.toPx() + width / 2) * (0.85f + 0.15f * ring),
+                        radius = (size.minDimension / 2 + RingGap.toPx() + width / 2) * (RING_START_SCALE + (1 - RING_START_SCALE) * ring),
                         alpha = ring.coerceIn(0f, 1f),
                         style = Stroke(width),
                     )
@@ -291,8 +298,8 @@ private fun LockBadge(lock: Lock, modifier: Modifier = Modifier) {
 
 private fun dimmed(amount: Float): ColorFilter? {
     if (amount <= 0f) return null
-    val matrix = ColorMatrix().apply { setToSaturation(1f - 0.85f * amount) }
-    val brightness = 1f - 0.55f * amount
+    val matrix = ColorMatrix().apply { setToSaturation(1f - LOCKED_DESATURATION * amount) }
+    val brightness = 1f - LOCKED_DARKENING * amount
     for (i in 0 until 15) matrix.values[i] *= brightness
     return ColorFilter.colorMatrix(matrix)
 }

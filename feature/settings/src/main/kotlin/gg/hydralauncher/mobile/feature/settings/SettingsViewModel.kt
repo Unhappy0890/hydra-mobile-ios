@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
+import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -51,6 +53,7 @@ class SettingsViewModel @Inject constructor(
     private val displayPreferences: DisplayPreferencesRepository,
     profileRepository: ProfileRepository,
     screenshotsRepository: ScreenshotsRepository,
+    networkMonitor: NetworkMonitor,
 ) : ViewModel() {
 
     val uiState: StateFlow<SettingsUiState> = combine(
@@ -70,8 +73,9 @@ class SettingsViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState.Loading)
 
-    val badgeNames: StateFlow<Set<String>> = sessionRepository.signedIn
-        .map { signedIn -> if (signedIn) profileRepository.badgeNames().orEmpty() else emptySet() }
+    val badgeNames: StateFlow<Set<String>> = combine(sessionRepository.signedIn, networkMonitor.isOnline, ::Pair)
+        .map { (signedIn, _) -> if (signedIn) profileRepository.badgeNames() else emptySet() }
+        .filterNotNull()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     private val saveResults = MutableSharedFlow<Boolean>(extraBufferCapacity = 4)
