@@ -361,7 +361,7 @@ private struct ArtworkGrid: View {
                 .aspectRatio(kind.ratio, contentMode: .fit)
                 .background(kind == .logo ? HydraColors.surfaceHigh : HydraColors.surfaceLow)
                 .overlay {
-                    RemoteImage(option.thumbnailUrl, contentMode: kind == .logo ? .fit : .fill, placeholderColor: .clear)
+                    RemoteImage(option.thumbnailUrl, still: true, contentMode: kind == .logo ? .fit : .fill, placeholderColor: .clear)
                 }
                 .overlay(alignment: .topTrailing) {
                     if selected {

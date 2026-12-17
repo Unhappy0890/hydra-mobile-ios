@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
+import coil3.decode.BitmapFactoryDecoder
 import coil3.network.HttpException
 import coil3.request.ImageRequest
 import gg.hydralauncher.mobile.core.designsystem.R
@@ -301,10 +302,11 @@ fun NetworkImage(
     onLoaded: (() -> Unit)? = null,
     cacheKey: String? = null,
     fallbackUrls: List<String> = emptyList(),
+    still: Boolean = false,
 ) {
     var attempt by remember(url, fallbackUrls) { mutableIntStateOf(0) }
     val current = if (attempt == 0) url else fallbackUrls.getOrNull(attempt - 1)
-    val model = rememberImageModel(current, cacheKey.takeIf { attempt == 0 })
+    val model = rememberImageModel(current, cacheKey.takeIf { attempt == 0 }, still)
     val context = LocalContext.current
     var retried by remember(model) { mutableStateOf(false) }
     var retryPending by remember(model) { mutableStateOf(false) }
@@ -359,14 +361,17 @@ private fun ConnectivityManager.isOnline(): Boolean {
 }
 
 @Composable
-internal fun rememberImageModel(url: String?, cacheKey: String?): Any? {
+internal fun rememberImageModel(url: String?, cacheKey: String?, still: Boolean = false): Any? {
     val context = LocalPlatformContext.current
-    return remember(url, cacheKey) {
-        if (url == null || cacheKey == null) {
-            url
-        } else {
-            ImageRequest.Builder(context).data(url).memoryCacheKey(cacheKey).diskCacheKey(cacheKey).build()
-        }
+    return remember(url, cacheKey, still) {
+        if (url == null || (cacheKey == null && !still)) return@remember url
+        val key = cacheKey ?: url
+        ImageRequest.Builder(context)
+            .data(url)
+            .diskCacheKey(key)
+            .memoryCacheKey(if (still) "$key#still" else key)
+            .apply { if (still) decoderFactory(BitmapFactoryDecoder.Factory()) }
+            .build()
     }
 }
 

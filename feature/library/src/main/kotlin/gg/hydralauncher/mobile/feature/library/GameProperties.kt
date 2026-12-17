@@ -400,6 +400,7 @@ private fun ArtworkGrid(
                             contentDescription = null,
                             contentScale = if (kind == ArtworkKind.Logo) ContentScale.Fit else ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
+                            still = true,
                         )
                         if (selected) {
                             Box(

@@ -360,7 +360,7 @@ public final class NetworkLibraryRepository: LibraryRepository {
             filters["limit"] = "\(Self.artworkPageSize)"
             filters["page"] = "0"
             let list = try await api.gameArtwork(shop: shop, objectId: objectId, kind: kind.path, filters: filters)
-            return (list.data ?? []).map { ArtworkOption(id: $0.id, url: $0.url, thumbnailUrl: $0.thumb ?? $0.url) }
+            return (list.data ?? []).map { ArtworkOption(id: $0.id, url: $0.url, thumbnailUrl: $0.thumb.flatMap { isVideoURL($0) ? nil : $0 } ?? $0.url) }
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as APIError {
@@ -589,6 +589,11 @@ public final class NetworkLibraryRepository: LibraryRepository {
 }
 
 private func shopOf(_ id: String) -> String { id.substringBefore(":") }
+
+private func isVideoURL(_ url: String) -> Bool {
+    let path = url.substringBefore("?").lowercased()
+    return path.hasSuffix(".webm") || path.hasSuffix(".mp4")
+}
 
 /// Kotlin's `substringAfter(':')`: the whole string when it has no colon.
 private func objectIdOf(_ id: String) -> String {
