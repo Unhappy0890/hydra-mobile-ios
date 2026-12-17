@@ -38,12 +38,22 @@ Locally, `./gradlew :app:assembleRelease` signs with the debug key unless `SIGNI
 
 Builds use the production API (`hydra-api-us-east-1.losbroxas.org`) and sign-in page (`auth.hydralauncher.gg`). Add `-Phydra.env=staging` to build against staging (`api-staging.hydralauncher.gg`, `auth-staging.hydralauncher.gg`). Accounts and sessions don't carry over between the two.
 
+A staging build is a separate app: its ID is `gg.hydralauncher.mobile.staging` and it's called "Hydra Staging", so it installs next to the normal one. Push and Crashlytics need `app/google-services.json` (gitignored) from the matching Firebase project: the main one, or `hydra-launcher-staging` for staging. A file from the wrong project fails the build with "No matching client found". Without the file the app builds, but has no push.
+
 ## QA builds
 
 `.github/workflows/release-apk.yml` runs on every push to any branch, on fork pull requests and on demand from the Actions tab. It runs the unit tests, then builds a minified release APK signed with the release key and uploads two artifacts, kept for 7 days:
 
 - `hydra-mobile-<versionName>.apk`, uploaded unzipped so it installs straight from the phone
 - `hydra-mobile-<versionName>-mapping`, the R8 mapping for deobfuscating crash stack traces
+
+Only main builds the real app. Every other branch, and every fork PR, builds the staging app:
+
+| | main | any other branch, fork PR |
+| --- | --- | --- |
+| App | Hydra, `gg.hydralauncher.mobile` | Hydra Staging, `gg.hydralauncher.mobile.staging` |
+| API and sign-in | production | staging |
+| Firebase config | `GOOGLE_SERVICES_JSON_BASE64` | `STAGING_GOOGLE_SERVICES_JSON_BASE64`, or a placeholder without push on fork PRs |
 
 The version lives in `VERSION`, and every build's name starts with it:
 
@@ -61,7 +71,7 @@ To release, change `VERSION` in a PR: `0.1.8` to `0.1.9`, then `0.2.0`. When it 
 
 If a merge lands while a release is still uploading, its APK is also named like a release (`hydra-mobile-0.1.9.apk`), but it isn't uploaded or tagged. The tag shows which commit was released.
 
-Every build shares one signing key, so a newer build installs over an older one without losing data. Fork PRs can't read secrets: their APK is signed with a throwaway debug key and suffixed `-debug-signed`, and it only installs after uninstalling the QA build.
+Every build shares one signing key, so a newer build installs over an older one of the same app without losing data. Fork PRs can't read secrets: their APK is signed with a throwaway debug key and suffixed `-debug-signed`, and it only installs after uninstalling Hydra Staging.
 
 The keystore (PKCS12, alias `hydra-mobile`) lives in the `production` Pulumi stack of `hydra-api/infra` as `hydra:androidReleaseKeystoreBase64` and `hydra:androidReleaseKeystorePassword`. Pulumi writes the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` repository secrets. Never regenerate it: a new key breaks upgrades for every installed build, and once the app is on Google Play it becomes the upload key.
 

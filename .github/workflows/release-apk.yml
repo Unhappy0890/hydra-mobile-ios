@@ -17,6 +17,9 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      HYDRA_ENV: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+      GOOGLE_SERVICES_SECRET: ${{ github.ref == 'refs/heads/main' && 'GOOGLE_SERVICES_JSON_BASE64' || 'STAGING_GOOGLE_SERVICES_JSON_BASE64' }}
     # A newer push replaces the build in flight. The Play upload has its own group, so this never
     # cancels an upload halfway.
     concurrency:
@@ -90,12 +93,12 @@ jobs:
 
       - name: Firebase config
         env:
-          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets[env.GOOGLE_SERVICES_SECRET] }}
           IS_FORK_PR: ${{ github.event_name == 'pull_request' }}
         run: |
           if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
             if [ "$IS_FORK_PR" = "true" ]; then
-              echo "::warning::Fork PRs can't read GOOGLE_SERVICES_JSON_BASE64; this APK uses a placeholder Firebase config and won't receive push notifications."
+              echo "::warning::Fork PRs can't read $GOOGLE_SERVICES_SECRET; this APK uses a placeholder Firebase config and won't receive push notifications."
               cat > app/google-services.json <<'JSON'
           {
             "project_info": {
@@ -107,7 +110,7 @@ jobs:
               {
                 "client_info": {
                   "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
-                  "android_client_info": { "package_name": "gg.hydralauncher.mobile" }
+                  "android_client_info": { "package_name": "gg.hydralauncher.mobile.staging" }
                 },
                 "oauth_client": [],
                 "api_key": [{ "current_key": "fork-placeholder" }],
@@ -119,7 +122,7 @@ jobs:
           JSON
               exit 0
             fi
-            echo "::error::GOOGLE_SERVICES_JSON_BASE64 secret is missing."
+            echo "::error::$GOOGLE_SERVICES_SECRET secret is missing (managed by Pulumi in hydra-api/infra)."
             exit 1
           fi
           printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
@@ -136,7 +139,7 @@ jobs:
           HYDRA_POSTHOG_TOKEN: ${{ github.ref == 'refs/heads/main' && vars.HYDRA_POSTHOG_TOKEN || '' }}
           HYDRA_ANALYTICS_CONFIG_URL: ${{ github.ref == 'refs/heads/main' && vars.HYDRA_ANALYTICS_CONFIG_URL || '' }}
         run: |
-          tasks=(-Pandroid.onlyEnableUnitTestForTheTestedBuildType=false testReleaseUnitTest :app:assembleRelease)
+          tasks=("-Phydra.env=$HYDRA_ENV" -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false testReleaseUnitTest :app:assembleRelease)
           if [ "$IS_RELEASE" = "true" ]; then
             tasks+=(:app:bundleRelease)
           fi

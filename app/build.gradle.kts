@@ -25,6 +25,8 @@ android {
         manifestPlaceholders["crashlyticsCollectionEnabled"] = crashlyticsEnabled
 
         val staging = providers.gradleProperty("hydra.env").orNull == "staging"
+        if (staging) applicationIdSuffix = ".staging"
+        manifestPlaceholders["appLabel"] = if (staging) "Hydra Staging" else "@string/app_name"
         val posthogToken = providers.environmentVariable("HYDRA_POSTHOG_TOKEN").orNull.orEmpty()
         val analyticsConfigUrl = providers.environmentVariable("HYDRA_ANALYTICS_CONFIG_URL").orNull.orEmpty()
         buildConfigField("String", "POSTHOG_TOKEN", "\"${if (staging) "" else posthogToken}\"")
