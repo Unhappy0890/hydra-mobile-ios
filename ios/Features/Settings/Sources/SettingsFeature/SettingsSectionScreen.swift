@@ -75,7 +75,7 @@ struct SettingsSectionContent: View {
                 openAccountPage(.email)
             }
             SettingsActionRow(icon: .key, title: "Update password") { openAccountPage(.password) }
-            SettingsActionRow(icon: .trash, title: "Delete account", subtitle: "Permanently erase your account") {
+            SettingsActionRow(icon: .trash, title: "Delete account", subtitle: "Permanently erase your account", destructive: true) {
                 openAccountPage(.delete)
             }
         }

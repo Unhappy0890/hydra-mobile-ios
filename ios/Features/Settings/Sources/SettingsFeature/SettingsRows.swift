@@ -8,6 +8,8 @@ struct SettingsRowLabel: View {
     let title: String
     var subtitle: String?
     var trailingText: String?
+    /// Paints the icon and title in the error colour, for actions that can't be undone.
+    var destructive = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -17,11 +19,11 @@ struct SettingsRowLabel: View {
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 16))
         layout {
             HydraIconImage(icon, size: 20)
-                .foregroundStyle(HydraColors.body)
+                .foregroundStyle(destructive ? HydraColors.errorText : HydraColors.body)
                 .frame(width: stacked ? nil : 24)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(HydraFont.bodyLarge).foregroundStyle(HydraColors.muted)
+                Text(title).font(HydraFont.bodyLarge).foregroundStyle(destructive ? HydraColors.errorText : HydraColors.muted)
                 if let subtitle {
                     Text(subtitle).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
                 }
@@ -58,12 +60,13 @@ struct SettingsActionRow: View {
     let title: String
     var subtitle: String?
     var trailingIcon: HydraIcon = .chevronRight
+    var destructive = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                SettingsRowLabel(icon: icon, title: title, subtitle: subtitle)
+                SettingsRowLabel(icon: icon, title: title, subtitle: subtitle, destructive: destructive)
                 HydraIconImage(trailingIcon, size: 14, relativeTo: .footnote)
                     .foregroundStyle(HydraColors.secondary)
                     .accessibilityHidden(true)

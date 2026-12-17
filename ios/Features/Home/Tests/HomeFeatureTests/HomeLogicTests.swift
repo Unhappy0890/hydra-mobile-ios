@@ -3,6 +3,7 @@ import Foundation
 import Testing
 import HydraData
 import HydraModel
+import HydraUI
 @testable import HomeFeature
 
 @Suite struct HomeCopyTests {

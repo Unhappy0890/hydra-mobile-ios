@@ -151,4 +151,22 @@ final class GameUITests: HydraUITestCase {
         XCTAssertTrue(app.navigationBars["The Witcher 3: Wild Hunt"].waitForExistence(timeout: timeout), "Back from Reviews didn't return to the game page")
         XCTAssertTrue(app.buttons["Game options"].exists)
     }
+
+    /// A classic's cover lifts into the cover viewer, turns over on a tap and back on another,
+    /// and Close lands it back in the hero.
+    @MainActor
+    func testClassicsCoverTurnsOverAndCloses() {
+        let app = launch(route: "game", extra: ["-HydraGameFixture", "classic"])
+        app.buttons["View the cover"].waitOrFail(timeout, "The classic's hero has no cover to open").tap()
+        let front = app.buttons["Super Metroid, front cover"].waitOrFail(timeout, "The cover viewer didn't open")
+        snapshot(app, "game-cover-front")
+        front.tap()
+        let back = app.buttons["Super Metroid, back cover"].waitOrFail(timeout, "A tap didn't turn the cover over")
+        snapshot(app, "game-cover-back")
+        back.tap()
+        app.buttons["Super Metroid, front cover"].waitOrFail(timeout, "A second tap didn't turn it face up")
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.buttons["Super Metroid, front cover"].waitUntilGone(timeout), "Close left the cover viewer open")
+        XCTAssertTrue(app.buttons["View the cover"].isHittable, "The hero's cover didn't come back after closing")
+    }
 }

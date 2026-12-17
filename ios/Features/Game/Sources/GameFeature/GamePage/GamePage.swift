@@ -19,6 +19,9 @@ struct GamePage: View {
     @State private var matureRevealed = false
     @State private var logoFailed = false
     @State private var bookmarkPlayed = false
+    @State private var coverOpen = false
+    @State private var coverOrigin: CGRect?
+    @State private var coverLifted = false
     @State private var optionsOpen = false
     @State private var pegiOpen = false
     @State private var debugOpen = DebugState()
@@ -196,6 +199,16 @@ struct GamePage: View {
             .animation(.default, value: showPrompt)
         }
         .scrollPosition($scroll)
+        .fullScreenCover(isPresented: $coverOpen) {
+            ClassicsCoverViewer(
+                game: details.game,
+                screenshots: details.media.filter { $0.type == .screenshot }.map { $0.thumbnailUrl.isEmpty ? $0.fullUrl : $0.thumbnailUrl },
+                origin: coverOrigin,
+                onSourceHiddenChange: { coverLifted = $0 },
+                onDismiss: { showCover(false) }
+            )
+            .presentationBackground(.clear)
+        }
         .trackHeroBar($bar, barBottom: topInset)
         .ignoresSafeArea(edges: .top)
         // At rest the bar floats over the artwork, which has its own scrim; the soft edge comes
@@ -219,10 +232,24 @@ struct GamePage: View {
             }
         }
         if classicsLayout {
-            ClassicsHero(game: game, bar: bar) { bookmark }
+            ClassicsHero(
+                game: game,
+                bar: bar,
+                coverHidden: coverLifted,
+                onCoverTap: { showCover(true) },
+                onCoverFrame: { coverOrigin = $0 }
+            ) { bookmark }
         } else {
             GameHero(game: game, bar: bar, onLogoError: { logoFailed = true }) { bookmark }
         }
+    }
+
+    /// The cover viewer animates its own stage over the page, so the cover itself shows and hides
+    /// without the system's slide.
+    private func showCover(_ shown: Bool) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { coverOpen = shown }
     }
 
     private func rankingSection(_ game: Game) -> some View {
@@ -379,6 +406,12 @@ struct GamePage: View {
             case "game.fullscreen": debugOpen.fullscreen = true
             case "game.about": debugOpen.about = true
             case "game.requirements": debugOpen.requirements = true
+            case "game.cover":
+                Task {
+                    // After the hero has reported where its cover sits.
+                    try? await Task.sleep(for: .seconds(1))
+                    showCover(true)
+                }
             default: break
             }
         }

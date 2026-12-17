@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -76,6 +77,12 @@ private val LinkWidth = 64.dp
 private val EdgeWidth = 104.dp
 private val SidePadding = 24.dp
 private val EdgeFade = 28.dp
+/**
+ * Extra room drawn above the row so your ring's glow fades out on its own: the row's edge fade
+ * renders it offscreen, and that layer cuts off anything past its bounds. It sits over the gap
+ * above the timeline (the hero's 28dp spacing) without moving the layout or covering anything tappable.
+ */
+private val GlowRoom = 28.dp
 private val AvatarArea = 104.dp
 private val LineTop = 51.5.dp
 private val NearChipShift = 9.dp
@@ -140,6 +147,11 @@ internal fun BoardTimeline(
         }
         Row(
             modifier = Modifier
+                .layout { measurable, constraints ->
+                    val room = GlowRoom.roundToPx()
+                    val row = measurable.measure(constraints)
+                    layout(row.width, row.height - room) { row.place(0, -room) }
+                }
                 .fillMaxWidth()
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
@@ -151,7 +163,7 @@ internal fun BoardTimeline(
                     )
                 }
                 .horizontalScroll(scroll)
-                .padding(start = startPadding, end = endPadding, top = 8.dp, bottom = 8.dp),
+                .padding(start = startPadding, end = endPadding, top = 8.dp + GlowRoom, bottom = 8.dp),
         ) {
             if (timeline.aheadCount > 0) {
                 EdgeNode(timeline.aheadCount, stringResource(R.string.leaderboards_people_ahead), timeline.aheadFaces, edgeWidth, right = Dashed)
