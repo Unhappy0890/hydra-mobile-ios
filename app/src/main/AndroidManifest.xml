@@ -103,10 +103,10 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".CloudMarkIcon"
+            android:name=".CloudDesktopIcon"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_cloud_mark"
+            android:icon="@mipmap/ic_launcher_cloud_desktop"
             android:targetActivity=".HydraActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -27,7 +27,7 @@ enum class AppIcon(val requirement: AppIconRequirement = AppIconRequirement.None
     Christmas,
     Cloud(AppIconRequirement.CloudMembership),
     CloudTeal(AppIconRequirement.CloudMembership),
-    CloudMark(AppIconRequirement.CloudMembership),
+    CloudDesktop(AppIconRequirement.CloudMembership),
     Neo(AppIconRequirement.Badge("TESTER_NEO")),
     Recap2026(AppIconRequirement.Badge("HYDRA_2026_RECAP")),
     ;

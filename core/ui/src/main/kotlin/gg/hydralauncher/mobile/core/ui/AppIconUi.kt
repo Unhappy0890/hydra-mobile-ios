@@ -13,7 +13,7 @@ fun AppIcon.launcherEntry(context: Context): ComponentName {
         AppIcon.Christmas -> "ChristmasIcon"
         AppIcon.Cloud -> "CloudIcon"
         AppIcon.CloudTeal -> "CloudTealIcon"
-        AppIcon.CloudMark -> "CloudMarkIcon"
+        AppIcon.CloudDesktop -> "CloudDesktopIcon"
         AppIcon.Neo -> "NeoIcon"
         AppIcon.Recap2026 -> "Recap2026Icon"
     }

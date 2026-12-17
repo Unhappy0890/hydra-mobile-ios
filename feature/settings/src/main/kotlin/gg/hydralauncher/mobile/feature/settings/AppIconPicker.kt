@@ -105,7 +105,7 @@ private val RecapLock = Lock(
 private val AppIcon.lock: Lock?
     get() = when (this) {
         AppIcon.Default, AppIcon.Hydra, AppIcon.Graphite, AppIcon.Bone, AppIcon.Christmas -> null
-        AppIcon.Cloud, AppIcon.CloudTeal, AppIcon.CloudMark -> CloudLock
+        AppIcon.Cloud, AppIcon.CloudTeal, AppIcon.CloudDesktop -> CloudLock
         AppIcon.Neo -> NeoLock
         AppIcon.Recap2026 -> RecapLock
     }
@@ -120,7 +120,7 @@ private val AppIcon.label: String
             AppIcon.Christmas -> R.string.settings_app_icon_christmas
             AppIcon.Cloud -> R.string.settings_app_icon_cloud
             AppIcon.CloudTeal -> R.string.settings_app_icon_cloud_teal
-            AppIcon.CloudMark -> R.string.settings_app_icon_cloud_mark
+            AppIcon.CloudDesktop -> R.string.settings_app_icon_cloud_desktop
             AppIcon.Neo -> R.string.settings_app_icon_neo
             AppIcon.Recap2026 -> R.string.settings_app_icon_recap_2026
         },

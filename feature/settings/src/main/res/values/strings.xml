@@ -65,7 +65,7 @@
     <string name="settings_app_icon_christmas">Christmas</string>
     <string name="settings_app_icon_cloud">Cloud</string>
     <string name="settings_app_icon_cloud_teal">Cloud teal</string>
-    <string name="settings_app_icon_cloud_mark">Cloud mark</string>
+    <string name="settings_app_icon_cloud_desktop">Cloud Desktop</string>
     <string name="settings_app_icon_neo">Neo</string>
     <string name="settings_app_icon_recap_2026">Recap 2026</string>
     <string name="settings_app_icon_selected">%1$s, selected</string>

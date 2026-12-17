@@ -8,7 +8,7 @@ import org.junit.Test
 class AppIconTest {
 
     private val open = listOf(AppIcon.Default, AppIcon.Hydra, AppIcon.Graphite, AppIcon.Bone, AppIcon.Christmas)
-    private val cloud = listOf(AppIcon.Cloud, AppIcon.CloudTeal, AppIcon.CloudMark)
+    private val cloud = listOf(AppIcon.Cloud, AppIcon.CloudTeal, AppIcon.CloudDesktop)
 
     @Test
     fun `everyone can use the open icons`() {
@@ -34,7 +34,7 @@ class AppIconTest {
     @Test
     fun `picker order`() {
         assertEquals(
-            listOf("Default", "Hydra", "Graphite", "Bone", "Christmas", "Cloud", "CloudTeal", "CloudMark", "Neo", "Recap2026"),
+            listOf("Default", "Hydra", "Graphite", "Bone", "Christmas", "Cloud", "CloudTeal", "CloudDesktop", "Neo", "Recap2026"),
             AppIcon.entries.map { it.name },
         )
     }
