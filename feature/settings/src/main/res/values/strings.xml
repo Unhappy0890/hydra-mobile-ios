@@ -68,6 +68,8 @@
     <string name="settings_app_icon_cloud_mark">Cloud mark</string>
     <string name="settings_app_icon_neo">Neo</string>
     <string name="settings_app_icon_recap_2026">Recap 2026</string>
+    <string name="settings_app_icon_selected">%1$s, selected</string>
+    <string name="settings_app_icon_locked">%1$s, locked, %2$s</string>
     <string name="settings_app_icon_locked_cloud">Available to Cloud members</string>
     <string name="settings_app_icon_locked_neo">For players with the Neo tester badge</string>
     <string name="settings_app_icon_locked_recap">For players with the Recap 2026 badge</string>

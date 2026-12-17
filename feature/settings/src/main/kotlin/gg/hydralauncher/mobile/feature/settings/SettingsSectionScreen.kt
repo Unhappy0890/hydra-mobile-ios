@@ -1,9 +1,7 @@
 package gg.hydralauncher.mobile.feature.settings
 
-import android.content.pm.PackageManager
 import androidx.annotation.Keep
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -21,36 +18,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
+import gg.hydralauncher.mobile.core.designsystem.component.SectionHeader
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.AccountPage
-import gg.hydralauncher.mobile.core.model.AppIcon
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.ui.LegalLinks
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
-import gg.hydralauncher.mobile.core.ui.launcherEntry
 
 @Keep
 enum class SettingsSection(@StringRes val titleRes: Int, val icon: ImageVector, val needsAccount: Boolean) {
@@ -69,22 +60,6 @@ private val TrailerAutoplay.label: String
             TrailerAutoplay.Off -> R.string.settings_autoplay_trailers_off
             TrailerAutoplay.WifiOnly -> R.string.settings_autoplay_trailers_wifi
             TrailerAutoplay.Always -> R.string.settings_autoplay_trailers_always
-        },
-    )
-
-private val AppIcon.label: String
-    @Composable get() = stringResource(
-        when (this) {
-            AppIcon.Default -> R.string.settings_app_icon_default
-            AppIcon.Hydra -> R.string.settings_app_icon_hydra
-            AppIcon.Graphite -> R.string.settings_app_icon_graphite
-            AppIcon.Bone -> R.string.settings_app_icon_bone
-            AppIcon.Christmas -> R.string.settings_app_icon_christmas
-            AppIcon.Cloud -> R.string.settings_app_icon_cloud
-            AppIcon.CloudTeal -> R.string.settings_app_icon_cloud_teal
-            AppIcon.CloudMark -> R.string.settings_app_icon_cloud_mark
-            AppIcon.Neo -> R.string.settings_app_icon_neo
-            AppIcon.Recap2026 -> R.string.settings_app_icon_recap_2026
         },
     )
 
@@ -152,14 +127,12 @@ internal fun SettingsSectionScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                 ) {
                     item {
-                        HydraCard(Modifier.fillMaxWidth()) {
-                            when (section) {
-                                SettingsSection.Account -> AccountRows(state, viewModel::openAccountPage)
-                                SettingsSection.Privacy -> PrivacyRows(state, viewModel, onBlockedUsersClick)
-                                SettingsSection.Content -> ContentRows(state, viewModel)
-                                SettingsSection.Classics -> ClassicsRows(state, viewModel)
-                                SettingsSection.App -> AppRows(state, viewModel)
-                            }
+                        when (section) {
+                            SettingsSection.Account -> HydraCard(Modifier.fillMaxWidth()) { AccountRows(state, viewModel::openAccountPage) }
+                            SettingsSection.Privacy -> HydraCard(Modifier.fillMaxWidth()) { PrivacyRows(state, viewModel, onBlockedUsersClick) }
+                            SettingsSection.Content -> HydraCard(Modifier.fillMaxWidth()) { ContentRows(state, viewModel) }
+                            SettingsSection.Classics -> HydraCard(Modifier.fillMaxWidth()) { ClassicsRows(state, viewModel) }
+                            SettingsSection.App -> AppSection(state, viewModel)
                         }
                     }
                 }
@@ -362,93 +335,61 @@ private fun ClassicsRows(state: SettingsUiState.Success, viewModel: SettingsView
 }
 
 @Composable
-private fun AppRows(state: SettingsUiState.Success, viewModel: SettingsViewModel) {
+private fun AppSection(state: SettingsUiState.Success, viewModel: SettingsViewModel) {
     val uriHandler = LocalUriHandler.current
-    var iconDialogOpen by rememberSaveable { mutableStateOf(false) }
-    SettingsRow(
-        icon = HydraIcons.Info,
-        title = stringResource(R.string.settings_about),
-        subtitle = stringResource(R.string.settings_version, state.settings.appVersion),
-        showChevron = false,
-        onClick = null,
-    )
-    HydraDivider()
-    SettingsSwitchRow(
-        icon = HydraIcons.TrendingUp,
-        title = stringResource(R.string.settings_usage_analytics),
-        subtitle = stringResource(R.string.settings_usage_analytics_subtitle),
-        checked = state.display.usageAnalytics,
-        onCheckedChange = viewModel::setUsageAnalytics,
-    )
-    HydraDivider()
-    SettingsRow(
-        icon = HydraIcons.Palette,
-        title = stringResource(R.string.settings_app_icon),
-        subtitle = state.display.appIcon.label,
-        onClick = { iconDialogOpen = true },
-    )
-    HydraDivider()
-    SettingsRow(
-        icon = HydraIcons.Lock,
-        title = stringResource(R.string.settings_privacy_policy),
-        trailingIcon = HydraIcons.ExternalLink,
-        onClick = { runCatching { uriHandler.openUri(LegalLinks.privacyPolicy()) } },
-    )
-    HydraDivider()
-    SettingsRow(
-        icon = HydraIcons.Clipboard,
-        title = stringResource(R.string.settings_terms_of_use),
-        trailingIcon = HydraIcons.ExternalLink,
-        onClick = { runCatching { uriHandler.openUri(LegalLinks.termsOfUse()) } },
-    )
-    HydraDivider()
-    Text(
-        stringResource(R.string.settings_trademark_notice),
-        style = MaterialTheme.typography.bodySmall,
-        color = HydraColors.Secondary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-    )
-
-    if (iconDialogOpen) {
-        val close = { iconDialogOpen = false }
-        val isMember = state.settings.cloud?.active == true
-        val badges by viewModel.badgeNames.collectAsStateWithLifecycle()
-        val cloudOnly = stringResource(R.string.settings_app_icon_locked_cloud)
-        val neoOnly = stringResource(R.string.settings_app_icon_locked_neo)
-        val recapOnly = stringResource(R.string.settings_app_icon_locked_recap)
-        ChoiceDialog(
-            title = stringResource(R.string.settings_app_icon),
-            options = AppIcon.entries.map { it to it.label },
+    val badges by viewModel.badgeNames.collectAsStateWithLifecycle()
+    Column {
+        HydraCard(Modifier.fillMaxWidth()) {
+            SettingsRow(
+                icon = HydraIcons.Info,
+                title = stringResource(R.string.settings_about),
+                subtitle = stringResource(R.string.settings_version, state.settings.appVersion),
+                showChevron = false,
+                onClick = null,
+            )
+            HydraDivider()
+            SettingsSwitchRow(
+                icon = HydraIcons.TrendingUp,
+                title = stringResource(R.string.settings_usage_analytics),
+                subtitle = stringResource(R.string.settings_usage_analytics_subtitle),
+                checked = state.display.usageAnalytics,
+                onCheckedChange = viewModel::setUsageAnalytics,
+            )
+        }
+        SectionHeader(stringResource(R.string.settings_app_icon), Modifier.padding(top = 8.dp))
+        AppIconGrid(
             current = state.display.appIcon,
-            onSelect = {
-                viewModel.setAppIcon(it)
-                close()
-            },
-            onDismiss = close,
-            note = stringResource(R.string.settings_app_icon_note),
-            preview = { AppIconPreview(it) },
-            unavailableReason = {
-                when {
-                    it.isAvailable(isMember, badges) -> null
-                    it == AppIcon.Neo -> neoOnly
-                    it == AppIcon.Recap2026 -> recapOnly
-                    else -> cloudOnly
-                }
-            },
+            cloudMember = state.settings.cloud?.active == true,
+            badges = badges,
+            onPick = viewModel::setAppIcon,
         )
+        Text(
+            stringResource(R.string.settings_app_icon_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = HydraColors.Secondary,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
+        )
+        HydraCard(Modifier.fillMaxWidth()) {
+            SettingsRow(
+                icon = HydraIcons.Lock,
+                title = stringResource(R.string.settings_privacy_policy),
+                trailingIcon = HydraIcons.ExternalLink,
+                onClick = { runCatching { uriHandler.openUri(LegalLinks.privacyPolicy()) } },
+            )
+            HydraDivider()
+            SettingsRow(
+                icon = HydraIcons.Clipboard,
+                title = stringResource(R.string.settings_terms_of_use),
+                trailingIcon = HydraIcons.ExternalLink,
+                onClick = { runCatching { uriHandler.openUri(LegalLinks.termsOfUse()) } },
+            )
+            HydraDivider()
+            Text(
+                stringResource(R.string.settings_trademark_notice),
+                style = MaterialTheme.typography.bodySmall,
+                color = HydraColors.Secondary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+        }
     }
-}
-
-@Composable
-private fun AppIconPreview(icon: AppIcon) {
-    val context = LocalContext.current
-    val pixels = with(LocalDensity.current) { 48.dp.roundToPx() }
-    val bitmap = remember(icon, pixels) {
-        context.packageManager
-            .getActivityInfo(icon.launcherEntry(context), PackageManager.MATCH_DISABLED_COMPONENTS)
-            .loadIcon(context.packageManager)
-            .toBitmap(pixels, pixels)
-            .asImageBitmap()
-    }
-    Image(bitmap, contentDescription = null, modifier = Modifier.size(48.dp))
 }
