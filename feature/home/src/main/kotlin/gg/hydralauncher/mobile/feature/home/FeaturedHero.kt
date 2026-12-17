@@ -55,6 +55,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.heroScrollFade
 import gg.hydralauncher.mobile.core.designsystem.component.rememberAnimationsEnabled
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Game
+import gg.hydralauncher.mobile.core.ui.rememberDeviceTilt
 
 internal val HeroHeight = 480.dp
 

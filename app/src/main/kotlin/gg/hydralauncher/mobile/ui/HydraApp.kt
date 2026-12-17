@@ -67,7 +67,6 @@ import gg.hydralauncher.mobile.feature.cloud.CloudGiftPrompt
 import gg.hydralauncher.mobile.feature.cloud.navigation.cloudScreens
 import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudGift
 import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudSaves
-import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToGameCloud
 import gg.hydralauncher.mobile.feature.friends.navigation.ConversationRoute
 import gg.hydralauncher.mobile.feature.friends.navigation.FriendsTab
 import gg.hydralauncher.mobile.feature.friends.navigation.OfficialChatRoute
@@ -316,7 +315,6 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                         )
                         cloudScreens(
                             onBack = navController::popOnce,
-                            onGameCloudClick = navController::navigateToGameCloud,
                             onProfileClick = navController::navigateToProfile,
                         )
                         leaderboardScreens(

@@ -140,6 +140,7 @@ object HydraIcons {
     val WifiOff by lazy { stroke("M12 20h.01", "M8.5 16.43a5 5 0 0 1 7 0", "M5 12.86a10 10 0 0 1 5.17-2.69", "M19 12.86a10 10 0 0 0-2-1.52", "M2 8.82a15 15 0 0 1 4.18-2.64", "M22 8.82a15 15 0 0 0-11.29-3.76", "m2 2 20 20") }
     val Globe by lazy { stroke(circle(12f, 12f, 9f), "M3 12h18", "M12 3a15 15 0 0 1 0 18", "M12 3a15 15 0 0 0 0 18") }
     val Lock by lazy { stroke(rect(4f, 11f, 16f, 10f, 2f), "M8 11V7a4 4 0 0 1 8 0v4") }
+    val Award by lazy { stroke(circle(12f, 8f, 6f), "M15.48 12.89 17 22l-5-3-5 3 1.52-9.11") }
     val LogIn by lazy { stroke("M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4", "m10 17 5-5-5-5", "M15 12H3") }
     val LogOut by lazy { stroke("M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "m16 17 5-5-5-5", "M21 12H9") }
     val EyeOff by lazy { stroke("M9.9 4.2A10 10 0 0 1 12 4c5 0 9 4.5 10 8a13 13 0 0 1-2.6 4.1", "M6.6 6.6A13 13 0 0 0 2 12c1 3.5 5 8 10 8a9.7 9.7 0 0 0 5.4-1.6", "m2 2 20 20", "M9.9 9.9a3 3 0 0 0 4.2 4.2") }

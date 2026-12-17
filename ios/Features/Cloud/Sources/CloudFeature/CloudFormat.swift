@@ -51,14 +51,6 @@ enum CloudFormat {
         return "Expired on \(date)"
     }
 
-    static func variantLabel(_ variant: SnapshotVariant) -> String {
-        switch variant {
-        case .default: "Default"
-        case let .steamAccount(lastDigits): "Steam ••••\(lastDigits)"
-        case let .profile(lastDigits): "Profile ••••\(lastDigits)"
-        }
-    }
-
     /// The cloud games' total footprint: each game's save snapshot plus its legacy backups.
     static func totalSize(_ games: [CloudGame]) -> Int64 {
         games.reduce(0) { $0 + ($1.snapshot?.sizeBytes ?? 0) + ($1.backups?.sizeBytes ?? 0) }

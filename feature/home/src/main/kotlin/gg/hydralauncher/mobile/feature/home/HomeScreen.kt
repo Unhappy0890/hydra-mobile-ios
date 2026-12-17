@@ -347,7 +347,7 @@ private fun HomeTopBar(
                 contentDescription = stringResource(R.string.home_search),
                 onClick = onSearchClick,
                 modifier = Modifier.sharedSearchHeader(),
-                style = HydraIconButtonStyle.Glass,
+                style = HydraIconButtonStyle.Scrim,
                 scrimAlpha = { 1f - fill() },
             )
             if (me != null && LocalAccountAccess.current.signedIn) {
@@ -359,7 +359,7 @@ private fun HomeTopBar(
                         stringResource(R.string.home_notifications)
                     },
                     onClick = onNotificationsClick,
-                    style = HydraIconButtonStyle.Glass,
+                    style = HydraIconButtonStyle.Scrim,
                     badge = notificationsBadge,
                     scrimAlpha = { 1f - fill() },
                 )

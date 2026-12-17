@@ -40,9 +40,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -270,6 +270,8 @@ internal fun SettingsRow(
     trailingText: String? = null,
     showChevron: Boolean = true,
     trailingIcon: ImageVector = HydraIcons.ChevronRight,
+    /** Paints the icon and title in the error colour, for actions that can't be undone. */
+    destructive: Boolean = false,
 ) {
     Row(
         modifier = Modifier
@@ -280,9 +282,9 @@ internal fun SettingsRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = if (destructive) HydraColors.ErrorText else HydraColors.Body, modifier = Modifier.size(20.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (destructive) HydraColors.ErrorText else Color.Unspecified)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
         }
         if (trailingText != null) Text(trailingText, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
@@ -330,9 +332,6 @@ internal fun <T> ChoiceDialog(
     current: T?,
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
-    note: String? = null,
-    preview: (@Composable (T) -> Unit)? = null,
-    unavailableReason: (T) -> String? = { null },
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -342,15 +341,12 @@ internal fun <T> ChoiceDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 options.forEach { (option, label) ->
-                    val reason = unavailableReason(option)
-                    val contentAlpha = if (reason == null) 1f else 0.5f
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = if (preview != null) 64.dp else 48.dp)
+                            .heightIn(min = 48.dp)
                             .selectable(
                                 selected = option == current,
-                                enabled = reason == null,
                                 role = Role.RadioButton,
                                 onClick = { onSelect(option) },
                             )
@@ -360,18 +356,10 @@ internal fun <T> ChoiceDialog(
                         RadioButton(
                             selected = option == current,
                             onClick = null,
-                            modifier = Modifier.alpha(contentAlpha),
                             colors = RadioButtonDefaults.colors(selectedColor = HydraColors.Muted, unselectedColor = HydraColors.Secondary),
                         )
-                        if (preview != null) Box(Modifier.padding(start = 12.dp).alpha(contentAlpha)) { preview(option) }
-                        Column(Modifier.padding(start = 12.dp)) {
-                            Text(label, style = MaterialTheme.typography.bodyLarge, color = if (reason == null) HydraColors.Muted else HydraColors.Secondary)
-                            if (reason != null) Text(reason, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
-                        }
+                        Text(label, style = MaterialTheme.typography.bodyLarge, color = HydraColors.Muted, modifier = Modifier.padding(start = 12.dp))
                     }
-                }
-                if (note != null) {
-                    Text(note, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary, modifier = Modifier.padding(top = 8.dp))
                 }
             }
         },

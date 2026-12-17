@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 import HydraDesign
 import HydraModel
+import HydraUI
 
 /// Height of the featured hero, status bar and top bar included: it runs under them.
 let heroHeight: CGFloat = 480

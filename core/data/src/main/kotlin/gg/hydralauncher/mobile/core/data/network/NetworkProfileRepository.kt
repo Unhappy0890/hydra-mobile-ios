@@ -88,6 +88,13 @@ internal class NetworkProfileRepository @Inject constructor(
             }
         }
 
+    override suspend fun badgeNames(): Set<String>? {
+        val me = account.current() ?: return null
+        return attempt {
+            offline.fetch(Shelf.Browse, "user/${me.id}/profile", UserProfileDto.serializer()) { api.user(me.id) }
+        }?.badges?.toSet()
+    }
+
     override fun profile(userId: String): Flow<UserProfile> = flow {
         val me = account.current()
         if (userId == ProfileRepository.SELF || userId == me?.id) {

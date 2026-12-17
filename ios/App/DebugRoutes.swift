@@ -30,9 +30,6 @@ enum DebugRoutes {
         case "gameScreenshots": return (.home, .gameScreenshots(gameId: game.id, title: game.title))
         case "screenshot": return (.home, .screenshot(ownerId: FakeData.me.id, screenshotId: "s-1"))
         case "cloudSaves": return (.settings, .cloudSaves)
-        case "gameCloud": return (.library, .gameCloud(gameId: game.id, title: game.title))
-        // A Hydra Classics game, the one with emulator saves in `FakeCloudRepository`.
-        case "gameCloudClassics": return (.library, .gameCloud(gameId: FakeData.classic.id, title: FakeData.classic.title))
         case "cloudGift": return (.home, .cloudGift(giftId: "gift-1"))
         case "recompilation": return (.home, .recompilation(objectId: "292030", slug: "witcher3-native"))
         case "profile": return (.friends, .profile(userId: friend.id, displayName: friend.displayName))

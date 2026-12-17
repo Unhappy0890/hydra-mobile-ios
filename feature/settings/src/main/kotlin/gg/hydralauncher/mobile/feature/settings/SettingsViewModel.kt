@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
+import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.data.repository.SettingsRepository
 import gg.hydralauncher.mobile.core.model.AccountPage
 import gg.hydralauncher.mobile.core.model.AppIcon
+import gg.hydralauncher.mobile.core.model.AppIconRequirement
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
@@ -26,7 +28,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface SettingsUiState {
@@ -50,6 +55,7 @@ class SettingsViewModel @Inject constructor(
     private val displayPreferences: DisplayPreferencesRepository,
     profileRepository: ProfileRepository,
     screenshotsRepository: ScreenshotsRepository,
+    networkMonitor: NetworkMonitor,
 ) : ViewModel() {
 
     val uiState: StateFlow<SettingsUiState> = combine(
@@ -68,6 +74,13 @@ class SettingsViewModel @Inject constructor(
             bannerUrl = me.backgroundUrl,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState.Loading)
+
+    private val badgeChecks = MutableStateFlow(0)
+
+    val badgeNames: StateFlow<Set<String>> = combine(sessionRepository.signedIn, networkMonitor.isOnline, badgeChecks) { signedIn, _, _ -> signedIn }
+        .map { signedIn -> if (signedIn) profileRepository.badgeNames() else emptySet() }
+        .filterNotNull()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     private val saveResults = MutableSharedFlow<Boolean>(extraBufferCapacity = 4)
     val saved: SharedFlow<Boolean> = saveResults.asSharedFlow()
@@ -142,6 +155,10 @@ class SettingsViewModel @Inject constructor(
     fun setUsageAnalytics(enabled: Boolean) = displayPreferences.setUsageAnalytics(enabled)
 
     fun setAppIcon(icon: AppIcon) = displayPreferences.setAppIcon(icon)
+
+    fun recheckAccess(icon: AppIcon) {
+        if (icon.requirement is AppIconRequirement.Badge) badgeChecks.update { it + 1 }
+    }
 
     private fun save(change: suspend () -> Boolean) {
         viewModelScope.launch { saveResults.emit(change()) }

@@ -32,7 +32,6 @@ extension AppRoute: Codable {
         case gameScreenshots
         case screenshot
         case cloudSaves
-        case gameCloud
         case cloudGift
         case recompilation
         case profile
@@ -91,7 +90,6 @@ extension AppRoute: Codable {
         case .gameScreenshots: .gameScreenshots
         case .screenshot: .screenshot
         case .cloudSaves: .cloudSaves
-        case .gameCloud: .gameCloud
         case .cloudGift: .cloudGift
         case .recompilation: .recompilation
         case .profile: .profile
@@ -143,10 +141,6 @@ extension AppRoute: Codable {
             try c.encode(ownerId, forKey: .ownerId)
             try c.encode(screenshotId, forKey: .screenshotId)
             try c.encodeUnlessDefault(browse, [], forKey: .browse)
-        case let .gameCloud(gameId, title, slug):
-            try c.encode(gameId, forKey: .gameId)
-            try c.encode(title, forKey: .title)
-            try c.encodeIfPresent(slug, forKey: .recompilationSlug)
         case let .cloudGift(giftId):
             try c.encode(giftId, forKey: .giftId)
         case let .recompilation(objectId, slug):
@@ -212,12 +206,6 @@ extension AppRoute: Codable {
             self = .screenshot(ownerId: try c.decode(.ownerId), screenshotId: try c.decode(.screenshotId), browse: try c.decode(.browse, default: []))
         case .cloudSaves:
             self = .cloudSaves
-        case .gameCloud:
-            self = .gameCloud(
-                gameId: try c.decode(.gameId),
-                title: try c.decode(.title),
-                recompilationSlug: try c.decodeIfPresent(String.self, forKey: .recompilationSlug)
-            )
         case .cloudGift:
             self = .cloudGift(giftId: try c.decode(.giftId))
         case .recompilation:
@@ -262,7 +250,7 @@ extension AppRoute {
     /// there. A restored guest stack stops before the first one (`SavedNavigation`).
     public var needsAccount: Bool {
         switch self {
-        case .notifications, .conversation, .officialChat, .cloudSaves, .gameCloud, .cloudGift,
+        case .notifications, .conversation, .officialChat, .cloudSaves, .cloudGift,
              .hiddenGames, .blockedUsers, .leaderboardStats:
             true
         case let .settingsSection(section):

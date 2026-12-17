@@ -7,18 +7,10 @@ import HydraUI
 // `-HydraOpen` states (Debug, with `-HydraFakes YES`):
 // - `cloud.giftPrompt`: the gift prompt over any screen (the fake notifications hold no gift).
 // - `cloud.giftPromptFailed`: the prompt after an accept that failed.
-// With `-HydraRoute gameCloud`:
-// - `cloud.deleteSnapshot`: "Delete the cloud copy?".
-// - `cloud.files`: the "Files in the cloud" sheet.
-// - `cloud.renameBackup`, `cloud.deleteBackup`: the rename alert and delete confirmation of a backup.
-// With `-HydraRoute gameCloudClassics` (the fake Hydra Classics game, which has an emulator save):
-// - `cloud.emulatorRename`, `cloud.emulatorDelete`: the rename alert and delete confirmation of a save.
-// The backup and save option menus are system menus and can't be opened without a tap.
-// Load states, on any cloud screen (`cloudSaves`, `gameCloud`, `cloudGift`):
+// Load states, on any cloud screen (`cloudSaves`, `cloudGift`):
 // - `cloud.loading`, `cloud.failed`, `cloud.empty`: every load hangs, fails, or finds nothing.
 // - `cloud.inactive`: Hydra Cloud isn't active.
 // - `cloud.giftHandled`: the gift was already accepted.
-// - `cloud.filesLoading`, `cloud.filesFailed` (with `gameCloud`): the files sheet, loading or failed.
 
 /// Every game with saves in Hydra Cloud. Android's `CloudSavesScreen`.
 public struct CloudSavesScreen: View {
@@ -40,7 +32,6 @@ public struct CloudSavesScreen: View {
 
 private struct CloudSavesContent: View {
     let model: CloudSavesViewModel
-    @Environment(\.navigate) private var navigate
     @Environment(\.toast) private var toast
 
     var body: some View {
@@ -84,9 +75,7 @@ private struct CloudSavesContent: View {
                     EmptyState(icon: .cloud, title: "No cloud saves yet", message: "Saves you sync from Hydra on your PC show up here.")
                 }
                 ForEach(games, id: \.listId) { game in
-                    CloudGameCard(game: game) {
-                        navigate(.gameCloud(gameId: game.gameId, title: game.title, recompilationSlug: game.recompilationSlug))
-                    }
+                    CloudGameCard(game: game)
                 }
             }
             .padding(.horizontal, 16)
@@ -100,14 +89,13 @@ private struct CloudSavesContent: View {
 
 private struct CloudGameCard: View {
     let game: CloudGame
-    let onClick: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         // One line each, as Android; at the accessibility sizes the lines wrap and the tag goes
         // under the title, or a long title would be a few letters and an ellipsis.
         let large = typeSize.isAccessibilitySize
-        HydraCard(padding: 16, action: onClick) {
+        HydraCard(padding: 16) {
             HStack(spacing: 14) {
                 CloudGameIcon(url: game.iconUrl)
                 VStack(alignment: .leading, spacing: 6) {
@@ -127,7 +115,6 @@ private struct CloudGameCard: View {
                     if let hostname = game.snapshot?.hostname { CloudMetaLine(icon: .monitor, text: hostname) }
                 }
                 Spacer(minLength: 0)
-                HydraIconImage(.chevronRight, size: 18).foregroundStyle(HydraColors.secondary).accessibilityHidden(true)
             }
         }
     }

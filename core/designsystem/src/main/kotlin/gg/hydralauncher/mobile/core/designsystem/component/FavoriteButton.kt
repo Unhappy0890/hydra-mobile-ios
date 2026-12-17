@@ -189,7 +189,7 @@ fun HydraFavoriteButton(
         ) {
             Box(
                 modifier = if (scrimAlpha != null) {
-                    Modifier.fillMaxSize().drawBehind { drawRect(Color(0x990D0D0D), alpha = scrimAlpha()) }
+                    Modifier.fillMaxSize().drawBehind { drawRect(IconButtonScrim, alpha = scrimAlpha()) }
                 } else {
                     Modifier
                 },
