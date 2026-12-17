@@ -40,7 +40,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -333,9 +332,6 @@ internal fun <T> ChoiceDialog(
     current: T?,
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
-    note: String? = null,
-    preview: (@Composable (T) -> Unit)? = null,
-    unavailableReason: (T) -> String? = { null },
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -345,15 +341,12 @@ internal fun <T> ChoiceDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 options.forEach { (option, label) ->
-                    val reason = unavailableReason(option)
-                    val contentAlpha = if (reason == null) 1f else 0.5f
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = if (preview != null) 64.dp else 48.dp)
+                            .heightIn(min = 48.dp)
                             .selectable(
                                 selected = option == current,
-                                enabled = reason == null,
                                 role = Role.RadioButton,
                                 onClick = { onSelect(option) },
                             )
@@ -363,18 +356,10 @@ internal fun <T> ChoiceDialog(
                         RadioButton(
                             selected = option == current,
                             onClick = null,
-                            modifier = Modifier.alpha(contentAlpha),
                             colors = RadioButtonDefaults.colors(selectedColor = HydraColors.Muted, unselectedColor = HydraColors.Secondary),
                         )
-                        if (preview != null) Box(Modifier.padding(start = 12.dp).alpha(contentAlpha)) { preview(option) }
-                        Column(Modifier.padding(start = 12.dp)) {
-                            Text(label, style = MaterialTheme.typography.bodyLarge, color = if (reason == null) HydraColors.Muted else HydraColors.Secondary)
-                            if (reason != null) Text(reason, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
-                        }
+                        Text(label, style = MaterialTheme.typography.bodyLarge, color = HydraColors.Muted, modifier = Modifier.padding(start = 12.dp))
                     }
-                }
-                if (note != null) {
-                    Text(note, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary, modifier = Modifier.padding(top = 8.dp))
                 }
             }
         },

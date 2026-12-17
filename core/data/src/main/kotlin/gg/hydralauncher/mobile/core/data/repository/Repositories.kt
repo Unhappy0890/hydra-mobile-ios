@@ -365,6 +365,8 @@ interface ProfileRepository {
     val me: Flow<UserProfile>
     fun profile(userId: String): Flow<UserProfile>
 
+    suspend fun badgeNames(): Set<String>?
+
     /**
      * One page of [userId]'s library (a real id, not [SELF]), [skip] games in. The first page is
      * kept for offline visits. Throws like [profile].
