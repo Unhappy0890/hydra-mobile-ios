@@ -19,10 +19,38 @@ data class DisplayPreferences(
 
 enum class TrailerAutoplay { Off, WifiOnly, Always }
 
-enum class AppIcon(val cloudMembersOnly: Boolean = false) {
+enum class AppIcon(val requirement: AppIconRequirement = AppIconRequirement.None) {
     Default,
+    Hydra,
     Graphite,
     Bone,
-    Cloud(cloudMembersOnly = true),
-    CloudTeal(cloudMembersOnly = true),
+    Christmas,
+    Cloud(AppIconRequirement.CloudMembership),
+    CloudTeal(AppIconRequirement.CloudMembership),
+    CloudMark(AppIconRequirement.CloudMembership),
+    Neo(AppIconRequirement.Badge("TESTER_NEO")),
+    Recap2026(AppIconRequirement.Badge("HYDRA_2026_RECAP")),
+    ;
+
+    fun isAvailable(cloudMember: Boolean, badges: Set<String>): Boolean = when (requirement) {
+        AppIconRequirement.None -> true
+        AppIconRequirement.CloudMembership -> cloudMember
+        is AppIconRequirement.Badge -> requirement.name in badges
+    }
+
+    fun keptFor(signedIn: Boolean, cloudMember: Boolean?, badges: Set<String>?): AppIcon {
+        val unknown = signedIn && when (requirement) {
+            AppIconRequirement.None -> false
+            AppIconRequirement.CloudMembership -> cloudMember == null
+            is AppIconRequirement.Badge -> badges == null
+        }
+        val available = isAvailable(signedIn && cloudMember == true, if (signedIn) badges.orEmpty() else emptySet())
+        return if (unknown || available) this else Default
+    }
+}
+
+sealed interface AppIconRequirement {
+    data object None : AppIconRequirement
+    data object CloudMembership : AppIconRequirement
+    data class Badge(val name: String) : AppIconRequirement
 }

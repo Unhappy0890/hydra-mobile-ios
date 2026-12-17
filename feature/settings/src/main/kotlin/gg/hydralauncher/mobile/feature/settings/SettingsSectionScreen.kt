@@ -76,10 +76,15 @@ private val AppIcon.label: String
     @Composable get() = stringResource(
         when (this) {
             AppIcon.Default -> R.string.settings_app_icon_default
+            AppIcon.Hydra -> R.string.settings_app_icon_hydra
             AppIcon.Graphite -> R.string.settings_app_icon_graphite
             AppIcon.Bone -> R.string.settings_app_icon_bone
+            AppIcon.Christmas -> R.string.settings_app_icon_christmas
             AppIcon.Cloud -> R.string.settings_app_icon_cloud
             AppIcon.CloudTeal -> R.string.settings_app_icon_cloud_teal
+            AppIcon.CloudMark -> R.string.settings_app_icon_cloud_mark
+            AppIcon.Neo -> R.string.settings_app_icon_neo
+            AppIcon.Recap2026 -> R.string.settings_app_icon_recap_2026
         },
     )
 
@@ -407,7 +412,10 @@ private fun AppRows(state: SettingsUiState.Success, viewModel: SettingsViewModel
     if (iconDialogOpen) {
         val close = { iconDialogOpen = false }
         val isMember = state.settings.cloud?.active == true
-        val membersOnly = stringResource(R.string.settings_app_icon_members)
+        val badges by viewModel.badgeNames.collectAsStateWithLifecycle()
+        val cloudOnly = stringResource(R.string.settings_app_icon_locked_cloud)
+        val neoOnly = stringResource(R.string.settings_app_icon_locked_neo)
+        val recapOnly = stringResource(R.string.settings_app_icon_locked_recap)
         ChoiceDialog(
             title = stringResource(R.string.settings_app_icon),
             options = AppIcon.entries.map { it to it.label },
@@ -419,7 +427,14 @@ private fun AppRows(state: SettingsUiState.Success, viewModel: SettingsViewModel
             onDismiss = close,
             note = stringResource(R.string.settings_app_icon_note),
             preview = { AppIconPreview(it) },
-            unavailableReason = { if (it.cloudMembersOnly && !isMember) membersOnly else null },
+            unavailableReason = {
+                when {
+                    it.isAvailable(isMember, badges) -> null
+                    it == AppIcon.Neo -> neoOnly
+                    it == AppIcon.Recap2026 -> recapOnly
+                    else -> cloudOnly
+                }
+            },
         )
     }
 }

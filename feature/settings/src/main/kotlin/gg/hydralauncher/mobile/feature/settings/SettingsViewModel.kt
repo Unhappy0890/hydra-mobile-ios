@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -68,6 +69,10 @@ class SettingsViewModel @Inject constructor(
             bannerUrl = me.backgroundUrl,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState.Loading)
+
+    val badgeNames: StateFlow<Set<String>> = sessionRepository.signedIn
+        .map { signedIn -> if (signedIn) profileRepository.badgeNames().orEmpty() else emptySet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     private val saveResults = MutableSharedFlow<Boolean>(extraBufferCapacity = 4)
     val saved: SharedFlow<Boolean> = saveResults.asSharedFlow()

@@ -13,9 +13,10 @@ import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.NotificationsRepository
 import gg.hydralauncher.mobile.core.data.repository.OfficialChatRepository
 import gg.hydralauncher.mobile.core.data.repository.OnboardingRepository
+import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.data.repository.PushRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
-import gg.hydralauncher.mobile.core.model.AppIcon
+import gg.hydralauncher.mobile.core.model.AppIconRequirement
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
 import gg.hydralauncher.mobile.core.model.FriendRequest
 import gg.hydralauncher.mobile.core.model.UserSummary
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
@@ -50,6 +52,7 @@ class HydraAppViewModel @Inject constructor(
     leaderboardsRepository: LeaderboardsRepository,
     displayPreferencesRepository: DisplayPreferencesRepository,
     cloudRepository: CloudRepository,
+    profileRepository: ProfileRepository,
     chatMessageSound: ChatMessageSound,
     pushRepository: PushRepository,
     private val pushPreferences: PushPreferences,
@@ -60,9 +63,12 @@ class HydraAppViewModel @Inject constructor(
         viewModelScope.launch { chatRepository.incomingMessages.collect { chatMessageSound.play() } }
         viewModelScope.launch {
             sessionRepository.restored.first { it }
-            combine(sessionRepository.signedIn, cloudRepository.confirmedMembership) { signedIn, member -> !signedIn || member == false }
-                .collect { membershipOver ->
-                    if (membershipOver && displayPreferencesRepository.preferences.value.appIcon.cloudMembersOnly) displayPreferencesRepository.setAppIcon(AppIcon.Default)
+            combine(sessionRepository.signedIn, cloudRepository.confirmedMembership, ::Pair)
+                .collectLatest { (signedIn, member) ->
+                    val icon = displayPreferencesRepository.preferences.value.appIcon
+                    val badges = if (signedIn && icon.requirement is AppIconRequirement.Badge) profileRepository.badgeNames() else null
+                    val kept = icon.keptFor(signedIn, member, badges)
+                    if (kept != icon && displayPreferencesRepository.preferences.value.appIcon == icon) displayPreferencesRepository.setAppIcon(kept)
                 }
         }
     }
