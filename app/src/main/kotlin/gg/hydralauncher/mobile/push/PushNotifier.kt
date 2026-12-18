@@ -145,6 +145,7 @@ class PushNotifier @Inject constructor(
             return
         }
         val recipientId = data[PushMessage.RECIPIENT_ID] ?: return
+        if (push.signedInUserId() != recipientId) return
         synchronized(postLock) {
             if (!push.isCurrentUser(recipientId)) return
             manager.notify(tag, NOTIFICATION_ID, notification)
