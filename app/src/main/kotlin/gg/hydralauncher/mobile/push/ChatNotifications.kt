@@ -70,8 +70,10 @@ class ChatNotifications @Inject constructor(
 
     fun forgetAll() {
         val matching = ShortcutManagerCompat.FLAG_MATCH_DYNAMIC or ShortcutManagerCompat.FLAG_MATCH_CACHED
-        val ids = ShortcutManagerCompat.getShortcuts(context, matching).map { it.id }.filter { it.startsWith(TAG_PREFIX) }
-        if (ids.isNotEmpty()) synchronized(shortcutLock) { ShortcutManagerCompat.removeLongLivedShortcuts(context, ids) }
+        synchronized(shortcutLock) {
+            val ids = ShortcutManagerCompat.getShortcuts(context, matching).map { it.id }.filter { it.startsWith(TAG_PREFIX) }
+            if (ids.isNotEmpty()) ShortcutManagerCompat.removeLongLivedShortcuts(context, ids)
+        }
     }
 
     fun cancel(friendId: String) = manager.cancel(tag(friendId), NOTIFICATION_ID)
