@@ -384,7 +384,7 @@ internal class NetworkProfileRepository @Inject constructor(
     )
 
     private companion object {
-        val Guest = UserSummary(id = "guest", displayName = "Guest", avatarUrl = null, isCloudSubscriber = false)
+        val Guest = UserSummary(id = ProfileRepository.GUEST, displayName = "Guest", avatarUrl = null, isCloudSubscriber = false)
         val DISPLAY_NAME_LENGTH = 3..50
 
         val ProfileLibrarySort.apiValue: String

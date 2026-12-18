@@ -30,7 +30,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -161,13 +160,7 @@ class Analytics @Inject constructor(
 
     private suspend fun followUser() {
         var previous: String? = null
-        combine(sessionRepository.restored, sessionRepository.signedIn, profileRepository.me) { restored, signedIn, me ->
-            when {
-                !restored -> null
-                !signedIn -> SIGNED_OUT
-                else -> publicIdOf(me.user.id.takeIf { it != ProfileRepository.SELF })
-            }
-        }.filterNotNull().distinctUntilChanged().collect { current ->
+        usersOf(sessionRepository.restored, sessionRepository.signedIn, profileRepository.me).collect { current ->
             val before = previous
             previous = current
             if (before != null && current == SIGNED_OUT) {
@@ -240,7 +233,6 @@ class Analytics @Inject constructor(
         const val KEY_DAY_EVENTS = "day_events"
         const val KEY_IDENTIFIED_AS = "identified_as"
         const val KEY_LAST_VERSION = "last_version"
-        const val SIGNED_OUT = ""
         const val SCREEN_EVENT = "\$screen"
         const val IDENTIFY_EVENT = "\$identify"
         const val MAX_START_MILLIS = 60_000L

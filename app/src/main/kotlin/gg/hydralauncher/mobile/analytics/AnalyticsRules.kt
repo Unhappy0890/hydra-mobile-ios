@@ -1,6 +1,12 @@
 package gg.hydralauncher.mobile.analytics
 
+import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
+import gg.hydralauncher.mobile.core.model.UserProfile
 import kotlin.math.roundToLong
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -38,6 +44,15 @@ internal fun screenNameOf(route: String?): String {
 }
 
 internal fun publicIdOf(id: String?): String? = id?.takeIf(PublicId::matches)
+
+internal fun usersOf(restored: Flow<Boolean>, signedIn: Flow<Boolean>, me: Flow<UserProfile>): Flow<String> =
+    combine(restored, signedIn, me) { restored, signedIn, me ->
+        when {
+            !restored -> null
+            !signedIn -> SIGNED_OUT
+            else -> publicIdOf(me.user.id.takeUnless { it in ProfileRepository.PLACEHOLDER_IDS })
+        }
+    }.filterNotNull().distinctUntilChanged()
 
 internal fun versionOf(name: String?): String = name?.takeIf(VersionName::matches) ?: OTHER
 
@@ -105,6 +120,7 @@ private const val SETTINGS_VERSION = 1
 private const val MAX_PERCENT = 100.0
 private const val BUCKETS_PER_PERCENT = 100
 internal const val BUCKETS = 10_000
+internal const val SIGNED_OUT = ""
 private const val MAX_EVENTS_PER_DAY = 60
 private const val MAX_DETAIL_EVENTS_PER_DAY = 40
 private const val MILLIS_PER_SECOND = 1_000

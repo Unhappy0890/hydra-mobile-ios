@@ -471,7 +471,7 @@ public final class NetworkProfileRepository: ProfileRepository {
         )
     }
 
-    private static let guest = UserSummary(id: "guest", displayName: "Guest", avatarUrl: nil, isCloudSubscriber: false)
+    private static let guest = UserSummary(id: ProfileRepositoryConstants.guestId, displayName: "Guest", avatarUrl: nil, isCloudSubscriber: false)
     private static let displayNameLength = 3...50
 }
 
