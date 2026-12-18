@@ -158,7 +158,7 @@ private class TunnelRenderer(
         EGL14.eglQuerySurface(display, surface, EGL14.EGL_HEIGHT, size, 1)
         val (w, h) = size
         val grow = (seconds / 1.2f).coerceIn(0f, 1f)
-        val drain = ((seconds - 1.3f) / 1.5f).coerceIn(0f, 1f)
+        val drain = ((seconds - DRAIN_START_SECONDS) / DRAIN_SECONDS).coerceIn(0f, 1f)
         GLES30.glViewport(0, 0, w, h)
         GLES30.glUseProgram(program)
         GLES30.glUniform2f(uniforms.getValue("uResolution"), w.toFloat(), h.toFloat())
@@ -167,7 +167,7 @@ private class TunnelRenderer(
         GLES30.glUniform1f(uniforms.getValue("uRatio"), w * density / width)
         GLES30.glUniform1f(uniforms.getValue("uTime"), seconds)
         GLES30.glUniform1f(uniforms.getValue("uReveal"), -1.4f + (1f - (1f - grow) * (1f - grow)) * 7.4f)
-        GLES30.glUniform1f(uniforms.getValue("uDrain"), -4f + (1f - (1f - drain) * (1f - drain)) * 6f)
+        GLES30.glUniform1f(uniforms.getValue("uDrain"), -4f + (1f - (1f - drain) * (1f - drain)) * DRAIN_DEPTH)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         EGL14.eglSwapBuffers(display, surface)
         lowerResolutionWhenSlow()
@@ -196,6 +196,9 @@ private class TunnelRenderer(
         private const val MIN_PIXEL_RATIO = 0.5f
         private const val SLOW_FRAME_MS = 28L
         private const val SLOW_FRAMES = 4
+        private const val DRAIN_START_SECONDS = 1.3f
+        private const val DRAIN_SECONDS = (Splash.END - Splash.TUNNEL_START) / 1_000f - DRAIN_START_SECONDS
+        private const val DRAIN_DEPTH = 6f
 
         fun create(texture: SurfaceTexture, width: Int, height: Int, density: Float): TunnelRenderer? {
             val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
