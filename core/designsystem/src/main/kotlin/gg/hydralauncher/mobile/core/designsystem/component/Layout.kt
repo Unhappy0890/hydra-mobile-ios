@@ -42,9 +42,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -53,6 +57,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -436,14 +441,42 @@ fun HydraBottomSheet(
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val listScroll = remember { ListScrollStaysInList() }
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
         sheetState = sheetState,
+        sheetGesturesEnabled = !sheetState.isAnimationRunning,
         containerColor = HydraColors.SurfaceLow,
         contentColor = HydraColors.Muted,
         scrimColor = HydraColors.Scrim,
         dragHandle = { BottomSheetDefaults.DragHandle(color = HydraColors.Disabled) },
-        content = content,
-    )
+    ) {
+        Column(Modifier.fillMaxWidth().nestedScroll(listScroll), content = content)
+    }
+}
+
+private class ListScrollStaysInList : NestedScrollConnection {
+    private var dragScrolledList = false
+    private var listIsPullingSheet = false
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput) return Offset.Zero
+        if (consumed.y != 0f) dragScrolledList = true
+        if (available.y <= 0f) return Offset.Zero
+        if (dragScrolledList) return Offset(0f, available.y)
+        listIsPullingSheet = true
+        return Offset.Zero
+    }
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        dragScrolledList = false
+        return Velocity.Zero
+    }
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+        val sheetTakesFling = listIsPullingSheet
+        listIsPullingSheet = false
+        return if (sheetTakesFling) Velocity.Zero else available
+    }
 }
