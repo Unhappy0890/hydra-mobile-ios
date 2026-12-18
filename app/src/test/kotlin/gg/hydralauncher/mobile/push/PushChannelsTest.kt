@@ -20,8 +20,8 @@ class PushChannelsTest {
             "SCREENSHOT_COMMENT_UPVOTE" to PushChannels.LIKES,
             "BADGE_RECEIVED" to PushChannels.BADGES_GIFTS,
             "CLOUD_GIFT_RECEIVED" to PushChannels.BADGES_GIFTS,
-            "SOMETHING_NEW" to PushChannels.REPLIES,
-            null to PushChannels.REPLIES,
+            "SOMETHING_NEW" to PushChannels.OTHER,
+            null to PushChannels.OTHER,
         )
         expected.forEach { (type, channel) -> assertEquals(type, channel, PushChannels.forNotificationType(type)) }
     }
@@ -50,6 +50,15 @@ class PushChannelsTest {
             NotificationManagerCompat.IMPORTANCE_DEFAULT,
             PushChannels.activityImportance(PushChannels.VERSION, NotificationManagerCompat.IMPORTANCE_NONE),
         )
+    }
+
+    @Test
+    fun otherNotificationsAreNeverLouderThanLow() {
+        assertEquals(NotificationManagerCompat.IMPORTANCE_LOW, PushChannels.importance(PushChannels.OTHER, NotificationManagerCompat.IMPORTANCE_HIGH))
+        assertEquals(NotificationManagerCompat.IMPORTANCE_LOW, PushChannels.importance(PushChannels.OTHER, NotificationManagerCompat.IMPORTANCE_DEFAULT))
+        assertEquals(NotificationManagerCompat.IMPORTANCE_MIN, PushChannels.importance(PushChannels.OTHER, NotificationManagerCompat.IMPORTANCE_MIN))
+        assertEquals(NotificationManagerCompat.IMPORTANCE_NONE, PushChannels.importance(PushChannels.OTHER, NotificationManagerCompat.IMPORTANCE_NONE))
+        assertEquals(NotificationManagerCompat.IMPORTANCE_HIGH, PushChannels.importance(PushChannels.REPLIES, NotificationManagerCompat.IMPORTANCE_HIGH))
     }
 
     @Test

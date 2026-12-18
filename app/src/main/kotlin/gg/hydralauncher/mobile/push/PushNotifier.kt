@@ -54,7 +54,7 @@ class PushNotifier @Inject constructor(
                     .setGroup(PushChannels.GROUP)
                     .build(),
             ) + PushChannels.ACTIVITY.map { channel ->
-                NotificationChannelCompat.Builder(channel, activityImportance)
+                NotificationChannelCompat.Builder(channel, PushChannels.importance(channel, activityImportance))
                     .setName(channelName(channel))
                     .setDescription(context.getString(ACTIVITY_DESCRIPTIONS.getValue(channel)))
                     .setGroup(PushChannels.GROUP)
@@ -274,6 +274,7 @@ class PushNotifier @Inject constructor(
             PushChannels.REPLIES -> R.string.push_channel_replies
             PushChannels.LIKES -> R.string.push_channel_likes
             PushChannels.BADGES_GIFTS -> R.string.push_channel_badges_gifts
+            PushChannels.OTHER -> R.string.push_channel_other
             else -> R.string.push_channel_hydra
         },
     )
@@ -293,6 +294,7 @@ class PushNotifier @Inject constructor(
             PushChannels.REPLIES to R.string.push_channel_replies_description,
             PushChannels.LIKES to R.string.push_channel_likes_description,
             PushChannels.BADGES_GIFTS to R.string.push_channel_badges_gifts_description,
+            PushChannels.OTHER to R.string.push_channel_other_description,
         )
     }
 }
