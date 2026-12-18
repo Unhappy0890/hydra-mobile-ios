@@ -154,6 +154,7 @@ class HydraAppViewModel @Inject constructor(
                     PushTarget.Conversation(friend)
                 }
                 PushMessage.KIND_OFFICIAL_MESSAGE -> PushTarget.OfficialChat
+                PushMessage.KIND_FRIEND_REQUESTS -> PushTarget.FriendRequests
                 PushMessage.KIND_NOTIFICATION -> {
                     val id = data[PushMessage.NOTIFICATION_ID] ?: return@launch
                     val type = data[PushMessage.TYPE] ?: return@launch

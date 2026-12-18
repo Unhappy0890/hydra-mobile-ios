@@ -265,6 +265,16 @@ class NetworkChatRepositoryTest {
         assertNull(repo.conversations.first().single().takeIf { it.unreadCount > 0 })
     }
 
+    @Test
+    fun aConversationThatWasNeverOpenedIsMarkedReadUpToTheGivenMessage() = eventually {
+        routes["POST /profile/chats/Fr000001/read"] = json("""{"unreadCount":0}""")
+        val repo = repository()
+
+        assertTrue(repo.markRead(kael.id, seq = 7))
+
+        assertEquals("""{"seq":7}""", sent("POST", "/profile/chats/Fr000001/read").single().body!!.utf8())
+    }
+
     private fun attachment(id: String, url: String? = "https://cdn.test/$id.jpg", spoiler: Boolean = false) =
         """{"id":"$id","contentType":"image/jpeg","width":800,"height":600,"spoiler":$spoiler,"url":${url?.let { "\"$it\"" } ?: "null"}}"""
 

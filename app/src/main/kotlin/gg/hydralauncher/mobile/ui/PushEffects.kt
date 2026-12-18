@@ -30,6 +30,7 @@ sealed interface PushTarget {
     data class Conversation(val friend: UserSummary) : PushTarget
     data object OfficialChat : PushTarget
     data class Notification(val kind: NotificationKind) : PushTarget
+    data object FriendRequests : PushTarget
 }
 
 @Composable
@@ -38,6 +39,7 @@ internal fun PushNavigationEffect(
     navController: NavHostController,
     onMyProfileClick: () -> Unit,
     onSouvenirClick: (ownerId: String, souvenirId: String) -> Unit,
+    onFriendRequestsClick: () -> Unit,
 ) {
     val target by viewModel.pushTarget.collectAsStateWithLifecycle()
     LaunchedEffect(target) {
@@ -46,6 +48,7 @@ internal fun PushNavigationEffect(
         when (current) {
             is PushTarget.Conversation -> navController.navigateToConversation(current.friend)
             PushTarget.OfficialChat -> navController.navigateToOfficialChat()
+            PushTarget.FriendRequests -> onFriendRequestsClick()
             is PushTarget.Notification -> {
                 val opened = openNotificationTarget(
                     current.kind,

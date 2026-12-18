@@ -125,6 +125,8 @@ internal fun FriendsScreen(
     onGameClick: (gameId: String) -> Unit,
     onMessageClick: (UserSummary) -> Unit,
     onOfficialChatClick: () -> Unit,
+    openRequests: Boolean = false,
+    onRequestsOpened: () -> Unit = {},
     viewModel: FriendsViewModel = hiltViewModel(),
     messagesViewModel: MessagesViewModel = hiltViewModel(),
 ) {
@@ -200,6 +202,8 @@ internal fun FriendsScreen(
         onMessageClick = onMessageClick,
         onOfficialChatClick = onOfficialChatClick,
         onMoreConversations = messagesViewModel::loadMore,
+        openRequests = openRequests,
+        onRequestsOpened = onRequestsOpened,
         onAccept = viewModel::acceptRequest,
         onRefuse = viewModel::refuseRequest,
         onCancelRequest = viewModel::cancelRequest,
@@ -252,6 +256,8 @@ internal fun FriendsContent(
     officialConversation: OfficialConversation? = null,
     onOfficialChatClick: () -> Unit = {},
     onMoreConversations: () -> Unit,
+    openRequests: Boolean = false,
+    onRequestsOpened: () -> Unit = {},
     onAccept: (requestId: String) -> Unit,
     onRefuse: (requestId: String) -> Unit,
     onCancelRequest: (requestId: String) -> Unit,
@@ -270,6 +276,12 @@ internal fun FriendsContent(
     ScrollToTopOnTabReselect(listState)
     var showAddFriend by rememberSaveable { mutableStateOf(false) }
     var showRequests by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openRequests) {
+        if (openRequests) {
+            showRequests = true
+            onRequestsOpened()
+        }
+    }
     var selectedFriendId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmationType by rememberSaveable { mutableStateOf<ConfirmationType?>(null) }
     var confirmationUserId by rememberSaveable { mutableStateOf<String?>(null) }

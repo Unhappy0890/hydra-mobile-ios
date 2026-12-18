@@ -82,6 +82,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -553,6 +554,16 @@ internal class NetworkChatRepository @Inject constructor(
             threads[friendId]?.update { it.copy(lastReadSeq = maxOf(it.lastReadSeq, seq)) }
             setUnread(friendId, result.unreadCount)
         }
+    }
+
+    override suspend fun markRead(friendId: String, seq: Int): Boolean {
+        session.restored.first { it }
+        if (!session.signedIn.value) return false
+        val result = attempt { api.markChatRead(friendId, MarkChatReadRequestDto(seq)) } ?: return false
+        markedSeq.merge(friendId, seq, ::maxOf)
+        threads[friendId]?.update { it.copy(lastReadSeq = maxOf(it.lastReadSeq, seq)) }
+        setUnread(friendId, result.unreadCount)
+        return true
     }
 
     override fun notifyTyping(friendId: String) {
