@@ -1,17 +1,23 @@
 package gg.hydralauncher.mobile.push
 
+import java.time.OffsetDateTime
+import java.time.format.DateTimeParseException
+
 object PushMessage {
     const val KIND = "kind"
     const val RECIPIENT_ID = "recipientId"
     const val KIND_NOTIFICATION = "notification"
     const val KIND_CHAT_MESSAGE = "chat_message"
     const val KIND_OFFICIAL_MESSAGE = "official_message"
+    const val KIND_FRIEND_REQUESTS = "friend_requests"
+    const val CREATED_AT = "createdAt"
 
     const val NOTIFICATION_ID = "notificationId"
     const val TYPE = "type"
     const val VARIABLES = "variables"
     const val URL = "url"
     const val PICTURE_URL = "pictureUrl"
+    const val FRIEND_REQUEST_ID = "friendRequestId"
 
     const val SENDER_ID = "senderId"
     const val SENDER_DISPLAY_NAME = "senderDisplayName"
@@ -21,4 +27,14 @@ object PushMessage {
     const val TITLE = "title"
     const val BODY = "body"
     const val PREVIEW = "preview"
+
+    fun createdAtMillis(value: String?, nowMillis: Long): Long? {
+        value ?: return null
+        val millis = try {
+            OffsetDateTime.parse(value).toInstant().toEpochMilli()
+        } catch (_: DateTimeParseException) {
+            return null
+        }
+        return millis.coerceAtMost(nowMillis)
+    }
 }
