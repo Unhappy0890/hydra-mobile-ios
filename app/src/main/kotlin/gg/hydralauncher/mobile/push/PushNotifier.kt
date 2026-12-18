@@ -88,11 +88,7 @@ class PushNotifier @Inject constructor(
             .setAutoCancel(true)
             .setContentIntent(PushIntents.contentIntent(context, tag, data))
             .build()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
+        if (!checkPostPermission()) return
         synchronized(postLock) {
             if (!push.isCurrentUser(recipientId)) return
             manager.notify(tag, NOTIFICATION_ID, notification)
@@ -145,11 +141,7 @@ class PushNotifier @Inject constructor(
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_SOCIAL)
             .build()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
+        if (!checkPostPermission()) return
         val recipientId = data[PushMessage.RECIPIENT_ID] ?: return
         if (push.signedInUserId() != recipientId) return
         synchronized(postLock) {
@@ -227,6 +219,7 @@ class PushNotifier @Inject constructor(
         .build()
 
     private fun refreshSummary(channel: String, posted: Pair<String, Notification>? = null, removedTag: String? = null) {
+        if (!checkPostPermission()) return
         val group = PushChannels.groupKey(channel)
         val active = manager.activeNotifications
             .filter { it.tag != removedTag && it.tag != posted?.first }
@@ -278,6 +271,9 @@ class PushNotifier @Inject constructor(
             else -> R.string.push_channel_hydra
         },
     )
+
+    private fun checkPostPermission() = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     private fun Map<String, String>.text(key: String) = this[key]?.takeIf { it.isNotBlank() }
 
