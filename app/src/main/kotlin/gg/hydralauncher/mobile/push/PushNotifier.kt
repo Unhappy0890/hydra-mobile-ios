@@ -26,6 +26,7 @@ class PushNotifier @Inject constructor(
     private val notifications: NotificationsRepository,
     private val push: PushRepository,
     private val preferences: PushPreferences,
+    private val chats: ChatNotifications,
 ) {
     private val manager = NotificationManagerCompat.from(context)
     private val postLock = Any()
@@ -73,13 +74,13 @@ class PushNotifier @Inject constructor(
     suspend fun show(data: Map<String, String>, recipientId: String) {
         val kind = data[PushMessage.KIND]
         val tag = when (kind) {
-            PushMessage.KIND_CHAT_MESSAGE -> data[PushMessage.SENDER_ID]?.let { "chat:$it" }
+            PushMessage.KIND_CHAT_MESSAGE -> data[PushMessage.SENDER_ID]?.let(ChatNotifications::tag)
             PushMessage.KIND_NOTIFICATION -> data[PushMessage.NOTIFICATION_ID]?.let { "notification:$it" }
             PushMessage.KIND_OFFICIAL_MESSAGE -> data[PushMessage.MESSAGE_ID]?.let { "official:$it" }
             else -> null
         } ?: return
         val builder = when (kind) {
-            PushMessage.KIND_CHAT_MESSAGE -> chat(data)
+            PushMessage.KIND_CHAT_MESSAGE -> chats.build(data, recipientId, CHANNEL_CHAT)
             PushMessage.KIND_NOTIFICATION -> notification(data, tag)
             else -> official(data, tag)
         } ?: return
@@ -149,18 +150,6 @@ class PushNotifier @Inject constructor(
             manager.notify(tag, NOTIFICATION_ID, notification)
             refreshSummary(PushChannels.FRIEND_REQUESTS, posted = tag to notification)
         }
-    }
-
-    private fun chat(data: Map<String, String>): NotificationCompat.Builder? {
-        val title = data.text(PushMessage.TITLE) ?: data.text(PushMessage.SENDER_DISPLAY_NAME) ?: return null
-        val body = data.text(PushMessage.BODY) ?: context.getString(
-            if (data[PushMessage.HAS_ATTACHMENTS] == true.toString()) R.string.push_chat_image else R.string.push_chat_message,
-        )
-        return NotificationCompat.Builder(context, CHANNEL_CHAT)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
     }
 
     private suspend fun notification(data: Map<String, String>, tag: String): NotificationCompat.Builder? {
