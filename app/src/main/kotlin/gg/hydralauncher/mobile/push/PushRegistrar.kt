@@ -26,6 +26,7 @@ class PushRegistrar @Inject constructor(
     private val push: PushRepository,
     private val preferences: PushPreferences,
     private val notifier: PushNotifier,
+    private val chats: ChatNotifications,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val installationIds = MutableSharedFlow<String>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -34,6 +35,7 @@ class PushRegistrar @Inject constructor(
 
     fun start() {
         if (!firebaseConfigured) return
+        chats.start()
         scope.launch {
             push.availability.filterNotNull().distinctUntilChanged().collectLatest { available ->
                 if (available) {
@@ -61,6 +63,7 @@ class PushRegistrar @Inject constructor(
 
     private suspend fun unregister() {
         notifier.clearAll()
+        chats.forgetAll()
         try {
             messaging.isAutoInitEnabled = false
             if (preferences.registered) {

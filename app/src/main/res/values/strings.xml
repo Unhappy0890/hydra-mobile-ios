@@ -20,6 +20,11 @@
     <string name="push_channel_hydra">Hydra announcements</string>
     <string name="push_chat_message">Sent you a message</string>
     <string name="push_chat_image">Sent you an image</string>
+    <string name="push_chat_you">You</string>
+    <string name="push_chat_hidden">New message</string>
+    <string name="push_chat_reply">Reply</string>
+    <string name="push_chat_reply_failed">Couldn\'t send</string>
+    <string name="push_chat_mark_read">Mark as read</string>
     <string name="push_official_sender">Hydra</string>
     <string name="push_official_message">You have a new message from Hydra</string>
     <plurals name="push_group_count">
