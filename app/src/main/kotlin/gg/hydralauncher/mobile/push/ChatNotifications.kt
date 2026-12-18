@@ -156,10 +156,12 @@ class ChatNotifications @Inject constructor(
 
     private fun forget(friendIds: Set<String>) {
         if (friendIds.isEmpty()) return
-        removed.addAll(friendIds)
         val tags = friendIds.map(::tag)
+        synchronized(shortcutLock) {
+            removed.addAll(friendIds)
+            ShortcutManagerCompat.removeLongLivedShortcuts(context, tags)
+        }
         tags.forEach { manager.cancel(it, NOTIFICATION_ID) }
-        synchronized(shortcutLock) { ShortcutManagerCompat.removeLongLivedShortcuts(context, tags) }
     }
 
     private fun active(tag: String): Notification? =
