@@ -68,6 +68,13 @@ android {
         compose = true
         buildConfig = true
     }
+
+    androidResources {
+        // Lists the app's languages in Android 13's per-app language setting, from the values-* folders.
+        generateLocaleConfig = true
+        // Without this, libraries' own texts would show in languages the app itself isn't translated to.
+        localeFilters += listOf("en", "pt-rBR", "ru", "es")
+    }
 }
 
 // CI passes its run number and "<branch>-<sha>" so QA builds can be told apart. They're wired in

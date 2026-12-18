@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="cloud_back">Atrás</string>
+    <string name="cloud_hydra_cloud">Hydra Cloud</string>
+    <string name="cloud_saves_title">Partidas guardadas en la nube</string>
+    <string name="cloud_your_games">Tus juegos</string>
+    <plurals name="cloud_summary">
+        <item quantity="one">%1$d juego · %2$s en la nube</item>
+        <item quantity="many">%1$d de juegos · %2$s en la nube</item>
+        <item quantity="other">%1$d juegos · %2$s en la nube</item>
+    </plurals>
+    <plurals name="cloud_files">
+        <item quantity="one">%d archivo</item>
+        <item quantity="many">%d de archivos</item>
+        <item quantity="other">%d archivos</item>
+    </plurals>
+    <string name="cloud_backups_count">%1$d de %2$d copias de seguridad</string>
+    <string name="cloud_backups_tag">Copias de seguridad</string>
+    <string name="cloud_pc_note">Las partidas se sincronizan y restauran desde Hydra en tu PC.</string>
+    <string name="cloud_inactive_title">Hydra Cloud no está activo</string>
+    <string name="cloud_inactive_message">Las partidas guardadas en la nube forman parte de Hydra Cloud.</string>
+    <string name="cloud_error_title">No se pudieron cargar tus partidas guardadas en la nube</string>
+    <string name="cloud_error_message">Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="cloud_retry">Reintentar</string>
+    <string name="cloud_empty_title">Aún no hay partidas guardadas en la nube</string>
+    <string name="cloud_empty_message">Las partidas que sincronices desde Hydra en tu PC aparecerán aquí.</string>
+    <string name="cloud_renews_on">Se renueva el %1$s</string>
+    <string name="cloud_active_until">Activo hasta el %1$s</string>
+    <string name="cloud_expired_on">Expiró el %1$s</string>
+    <string name="cloud_in_the_cloud">en la nube</string>
+    <plurals name="cloud_games_with_saves" tools:ignore="ImpliedQuantity">
+        <item quantity="one">juego con partidas</item>
+        <item quantity="many">de juegos con partidas</item>
+        <item quantity="other">juegos con partidas</item>
+    </plurals>
+    <plurals name="cloud_gift_title">
+        <item quantity="one">Recibiste %d mes de Hydra Cloud</item>
+        <item quantity="many">Recibiste %d de meses de Hydra Cloud</item>
+        <item quantity="other">Recibiste %d meses de Hydra Cloud</item>
+    </plurals>
+    <string name="cloud_gift_error_title">No se pudo cargar este regalo</string>
+    <string name="cloud_gift_accept">Aceptar regalo</string>
+    <string name="cloud_gift_later">Decidir más tarde</string>
+    <string name="cloud_gift_resolved">Este regalo ya se gestionó.</string>
+    <string name="cloud_gift_accepted">Hydra Cloud está activo. ¡Disfrútalo!</string>
+    <string name="cloud_gift_accept_failed">No se pudo aceptar el regalo. Inténtalo de nuevo.</string>
+</resources>

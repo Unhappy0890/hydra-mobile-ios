@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Hydra</string>
+    <string name="home_your_profile">Tu perfil</string>
+    <string name="home_search">Buscar juegos</string>
+    <string name="home_view_game">Ver juego</string>
+    <string name="home_recently_played">Jugados recientemente</string>
+    <string name="home_see_library">Ver biblioteca</string>
+    <string name="home_friends_playing">Amigos jugando ahora</string>
+    <string name="home_see_all">Ver todo</string>
+    <string name="home_catalogue">Catálogo</string>
+    <string name="home_end_of_home">Fin de Inicio</string>
+    <string name="home_notifications">Notificaciones</string>
+    <plurals name="home_notifications_unread">
+        <item quantity="one">%1$d notificación sin leer</item>
+        <item quantity="many">%1$d de notificaciones sin leer</item>
+        <item quantity="other">%1$d notificaciones sin leer</item>
+    </plurals>
+    <string name="home_category_hot_now">Tendencias</string>
+    <string name="home_category_top_week">Top de la semana</string>
+    <string name="home_category_games_to_beat">Juegos para completar</string>
+    <string name="home_add_to_library">Añadir %1$s a la biblioteca</string>
+    <string name="home_added_to_library">Se añadió %1$s a tu biblioteca</string>
+    <string name="home_add_to_library_failed">No se pudo añadir %1$s a tu biblioteca. Inténtalo de nuevo.</string>
+    <string name="home_sign_in_to_add">Inicia sesión para añadir juegos a tu biblioteca</string>
+    <string name="home_catalogue_empty_title">Aún no hay nada aquí</string>
+    <string name="home_catalogue_empty_message">Vuelve pronto para ver más juegos.</string>
+    <string name="home_catalogue_error_title">No se pudo cargar el catálogo</string>
+    <string name="home_catalogue_error_message">Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="home_retry">Reintentar</string>
+    <string name="home_stat_players">Jugadores activos</string>
+    <string name="home_stat_rating">Calificación</string>
+</resources>

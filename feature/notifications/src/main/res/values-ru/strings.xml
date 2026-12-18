@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notifications_tab_all">Все</string>
+    <string name="notifications_tab_unread">Непрочитанные</string>
+    <string name="notifications_empty_unread">Нет уведомлений, соответствующих этому фильтру.</string>
+    <string name="notifications_title">Уведомления</string>
+    <string name="notifications_back">Назад</string>
+    <string name="notifications_more">Ещё</string>
+    <string name="notifications_mark_all_read">Отметить все как прочитанные</string>
+    <string name="notifications_clear_all">Очистить всё</string>
+    <string name="notifications_clear_title">Очистить все уведомления?</string>
+    <string name="notifications_clear_text">Все уведомления будут удалены. Это действие нельзя отменить.</string>
+    <string name="notifications_cancel">Отмена</string>
+    <string name="notifications_dismiss">Закрыть</string>
+    <string name="notifications_retry">Повторить</string>
+    <string name="notifications_load_more_failed">Не удалось подгрузить уведомления</string>
+    <string name="notifications_error_title">Не удалось загрузить уведомления</string>
+    <string name="notifications_error_message">Проверьте подключение и попробуйте ещё раз.</string>
+    <string name="notifications_empty_title">Новых уведомлений нет</string>
+    <string name="notifications_empty_message">Здесь появятся запросы в друзья, значки, ответы на отзывы и лайки.</string>
+    <string name="notifications_refresh_failed">Не удалось обновить уведомления</string>
+    <string name="notifications_action_failed">Не удалось выполнить действие. Попробуйте ещё раз.</string>
+    <string name="notifications_all_read">Все уведомления отмечены как прочитанные</string>
+    <string name="notifications_cleared">Уведомления очищены</string>
+    <string name="notifications_accept">Принять</string>
+    <string name="notifications_refuse">Отклонить</string>
+    <string name="notifications_request_accepted">Запрос в друзья принят</string>
+    <string name="notifications_request_refused">Запрос в друзья отклонён</string>
+    <string name="notifications_request_answered">На запрос в друзья уже дан ответ</string>
+    <string name="notifications_friend_request_received">%1$s хочет дружить с вами</string>
+    <string name="notifications_friend_request_accepted">%1$s теперь у вас в друзьях</string>
+    <string name="notifications_badge_received">Вы получили новый значок: %1$s</string>
+    <plurals name="notifications_review_upvoted">
+        <item quantity="one">Ваш отзыв об игре %2$s получил %1$d голос</item>
+        <item quantity="few">Ваш отзыв об игре %2$s получил %1$d голоса</item>
+        <item quantity="many">Ваш отзыв об игре %2$s получил %1$d голосов</item>
+        <item quantity="other">Ваш отзыв об игре %2$s получил %1$d голоса</item>
+    </plurals>
+    <string name="notifications_review_replied">Ответ от %1$s на ваш отзыв об игре %2$s</string>
+    <plurals name="notifications_reply_upvoted">
+        <item quantity="one">Ваш ответ по игре %2$s получил %1$d голос</item>
+        <item quantity="few">Ваш ответ по игре %2$s получил %1$d голоса</item>
+        <item quantity="many">Ваш ответ по игре %2$s получил %1$d голосов</item>
+        <item quantity="other">Ваш ответ по игре %2$s получил %1$d голоса</item>
+    </plurals>
+    <plurals name="notifications_souvenir_liked">
+        <item quantity="one">Ваш сувенир по игре %2$s получил %1$d лайк</item>
+        <item quantity="few">Ваш сувенир по игре %2$s получил %1$d лайка</item>
+        <item quantity="many">Ваш сувенир по игре %2$s получил %1$d лайков</item>
+        <item quantity="other">Ваш сувенир по игре %2$s получил %1$d лайка</item>
+    </plurals>
+    <plurals name="notifications_screenshot_liked">
+        <item quantity="one">Ваш скриншот получил %1$d лайк</item>
+        <item quantity="few">Ваш скриншот получил %1$d лайка</item>
+        <item quantity="many">Ваш скриншот получил %1$d лайков</item>
+        <item quantity="other">Ваш скриншот получил %1$d лайка</item>
+    </plurals>
+    <string name="notifications_screenshot_commented">Комментарий от %1$s к вашему скриншоту</string>
+    <plurals name="notifications_screenshot_comment_upvoted">
+        <item quantity="one">Ваш комментарий получил %1$d голос</item>
+        <item quantity="few">Ваш комментарий получил %1$d голоса</item>
+        <item quantity="many">Ваш комментарий получил %1$d голосов</item>
+        <item quantity="other">Ваш комментарий получил %1$d голоса</item>
+    </plurals>
+    <plurals name="notifications_cloud_gift">
+        <item quantity="one">Подарок от %1$s: %2$d месяц Hydra Cloud</item>
+        <item quantity="few">Подарок от %1$s: %2$d месяца Hydra Cloud</item>
+        <item quantity="many">Подарок от %1$s: %2$d месяцев Hydra Cloud</item>
+        <item quantity="other">Подарок от %1$s: %2$d месяца Hydra Cloud</item>
+    </plurals>
+    <string name="notifications_ra_sync_failed">Не удалось синхронизировать RetroAchievements для %1$s</string>
+    <string name="notifications_ra_credentials_invalid">Вход в RetroAchievements перестал работать. Подключите аккаунт заново на ПК.</string>
+    <string name="notifications_ra_credentials_restored">Подключение к RetroAchievements снова работает</string>
+    <string name="notifications_other">У вас новое уведомление</string>
+</resources>

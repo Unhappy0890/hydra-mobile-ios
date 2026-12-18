@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hydra</string>
+    <string name="nav_home">Início</string>
+    <string name="nav_library">Biblioteca</string>
+    <string name="nav_friends">Amigos</string>
+    <string name="nav_ranking">Ranking</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="nav_friends_badge">%1$d novos</string>
+    <string name="push_channel_chat">Mensagens</string>
+    <string name="push_channel_friend_requests">Pedidos de amizade</string>
+    <string name="push_channel_friend_requests_description">Pedidos que você recebe e pessoas que aceitam os seus</string>
+    <string name="push_channel_replies">Respostas e comentários</string>
+    <string name="push_channel_replies_description">Respostas às suas avaliações e comentários nas suas capturas de tela</string>
+    <string name="push_channel_likes">Curtidas e votos positivos</string>
+    <string name="push_channel_likes_description">Curtidas e votos positivos nas suas avaliações, respostas, lembranças e capturas de tela</string>
+    <string name="push_channel_badges_gifts">Insígnias e presentes</string>
+    <string name="push_channel_badges_gifts_description">Novas insígnias no seu perfil e presentes do Hydra Cloud</string>
+    <string name="push_channel_other">Outras notificações</string>
+    <string name="push_channel_other_description">Atividades que não se encaixam nos outros canais</string>
+    <string name="push_channel_hydra">Comunicados do Hydra</string>
+    <string name="push_chat_message">Enviou uma mensagem para você</string>
+    <string name="push_chat_image">Enviou uma imagem para você</string>
+    <string name="push_chat_you">Você</string>
+    <string name="push_chat_hidden">Nova mensagem</string>
+    <string name="push_chat_reply">Responder</string>
+    <string name="push_chat_reply_failed">Não foi possível enviar</string>
+    <string name="push_chat_mark_read">Marcar como lida</string>
+    <string name="push_official_sender">Hydra</string>
+    <string name="push_official_message">Você tem uma nova mensagem do Hydra</string>
+    <plurals name="push_group_count">
+        <item quantity="one">%d notificação</item>
+        <item quantity="many">%d de notificações</item>
+        <item quantity="other">%d notificações</item>
+    </plurals>
+    <string name="push_friend_request_accept">Aceitar</string>
+    <string name="push_friend_request_decline">Recusar</string>
+    <string name="push_friend_request_accepted">Agora você e %1$s são amigos</string>
+    <string name="push_friend_request_accepted_unnamed">Agora vocês são amigos</string>
+    <string name="push_friend_request_accept_failed">Não foi possível aceitar o pedido de amizade</string>
+    <string name="push_friend_request_decline_failed">Não foi possível recusar o pedido de amizade</string>
+    <string name="push_friend_request_unconfirmed">Ainda não foi possível confirmar sua resposta</string>
+    <string name="push_friend_request_failed_hint">Toque para abrir seus pedidos de amizade</string>
+    <string name="offline_banner">Você está offline · exibindo dados salvos</string>
+</resources>

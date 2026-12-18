@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notifications_tab_all">Todas</string>
+    <string name="notifications_tab_unread">No leídas</string>
+    <string name="notifications_empty_unread">No hay notificaciones que coincidan con este filtro.</string>
+    <string name="notifications_title">Notificaciones</string>
+    <string name="notifications_back">Atrás</string>
+    <string name="notifications_more">Más opciones</string>
+    <string name="notifications_mark_all_read">Marcar todo como leído</string>
+    <string name="notifications_clear_all">Borrar todo</string>
+    <string name="notifications_clear_title">¿Borrar todas las notificaciones?</string>
+    <string name="notifications_clear_text">Se eliminarán todas las notificaciones. Esta acción no se puede deshacer.</string>
+    <string name="notifications_cancel">Cancelar</string>
+    <string name="notifications_dismiss">Descartar</string>
+    <string name="notifications_retry">Reintentar</string>
+    <string name="notifications_load_more_failed">No se pudieron cargar más notificaciones</string>
+    <string name="notifications_error_title">No se pudieron cargar las notificaciones</string>
+    <string name="notifications_error_message">Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="notifications_empty_title">Estás al día</string>
+    <string name="notifications_empty_message">Las solicitudes de amistad, las insignias, las respuestas a reseñas y los me gusta aparecen aquí.</string>
+    <string name="notifications_refresh_failed">No se pudieron actualizar las notificaciones</string>
+    <string name="notifications_action_failed">No se pudo completar la acción. Inténtalo de nuevo.</string>
+    <string name="notifications_all_read">Todas las notificaciones marcadas como leídas</string>
+    <string name="notifications_cleared">Notificaciones borradas</string>
+    <string name="notifications_accept">Aceptar</string>
+    <string name="notifications_refuse">Rechazar</string>
+    <string name="notifications_request_accepted">Solicitud de amistad aceptada</string>
+    <string name="notifications_request_refused">Solicitud de amistad rechazada</string>
+    <string name="notifications_request_answered">Solicitud de amistad ya respondida</string>
+    <string name="notifications_friend_request_received">%1$s te envió una solicitud de amistad</string>
+    <string name="notifications_friend_request_accepted">%1$s aceptó tu solicitud de amistad</string>
+    <string name="notifications_badge_received">Obtuviste una nueva insignia: %1$s</string>
+    <plurals name="notifications_review_upvoted">
+        <item quantity="one">Tu reseña de %2$s recibió %1$d voto positivo</item>
+        <item quantity="many">Tu reseña de %2$s recibió %1$d de votos positivos</item>
+        <item quantity="other">Tu reseña de %2$s recibió %1$d votos positivos</item>
+    </plurals>
+    <string name="notifications_review_replied">%1$s respondió a tu reseña de %2$s</string>
+    <plurals name="notifications_reply_upvoted">
+        <item quantity="one">Tu respuesta en %2$s recibió %1$d voto positivo</item>
+        <item quantity="many">Tu respuesta en %2$s recibió %1$d de votos positivos</item>
+        <item quantity="other">Tu respuesta en %2$s recibió %1$d votos positivos</item>
+    </plurals>
+    <plurals name="notifications_souvenir_liked">
+        <item quantity="one">A %1$d persona le gustó tu recuerdo de %2$s</item>
+        <item quantity="many">A %1$d de personas les gustó tu recuerdo de %2$s</item>
+        <item quantity="other">A %1$d personas les gustó tu recuerdo de %2$s</item>
+    </plurals>
+    <plurals name="notifications_screenshot_liked">
+        <item quantity="one">A %1$d persona le gustó tu captura de pantalla</item>
+        <item quantity="many">A %1$d de personas les gustó tu captura de pantalla</item>
+        <item quantity="other">A %1$d personas les gustó tu captura de pantalla</item>
+    </plurals>
+    <string name="notifications_screenshot_commented">%1$s comentó en tu captura de pantalla</string>
+    <plurals name="notifications_screenshot_comment_upvoted">
+        <item quantity="one">Tu comentario recibió %1$d voto positivo</item>
+        <item quantity="many">Tu comentario recibió %1$d de votos positivos</item>
+        <item quantity="other">Tu comentario recibió %1$d votos positivos</item>
+    </plurals>
+    <plurals name="notifications_cloud_gift">
+        <item quantity="one">%1$s te regaló %2$d mes de Hydra Cloud</item>
+        <item quantity="many">%1$s te regaló %2$d de meses de Hydra Cloud</item>
+        <item quantity="other">%1$s te regaló %2$d meses de Hydra Cloud</item>
+    </plurals>
+    <string name="notifications_ra_sync_failed">No se pudo sincronizar RetroAchievements para %1$s</string>
+    <string name="notifications_ra_credentials_invalid">Tu sesión de RetroAchievements dejó de funcionar. Vuelve a conectarte en la app de escritorio.</string>
+    <string name="notifications_ra_credentials_restored">Tu conexión con RetroAchievements vuelve a funcionar</string>
+    <string name="notifications_other">Tienes una nueva notificación</string>
+</resources>
