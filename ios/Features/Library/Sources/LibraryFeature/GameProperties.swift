@@ -226,7 +226,7 @@ extension ArtworkKind {
             if !canSave {
                 HStack(alignment: .top, spacing: 10) {
                     HydraIconImage(.info, size: 18).foregroundStyle(HydraColors.cloudText)
-                    Text("Custom artwork needs an active Hydra Cloud subscription.").font(HydraFont.bodySmall).foregroundStyle(HydraColors.body)
+                    Text("Saving custom artwork to your account needs Hydra Cloud.").font(HydraFont.bodySmall).foregroundStyle(HydraColors.body)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
