@@ -72,7 +72,7 @@ public enum FakeData {
         description: "Help Madeline survive her inner demons on the climb up Celeste Mountain."
     )
     public static let classic = Game(
-        id: "launchbox:1001", title: "Super Metroid", coverUrl: "https://cdn.losbroxas.org/launchbox/resized/w512/04b21221-341d-4024-8d3a-0f4d280c17cb.jpg.webp",
+        id: "launchbox:1001", title: "Super Metroid", coverUrl: "https://cdn.losbroxas.org/launchbox/resized/w512/r2_4f09af04-78b8-43e9-97a9-a8d9c4bb0b85.jpg.webp",
         genres: ["Action", "Adventure"], developer: "Nintendo R&D1", publisher: "Nintendo", releaseYear: 1994,
         description: "Samus Aran returns to planet Zebes to recover the last Metroid. Explore a vast underground world, find new powers and face Mother Brain once more.", pegi: PegiRating(age: 7),
         platform: "Super Nintendo Entertainment System"
@@ -123,12 +123,12 @@ public enum FakeData {
         description: "A roguelite-metroidvania where you slash your way through a constantly changing castle."
     )
     public static let chronoTrigger = Game(
-        id: "launchbox:1002", title: "Chrono Trigger", coverUrl: "https://images.launchbox-app.com/chrono-trigger.jpg",
+        id: "launchbox:1002", title: "Chrono Trigger", coverUrl: "https://cdn.losbroxas.org/launchbox/resized/w512/5db08b42-02db-4a10-b073-6a44abf60720.jpg.webp",
         genres: ["RPG"], developer: "Square", releaseYear: 1995, platform: "Super Nintendo Entertainment System"
     )
     public static let sonic2 = Game(
-        id: "launchbox:1003", title: "Sonic the Hedgehog 2", coverUrl: "https://images.launchbox-app.com/sonic-2.jpg",
-        genres: ["Platformer", "Action"], developer: "Sonic Team", releaseYear: 1992, platform: "Sega Genesis"
+        id: "launchbox:1003", title: "Sonic the Hedgehog 2", coverUrl: "https://cdn.losbroxas.org/launchbox/resized/w512/49fe9a2b-9ada-4c6b-a258-440f918e40ae.png.webp",
+        genres: ["Platformer", "Action"], developer: "Backbone Entertainment", releaseYear: 2011, platform: "Sony Playstation 3"
     )
 
     public static let games = [witcher, eldenRing, hades, celeste, classic]
