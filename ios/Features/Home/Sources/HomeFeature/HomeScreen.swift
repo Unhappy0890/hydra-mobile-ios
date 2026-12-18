@@ -189,7 +189,7 @@ struct HomeContent: View {
                 navigate(.game(gameId: featured.id))
             }
         } else if uiState.featuredLoading {
-            FeaturedHeroPlaceholder()
+            FeaturedHeroPlaceholder(scroll: heroScroll)
         } else {
             // Featured is optional: on error or when nothing is featured, the page starts under the bar.
             Color.clear.frame(height: barHeight)

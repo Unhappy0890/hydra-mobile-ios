@@ -57,6 +57,22 @@ import Testing
         let bounce = HeroScrollMath.effect(scrolled: -40, height: 300, fadeDistance: 200, parallax: 1)
         #expect(bounce.shift == 0 && bounce.fade == 0)
     }
+
+    @Test func stretchCoversWhatAPullUncovers() {
+        // Pulled 70 down, a 280 hero zoomed from its bottom edge reaches 70 above its own top: 350.
+        #expect(280 * HeroScrollMath.stretch(pull: HeroBarState(scrolled: -70).pull, height: 280) == 350)
+        // At rest, scrolled up or not measured yet, it keeps its size.
+        #expect(HeroScrollMath.stretch(pull: HeroBarState(scrolled: 0).pull, height: 280) == 1)
+        #expect(HeroScrollMath.stretch(pull: HeroBarState(scrolled: 120).pull, height: 280) == 1)
+        #expect(HeroScrollMath.stretch(pull: 70, height: 0) == 1)
+    }
+
+    @Test func pulledFollowsOnlyAPullDown() {
+        #expect(HeroBarState(scrolled: 0).pulled == 0)
+        #expect(HeroBarState(scrolled: 60).pulled == 0)
+        #expect(HeroBarState(scrolled: -HeroBarState.pullFadeDistance / 2).pulled == 0.5)
+        #expect(HeroBarState(scrolled: -300).pulled == 1)
+    }
 }
 
 @Suite struct SideBySideOrStackedTests {

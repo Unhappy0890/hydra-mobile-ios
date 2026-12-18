@@ -91,6 +91,7 @@ struct ProfileContent: View {
     let model: ProfileViewModel
     @State private var tab: ProfileTab
     @State private var bar = HeroBarState()
+    @State private var barHeight: CGFloat = 0
     @State private var reporting = false
     @State private var dialog: ProfileDialog?
     @State private var editing = false
@@ -117,6 +118,7 @@ struct ProfileContent: View {
         let profile = model.uiState.profile
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { barHeight = $0 }
             .background(HydraColors.background)
             .navigationTitle(profile?.user.displayName ?? model.preview?.displayName ?? "")
             .navigationBarTitleDisplayMode(.inline)
@@ -166,7 +168,7 @@ struct ProfileContent: View {
         switch model.uiState {
         case .loading:
             if let preview = model.preview {
-                ProfileLoadingView(user: preview)
+                ProfileLoadingView(user: preview, barHeight: barHeight)
             } else {
                 ProgressView().tint(HydraColors.muted)
             }
@@ -186,6 +188,7 @@ struct ProfileContent: View {
                 profile: profile,
                 tab: $tab,
                 bar: $bar,
+                barHeight: barHeight,
                 reviewActions: reviewActions,
                 menu: menu(profile),
                 onEditProfile: { editing = true }
@@ -273,6 +276,7 @@ struct ProfileBody: View {
     let profile: UserProfile
     @Binding var tab: ProfileTab
     @Binding var bar: HeroBarState
+    let barHeight: CGFloat
     let reviewActions: ReviewActions
     let menu: ProfileMenu
     let onEditProfile: @MainActor () -> Void
@@ -310,6 +314,7 @@ struct ProfileBody: View {
         profile: UserProfile,
         tab: Binding<ProfileTab>,
         bar: Binding<HeroBarState>,
+        barHeight: CGFloat,
         reviewActions: ReviewActions,
         menu: ProfileMenu,
         onEditProfile: @escaping @MainActor () -> Void
@@ -318,6 +323,7 @@ struct ProfileBody: View {
         self.profile = profile
         _tab = tab
         _bar = bar
+        self.barHeight = barHeight
         self.reviewActions = reviewActions
         self.menu = menu
         self.onEditProfile = onEditProfile
@@ -344,7 +350,7 @@ struct ProfileBody: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    ProfileHero(profile: profile, scrolled: bar.scrolled, menu: menu, actions: heroActions) {
+                    ProfileHero(profile: profile, bar: bar, barHeight: barHeight, menu: menu, actions: heroActions) {
                         if profile.user.avatarUrl != nil { viewingAvatar = profile.user.avatarImageUrl(apiURL: apiURL) }
                     }
                     ProfileIdentity(profile: profile) { showBadges = true }
@@ -401,7 +407,7 @@ struct ProfileBody: View {
                 })
                 .padding(.bottom, 24)
             }
-            .trackHeroBar($bar)
+            .trackHeroBar($bar, restInset: barHeight)
             .onScrollGeometryChange(for: ProfileScrollMetrics.self) { geometry in
                 ProfileScrollMetrics(viewport: geometry.containerSize.height, content: geometry.contentSize.height)
             } action: { _, next in
