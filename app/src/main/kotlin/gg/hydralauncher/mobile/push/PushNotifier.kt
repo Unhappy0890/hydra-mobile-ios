@@ -32,7 +32,7 @@ class PushNotifier @Inject constructor(
     private val openApp by lazy {
         PendingIntent.getActivity(
             context,
-            0,
+            SUMMARY_REQUEST_CODE,
             context.packageManager.getLaunchIntentForPackage(context.packageName),
             PendingIntent.FLAG_IMMUTABLE,
         )
@@ -178,8 +178,8 @@ class PushNotifier @Inject constructor(
             .setCategory(NotificationCompat.CATEGORY_SOCIAL)
             .apply {
                 if (requestId != null) {
-                    addAction(0, context.getString(R.string.push_friend_request_accept), PushActionReceiver.friendRequest(context, tag, requestId, data, accept = true))
-                    addAction(0, context.getString(R.string.push_friend_request_decline), PushActionReceiver.friendRequest(context, tag, requestId, data, accept = false))
+                    addAction(NO_ACTION_ICON, context.getString(R.string.push_friend_request_accept), PushActionReceiver.friendRequest(context, tag, requestId, data, accept = true))
+                    addAction(NO_ACTION_ICON, context.getString(R.string.push_friend_request_decline), PushActionReceiver.friendRequest(context, tag, requestId, data, accept = false))
                 }
             }
     }
@@ -279,6 +279,8 @@ class PushNotifier @Inject constructor(
         const val CHANNEL_HYDRA = PushChannels.HYDRA
         const val NOTIFICATION_ID = 0
         const val SUMMARY_LINES = 5
+        const val SUMMARY_REQUEST_CODE = 0
+        const val NO_ACTION_ICON = 0
         const val FRIEND_REQUEST_RECEIVED = "FRIEND_REQUEST_RECEIVED"
         val ACTIVITY_DESCRIPTIONS = mapOf(
             PushChannels.FRIEND_REQUESTS to R.string.push_channel_friend_requests_description,
