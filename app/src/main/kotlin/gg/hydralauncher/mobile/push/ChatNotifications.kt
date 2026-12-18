@@ -43,6 +43,7 @@ import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.avatarColor
 import gg.hydralauncher.mobile.core.ui.avatarImageUrl
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -63,6 +64,7 @@ class ChatNotifications @Inject constructor(
 ) {
     private val manager = NotificationManagerCompat.from(context)
     private val shortcutLock = Any()
+    private val removed = ConcurrentHashMap.newKeySet<String>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val iconSize = context.resources.getDimensionPixelSize(android.R.dimen.notification_large_icon_width)
 
@@ -72,7 +74,10 @@ class ChatNotifications @Inject constructor(
                 .map { list -> list.mapTo(HashSet()) { it.user.id } }
                 .distinctUntilChanged()
                 .runningFold(emptySet<String>() to emptySet<String>()) { (_, previous), current -> previous to current }
-                .collect { (previous, current) -> forget(previous - current) }
+                .collect { (previous, current) ->
+                    removed.removeAll(current)
+                    forget(previous - current)
+                }
         }
     }
 
@@ -93,6 +98,7 @@ class ChatNotifications @Inject constructor(
         val user = UserSummary(senderId, name, avatarUrl, isCloudSubscriber = false)
         val icon = IconCompat.createWithBitmap(avatar(user) ?: initialsAvatar(user))
         val sender = Person.Builder().setName(name).setKey(senderId).setIcon(icon).build()
+        if (senderId in removed) return null
         val shortcut = shortcut(sender, icon, senderId, name, recipientId)
         val shown = active(tag(senderId))
         val shownSeqs = shown?.extras?.getIntArray(EXTRA_SEQS)?.toList().orEmpty()
@@ -108,7 +114,7 @@ class ChatNotifications @Inject constructor(
         val me = Person.Builder().setName(context.getString(R.string.push_chat_you)).setKey(recipientId).build()
         val style = NotificationCompat.MessagingStyle(me)
         lines.forEach { line -> style.addMessage(line.text, line.at, if (line.fromMe) me else sender) }
-        val seqs = (shownSeqs + listOfNotNull(seq)).takeLast(MAX_CHAT_LINES)
+        val seqs = (shownSeqs + listOfNotNull(seq)).sorted().takeLast(MAX_CHAT_LINES)
         val target = ChatActionReceiver.Target(senderId, name, avatarUrl, recipientId, seqs.maxOrNull())
         return NotificationCompat.Builder(context, channel)
             .setStyle(style)
@@ -150,6 +156,7 @@ class ChatNotifications @Inject constructor(
 
     private fun forget(friendIds: Set<String>) {
         if (friendIds.isEmpty()) return
+        removed.addAll(friendIds)
         val tags = friendIds.map(::tag)
         tags.forEach { manager.cancel(it, NOTIFICATION_ID) }
         synchronized(shortcutLock) { ShortcutManagerCompat.removeLongLivedShortcuts(context, tags) }
@@ -217,7 +224,7 @@ class ChatNotifications @Inject constructor(
             .build()
         return shortcut.takeIf {
             synchronized(shortcutLock) {
-                push.isCurrentUser(recipientId) && runCatching { ShortcutManagerCompat.pushDynamicShortcut(context, it) }.isSuccess
+                push.isCurrentUser(recipientId) && senderId !in removed && runCatching { ShortcutManagerCompat.pushDynamicShortcut(context, it) }.isSuccess
             }
         }
     }

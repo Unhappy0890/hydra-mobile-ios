@@ -59,7 +59,7 @@ class ChatActionReceiver : BroadcastReceiver() {
             else -> {
                 val sent = signedIn != null && send(target, reply)
                 notifications.showReply(target.friendId, reply, sent)
-                if (sent && target.seq != null) chat.markRead(target.friendId, target.seq)
+                if (sent && target.seq != null && push.isCurrentUser(target.recipientId)) chat.markRead(target.friendId, target.seq)
             }
         }
     }
@@ -69,6 +69,7 @@ class ChatActionReceiver : BroadcastReceiver() {
             friends.friends.first { list -> list.any { it.user.id == target.friendId } }
         }?.firstOrNull { it.user.id == target.friendId }?.user
             ?: UserSummary(target.friendId, target.displayName, target.avatarUrl, isCloudSubscriber = false)
+        if (!push.isCurrentUser(target.recipientId)) return false
         return chat.send(friend, text, replyToSeq = null) == ChatSendResult.Sent
     }
 
