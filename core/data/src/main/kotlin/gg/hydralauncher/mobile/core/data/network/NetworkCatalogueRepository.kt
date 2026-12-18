@@ -95,7 +95,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -230,6 +232,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
 
     override fun featured(): Flow<Game?> = flow {
         val locale = language
+        startGenreLabels()
         val featured = offline.fetch(Shelf.Browse, "featured-$locale", GAMES) { api.featured(locale) }
         emit(featured.firstOrNull()?.toGame()?.withGenreLabels(localGenreLabels()))
     }
@@ -238,13 +241,12 @@ internal class NetworkCatalogueRepository @Inject constructor(
         flow {
             // The API rejects pages smaller than five.
             val size = take.coerceAtLeast(5)
-            val games = coroutineScope {
-                val labels = async { localGenreLabels() }
-                offline.fetch(Shelf.Browse, "catalogue-${category.apiPath}-$size", GAMES) {
-                    api.catalogue(category.apiPath, take = size, skip = 0)
-                }.map { it.toGame().withGenreLabels(labels.await()) }
+            startGenreLabels()
+            val games = offline.fetch(Shelf.Browse, "catalogue-${category.apiPath}-$size", GAMES) {
+                api.catalogue(category.apiPath, take = size, skip = 0)
             }
-            emit(games)
+            val labels = localGenreLabels()
+            emit(games.map { it.toGame().withGenreLabels(labels) })
         }.withOwnership()
 
     override suspend fun searchPage(
@@ -273,28 +275,51 @@ internal class NetworkCatalogueRepository @Inject constructor(
             releaseYear = filters.releaseYears?.let { ReleaseYearRangeDto(gte = it.first, lte = it.last) },
             recompilation = RECOMPILATION_FILTER.takeIf { classics && filters.onlyRecompilations },
         )
-        return coroutineScope {
-            val labels = async { localGenreLabels() }
-            val response = api.search(request)
-            CatalogueSearchPage(response.edges.map { it.toGame().withGenreLabels(labels.await()) }, response.count)
-        }
+        startGenreLabels()
+        val response = api.search(request)
+        val labels = localGenreLabels()
+        return CatalogueSearchPage(response.edges.map { it.toGame().withGenreLabels(labels) }, response.count)
     }
 
     /** The API names genres in English; [labels] holds their names in the device language. */
     private fun Game.withGenreLabels(labels: Map<String, String>): Game =
         if (labels.isEmpty()) this else copy(genres = genres.map { labels[it] ?: it })
 
-    /** English genre name to its name in the device language. Steam's list covers the classics' genres too. */
-    private suspend fun localGenreLabels(): Map<String, String> {
-        if (steamMetadataLanguage == "en") return emptyMap()
-        return try {
-            filterOptions(CatalogueMode.Modern, CatalogueFilter.Genres).associate { it.value to it.label }
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (_: Exception) {
-            emptyMap()
+    /** Genre names by language, loaded once for every page that shows them. Null when the request failed. */
+    private val genreLabels = ConcurrentHashMap<String, Deferred<Map<String, String>?>>()
+
+    /** Starts loading the genre names, so they can be there by the time a page's content is. */
+    private fun startGenreLabels(): Deferred<Map<String, String>?>? {
+        val language = steamMetadataLanguage
+        if (language == "en") return null
+        return genreLabels.computeIfAbsent(language) {
+            scope.async {
+                attempt {
+                    filterOptions(CatalogueMode.Modern, CatalogueFilter.Genres).associate { it.value to it.label }
+                        .also { offline.write(Shelf.Browse, genreLabelsKey(language), GENRE_LABELS, it) }
+                }
+            }
         }
     }
+
+    /**
+     * English genre name to its name in the device language. Steam's list covers the classics'
+     * genres too. Pages don't hold their content back for these: while the list loads they use the
+     * saved copy, and without one they wait [GENRE_LABELS_WAIT_MS] and then keep the English names.
+     */
+    private suspend fun localGenreLabels(): Map<String, String> {
+        val loading = startGenreLabels() ?: return emptyMap()
+        val language = steamMetadataLanguage
+        if (loading.isCompleted) {
+            loading.await()?.let { return it }
+            // Failed, so the next page asks again.
+            genreLabels.remove(language, loading)
+        }
+        return offline.read(Shelf.Browse, genreLabelsKey(language), GENRE_LABELS)
+            ?: withTimeoutOrNull(GENRE_LABELS_WAIT_MS) { loading.await() }.orEmpty()
+    }
+
+    private fun genreLabelsKey(language: String) = "genre-labels-$language"
 
     private val filterOptionsCache = ConcurrentHashMap<String, List<CatalogueFilterOption>>()
 
@@ -311,7 +336,10 @@ internal class NetworkCatalogueRepository @Inject constructor(
                 when (filter) {
                     CatalogueFilter.Platforms -> lists.platforms.mapNotNull { it.toPlatformOption() }
                     CatalogueFilter.Genres -> {
-                        val labels = localGenreLabels()
+                        // The picker keeps what it gets, so it waits for the names.
+                        val labels = if (language == "en") emptyMap() else {
+                            filterOptions(CatalogueMode.Modern, filter).associate { it.value to it.label }
+                        }
                         lists.genres.asOptions()
                             .map { it.copy(label = labels[it.value] ?: it.label) }
                             .sortedWith(compareBy(Collator.getInstance()) { it.label })
@@ -666,7 +694,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
                     }
                 }?.firstOrNull { it.objectId == objectId }?.skus.orEmpty()
             }
-            val genreLabels = async { localGenreLabels() }
+            startGenreLabels()
             val me = async { account.current()?.id }
             val similar = async {
                 attempt {
@@ -696,7 +724,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
                     ?.let { throw it }
                 throw NotFoundException("Unknown game $gameId")
             }
-            val game = detailedGame(shop, objectId, assetsDto, storeDto, classicDto, epicDto).withGenreLabels(genreLabels.await())
+            val game = detailedGame(shop, objectId, assetsDto, storeDto, classicDto, epicDto).withGenreLabels(localGenreLabels())
             val summary = GameSummary(game.id, game.title, game.coverUrl)
             val reviewPage = reviews.await()
             RemoteDetails(
@@ -785,6 +813,7 @@ private const val MAX_REVIEW_LOOKUP_PAGES = 5
 private const val SURPRISE_LISTS = 4
 private const val COMBINED_TIMEOUT_MS = 5_000L
 private const val STEAM_DESCRIPTIONS_TIMEOUT_MS = 4_000L
+private const val GENRE_LABELS_WAIT_MS = 500L
 private const val SUBSCRIPTION_REQUIRED = "subscription/active-subscription-required"
 private const val PROFILE_NOT_VISIBLE = "profile/profile-not-visibile"
 private const val RECOMPILATION_FILTER = "has"
@@ -799,6 +828,7 @@ private val TRANSIENT_HTTP_CODES = setOf(408, HTTP_TOO_MANY_REQUESTS)
 private val COMBINED_SHOPS = setOf("steam", "epic")
 
 private val GAMES = ListSerializer(ShopAssetsDto.serializer())
+private val GENRE_LABELS = MapSerializer(String.serializer(), String.serializer())
 private val UNLOCKS = ListSerializer(UnlockedAchievementDto.serializer())
 
 private val CatalogueCategory.apiPath: String

@@ -17,10 +17,13 @@ import gg.hydralauncher.mobile.core.network.createSteamWebApi
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -39,6 +42,9 @@ class NetworkRepositoriesTest {
 
     private val server = MockWebServer()
     private val requests = CopyOnWriteArrayList<RecordedRequest>()
+
+    /** Holds back the genre lists only. */
+    @Volatile private var genresDelayMs = 0L
 
     private fun fixture(name: String) =
         requireNotNull(javaClass.classLoader?.getResource("$name.json")).readText()
@@ -76,7 +82,8 @@ class NetworkRepositoriesTest {
                     path == "/users/user0001" -> fixture("user")
                     else -> return MockResponse.Builder().code(404).body("""{"message":"not-found"}""").build()
                 }
-                return MockResponse.Builder().code(200).body(body).build()
+                val delay = if (path == "/catalogue/steam/genres") genresDelayMs else 0L
+                return MockResponse.Builder().code(200).body(body).headersDelay(delay, TimeUnit.MILLISECONDS).build()
             }
         }
         server.start()
@@ -214,6 +221,45 @@ class NetworkRepositoriesTest {
         } finally {
             Locale.setDefault(default)
         }
+    }
+
+    /** Real time, as `runTest` would skip the wait for the genre names. */
+    private fun inPortuguese(test: suspend () -> Unit) {
+        val default = Locale.getDefault()
+        Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+        try {
+            runBlocking { test() }
+        } finally {
+            Locale.setDefault(default)
+        }
+    }
+
+    private suspend fun NetworkCatalogueRepository.firstGenres() =
+        searchPage("", CatalogueMode.Modern, CatalogueFilters(), skip = 0).games.first().genres
+
+    @Test
+    fun gamesNameTheirGenresInTheDeviceLanguage() = inPortuguese {
+        // The list doesn't name every genre; those stay as sent.
+        assertEquals(listOf("Ação", "Adventure", "Indie"), catalogue().firstGenres())
+    }
+
+    @Test
+    fun slowGenreNamesDoNotHoldGamesBack() = inPortuguese {
+        genresDelayMs = 10_000
+
+        val genres = withTimeout(5_000) { catalogue().firstGenres() }
+
+        assertEquals(listOf("Action", "Adventure", "Indie"), genres)
+    }
+
+    @Test
+    fun genreNamesComeFromTheSavedCopyWhileTheListLoads() = inPortuguese {
+        catalogue().firstGenres()
+        genresDelayMs = 10_000
+
+        val genres = withTimeout(5_000) { catalogue().firstGenres() }
+
+        assertEquals(listOf("Ação", "Adventure", "Indie"), genres)
     }
 
     @Test

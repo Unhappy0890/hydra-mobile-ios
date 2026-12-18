@@ -44,10 +44,12 @@ fun formatRelativeTime(
     return if (inSentence && age < DateUtils.WEEK_IN_MILLIS) text.replaceFirstChar { it.lowercase() } else text
 }
 
+private const val COMPACT_MAX_FRACTION_DIGITS = 1
+
 /** 1_200_000 → "1.2M", 18_400 → "18.4K", with the language's own units ("1,2 млн"). */
 fun formatCompact(value: Long): String =
     CompactDecimalFormat.getInstance(Locale.getDefault(), CompactDecimalFormat.CompactStyle.SHORT)
-        .apply { maximumFractionDigits = 1 }
+        .apply { maximumFractionDigits = COMPACT_MAX_FRACTION_DIGITS }
         .format(value)
 
 fun formatRating(value: Double): String = String.format(Locale.getDefault(), "%.1f", value)
