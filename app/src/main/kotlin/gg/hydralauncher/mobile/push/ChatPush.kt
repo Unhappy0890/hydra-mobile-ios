@@ -1,11 +1,9 @@
 package gg.hydralauncher.mobile.push
 
-import java.time.Instant
-
 internal data class ChatLine(val text: String, val at: Long, val fromMe: Boolean = false)
 
 internal fun chatLines(data: Map<String, String>, now: Long, messageFallback: String, imageFallback: String): List<ChatLine> {
-    val at = data[PushMessage.CREATED_AT]?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: now
+    val at = PushMessage.createdAtMillis(data[PushMessage.CREATED_AT], now) ?: now
     val text = data[PushMessage.MESSAGE_TEXT]?.takeIf { it.isNotBlank() }
     val body = data[PushMessage.BODY]?.takeIf { it.isNotBlank() }
     val hasImages = data[PushMessage.ATTACHMENT_COUNT]?.toIntOrNull()?.let { it > 0 }

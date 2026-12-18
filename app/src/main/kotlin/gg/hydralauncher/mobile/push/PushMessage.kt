@@ -11,7 +11,6 @@ object PushMessage {
     const val KIND_CHAT_MESSAGE = "chat_message"
     const val KIND_OFFICIAL_MESSAGE = "official_message"
     const val KIND_FRIEND_REQUESTS = "friend_requests"
-    const val CREATED_AT = "createdAt"
 
     const val NOTIFICATION_ID = "notificationId"
     const val TYPE = "type"
