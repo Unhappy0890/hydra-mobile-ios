@@ -1,0 +1,152 @@
+name: Release TestFlight
+
+# Every push to main that can change the iOS app ships a build to TestFlight.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - VERSION
+      - .github/workflows/release-testflight.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Uploads queue instead of cancelling each other. Of the pushes that pile up meanwhile, GitHub only
+# keeps the newest, which contains the others.
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      BUNDLE_ID: gg.hydralauncher.mobile
+      TEAM_ID: 48M82CMKHJ
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: App Store Connect key
+        env:
+          KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          if [ -z "$KEY_BASE64" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER_ID" ]; then
+            echo "::error::An APP_STORE_CONNECT_* secret is missing (managed by Pulumi in hydra-api/infra)."
+            exit 1
+          fi
+          (umask 077; printf '%s' "$KEY_BASE64" | base64 -d > "$RUNNER_TEMP/AuthKey.p8")
+
+      # The attempt keeps the number unique when a run that already uploaded is run again.
+      - name: Version
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::VERSION must hold a version like 0.1.9, not '$version'."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+
+      - name: Test
+        working-directory: ios/Packages/HydraKit
+        run: swift test
+
+      # Signing happens on export only. Signing the archive too would need a development certificate,
+      # and automatic signing would create a new one on every fresh runner until Apple's limit.
+      - name: Archive
+        env:
+          HYDRA_POSTHOG_TOKEN: ${{ vars.HYDRA_POSTHOG_TOKEN }}
+          HYDRA_ANALYTICS_CONFIG_URL: ${{ vars.HYDRA_ANALYTICS_CONFIG_URL }}
+        run: |
+          xcodebuild archive -quiet \
+            -project ios/Hydra.xcodeproj -scheme Hydra -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Hydra.xcarchive" \
+            HYDRA_ENVIRONMENT=production \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            HYDRA_POSTHOG_TOKEN="$HYDRA_POSTHOG_TOKEN" \
+            HYDRA_ANALYTICS_CONFIG_URL="$HYDRA_ANALYTICS_CONFIG_URL" \
+            CODE_SIGNING_ALLOWED=NO
+
+      # The export takes the app's entitlements from the archive's signature. An unsigned archive has
+      # none, and the app would ship without push, so they go on with an ad hoc signature first.
+      - name: Add the entitlements
+        run: |
+          cp ios/App/Hydra.entitlements "$RUNNER_TEMP/Hydra.entitlements"
+          plutil -replace aps-environment -string production "$RUNNER_TEMP/Hydra.entitlements"
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/Hydra.entitlements" \
+            "$RUNNER_TEMP/Hydra.xcarchive/Products/Applications/Hydra.app"
+
+      - name: Export
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          options="$RUNNER_TEMP/ExportOptions.plist"
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string export "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert teamID -string "$TEAM_ID" "$options"
+          plutil -insert manageAppVersionAndBuildNumber -bool false "$options"
+
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Hydra.xcarchive" \
+            -exportOptionsPlist "$options" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID"
+
+      # A build without the push entitlement uploads fine and never gets a notification.
+      - name: Check the exported app
+        run: |
+          unzip -q "$RUNNER_TEMP/export/Hydra.ipa" -d "$RUNNER_TEMP/ipa"
+          app="$RUNNER_TEMP/ipa/Payload/Hydra.app"
+          codesign -d --entitlements - --xml "$app" > "$RUNNER_TEMP/signed.plist"
+          check() {
+            if [ "$2" != "$3" ]; then
+              echo "::error::$1 is '$2', expected '$3'."
+              exit 1
+            fi
+          }
+          check aps-environment "$(plutil -extract aps-environment raw "$RUNNER_TEMP/signed.plist")" production
+          check CFBundleIdentifier "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" "$BUNDLE_ID"
+          check CFBundleShortVersionString "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" "$VERSION"
+          check CFBundleVersion "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" "$BUILD_NUMBER"
+
+      - name: Upload to TestFlight
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          xcrun altool --upload-package "$RUNNER_TEMP/export/Hydra.ipa" \
+            --api-key "$KEY_ID" --api-issuer "$ISSUER_ID" \
+            --p8-file-path "$RUNNER_TEMP/AuthKey.p8"
+
+      # These turn the addresses in MetricKit crash reports into names. Kept as long as a TestFlight
+      # build lasts.
+      - name: Upload dSYMs
+        uses: actions/upload-artifact@v7
+        with:
+          name: hydra-ios-${{ env.VERSION }}-${{ env.BUILD_NUMBER }}-dSYMs
+          path: ${{ runner.temp }}/Hydra.xcarchive/dSYMs/
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Summary
+        run: |
+          echo "Uploaded \`$VERSION\` (build \`$BUILD_NUMBER\`) to TestFlight. Apple takes a few minutes to process it." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
