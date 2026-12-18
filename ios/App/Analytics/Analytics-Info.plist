@@ -13,6 +13,9 @@
 		<key>UIColorName</key>
 		<string>LaunchBackground</string>
 	</dict>
+	<!-- Only HTTPS and the Keychain, which are exempt. Without this, every TestFlight build waits for someone to answer. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>HydraAnalyticsConfigURL</key>
 	<string>$(HYDRA_ANALYTICS_CONFIG_URL_$(HYDRA_ENVIRONMENT))</string>
 	<key>HydraPostHogToken</key>
