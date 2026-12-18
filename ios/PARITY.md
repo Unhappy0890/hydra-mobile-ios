@@ -259,7 +259,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [x] Hero scroll fade: hero stays pinned, fades into background over fade distance with parallax; top-bar fill over 48 dp and title fade over 24 dp — `HeroScroll.kt:22`, `HeroScroll.kt:44`
 - [ ] Pull-to-refresh box styled `SurfaceHighest` container, `Muted` indicator — `PullToRefresh.kt:29`
   ↳ iOS: native `.refreshable` refresh control; no Material container to style (tint would have to come from the app)
-- [x] ⚠︎ `HydraHaptics`: haptics named by outcome (tap, tick, toggle on/off, threshold, success, error, celebrate), one shared 60 ms throttle that outcomes override and hold for 180 ms (celebrate 450 ms); main buttons, tabs, segments, chips, sheet chips, favorites, votes and likes (signed in, switching on only), reactions, review stars (tap and slide), swipe-to-reply, media thumbnails, onboarding dots, timeline notches; success/error on library adds, review posts, friend and profile results, friend code copies; celebrate on a new friend and on finishing onboarding — `Haptics.kt`, `VoteHaptics.kt`
+- [x] ⚠︎ `HydraHaptics`: haptics named by outcome (tap, tick, toggle on/off, threshold, success, error, celebrate), one shared 60 ms throttle that outcomes override and hold for 180 ms (celebrate 450 ms); main buttons, tabs, segments, chips, sheet chips, favorites, votes and likes (signed in, switching on only), reactions, review stars (tap and slide), swipe-to-reply, media thumbnails, timeline notches; success/error on library adds, review posts, friend and profile results, friend code copies; celebrate on a new friend and on finishing onboarding — `Haptics.kt`, `VoteHaptics.kt`
   ↳ iOS: `HydraHaptics` (HydraDesign) queues cues that `hydraHapticsHost()` on the root view plays with `sensoryFeedback`, so the System Haptics setting governs them as Android's touch feedback setting does. Android's composed patterns map to the system impacts, `.selection`, `.success` and `.error`; celebrate plays three rising impacts. Pull-to-refresh keeps the system refresh control's own haptic instead of Android's threshold tick. Radio rows, the composer shake, long presses and the gallery's like keep their local `sensoryFeedback`.
 - [ ] `HydraTabRow` labels (`titleSmall`, in sp) grow with the font scale, on one line — `Tabs.kt:136`, `Tabs.kt:170`
   ↳ iOS: the system segmented control's titles keep one size, so up to the largest standard size (`HydraTabRowLayout.segmentedLargestSize`, xxxLarge) the native control stays, and at the accessibility sizes the row draws as capsule tabs, whose labels grow and scroll sideways rather than truncate
@@ -2271,52 +2271,57 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
   ↳ iOS: the root is a `List`, which ignores `scrollToTopOnTabReselect()`'s `ScrollPosition`; it scrolls to its first row through a `ScrollViewReader` instead. HydraUI's `scrollToTopOnTabReselect(firstRow:)` does the same for any `List`, and replaces that reader when Settings adopts it.
 
 ## onboarding (`feature/onboarding`)
-Files: OnboardingScreen.kt (OS), OnboardingViewModel.kt (VM), SignInSheet.kt (SI), IntroOverlay.kt (IO), OnboardingMotion.kt (OM), OnboardingArt.kt (OA), HydraMark.kt (HM). Not an AppRoute: shown by `HydraApp` when `launchState == Onboarding` (no session / not completed); no analytics; no haptics.
+Files: OnboardingScreen.kt (OS), OnboardingStage.kt (ST), LibraryWall.kt (LW), SplashTunnel.kt (TU), Companion.kt (CO), HydraMark.kt (HM), OnboardingMotion.kt (OM), OnboardingViewModel.kt (VM), SignInSheet.kt (SI). The "Hydra Companion" design: a splash (stripes tunnel, then the mascot), then three steps on one shared stage. Not an AppRoute: shown by `HydraApp` when `launchState == Onboarding` (no session / not completed); analytics and the finishing haptic live in the app shell.
 
-### Launch gating / splash
+### Launch gating / data
 - [x] Entered via `LaunchState.Onboarding` -> `OnboardingRoute()` (full-screen; not a route case) — `HydraApp.kt:129`
   ↳ iOS: RootView shows `OnboardingScreen` while there's no session or onboarding isn't complete (`-HydraOnboarded NO` on fakes)
-- [x] ⚠︎ ViewModel init: fetch Hot Now catalogue `take = 24` (first emission only, failures -> empty), drop games with genre "Utilities" (case-insensitive), distinct by id, take 21 (`COVER_COUNT`) — `OnboardingViewModel.kt:58-64,101`
-  ↳ iOS: fetched in `start()` (the screen's task), not init, per AGENTS
-- [x] ⚠︎ Preload: the first 12 (`SPLASH_COVERS`) cover thumbnails are fetched/warmed before the splash starts, thumbnail URL = coverUrl with "library_600x900_2x.jpg" -> "library_600x900.jpg" — `OnboardingViewModel.kt:67-72,108-110`
-- [x] ⚠︎ `ready` flips when covers are warmed OR after 1,200 ms (`READY_TIMEOUT_MS`) whichever first; the splash waits for `ready` — `OnboardingViewModel.kt:54-57,73-74,104`, `OnboardingScreen.kt:116-121`
-- [ ] ⚠︎ Intro plays once per launch (state saved across rotation) and is skipped entirely when system animations are off (animator duration scale == 0) — `OnboardingScreen.kt:112-115`, `Motion.kt:10-15`
-  ↳ unverified: the Reduce Motion skip is checked from the code only.
-  ↳ iOS: skipped with Reduce Motion, iOS's "animations off"
-- [x] Timings (ms): SPLASH 2300, REVEAL 1100, LANDING 800 (reveal-relative), END = SPLASH + 1800 = 4100; linear clock 0..END — `OnboardingMotion.kt:19-28`, `OnboardingScreen.kt:118`
-- [x] Splash overlay: near-black (SurfaceLowest) full-screen; touches blocked while clock < SPLASH; fades out 200->800 ms into reveal — `OnboardingScreen.kt:188`, `IntroOverlay.kt:68-73`
-- [x] Splash content: 12 covers warp from 330dp out to centre (angles 0..330 step 30, delays 0-360 ms, 1050 ms each, scale 1.25->0.06, tilts), bloom glow at 1100 ms/1200 ms, Hydra mark traces itself (132x117.6dp, glow blur 10dp on Android 12+), shockwaves at 1350 ms (1000 ms, glow color, 2dp) and 1550 ms (1200 ms, BrandTeal, 1dp) — `IntroOverlay.kt:39-49,81-82,91-113,129-142,152-184`
-  ↳ iOS: the mark's glow is a SwiftUI blur, always on
-- [x] Reveal: mark flies (EaseFlight, 800 ms) from screen centre into step 1's tile logo bounds, then hides (tile logo takes over at reveal >= 800 ms); no flight if tile bounds unknown — `IntroOverlay.kt:188-221`, `OnboardingScreen.kt:145-146`
-- [x] Step 1 enter: header fades in (900 ms start, 600 ms), ambient glow 200/1400 ms, bottom text/button slide 24dp up + fade (700/700 ms, EasePop) — `OnboardingScreen.kt:155,218,243-249`
+- [x] ⚠︎ ViewModel init: Hot Now catalogue `take = 24` (first emission only, failures -> empty), drop genre "Utilities" (case-insensitive), then blank covers and adult-only games, distinct by id, take 19; in parallel the Classics search page (blank query, skip 0), same cover filter, take 10, waited for at most 1,000 ms after the hot list, else empty — `OnboardingViewModel.kt:45-68,91-93`
+  ↳ iOS: fetched in `start()` (the screen's task), not init, per AGENTS; a classics request past the grace is cancelled so it can't hold `start()` up
+- [x] Sign-in URL = `sessionRepository.signInUrl(deviceLanguage)` computed at VM creation — `OnboardingViewModel.kt:43`
+- [x] Nothing waits for covers: the splash starts at once and covers fade in on the wall as they load (500 ms) — `LibraryWall.kt:136-145`
 
-### Pager (3 steps)
-- [ ] Horizontal pager of 3 pages, `beyondViewportPageCount = 1`, swipe disabled while sign-in sheet is open — `OnboardingScreen.kt:81,134-139`
-  ↳ unverified: swiping and the swipe lock need a gesture (UI tests); page-only VoiceOver is from the code.
-  ↳ iOS: a paging ScrollView holding all three pages; VoiceOver reads only the page on show
-- [ ] System back: on page > 0 (and sign-in closed) goes to previous page; on page 0 leaves the app — `OnboardingScreen.kt:131`
-  ↳ iOS: iOS has no system back: the header's Back arrow is the only way back a page
-- [x] Header (overlay): left = Hydra logo (a11y "Hydra" `onboarding_hydra`) on page 0, Back arrow (a11y "Back" `onboarding_back`) on pages 1-2; center = 3 step dots; right = "Skip" (`onboarding_skip`) on pages 0-1 only, jumps to the last page — `OnboardingScreen.kt:358-383,158`
-  ↳ iOS: plain back arrow and text Skip as on Android (they were glass buttons), 8 pt side padding; VoiceOver reads the header first; its text stops growing at the largest non-accessibility size, like a system bar, with the large content viewer on Back and Skip
-- [ ] Step dots: selected 22dp wide x 6dp, others 8dp, animate 300 ms; selected full Muted color vs 0.3 alpha; a11y "Step %1$d of %2$d" (`onboarding_step`); tapping a dot animates to that page — `OnboardingScreen.kt:388-408,157`
-  ↳ unverified: tapping a dot needs a gesture (UI tests).
-- [x] Page art scales by min(width/ArtWidth, height/915dp) clamped 0.7..1.2 anchored top-center; ambient glow background per page — `OnboardingScreen.kt:216-228`
-- [x] Page 1 "Your library, in your pocket" (`onboarding_library_title`) / "Every game in your Hydra library, with playtime and what you played recently, synced from desktop." (`onboarding_library_body`) + "Next" (`onboarding_next`, 52dp) -> next page; art: LibraryArt (tile with logo, orbit rings, orbiting covers, pulses) — `OnboardingScreen.kt:253-259,231`, `OnboardingArt.kt:169-312`
-  ↳ iOS: title 30 pt bold like Android's (it was the 28 pt headline style), Next 52 pt (it was 48)
-- [x] Page 2 "Play along with friends" (`onboarding_friends_title`) / "See what your friends are playing right now, and follow your achievements and playtime in every game." (`onboarding_friends_body`) + "Next"; art: FriendsArt = 3 fanned covers + floating chips: friend "Mariana" (purple C084FC) "1h 12m", an "Achievement unlocked" (`onboarding_achievement_unlocked`) chip, friend "kaique" (teal 2DD4BF) "24m"; chips bob (periods 5.6/6.6/7.2 s) — `OnboardingScreen.kt:260-266`, `OnboardingArt.kt:315-349,471-495`
-- [x] Page 3 "Sign in to Hydra" (`onboarding_sign_in_title`) / "Your Hydra account syncs your library, achievements and friends. New here? You can create one on the same page." (`onboarding_sign_in_body`); art: CoversMarquee (rows of 7 covers scrolling, alternate directions) — `OnboardingScreen.kt:267-277,233`, `OnboardingArt.kt:517-576`
-- [x] Page 3 controls: "Sign in" button (`onboarding_sign_in`, 52dp) -> opens sign-in sheet; note row; legal links row; bottom padding 16 (others 32) — `OnboardingScreen.kt:242,272-276`
-  ↳ iOS: Sign in opens the system sign-in sheet (`SignInPresenter`); with large text the copy scrolls instead of running under the header
-- [x] Note row (28dp tall): "Opens %1$s in a secure window" (`onboarding_sign_in_note`, %1$s = auth host from signInUrl) with lock icon; if the last attempt failed shows red "Couldn't finish signing in. Try again." (`onboarding_sign_in_failed`) instead, no icon — `OnboardingScreen.kt:322-335`
-  ↳ iOS: 12 pt medium, as Android's text inherits bodyLarge's weight (it was regular); at least 28 pt tall so it grows with the text
-- [ ] Legal row: "Terms of use" / "Privacy policy" text buttons (`onboarding_terms_of_use`, `onboarding_privacy_policy`) open `LegalLinks.termsOfUse()/privacyPolicy()` in browser — `OnboardingScreen.kt:305-318`
-  ↳ unverified: opening the links needs a tap (UI tests).
-  ↳ iOS: 24 pt between the words, as Android's 12 dp button padding
-- [x] Sign-in URL = `sessionRepository.signInUrl(deviceLanguage)` computed at VM creation — `OnboardingViewModel.kt:50`
-- [x] Covers shown in art come from `games` (cover index 0..4 etc.); null cover = empty slot (no placeholder) — `OnboardingArt.kt:67-72,318-346`
+### Splash
+- [x] Clock: one ms clock from 0, capped at 50 ms per frame, paused while the sign-in sheet is open; `END = 3,300`, tunnel starts 500, fades in 800 ms, fades out over 800 ms after `END`, removed at `GONE = 4,100`; step 1 starts at `END` — `OnboardingMotion.kt:11-60`, `OnboardingScreen.kt:156-161,183-186`
+  ↳ iOS: `StageClock`, a `CADisplayLink` that runs from the screen's task
+- [x] ⚠︎ Animations off: no splash, opens on step 1 with the clock at `GONE` and nothing moving — `OnboardingScreen.kt:155-157`, `OnboardingMotion.kt:48-51`
+  ↳ iOS: Reduce Motion does the same, and step changes don't animate
+- [x] Tunnel: full-screen shader of 48 bending stripes with travelling light pulses, revealed over 1.2 s, drained from 1.3 s with an ease-out that ends at `END` while the layer keeps rendering through its fade (619483a, 911cf7c); centred at 396/844 of the height; dark vignette (170 dp) and a 25% veil over it — `SplashTunnel.kt:38-78,156-174,199-201,267-353`
+  ↳ iOS: the same fragment shader in Metal on an `MTKView`, compiled at runtime from source so the build needs no Metal toolchain; a unit test compiles it
+- [x] ⚠︎ Tunnel resolution: at most 2 buffer pixels per dp; after 4 frames slower than 28 ms in a row it halves, down to 0.5 — `SplashTunnel.kt:143,176-185,195-198`
+  ↳ iOS: per point, the same thresholds (`PixelRatio`)
+- [x] Companion on the splash: the mark (85×78 viewport, two tilted eyes) fades and grows in (100 ms, 900 ms), glances left and right (900 ms + 2,200 ms), double-blinks (1,500 ms + 1,600 ms) — `Companion.kt:43-50,74-100`, `HydraMark.kt:13-64`
+- [x] "Hydra Companion" word mark (30 sp bold, "Companion" light placeholder), 70 dp under the mark, rises 14 dp and unblurs from 1,900 ms over 1,000 ms, fades out 500 ms on step 1 — `Companion.kt:119-145`
+  ↳ iOS: the blur is a SwiftUI blur at half Android's radius, which looks the same
+
+### Stage and steps
+- [x] Three steps (Library, Friends, Account), one stage; swipe changes step (56 dp or a 400 dp/s fling, horizontal only, flipped for RTL); disabled during the splash and while signing in — `OnboardingScreen.kt:162-165,235-253`
+  ↳ iOS: a drag gesture on the whole screen with the same thresholds
+- [x] System back on steps 2-3 goes back a step — `OnboardingScreen.kt:165`
+  ↳ iOS: iOS has no system back; the bar's Back and a swipe do it
+- [x] ⚠︎ Stage frame: stage of 390×432 dp (372 used) between the bar (status bar + 44 dp) and the copy top (+10 dp), scaled to fit, at most 1.5×; below 0.4× there's no room and the wall and stage aren't drawn at all (7890228) — `OnboardingStage.kt:88-103,111`, `LibraryWall.kt:131`
+  ↳ iOS: `StageFrame`; on an iPhone SE the stage shows at the default text size and goes away at the accessibility sizes
+- [x] Stage art: dotted plate and a soft top light on every step, faded in at the top (88 dp) and bottom (from 312 dp); two slowly turning squares from step 2 (30%, 800 ms) — `OnboardingStage.kt:117-189`
+- [x] Library wall (step 1): an endless 8×8 grid of covers (92×138, 10 gap, three 2×2 large covers) turned -24°, leaned back 22° with 1,100 perspective, scrolling one grid every 42 s; fades in 900 ms on step 1, zooms 0.82 -> 1 -> 1.25 over 1,300 ms; shaded under the bar and into the copy — `LibraryWall.kt:59-119,121-186,188-260`
+  ↳ iOS: Core Animation layers with the same projection (scroll and zoom run in the render server); covers drawn once into rounded tiles; checked by overlaying Android's projection on both apps' screenshots
+- [x] Wall covers: hot games interleaved with classics; large covers are the first game, the first classic (else the third game), the second game; classics are drawn on a blurred, dimmed backdrop with the art fitted at 70%×76% with a shadow — `LibraryWall.kt:74-119,262-343`
+  ↳ iOS: the backdrop skips the 1.1 saturation boost
+- [x] Friends (step 2): three rings (92, 148 dashed, 212 dp) turning at 44, 68 and 96 s, nine pixel-art avatars (online dots, cover or trophy badges), "You" in the middle; cards for Mariana (first game or "Playing now"), kaique ("New achievement") and Luma ("<second game> · 3h 40m" or "3h 40m"); a card fades out while it would overlap "You" or the inner ring; the orbit restarts each time the step reappears; fades 700 ms, zooms 0.7 -> 1 -> 1.3 over 1,100 ms — `OnboardingStage.kt:193-475`
+- [x] Account (step 3): "Where your games come from" over Steam, Epic Games and Your PC chips, dashed lines flowing into a pulsing Hydra pill and down to "This phone / Waiting for sign in" with a spinner; fades in 600 ms and rises 16 dp over 900 ms, both after 150 ms — `OnboardingStage.kt:493-660`
+- [x] Companion docks top centre (barTop + 22, 0.3×, soft glow) as step 1 starts and watches each step (gaze 1.3, 1.6, 1.5); every step change makes it hop (700 ms) and squint; it blinks every 4.8 s — `Companion.kt:38-116`
+
+### Controls (fixed slots)
+- [x] Bar (48 dp under the status bar): Back (chevron, "Back") on steps 2-3, "Skip" to step 3 on steps 1-2, fades in 600 ms — `OnboardingScreen.kt:468-492`
+  ↳ iOS: Back is the plain icon button, Skip the text button; the bar stops growing at the largest non-accessibility text size, with the large content viewer
+- [x] Copy: eyebrow, two-line title (28 sp bold, second line light placeholder), body; all three stacked so the block is as tall as the longest and the button never moves; the shown one fades (500 ms) and slides 12 dp (700 ms); each scrolls on its own when the text is too big — `OnboardingScreen.kt:323-394`
+- [x] Step indicator: three 3 dp bars (22 dp for the current, filled up to it), at the current copy's top right, "Step %1$d of %2$d" — `OnboardingScreen.kt:396-414`
+  ↳ iOS: not tappable, as on Android now
+- [x] Button: "Continue" on steps 1-2, "Sign in" on step 3, 52 dp, fades in on step 1; Sign in only acts once the step's note has faded in — `OnboardingScreen.kt:271-321`
+- [x] Footnote under the button, always taking its space: "Opens %1$s in a secure window" with a lock, or red "Couldn't finish signing in. Try again." (announced), plus "Terms of use · Privacy policy" opening `LegalLinks`; shown on step 3 only — `OnboardingScreen.kt:416-466`
+  ↳ iOS: "Returning to Hydra…" with a spinner also shows in this slot (see the sign-in sheet); the links keep the footnote's size but get a bigger touch area
 
 ### Sign-in sheet (hosted web sign-in, also sign-up)
-- [ ] Opening: `signInOpen = true`, `signInFailed = false`; scrim fades in 300 ms (out 260); sheet slides up 420 ms EasePop (out 260 ms EaseIn) — `OnboardingViewModel.kt:82`, `OnboardingScreen.kt:161-172`
+- [ ] Opening: `signInOpen = true`, `signInFailed = false`; scrim fades in 300 ms (out 260); sheet slides up 420 ms EasePop (out 260 ms EaseIn) — `OnboardingViewModel.kt:72`, `OnboardingScreen.kt:211-231`
   ↳ iOS: the flags match; the scrim and slide are the system `ASWebAuthenticationSession` sheet's own
 - [ ] Sheet: rounded top 16dp, 8dp below status bar; header bar 56dp: close X (a11y "Close sign-in" `onboarding_close_sign_in`), title "Sign in to Hydra", sub-line = lock icon (a11y "Secure connection" `onboarding_secure_connection`) + current page host (1 line ellipsis) — `SignInSheet.kt:89-130`
   ↳ iOS: the system sheet draws its own bar (Cancel, the page's host); no Hydra header
@@ -2336,21 +2341,17 @@ Files: OnboardingScreen.kt (OS), OnboardingViewModel.kt (VM), SignInSheet.kt (SI
   ↳ iOS: the system sheet shows the page's host itself
 - [x] ⚠︎ App deliberately registers no `hydralauncher://` intent filter so tokens can't be stolen by other apps — `SignInSheet.kt:56-63`
   ↳ iOS: no `CFBundleURLTypes`: the auth session catches the scheme itself
-- [x] Close X: `signInOpen=false, returning=false` — `OnboardingViewModel.kt:84`
+- [x] Close X: `signInOpen=false, returning=false` — `OnboardingViewModel.kt:74`
   ↳ iOS: Cancel in the system sheet
-- [x] ⚠︎ onAuthCallback: ignored if already `returning`; sets returning; `completeSignIn(url)` parses tokens; success -> `onboardingRepository.complete()` (app leaves onboarding to Home by itself), sheet closed; failure (payload unreadable) -> sheet closed, `signInFailed = true` (shows red note on page 3) — `OnboardingViewModel.kt:86-98`
-  ↳ iOS: after a sign-in the page stays locked on "Returning to Hydra…" until the app has left onboarding, and Sign in can't open again, so `onFinished` runs once (it could run twice before)
+- [x] ⚠︎ onAuthCallback: ignored if already `returning`; sets returning; `completeSignIn(url)` parses tokens; success -> `onboardingRepository.complete()` (app leaves onboarding to Home by itself), sheet closed; failure (payload unreadable) -> sheet closed, `signInFailed = true` (shows red note on step 3) — `OnboardingViewModel.kt:76-89`
+  ↳ iOS: after a sign-in the page stays locked on "Returning to Hydra…" until the app has left onboarding, and Sign in can't open again, so `onFinished` runs once
 - [x] No explicit "skip onboarding without account" path: only completing sign-in calls `complete()` — `OnboardingViewModel.kt:92`
-- [x] Back handler for pager is disabled while sign-in is open (sheet's own handler wins) — `OnboardingScreen.kt:131`
+- [x] Back handler for steps is disabled while sign-in is open (sheet's own handler wins) — `OnboardingScreen.kt:162-165`
   ↳ iOS: the system sheet is modal, so nothing behind it can be used
 
 ### Possible gaps (no iOS equivalent planned)
-- Android system-back handling (`OnboardingScreen.kt:131`, `SignInSheet.kt:84-87`): iOS has no back; pager back is the header arrow only; web-view history back needs an explicit control.
-- Custom-scheme callback interception (`SignInSheet.kt:153-158`): iOS equivalent is WKNavigationDelegate or ASWebAuthenticationSession; AGENTS.md doesn't mention which; confirm the "current page host == sign-in host" check is kept.
-- Cookie/storage wipe and cache clear (`SignInSheet.kt:139-142,180-186`): use `WKWebsiteDataStore.nonPersistent()`.
-- "Animations off" skip (`Motion.kt:10-15`, `OnboardingScreen.kt:114`): iOS equivalent is Reduce Motion; not in AGENTS.md.
-- Android 12+ RenderEffect glow on the mark (`IntroOverlay.kt:169-216`): n/a on iOS (SwiftUI blur is always available).
-- Onboarding is not an `AppRoute` (correct; shown by `LaunchState.Onboarding` in `HydraApp.kt:129`): confirm iOS RootView has an equivalent gate.
+- Android system-back handling (`OnboardingScreen.kt:165`, `SignInSheet.kt:84-87`): iOS has no back; the bar's Back and a swipe change steps, and the system sign-in sheet has its own controls.
+- The web view's main-frame and host check on the auth callback (`SignInSheet.kt:153-158`): `ASWebAuthenticationSession` doesn't say which page navigated.
 
 ## Cross-cutting gaps (highest value)
 
@@ -2381,7 +2382,7 @@ Android behaviour with no iOS plan evident in `ios/AGENTS.md` / `AppRoute.swift`
   ↳ iOS: an ephemeral `ASWebAuthenticationSession` catches every `hydralauncher:` URL and starts with no cookies or storage (`SignInPresenter`). It can't tell which page sent the callback, so Android's "only from the auth page" check can't be made.
 - [x] Chat keyboard-height emoji panel (`ConversationScreen.kt:1019-1065`); `BackHandler` closers (search, emoji panel, badges sheet, onboarding) need explicit controls.
   ↳ iOS: search and badges done. The library (`LibraryScreen.kt:418`) and friends (`FriendsScreen.kt:277`) searches are `.searchable` fields whose Cancel clears and closes them; the achievements search (`AchievementsScreen.kt:307`) and game Properties (`GameProperties.kt:98`) are pushed pages with the back button and edge swipe. The badges sheet (`ProfileBadges.kt:151`) is a `NavigationStack` inside the sheet, so the detail goes back with its "All badges" button or the edge swipe. The account update page (`AccountUpdateSheet.kt:60`) is the system web sheet with its own Cancel. The shell's back-to-Home (`HydraTabsShell.kt:43`) has no iOS counterpart: iOS has no system back on a tab root.
-  ↳ iOS: the chat emoji panel is done (keyboard-height, hand-off, closed by the keyboard button), and the onboarding pager's back (`OnboardingScreen.kt:131`) is its Back control.
+  ↳ iOS: the chat emoji panel is done (keyboard-height, hand-off, closed by the keyboard button), and onboarding's system back (`OnboardingScreen.kt:165`) is the bar's Back and a swipe.
 - [x] Image prefetch rules: unmetered only, 3 s settle, 70% cache share (`ImagePrefetcher.kt:40`); portrait lock (`AndroidManifest.xml:24`); animated banners shown as still frame (`FriendsScreen.kt:893`).
   ↳ iOS: prefetch done, started at launch (`HydraApp`): `ImagePrefetchURLs` builds your avatar and banner (only with a friend code), every cover, then heroes and logos, and an empty list while offline or metered; `RemoteImagePrefetcher` waits 3 s for a list to settle, re-checks unmetered before each URL, skips what's on disk and stops past 70% of the disk cache (`ShellTests`, `ImageCacheTests`). Timing matches Kotlin's `debounce` + `collectLatest`: `run` keeps a settle task, restarted by every new list, and a download task, replaced only when a list has settled, so a list arriving mid-download doesn't stop it; the replaced download winds down before the next starts, and a list still settling when the updates end goes at once, as `debounce` emits its last value (`RemoteImagePrefetcherTimingTests`, on a hand-moved clock). Still-frame friend banners done: the friend row asks `RemoteImage(url, still: true)`, cached in memory as `url#still` like Android (the bytes on disk are shared).
   ↳ iOS: iPhone is portrait only (full-screen media unlocks rotation, as Android); iPad can't be locked, since iPadOS 26 windows must resize (accepted iOS limit).
