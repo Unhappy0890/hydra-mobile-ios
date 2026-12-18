@@ -143,6 +143,7 @@ import gg.hydralauncher.mobile.core.ui.formatCompact
 import gg.hydralauncher.mobile.core.ui.formatPercent
 import gg.hydralauncher.mobile.core.ui.formatPlaytime
 import gg.hydralauncher.mobile.core.ui.formatRating
+import gg.hydralauncher.mobile.core.ui.formatRelativeTime
 import gg.hydralauncher.mobile.core.ui.matureCover
 import gg.hydralauncher.mobile.core.ui.rememberReviewActions
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
@@ -973,7 +974,7 @@ private fun StatsLine(stats: GameStats) {
 private fun PlaytimeLine(playtimeMinutes: Int, lastPlayedAt: Long?, manualPlaytime: Boolean, modifier: Modifier = Modifier) {
     val played = playtimeMinutes > 0
     val lastPlayed = lastPlayedAt?.takeIf { played }?.let {
-        stringResource(R.string.game_last_played, DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString())
+        stringResource(R.string.game_last_played, formatRelativeTime(it, resolution = DateUtils.DAY_IN_MILLIS, inSentence = true))
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(HydraIcons.Clock, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(14.dp))

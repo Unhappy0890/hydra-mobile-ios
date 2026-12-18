@@ -43,11 +43,11 @@ import gg.hydralauncher.mobile.core.model.ChatConversation
 import gg.hydralauncher.mobile.core.model.ConversationPaging
 import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.ui.UserAvatar
+import gg.hydralauncher.mobile.core.ui.dateFormatter
 import gg.hydralauncher.mobile.feature.friends.R
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
@@ -216,8 +216,8 @@ internal fun listTime(millis: Long): String {
             date == today -> android.text.format.DateFormat.getTimeFormat(context).format(Date(millis))
             date == today.minusDays(1) -> yesterday
             date.isAfter(today.minusDays(7)) -> date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
-            date.year == today.year -> date.format(DateTimeFormatter.ofPattern("MMM d"))
-            else -> date.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
+            date.year == today.year -> date.format(dateFormatter("MMMd"))
+            else -> date.format(dateFormatter("MMMdyyyy"))
         }
     }
 }

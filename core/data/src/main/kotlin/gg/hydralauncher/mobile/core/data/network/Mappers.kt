@@ -165,11 +165,9 @@ internal fun EpicShopDetailsDto.toMedia(): List<GameMedia> {
     }
     val trailers = playable.take(2).mapNotNull { video ->
         val thumbnail = video.thumbnailUrl ?: shots.firstOrNull() ?: return@mapNotNull null
-        GameMedia(GameMedia.Type.Video, thumbnail, video.url, video.title ?: "Trailer")
+        GameMedia(GameMedia.Type.Video, thumbnail, video.url, video.title)
     }
-    return trailers + shots.take(8).mapIndexed { index, url ->
-        GameMedia(GameMedia.Type.Screenshot, url, url, "Screenshot ${index + 1}")
-    }
+    return trailers + shots.take(8).map { url -> GameMedia(GameMedia.Type.Screenshot, url, url) }
 }
 
 /** `2005-10-18` as the device locale writes it ("Oct 18, 2005"); anything else is kept as sent. */
@@ -179,9 +177,7 @@ internal fun displayDate(value: String, locale: Locale = Locale.getDefault()): S
 
 /** LaunchBox screenshots have no thumbnails, so the full image stands in for both. */
 internal fun ShopDetailsDto.toMedia(): List<GameMedia> =
-    screenshots.filter { it.isNotBlank() }.take(8).mapIndexed { index, url ->
-        GameMedia(GameMedia.Type.Screenshot, url, url, "Screenshot ${index + 1}")
-    }
+    screenshots.filter { it.isNotBlank() }.take(8).map { url -> GameMedia(GameMedia.Type.Screenshot, url, url) }
 
 private val PegiAges = setOf(3, 7, 12, 16, 18)
 
@@ -238,9 +234,7 @@ internal fun SteamAppDetailsDto.toMedia(): List<GameMedia> {
             title = movie.name,
         )
     }.take(2)
-    val shots = screenshots.take(8).mapIndexed { index, shot ->
-        GameMedia(GameMedia.Type.Screenshot, shot.pathThumbnail, shot.pathFull, "Screenshot ${index + 1}")
-    }
+    val shots = screenshots.take(8).map { shot -> GameMedia(GameMedia.Type.Screenshot, shot.pathThumbnail, shot.pathFull) }
     return videos + shots
 }
 

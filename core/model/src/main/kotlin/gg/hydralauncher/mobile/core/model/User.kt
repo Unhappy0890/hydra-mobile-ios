@@ -163,11 +163,7 @@ data class CloudSubscription(
     val renewing: Boolean,
 )
 
-enum class ProfileVisibility(val label: String) {
-    Public("Public"),
-    FriendsOnly("Friends only"),
-    Private("Private"),
-}
+enum class ProfileVisibility { Public, FriendsOnly, Private }
 
 enum class CommentsPolicy { Everyone, Friends, Nobody }
 

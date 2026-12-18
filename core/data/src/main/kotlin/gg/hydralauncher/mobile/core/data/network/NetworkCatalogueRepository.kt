@@ -231,17 +231,20 @@ internal class NetworkCatalogueRepository @Inject constructor(
     override fun featured(): Flow<Game?> = flow {
         val locale = language
         val featured = offline.fetch(Shelf.Browse, "featured-$locale", GAMES) { api.featured(locale) }
-        emit(featured.firstOrNull()?.toGame())
+        emit(featured.firstOrNull()?.toGame()?.withGenreLabels(localGenreLabels()))
     }
 
     override fun catalogue(category: CatalogueCategory, take: Int): Flow<List<CatalogueEntry>> =
         flow {
             // The API rejects pages smaller than five.
             val size = take.coerceAtLeast(5)
-            val games = offline.fetch(Shelf.Browse, "catalogue-${category.apiPath}-$size", GAMES) {
-                api.catalogue(category.apiPath, take = size, skip = 0)
+            val games = coroutineScope {
+                val labels = async { localGenreLabels() }
+                offline.fetch(Shelf.Browse, "catalogue-${category.apiPath}-$size", GAMES) {
+                    api.catalogue(category.apiPath, take = size, skip = 0)
+                }.map { it.toGame().withGenreLabels(labels.await()) }
             }
-            emit(games.map { it.toGame() })
+            emit(games)
         }.withOwnership()
 
     override suspend fun searchPage(
@@ -271,17 +274,17 @@ internal class NetworkCatalogueRepository @Inject constructor(
             recompilation = RECOMPILATION_FILTER.takeIf { classics && filters.onlyRecompilations },
         )
         return coroutineScope {
-            val labels = async { if (classics) emptyMap() else localGenreLabels() }
+            val labels = async { localGenreLabels() }
             val response = api.search(request)
-            val games = response.edges.map { it.toGame() }
-            val local = labels.await()
-            CatalogueSearchPage(
-                if (local.isEmpty()) games else games.map { game -> game.copy(genres = game.genres.map { local[it] ?: it }) },
-                response.count,
-            )
+            CatalogueSearchPage(response.edges.map { it.toGame().withGenreLabels(labels.await()) }, response.count)
         }
     }
 
+    /** The API names genres in English; [labels] holds their names in the device language. */
+    private fun Game.withGenreLabels(labels: Map<String, String>): Game =
+        if (labels.isEmpty()) this else copy(genres = genres.map { labels[it] ?: it })
+
+    /** English genre name to its name in the device language. Steam's list covers the classics' genres too. */
     private suspend fun localGenreLabels(): Map<String, String> {
         if (steamMetadataLanguage == "en") return emptyMap()
         return try {
@@ -307,7 +310,12 @@ internal class NetworkCatalogueRepository @Inject constructor(
                     ?: (api.catalogueFilters(LibraryGame.CLASSICS_SHOP) ?: CatalogueFiltersDto()).also { classicsFilters = it }
                 when (filter) {
                     CatalogueFilter.Platforms -> lists.platforms.mapNotNull { it.toPlatformOption() }
-                    CatalogueFilter.Genres -> lists.genres.asOptions()
+                    CatalogueFilter.Genres -> {
+                        val labels = localGenreLabels()
+                        lists.genres.asOptions()
+                            .map { it.copy(label = labels[it.value] ?: it.label) }
+                            .sortedWith(compareBy(Collator.getInstance()) { it.label })
+                    }
                     CatalogueFilter.Developers -> lists.developers.asOptions()
                     CatalogueFilter.Publishers -> lists.publishers.asOptions()
                     CatalogueFilter.Tags -> emptyList()
@@ -658,6 +666,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
                     }
                 }?.firstOrNull { it.objectId == objectId }?.skus.orEmpty()
             }
+            val genreLabels = async { localGenreLabels() }
             val me = async { account.current()?.id }
             val similar = async {
                 attempt {
@@ -687,7 +696,7 @@ internal class NetworkCatalogueRepository @Inject constructor(
                     ?.let { throw it }
                 throw NotFoundException("Unknown game $gameId")
             }
-            val game = detailedGame(shop, objectId, assetsDto, storeDto, classicDto, epicDto)
+            val game = detailedGame(shop, objectId, assetsDto, storeDto, classicDto, epicDto).withGenreLabels(genreLabels.await())
             val summary = GameSummary(game.id, game.title, game.coverUrl)
             val reviewPage = reviews.await()
             RemoteDetails(

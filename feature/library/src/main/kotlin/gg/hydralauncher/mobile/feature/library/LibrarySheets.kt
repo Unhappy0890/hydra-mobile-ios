@@ -274,7 +274,7 @@ private fun gameMeta(game: LibraryGame): String {
         if (lastPlayed == null) {
             played
         } else {
-            val last = stringResource(R.string.library_last_played, formatRelativeTime(lastPlayed).lowercase())
+            val last = stringResource(R.string.library_last_played, formatRelativeTime(lastPlayed, inSentence = true))
             stringResource(R.string.library_meta_separator, played, last)
         }
     }

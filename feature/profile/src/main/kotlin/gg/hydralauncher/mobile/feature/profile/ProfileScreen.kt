@@ -164,6 +164,7 @@ import gg.hydralauncher.mobile.core.ui.UserAvatar
 import gg.hydralauncher.mobile.core.ui.avatarColor
 import gg.hydralauncher.mobile.core.ui.avatarImageUrl
 import gg.hydralauncher.mobile.core.ui.formatCompact
+import gg.hydralauncher.mobile.core.ui.label
 import gg.hydralauncher.mobile.core.ui.rememberLaunchGuard
 import gg.hydralauncher.mobile.core.ui.rememberReviewActions
 import gg.hydralauncher.mobile.core.ui.rememberSignInSnackbar
@@ -1312,7 +1313,7 @@ private fun ProfileIdentity(profile: UserProfile, onBadgesClick: () -> Unit) {
 private fun ProfileStatsCard(stats: ProfileStats, showCloudHint: Boolean, modifier: Modifier = Modifier) {
     val locale = LocalConfiguration.current.locales[0]
     val cells = buildList {
-        add(StatCell(HydraIcons.Clock, stringResource(R.string.profile_stat_playtime), String.format(locale, "%,dh", stats.playtimeHours), stats.playtimeTopPercent))
+        add(StatCell(HydraIcons.Clock, stringResource(R.string.profile_stat_playtime), stringResource(R.string.profile_stat_playtime_hours, stats.playtimeHours), stats.playtimeTopPercent))
         stats.achievementsUnlocked?.let {
             add(StatCell(HydraIcons.Trophy, stringResource(R.string.profile_stat_achievements), String.format(locale, "%,d", it), null))
         }
@@ -1390,7 +1391,7 @@ private fun StatCellView(cell: StatCell, modifier: Modifier = Modifier) {
 
 /** "3%", or "0.5%" under one percent. */
 private fun formatPercentile(value: Double): String =
-    if (value >= 1 || value == 0.0) "${value.toInt()}%" else "${"%.1f".format(java.util.Locale.US, value)}%"
+    if (value >= 1 || value == 0.0) "${value.toInt()}%" else "${"%.1f".format(value)}%"
 
 /** A row of friends under the stats; "View all" opens everyone (or the Friends tab, on your own). */
 @Composable
@@ -1852,7 +1853,7 @@ private fun SouvenirVisibilityDialog(current: ProfileVisibility?, onSelect: (Pro
                             onClick = null,
                             colors = RadioButtonDefaults.colors(selectedColor = HydraColors.Muted, unselectedColor = HydraColors.Secondary),
                         )
-                        Text(option.label, style = MaterialTheme.typography.bodyLarge, color = HydraColors.Muted, modifier = Modifier.padding(start = 12.dp))
+                        Text(option.label(), style = MaterialTheme.typography.bodyLarge, color = HydraColors.Muted, modifier = Modifier.padding(start = 12.dp))
                     }
                 }
             }

@@ -62,8 +62,8 @@ class EpicDetailsMapperTest {
         assertEquals(
             listOf(
                 GameMedia(GameMedia.Type.Video, "https://img/v1.jpg", "https://cdn/v1/manifest.m3u8", "Launch Trailer"),
-                GameMedia(GameMedia.Type.Screenshot, "https://img/1.jpg", "https://img/1.jpg", "Screenshot 1"),
-                GameMedia(GameMedia.Type.Screenshot, "https://img/2.jpg", "https://img/2.jpg", "Screenshot 2"),
+                GameMedia(GameMedia.Type.Screenshot, "https://img/1.jpg", "https://img/1.jpg"),
+                GameMedia(GameMedia.Type.Screenshot, "https://img/2.jpg", "https://img/2.jpg"),
             ),
             media,
         )

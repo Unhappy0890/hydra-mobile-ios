@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -118,7 +119,7 @@ fun OverlayPill(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(12.dp), tint = HydraColors.Muted)
-        Text(text, style = MaterialTheme.typography.labelSmall, color = HydraColors.Muted)
+        Text(text, style = MaterialTheme.typography.labelSmall, color = HydraColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

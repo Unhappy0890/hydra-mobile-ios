@@ -42,6 +42,7 @@ import gg.hydralauncher.mobile.core.model.ProfileVisibility
 import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.ui.LegalLinks
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import gg.hydralauncher.mobile.core.ui.label
 
 @Keep
 enum class SettingsSection(@StringRes val titleRes: Int, val icon: ImageVector, val needsAccount: Boolean) {
@@ -172,14 +173,14 @@ private fun PrivacyRows(state: SettingsUiState.Success, viewModel: SettingsViewM
     SettingsRow(
         icon = HydraIcons.Globe,
         title = stringResource(R.string.settings_profile_visibility),
-        trailingText = settings.profileVisibility.label,
+        trailingText = settings.profileVisibility.label(),
         onClick = { openDialog = PrivacyDialog.Profile },
     )
     HydraDivider()
     SettingsRow(
         icon = HydraIcons.Trophy,
         title = stringResource(R.string.settings_souvenirs_visibility),
-        trailingText = settings.souvenirsVisibility?.label,
+        trailingText = settings.souvenirsVisibility?.label(),
         onClick = { openDialog = PrivacyDialog.Souvenirs },
     )
     settings.screenshotsVisibility?.let { visibility ->
@@ -187,7 +188,7 @@ private fun PrivacyRows(state: SettingsUiState.Success, viewModel: SettingsViewM
         SettingsRow(
             icon = HydraIcons.Image,
             title = stringResource(R.string.settings_screenshots_visibility),
-            trailingText = visibility.label,
+            trailingText = visibility.label(),
             onClick = { openDialog = PrivacyDialog.Screenshots },
         )
     }
@@ -216,7 +217,7 @@ private fun PrivacyRows(state: SettingsUiState.Success, viewModel: SettingsViewM
     )
 
     val dismiss = { openDialog = null }
-    val visibilityOptions = ProfileVisibility.entries.map { it to it.label }
+    val visibilityOptions = ProfileVisibility.entries.map { it to it.label() }
     when (openDialog) {
         PrivacyDialog.Profile -> ChoiceDialog(
             title = stringResource(R.string.settings_profile_visibility),

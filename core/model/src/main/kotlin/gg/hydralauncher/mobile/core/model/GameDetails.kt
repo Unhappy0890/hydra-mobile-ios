@@ -49,7 +49,8 @@ data class GameMedia(
     val thumbnailUrl: String,
     /** Full-size image, or the video stream for [Type.Video]. */
     val fullUrl: String,
-    val title: String,
+    /** The store's own title, null when it gives none. */
+    val title: String? = null,
 ) {
     enum class Type { Video, Screenshot }
 }

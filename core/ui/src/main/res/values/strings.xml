@@ -52,6 +52,13 @@
     </plurals>
     <string name="core_ui_library_minutes_short">%1$dm</string>
     <string name="core_ui_library_hours_short">%1$dh</string>
+    <string name="core_ui_hours_minutes_short">%1$dh %2$dm</string>
+    <!-- Less than a minute ago, where other rows say "2 days ago". -->
+    <string name="core_ui_now">Now</string>
+    <!-- Who can see a profile, souvenirs or screenshots. -->
+    <string name="core_ui_visibility_public">Public</string>
+    <string name="core_ui_visibility_friends">Friends only</string>
+    <string name="core_ui_visibility_private">Private</string>
     <string name="core_ui_library_card_description">%1$s, %2$s played</string>
     <string name="core_ui_library_card_achievements">%1$d of %2$d achievements</string>
     <string name="core_ui_library_card_actions">Game actions</string>

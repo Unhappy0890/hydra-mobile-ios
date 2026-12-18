@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 
@@ -182,6 +183,9 @@ private fun HydraTabs(tabs: List<HydraTab>, selectedIndex: Int, onSelect: (Int) 
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        // Measured last, so a long label gives way to the badge instead of pushing it out.
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     if (tab.count != null) {
                         CountBadge(

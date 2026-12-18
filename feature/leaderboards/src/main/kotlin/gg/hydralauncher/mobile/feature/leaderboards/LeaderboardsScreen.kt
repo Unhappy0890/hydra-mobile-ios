@@ -1,5 +1,8 @@
 package gg.hydralauncher.mobile.feature.leaderboards
 
+import android.icu.text.DateIntervalFormat
+import android.icu.util.DateInterval
+import android.icu.util.TimeZone
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -77,8 +80,6 @@ import gg.hydralauncher.mobile.core.ui.GameCover
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
 import gg.hydralauncher.mobile.core.ui.UserAvatar
 import java.time.Duration
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 
 private val ScopeTabs = listOf(LeaderboardScope.Friends, LeaderboardScope.Global)
 private val GamePlaytime = LeaderboardMetric(LeaderboardMetric.PLAYTIME, "", LeaderboardValueKind.Duration)
@@ -252,11 +253,9 @@ private fun PeriodMenu(period: LeaderboardPeriod, range: WeekRange, onPeriod: (L
 private fun weekDates(range: WeekRange): String {
     val locale = LocalConfiguration.current.locales[0]
     return remember(range, locale) {
-        val first = range.start.atZone(ZoneOffset.UTC)
-        val last = range.end.minusMillis(1).atZone(ZoneOffset.UTC)
-        val monthDay = DateTimeFormatter.ofPattern("MMM d", locale)
-        val end = if (first.month == last.month) last.dayOfMonth.toString() else monthDay.format(last)
-        "${monthDay.format(first)} – $end"
+        DateIntervalFormat.getInstance("MMMd", locale)
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }
+            .format(DateInterval(range.start.toEpochMilli(), range.end.minusMillis(1).toEpochMilli()))
     }
 }
 

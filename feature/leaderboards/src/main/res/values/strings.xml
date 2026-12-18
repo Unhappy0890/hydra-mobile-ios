@@ -61,7 +61,7 @@
     <string name="leaderboards_activity_no_play">Didn\'t play</string>
     <string name="leaderboards_duration_minutes">%1$d min</string>
     <string name="leaderboards_duration_hours">%1$,d h</string>
-    <string name="leaderboards_duration_hours_minutes">%1$,d h %2$d min</string>
+    <string name="leaderboards_duration_hours_minutes">%1$,d\u00A0h %2$d\u00A0min</string>
     <string name="leaderboards_report_title">Report for cheating</string>
     <string name="leaderboards_report_context">%1$s · %2$s · #%3$d · %4$s</string>
     <string name="leaderboards_report_message">%1$s will be reported for cheating on this ranking (#%2$d, %3$s). A moderator will review it.</string>

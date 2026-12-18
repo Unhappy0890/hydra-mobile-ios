@@ -782,7 +782,7 @@ private fun ReceivedRequestRow(
             Column(Modifier.weight(1f)) {
                 FriendName(request.user.displayName)
                 Text(
-                    text = stringResource(R.string.friends_request_received, formatRelativeTime(request.createdAt).lowercaseFirst()),
+                    text = stringResource(R.string.friends_request_received, formatRelativeTime(request.createdAt, inSentence = true)),
                     style = MaterialTheme.typography.bodySmall,
                     color = HydraColors.Secondary,
                     maxLines = 1,
@@ -1022,5 +1022,3 @@ private fun FriendPickerSheet(friends: List<Friend>, onPick: (Friend) -> Unit, o
         }
     }
 }
-
-internal fun String.lowercaseFirst(): String = replaceFirstChar { it.lowercase() }

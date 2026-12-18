@@ -22,6 +22,7 @@
     <string name="profile_share_text">Add me on Hydra! My friend code is %1$s</string>
     <string name="profile_share_other_text">%1$s on Hydra. Friend code: %2$s</string>
     <string name="profile_stat_playtime">Playtime</string>
+    <string name="profile_stat_playtime_hours">%1$,dh</string>
     <string name="profile_stat_achievements">Achievements</string>
     <string name="profile_stat_points">Earned points</string>
     <string name="profile_stat_karma">Karma</string>
