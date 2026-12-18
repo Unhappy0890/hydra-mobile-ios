@@ -10,7 +10,7 @@ public enum HydraIcon: String, CaseIterable, Sendable {
     case home, library, friends, settings, search, sync, folder, folderFilled
     /// Library "All" category.
     case layers
-    case monitor
+    case monitor, smartphone
     /// Steam's logo, for games imported from a linked Steam library.
     case steamLibrary
     /// Epic's shield, for games imported from a linked Epic library.
@@ -56,6 +56,7 @@ public enum HydraIcon: String, CaseIterable, Sendable {
         case .folderFilled: "folder.fill"
         case .layers: "square.3.layers.3d"
         case .monitor: "display"
+        case .smartphone: "iphone"
         case .steamLibrary, .epicLibrary, .epicLogo, .hydraLogo, .cloudOff: nil
         case .gamepad: "gamecontroller"
         case .pin: "pin"

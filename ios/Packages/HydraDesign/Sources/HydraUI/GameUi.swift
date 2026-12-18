@@ -42,7 +42,7 @@ private let steamCover2x = "library_600x900_2x.jpg"
 
 /// A Steam cover's sizes in the order to try them, then the wide header as a last resort; any
 /// other URL as is.
-func steamCoverUrls(_ url: String, preferSmall: Bool) -> [String] {
+public func steamCoverUrls(_ url: String, preferSmall: Bool) -> [String] {
     guard url.hasSuffix(steamCover2x) else { return [url] }
     let base = String(url.dropLast(steamCover2x.count))
     let sizes = preferSmall ? [base + steamCover, url] : [url, base + steamCover]
