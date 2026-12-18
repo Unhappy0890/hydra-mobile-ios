@@ -8,12 +8,15 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.StyleSpan
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
@@ -29,12 +32,17 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.request.transformations
+import coil3.size.Scale
 import coil3.toBitmap
 import coil3.transform.CircleCropTransformation
 import dagger.hilt.android.qualifiers.ApplicationContext
 import gg.hydralauncher.mobile.R
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.PushRepository
+import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.core.ui.avatarColor
+import gg.hydralauncher.mobile.core.ui.avatarImageUrl
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -82,7 +90,8 @@ class ChatNotifications @Inject constructor(
         val senderId = data[PushMessage.SENDER_ID] ?: return null
         val name = data.text(PushMessage.TITLE) ?: data.text(PushMessage.SENDER_DISPLAY_NAME) ?: return null
         val avatarUrl = data.text(PushMessage.SENDER_PROFILE_IMAGE_URL) ?: cachedAvatarUrl(senderId)
-        val icon = IconCompat.createWithBitmap(avatarUrl?.let { avatar(it) } ?: initialsAvatar(name, senderId))
+        val user = UserSummary(senderId, name, avatarUrl, isCloudSubscriber = false)
+        val icon = IconCompat.createWithBitmap(avatar(user) ?: initialsAvatar(user))
         val sender = Person.Builder().setName(name).setKey(senderId).setIcon(icon).build()
         val shortcut = shortcut(sender, icon, senderId, name, recipientId)
         val shown = active(tag(senderId))
@@ -162,28 +171,37 @@ class ChatNotifications @Inject constructor(
         withTimeoutOrNull(FRIEND_LOOKUP_MILLIS) { friends.friends.first { it.isNotEmpty() } }
             ?.firstOrNull { it.user.id == friendId }?.user?.avatarUrl
 
-    private suspend fun avatar(url: String): Bitmap? = withTimeoutOrNull(AVATAR_TIMEOUT_MILLIS) {
+    private suspend fun avatar(user: UserSummary): Bitmap? = withTimeoutOrNull(AVATAR_TIMEOUT_MILLIS) {
         val request = ImageRequest.Builder(context)
-            .data(url)
+            .data(user.avatarImageUrl)
             .size(iconSize)
+            .scale(Scale.FILL)
             .transformations(CircleCropTransformation())
             .allowHardware(false)
             .build()
-        (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
+        val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
+            ?: return@withTimeoutOrNull null
+        disc(user) { drawBitmap(image, null, Rect(0, 0, iconSize, iconSize), Paint(Paint.FILTER_BITMAP_FLAG)) }
     }
 
-    private fun initialsAvatar(name: String, userId: String): Bitmap {
-        val bitmap = createBitmap(iconSize, iconSize)
-        val canvas = Canvas(bitmap)
+    private fun initialsAvatar(user: UserSummary): Bitmap = disc(user) {
         val half = iconSize / 2f
-        canvas.drawCircle(half, half, half, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = avatarColor(userId) })
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
+            color = if (avatarColor(user).luminance() > INITIALS_DARK_TEXT_LUMINANCE) HydraColors.Background.toArgb() else Color.WHITE
             textSize = iconSize * INITIALS_SCALE
             textAlign = Paint.Align.CENTER
             typeface = Typeface.DEFAULT_BOLD
         }
-        canvas.drawText(initials(name), half, half - (paint.descent() + paint.ascent()) / 2, paint)
+        drawText(initials(user.displayName), half, half - (paint.descent() + paint.ascent()) / 2, paint)
+    }
+
+    private fun disc(user: UserSummary, draw: Canvas.() -> Unit): Bitmap {
+        val bitmap = createBitmap(iconSize, iconSize)
+        val half = iconSize / 2f
+        Canvas(bitmap).apply {
+            drawCircle(half, half, half, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = avatarColor(user).toArgb() })
+            draw()
+        }
         return bitmap
     }
 
@@ -238,6 +256,7 @@ class ChatNotifications @Inject constructor(
         private const val FRIEND_LOOKUP_MILLIS = 1_000L
         private const val AVATAR_TIMEOUT_MILLIS = 2_000L
         private const val INITIALS_SCALE = 0.34f
+        private const val INITIALS_DARK_TEXT_LUMINANCE = 0.4f
 
         fun tag(friendId: String) = "$TAG_PREFIX$friendId"
     }

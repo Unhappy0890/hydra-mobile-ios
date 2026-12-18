@@ -28,21 +28,8 @@ internal fun initials(name: String): String {
     return letters.ifEmpty { fallback }.uppercase()
 }
 
-internal fun avatarColor(userId: String): Int = AVATAR_COLORS[Math.floorMod(userId.hashCode(), AVATAR_COLORS.size)]
-
 internal const val MAX_CHAT_LINES = 6
 
 private const val MAX_INITIAL_WORDS = 2
 
 private val NON_ALPHANUMERIC = Regex("[^\\p{L}\\p{N}]+")
-
-private val AVATAR_COLORS = intArrayOf(
-    0xFF3E4A5C.toInt(),
-    0xFF5B4B8A.toInt(),
-    0xFF2F6F6A.toInt(),
-    0xFF8A4B5B.toInt(),
-    0xFF4B6B8A.toInt(),
-    0xFF6B5B3E.toInt(),
-    0xFF3E6B4B.toInt(),
-    0xFF7A4E2D.toInt(),
-)
