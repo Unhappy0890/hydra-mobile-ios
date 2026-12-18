@@ -52,6 +52,8 @@ public protocol ProfileRepository: Sendable {
 public enum ProfileRepositoryConstants {
     /// Kotlin's `SELF`: the id that stands for the signed-in user.
     public static let selfId = "me"
+    public static let guestId = "guest"
+    public static let placeholderIds: Set<String> = [selfId, guestId]
     public static let libraryPageSize = 12
     public static let souvenirPageSize = 24
     public static let friendPageSize = 20

@@ -201,9 +201,10 @@ final class Analytics {
             current = nil
         } else if !signedIn {
             current = Self.signedOut
+        } else if let id = me?.user.id, !ProfileRepositoryConstants.placeholderIds.contains(id) {
+            current = AnalyticsRules.publicID(id)
         } else {
-            let id = me?.user.id
-            current = AnalyticsRules.publicID(id == ProfileRepositoryConstants.selfId ? nil : id)
+            current = nil
         }
         guard let current, current != reportedUser else { return }
         let before = reportedUser

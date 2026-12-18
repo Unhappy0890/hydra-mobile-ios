@@ -409,6 +409,8 @@ interface ProfileRepository {
 
     companion object {
         const val SELF = "me"
+        const val GUEST = "guest"
+        val PLACEHOLDER_IDS = setOf(SELF, GUEST)
         const val LIBRARY_PAGE_SIZE = 12
         const val SOUVENIR_PAGE_SIZE = 24
         const val FRIEND_PAGE_SIZE = 20

@@ -111,7 +111,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [x] `app_start` event with `start_ms` (process start→now) only if ≤ 60 000 ms; once per process; then update check — `Analytics.kt:68`, `Analytics.kt:246`
 - [x] `update_installed` {from,to} when stored app version differs and previous existed; version must match `^[0-9][A-Za-z0-9.+-]{0,31}$` else `other` — `Analytics.kt:211`, `AnalyticsRules.kt:42`
 - [x] `push_open` {kind} for kinds chat_message / official_message / notification — `HydraAppViewModel.kt:130`, `Analytics.kt:80`
-- [x] `sign_in` / `sign_out` events on user change; sign_out sends summary first; identify with public id only if matches `^[A-Za-z0-9_-]{1,200}$` — `Analytics.kt:162`
+- [x] `sign_in` / `sign_out` events on user change; sign_out sends summary first; identify with public id only if matches `^[A-Za-z0-9_-]{1,200}$`; while signed in with a placeholder profile id (`me`, `guest`) nothing is sent until the real id arrives — `Analytics.kt:161`, `AnalyticsRules.kt:48`
 - [x] `ui_summary` {screens: counts, screen_seconds, duration_s} sent 2 s after backgrounding; skipped if empty (no screens and < 1 s); seconds rounded to 0.1 — `Analytics.kt:192`, `AnalyticsRules.kt:54`
 - [x] ⚠︎ Sampling: remote settings JSON (version must be 1, `enabled`, `mobile.percent`/`detailPercent` in 0..100), per-install random bucket 0..9999 persisted; usage on if bucket < percent*100; detail (screens) on if < detailPercent*100; fetch timeout 15 s; any failure = off — `AnalyticsRules.kt:21`, `Analytics.kt:135`
 - [x] ⚠︎ Daily cap (UTC day): 60 events/day, 40 for `$screen` events; `$identify` exempt — `AnalyticsRules.kt:46`, `Analytics.kt:155`
