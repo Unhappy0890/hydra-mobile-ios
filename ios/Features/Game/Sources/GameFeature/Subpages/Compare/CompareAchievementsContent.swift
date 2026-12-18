@@ -454,6 +454,7 @@ private struct CompareIcon: View {
 
 // MARK: - Previews
 
+#if DEBUG
 #Preview("Compare · ready") {
     NavigationStack {
         CompareAchievementsContent(model: SubpagePreviews.compareModel(), onOpenGame: {})
@@ -474,3 +475,4 @@ private struct CompareIcon: View {
     }
     .preferredColorScheme(.dark)
 }
+#endif

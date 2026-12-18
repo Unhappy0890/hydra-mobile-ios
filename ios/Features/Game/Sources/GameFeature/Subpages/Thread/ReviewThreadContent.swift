@@ -514,6 +514,7 @@ private struct ReplyBar: View {
 
 // MARK: - Previews
 
+#if DEBUG
 #Preview("Thread") {
     NavigationStack {
         ReviewThreadContent(
@@ -543,3 +544,4 @@ private struct ReplyBar: View {
     .environment(\.account, .signedOut)
     .preferredColorScheme(.dark)
 }
+#endif

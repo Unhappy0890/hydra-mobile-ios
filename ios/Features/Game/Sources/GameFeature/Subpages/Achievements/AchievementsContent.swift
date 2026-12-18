@@ -576,6 +576,7 @@ struct AchievementIcon: View {
 
 // MARK: - Previews
 
+#if DEBUG
 #Preview("Achievements · owned") {
     NavigationStack {
         AchievementsContent(model: SubpagePreviews.achievementsModel(inLibrary: true), onAddToLibrary: {})
@@ -596,3 +597,4 @@ struct AchievementIcon: View {
     }
     .preferredColorScheme(.dark)
 }
+#endif

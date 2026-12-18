@@ -178,6 +178,7 @@ private struct SortTabs: View {
 
 // MARK: - Previews
 
+#if DEBUG
 #Preview("Reviews") {
     let model = SubpagePreviews.reviewsModel()
     NavigationStack {
@@ -209,3 +210,4 @@ private struct SortTabs: View {
     }
     .preferredColorScheme(.dark)
 }
+#endif

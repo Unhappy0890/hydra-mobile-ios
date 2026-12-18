@@ -75,6 +75,20 @@ Every build shares one signing key, so a newer build installs over an older one 
 
 The keystore (PKCS12, alias `hydra-mobile`) lives in the `production` Pulumi stack of `hydra-api/infra` as `hydra:androidReleaseKeystoreBase64` and `hydra:androidReleaseKeystorePassword`. Pulumi writes the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` repository secrets. Never regenerate it: a new key breaks upgrades for every installed build, and once the app is on Google Play it becomes the upload key.
 
+## TestFlight
+
+`.github/workflows/release-testflight.yml` uploads the iOS app to TestFlight on every push to main that touches `ios/`, `VERSION` or the workflow, and on demand from the Actions tab (main only). Unlike Play, it doesn't wait for `VERSION` to change. It runs the HydraKit tests first; the feature package tests and UI tests need a simulator and aren't part of it.
+
+Builds use the production API. The version is `VERSION` and the build number is `<workflow run>.<attempt>`. dSYMs are kept as an artifact for 90 days.
+
+Apple holds the distribution certificate (cloud signing), so there is no certificate or profile to store or renew. CI only needs an App Store Connect API key: a team key from Users and Access > Integrations, with the Admin role (lower roles can upload, but cloud signing refuses them). It lives in the `production` Pulumi stack of `hydra-api/infra`, and Pulumi writes the repository secrets:
+
+| Stack config | Repository secret | Value |
+| --- | --- | --- |
+| `hydra:appStoreConnectKeyId` | `APP_STORE_CONNECT_KEY_ID` | the key's ID |
+| `hydra:appStoreConnectIssuerId` | `APP_STORE_CONNECT_ISSUER_ID` | the issuer ID above the list of keys |
+| `hydra:appStoreConnectApiKeyBase64` | `APP_STORE_CONNECT_API_KEY_BASE64` | the `.p8` file, base64-encoded |
+
 ## Stack
 
 | Concern | Choice |
