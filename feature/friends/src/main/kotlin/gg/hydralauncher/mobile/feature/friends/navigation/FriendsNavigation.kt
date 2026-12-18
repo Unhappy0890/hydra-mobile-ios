@@ -12,6 +12,8 @@ fun FriendsTab(
     onGameClick: (gameId: String) -> Unit,
     onMessageClick: (UserSummary) -> Unit,
     onOfficialChatClick: () -> Unit,
+    openRequests: Boolean = false,
+    onRequestsOpened: () -> Unit = {},
 ) {
     FriendsScreen(
         onProfileClick = onProfileClick,
@@ -19,5 +21,7 @@ fun FriendsTab(
         onGameClick = onGameClick,
         onMessageClick = onMessageClick,
         onOfficialChatClick = onOfficialChatClick,
+        openRequests = openRequests,
+        onRequestsOpened = onRequestsOpened,
     )
 }

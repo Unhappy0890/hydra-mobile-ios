@@ -197,7 +197,12 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
 
     val openMyProfile = { navController.navigateOnce(ProfileRoute(ProfileRepository.SELF)) }
     val openSouvenir = { ownerId: String, souvenirId: String -> navController.navigateOnce(ProfileRoute(ownerId, souvenirId = souvenirId)) }
-    PushNavigationEffect(viewModel, navController, openMyProfile, openSouvenir)
+    var openFriendRequests by remember { mutableStateOf(false) }
+    PushNavigationEffect(viewModel, navController, openMyProfile, openSouvenir) {
+        navController.popToOnce<TabsRoute>(inclusive = false)
+        currentTab = TopLevelDestination.Friends
+        openFriendRequests = true
+    }
     NotificationPermissionEffect(viewModel)
 
     Scaffold(
@@ -289,6 +294,8 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                             onGameClick = navController::navigateToGame,
                                             onMessageClick = navController::navigateToConversation,
                                             onOfficialChatClick = navController::navigateToOfficialChat,
+                                            openRequests = openFriendRequests,
+                                            onRequestsOpened = { openFriendRequests = false },
                                         )
                                         TopLevelDestination.Ranking -> LeaderboardsTab(
                                             onBoardClick = navController::navigateToLeaderboard,
