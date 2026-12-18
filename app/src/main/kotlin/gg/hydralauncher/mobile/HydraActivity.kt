@@ -13,6 +13,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dagger.hilt.android.AndroidEntryPoint
 import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.push.PushIntents
+import gg.hydralauncher.mobile.push.PushNotifier
 import gg.hydralauncher.mobile.ui.HydraApp
 import gg.hydralauncher.mobile.ui.HydraAppViewModel
 import gg.hydralauncher.mobile.ui.LaunchState
@@ -21,6 +22,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class HydraActivity : ComponentActivity() {
     @Inject lateinit var displayPreferences: DisplayPreferencesRepository
+    @Inject lateinit var pushNotifier: PushNotifier
     private val appViewModel: HydraAppViewModel by viewModels()
     private var openedAnotherApp = false
 
@@ -66,5 +68,6 @@ class HydraActivity : ComponentActivity() {
     private fun openPush(intent: Intent?) {
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         PushIntents.data(intent)?.let(appViewModel::openPush)
+        PushIntents.tag(intent)?.let(pushNotifier::refreshSummaries)
     }
 }
