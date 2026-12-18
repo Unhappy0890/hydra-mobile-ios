@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,10 +56,10 @@ import gg.hydralauncher.mobile.core.model.PlayDay
 import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.UserAvatar
+import gg.hydralauncher.mobile.core.ui.dateFormatter
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 
@@ -288,6 +289,8 @@ private fun DayLabels() {
                         style = MaterialTheme.typography.labelSmall,
                         color = HydraColors.Body,
                         softWrap = false,
+                        // The text is taller than a cell, so letters such as "р" would lose their tail.
+                        modifier = Modifier.wrapContentHeight(unbounded = true),
                     )
                 }
             }
@@ -330,7 +333,7 @@ private fun SelectedDay(date: LocalDate, today: LocalDate, day: PlayDay?) {
     val dateLabel = when (date) {
         today -> stringResource(R.string.leaderboards_activity_today)
         today.minusDays(1) -> stringResource(R.string.leaderboards_activity_yesterday)
-        else -> remember(date, locale) { DateTimeFormatter.ofPattern("EEE, d MMM", locale).format(date) }
+        else -> remember(date, locale) { dateFormatter("EEEMMMd", locale).format(date) }
     }
     val seconds = day?.seconds ?: 0L
     val hours = (seconds / SECONDS_PER_HOUR).toInt()

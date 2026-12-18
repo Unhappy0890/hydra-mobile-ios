@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_library">Библиотека</string>
+    <string name="onboarding_library_title">Ваша библиотека</string>
+    <string name="onboarding_library_title_end">у вас в кармане</string>
+    <string name="onboarding_library_body">Все игры вашей библиотеки Hydra: время в игре и последние запуски. Всё синхронизируется с ПК.</string>
+    <string name="onboarding_friends">Друзья</string>
+    <string name="onboarding_friends_title">Играйте вместе</string>
+    <string name="onboarding_friends_title_end">с друзьями</string>
+    <string name="onboarding_friends_body">Смотрите, во что сейчас играют друзья, и следите за их достижениями и временем в игре.</string>
+    <string name="onboarding_account">Аккаунт</string>
+    <string name="onboarding_account_title">Войдите</string>
+    <string name="onboarding_account_title_end">в Hydra</string>
+    <string name="onboarding_account_body">В аккаунте — ваша библиотека, достижения и друзья. Впервые здесь? Создать его можно на той же странице.</string>
+    <string name="onboarding_continue">Продолжить</string>
+    <string name="onboarding_skip">Пропустить</string>
+    <string name="onboarding_back">Назад</string>
+    <string name="onboarding_hydra">Hydra</string>
+    <string name="onboarding_companion">Компаньон</string>
+    <string name="onboarding_step">Шаг %1$d из %2$d</string>
+    <string name="onboarding_friend_playing">Mariana</string>
+    <string name="onboarding_friend_achievement">kaique</string>
+    <string name="onboarding_friend_session">Luma</string>
+    <string name="onboarding_playing_now">Сейчас играет</string>
+    <string name="onboarding_new_achievement">Новое достижение</string>
+    <string name="onboarding_session">3 ч 40 мин</string>
+    <string name="onboarding_session_after_title">" · 3 ч 40 мин"</string>
+    <string name="onboarding_you">Вы</string>
+    <string name="onboarding_sources">Откуда берутся ваши игры</string>
+    <string name="onboarding_source_steam">Steam</string>
+    <string name="onboarding_source_epic">Epic Games</string>
+    <string name="onboarding_source_pc">Ваш ПК</string>
+    <string name="onboarding_this_phone">Этот телефон</string>
+    <string name="onboarding_waiting">Ожидание входа</string>
+    <string name="onboarding_sign_in_title">Вход в Hydra</string>
+    <string name="onboarding_sign_in">Войти</string>
+    <string name="onboarding_sign_in_failed">Не удалось завершить вход. Попробуйте ещё раз.</string>
+    <string name="onboarding_sign_in_note">%1$s откроется в защищённом окне</string>
+    <string name="onboarding_close_sign_in">Закрыть окно входа</string>
+    <string name="onboarding_terms_of_use">Условия использования</string>
+    <string name="onboarding_privacy_policy">Политика конфиденциальности</string>
+    <string name="onboarding_returning">Возвращаемся в Hydra…</string>
+    <string name="onboarding_secure_connection">Защищённое соединение</string>
+</resources>

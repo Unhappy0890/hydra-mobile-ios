@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_placeholder">Buscar en el catálogo</string>
+    <string name="search_back">Atrás</string>
+    <string name="search_clear">Borrar búsqueda</string>
+    <string name="search_recent">Búsquedas recientes</string>
+    <string name="search_clear_all">Borrar todo</string>
+    <string name="search_fill">Buscar %1$s</string>
+    <string name="search_filter_recomps">Recomps</string>
+    <string name="search_recomp_badge">Recomp</string>
+    <string name="search_platform_group_sony">Sony</string>
+    <string name="search_platform_group_nintendo">Nintendo</string>
+    <string name="search_platform_group_other">Otros</string>
+    <string name="search_remove_from_history">Quitar %1$s del historial</string>
+    <plurals name="search_results_count">
+        <item quantity="one">%1$s resultado en el catálogo</item>
+        <item quantity="many">%1$s de resultados en el catálogo</item>
+        <item quantity="other">%1$s resultados en el catálogo</item>
+    </plurals>
+    <string name="search_load_more_failed">No se pudieron cargar más resultados</string>
+    <string name="search_no_results_title">No se encontraron resultados</string>
+    <string name="search_no_results_message">Prueba con otro nombre o quita un filtro.</string>
+    <string name="search_mode_modern">Juegos modernos</string>
+    <string name="search_mode_classics">Clásicos</string>
+    <string name="search_filter_platforms">Plataformas</string>
+    <string name="search_filter_genres">Géneros</string>
+    <string name="search_filter_tags">Etiquetas</string>
+    <string name="search_filter_developers">Desarrolladores</string>
+    <string name="search_filter_publishers">Editores</string>
+    <string name="search_filter_picked">%1$s · %2$d</string>
+    <string name="search_filters_clear">Borrar filtros</string>
+    <string name="search_filter_release_year">Año de lanzamiento</string>
+    <string name="search_release_year_range">%1$d–%2$d</string>
+    <string name="search_sort">Ordenar</string>
+    <string name="search_sort_popularity">Popularidad</string>
+    <string name="search_sort_newest">Más recientes</string>
+    <string name="search_sort_oldest">Más antiguos</string>
+    <string name="search_sort_title_asc">Título, de la A a la Z</string>
+    <string name="search_sort_title_desc">Título, de la Z a la A</string>
+    <string name="search_sort_highest_rated">Mejor valorados</string>
+    <string name="search_sort_lowest_rated">Peor valorados</string>
+    <string name="search_filter_clear">Borrar (%1$d)</string>
+    <string name="search_filter_search">Buscar</string>
+    <string name="search_filter_no_matches">Sin coincidencias</string>
+    <string name="search_filter_error">No se pudo cargar esta lista</string>
+    <string name="search_filter_done">Listo</string>
+    <string name="search_add_to_library">Añadir %1$s a la biblioteca</string>
+    <string name="search_in_library">%1$s está en tu biblioteca</string>
+    <string name="search_added_to_library">Se añadió %1$s a tu biblioteca</string>
+    <string name="search_add_to_library_failed">No se pudo añadir %1$s a tu biblioteca. Inténtalo de nuevo.</string>
+    <string name="search_sign_in_to_add">Inicia sesión para añadir juegos a tu biblioteca</string>
+    <string name="search_error_title">La búsqueda no está disponible</string>
+    <string name="search_error_message">Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="search_retry">Reintentar</string>
+    <plurals name="search_min_characters">
+        <item quantity="one">Escribe al menos %d carácter para buscar</item>
+        <item quantity="many">Escribe al menos %d de caracteres para buscar</item>
+        <item quantity="other">Escribe al menos %d caracteres para buscar</item>
+    </plurals>
+    <string name="search_browse_by_genre">Explorar por género</string>
+    <string name="search_trending">Tendencias en el catálogo</string>
+    <string name="search_games">Juegos</string>
+    <plurals name="search_see_all_results">
+        <item quantity="one">Ver %1$s resultado</item>
+        <item quantity="many">Ver los %1$s de resultados</item>
+        <item quantity="other">Ver los %1$s resultados</item>
+    </plurals>
+    <string name="search_surprise_me">¡Sorpréndeme!</string>
+    <string name="search_surprise_me_hint">Abre un juego al azar del catálogo</string>
+    <string name="search_surprise_failed">No se pudo elegir un juego. Inténtalo de nuevo.</string>
+    <string name="search_genre_action">Acción</string>
+    <string name="search_genre_adventure">Aventura</string>
+    <string name="search_genre_rpg">RPG</string>
+    <string name="search_genre_indie">Indie</string>
+    <string name="search_genre_strategy">Estrategia</string>
+    <string name="search_genre_simulation">Simulación</string>
+</resources>

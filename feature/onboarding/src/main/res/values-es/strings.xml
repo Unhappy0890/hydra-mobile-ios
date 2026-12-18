@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_library">Biblioteca</string>
+    <string name="onboarding_library_title">Tu biblioteca,</string>
+    <string name="onboarding_library_title_end">en tu bolsillo</string>
+    <string name="onboarding_library_body">Todos los juegos de tu biblioteca de Hydra, con el tiempo de juego y lo último que jugaste. Todo sincronizado con tu PC.</string>
+    <string name="onboarding_friends">Amigos</string>
+    <string name="onboarding_friends_title">Sigue el juego</string>
+    <string name="onboarding_friends_title_end">de tus amigos</string>
+    <string name="onboarding_friends_body">Mira qué están jugando tus amigos ahora mismo y sigue sus logros y tiempo de juego.</string>
+    <string name="onboarding_account">Cuenta</string>
+    <string name="onboarding_account_title">Inicia sesión</string>
+    <string name="onboarding_account_title_end">en Hydra</string>
+    <string name="onboarding_account_body">Tu cuenta reúne tu biblioteca, logros y amigos. ¿Primera vez aquí? Puedes crear una en la misma página.</string>
+    <string name="onboarding_continue">Continuar</string>
+    <string name="onboarding_skip">Omitir</string>
+    <string name="onboarding_back">Atrás</string>
+    <string name="onboarding_hydra">Hydra</string>
+    <string name="onboarding_companion">App complementaria</string>
+    <string name="onboarding_step">Paso %1$d de %2$d</string>
+    <string name="onboarding_friend_playing">Mariana</string>
+    <string name="onboarding_friend_achievement">kaique</string>
+    <string name="onboarding_friend_session">Luma</string>
+    <string name="onboarding_playing_now">Jugando ahora</string>
+    <string name="onboarding_new_achievement">Nuevo logro</string>
+    <string name="onboarding_session">3 h 40 min</string>
+    <string name="onboarding_session_after_title">" · 3 h 40 min"</string>
+    <string name="onboarding_you">Tú</string>
+    <string name="onboarding_sources">De dónde vienen tus juegos</string>
+    <string name="onboarding_source_steam">Steam</string>
+    <string name="onboarding_source_epic">Epic Games</string>
+    <string name="onboarding_source_pc">Tu PC</string>
+    <string name="onboarding_this_phone">Este teléfono</string>
+    <string name="onboarding_waiting">Esperando inicio de sesión</string>
+    <string name="onboarding_sign_in_title">Inicia sesión en Hydra</string>
+    <string name="onboarding_sign_in">Iniciar sesión</string>
+    <string name="onboarding_sign_in_failed">No se pudo completar el inicio de sesión. Inténtalo de nuevo.</string>
+    <string name="onboarding_sign_in_note">Abre %1$s en una ventana segura</string>
+    <string name="onboarding_close_sign_in">Cerrar inicio de sesión</string>
+    <string name="onboarding_terms_of_use">Términos de uso</string>
+    <string name="onboarding_privacy_policy">Política de privacidad</string>
+    <string name="onboarding_returning">Volviendo a Hydra…</string>
+    <string name="onboarding_secure_connection">Conexión segura</string>
+</resources>

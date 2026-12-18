@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Hydra</string>
+    <string name="home_your_profile">Seu perfil</string>
+    <string name="home_search">Buscar jogos</string>
+    <string name="home_view_game">Ver jogo</string>
+    <string name="home_recently_played">Jogados recentemente</string>
+    <string name="home_see_library">Ver biblioteca</string>
+    <string name="home_friends_playing">Amigos jogando agora</string>
+    <string name="home_see_all">Ver tudo</string>
+    <string name="home_catalogue">Catálogo</string>
+    <string name="home_end_of_home">Fim da tela inicial</string>
+    <string name="home_notifications">Notificações</string>
+    <plurals name="home_notifications_unread">
+        <item quantity="one">Notificações, %1$d não lida</item>
+        <item quantity="many">Notificações, %1$d de não lidas</item>
+        <item quantity="other">Notificações, %1$d não lidas</item>
+    </plurals>
+    <string name="home_category_hot_now">Populares</string>
+    <string name="home_category_top_week">Top da semana</string>
+    <string name="home_category_games_to_beat">Jogos para zerar</string>
+    <string name="home_add_to_library">Adicionar %1$s à biblioteca</string>
+    <string name="home_added_to_library">Você adicionou %1$s à sua biblioteca</string>
+    <string name="home_add_to_library_failed">Não foi possível adicionar %1$s à sua biblioteca. Tente de novo.</string>
+    <string name="home_sign_in_to_add">Entre para adicionar jogos à sua biblioteca</string>
+    <string name="home_catalogue_empty_title">Nada por aqui ainda</string>
+    <string name="home_catalogue_empty_message">Volte em breve para ver mais jogos.</string>
+    <string name="home_catalogue_error_title">Não foi possível carregar o catálogo</string>
+    <string name="home_catalogue_error_message">Verifique sua conexão e tente de novo.</string>
+    <string name="home_retry">Tentar de novo</string>
+    <string name="home_stat_players">Jogadores ativos</string>
+    <string name="home_stat_rating">Avaliação</string>
+</resources>

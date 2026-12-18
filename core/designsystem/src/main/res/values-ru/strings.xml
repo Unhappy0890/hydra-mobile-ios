@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="designsystem_close">Закрыть</string>
+    <string name="designsystem_collapse">Свернуть</string>
+    <string name="designsystem_expand">Развернуть</string>
+</resources>

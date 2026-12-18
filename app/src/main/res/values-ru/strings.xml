@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hydra</string>
+    <string name="nav_home">Главная</string>
+    <string name="nav_library">Библиотека</string>
+    <string name="nav_friends">Друзья</string>
+    <string name="nav_ranking">Рейтинг</string>
+    <string name="nav_settings">Настройки</string>
+    <string name="nav_friends_badge">Новых: %1$d</string>
+    <string name="push_channel_chat">Сообщения</string>
+    <string name="push_channel_friend_requests">Запросы в друзья</string>
+    <string name="push_channel_friend_requests_description">Входящие запросы и уведомления о принятии ваших</string>
+    <string name="push_channel_replies">Ответы и комментарии</string>
+    <string name="push_channel_replies_description">Ответы на ваши отзывы и комментарии к вашим скриншотам</string>
+    <string name="push_channel_likes">Лайки и голоса</string>
+    <string name="push_channel_likes_description">Лайки и голоса за ваши отзывы, ответы, сувениры и скриншоты</string>
+    <string name="push_channel_badges_gifts">Значки и подарки</string>
+    <string name="push_channel_badges_gifts_description">Новые значки в вашем профиле и подарки Hydra Cloud</string>
+    <string name="push_channel_other">Другие уведомления</string>
+    <string name="push_channel_other_description">События, не вошедшие в другие категории</string>
+    <string name="push_channel_hydra">Объявления Hydra</string>
+    <string name="push_chat_message">Вам пришло сообщение</string>
+    <string name="push_chat_image">Вам пришло изображение</string>
+    <string name="push_chat_you">Вы</string>
+    <string name="push_chat_hidden">Новое сообщение</string>
+    <string name="push_chat_reply">Ответить</string>
+    <string name="push_chat_reply_failed">Не удалось отправить</string>
+    <string name="push_chat_mark_read">Отметить прочитанным</string>
+    <string name="push_official_sender">Hydra</string>
+    <string name="push_official_message">У вас новое сообщение от Hydra</string>
+    <plurals name="push_group_count">
+        <item quantity="one">%d уведомление</item>
+        <item quantity="few">%d уведомления</item>
+        <item quantity="many">%d уведомлений</item>
+        <item quantity="other">%d уведомления</item>
+    </plurals>
+    <string name="push_friend_request_accept">Принять</string>
+    <string name="push_friend_request_decline">Отклонить</string>
+    <string name="push_friend_request_accepted">Вы и %1$s теперь друзья</string>
+    <string name="push_friend_request_accepted_unnamed">Теперь вы друзья</string>
+    <string name="push_friend_request_accept_failed">Не удалось принять запрос в друзья</string>
+    <string name="push_friend_request_decline_failed">Не удалось отклонить запрос в друзья</string>
+    <string name="push_friend_request_unconfirmed">Пока не удалось подтвердить ваш ответ</string>
+    <string name="push_friend_request_failed_hint">Нажмите, чтобы открыть запросы в друзья</string>
+    <string name="offline_banner">Нет сети · показаны сохранённые данные</string>
+</resources>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Hydra</string>
+    <string name="home_your_profile">Ваш профиль</string>
+    <string name="home_search">Поиск игр</string>
+    <string name="home_view_game">Открыть игру</string>
+    <string name="home_recently_played">Недавние игры</string>
+    <string name="home_see_library">В библиотеку</string>
+    <string name="home_friends_playing">Друзья сейчас играют</string>
+    <string name="home_see_all">Показать все</string>
+    <string name="home_catalogue">Каталог</string>
+    <string name="home_end_of_home">Конец ленты</string>
+    <string name="home_notifications">Уведомления</string>
+    <plurals name="home_notifications_unread">
+        <item quantity="one">Уведомления, %1$d непрочитанное</item>
+        <item quantity="few">Уведомления, %1$d непрочитанных</item>
+        <item quantity="many">Уведомления, %1$d непрочитанных</item>
+        <item quantity="other">Уведомления, %1$d непрочитанного</item>
+    </plurals>
+    <string name="home_category_hot_now">Сейчас популярно</string>
+    <string name="home_category_top_week">Топ недели</string>
+    <string name="home_category_games_to_beat">Игры на прохождение</string>
+    <string name="home_add_to_library">Добавить %1$s в библиотеку</string>
+    <string name="home_added_to_library">Игра %1$s добавлена в библиотеку</string>
+    <string name="home_add_to_library_failed">Не удалось добавить %1$s в библиотеку. Попробуйте ещё раз.</string>
+    <string name="home_sign_in_to_add">Войдите, чтобы добавлять игры в библиотеку</string>
+    <string name="home_catalogue_empty_title">Здесь пока пусто</string>
+    <string name="home_catalogue_empty_message">Загляните позже — скоро появятся новые игры.</string>
+    <string name="home_catalogue_error_title">Не удалось загрузить каталог</string>
+    <string name="home_catalogue_error_message">Проверьте подключение и попробуйте ещё раз.</string>
+    <string name="home_retry">Повторить</string>
+    <string name="home_stat_players">Активные игроки</string>
+    <string name="home_stat_rating">Оценка</string>
+</resources>

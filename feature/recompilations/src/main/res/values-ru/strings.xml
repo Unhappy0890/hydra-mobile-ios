@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recomp_reviews">Отзывы</string>
+    <string name="recomp_reviews_none">Пока без оценки</string>
+    <plurals name="recomp_reviews_count">
+        <item quantity="one">%d отзыв</item>
+        <item quantity="few">%d отзыва</item>
+        <item quantity="many">%d отзывов</item>
+        <item quantity="other">%d отзыва</item>
+    </plurals>
+    <string name="recomp_played_for">Сыграно %1$s</string>
+    <string name="recomp_not_played">Вы ещё не играли в %1$s</string>
+    <string name="recomp_back">Назад</string>
+    <string name="recomp_by">от %1$s</string>
+    <string name="recomp_pc_note">ПК-версия этой игры. Установите и играйте через Hydra на ПК.</string>
+    <string name="recomp_tab_overview">Обзор</string>
+    <string name="recomp_tab_releases">Релизы</string>
+    <string name="recomp_not_found_title">Проект не найден</string>
+    <string name="recomp_not_found_message">Эта ПК-версия сейчас недоступна.</string>
+    <string name="recomp_error_title">Не удалось загрузить проект</string>
+    <string name="recomp_error_message">Проверьте подключение и попробуйте ещё раз.</string>
+    <string name="recomp_retry">Повторить</string>
+    <string name="recomp_tested_title">Проверено в Hydra</string>
+    <plurals name="recomp_features_work">
+        <item quantity="one">Работает %1$d функция из %2$d</item>
+        <item quantity="few">Работают %1$d функции из %2$d</item>
+        <item quantity="many">Работает %1$d функций из %2$d</item>
+        <item quantity="other">Работает %1$d функции из %2$d</item>
+    </plurals>
+    <string name="recomp_feature_launch">Запускается из Hydra</string>
+    <string name="recomp_feature_playtime">Учитывает время в игре</string>
+    <string name="recomp_feature_cloud_saves">Облачные сохранения</string>
+    <string name="recomp_feature_controller">Контроллер</string>
+    <string name="recomp_feature_testing">Тестируется</string>
+    <string name="recomp_readme">README</string>
+    <string name="recomp_readme_from">Источник: %1$s</string>
+    <string name="recomp_readme_unavailable">README недоступен.</string>
+    <string name="recomp_readme_show_full">Показать весь README</string>
+    <string name="recomp_show_more">Показать ещё</string>
+    <string name="recomp_show_less">Свернуть</string>
+    <string name="recomp_github">GitHub</string>
+    <string name="recomp_about">О проекте</string>
+    <string name="recomp_about_game">Игра</string>
+    <string name="recomp_about_version">Версия</string>
+    <string name="recomp_about_systems">Системы</string>
+    <string name="recomp_about_license">Лицензия</string>
+    <string name="recomp_own_copy_note">Нужна собственная легально приобретённая копия оригинальной игры. Hydra не предоставляет файлы игр.</string>
+    <string name="recomp_about_rom">Требуется</string>
+    <string name="recomp_github_repository">Репозиторий на GitHub</string>
+    <string name="recomp_system_windows">Windows</string>
+    <string name="recomp_system_linux">Linux</string>
+    <string name="recomp_system_macos">macOS</string>
+    <string name="recomp_latest">Последний</string>
+    <string name="recomp_no_releases_title">Пока нет релизов</string>
+    <string name="recomp_no_releases_message">В этом проекте ещё не публиковались релизы.</string>
+    <string name="recomp_no_release_notes">Примечаний к релизу нет.</string>
+</resources>

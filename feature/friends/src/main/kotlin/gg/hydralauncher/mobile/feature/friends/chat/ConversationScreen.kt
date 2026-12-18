@@ -136,6 +136,7 @@ import gg.hydralauncher.mobile.core.model.Presence
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import gg.hydralauncher.mobile.core.ui.UserAvatar
+import gg.hydralauncher.mobile.core.ui.dateFormatter
 import gg.hydralauncher.mobile.core.ui.rememberLaunchGuard
 import gg.hydralauncher.mobile.feature.friends.ConfirmationDialog
 import gg.hydralauncher.mobile.feature.friends.ConfirmationType
@@ -144,7 +145,6 @@ import gg.hydralauncher.mobile.feature.friends.FriendGameLine
 import gg.hydralauncher.mobile.feature.friends.R
 import java.text.NumberFormat
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
@@ -683,7 +683,7 @@ internal fun DayDivider(date: LocalDate) {
         today -> stringResource(R.string.chat_today)
         today.minusDays(1) -> stringResource(R.string.chat_yesterday)
         else -> remember(date) {
-            date.format(DateTimeFormatter.ofPattern(if (date.year == today.year) "MMM d" else "MMM d, yyyy"))
+            date.format(dateFormatter(if (date.year == today.year) "MMMd" else "MMMdyyyy"))
         }
     }
     Divider(label.uppercase(), MetaText, HydraColors.Border, letterSpaced = true)

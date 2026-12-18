@@ -124,13 +124,13 @@ internal fun MediaCarousel(
                 if (!frameShown || item.type != GameMedia.Type.Video || !playsInline) {
                     NetworkImage(
                         url = item.imageUrl,
-                        contentDescription = item.title,
+                        contentDescription = media.titleAt(page),
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
                 if (item.type == GameMedia.Type.Video && playsInline) {
                     OverlayPill(
-                        text = item.title,
+                        text = media.titleAt(page),
                         modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
                     )
                 } else if (item.type == GameMedia.Type.Video) {
@@ -157,7 +157,7 @@ internal fun MediaCarousel(
                         }
                     }
                     OverlayPill(
-                        text = item.title,
+                        text = media.titleAt(page),
                         modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
                     )
                 }
@@ -210,7 +210,7 @@ internal fun MediaCarousel(
                             .clip(ThumbShape)
                             .border(if (active) 2.dp else 1.dp, if (active) HydraColors.Muted else HydraColors.Border, ThumbShape)
                             .semantics { selected = active }
-                            .clickable(role = Role.Tab, onClickLabel = item.title) {
+                            .clickable(role = Role.Tab, onClickLabel = media.titleAt(index)) {
                                 if (!active) haptics.tap()
                                 scope.launch { pagerState.showPage(index) }
                             },
@@ -218,7 +218,7 @@ internal fun MediaCarousel(
                     ) {
                         NetworkImage(
                             url = item.thumbnailUrl,
-                            contentDescription = item.title,
+                            contentDescription = media.titleAt(index),
                             modifier = Modifier
                                 .fillMaxSize()
                                 .alpha(if (active) 1f else 0.35f),
@@ -234,6 +234,16 @@ internal fun MediaCarousel(
 
     fullscreenPage?.let { start ->
         FullscreenMedia(media = media, initialPage = start, autoplay = mode != TrailerAutoplay.Off, onDismiss = { fullscreenPage = null })
+    }
+}
+
+/** The store's title for a trailer or screenshot, or "Trailer" / "Screenshot 2" when it has none. */
+@Composable
+private fun List<GameMedia>.titleAt(index: Int): String {
+    val item = this[index]
+    return item.title ?: when (item.type) {
+        GameMedia.Type.Video -> stringResource(R.string.game_media_trailer)
+        GameMedia.Type.Screenshot -> stringResource(R.string.game_media_screenshot, take(index + 1).count { it.type == item.type })
     }
 }
 
@@ -271,7 +281,7 @@ private fun FullscreenMedia(
                 } else {
                     AsyncImage(
                         model = item.imageUrl,
-                        contentDescription = item.title,
+                        contentDescription = media.titleAt(page),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )

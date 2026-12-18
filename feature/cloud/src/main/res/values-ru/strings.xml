@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="cloud_back">Назад</string>
+    <string name="cloud_hydra_cloud">Hydra Cloud</string>
+    <string name="cloud_saves_title">Облачные сохранения</string>
+    <string name="cloud_your_games">Ваши игры</string>
+    <plurals name="cloud_summary">
+        <item quantity="one">%1$d игра · %2$s в облаке</item>
+        <item quantity="few">%1$d игры · %2$s в облаке</item>
+        <item quantity="many">%1$d игр · %2$s в облаке</item>
+        <item quantity="other">%1$d игры · %2$s в облаке</item>
+    </plurals>
+    <plurals name="cloud_files">
+        <item quantity="one">%d файл</item>
+        <item quantity="few">%d файла</item>
+        <item quantity="many">%d файлов</item>
+        <item quantity="other">%d файла</item>
+    </plurals>
+    <string name="cloud_backups_count">%1$d из %2$d копий</string>
+    <string name="cloud_backups_tag">Резервные копии</string>
+    <string name="cloud_pc_note">Сохранения синхронизируются и восстанавливаются в Hydra на ПК.</string>
+    <string name="cloud_inactive_title">Подписка Hydra Cloud не активна</string>
+    <string name="cloud_inactive_message">Облачные сохранения входят в Hydra Cloud.</string>
+    <string name="cloud_error_title">Не удалось загрузить облачные сохранения</string>
+    <string name="cloud_error_message">Проверьте подключение и попробуйте ещё раз.</string>
+    <string name="cloud_retry">Повторить</string>
+    <string name="cloud_empty_title">Облачных сохранений пока нет</string>
+    <string name="cloud_empty_message">Здесь появятся сохранения, синхронизированные в Hydra на ПК.</string>
+    <string name="cloud_renews_on">Продлится %1$s</string>
+    <string name="cloud_active_until">Действует до %1$s</string>
+    <string name="cloud_expired_on">Срок истёк %1$s</string>
+    <string name="cloud_in_the_cloud">в облаке</string>
+    <plurals name="cloud_games_with_saves" tools:ignore="ImpliedQuantity">
+        <item quantity="one">игра с сохранениями</item>
+        <item quantity="few">игры с сохранениями</item>
+        <item quantity="many">игр с сохранениями</item>
+        <item quantity="other">игры с сохранениями</item>
+    </plurals>
+    <plurals name="cloud_gift_title">
+        <item quantity="one">Вы получили %d месяц Hydra Cloud</item>
+        <item quantity="few">Вы получили %d месяца Hydra Cloud</item>
+        <item quantity="many">Вы получили %d месяцев Hydra Cloud</item>
+        <item quantity="other">Вы получили %d месяца Hydra Cloud</item>
+    </plurals>
+    <string name="cloud_gift_error_title">Не удалось загрузить подарок</string>
+    <string name="cloud_gift_accept">Принять подарок</string>
+    <string name="cloud_gift_later">Решить позже</string>
+    <string name="cloud_gift_resolved">Решение по подарку уже принято.</string>
+    <string name="cloud_gift_accepted">Подписка Hydra Cloud активна. Приятной игры!</string>
+    <string name="cloud_gift_accept_failed">Не удалось принять подарок. Попробуйте ещё раз.</string>
+</resources>

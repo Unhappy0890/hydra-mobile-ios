@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recomp_reviews">Reseñas</string>
+    <string name="recomp_reviews_none">Sin puntuación aún</string>
+    <plurals name="recomp_reviews_count">
+        <item quantity="one">%d reseña</item>
+        <item quantity="many">%d de reseñas</item>
+        <item quantity="other">%d reseñas</item>
+    </plurals>
+    <string name="recomp_played_for">Jugado durante %1$s</string>
+    <string name="recomp_not_played">Aún no has jugado a %1$s</string>
+    <string name="recomp_back">Atrás</string>
+    <string name="recomp_by">por %1$s</string>
+    <string name="recomp_pc_note">Una versión para PC de este juego. Instálalo y juega desde Hydra en tu PC.</string>
+    <string name="recomp_tab_overview">Resumen</string>
+    <string name="recomp_tab_releases">Versiones</string>
+    <string name="recomp_not_found_title">Proyecto no encontrado</string>
+    <string name="recomp_not_found_message">Esta versión para PC no está disponible en este momento.</string>
+    <string name="recomp_error_title">No se pudo cargar este proyecto</string>
+    <string name="recomp_error_message">Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="recomp_retry">Reintentar</string>
+    <string name="recomp_tested_title">Probado en Hydra</string>
+    <plurals name="recomp_features_work">
+        <item quantity="one">Funciona %1$d de %2$d funciones</item>
+        <item quantity="many">Funcionan %1$d de %2$d funciones</item>
+        <item quantity="other">Funcionan %1$d de %2$d funciones</item>
+    </plurals>
+    <string name="recomp_feature_launch">Se abre desde Hydra</string>
+    <string name="recomp_feature_playtime">Registra el tiempo de juego</string>
+    <string name="recomp_feature_cloud_saves">Partidas guardadas en la nube</string>
+    <string name="recomp_feature_controller">Mando</string>
+    <string name="recomp_feature_testing">En pruebas</string>
+    <string name="recomp_readme">README</string>
+    <string name="recomp_readme_from">De %1$s</string>
+    <string name="recomp_readme_unavailable">README no disponible.</string>
+    <string name="recomp_readme_show_full">Ver README completo</string>
+    <string name="recomp_show_more">Ver más</string>
+    <string name="recomp_show_less">Ver menos</string>
+    <string name="recomp_github">GitHub</string>
+    <string name="recomp_about">Sobre el proyecto</string>
+    <string name="recomp_about_game">Juego</string>
+    <string name="recomp_about_version">Versión</string>
+    <string name="recomp_about_systems">Sistemas</string>
+    <string name="recomp_about_license">Licencia</string>
+    <string name="recomp_own_copy_note">Necesitas tu propia copia obtenida legalmente del juego original. Hydra no proporciona archivos de juegos.</string>
+    <string name="recomp_about_rom">Requiere</string>
+    <string name="recomp_github_repository">Repositorio en GitHub</string>
+    <string name="recomp_system_windows">Windows</string>
+    <string name="recomp_system_linux">Linux</string>
+    <string name="recomp_system_macos">macOS</string>
+    <string name="recomp_latest">Más reciente</string>
+    <string name="recomp_no_releases_title">Aún no hay versiones</string>
+    <string name="recomp_no_releases_message">Este proyecto no ha publicado ninguna versión.</string>
+    <string name="recomp_no_release_notes">Sin notas de la versión.</string>
+</resources>
