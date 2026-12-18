@@ -17,7 +17,6 @@ object PushMessage {
     const val VARIABLES = "variables"
     const val URL = "url"
     const val PICTURE_URL = "pictureUrl"
-    const val FRIEND_REQUEST_ID = "friendRequestId"
 
     const val SENDER_ID = "senderId"
     const val SENDER_DISPLAY_NAME = "senderDisplayName"

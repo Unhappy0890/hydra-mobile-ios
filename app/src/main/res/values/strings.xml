@@ -30,6 +30,7 @@
     <string name="push_friend_request_accepted_unnamed">You\'re now friends</string>
     <string name="push_friend_request_accept_failed">Couldn\'t accept the friend request</string>
     <string name="push_friend_request_decline_failed">Couldn\'t decline the friend request</string>
+    <string name="push_friend_request_unconfirmed">Couldn\'t confirm your answer yet</string>
     <string name="push_friend_request_failed_hint">Tap to open your friend requests</string>
     <string name="offline_banner">You\'re offline · showing saved data</string>
 </resources>

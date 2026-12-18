@@ -111,12 +111,12 @@ class PushNotifier @Inject constructor(
         }
     }
 
-    suspend fun friendRequestAnswered(tag: String, data: Map<String, String>, accept: Boolean, succeeded: Boolean) {
-        if (succeeded && !accept) {
+    suspend fun friendRequestAnswered(tag: String, data: Map<String, String>, accept: Boolean, succeeded: Boolean?) {
+        if (succeeded == true && !accept) {
             refreshSummaries(tag)
             return
         }
-        val builder = if (succeeded) {
+        val builder = if (succeeded == true) {
             val name = (notificationKind(data) as? NotificationKind.FriendRequestReceived)?.user?.displayName
             grouped(PushChannels.FRIEND_REQUESTS, tag)
                 .setContentTitle(
@@ -128,7 +128,13 @@ class PushNotifier @Inject constructor(
             val target = mapOf(PushMessage.KIND to PushMessage.KIND_FRIEND_REQUESTS)
             grouped(PushChannels.FRIEND_REQUESTS, tag)
                 .setContentTitle(
-                    context.getString(if (accept) R.string.push_friend_request_accept_failed else R.string.push_friend_request_decline_failed),
+                    context.getString(
+                        when {
+                            succeeded == null -> R.string.push_friend_request_unconfirmed
+                            accept -> R.string.push_friend_request_accept_failed
+                            else -> R.string.push_friend_request_decline_failed
+                        },
+                    ),
                 )
                 .setContentText(context.getString(R.string.push_friend_request_failed_hint))
                 .setContentIntent(PushIntents.contentIntent(context, tag, target))
@@ -170,16 +176,16 @@ class PushNotifier @Inject constructor(
         val channel = PushChannels.forNotificationType(type) ?: return null
         val serverBody = data.text(PushMessage.BODY)
         val body = serverBody ?: notificationKind(data)?.let { context.resources.notificationText(it) } ?: return null
-        val requestId = data.text(PushMessage.FRIEND_REQUEST_ID)?.takeIf { type == FRIEND_REQUEST_RECEIVED }
+        val senderId = if (type == FRIEND_REQUEST_RECEIVED) (notificationKind(data) as? NotificationKind.FriendRequestReceived)?.user?.id else null
         return grouped(channel, tag, data)
             .apply { if (serverBody != null) data.text(PushMessage.TITLE)?.let(::setContentTitle) }
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setCategory(NotificationCompat.CATEGORY_SOCIAL)
             .apply {
-                if (requestId != null) {
-                    addAction(NO_ACTION_ICON, context.getString(R.string.push_friend_request_accept), PushActionReceiver.friendRequest(context, tag, requestId, data, accept = true))
-                    addAction(NO_ACTION_ICON, context.getString(R.string.push_friend_request_decline), PushActionReceiver.friendRequest(context, tag, requestId, data, accept = false))
+                if (senderId != null) {
+                    addAction(NO_ACTION_ICON, context.getString(R.string.push_friend_request_accept), PushActionReceiver.friendRequest(context, tag, senderId, data, accept = true))
+                    addAction(NO_ACTION_ICON, context.getString(R.string.push_friend_request_decline), PushActionReceiver.friendRequest(context, tag, senderId, data, accept = false))
                 }
             }
     }
