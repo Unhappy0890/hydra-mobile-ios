@@ -43,21 +43,23 @@ class ChatActionReceiver : BroadcastReceiver() {
         }
         if (reply == null) notifications.cancel(target.friendId)
         val pending = goAsync()
+        val work = scope.launch { handle(target, reply) }
         scope.launch {
-            try {
-                val signedIn = withTimeoutOrNull(SIGNED_IN_LOOKUP_MILLIS) { push.signedInUserId() }
-                when {
-                    signedIn != null && signedIn != target.recipientId -> notifications.cancel(target.friendId)
-                    reply == null -> if (signedIn != null && target.seq != null) chat.markRead(target.friendId, target.seq)
-                    reply.isEmpty() -> notifications.showReply(target.friendId, text = null, sent = true)
-                    else -> {
-                        val sent = signedIn != null && send(target, reply)
-                        notifications.showReply(target.friendId, reply, sent)
-                        if (sent && target.seq != null) chat.markRead(target.friendId, target.seq)
-                    }
-                }
-            } finally {
-                pending.finish()
+            withTimeoutOrNull(BROADCAST_MILLIS) { work.join() }
+            pending.finish()
+        }
+    }
+
+    private suspend fun handle(target: Target, reply: String?) {
+        val signedIn = withTimeoutOrNull(SIGNED_IN_LOOKUP_MILLIS) { push.signedInUserId() }
+        when {
+            signedIn != null && signedIn != target.recipientId -> notifications.cancel(target.friendId)
+            reply == null -> if (signedIn != null && target.seq != null) chat.markRead(target.friendId, target.seq)
+            reply.isEmpty() -> notifications.showReply(target.friendId, text = null, sent = true)
+            else -> {
+                val sent = signedIn != null && send(target, reply)
+                notifications.showReply(target.friendId, reply, sent)
+                if (sent && target.seq != null) chat.markRead(target.friendId, target.seq)
             }
         }
     }
@@ -81,6 +83,7 @@ class ChatActionReceiver : BroadcastReceiver() {
         private const val EXTRA_SEQ = "seq"
         private const val SIGNED_IN_LOOKUP_MILLIS = 2_000L
         private const val FRIEND_LOOKUP_MILLIS = 1_000L
+        private const val BROADCAST_MILLIS = 9_000L
 
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

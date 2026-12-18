@@ -81,6 +81,8 @@ class ChatNotifications @Inject constructor(
         val name = data.text(PushMessage.TITLE) ?: data.text(PushMessage.SENDER_DISPLAY_NAME) ?: return null
         val avatarUrl = data.text(PushMessage.SENDER_PROFILE_IMAGE_URL) ?: cachedAvatarUrl(senderId)
         val icon = IconCompat.createWithBitmap(avatarUrl?.let { avatar(it) } ?: initialsAvatar(name, senderId))
+        val sender = Person.Builder().setName(name).setKey(senderId).setIcon(icon).build()
+        val shortcut = shortcut(sender, icon, senderId, name, recipientId)
         val shown = active(tag(senderId))
         val shownSeqs = shown?.extras?.getIntArray(EXTRA_SEQS)?.toList().orEmpty()
         val seq = data[PushMessage.SEQ]?.toIntOrNull()
@@ -92,7 +94,6 @@ class ChatNotifications @Inject constructor(
             context.getString(R.string.push_chat_image),
         )
         val lines = mergeChatLines(shown?.let { linesOf(it, recipientId) }.orEmpty(), incoming)
-        val sender = Person.Builder().setName(name).setKey(senderId).setIcon(icon).build()
         val me = Person.Builder().setName(context.getString(R.string.push_chat_you)).setKey(recipientId).build()
         val style = NotificationCompat.MessagingStyle(me)
         lines.forEach { line -> style.addMessage(line.text, line.at, if (line.fromMe) me else sender) }
@@ -108,7 +109,7 @@ class ChatNotifications @Inject constructor(
             .addExtras(Bundle().apply { putIntArray(EXTRA_SEQS, seqs.toIntArray()) })
             .addAction(replyAction(target))
             .addAction(markReadAction(target))
-            .apply { shortcut(sender, icon, senderId, name, recipientId)?.let(::setShortcutInfo) }
+            .apply { shortcut?.let(::setShortcutInfo) }
     }
 
     fun showReply(friendId: String, text: String?, sent: Boolean) {

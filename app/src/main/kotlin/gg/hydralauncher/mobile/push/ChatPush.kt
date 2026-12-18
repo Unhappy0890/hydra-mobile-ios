@@ -23,7 +23,7 @@ internal fun mergeChatLines(shown: List<ChatLine>, incoming: List<ChatLine>): Li
 
 internal fun initials(name: String): String {
     val words = name.split(NON_ALPHANUMERIC).filter { it.isNotEmpty() }
-    val letters = words.take(2).joinToString("") { it.substring(0, it.offsetByCodePoints(0, 1)) }
+    val letters = words.take(MAX_INITIAL_WORDS).joinToString("") { it.substring(0, it.offsetByCodePoints(0, 1)) }
     val fallback = name.trim().let { if (it.isEmpty()) "?" else it.substring(0, it.offsetByCodePoints(0, 1)) }
     return letters.ifEmpty { fallback }.uppercase()
 }
@@ -31,6 +31,8 @@ internal fun initials(name: String): String {
 internal fun avatarColor(userId: String): Int = AVATAR_COLORS[Math.floorMod(userId.hashCode(), AVATAR_COLORS.size)]
 
 internal const val MAX_CHAT_LINES = 6
+
+private const val MAX_INITIAL_WORDS = 2
 
 private val NON_ALPHANUMERIC = Regex("[^\\p{L}\\p{N}]+")
 
