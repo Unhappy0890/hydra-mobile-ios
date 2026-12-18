@@ -40,16 +40,20 @@ struct FeaturedHero: View {
                 let progress = HeroCamera.progress(elapsed: clock.elapsed(at: context.date))
                 ZStack(alignment: .bottomLeading) {
                     HeroArtwork(url: game.heroUrl ?? game.coverUrl, progress: progress, tilt: tilt.offset)
+                        .heroStretch(pull: scroll.bar.pull)
                         // The artwork is gone by the time the hero is under the bar.
                         .heroScrollFade(scrolled: scrolled, fadeDistance: heroHeight - barHeight, parallax: HeroCamera.scrollParallax)
-                    LinearGradient(stops: Self.shade, startPoint: .top, endPoint: .bottom)
+                    LinearGradient(stops: Self.topShade, startPoint: .top, endPoint: .bottom)
+                        .heroStretch(pull: scroll.bar.pull)
+                    LinearGradient(stops: Self.bottomShade, startPoint: .top, endPoint: .bottom)
                     caption(progress: progress)
+                        .opacity(1 - scroll.bar.pulled)
                         .opacity(1 - min(max((scrolled - Self.captionFadeStart) / Self.captionFadeLength, 0), 1))
                 }
             }
             .frame(maxWidth: .infinity)
             .frame(height: heroHeight)
-            .clipped()
+            .heroClipped()
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -98,10 +102,13 @@ struct FeaturedHero: View {
         .padding(.bottom, 16)
     }
 
-    /// Dark at the top for the bar, clear over the artwork, then into the page.
-    private static let shade: [Gradient.Stop] = [
+    /// Dark at the top for the bar. Apart from `bottomShade` so a pull down keeps it at the top.
+    private static let topShade: [Gradient.Stop] = [
         .init(color: HydraColors.background.opacity(0.72), location: 0),
         .init(color: .clear, location: 0.24),
+    ]
+    /// Clear over the artwork, then into the page.
+    private static let bottomShade: [Gradient.Stop] = [
         .init(color: .clear, location: 0.4),
         .init(color: HydraColors.background.opacity(0.7), location: 0.58),
         .init(color: HydraColors.background.opacity(0.94), location: 0.8),
@@ -268,10 +275,13 @@ func highResHero(_ url: String?) -> String? {
 
 /// Where the hero goes while `/catalogue/featured` loads.
 struct FeaturedHeroPlaceholder: View {
+    let scroll: HeroScrollModel
+
     var body: some View {
         LinearGradient(colors: [HydraColors.surfaceLow, HydraColors.background], startPoint: .top, endPoint: .bottom)
             .frame(maxWidth: .infinity)
             .frame(height: heroHeight)
+            .heroStretch(pull: scroll.bar.pull)
             .accessibilityHidden(true)
     }
 }

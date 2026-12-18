@@ -30,8 +30,8 @@ extension VerticalAlignment {
 }
 
 /// Artwork with an uppercase `overline` ("ACHIEVEMENTS") above the game logo, fading into the
-/// page. The artwork stays pinned and fades out as the list scrolls; the text scrolls away,
-/// fading as it slides under the bar.
+/// page. The artwork stays pinned and fades out as the list scrolls, and zooms to fill the space
+/// when it's pulled down; the text scrolls away, fading as it slides under the bar.
 struct SubpageHero: View {
     let game: Game
     let overline: String
@@ -52,6 +52,7 @@ struct SubpageHero: View {
                     endPoint: .bottom
                 )
             }
+            .heroStretch(pull: bar.pull)
             .heroScrollFade(scrolled: bar.scrolled, fadeDistance: SubpageMetrics.heroCollapse)
             // The bottom fade rides with the hero, so the artwork always melts into the content.
             LinearGradient(
@@ -85,9 +86,11 @@ struct SubpageHero: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 12)
             .opacity(1 - bar.slidUnder(top: SubpageMetrics.heroTextTop, length: SubpageMetrics.heroTextHeight))
+            .opacity(1 - bar.pulled)
         }
         .frame(height: SubpageMetrics.heroHeight)
         .frame(maxWidth: .infinity)
+        .heroRefreshSpinner(pull: bar.pull)
     }
 
     private var title: some View {
@@ -192,8 +195,9 @@ struct SubpageScroll<Hero: View, Content: View>: View {
         }
         .scrollPosition($position)
         .scrollEdgeEffectStyle(.soft, for: .top)
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, inset in topInset = inset }
-        .trackHeroBar($bar, barBottom: heroUnderBar ? topInset : 0)
+        // Not the scroll view's content inset, which also makes room for the refresh spinner.
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
+        .trackHeroBar($bar, barBottom: heroUnderBar ? topInset : 0, restInset: topInset)
     }
 }
 

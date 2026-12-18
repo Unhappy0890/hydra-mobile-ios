@@ -60,19 +60,23 @@ private func menuImage(_ icon: HydraIcon) -> Image {
 // MARK: - Hero
 
 /// Banner (or the avatar colour's tint), the framed avatar overlapping it, and the action row.
-/// The banner runs up under the bar and fades out as the page scrolls over it.
+/// The banner runs up under the bar, fades out as the page scrolls over it, and zooms to fill the
+/// space when the page is pulled down.
 struct ProfileHero: View {
     let profile: UserProfile
-    let scrolled: CGFloat
+    let bar: HeroBarState
+    /// The status bar and top bar over the banner.
+    let barHeight: CGFloat
     /// Nil while loading: the action row stays empty.
     let menu: ProfileMenu?
     let actions: ProfileHeroActions?
     let onAvatarClick: @MainActor () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(profile: UserProfile, scrolled: CGFloat, menu: ProfileMenu?, actions: ProfileHeroActions?, onAvatarClick: @escaping @MainActor () -> Void) {
+    init(profile: UserProfile, bar: HeroBarState, barHeight: CGFloat, menu: ProfileMenu?, actions: ProfileHeroActions?, onAvatarClick: @escaping @MainActor () -> Void) {
         self.profile = profile
-        self.scrolled = scrolled
+        self.bar = bar
+        self.barHeight = barHeight
         self.menu = menu
         self.actions = actions
         self.onAvatarClick = onAvatarClick
@@ -86,8 +90,9 @@ struct ProfileHero: View {
                 Color.clear
                     .frame(height: ProfileLayout.bannerBelowBar)
                     .background(alignment: .bottom) {
-                        banner.ignoresSafeArea(edges: .top)
+                        banner.frame(height: ProfileLayout.bannerBelowBar + barHeight)
                     }
+                    .heroRefreshSpinner(pull: bar.pull)
                 Color.clear.frame(height: ProfileLayout.avatarOverlap)
             }
             .frame(maxWidth: .infinity)
@@ -130,7 +135,8 @@ struct ProfileHero: View {
                     }
                 }
             }
-            .heroScrollFade(scrolled: scrolled, fadeDistance: ProfileLayout.bannerFadeDistance)
+            .heroStretch(pull: bar.pull)
+            .heroScrollFade(scrolled: bar.scrolled, fadeDistance: ProfileLayout.bannerFadeDistance)
             // Rides with the page, so the banner always melts into it.
             LinearGradient(
                 stops: [
@@ -601,6 +607,7 @@ struct LockedProfile: View {
 /// lands where it will stay; the rest loads under it.
 struct ProfileLoadingView: View {
     let user: UserSummary
+    let barHeight: CGFloat
 
     var body: some View {
         let placeholder = UserProfile(
@@ -609,7 +616,7 @@ struct ProfileLoadingView: View {
             recentGames: [], reviews: [], souvenirs: []
         )
         VStack(spacing: 0) {
-            ProfileHero(profile: placeholder, scrolled: 0, menu: nil, actions: nil) {}
+            ProfileHero(profile: placeholder, bar: HeroBarState(), barHeight: barHeight, menu: nil, actions: nil) {}
             ProfileIdentity(profile: placeholder) {}
             ProgressView()
                 .tint(HydraColors.muted)
@@ -646,7 +653,7 @@ struct ProfileTabs: View {
 #Preview("Header") {
     ScrollView {
         VStack(spacing: 0) {
-            ProfileHero(profile: FakeData.profile(for: FakeData.ana), scrolled: 0, menu: nil, actions: nil) {}
+            ProfileHero(profile: FakeData.profile(for: FakeData.ana), bar: HeroBarState(), barHeight: 0, menu: nil, actions: nil) {}
             ProfileIdentity(profile: FakeData.profile(for: FakeData.ana)) {}
             ProfileStatsCard(
                 stats: ProfileStats(games: 12, playtimeHours: 1_234, friends: 3, playtimeTopPercent: 3, achievementsUnlocked: 412, points: 123_456, pointsTopPercent: 0.5, karma: 42),

@@ -4,8 +4,8 @@ import HydraModel
 import HydraUI
 
 /// The hero artwork under the transparent bar: it stays put and fades as the page scrolls over it,
-/// melts into the background at the bottom, and carries the logo (which fades as it slides under
-/// the bar).
+/// zooms to fill the space when the page is pulled down, melts into the background at the bottom,
+/// and carries the logo (which fades as it slides under the bar, and as a pull shows the artwork off).
 struct GameHero<Bookmark: View>: View {
     let game: Game
     let bar: HeroBarState
@@ -15,10 +15,14 @@ struct GameHero<Bookmark: View>: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             ZStack {
-                RemoteImage(game.heroUrl, alignment: .gamePageArtwork, placeholderColor: HydraColors.surfaceLow)
-                // Keeps the status bar and the bar's buttons readable on bright artwork.
-                LinearGradient(stops: [.init(color: Color(hex: 0x151515, opacity: 0.55), location: 0), .init(color: .clear, location: 0.3)], startPoint: .top, endPoint: .bottom)
-                bookmark
+                ZStack {
+                    RemoteImage(game.heroUrl, alignment: .gamePageArtwork, placeholderColor: HydraColors.surfaceLow)
+                    // Keeps the status bar and the bar's buttons readable on bright artwork.
+                    LinearGradient(stops: [.init(color: Color(hex: 0x151515, opacity: 0.55), location: 0), .init(color: .clear, location: 0.3)], startPoint: .top, endPoint: .bottom)
+                }
+                .heroStretch(pull: bar.pull)
+                // Stays in the screen's corner at its own size.
+                bookmark.offset(y: -bar.pull)
             }
             .heroScrollFade(scrolled: bar.scrolled, fadeDistance: GameLayout.heroCollapse)
             LinearGradient(stops: [.init(color: .clear, location: 0.5), .init(color: HydraColors.background, location: 1)], startPoint: .top, endPoint: .bottom)
@@ -33,17 +37,19 @@ struct GameHero<Bookmark: View>: View {
                 .padding(.leading, 16)
                 .padding(.bottom, 8)
                 .opacity(1 - bar.slidUnder(top: GameLayout.heroLogoTop, length: GameLayout.heroLogoHeight))
+                .opacity(1 - bar.pulled)
                 .accessibilityAddTraits(.isHeader)
             }
         }
         .frame(height: GameLayout.heroHeight)
         .frame(maxWidth: .infinity)
-        .clipped()
+        .heroClipped()
     }
 }
 
 /// Classics have box art, not wide artwork: a blurred cover fills the hero, with the cover, the
-/// title and the console badge on top.
+/// title and the console badge on top. Unlike `GameHero`'s logo, those stay through a pull down:
+/// without them there's only blur to see.
 struct ClassicsHero<Bookmark: View>: View {
     let game: Game
     let bar: HeroBarState
@@ -56,11 +62,15 @@ struct ClassicsHero<Bookmark: View>: View {
     var body: some View {
         ZStack {
             ZStack {
-                RemoteImage(game.coverUrl.isEmpty ? nil : game.coverUrl, placeholderColor: HydraColors.surfaceLow)
-                    .scaleEffect(1.1)
-                    .blur(radius: 24)
-                Color.black.opacity(0.48)
-                bookmark
+                ZStack {
+                    RemoteImage(game.coverUrl.isEmpty ? nil : game.coverUrl, placeholderColor: HydraColors.surfaceLow)
+                        .scaleEffect(1.1)
+                        .blur(radius: 24)
+                    Color.black.opacity(0.48)
+                }
+                .heroStretch(pull: bar.pull)
+                // Stays in the screen's corner at its own size.
+                bookmark.offset(y: -bar.pull)
             }
             .heroScrollFade(scrolled: bar.scrolled, fadeDistance: GameLayout.heroCollapse)
             LinearGradient(stops: [.init(color: .clear, location: 0.6), .init(color: HydraColors.background, location: 1)], startPoint: .top, endPoint: .bottom)
@@ -109,7 +119,7 @@ struct ClassicsHero<Bookmark: View>: View {
         }
         .frame(height: GameLayout.heroHeight)
         .frame(maxWidth: .infinity)
-        .clipped()
+        .heroClipped()
     }
 }
 
