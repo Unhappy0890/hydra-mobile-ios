@@ -48,7 +48,8 @@ struct GameHero<Bookmark: View>: View {
 }
 
 /// Classics have box art, not wide artwork: a blurred cover fills the hero, with the cover, the
-/// title and the console badge on top.
+/// title and the console badge on top. Unlike `GameHero`'s logo, those stay through a pull down:
+/// without them there's only blur to see.
 struct ClassicsHero<Bookmark: View>: View {
     let game: Game
     let bar: HeroBarState

@@ -137,12 +137,13 @@ private struct RefreshSpinnerRaiser: UIViewRepresentable {
         /// The room UIKit makes for the spinner, which sits in the middle of it.
         private static let spinnerRoom: CGFloat = 60
         private static let discSize: CGFloat = 40
+        private static let discOpacity: CGFloat = 0.6
 
         private let disc = UIView()
 
         override init(frame: CGRect) {
             super.init(frame: frame)
-            disc.backgroundColor = UIColor(HydraColors.background).withAlphaComponent(0.6)
+            disc.backgroundColor = UIColor(HydraColors.background).withAlphaComponent(Self.discOpacity)
             disc.layer.cornerRadius = Self.discSize / 2
             disc.isUserInteractionEnabled = false
         }
