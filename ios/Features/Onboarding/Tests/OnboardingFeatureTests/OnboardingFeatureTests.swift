@@ -53,10 +53,16 @@ import HydraUI
     }
 
     @Test func slowClassicsAreLeftOutAfterTheGrace() async {
+        let slowLoad = CancellationProbe()
         let model = OnboardingViewModel(
             hotGames: hotGames([CatalogueEntry(game: Self.game("steam:1"), inLibrary: false)]),
             classics: {
-                try await Task.sleep(for: .seconds(60))
+                do {
+                    try await Task.sleep(for: .seconds(60))
+                } catch {
+                    await slowLoad.markCancelled()
+                    throw error
+                }
                 return [Self.game("launchbox:1")]
             },
             classicsGrace: .milliseconds(20),
@@ -64,13 +70,13 @@ import HydraUI
             onFinished: {}
         )
 
-        let started = ContinuousClock.now
         await model.start()
 
-        #expect(ContinuousClock.now - started < .seconds(5))
+        #expect(await slowLoad.cancelled)
         #expect(model.state.games.count == 1)
         #expect(model.state.classics.isEmpty)
     }
+
     @Test func signingInFinishesOnboarding() async {
         var finished = 0
         let model = Self.model { finished += 1 }
@@ -398,5 +404,13 @@ private func hotGames(_ entries: [CatalogueEntry]?) -> @Sendable () -> AsyncThro
     func finish(_ result: Result<URL, any Error>) {
         continuation?.resume(with: result)
         continuation = nil
+    }
+}
+
+private actor CancellationProbe {
+    private(set) var cancelled = false
+
+    func markCancelled() {
+        cancelled = true
     }
 }
