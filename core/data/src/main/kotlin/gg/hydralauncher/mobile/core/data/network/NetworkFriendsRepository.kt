@@ -40,7 +40,7 @@ import kotlinx.serialization.builtins.ListSerializer
 internal class NetworkFriendsRepository @Inject constructor(
     private val api: HydraApi,
     private val session: SessionRepository,
-    @ApplicationScope scope: CoroutineScope,
+    @ApplicationScope private val scope: CoroutineScope,
     private val offline: OfflineStore,
     network: NetworkMonitor,
     friendSignals: FriendSignals = FriendSignals(),
@@ -121,8 +121,10 @@ internal class NetworkFriendsRepository @Inject constructor(
         if (!session.signedIn.value) return false
         requestState.update { list -> list.filterNot { it.id == requestId } }
         val accepted = attempt { api.answerFriendRequest(requestId, AnswerFriendRequestDto(ACCEPTED)) } != null
-        loadFriends()
-        loadRequests()
+        scope.launch {
+            loadFriends()
+            loadRequests()
+        }
         return accepted
     }
 
