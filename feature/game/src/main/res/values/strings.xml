@@ -239,7 +239,7 @@
         <item quantity="other">Play for %d hours to leave a review for this game</item>
     </plurals>
     <string name="game_review_prompt_title">You seem to have enjoyed this game</string>
-    <string name="game_review_prompt_message">Would you like to leave a review for this game?</string>
+    <string name="game_review_prompt_message">Would you like to leave a review?</string>
     <string name="game_review_prompt_later">Maybe later</string>
     <string name="game_review_prompt_yes">Yes</string>
     <string name="game_reply_blocked">Reply from blocked user</string>

@@ -102,7 +102,7 @@ struct ReviewPromptBalloon: View {
             Text("You seem to have enjoyed this game")
                 .font(HydraFont.titleSmall)
                 .foregroundStyle(HydraColors.muted)
-            Text("Would you like to leave a review for this game?")
+            Text("Would you like to leave a review?")
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.secondary)
                 .padding(.top, 2)

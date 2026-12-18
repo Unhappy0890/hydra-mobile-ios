@@ -401,7 +401,7 @@ internal class NetworkLibraryRepository @Inject constructor(
         return try {
             api.gameArtwork(shop, objectId, kind.path, kind.filters + mapOf("limit" to "$ARTWORK_PAGE_SIZE", "page" to "0"))
                 .data
-                .map { ArtworkOption(id = it.id, url = it.url, thumbnailUrl = it.thumb ?: it.url) }
+                .map { ArtworkOption(id = it.id, url = it.url, thumbnailUrl = it.thumb?.takeUnless(::isVideoUrl) ?: it.url) }
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: HttpException) {
@@ -585,6 +585,9 @@ private fun LibraryGame.withCustomArtwork(kind: ArtworkKind, url: String?): Libr
     val custom = customArtwork.with(kind, url)
     return copy(customArtwork = custom, game = game.withArtwork(defaultArtwork, custom))
 }
+
+private fun isVideoUrl(url: String): Boolean =
+    url.substringBefore('?').lowercase().let { it.endsWith(".webm") || it.endsWith(".mp4") }
 
 /** SteamGridDB's name for each kind, in the API's paths. */
 private val ArtworkKind.path: String
