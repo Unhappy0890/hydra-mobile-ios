@@ -136,8 +136,8 @@ struct OnboardingContent: View {
         .task(id: running) {
             if running { await clock.run() }
         }
-        .onAppear {
-            if reduceMotion, step == 0 {
+        .onChange(of: reduceMotion, initial: true) { _, still in
+            if still, step == 0 {
                 clock.finishSplash()
                 step = 1
             }

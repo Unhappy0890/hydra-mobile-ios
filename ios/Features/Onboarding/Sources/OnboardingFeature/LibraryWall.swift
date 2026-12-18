@@ -446,7 +446,7 @@ final class WallView: UIView {
             loading = []
             requested = []
         }
-        loadingUnit = unit
+        if loadingUnit == nil || rescaled { loadingUnit = unit }
         let pending = Set(covers).subtracting(requested)
         guard !pending.isEmpty else { return }
         requested.formUnion(pending)
