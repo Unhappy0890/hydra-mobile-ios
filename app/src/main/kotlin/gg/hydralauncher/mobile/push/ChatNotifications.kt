@@ -34,6 +34,7 @@ import coil3.transform.CircleCropTransformation
 import dagger.hilt.android.qualifiers.ApplicationContext
 import gg.hydralauncher.mobile.R
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
+import gg.hydralauncher.mobile.core.data.repository.PushRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -50,8 +51,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 class ChatNotifications @Inject constructor(
     @ApplicationContext private val context: Context,
     private val friends: FriendsRepository,
+    private val push: PushRepository,
 ) {
     private val manager = NotificationManagerCompat.from(context)
+    private val shortcutLock = Any()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val iconSize = context.resources.getDimensionPixelSize(android.R.dimen.notification_large_icon_width)
 
@@ -68,7 +71,7 @@ class ChatNotifications @Inject constructor(
     fun forgetAll() {
         val matching = ShortcutManagerCompat.FLAG_MATCH_DYNAMIC or ShortcutManagerCompat.FLAG_MATCH_CACHED
         val ids = ShortcutManagerCompat.getShortcuts(context, matching).map { it.id }.filter { it.startsWith(TAG_PREFIX) }
-        if (ids.isNotEmpty()) ShortcutManagerCompat.removeLongLivedShortcuts(context, ids)
+        if (ids.isNotEmpty()) synchronized(shortcutLock) { ShortcutManagerCompat.removeLongLivedShortcuts(context, ids) }
     }
 
     fun cancel(friendId: String) = manager.cancel(tag(friendId), NOTIFICATION_ID)
@@ -76,6 +79,8 @@ class ChatNotifications @Inject constructor(
     suspend fun build(data: Map<String, String>, recipientId: String, channel: String): NotificationCompat.Builder? {
         val senderId = data[PushMessage.SENDER_ID] ?: return null
         val name = data.text(PushMessage.TITLE) ?: data.text(PushMessage.SENDER_DISPLAY_NAME) ?: return null
+        val avatarUrl = data.text(PushMessage.SENDER_PROFILE_IMAGE_URL) ?: cachedAvatarUrl(senderId)
+        val icon = IconCompat.createWithBitmap(avatarUrl?.let { avatar(it) } ?: initialsAvatar(name, senderId))
         val shown = active(tag(senderId))
         val shownSeqs = shown?.extras?.getIntArray(EXTRA_SEQS)?.toList().orEmpty()
         val seq = data[PushMessage.SEQ]?.toIntOrNull()
@@ -87,8 +92,6 @@ class ChatNotifications @Inject constructor(
             context.getString(R.string.push_chat_image),
         )
         val lines = mergeChatLines(shown?.let { linesOf(it, recipientId) }.orEmpty(), incoming)
-        val avatarUrl = data.text(PushMessage.SENDER_PROFILE_IMAGE_URL) ?: cachedAvatarUrl(senderId)
-        val icon = IconCompat.createWithBitmap(avatarUrl?.let { avatar(it) } ?: initialsAvatar(name, senderId))
         val sender = Person.Builder().setName(name).setKey(senderId).setIcon(icon).build()
         val me = Person.Builder().setName(context.getString(R.string.push_chat_you)).setKey(recipientId).build()
         val style = NotificationCompat.MessagingStyle(me)
@@ -105,7 +108,7 @@ class ChatNotifications @Inject constructor(
             .addExtras(Bundle().apply { putIntArray(EXTRA_SEQS, seqs.toIntArray()) })
             .addAction(replyAction(target))
             .addAction(markReadAction(target))
-            .apply { shortcut(sender, icon, senderId, name)?.let(::setShortcutInfo) }
+            .apply { shortcut(sender, icon, senderId, name, recipientId)?.let(::setShortcutInfo) }
     }
 
     fun showReply(friendId: String, text: String?, sent: Boolean) {
@@ -137,7 +140,7 @@ class ChatNotifications @Inject constructor(
         if (friendIds.isEmpty()) return
         val tags = friendIds.map(::tag)
         tags.forEach { manager.cancel(it, NOTIFICATION_ID) }
-        ShortcutManagerCompat.removeLongLivedShortcuts(context, tags)
+        synchronized(shortcutLock) { ShortcutManagerCompat.removeLongLivedShortcuts(context, tags) }
     }
 
     private fun active(tag: String): Notification? =
@@ -181,7 +184,7 @@ class ChatNotifications @Inject constructor(
         return bitmap
     }
 
-    private fun shortcut(sender: Person, icon: IconCompat, senderId: String, name: String): ShortcutInfoCompat? {
+    private fun shortcut(sender: Person, icon: IconCompat, senderId: String, name: String, recipientId: String): ShortcutInfoCompat? {
         val id = tag(senderId)
         val shortcut = ShortcutInfoCompat.Builder(context, id)
             .setShortLabel(name)
@@ -191,7 +194,11 @@ class ChatNotifications @Inject constructor(
             .setLocusId(LocusIdCompat(id))
             .setIntent(PushIntents.conversationIntent(context, senderId, name))
             .build()
-        return shortcut.takeIf { runCatching { ShortcutManagerCompat.pushDynamicShortcut(context, it) }.isSuccess }
+        return shortcut.takeIf {
+            synchronized(shortcutLock) {
+                push.isCurrentUser(recipientId) && runCatching { ShortcutManagerCompat.pushDynamicShortcut(context, it) }.isSuccess
+            }
+        }
     }
 
     private fun publicVersion(channel: String) = NotificationCompat.Builder(context, channel)

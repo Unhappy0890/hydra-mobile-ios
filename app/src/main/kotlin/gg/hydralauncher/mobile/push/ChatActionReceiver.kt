@@ -51,7 +51,7 @@ class ChatActionReceiver : BroadcastReceiver() {
                     reply == null -> if (signedIn != null && target.seq != null) chat.markRead(target.friendId, target.seq)
                     reply.isEmpty() -> notifications.showReply(target.friendId, text = null, sent = true)
                     else -> {
-                        val sent = signedIn != null && withTimeoutOrNull(SEND_MILLIS) { send(target, reply) } == true
+                        val sent = signedIn != null && send(target, reply)
                         notifications.showReply(target.friendId, reply, sent)
                         if (sent && target.seq != null) chat.markRead(target.friendId, target.seq)
                     }
@@ -81,7 +81,6 @@ class ChatActionReceiver : BroadcastReceiver() {
         private const val EXTRA_SEQ = "seq"
         private const val SIGNED_IN_LOOKUP_MILLIS = 2_000L
         private const val FRIEND_LOOKUP_MILLIS = 1_000L
-        private const val SEND_MILLIS = 7_000L
 
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
