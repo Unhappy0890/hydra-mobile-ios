@@ -329,6 +329,8 @@ interface ChatRepository {
     /** Marks the loaded messages read, a moment after the last call. */
     fun markRead(friendId: String)
 
+    suspend fun markRead(friendId: String, seq: Int): Boolean
+
     /** Tells the friend you're typing, at most every 3 seconds. */
     fun notifyTyping(friendId: String)
 
