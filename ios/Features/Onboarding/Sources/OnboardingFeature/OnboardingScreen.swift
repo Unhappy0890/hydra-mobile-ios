@@ -4,20 +4,17 @@ import HydraDesign
 import HydraModel
 import HydraUI
 
-private let pageCount = 3
+private let lastStep = 3
+private let swipeDistance = 56.0
+private let swipeVelocity = 400.0
+private let panelMaxWidth = 480.0
+private let copySlide = 12.0
+private let barHeight = 48.0
+private let space = "onboarding"
 
-/// First-entrance flow: an animated splash that hands off to three swipeable steps
-/// (library, friends and progress, sign in). Signing in finishes onboarding and the app moves
-/// on to Home. Android's `OnboardingRoute`.
-///
-/// Entry point the app target routes to. Keep this initializer's signature: `ios/App` calls it.
-///
-/// `-HydraOpen` states (Debug): `onboarding.page1`, `onboarding.page2`, `onboarding.page3`,
-/// `onboarding.signInFailed`, `onboarding.returning`, `onboarding.intro<ms>` (e.g. `intro1600`).
 public struct OnboardingScreen: View {
     @State private var model: OnboardingViewModel
 
-    /// `onFinished` runs once someone has signed in; the app marks onboarding complete there.
     public init(onFinished: @escaping @MainActor () -> Void, dependencies: HydraDependencies) {
         _model = State(initialValue: OnboardingViewModel(
             catalogue: dependencies.catalogue,
@@ -32,40 +29,26 @@ public struct OnboardingScreen: View {
     }
 }
 
-/// The coordinate space the flying logo and the tile's logo meet in: the whole screen.
-enum OnboardingSpace {
-    static let name = "onboarding"
-}
-
-/// What a screen opens straight into, for screenshots and previews (Debug builds read it from
-/// `-HydraOpen onboarding.<state>`; see `OnboardingScreen`).
 struct OnboardingDebug: Equatable {
-    /// The step to open on, 0-based.
-    var page: Int?
-    /// Holds the intro's clock at this many ms, to look at one frame of it.
+    var step: Int?
     var clock: Double?
-    /// Opens with the intro already played.
-    var skipIntro = false
     var note: Note?
 
     enum Note: String { case failed, returning }
 
-    /// `-HydraOpen onboarding.<state>`:
-    /// - `page1`, `page2`, `page3`: that step, the intro already played;
-    /// - `signInFailed`, `returning`: step 3 with that note under Sign in;
-    /// - `intro<ms>`, e.g. `intro1600`: the intro held at that moment (`intro2700` is mid-flight).
     static func open(_ value: String?) -> OnboardingDebug {
         guard let value, value.hasPrefix("onboarding.") else { return OnboardingDebug() }
         let state = value.dropFirst("onboarding.".count)
         switch state {
-        case "signInFailed": return OnboardingDebug(page: 2, skipIntro: true, note: .failed)
-        case "returning": return OnboardingDebug(page: 2, skipIntro: true, note: .returning)
+        case "signInFailed": return OnboardingDebug(step: lastStep, note: .failed)
+        case "returning": return OnboardingDebug(step: lastStep, note: .returning)
         default:
-            if state.hasPrefix("page"), let step = Int(state.dropFirst(4)), (1...pageCount).contains(step) {
-                return OnboardingDebug(page: step - 1, skipIntro: true)
+            if state.hasPrefix("step"), let step = Int(state.dropFirst(4)), (1...lastStep).contains(step) {
+                return OnboardingDebug(step: step)
             }
-            if state.hasPrefix("intro"), let clock = Double(state.dropFirst(5)) {
-                return OnboardingDebug(clock: min(max(clock, 0), Intro.end))
+            if state.hasPrefix("splash"), let clock = Double(state.dropFirst(6)) {
+                let time = min(max(clock, 0), Splash.gone)
+                return OnboardingDebug(step: time >= Splash.end ? 1 : nil, clock: time)
             }
             return OnboardingDebug()
         }
@@ -84,449 +67,384 @@ struct OnboardingContent: View {
     let model: OnboardingViewModel
     let debug: OnboardingDebug
 
-    @State private var origin = Date.now
-    @State private var introStart: Date?
-    /// The intro plays once per visit; not again when the screen re-renders.
-    @State private var introPlayed = false
-    @State private var tileBounds: CGRect?
-    @State private var position: ScrollPosition
-    /// The pager's position in pages (1.5 = halfway between steps 2 and 3).
-    @State private var pagePosition: Double
+    @State private var step: Int
+    @State private var clock: StageClock
+    @State private var panelTop: Double?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.signInPresenter) private var signInPresenter
+    @Environment(\.layoutDirection) private var layoutDirection
 
     init(model: OnboardingViewModel, debug: OnboardingDebug = OnboardingDebug()) {
         self.model = model
         self.debug = debug
-        let page = min(max(debug.page ?? 0, 0), pageCount - 1)
-        _position = State(initialValue: ScrollPosition(id: page))
-        _pagePosition = State(initialValue: Double(page))
+        _step = State(initialValue: debug.step ?? 0)
+        _clock = State(initialValue: StageClock(time: debug.clock ?? (debug.step == nil ? 0 : Splash.gone)))
     }
 
-    private var timeline: OnboardingTimeline {
-        OnboardingTimeline(
-            origin: origin,
-            introStart: introStart,
-            // Never with Reduce Motion on.
-            introDone: introPlayed || reduceMotion || debug.skipIntro,
-            still: reduceMotion,
-            frozenClock: debug.clock
-        )
-    }
-
-    /// The page closest to the pager's position; the header follows it mid-swipe, like Android's `currentPage`.
-    private var currentPage: Int {
-        min(max(Int(pagePosition.rounded()), 0), pageCount - 1)
-    }
+    private var signInOpen: Bool { model.state.signInOpen }
+    private var enabled: Bool { step > 0 && !signInOpen }
+    private var running: Bool { !reduceMotion && debug.clock == nil && !signInOpen }
 
     var body: some View {
-        // The outer reader keeps to the safe area, which is how it learns the insets; the inner one
-        // covers the whole screen, as the art and the splash do.
         GeometryReader { safeArea in
             let insets = safeArea.safeAreaInsets
             GeometryReader { proxy in
                 let size = proxy.size
+                let barTop = insets.top
+                let barPadding = max(barTop - 2, 0)
+                let splashCenter = size.height * Splash.center
+                let frame = StageFrame(width: size.width, barTop: barTop, panelTop: panelTop ?? size.height * 0.6)
                 ZStack(alignment: .top) {
-                    pager(size: size, insets: insets)
-                    // Read first, as on Android, where it's the top of the screen.
-                    header(topInset: insets.top)
+                    LibraryWall(
+                        games: model.state.games,
+                        classics: model.state.classics,
+                        step: step,
+                        frame: frame,
+                        clock: clock,
+                        scrolling: !reduceMotion && debug.clock == nil,
+                        animated: !reduceMotion
+                    )
+                    OnboardingStage(step: step, games: model.state.games, clock: clock, frame: frame, width: size.width)
+                    SplashTunnel(clock: clock)
+                    StepPanel(
+                        step: step,
+                        failed: model.state.signInFailed || debug.note == .failed,
+                        returning: model.returning || debug.note == .returning,
+                        host: model.signInHost,
+                        enabled: enabled,
+                        onNext: { goTo(step + 1) },
+                        onSignIn: { Task { await model.signIn(using: signInPresenter) } },
+                        onCopyTop: { panelTop = $0 + copySlide }
+                    )
+                    .padding(.top, barPadding + barHeight)
+                    .padding(.bottom, max(insets.bottom, 14))
+                    Companion(step: step, clock: clock, splashY: splashCenter, barY: barTop + 22)
+                    SplashWord(step: step, clock: clock, top: splashCenter + 70)
+                    StepBar(step: step, enabled: enabled, onBack: { goTo(step - 1) }, onSkip: { goTo(lastStep) })
+                        .offset(y: barPadding)
                         .accessibilitySortPriority(1)
-                    if !timeline.introDone || debug.clock != nil {
-                        intro
-                    }
                 }
-                .accessibilityElement(children: .contain)
                 .frame(width: size.width, height: size.height)
-                .coordinateSpace(.named(OnboardingSpace.name))
+                .coordinateSpace(.named(space))
+                .contentShape(.rect)
+                .gesture(swipe, including: enabled ? .all : .subviews)
+                .accessibilityElement(children: .contain)
             }
             .ignoresSafeArea()
         }
-        .background(HydraColors.background)
+        .background(HydraColors.surfaceLowest)
+        .task(id: running) {
+            if running { await clock.run() }
+        }
         .onAppear {
-            if let page = debug.page, page > 0 { position.scrollTo(id: page) }
-        }
-        .onChange(of: model.state.ready, initial: true) { _, ready in
-            if ready, introStart == nil { introStart = .now }
-        }
-        .task(id: introStart) {
-            guard let introStart, !introPlayed else { return }
-            let remaining = Intro.end / 1_000 - Date.now.timeIntervalSince(introStart)
-            try? await Task.sleep(for: .seconds(max(0, remaining)))
-            if !Task.isCancelled { introPlayed = true }
-        }
-    }
-
-    // MARK: Pager
-
-    private func pager(size: CGSize, insets: EdgeInsets) -> some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 0) {
-                ForEach(0..<pageCount, id: \.self) { page in
-                    let visible = abs(Double(page) - pagePosition) < 1
-                    TimelineView(.animation(paused: !timeline.animating || !visible)) { context in
-                        OnboardingPage(
-                            page: page,
-                            state: model.state,
-                            returning: model.returning || debug.note == .returning,
-                            signInFailed: model.state.signInFailed || debug.note == .failed,
-                            signInHost: model.signInHost,
-                            time: timeline.time(at: context.date),
-                            reveal: timeline.reveal(at: context.date),
-                            insets: insets,
-                            onTileLogoPlaced: { tileBounds = $0 },
-                            onNext: { goTo(page + 1) },
-                            onSignIn: { Task { await model.signIn(using: signInPresenter) } }
-                        )
-                    }
-                    .frame(width: size.width, height: size.height)
-                    .clipped()
-                    // VoiceOver reads the step on show; the others come with a swipe or Next.
-                    .accessibilityHidden(page != currentPage)
-                    .id(page)
-                }
+            if reduceMotion, step == 0 {
+                clock.finishSplash()
+                step = 1
             }
-            .scrollTargetLayout()
         }
-        .scrollPosition($position)
-        .scrollTargetBehavior(.paging)
-        .scrollIndicators(.hidden)
-        .scrollDisabled(model.state.signInOpen)
-        .onScrollGeometryChange(for: Double.self) { geometry in
-            geometry.contentOffset.x / max(geometry.containerSize.width, 1)
-        } action: { _, position in
-            pagePosition = position
-        }
-        .ignoresSafeArea()
-    }
-
-    private func goTo(_ page: Int) {
-        let target = min(max(page, 0), pageCount - 1)
-        withAnimation(reduceMotion ? nil : .smooth(duration: 0.45)) {
-            position.scrollTo(id: target)
+        .onChange(of: clock.splashDone) { _, done in
+            if done, step == 0 { step = 1 }
         }
     }
 
-    // MARK: Header
-
-    private func header(topInset: CGFloat) -> some View {
-        TimelineView(.animation(paused: timeline.introDone && debug.clock == nil)) { context in
-            OnboardingHeader(
-                page: currentPage,
-                topInset: topInset,
-                onBack: { goTo(currentPage - 1) },
-                onStep: goTo,
-                onSkip: { goTo(pageCount - 1) }
-            )
-            .opacity(eased(timeline.reveal(at: context.date), 900, 600, Ease.standard))
-        }
-    }
-
-    // MARK: Intro
-
-    private var intro: some View {
-        TimelineView(.animation(paused: !timeline.animating)) { context in
-            let clock = timeline.clock(at: context.date)
-            if clock < Intro.splash + Intro.reveal {
-                IntroOverlay(clock: clock, games: model.state.games, tileBounds: tileBounds)
-                    // The pager can't move under the splash; the reveal lets touches through.
-                    .allowsHitTesting(clock < Intro.splash)
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 16)
+            .onEnded { value in
+                let dragged = value.translation.width
+                guard abs(dragged) > abs(value.translation.height) else { return }
+                let velocity = value.velocity.width
+                let flung = abs(velocity) > swipeVelocity
+                guard flung || abs(dragged) > swipeDistance else { return }
+                let forward: Double = layoutDirection == .leftToRight ? -1 : 1
+                let travel = flung ? velocity : dragged
+                goTo(travel * forward > 0 ? step + 1 : step - 1)
             }
+    }
+
+    private func goTo(_ target: Int) {
+        guard enabled else { return }
+        var transaction = Transaction()
+        transaction.disablesAnimations = reduceMotion
+        withTransaction(transaction) {
+            step = min(max(target, 1), lastStep)
         }
     }
 }
 
-// MARK: - Page
+private struct StepCopy {
+    let eyebrow: String
+    let title: String
+    let titleEnd: String
+    let body: String
+}
 
-private struct OnboardingPage: View {
-    let page: Int
-    let state: OnboardingUiState
+private let copies = [
+    StepCopy(
+        eyebrow: "Library",
+        title: "Your library,",
+        titleEnd: "in your pocket",
+        body: "Every game in your Hydra library, with playtime and what you played last. Synced from desktop."
+    ),
+    StepCopy(
+        eyebrow: "Friends",
+        title: "Play along",
+        titleEnd: "with friends",
+        body: "See what your friends are playing right now, and follow their achievements and playtime."
+    ),
+    StepCopy(
+        eyebrow: "Account",
+        title: "Sign in",
+        titleEnd: "to Hydra",
+        body: "Your account brings your library, achievements and friends. New here? You can create one on the same page."
+    ),
+]
+
+private struct StepPanel: View {
+    let step: Int
+    let failed: Bool
     let returning: Bool
-    let signInFailed: Bool
-    let signInHost: String
-    let time: Double
-    let reveal: Double
-    let insets: EdgeInsets
-    let onTileLogoPlaced: (CGRect) -> Void
+    let host: String
+    let enabled: Bool
     let onNext: () -> Void
     let onSignIn: () -> Void
+    let onCopyTop: (Double) -> Void
+    @State private var noteSettled = false
+    @ScaledMetric(relativeTo: .subheadline) private var labelHeight: CGFloat = 24
 
     var body: some View {
-        GeometryReader { proxy in
-            let scale = ArtCanvas.scale(for: proxy.size)
-            ZStack(alignment: .top) {
-                AmbientGlow(page: page, time: time)
-                    .opacity(page == 0 ? eased(reveal, 200, 1_400, Ease.standard) : 1)
-                    .accessibilityHidden(true)
-
-                art
-                    .scaleEffect(scale, anchor: .top)
-                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
-                    .accessibilityHidden(true)
-
-                let entrance = page == 0 ? eased(reveal, 700, 700, Ease.pop) : 1
-                let paddedCopy = copy
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, insets.bottom + (page == 2 ? 16 : 32))
-                // As on Android; when large text makes it taller than the room under the header,
-                // it scrolls instead of running under the header and off the top.
-                ViewThatFits(in: .vertical) {
-                    paddedCopy
-                    ScrollView(.vertical) { paddedCopy }
-                        .defaultScrollAnchor(.bottom)
-                        .scrollIndicators(.hidden)
-                        .ignoresSafeArea()
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .padding(.top, insets.top + OnboardingHeader.height)
-                .offset(y: lerp(24, 0, entrance))
-                .opacity(entrance)
+        VStack(alignment: .leading, spacing: 0) {
+            CopyStack(step: step)
+                .onGeometryChange(for: Double.self) { $0.frame(in: .named(space)).minY } action: { onCopyTop($0) }
+            Button(action: primaryAction) {
+                Text(step == lastStep ? "Sign in" : "Continue")
+                    .frame(maxWidth: .infinity, minHeight: labelHeight)
             }
+            .hydraButton(.primary, size: .extraLarge)
+            .fixedSize(horizontal: false, vertical: true)
+            .disabled(step == 0)
+            .padding(.top, 42 - copySlide)
+            .opacity(step == 0 ? 0 : 1)
+            .animation(.standard(500), value: step == 0)
+            Footnote(failed: failed, returning: returning, host: host, visible: step == lastStep, enabled: enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 10)
+                .opacity(step == lastStep ? 1 : 0)
+                .animation(.standard(500), value: step == lastStep)
+        }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: panelMaxWidth)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .accessibilityHidden(step == 0)
+        .task(id: step) {
+            noteSettled = false
+            guard step == lastStep else { return }
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { noteSettled = true }
         }
     }
 
-    @ViewBuilder private var art: some View {
-        switch page {
-        case 0:
-            LibraryArt(
-                games: state.games,
-                time: time,
-                reveal: reveal,
-                showTileLogo: reveal >= Intro.landing,
-                onTileLogoPlaced: onTileLogoPlaced
-            )
-        case 1:
-            FriendsArt(games: state.games, time: time)
-        default:
-            CoversMarquee(games: state.games, time: time)
+    private func primaryAction() {
+        guard enabled else { return }
+        if step < lastStep {
+            onNext()
+        } else if noteSettled {
+            onSignIn()
         }
     }
+}
 
-    @ViewBuilder private var copy: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            switch page {
-            case 0:
-                StepText(
-                    title: "Your library, in your pocket",
-                    message: "Every game in your Hydra library, with playtime and what you played recently, synced from desktop."
-                )
-                PrimaryButton("Next", action: onNext)
-            case 1:
-                StepText(
-                    title: "Play along with friends",
-                    message: "See what your friends are playing right now, and follow your achievements and playtime in every game."
-                )
-                PrimaryButton("Next", action: onNext)
-            default:
-                StepText(
-                    title: "Sign in to Hydra",
-                    message: "Your Hydra account syncs your library, achievements and friends. New here? You can create one on the same page."
-                )
-                VStack(spacing: 10) {
-                    PrimaryButton("Sign in", action: onSignIn)
-                    SignInNote(failed: signInFailed, returning: returning, host: signInHost)
-                    LegalLinksRow()
-                }
+private struct CopyStack: View {
+    let step: Int
+    @State private var heights: [Int: Double] = [:]
+
+    var body: some View {
+        let current = max(step, 1)
+        let tallest = heights.values.max() ?? 0
+        let indicatorTop = tallest - (heights[current] ?? tallest) + copySlide + 4
+        ZStack(alignment: .bottomLeading) {
+            ForEach(1...lastStep, id: \.self) { position in
+                StepText(copy: copies[position - 1], position: position, step: step)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { heights[position] = $0 }
             }
+        }
+        .overlay(alignment: .topTrailing) {
+            StepIndicator(step: step)
+                .offset(y: indicatorTop)
+                .animation(.stage(500), value: indicatorTop)
         }
     }
 }
 
 private struct StepText: View {
-    let title: String
-    let message: String
-    /// Android's 30 sp step title (a size of its own, above `headlineMedium`), scaling with
-    /// Dynamic Type like the title style.
-    @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 30
+    let copy: StepCopy
+    let position: Int
+    let step: Int
+    @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 28
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
+        let shown = step == position
+        let slide: Double = shown ? 0 : step < position ? 1 : -1
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView(.vertical) { content }
+                .scrollIndicators(.hidden)
+        }
+        .offset(y: slide * copySlide)
+        .animation(.stage(700), value: slide)
+        .opacity(shown ? 1 : 0)
+        .animation(.standard(500), value: shown)
+        .zIndex(shown ? 1 : 0)
+        .accessibilityHidden(!shown)
+    }
+
+    private var content: some View {
+        let end = Text(copy.titleEnd).fontWeight(.light).foregroundStyle(HydraColors.placeholder)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(copy.eyebrow)
+                .font(HydraFont.labelMedium)
+                .foregroundStyle(HydraColors.secondary)
+                .padding(.trailing, 72)
+            Text("\(copy.title)\n\(end)")
                 .font(.system(size: titleSize, weight: .bold))
-                .tracking(-0.4)
+                .tracking(-0.01 * titleSize)
                 .foregroundStyle(HydraColors.muted)
-            Text(message)
+                .padding(.top, 10)
+                .accessibilityAddTraits(.isHeader)
+            Text(copy.body)
                 .font(HydraFont.bodyLarge.weight(.regular))
-                .foregroundStyle(HydraColors.body)
+                .foregroundStyle(HydraColors.secondary)
+                .padding(.top, 8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .combine)
+        .padding(.vertical, copySlide)
     }
 }
 
-/// Android's 52 dp full-width `HydraButton`.
-private struct PrimaryButton: View {
-    let title: String
-    let action: () -> Void
-    /// The extra-large button is 48 pt: a 20 pt label line and 14 pt above and below. A 24 pt
-    /// label line makes it Android's 52, and it still grows with the text.
-    @ScaledMetric(relativeTo: .subheadline) private var labelHeight: CGFloat = 24
-
-    init(_ title: String, action: @escaping () -> Void) {
-        self.title = title
-        self.action = action
-    }
+private struct StepIndicator: View {
+    let step: Int
 
     var body: some View {
-        Button(action: action) {
-            Text(title).frame(maxWidth: .infinity, minHeight: labelHeight)
+        HStack(spacing: 5) {
+            ForEach(1...lastStep, id: \.self) { position in
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(position <= step ? HydraColors.muted : Color.white.opacity(0.16))
+                    .frame(width: position == step ? 22 : 10, height: 3)
+            }
         }
-        .hydraButton(.primary, size: .extraLarge)
+        .animation(.standard(400), value: step)
+        .opacity(step == 0 ? 0 : 1)
+        .animation(.standard(600), value: step == 0)
+        .accessibilityElement()
+        .accessibilityLabel("Step \(max(step, 1)) of \(lastStep)")
     }
 }
 
-/// What the Sign in button opens, or how the last try went. The hosted page shows in the system's
-/// secure sheet, which closes as soon as it hands back; "Returning to Hydra…" (on Android, in its
-/// own sheet's header) shows here while the tokens are stored.
-private struct SignInNote: View {
+private struct Footnote: View {
     let failed: Bool
     let returning: Bool
     let host: String
+    let visible: Bool
+    let enabled: Bool
 
     var body: some View {
-        HStack(spacing: 6) {
-            if returning {
-                ProgressView()
-                    .controlSize(.mini)
-                    .tint(HydraColors.cloudText)
-                Text("Returning to Hydra…")
-                    .fontWeight(.semibold)
-                    .foregroundStyle(HydraColors.cloudText)
-            } else if failed {
+        VStack(spacing: 4) {
+            ZStack {
+                HStack(spacing: 6) {
+                    HydraIconImage(.lock, size: 11, relativeTo: .caption2)
+                        .accessibilityHidden(true)
+                    Text("Opens \(host) in a secure window")
+                }
+                .opacity(failed || returning ? 0 : 1)
+                .accessibilityHidden(failed || returning)
                 Text("Couldn't finish signing in. Try again.")
                     .foregroundStyle(HydraColors.errorText)
-            } else {
-                HydraIconImage(.lock)
-                    .imageScale(.small)
-                    .foregroundStyle(HydraColors.placeholder)
-                    .accessibilityHidden(true)
-                Text("Opens \(host) in a secure window")
-                    .foregroundStyle(HydraColors.placeholder)
-            }
-        }
-        // Android's 12 sp text keeps the theme's bodyLarge weight, medium.
-        .font(HydraFont.labelMedium.weight(.medium))
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity, minHeight: 28)
-        .accessibilityElement(children: .combine)
-        .animation(.smooth(duration: 0.25), value: returning)
-        .animation(.smooth(duration: 0.25), value: failed)
-    }
-}
-
-private struct LegalLinksRow: View {
-    var body: some View {
-        // Android's text buttons pad 12 dp a side: 24 between the words.
-        HStack(spacing: 16) {
-            Link("Terms of use", destination: LegalLinks.termsOfUse())
-            Link("Privacy policy", destination: LegalLinks.privacyPolicy())
-        }
-        .hydraButton(.text(color: HydraColors.secondary))
-        .frame(maxWidth: .infinity)
-    }
-}
-
-// MARK: - Header
-
-private struct OnboardingHeader: View {
-    /// Android's 64 dp header row, under the status bar.
-    static let height: CGFloat = 64
-
-    let page: Int
-    let topInset: CGFloat
-    let onBack: () -> Void
-    let onStep: (Int) -> Void
-    let onSkip: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ZStack(alignment: .leading) {
-                if page > 0 {
-                    // Android's plain 48 dp back arrow.
-                    Button(action: onBack) {
-                        Label("Back", hydraIcon: .arrowBack)
-                    }
-                    .hydraIconButton(.plain, tint: HydraColors.muted)
-                    .imageScale(.large)
-                    .frame(width: 48, height: 48)
-                    .accessibilityShowsLargeContentViewer()
-                    .transition(.blurReplace)
-                } else {
-                    HydraLogoShape()
-                        .fill(HydraColors.muted)
-                        .frame(width: 30, height: 27)
-                        .padding(.leading, 10)
-                        .accessibilityElement()
-                        .accessibilityLabel("Hydra")
-                        .accessibilityAddTraits(.isImage)
-                        .transition(.blurReplace)
+                    .opacity(failed && !returning ? 1 : 0)
+                    .accessibilityHidden(!failed || returning)
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .tint(HydraColors.cloudText)
+                    Text("Returning to Hydra…")
                 }
+                .foregroundStyle(HydraColors.cloudText)
+                .opacity(returning ? 1 : 0)
+                .accessibilityHidden(!returning)
             }
-            .frame(width: 96, alignment: .leading)
-
+            .accessibilityElement(children: .combine)
             HStack(spacing: 0) {
-                ForEach(0..<pageCount, id: \.self) { step in
-                    StepDot(step: step, selected: step == page) { onStep(step) }
-                }
+                FootnoteLink(title: "Terms of use", destination: LegalLinks.termsOfUse())
+                Text(" · ")
+                    .accessibilityHidden(true)
+                FootnoteLink(title: "Privacy policy", destination: LegalLinks.privacyPolicy())
             }
-            .frame(maxWidth: .infinity)
-
-            ZStack(alignment: .trailing) {
-                if page < pageCount - 1 {
-                    // Android's text button, whose 12 dp padding puts the word 20 dp from the edge.
-                    Button("Skip", action: onSkip)
-                        .hydraButton(.text)
-                        .accessibilityShowsLargeContentViewer()
-                        .padding(.trailing, 8)
-                        .transition(.blurReplace)
-                }
-            }
-            .frame(width: 96, alignment: .trailing)
+            .disabled(!(visible && enabled))
         }
-        .frame(height: Self.height)
-        .padding(.horizontal, 8)
-        // A bar, so like the system's it stops growing at the largest non-accessibility size (a
-        // long press shows the large content viewer); "Skip" fits its 96 pt slot.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .padding(.top, topInset)
-        .background(alignment: .top) {
-            // Keeps the step dots legible over the art.
-            LinearGradient(
-                colors: [HydraColors.background.opacity(0.8), HydraColors.background.opacity(0)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: topInset + 96)
-            .allowsHitTesting(false)
+        .font(HydraFont.labelSmall.weight(.regular))
+        .foregroundStyle(HydraColors.placeholder)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .accessibilityHidden(!visible)
+        .onChange(of: failed) { _, failed in
+            if failed { AccessibilityNotification.Announcement("Couldn't finish signing in. Try again.").post() }
         }
-        .animation(HydraMotion.animation(.snappy(duration: 0.3), reduceMotion: reduceMotion), value: page)
     }
 }
 
-private struct StepDot: View {
-    let step: Int
-    let selected: Bool
-    let action: () -> Void
+private struct FootnoteLink: View {
+    let title: String
+    let destination: URL
 
     var body: some View {
-        Button {
-            if !selected { HydraHaptics.tap() }
-            action()
-        } label: {
-            Capsule()
-                .fill(selected ? HydraColors.muted : HydraColors.muted.opacity(0.3))
-                .frame(width: selected ? 22 : 8, height: 6)
-                .frame(width: 30, height: 44)
-                .contentShape(.rect)
+        Link(destination: destination) {
+            Text(title)
+                .underline()
+                .foregroundStyle(HydraColors.body)
+                .contentShape(.rect.inset(by: -12))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Step \(step + 1) of \(pageCount)")
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
-// MARK: - Previews
+private struct StepBar: View {
+    let step: Int
+    let enabled: Bool
+    let onBack: () -> Void
+    let onSkip: () -> Void
+    @Environment(\.layoutDirection) private var layoutDirection
+
+    var body: some View {
+        ZStack {
+            if step > 1 {
+                Button(action: onBack) {
+                    Label("Back", hydraIcon: layoutDirection == .leftToRight ? .chevronLeft : .chevronRight)
+                        .labelStyle(.iconOnly)
+                }
+                .hydraIconButton(.plain, tint: HydraColors.muted)
+                .imageScale(.large)
+                .frame(width: barHeight, height: barHeight)
+                .accessibilityShowsLargeContentViewer()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 10)
+            }
+            if (1..<lastStep).contains(step) {
+                Button("Skip", action: onSkip)
+                    .hydraButton(.text)
+                    .padding(.horizontal, 8)
+                    .frame(minWidth: barHeight, minHeight: barHeight)
+                    .accessibilityShowsLargeContentViewer()
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, 4)
+            }
+        }
+        .frame(height: barHeight)
+        .disabled(!enabled)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .opacity(step == 0 ? 0 : 1)
+        .animation(.standard(600), value: step == 0)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+}
 
 #if DEBUG
 extension OnboardingViewModel {
@@ -554,35 +472,23 @@ private struct OnboardingPreview: View {
     OnboardingPreview()
 }
 
-#Preview("Splash: covers warp in") {
-    OnboardingPreview(debug: OnboardingDebug(clock: 900))
-}
-
-#Preview("Splash: mark traced") {
-    OnboardingPreview(debug: OnboardingDebug(clock: 1_700))
-}
-
-#Preview("Reveal: mark flies to the tile") {
-    OnboardingPreview(debug: OnboardingDebug(clock: Intro.splash + 400))
+#Preview("Splash: tunnel") {
+    OnboardingPreview(debug: OnboardingDebug.open("onboarding.splash1800"))
 }
 
 #Preview("Step 1: library") {
-    OnboardingPreview(debug: OnboardingDebug(page: 0, skipIntro: true))
+    OnboardingPreview(debug: OnboardingDebug.open("onboarding.step1"))
 }
 
 #Preview("Step 2: friends") {
-    OnboardingPreview(debug: OnboardingDebug(page: 1, skipIntro: true))
+    OnboardingPreview(debug: OnboardingDebug.open("onboarding.step2"))
 }
 
 #Preview("Step 3: sign in") {
-    OnboardingPreview(debug: OnboardingDebug(page: 2, skipIntro: true))
+    OnboardingPreview(debug: OnboardingDebug.open("onboarding.step3"))
 }
 
 #Preview("Step 3: sign-in failed") {
     OnboardingPreview(debug: OnboardingDebug.open("onboarding.signInFailed"))
-}
-
-#Preview("Step 3: returning") {
-    OnboardingPreview(debug: OnboardingDebug.open("onboarding.returning"))
 }
 #endif
