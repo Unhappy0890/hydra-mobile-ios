@@ -41,7 +41,7 @@ internal fun SplashTunnel(clock: FloatState, modifier: Modifier = Modifier) {
     LaunchedEffect(view) {
         val tunnel = view ?: return@LaunchedEffect
         snapshotFlow { clock.floatValue }.collect { time ->
-            if (time in Splash.TUNNEL_START..Splash.END) tunnel.show((time - Splash.TUNNEL_START) / 1_000f)
+            if (time in Splash.TUNNEL_START..Splash.GONE) tunnel.show((time - Splash.TUNNEL_START) / 1_000f)
         }
     }
     Box(
@@ -158,7 +158,7 @@ private class TunnelRenderer(
         EGL14.eglQuerySurface(display, surface, EGL14.EGL_HEIGHT, size, 1)
         val (w, h) = size
         val grow = (seconds / 1.2f).coerceIn(0f, 1f)
-        val drain = ((seconds - 0.85f) / 1.3f).coerceIn(0f, 1f)
+        val drain = ((seconds - 1.3f) / 1.5f).coerceIn(0f, 1f)
         GLES30.glViewport(0, 0, w, h)
         GLES30.glUseProgram(program)
         GLES30.glUniform2f(uniforms.getValue("uResolution"), w.toFloat(), h.toFloat())
@@ -167,7 +167,7 @@ private class TunnelRenderer(
         GLES30.glUniform1f(uniforms.getValue("uRatio"), w * density / width)
         GLES30.glUniform1f(uniforms.getValue("uTime"), seconds)
         GLES30.glUniform1f(uniforms.getValue("uReveal"), -1.4f + (1f - (1f - grow) * (1f - grow)) * 7.4f)
-        GLES30.glUniform1f(uniforms.getValue("uDrain"), -4f + drain * drain * 10.5f)
+        GLES30.glUniform1f(uniforms.getValue("uDrain"), -4f + (1f - (1f - drain) * (1f - drain)) * 6f)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         EGL14.eglSwapBuffers(display, surface)
         lowerResolutionWhenSlow()
