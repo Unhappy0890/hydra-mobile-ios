@@ -8,6 +8,10 @@ private let chipBorder = Color.white.opacity(0.16)
 private let hairline = Color.white.opacity(0.1)
 private let youSoft = Color(hex: 0x3A3A3D)
 private let stageSize = CGSize(width: StageFrame.stageWidth, height: StageFrame.stageHeight)
+private let squaresFade = 800.0
+private let friendsFade = 700.0
+private let connectFade = 600.0
+private let connectDelay = 150.0
 
 struct OnboardingStage: View {
     let step: Int
@@ -85,7 +89,7 @@ private struct StageSquares: View {
     let clock: StageClock
 
     var body: some View {
-        LiveWhile(active: step >= 2, linger: 800) { live in
+        LiveWhile(active: step >= 2, linger: squaresFade) { live in
             let time = live ? clock.time : 0
             Canvas { context, size in
                 square(in: context, center: CGPoint(x: size.width / 2, y: 216), side: 320, degrees: 12 + turn(time, 60_000), alpha: 0.06)
@@ -93,7 +97,7 @@ private struct StageSquares: View {
             }
         }
         .opacity(step >= 2 ? 0.3 : 0)
-        .animation(.standard(800), value: step >= 2)
+        .animation(.standard(squaresFade), value: step >= 2)
     }
 
     private func square(in context: GraphicsContext, center: CGPoint, side: Double, degrees: Double, alpha: Double) {
@@ -221,7 +225,7 @@ private struct FriendsOrbit: View {
 
     var body: some View {
         let shown = Array(games.sorted { $0.title.count < $1.title.count }.prefix(Badge.trophy.rawValue))
-        LiveWhile(active: step == 2, linger: 700) { live in
+        LiveWhile(active: step == 2, linger: friendsFade) { live in
             let time = live ? clock.time - start : 0
             ZStack {
                 Canvas { context, size in
@@ -266,7 +270,7 @@ private struct FriendsOrbit: View {
         .scaleEffect(step < 2 ? 0.7 : step == 2 ? 1 : 1.3)
         .animation(.stage(1_100), value: step)
         .opacity(step == 2 ? 1 : 0)
-        .animation(.standard(700), value: step == 2)
+        .animation(.standard(friendsFade), value: step == 2)
         .frame(width: stageSize.width, height: stageSize.height)
     }
 }
@@ -479,7 +483,7 @@ private struct ConnectFlow: View {
     let clock: StageClock
 
     var body: some View {
-        LiveWhile(active: step == 3, linger: 750) { live in
+        LiveWhile(active: step == 3, linger: connectFade + connectDelay) { live in
             let time = live ? clock.time : 0
             ZStack(alignment: .top) {
                 ConnectLines(time: time)
@@ -506,9 +510,9 @@ private struct ConnectFlow: View {
             .frame(width: stageSize.width, height: stageSize.height, alignment: .top)
         }
         .offset(y: step == 3 ? 0 : 16)
-        .animation(.stage(900, delay: 150), value: step == 3)
+        .animation(.stage(900, delay: connectDelay), value: step == 3)
         .opacity(step == 3 ? 1 : 0)
-        .animation(.standard(600, delay: 150), value: step == 3)
+        .animation(.standard(connectFade, delay: connectDelay), value: step == 3)
         .frame(width: stageSize.width, height: stageSize.height)
     }
 }

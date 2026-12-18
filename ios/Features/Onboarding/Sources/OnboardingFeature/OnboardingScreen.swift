@@ -11,6 +11,7 @@ private let panelMaxWidth = 480.0
 private let copySlide = 12.0
 private let barHeight = 48.0
 private let space = "onboarding"
+private let noteFadeMilliseconds = 500.0
 
 public struct OnboardingScreen: View {
     @State private var model: OnboardingViewModel
@@ -229,7 +230,7 @@ private struct StepPanel: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
                 .opacity(step == lastStep ? 1 : 0)
-                .animation(.standard(500), value: step == lastStep)
+                .animation(.standard(noteFadeMilliseconds), value: step == lastStep)
         }
         .padding(.horizontal, 24)
         .frame(maxWidth: panelMaxWidth)
@@ -238,7 +239,7 @@ private struct StepPanel: View {
         .task(id: step) {
             noteSettled = false
             guard step == lastStep else { return }
-            try? await Task.sleep(for: .milliseconds(500))
+            try? await Task.sleep(for: .milliseconds(Int(noteFadeMilliseconds)))
             if !Task.isCancelled { noteSettled = true }
         }
     }

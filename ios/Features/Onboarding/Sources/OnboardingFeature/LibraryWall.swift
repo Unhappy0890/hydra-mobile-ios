@@ -327,6 +327,8 @@ final class WallView: UIView {
     private var requested: Set<WallCover> = []
     private var loadingUnit: Double?
     private static let scrollKey = "scroll"
+    private static let rescaleThreshold = 0.1
+    private static let resizeSettleMilliseconds = 200
     private static let reveal = CAMediaTimingFunction(controlPoints: 0.25, 0.1, 0.25, 1)
     private static let stage = CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1)
 
@@ -440,7 +442,7 @@ final class WallView: UIView {
     }
 
     private func load(_ covers: [WallCover], unit: Double, displayScale: Double) {
-        let rescaled = loadingUnit.map { abs($0 - unit) / $0 >= 0.1 } ?? false
+        let rescaled = loadingUnit.map { abs($0 - unit) / $0 >= Self.rescaleThreshold } ?? false
         if rescaled {
             loading.forEach { $0.cancel() }
             loading = []
@@ -451,7 +453,7 @@ final class WallView: UIView {
         guard !pending.isEmpty else { return }
         requested.formUnion(pending)
         loading.append(Task { [weak self] in
-            if rescaled { try? await Task.sleep(for: .milliseconds(200)) }
+            if rescaled { try? await Task.sleep(for: .milliseconds(Self.resizeSettleMilliseconds)) }
             await withTaskGroup(of: (WallCover, CGImage?).self) { group in
                 for cover in pending {
                     group.addTask { (cover, await WallArt.tile(for: cover, unit: unit, displayScale: displayScale)) }
