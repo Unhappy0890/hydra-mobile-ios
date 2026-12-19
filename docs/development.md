@@ -66,6 +66,7 @@ Both apps test their decoding and mapping against the same JSON files: `android/
 | Workflow | Runs on | Does |
 | --- | --- | --- |
 | `release-apk.yml` | every push, on demand | unit tests and a signed Android APK; on main, also the Play release |
+| `release-play.yml` | on demand, main only | sends the build on internal testing to production on Google Play, with release notes |
 | `release-testflight.yml` | pushes to main that touch `ios/`, `VERSION` or the workflow, on demand | HydraKit tests and a TestFlight build |
 | `analytics-control.yml` | on demand, main only | changes the share of devices that send usage data |
 
@@ -94,5 +95,16 @@ Settings > App > About Hydra shows the version and the build. Every build of the
 **Android.** Change `VERSION` in a pull request: `0.1.8` to `0.1.9`, then `0.2.0`. When it reaches main, CI uploads that build to Google Play's internal testing track and tags the commit `v0.1.9`. While the version already has a tag, merges to main only build an APK. If a release fails or is cancelled before the upload there is no tag, so the next merge to main releases it. A version lower than the latest release fails the build on main.
 
 If a merge lands while a release is still uploading, its APK is also named like a release, but it isn't uploaded or tagged. The tag shows which commit was released.
+
+**Android, to everyone.** Once the build on internal testing is good, run [Release to Google Play](https://github.com/hydralauncher/hydra-mobile/actions/workflows/release-play.yml) from the Actions tab. Nothing is rebuilt: production gets the build that was tested, and Google reviews it before people do.
+
+- `version` must be the one on internal testing.
+- The release notes are up to 500 characters per language. English is required; add the others when the app's users should read them in their own language. Type `\n` for a new line.
+- `rollout` below 100 gives the update to that share of people. Run it again with a higher number to go further. To stop a rollout, halt it in Play Console.
+- `check-only` asks Google Play whether it accepts the release, and sends nothing.
+
+It stops if Google is already reviewing something, so it never cancels a review. The upload to internal testing doesn't have that guard: don't merge a new `VERSION` while a production release is in review, because Google would start the review over.
+
+The service account needs the Play Console permission to release this app to production.
 
 **iOS.** Every push to main that touches `ios/` ships to TestFlight; it doesn't wait for `VERSION` to change. The build number is `<workflow run>.<attempt>`, and dSYMs are kept as an artifact for 90 days. Apple holds the distribution certificate (cloud signing), so CI only needs an App Store Connect API key. It must be a team key with the Admin role: lower roles can upload, but cloud signing refuses them.
