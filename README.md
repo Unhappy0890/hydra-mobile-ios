@@ -80,7 +80,7 @@ open ios/Hydra.xcodeproj
 
 ## Contributing
 
-Hydra doesn't accept outside pull requests. Issues are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).
+The Hydra team develops this app, and it doesn't accept outside pull requests. Issues are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Contributors
 

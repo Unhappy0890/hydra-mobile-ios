@@ -1,6 +1,6 @@
 # Development
 
-How to build, test and release the two apps. [AGENTS.md](../AGENTS.md) has the rules for changing them, [android/AGENTS.md](../android/AGENTS.md) and [ios/AGENTS.md](../ios/AGENTS.md) the conventions of each one.
+Notes for the team working on Hydra Mobile: how to build, test and release the two apps. [AGENTS.md](../AGENTS.md) has the rules for changing them, [android/AGENTS.md](../android/AGENTS.md) and [ios/AGENTS.md](../ios/AGENTS.md) the conventions of each one.
 
 ## Environments
 
@@ -65,24 +65,24 @@ Both apps test their decoding and mapping against the same JSON files: `android/
 
 | Workflow | Runs on | Does |
 | --- | --- | --- |
-| `release-apk.yml` | every push, pull requests from forks, on demand | unit tests and a signed Android APK; on main, also the Play release |
+| `release-apk.yml` | every push, on demand | unit tests and a signed Android APK; on main, also the Play release |
 | `release-testflight.yml` | pushes to main that touch `ios/`, `VERSION` or the workflow, on demand | HydraKit tests and a TestFlight build |
 | `analytics-control.yml` | on demand, main only | changes the share of devices that send usage data |
 
 Don't rename `release-apk.yml` or `release-testflight.yml`. Their run numbers are the Android `versionCode` and the iOS build number, and a renamed workflow starts again at 1, which the stores refuse.
 
-CI gets every key and credential from repository secrets, which are managed outside this repository. Pull requests from forks can't read them: their APK is signed with a throwaway debug key, has a placeholder Firebase config without push, and is suffixed `-debug-signed`.
+CI gets every key and credential from repository secrets, which are managed outside this repository. Push your branches here, not to a fork, which can't read them. Dependabot can't either, so its builds get a throwaway signing key and no push.
 
 ### Android builds
 
 Each run keeps two artifacts for 7 days: `hydra-mobile-<versionName>.apk`, unzipped so it installs straight from the phone, and `hydra-mobile-<versionName>-mapping`, the R8 mapping that makes crash stack traces readable.
 
-Only main builds the real app, against production. Every other branch, and every fork PR, builds Hydra Staging.
+Only main builds the real app, against production. Every other branch builds Hydra Staging.
 
 | Build | `versionName` | `versionCode` |
 | --- | --- | --- |
 | release from main | `0.1.9` | workflow run number |
-| main between releases, any other branch, fork PR | `0.1.9-<branch>-<sha>` | workflow run number |
+| main between releases, any other branch | `0.1.9-<branch>-<sha>` | workflow run number |
 | local | `0.1.9-local` | `1` |
 
 Settings > App > About Hydra shows the version and the build. Every build of the same app shares one signing key, so a newer one installs over an older one without losing data. Never replace that key: installed apps couldn't update.

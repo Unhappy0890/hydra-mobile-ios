@@ -77,11 +77,11 @@ jobs:
       - name: Release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          IS_FORK_PR: ${{ github.event_name == 'pull_request' }}
+          NO_SECRETS: ${{ github.event_name == 'pull_request' || github.actor == 'dependabot[bot]' }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            if [ "$IS_FORK_PR" = "true" ]; then
-              echo "::warning::Fork PRs can't read the release keystore; this APK is signed with a throwaway debug key and won't install over QA builds."
+            if [ "$NO_SECRETS" = "true" ]; then
+              echo "::warning::Forks and Dependabot can't read the release keystore; this APK is signed with a throwaway debug key and won't install over QA builds."
               echo "APK_NAME=$APK_NAME-debug-signed" >> "$GITHUB_ENV"
               exit 0
             fi
@@ -94,11 +94,11 @@ jobs:
       - name: Firebase config
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets[env.GOOGLE_SERVICES_SECRET] }}
-          IS_FORK_PR: ${{ github.event_name == 'pull_request' }}
+          NO_SECRETS: ${{ github.event_name == 'pull_request' || github.actor == 'dependabot[bot]' }}
         run: |
           if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-            if [ "$IS_FORK_PR" = "true" ]; then
-              echo "::warning::Fork PRs can't read $GOOGLE_SERVICES_SECRET; this APK uses a placeholder Firebase config and won't receive push notifications."
+            if [ "$NO_SECRETS" = "true" ]; then
+              echo "::warning::Forks and Dependabot can't read $GOOGLE_SERVICES_SECRET; this APK uses a placeholder Firebase config and won't receive push notifications."
               cat > android/app/google-services.json <<'JSON'
           {
             "project_info": {
