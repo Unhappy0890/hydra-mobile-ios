@@ -83,7 +83,7 @@ androidComponents {
     onVariants { variant ->
         val versionCode = providers.environmentVariable("VERSION_CODE").map { it.toInt() }
         val versionName = providers.environmentVariable("VERSION_NAME")
-        val localVersionName = providers.fileContents(rootProject.layout.projectDirectory.file("VERSION"))
+        val localVersionName = providers.fileContents(rootProject.layout.projectDirectory.file("../VERSION"))
             .asText.map { "${it.trim()}-local" }
         variant.outputs.forEach { output ->
             output.versionCode.set(versionCode.orElse(1))

@@ -29,16 +29,16 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       is-release: ${{ steps.version.outputs.is-release }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
 
       # By default only main saves the cache, so every push to a branch rebuilt everything that
       # differs from main. The key lets the configuration cache be saved too.
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: false
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
@@ -99,7 +99,7 @@ jobs:
           if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
             if [ "$IS_FORK_PR" = "true" ]; then
               echo "::warning::Fork PRs can't read $GOOGLE_SERVICES_SECRET; this APK uses a placeholder Firebase config and won't receive push notifications."
-              cat > app/google-services.json <<'JSON'
+              cat > android/app/google-services.json <<'JSON'
           {
             "project_info": {
               "project_number": "000000000000",
@@ -125,13 +125,14 @@ jobs:
             echo "::error::$GOOGLE_SERVICES_SECRET secret is missing (managed by Pulumi in hydra-api/infra)."
             exit 1
           fi
-          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
+          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
           echo "CRASHLYTICS_ENABLED=true" >> "$GITHUB_ENV"
 
       # Tests run against the release variant in the same Gradle invocation as the APK, so every
       # module compiles once instead of once for debug and again for release. AGP 9 only creates
       # unit test tasks for debug unless told otherwise; local builds keep that default.
       - name: Test and build
+        working-directory: android
         env:
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -156,7 +157,7 @@ jobs:
 
       - name: Upload test reports
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-reports
           path: "**/build/reports/tests/"
@@ -165,7 +166,7 @@ jobs:
 
       # Uploaded unzipped, so QA can download and install straight from the phone.
       - name: Upload APK
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: ${{ runner.temp }}/dist/${{ env.APK_NAME }}.apk
           archive: false
@@ -174,7 +175,7 @@ jobs:
 
       # R8 obfuscates release builds; this deobfuscates stack traces from QA crash reports.
       - name: Upload R8 mapping
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.APK_NAME }}-mapping
           path: ${{ runner.temp }}/dist/${{ env.APK_NAME }}-mapping.txt
@@ -183,7 +184,7 @@ jobs:
 
       - name: Upload Play bundle
         if: steps.version.outputs.is-release == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: play-bundle
           path: ${{ runner.temp }}/play/
@@ -193,7 +194,7 @@ jobs:
       # Read back from the built APK's metadata, so the summary shows what Gradle actually produced.
       - name: Summary
         run: |
-          meta=app/build/outputs/apk/release/output-metadata.json
+          meta=android/app/build/outputs/apk/release/output-metadata.json
           code="$(jq -r '.elements[0].versionCode' "$meta")"
           name="$(jq -r '.elements[0].versionName' "$meta")"
           echo "Built versionCode $code, versionName $name"
@@ -231,7 +232,7 @@ jobs:
             echo "is-release=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: steps.unreleased.outputs.is-release == 'true'
         with:
           name: play-bundle
@@ -249,7 +250,7 @@ jobs:
 
       - name: Upload to Play internal testing
         if: steps.unreleased.outputs.is-release == 'true'
-        uses: r0adkll/upload-google-play@v1.1.5
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: gg.hydralauncher.mobile

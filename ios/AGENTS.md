@@ -1,19 +1,23 @@
 # Hydra iOS: conventions for everyone working in `ios/`
 
-The iOS app is a native Swift/SwiftUI port of the Android app in this repo, with 1:1 feature
-parity. **Android is the spec**: every screen, state, action, string, edge case and API call in
-the Kotlin code exists here too, unless this file says otherwise. When this file and your own
-habits disagree, follow this file. When the Kotlin and this file disagree about *behaviour*, follow
-the Kotlin and say so in your report.
+Read [the root AGENTS.md](../AGENTS.md) first. Its main rule applies to every change here: Android
+and iOS have 1:1 feature parity, so what you change in `ios/` also changes in `android/`.
+
+The iOS app is native Swift/SwiftUI, built from the Android app in this repo. **Android is the
+spec**: every screen, state, action, string, edge case and API call in the Kotlin code exists here
+too, unless this file or [PARITY.md](PARITY.md) says otherwise. When this file and your own habits
+disagree, follow this file. When the Kotlin and this file disagree about *behaviour*, follow the
+Kotlin and say so in the pull request.
 
 - Minimum iOS 26, Swift 6 language mode (strict concurrency), Xcode 27. No fallbacks for older iOS.
 - Apple frameworks only. One exception: PostHog's iOS SDK (`posthog-ios`) for analytics, as Android
   uses `posthog-android`. Push goes through APNs directly (no Firebase); crash reports use MetricKit.
-- Design reference for every Liquid Glass surface: the design canvas
-  https://claude.ai/artifact/AjaSwVYqLeqZBvjsUF6hso (tab bar, top bars, buttons, inputs, sheets).
-- Dark only. English only (copy is verbatim from the Android `strings.xml` files).
+- Dark only. English only for now (copy is verbatim from the Android `strings.xml` files). Android
+  is also in Brazilian Portuguese, Russian and Spanish; that gap is open.
 
 ## Layout
+
+Arrows point to the Android module in `../android/`.
 
 ```
 ios/
@@ -32,17 +36,6 @@ ios/
 Dependency rules (enforced by the package graph): features depend on HydraKit + HydraDesign and
 **never on each other**. Cross-feature navigation goes through `AppRoute` (HydraUI); the app target
 maps routes to screens in `App/RouteDestination.swift`.
-
-## Ownership while agents work in parallel
-
-You own only the directories your brief names. Don't edit anything else: not another feature, not
-`Package.swift` files, not `HydraDependencies.swift`, not `App/`. If you need a change outside your
-directories (a new `AppRoute` case, a repository method, a design component), make the smallest
-change that unblocks you **inside your own directories** if possible, otherwise list the exact
-change you need under "Requests" in your final report. The orchestrator applies shared changes.
-
-The one standing exception: a data-layer brief may replace its own `pending` arguments in
-`HydraData/HydraDependencies+Live.swift`.
 
 ## Kotlin → Swift mapping
 
@@ -99,7 +92,7 @@ Port the KDoc comments that explain *why*; drop the ones that restate the code.
   state). Everything is `Sendable`; protect mutable state with an actor or `Mutex` (`Synchronization`).
 - Mappers (`Mappers.kt`) become `extension FooDTO { func toModel() -> Foo }` or static functions in
   `HydraData/Mapping/<Domain>Mapping.swift`, and are unit-tested like the Kotlin ones.
-- Port every Kotlin test in `core/data/src/test` for the code you port (Swift Testing: `import Testing`,
+- Port every Kotlin test in `../android/core/data/src/test` for the code you port (Swift Testing: `import Testing`,
   `@Test`, `#expect`). Fake the network with `StubURLProtocol`-style sessions or fake protocols.
 
 ## UI layer
@@ -154,8 +147,8 @@ final class LibraryViewModel {
 
 ## Building and testing
 
-Use your own DerivedData folder (the brief gives one) so parallel builds don't collide, and the
-simulator the brief assigns (`Hydra 1`…`Hydra 4`, iPhone 18 Pro, iOS 27).
+In the commands below, `<dd>` is a DerivedData folder of your own, so parallel builds don't collide,
+and `<sim>` is the name of your simulator.
 
 ```sh
 # HydraKit: fast, on the host
@@ -163,7 +156,7 @@ cd ios/Packages/HydraKit && swift build && swift test
 
 # HydraDesign / a feature package, for the simulator
 cd ios/Packages/HydraDesign && xcodebuild -scheme HydraDesign-Package -destination 'generic/platform=iOS Simulator' -derivedDataPath <dd> build
-cd ios/Features/Library && xcodebuild -scheme LibraryFeature -destination 'platform=iOS Simulator,name=Hydra 2' -derivedDataPath <dd> test
+cd ios/Features/Library && xcodebuild -scheme LibraryFeature -destination 'platform=iOS Simulator,name=<sim>' -derivedDataPath <dd> test
 
 # The whole app
 xcodebuild -project ios/Hydra.xcodeproj -scheme Hydra -destination 'generic/platform=iOS Simulator' -derivedDataPath <dd> build
@@ -218,15 +211,14 @@ first state for a feature. Real taps, swipes and long-presses are covered by the
 List the states your feature supports in a comment at the top of its entry screen.
 
 Previews and view-model tests use the same fakes (`FakeLibraryRepository()`, `HydraDependencies.fake()`).
-Look at what you built, next to the Android screen's code, and fix what's off before you report.
+Look at what you built, next to the Android screen's code, and fix what's off before you open a pull
+request.
 
 ## Definition of done
 
-1. Everything in the Kotlin files your brief lists is ported: no stubs, no `fatalError`, no
-   `TODO` unless the brief allows it, no screens or states left out.
+1. Everything in the matching Kotlin files is here: no stubs, no `fatalError`, no `TODO`, no screens
+   or states left out.
 2. Builds with **zero warnings** (strict concurrency included) and all tests pass.
-3. Tests: every Kotlin test for your code is ported, plus tests for mappers and view-model logic.
-4. Only your directories changed (`git status`/`git diff --stat` to check).
-5. Commit on your branch with a clear message, ending with the attribution line the brief gives.
-6. Final report: branch and commit SHA; what you ported (Kotlin file → Swift file); any deviation
-   from Android behaviour and why; requests for shared changes; anything you couldn't verify.
+3. Tests: every Kotlin test for the code is ported, plus tests for mappers and view-model logic.
+4. `PARITY.md` has a line for each behaviour you added or changed.
+5. The pull request says what differs from Android and why, and what you couldn't verify.

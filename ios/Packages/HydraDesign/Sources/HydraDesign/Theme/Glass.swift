@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Liquid Glass, Hydra's way. The design canvas (https://claude.ai/artifact/AjaSwVYqLeqZBvjsUF6hso)
-/// is the reference for every glass surface.
+/// Liquid Glass, Hydra's way. Every glass surface in the app is built from this file.
 ///
 /// Rules:
 /// - Glass is for the navigation layer only: toolbars, the tab bar, floating buttons, sheets,

@@ -1,6 +1,6 @@
 # Hydra iOS parity checklist
 
-Acceptance checklist for the iOS port (`ios/`) against the Android app (`app/`, `core/`, `feature/*`). Android is the spec (see `ios/AGENTS.md`). One section per module; each line is a user-visible behaviour a reviewer can verify on the simulator or in code. Citations are `File.kt:line` in the Android tree. `⚠︎` marks easy-to-miss behaviour (subtle state rules, race guards, special cases). Each section or screen ends with a **Possible gaps** list: Android behaviours with no iOS equivalent evident in `ios/AGENTS.md` or `AppRoute.swift`.
+Acceptance checklist for the iOS port (`ios/`) against the Android app (`app/`, `core/` and `feature/*` in `android/`). Android is the spec (see `ios/AGENTS.md`). One section per module; each line is a user-visible behaviour a reviewer can verify on the simulator or in code. Citations are `File.kt:line` in the Android tree. `⚠︎` marks easy-to-miss behaviour (subtle state rules, race guards, special cases). Each section or screen ends with a **Possible gaps** list: Android behaviours with no iOS equivalent evident in `ios/AGENTS.md` or `AppRoute.swift`.
 
 Reviewer tip: run the simulator with `-HydraFakes YES` and `-HydraRoute <case>` (see `ios/AGENTS.md`) to reach a screen directly.
 
@@ -17,7 +17,7 @@ Reviewer tip: run the simulator with `-HydraFakes YES` and `-HydraRoute <case>` 
 | Navigation routes (`@Serializable` routes) | `AppRoute` + `NavigationLink(value:)` / `@Environment(\.navigate)`; mapped in `App/RouteDestination.swift` | AGENTS.md, AppRoute.swift |
 | Tab switching | `@Environment(\.selectTab)` with `AppTab` (home, library, friends, ranking, settings) | AGENTS.md, AppRoute.swift |
 | Sign-in gating | `@Environment(\.account)` (`signedIn`, `requestSignIn()`) | AGENTS.md |
-| Back-to-Home on system back from non-Home tab | dropped: iOS has no system back (task brief; not stated in AGENTS.md) | task brief |
+| Back-to-Home on system back from non-Home tab | dropped: iOS has no system back | here |
 | FCM push | APNs directly (no Firebase) | AGENTS.md |
 | Firebase Crashlytics | MetricKit | AGENTS.md |
 | posthog-android | `posthog-ios` | AGENTS.md |
