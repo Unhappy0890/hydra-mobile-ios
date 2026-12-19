@@ -1,17 +1,16 @@
-*.iml
-.gradle/
-.kotlin/
-/local.properties
-/.idea/
 .DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-build/
+.idea/
+.env
+.env.*
+!.env.example
 
-# Signing keys live in Pulumi (hydra-api/infra), never in the repo
+# Credentials and signing files never go in the repo. CI gets them from repository secrets.
 *.jks
 *.keystore
-
-app/google-services.json
+*.p12
+*.p8
+*.pem
+*.cer
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
