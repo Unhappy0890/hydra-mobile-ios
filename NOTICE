@@ -1,0 +1,26 @@
+Hydra Mobile
+Copyright (c) 2026 Los Broxas
+
+Licensed under the Apache License, Version 2.0, with the "Commons Clause"
+License Condition v1.0. See the LICENSE file.
+
+Files under other licenses
+--------------------------
+
+These parts of the repository are not under Hydra's license; each keeps its
+own.
+
+- The Noto Sans fonts (android/core/designsystem/src/main/res/font/): SIL Open
+  Font License 1.1. Text: android/core/designsystem/OFL.txt.
+- Icons drawn from Lucide's path data
+  (android/core/designsystem/.../icon/HydraIcons.kt): ISC License, with parts
+  from Feather under the MIT License. Text:
+  android/core/designsystem/LUCIDE-LICENSE.txt.
+- The Gradle wrapper (android/gradlew, android/gradlew.bat and
+  android/gradle/wrapper/): Apache License 2.0.
+
+Libraries that Gradle and Swift Package Manager download at build time keep
+their own licenses too. android/gradle/libs.versions.toml and the packages of
+ios/Hydra.xcodeproj list them.
+
+Store, console and game names, logos and artwork belong to their owners.

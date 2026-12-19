@@ -1,0 +1,98 @@
+# Development
+
+How to build, test and release the two apps. [AGENTS.md](../AGENTS.md) has the rules for changing them, [android/AGENTS.md](../android/AGENTS.md) and [ios/AGENTS.md](../ios/AGENTS.md) the conventions of each one.
+
+## Environments
+
+Both apps talk to Hydra's API and open Hydra's hosted sign-in page. There are two environments, and accounts and sessions don't carry over between them.
+
+| | Production | Staging |
+| --- | --- | --- |
+| API | `hydra-api-us-east-1.losbroxas.org` | `api-staging.hydralauncher.gg` |
+| Sign-in page | `auth.hydralauncher.gg` | `auth-staging.hydralauncher.gg` |
+| Android | the default | `-Phydra.env=staging` |
+| iOS | `HYDRA_ENVIRONMENT=production` | the default |
+
+## Android
+
+You need JDK 17 or later (Android Studio's bundled one works) and the Android SDK with platform 37. Run everything from `android/`:
+
+```sh
+cd android
+./gradlew :app:assembleDebug           # APK in app/build/outputs/apk/debug
+./gradlew testDebugUnitTest            # every module's unit tests
+./gradlew :feature:library:lintDebug   # lint one module, missing translations included
+```
+
+`./gradlew :app:assembleRelease` signs with the debug key unless `SIGNING_STORE_FILE`, `SIGNING_STORE_PASSWORD` and `SIGNING_KEY_ALIAS` point at a keystore.
+
+A staging build is a separate app: its ID is `gg.hydralauncher.mobile.staging` and it's called "Hydra Staging", so it installs next to the normal one.
+
+Push and Crashlytics need `android/app/google-services.json` (gitignored) from the Firebase project that matches the environment. A file from the wrong project fails the build with "No matching client found". Without the file the app builds, but has no push.
+
+## iOS
+
+You need a Mac with Xcode 27. Open `ios/Hydra.xcodeproj`, or build from the command line:
+
+```sh
+(cd ios/Packages/HydraKit && swift test)   # models, network and data, on the Mac itself
+xcodebuild -project ios/Hydra.xcodeproj -scheme Hydra -destination 'generic/platform=iOS Simulator' build
+```
+
+Debug builds started with `-HydraFakes YES` run on fake data, signed in, without a server. [ios/AGENTS.md](../ios/AGENTS.md) lists the other launch arguments.
+
+## Where the data comes from
+
+| Area | Source |
+| --- | --- |
+| Home, search, similar games | Hydra API `/catalogue/*` |
+| Game page: artwork, stats, HowLongToBeat, achievements, reviews | Hydra API `/games/{shop}/{objectId}/*` |
+| Game page: description, developer, release date, screenshots, trailers | Steam store `appdetails`, as on desktop |
+| Sign-in and sign-up | Hydra's hosted page in a web view. The app catches its `hydralauncher://auth?payload=…` redirect, keeps the tokens encrypted on the device (Android Keystore, iOS Keychain), refreshes them through `/auth/refresh` and revokes them with `/auth/logout` on sign-out |
+| Your account, library and collections | `/profile/me`, `/profile/games` (steam and epic, then launchbox in its own call, as desktop does), `/profile/games/collections` |
+| Profiles | `/users/{id}/*` with your session, so friends-only profiles open for friends |
+| Friends, requests, blocking | `/profile/friends`, `/profile/friend-requests`, `/users/{id}/block`. A friend code is the user's ID, which is case-sensitive |
+| Chat | `/profile/chats/*`, and a WebSocket authorised by `/auth/realtime` |
+| Review threads | `/games/{shop}/{objectId}/reviews/{id}/answers`, oldest first, 20 a page. Replying needs an hour of playtime, as on desktop |
+| Review languages | The API's machine translation for the device language, with a "Show original" toggle. Base languages are compared, so pt-BR reads pt reviews as written |
+| Achievement unlocks | `/users/{your id}/games/achievements`. Without Hydra Cloud the API only reports the current session's unlocks |
+| Rankings | `/leaderboards/*`. The tab shows while `/features` lists `GLOBAL_LEADERBOARDS` |
+| Recent searches | On the device |
+
+Both apps test their decoding and mapping against the same JSON files: `android/core/*/src/test/resources`, copied to `ios/Packages/HydraKit/Tests/*/Fixtures`. They are anonymised captures of real responses, except `answers.json`, which follows the API's reply format with the IDs of `reviews.json`.
+
+## CI
+
+| Workflow | Runs on | Does |
+| --- | --- | --- |
+| `release-apk.yml` | every push, pull requests from forks, on demand | unit tests and a signed Android APK; on main, also the Play release |
+| `release-testflight.yml` | pushes to main that touch `ios/`, `VERSION` or the workflow, on demand | HydraKit tests and a TestFlight build |
+| `analytics-control.yml` | on demand, main only | changes the share of devices that send usage data |
+
+Don't rename `release-apk.yml` or `release-testflight.yml`. Their run numbers are the Android `versionCode` and the iOS build number, and a renamed workflow starts again at 1, which the stores refuse.
+
+CI gets every key and credential from repository secrets, which are managed outside this repository. Pull requests from forks can't read them: their APK is signed with a throwaway debug key, has a placeholder Firebase config without push, and is suffixed `-debug-signed`.
+
+### Android builds
+
+Each run keeps two artifacts for 7 days: `hydra-mobile-<versionName>.apk`, unzipped so it installs straight from the phone, and `hydra-mobile-<versionName>-mapping`, the R8 mapping that makes crash stack traces readable.
+
+Only main builds the real app, against production. Every other branch, and every fork PR, builds Hydra Staging.
+
+| Build | `versionName` | `versionCode` |
+| --- | --- | --- |
+| release from main | `0.1.9` | workflow run number |
+| main between releases, any other branch, fork PR | `0.1.9-<branch>-<sha>` | workflow run number |
+| local | `0.1.9-local` | `1` |
+
+Settings > App > About Hydra shows the version and the build. Every build of the same app shares one signing key, so a newer one installs over an older one without losing data. Never replace that key: installed apps couldn't update.
+
+## Releases
+
+`VERSION` holds the version of both apps.
+
+**Android.** Change `VERSION` in a pull request: `0.1.8` to `0.1.9`, then `0.2.0`. When it reaches main, CI uploads that build to Google Play's internal testing track and tags the commit `v0.1.9`. While the version already has a tag, merges to main only build an APK. If a release fails or is cancelled before the upload there is no tag, so the next merge to main releases it. A version lower than the latest release fails the build on main.
+
+If a merge lands while a release is still uploading, its APK is also named like a release, but it isn't uploaded or tagged. The tag shows which commit was released.
+
+**iOS.** Every push to main that touches `ios/` ships to TestFlight; it doesn't wait for `VERSION` to change. The build number is `<workflow run>.<attempt>`, and dSYMs are kept as an artifact for 90 days. Apple holds the distribution certificate (cloud signing), so CI only needs an App Store Connect API key. It must be a team key with the Admin role: lower roles can upload, but cloud signing refuses them.
