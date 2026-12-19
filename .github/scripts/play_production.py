@@ -22,6 +22,9 @@ API = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 SCOPE = "https://www.googleapis.com/auth/androidpublisher"
 
+REQUEST_TIMEOUT_SECONDS = 60
+TOKEN_LIFETIME_SECONDS = 600
+ERROR_TEXT_LIMIT = 500
 NOTES_LIMIT = 500
 # The app has one Spanish translation, Play has one Spanish per region.
 NOTES_LANGUAGES = {
@@ -90,16 +93,16 @@ def request(method, url, token=None, body=None, form=None):
         data = b""
     try:
         with urllib.request.urlopen(
-            urllib.request.Request(url, data=data, headers=headers, method=method), timeout=60
+            urllib.request.Request(url, data=data, headers=headers, method=method),
+            timeout=REQUEST_TIMEOUT_SECONDS,
         ) as response:
             return json.loads(response.read() or b"{}")
     except urllib.error.HTTPError as error:
         text = error.read().decode(errors="replace")
         try:
-            details = json.loads(text)
-            message = details["error"]["message"]
+            message = json.loads(text)["error"]["message"]
         except (ValueError, KeyError, TypeError):
-            message = text[:500]
+            message = text[:ERROR_TEXT_LIMIT]
         if error.code == 403:
             message += (
                 " (in Play Console, the service account needs the permission to release to"
@@ -118,7 +121,7 @@ def access_token(account):
         "scope": SCOPE,
         "aud": TOKEN_URL,
         "iat": now,
-        "exp": now + 600,
+        "exp": now + TOKEN_LIFETIME_SECONDS,
     }
     unsigned = b".".join(
         encode(json.dumps(part).encode()) for part in ({"alg": "RS256", "typ": "JWT"}, claims)
