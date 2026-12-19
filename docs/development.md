@@ -71,7 +71,7 @@ Both apps test their decoding and mapping against the same JSON files: `android/
 
 Don't rename `release-apk.yml` or `release-testflight.yml`. Their run numbers are the Android `versionCode` and the iOS build number, and a renamed workflow starts again at 1, which the stores refuse.
 
-CI gets every key and credential from repository secrets, which are managed outside this repository. Push your branches here, not to a fork: a fork can't read the secrets, so its builds get a throwaway signing key and no push.
+CI gets every key and credential from repository secrets, which are managed outside this repository. Push your branches here, not to a fork, which can't read them. Dependabot can't either, so its builds get a throwaway signing key and no push.
 
 ### Android builds
 
