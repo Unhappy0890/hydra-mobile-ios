@@ -1,6 +1,6 @@
 # Hydra Mobile: rules for everyone working in this repo
 
-Hydra Mobile is one product built as two native apps: `android/` (Kotlin, Jetpack Compose) and `ios/` (Swift, SwiftUI). These rules are for people and coding agents alike.
+Hydra Mobile is one product built as two native apps: `android/` (Kotlin, Jetpack Compose) and `ios/` (Swift, SwiftUI). These rules are for the Hydra team and its coding agents. The code is public, but the repo takes no pull requests from outside the team.
 
 Before you change a platform, read its conventions too: [android/AGENTS.md](android/AGENTS.md) or [ios/AGENTS.md](ios/AGENTS.md). [docs/development.md](docs/development.md) covers environments, CI and releases.
 
@@ -90,12 +90,12 @@ Shared by both apps, at the root: `VERSION`, `.github/workflows/`, `docs/` and t
 
 Smaller ones are in `ios/PARITY.md`, under "Possible gaps" in each section and "Cross-cutting gaps" at the end. Closing one is always welcome. Adding one needs a reason.
 
-## This repository is public
+## Public to read, closed to outside changes
 
-Everything here is visible to anyone, history, pull requests and CI logs included.
+Everything here is visible to anyone, history, pull requests and CI logs included. Only the repository's collaborators can open pull requests, as in hydralauncher/hydra, so don't write docs, templates or workflows that invite or expect outside ones. [CONTRIBUTING.md](CONTRIBUTING.md) tells everyone else how they can help.
 
 - Never commit credentials: keystores, `.p8` or `.p12` files, `google-services.json`, tokens, `.env` files. CI gets them from repository secrets. If one slips in, tell the maintainers at once: it has to be replaced, because deleting the commit isn't enough.
-- Never print a secret in a workflow, and never run code from a fork's pull request with access to secrets (no `pull_request_target`).
+- Never print a secret in a workflow, and don't use `pull_request_target`, which gives secrets to code from a pull request.
 - Test fixtures and screenshots hold no real people: no real names, user IDs, avatars, messages or emails.
 - Pin GitHub Actions to a commit, with the version in a comment.
 - Don't rename `release-apk.yml` or `release-testflight.yml`: their run numbers are the build numbers the stores see.

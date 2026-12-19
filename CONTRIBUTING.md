@@ -1,6 +1,6 @@
 # Contributing
 
-Hydra doesn't accept pull requests from outside the team. Only the repository's collaborators can open them.
+Hydra doesn't accept pull requests from outside the team. Only the repository's collaborators can open them, the same as in [hydralauncher/hydra](https://github.com/hydralauncher/hydra).
 
 You can still help:
 
@@ -9,6 +9,6 @@ You can still help:
 - **Security problems:** never in an issue. Follow [SECURITY.md](SECURITY.md).
 - **Forks:** you may fork, change and share Hydra Mobile under its [license](LICENSE), but you may not sell it.
 
-## For collaborators
+## For the team
 
 Read [AGENTS.md](AGENTS.md) first. The rule that matters most: Android and iOS have the same features, so a change to one app comes with the same change to the other.
