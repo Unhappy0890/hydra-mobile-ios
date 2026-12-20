@@ -1,7 +1,7 @@
 package gg.hydralauncher.mobile.core.ui
 
 class ActionCooldown<K>(
-    private val windowMillis: Long = 500,
+    private val windowMillis: Long = DEFAULT_WINDOW_MILLIS,
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private val running = mutableSetOf<K>()
@@ -17,5 +17,9 @@ class ActionCooldown<K>(
 
     fun finish(key: K) {
         running.remove(key)
+    }
+
+    companion object {
+        const val DEFAULT_WINDOW_MILLIS = 500L
     }
 }

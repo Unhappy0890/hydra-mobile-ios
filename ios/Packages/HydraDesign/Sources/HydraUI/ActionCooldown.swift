@@ -1,12 +1,14 @@
 import Foundation
 
 public final class ActionCooldown<Key: Hashable> {
+    public static var defaultWindow: Duration { .milliseconds(500) }
+
     private let window: Duration
     private let now: () -> ContinuousClock.Instant
     private var running: Set<Key> = []
     private var startedAt: [Key: ContinuousClock.Instant] = [:]
 
-    public init(window: Duration = .milliseconds(500), now: @escaping () -> ContinuousClock.Instant = { .now }) {
+    public init(window: Duration = ActionCooldown.defaultWindow, now: @escaping () -> ContinuousClock.Instant = { .now }) {
         self.window = window
         self.now = now
     }
