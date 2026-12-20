@@ -85,7 +85,7 @@ enum ProfileDebug {
             case "notFound": self = .notFound
             case "error": self = .error
             case "loading": self = .loading
-            case "badges": self = .badges
+            case "badges", "badgeDetail": self = .badges
             case "friends": self = .friends
             case "reportSouvenir": self = .souvenir
             default: return nil

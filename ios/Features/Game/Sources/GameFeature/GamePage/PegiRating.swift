@@ -85,52 +85,49 @@ struct PegiSheet: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 16) {
-                    PegiBadge(age: rating.age)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("PEGI \(rating.age)")
-                            .font(HydraFont.titleLarge)
-                            .foregroundStyle(HydraColors.muted)
-                            .accessibilityAddTraits(.isHeader)
-                        Text("Suitable for ages \(rating.age) and over")
-                            .font(HydraFont.body)
-                            .foregroundStyle(HydraColors.secondary)
-                    }
-                }
-                if !rating.descriptors.isEmpty {
-                    Text("CONTENT")
-                        .font(HydraFont.overline)
-                        .tracking(HydraFont.Tracking.overline)
-                        .foregroundStyle(HydraColors.secondary)
-                        .padding(.top, 24)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 16) {
+                PegiBadge(age: rating.age)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("PEGI \(rating.age)")
+                        .font(HydraFont.titleLarge)
+                        .foregroundStyle(HydraColors.muted)
                         .accessibilityAddTraits(.isHeader)
-                    FlowLayout(spacing: 8, lineSpacing: 8) {
-                        ForEach(rating.descriptors, id: \.self) { DescriptorTag(text: $0) }
-                    }
-                    .padding(.top, 8)
+                    Text("Suitable for ages \(rating.age) and over")
+                        .font(HydraFont.body)
+                        .foregroundStyle(HydraColors.secondary)
                 }
-                HydraDivider()
-                    .padding(.top, 20)
-                Text("PEGI rates games for Europe. Ratings in other regions can differ.")
-                    .font(HydraFont.bodySmall)
-                    .foregroundStyle(HydraColors.secondary)
-                    .padding(.top, 16)
-                Button {
-                    openURL(Pegi.labelsURL)
-                } label: {
-                    Label("What PEGI ratings mean", hydraIcon: .externalLink)
-                        .frame(maxWidth: .infinity)
-                }
-                .hydraButton(.outline)
-                .padding(.top, 16)
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 28)
-            .padding(.bottom, 24)
+            if !rating.descriptors.isEmpty {
+                Text("CONTENT")
+                    .font(HydraFont.overline)
+                    .tracking(HydraFont.Tracking.overline)
+                    .foregroundStyle(HydraColors.secondary)
+                    .padding(.top, 24)
+                    .accessibilityAddTraits(.isHeader)
+                FlowLayout(spacing: 8, lineSpacing: 8) {
+                    ForEach(rating.descriptors, id: \.self) { DescriptorTag(text: $0) }
+                }
+                .padding(.top, 8)
+            }
+            HydraDivider()
+                .padding(.top, 20)
+            Text("PEGI rates games for Europe. Ratings in other regions can differ.")
+                .font(HydraFont.bodySmall)
+                .foregroundStyle(HydraColors.secondary)
+                .padding(.top, 16)
+            Button {
+                openURL(Pegi.labelsURL)
+            } label: {
+                Label("What PEGI ratings mean", hydraIcon: .externalLink)
+                    .frame(maxWidth: .infinity)
+            }
+            .hydraButton(.outline)
+            .padding(.top, 16)
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .padding(.horizontal, 24)
+        .padding(.bottom, 24)
+        .fittedSheet()
     }
 }
 
@@ -173,7 +170,6 @@ private struct DescriptorTag: View {
     Color.clear
         .sheet(isPresented: .constant(true)) {
             PegiSheet(rating: PegiRating(age: 18, descriptors: ["Violence", "Bad Language", "In-Game Purchases"]))
-                .presentationDetents([.medium])
         }
         .preferredColorScheme(.dark)
 }

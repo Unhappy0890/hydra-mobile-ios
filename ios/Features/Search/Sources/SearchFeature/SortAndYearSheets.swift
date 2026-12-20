@@ -11,7 +11,7 @@ struct SortSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetTitle("Sort").padding(.top, 20)
+            SheetTitle("Sort")
             ForEach(CatalogueSort.allCases, id: \.self) { sort in
                 let isSelected = sort == selected
                 Button {
@@ -38,7 +38,6 @@ struct SortSheet: View {
         .padding(.bottom, 16)
         .fittedSheet()
         .background(HydraColors.background)
-        .presentationDragIndicator(.visible)
     }
 }
 
@@ -74,7 +73,6 @@ struct ReleaseYearSheet: View {
                     .hydraButton(.text(), size: .regular)
                 }
             }
-            .padding(.top, 20)
             HStack {
                 Text(String(range.lowerBound))
                 Spacer()
@@ -97,7 +95,6 @@ struct ReleaseYearSheet: View {
         }
         .fittedSheet()
         .background(HydraColors.background)
-        .presentationDragIndicator(.visible)
     }
 }
 
