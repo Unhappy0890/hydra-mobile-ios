@@ -73,21 +73,25 @@ struct FriendsContent: View {
         .friendsSearch(account.signedIn, text: query)
         .background(HydraColors.background)
         .navigationTitle("Friends")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text("Friends")
+                    .font(HydraFont.titleLarge)
+                    .foregroundStyle(HydraColors.muted)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+            }
             if let success {
+                DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { sheet = .picker } label: {
                         Label("New conversation", hydraIcon: .pencil)
                     }
                     .disabled(allFriends.isEmpty)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { openProfile(success.me) } label: {
-                        UserAvatar(user: success.me, size: 30, cornerRadius: 15, shared: true)
-                    }
-                    .accessibilityLabel("Your profile")
-                }
-                .sharedBackgroundVisibility(.hidden)
+                MyAvatarToolbarItem(success.me)
             }
         }
         .sheet(item: $sheet, onDismiss: runAfterSheet) { sheet in
@@ -433,7 +437,8 @@ private extension View {
     @ViewBuilder
     func friendsSearch(_ enabled: Bool, text: Binding<String>) -> some View {
         if enabled {
-            searchable(text: text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search friends")
+            searchable(text: text, placement: .toolbar, prompt: "Search friends")
+                .searchToolbarBehavior(.minimize)
         } else {
             self
         }

@@ -70,6 +70,11 @@ struct LeaderboardsContent: View {
         .navigationTitle("Rankings")
         .navigationSubtitle(filters.period == .week ? "Resets in \(countdown(until: range.end, from: now))" : "Never resets")
         .toolbar {
+            if model.signedIn, let me = model.me {
+                MyAvatarToolbarItem(me.toSummary())
+            }
+        }
+        .toolbar {
             ToolbarItem(placement: .topBarTrailing) { PeriodMenu(period: filters.period, range: range, onPeriod: model.setPeriod) }
         }
         .rankingToolbar(signedIn: model.signedIn, sharesSearchHeader: true)
