@@ -29,7 +29,7 @@ enum FriendsDebug {
                 requests: [],
                 directory: FakeData.users + [eve]
             )
-        case "lookup.new", "lookup.sent":
+        case "lookup.new", "lookup.sent", "requests.empty":
             // Nobody has asked Dan yet, so his code offers "Send request".
             return FakeFriendsRepository(requests: [])
         default:

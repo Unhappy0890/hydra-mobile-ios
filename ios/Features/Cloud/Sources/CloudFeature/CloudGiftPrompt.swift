@@ -225,25 +225,18 @@ private struct GiftPromptSheet: View {
     let model: CloudGiftPromptViewModel
     let gift: CloudGift
     let onProfileClick: (UserSummary) -> Void
-    @State private var height: CGFloat = 0
 
     var body: some View {
-        ScrollView {
-            GiftColumn(
-                gift: gift,
-                accepting: model.accepting,
-                failure: model.acceptFailed ? CloudGiftEvent.acceptFailed.message : nil,
-                onAccept: model.accept,
-                onLater: model.dismiss,
-                onProfileClick: onProfileClick
-            )
-            .padding(.top, 12)
-            .padding(.bottom, 8)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents(height > 0 ? [.height(height)] : [.medium])
-        .presentationDragIndicator(.visible)
+        GiftColumn(
+            gift: gift,
+            accepting: model.accepting,
+            failure: model.acceptFailed ? CloudGiftEvent.acceptFailed.message : nil,
+            onAccept: model.accept,
+            onLater: model.dismiss,
+            onProfileClick: onProfileClick
+        )
+        .padding(.bottom, 8)
+        .fittedSheet()
     }
 }
 

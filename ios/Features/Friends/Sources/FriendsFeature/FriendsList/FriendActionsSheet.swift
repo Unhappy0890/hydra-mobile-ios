@@ -66,7 +66,6 @@ struct FriendActionsSheet: View {
             }
             .accessibilityElement(children: .combine)
             .padding(.horizontal, 24)
-            .padding(.top, 28)
             .padding(.bottom, 16)
             HydraDivider().padding(.horizontal, 16)
             VStack(spacing: 0) {
@@ -84,9 +83,9 @@ struct FriendActionsSheet: View {
                 SheetActionItem("Block user", systemImage: symbol(.ban), destructive: true, action: onBlock)
             }
             .padding(.top, 8)
-            Spacer(minLength: 16)
         }
-        .frame(maxWidth: .infinity, alignment: .top)
+        .padding(.bottom, 16)
+        .fittedSheet()
     }
 
     private func symbol(_ icon: HydraIcon) -> String { icon.systemName ?? "circle" }

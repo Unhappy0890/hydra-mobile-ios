@@ -54,7 +54,7 @@ public struct SheetTitle<Trailing: View>: View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
-                    .font(Font.title3.weight(.semibold))
+                    .font(HydraFont.sheetTitle)
                     .foregroundStyle(HydraColors.muted)
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle {
@@ -67,10 +67,10 @@ public struct SheetTitle<Trailing: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             trailing
         }
+        .frame(minHeight: 48)
         .padding(.leading, 24)
         .padding(.trailing, 16)
         .padding(.bottom, 12)
-        .frame(minHeight: 48)
     }
 }
 

@@ -49,19 +49,22 @@ struct BadgeStrip: View {
 struct BadgesSheet: View {
     let badges: [Badge]
     @Namespace private var art
+    @State private var path: [String] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             BadgeList(badges: badges, art: art)
                 .navigationDestination(for: String.self) { name in
                     if let badge = badges.first(where: { $0.name == name }) {
                         BadgeDetail(badge: badge)
                             .navigationTransition(.zoom(sourceID: name, in: art))
+                            .presentationDetents([.medium, .large])
                     }
                 }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        #if DEBUG
+        .task { if ProfileDebug.openState == "badgeDetail", let first = badges.first { path = [first.name] } }
+        #endif
     }
 }
 
@@ -70,32 +73,28 @@ private struct BadgeList: View {
     let art: Namespace.ID
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        LazyVStack(spacing: 0) {
+            ForEach(badges, id: \.name) { badge in
+                NavigationLink(value: badge.name) {
+                    BadgeRow(badge: badge, art: art)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.top, 8)
+        .padding(.bottom, 16)
+        .fittedSheet {
             HStack(spacing: 8) {
                 Text("Badges")
-                    .font(HydraFont.titleLarge)
+                    .font(HydraFont.sheetTitle)
                     .foregroundStyle(HydraColors.muted)
                     .accessibilityAddTraits(.isHeader)
                 CountBadge(badges.count, fill: HydraColors.indicator, ink: HydraColors.body)
             }
             .padding(.horizontal, 24)
-            .padding(.top, 24)
             .padding(.bottom, 12)
             HydraDivider(color: HydraColors.border).padding(.horizontal, 16)
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(badges, id: \.name) { badge in
-                        NavigationLink(value: badge.name) {
-                            BadgeRow(badge: badge, art: art)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.top, 8)
-                .padding(.bottom, 16)
-            }
         }
-        .frame(maxHeight: .infinity, alignment: .top)
         // The detail's back button reads "All badges"; the list draws its own title.
         .navigationTitle("All badges")
         .toolbarVisibility(.hidden, for: .navigationBar)

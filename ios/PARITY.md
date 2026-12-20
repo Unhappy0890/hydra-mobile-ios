@@ -9,7 +9,7 @@ Reviewer tip: run the simulator with `-HydraFakes YES` and `-HydraRoute <case>` 
 | Android mechanism | iOS equivalent the port uses | Source |
 |---|---|---|
 | Snackbar | `@Environment(\.toast)` toast (glass) | AGENTS.md "UI layer" |
-| ModalBottomSheet | `.sheet` with `.presentationDetents` | AGENTS.md |
+| ModalBottomSheet | `.sheet` with `.fittedSheet(header:footer:)` (HydraDesign): the sheet is as tall as its content up to the large detent and scrolls past that, header and footer pinned, content starting 48 pt down like Android's drag-handle area. Sheets meant to be tall keep `.presentationDetents` | AGENTS.md, here |
 | AlertDialog | `.alert` / `.confirmationDialog` | AGENTS.md |
 | DropdownMenu | `Menu` | AGENTS.md |
 | Bottom bar hidden on full-screen screens | `.toolbarVisibility(.hidden, for: .tabBar)` | AGENTS.md |
@@ -283,7 +283,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - Remove-animations (`ANIMATOR_DURATION_SCALE`) honouring: map to `accessibilityReduceMotion` everywhere motion is decorative — `Motion.kt:10`
 ## game (`feature/game`)
 
-Scope: everything except Achievements*/CompareAchievements*. Strings in `feature/game/src/main/res/values/strings.xml`. No analytics calls exist anywhere in this module (grep: none). Routes in `GameNavigation.kt`.
+Scope: everything except Achievements*/CompareAchievements*. Strings in `android/feature/game/src/main/res/values/strings.xml`. No analytics calls exist anywhere in this module (grep: none). Routes in `GameNavigation.kt`.
 
 ### Navigation / routes (GameNavigation.kt)
 - [x] `GameRoute(gameId, fromSurprise=false)` -> `AppRoute.game(gameId:fromSurprise:)`; `ReviewsRoute(gameId, recompilationSlug?, recompilationName?)` -> `AppRoute.reviews`; `ReviewThreadRoute(gameId, reviewId, recompilationSlug?)` -> `AppRoute.reviewThread` — `GameNavigation.kt:23`
@@ -722,7 +722,7 @@ Part A: everything except `chat/` (conversation row/list items, MessagesViewMode
 ### Add friend sheet (AddFriendSheet)
 - [x] Opened from the bar's Add friend half or the empty-state button; requires Success (needs `myFriendCode`) — `FriendsScreen.kt:420`
 - [x] Skip-partially-expanded sheet, content padded for keyboard (imePadding) — `AddFriendSheet.kt:77`, `AddFriendSheet.kt:82`
-  ↳ iOS: a `.large` sheet; the system keeps the field above the keyboard.
+  ↳ iOS: a fitted sheet; the system lifts it above the keyboard.
 - [x] Title "Add friend" (`add_friend_title`, heading semantics); helper "Ask your friend for their 8-character friend code." (`add_friend_helper`); label "Friend code" (`add_friend_code_label`) — `AddFriendSheet.kt:85`
 - [x] Code field: 48dp, mono (Noto Sans Mono) SemiBold 16sp, letterSpacing 2sp, placeholder "XXXXXXXX", single line, no autocap, autocorrect off, ASCII keyboard, return key = Search, focused border Muted else BorderStrong — `AddFriendSheet.kt:208`
   ↳ iOS: `HydraFont.mono` (SF Mono) stands in for Noto Sans Mono.
@@ -767,7 +767,7 @@ Part A: everything except `chat/` (conversation row/list items, MessagesViewMode
 - (Equivalents exist in HydraUI: LaunchGuard.swift, TabReselect.swift, SharedAvatar.swift cover share guard, tab-reselect scroll, shared avatar transition; verify they are used.) — `FriendsScreen.kt:135`, `FriendsScreen.kt:248`, `FriendsScreen.kt:736`
   ↳ iOS: `scrollToTopOnTabReselect()` and shared avatars are used; the share guard is ShareLink's own modal sheet.
 ### Conversation (direct chat) — `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)`
-Paths: `chat/` = feature/friends/src/main/kotlin/.../friends/chat/. Entry: `ConversationNavigation.kt:15,27` (launchSingleTop: reopening same chat from a profile pops back to it).
+Paths: `chat/` = android/feature/friends/src/main/kotlin/.../friends/chat/. Entry: `ConversationNavigation.kt:15,27` (launchSingleTop: reopening same chat from a profile pops back to it).
 - [x] Route params build a placeholder `UserSummary(friendId, displayName, avatarUrl, isCloudSubscriber)`; live friend (`friendState?.user`) overrides it once the friends list has them — `ConversationViewModel.kt:53`, `ConversationScreen.kt:174`
 - [x] VM init calls `chat.open(friend)`; retry button calls it again — `ConversationViewModel.kt:142-148`
 - [x] Top bar 64pt: back (`chat_back` "Back"), tappable avatar+name area (label `chat_view_profile_of` "View %1$s's profile") -> `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:)` — `ConversationScreen.kt:584-603`
@@ -1110,7 +1110,7 @@ Part A: ProfileScreen, ProfileViewModel, ProfileSortSheet, ProfileFriends*, Prof
 - [x] Gallery + Souvenirs filter: "Sort by" Most recent / Oldest first / Rarest first (`profile_sort_recent/oldest/rarest`); "Grouping" (`profile_grouping`) chips "No grouping" / "Group by game" (`profile_no_grouping`, `profile_group_by_game`), local state `groupByGame` — `ProfileSortSheet.kt:59`
 - [x] Gallery All/Screenshots filter: "Sort by" Recent / Top (`profile_screenshots_recent/top`); "Game" section (`profile_game`) only if screenshot games non-empty: "All games" then "<title> (<count>)" (`profile_screenshots_game_count`), custom games titled "Custom games" (`profile_screenshots_custom_games`) — `ProfileSortSheet.kt:69`, `ProfileSortSheet.kt:96`
 - [x] Chips apply immediately (no Apply button); sheet stays open; selected chip highlighted — `ProfileSortSheet.kt:89`
-- [x] Sheet scrollable, 24pt horizontal padding — `ProfileSortSheet.kt:43`
+- [x] Sheet wraps its content, title pinned, options scrollable, 24pt horizontal padding — `ProfileSortSheet.kt:39`, `ProfileSortSheet.kt:43`
 
 ### Reviews tab
 - [x] Empty: Star icon "No reviews yet" (`profile_no_reviews`) / "Reviews will show up here once they are written." (`profile_no_reviews_message`) — `ProfileScreen.kt:1801`
@@ -1287,7 +1287,7 @@ Invoked ProfileScreen.kt:840-863; opened via `onGameLongClick` (ProfileScreen.kt
 - [x] Row: 48dp tile (Background fill, 1dp Divider border, 8dp corners) holding 36dp art; title (1 line, titleSmall); on the right "Unlocked MMM yyyy" (`profile_badge_unlocked_month`, secondary) only if `unlockedAt > 0`; description (bodySmall secondary) only if not blank; chevron — `ProfileBadges.kt:238-278`
 - [x] ⚠︎ Row date uses the locale's best pattern for "MMMyyyy" (month-year) in the system time zone — `ProfileBadges.kt:207-209,228,364`
 - [ ] ⚠︎ Tap a row -> detail replaces the list inside the SAME sheet (not a push): shared-axis X slide (enter from the end / back from the start, mirrored in RTL), fade in 250ms after 100ms delay, fade out 100ms, 350 ms emphasized easing `(0.2,0,0,1)`, sheet height animates with it, badge art flies between row and detail (shared element) — `ProfileBadges.kt:92-93,140-196`
-  ↳ iOS: the sheet holds a `NavigationStack`: the detail is pushed inside the same sheet with a zoom transition out of the row's art (accepted deviation), not Compose's shared-axis slide and height animation
+  ↳ iOS: the sheet holds a `NavigationStack`: the detail is pushed inside the same sheet with a zoom transition out of the row's art (accepted deviation), not Compose's shared-axis slide. The list fits its rows up to the large detent and the detail takes the medium detent, so the sheet does resize, but with the system's detent animation
 - [x] ⚠︎ List scroll position is retained when returning from a detail — `ProfileBadges.kt:149-150`
 - [x] ⚠︎ System back (gesture/button) while a detail is shown returns to the list instead of closing the sheet — `ProfileBadges.kt:151`
   ↳ iOS: the sheet's back button ("All badges") and edge swipe

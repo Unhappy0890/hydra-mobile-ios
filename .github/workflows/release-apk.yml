@@ -1,11 +1,14 @@
 name: Release APK
 
-# Every branch gets a signed release APK so QA can install it. Main also ships an AAB to the
-# Google Play internal testing track.
+# Every push that changes the Android app gets a signed release APK so QA can install it. Main
+# also ships an AAB to the Google Play internal testing track.
 on:
   push:
     branches: ["**"]
-  pull_request:
+    paths:
+      - "android/**"
+      - VERSION
+      - .github/workflows/release-apk.yml
   workflow_dispatch:
 
 permissions:
@@ -13,8 +16,6 @@ permissions:
 
 jobs:
   build:
-    # Branches in this repo already build on push, so pull_request only adds fork PRs.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -23,7 +24,7 @@ jobs:
     # A newer push replaces the build in flight. The Play upload has its own group, so this never
     # cancels an upload halfway.
     concurrency:
-      group: build-${{ github.event.pull_request.number || github.ref }}
+      group: build-${{ github.ref }}
       cancel-in-progress: true
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -64,7 +65,7 @@ jobs:
             name="$version"
           else
             is_release=false
-            branch="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+            branch="$GITHUB_REF_NAME"
             slug="$(printf '%s' "$branch" | tr -c 'A-Za-z0-9._-' '-')"
             name="$version-$slug-${GITHUB_SHA::7}"
           fi
@@ -77,11 +78,11 @@ jobs:
       - name: Release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          NO_SECRETS: ${{ github.event_name == 'pull_request' || github.actor == 'dependabot[bot]' }}
+          NO_SECRETS: ${{ github.actor == 'dependabot[bot]' }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
             if [ "$NO_SECRETS" = "true" ]; then
-              echo "::warning::Forks and Dependabot can't read the release keystore; this APK is signed with a throwaway debug key and won't install over QA builds."
+              echo "::warning::Dependabot can't read the release keystore; this APK is signed with a throwaway debug key and won't install over QA builds."
               echo "APK_NAME=$APK_NAME-debug-signed" >> "$GITHUB_ENV"
               exit 0
             fi
@@ -94,17 +95,17 @@ jobs:
       - name: Firebase config
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets[env.GOOGLE_SERVICES_SECRET] }}
-          NO_SECRETS: ${{ github.event_name == 'pull_request' || github.actor == 'dependabot[bot]' }}
+          NO_SECRETS: ${{ github.actor == 'dependabot[bot]' }}
         run: |
           if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
             if [ "$NO_SECRETS" = "true" ]; then
-              echo "::warning::Forks and Dependabot can't read $GOOGLE_SERVICES_SECRET; this APK uses a placeholder Firebase config and won't receive push notifications."
+              echo "::warning::Dependabot can't read $GOOGLE_SERVICES_SECRET; this APK uses a placeholder Firebase config and won't receive push notifications."
               cat > android/app/google-services.json <<'JSON'
           {
             "project_info": {
               "project_number": "000000000000",
-              "project_id": "hydra-fork-placeholder",
-              "storage_bucket": "hydra-fork-placeholder.appspot.com"
+              "project_id": "hydra-placeholder",
+              "storage_bucket": "hydra-placeholder.appspot.com"
             },
             "client": [
               {
@@ -113,7 +114,7 @@ jobs:
                   "android_client_info": { "package_name": "gg.hydralauncher.mobile.staging" }
                 },
                 "oauth_client": [],
-                "api_key": [{ "current_key": "fork-placeholder" }],
+                "api_key": [{ "current_key": "placeholder" }],
                 "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
               }
             ],

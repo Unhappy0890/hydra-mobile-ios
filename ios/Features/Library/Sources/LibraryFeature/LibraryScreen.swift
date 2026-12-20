@@ -152,10 +152,15 @@ private struct LibraryPresentations: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: sheetBinding, onDismiss: { if active { nav.sheetDismissed() } }) { sheet in
-                sheetContent(sheet)
-                    .presentationDetents(detents(sheet))
-                    .presentationDragIndicator(.visible)
-                    .presentationBackground(HydraColors.background)
+                Group {
+                    if let detents = detents(sheet) {
+                        sheetContent(sheet).presentationDetents(detents)
+                    } else {
+                        sheetContent(sheet)
+                    }
+                }
+                .presentationDragIndicator(.visible)
+                .presentationBackground(HydraColors.background)
             }
             .alert(alertTitle, isPresented: alertShown, presenting: alertBinding.wrappedValue) { alert in
                 alertActions(alert)
@@ -180,9 +185,10 @@ private struct LibraryPresentations: ViewModifier {
         { [nav] then in nav.closeSheet(then: then) }
     }
 
-    private func detents(_ sheet: LibrarySheet) -> Set<PresentationDetent> {
+    private func detents(_ sheet: LibrarySheet) -> Set<PresentationDetent>? {
         switch sheet {
-        case .sortFilter, .reorderCollection: [.large]
+        case .sortFilter, .gameActions, .gameCollection, .collectionOptions: nil
+        case .reorderCollection: [.large]
         default: [.medium, .large]
         }
     }
