@@ -1072,7 +1072,7 @@ Part A: ProfileScreen, ProfileViewModel, ProfileSortSheet, ProfileFriends*, Prof
 
 ### Tabs
 - [x] Tabs Library / Reviews (count if reviews > 0) / Gallery (count = souvenirs.total + screenshots.total if screenshots enabled, shown if > 0); fit-content tab row, 24pt top padding — `ProfileScreen.kt:1624`, `ProfileScreen.kt:1620`
-  ↳ iOS: `HydraTabRow(fitContent: true)`, Android's `FittedTabRow`: text tabs with a 2pt underline on the selected one, count badges, a 48pt row scrolling sideways from 8pt in, 8pt apart, and a border-coloured divider. The other `HydraTabRow`s keep the segmented control
+  ↳ iOS: `HydraTabRow(fitContent: true)`, Android's `FittedTabRow`: text tabs with a 2pt underline on the selected one, count badges, a 48pt row scrolling sideways from 8pt in, 8pt apart, and a border-coloured divider. When the labels overflow (the largest text sizes) the row scrolls the selected tab into view, which Android's `FittedTabRow` doesn't. The other `HydraTabRow`s keep the segmented control
 - [x] Default tab Library; Gallery when souvenirId given — `ProfileScreen.kt:416`
 - [x] ⚠︎ Switching tab while tabs are stuck scrolls so list's tab row lands right under the bar (up to 3 attempts across frames) — `ProfileScreen.kt:431`, `ProfileScreen.kt:436`, `ProfileScreen.kt:186`
   ↳ iOS: `ScrollViewReader.scrollTo` a marker at the row's top, up to 3 tries a frame apart; runs once per switch, not again when a pushed screen comes back

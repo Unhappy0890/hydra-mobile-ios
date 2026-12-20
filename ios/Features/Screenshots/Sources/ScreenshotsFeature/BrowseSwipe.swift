@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import HydraDesign
 import HydraUI
 
 struct BrowseSwipe: UIGestureRecognizerRepresentable {
@@ -34,8 +35,7 @@ struct BrowseSwipe: UIGestureRecognizerRepresentable {
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer, !pan.startedInBackSwipeZone else { return false }
-            let velocity = pan.velocity(in: pan.view)
-            let heading = abs(velocity.x) + abs(velocity.y) > 1 ? velocity : pan.translation(in: pan.view)
+            let heading = pan.heading
             return BrowseSwipeRule.begins(vx: heading.x, vy: heading.y, hasPrevious: hasPrevious, hasNext: hasNext)
         }
 

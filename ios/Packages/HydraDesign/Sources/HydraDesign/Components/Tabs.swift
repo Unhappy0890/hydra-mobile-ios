@@ -159,20 +159,29 @@ private struct FittedTabRow: View {
     let onSelect: (Int) -> Void
 
     @ScaledMetric private var height: CGFloat = 48
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(tabs.indices, id: \.self) { index in
-                        FittedTab(tab: tabs[index], isSelected: index == selectedIndex) { onSelect(index) }
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(tabs.indices, id: \.self) { index in
+                            FittedTab(tab: tabs[index], isSelected: index == selectedIndex) { onSelect(index) }
+                                .id(index)
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                    .frame(height: height)
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .onChange(of: selectedIndex) { _, index in
+                    withAnimation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion)) {
+                        proxy.scrollTo(index, anchor: .center)
                     }
                 }
-                .padding(.horizontal, 8)
-                .frame(height: height)
             }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             HydraDivider(color: HydraColors.border)
         }
         .accessibilityElement(children: .contain)

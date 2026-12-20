@@ -147,6 +147,7 @@ import Testing
         #expect(FullscreenViewerMath.dismisses(drag: -40, projected: -300, dismissDistance: 110))
         let flick = FullscreenViewerMath.projectedEnd(translation: CGSize(width: 0, height: 40), velocity: CGSize(width: 0, height: 1000))
         #expect(abs(flick.height - 539) < 1)
+        #expect(abs(FullscreenViewerMath.projectionSeconds - 0.499) < 0.001)
         #expect(FullscreenViewerMath.projectedEnd(translation: CGSize(width: 5, height: 40), velocity: .zero) == CGSize(width: 5, height: 40))
     }
 }

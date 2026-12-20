@@ -124,10 +124,15 @@ public enum FullscreenViewerMath {
         zoomed || abs(dy) > abs(dx)
     }
 
+    public static let millisecondsPerSecond: CGFloat = 1000
+
+    public static var projectionSeconds: CGFloat {
+        let ratePerMillisecond = UIScrollView.DecelerationRate.normal.rawValue
+        return ratePerMillisecond / (1 - ratePerMillisecond) / millisecondsPerSecond
+    }
+
     public static func projectedEnd(translation: CGSize, velocity: CGSize) -> CGSize {
-        let rate = UIScrollView.DecelerationRate.normal.rawValue
-        let factor = rate / (1 - rate) / 1000
-        return CGSize(width: translation.width + velocity.width * factor, height: translation.height + velocity.height * factor)
+        CGSize(width: translation.width + velocity.width * projectionSeconds, height: translation.height + velocity.height * projectionSeconds)
     }
 
     public static func dismisses(drag: CGFloat, projected: CGFloat, dismissDistance: CGFloat) -> Bool {
@@ -186,10 +191,10 @@ private struct ZoomablePage: View {
         }
     }
 
-    private func dragEnded(_ translation: CGSize, projected: CGSize) {
+    private func dragEnded(_ translation: CGSize, projected: CGSize?) {
         if scale > 1 {
             steadyOffset = offset
-        } else if FullscreenViewerMath.dismisses(drag: dismissDrag, projected: projected.height, dismissDistance: FullscreenImageViewer.dismissDistance) {
+        } else if let projected, FullscreenViewerMath.dismisses(drag: dismissDrag, projected: projected.height, dismissDistance: FullscreenImageViewer.dismissDistance) {
             onDismiss()
         } else {
             withAnimation(HydraMotion.animation(.spring(duration: 0.3), reduceMotion: reduceMotion)) { dismissDrag = 0 }

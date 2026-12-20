@@ -467,10 +467,10 @@ private struct GalleryPage: View {
         }
     }
 
-    private func dragEnded(_ translation: CGSize, projected: CGSize) {
+    private func dragEnded(_ translation: CGSize, projected: CGSize?) {
         if scale > 1 {
             steadyOffset = offset
-        } else if FullscreenViewerMath.dismisses(drag: dismissDrag, projected: projected.height, dismissDistance: GalleryViewerMath.dismissDistance) {
+        } else if let projected, FullscreenViewerMath.dismisses(drag: dismissDrag, projected: projected.height, dismissDistance: GalleryViewerMath.dismissDistance) {
             onDismiss()
         } else {
             withAnimation(HydraMotion.animation(.spring(duration: 0.3), reduceMotion: reduceMotion)) { dismissDrag = 0 }
