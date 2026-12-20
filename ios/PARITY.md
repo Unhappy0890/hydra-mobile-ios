@@ -282,7 +282,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - Remove-animations (`ANIMATOR_DURATION_SCALE`) honouring: map to `accessibilityReduceMotion` everywhere motion is decorative — `Motion.kt:10`
 ## game (`feature/game`)
 
-Scope: everything except Achievements*/CompareAchievements*. Strings in `feature/game/src/main/res/values/strings.xml`. No analytics calls exist anywhere in this module (grep: none). Routes in `GameNavigation.kt`.
+Scope: everything except Achievements*/CompareAchievements*. Strings in `android/feature/game/src/main/res/values/strings.xml`. No analytics calls exist anywhere in this module (grep: none). Routes in `GameNavigation.kt`.
 
 ### Navigation / routes (GameNavigation.kt)
 - [x] `GameRoute(gameId, fromSurprise=false)` -> `AppRoute.game(gameId:fromSurprise:)`; `ReviewsRoute(gameId, recompilationSlug?, recompilationName?)` -> `AppRoute.reviews`; `ReviewThreadRoute(gameId, reviewId, recompilationSlug?)` -> `AppRoute.reviewThread` — `GameNavigation.kt:23`
@@ -766,7 +766,7 @@ Part A: everything except `chat/` (conversation row/list items, MessagesViewMode
 - (Equivalents exist in HydraUI: LaunchGuard.swift, TabReselect.swift, SharedAvatar.swift cover share guard, tab-reselect scroll, shared avatar transition; verify they are used.) — `FriendsScreen.kt:135`, `FriendsScreen.kt:248`, `FriendsScreen.kt:736`
   ↳ iOS: `scrollToTopOnTabReselect()` and shared avatars are used; the share guard is ShareLink's own modal sheet.
 ### Conversation (direct chat) — `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)`
-Paths: `chat/` = feature/friends/src/main/kotlin/.../friends/chat/. Entry: `ConversationNavigation.kt:15,27` (launchSingleTop: reopening same chat from a profile pops back to it).
+Paths: `chat/` = android/feature/friends/src/main/kotlin/.../friends/chat/. Entry: `ConversationNavigation.kt:15,27` (launchSingleTop: reopening same chat from a profile pops back to it).
 - [x] Route params build a placeholder `UserSummary(friendId, displayName, avatarUrl, isCloudSubscriber)`; live friend (`friendState?.user`) overrides it once the friends list has them — `ConversationViewModel.kt:53`, `ConversationScreen.kt:174`
 - [x] VM init calls `chat.open(friend)`; retry button calls it again — `ConversationViewModel.kt:142-148`
 - [x] Top bar 64pt: back (`chat_back` "Back"), tappable avatar+name area (label `chat_view_profile_of` "View %1$s's profile") -> `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:)` — `ConversationScreen.kt:584-603`
