@@ -13,8 +13,8 @@ public final class ActionCooldown<Key: Hashable> {
 
     public func start(_ key: Key) -> Bool {
         let time = now()
-        if let started = startedAt[key], time - started < window { return false }
-        guard running.insert(key).inserted else { return false }
+        startedAt = startedAt.filter { time - $0.value < window }
+        guard startedAt[key] == nil, running.insert(key).inserted else { return false }
         startedAt[key] = time
         return true
     }

@@ -9,8 +9,8 @@ class ActionCooldown<K>(
 
     fun start(key: K): Boolean {
         val time = now()
-        val cooling = startedAt[key]?.let { time - it < windowMillis } == true
-        if (cooling || !running.add(key)) return false
+        startedAt.values.removeAll { time - it >= windowMillis }
+        if (key in startedAt || !running.add(key)) return false
         startedAt[key] = time
         return true
     }
