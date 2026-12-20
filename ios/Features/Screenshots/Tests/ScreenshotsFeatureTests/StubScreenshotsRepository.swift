@@ -3,6 +3,12 @@ import HydraData
 import HydraModel
 import Synchronization
 
+final class ManualClock {
+    private let start = ContinuousClock.now
+    var elapsed: Duration = .zero
+    var now: ContinuousClock.Instant { start + elapsed }
+}
+
 /// A `FakeScreenshotsRepository` whose failures can be switched on, and that pages game screenshots.
 final class StubScreenshotsRepository: ScreenshotsRepository {
     struct Failures {
@@ -26,6 +32,9 @@ final class StubScreenshotsRepository: ScreenshotsRepository {
 
     /// How many times `screenshot` and the game feeds were fetched.
     var fetches: (screenshot: Int, list: Int) { fetchCounts.withLock { $0 } }
+
+    private let likeCount = Mutex(0)
+    var likeRequests: Int { likeCount.withLock { $0 } }
 
     /// The tests count on the three seeded screenshots and no comments, not the fake's richer default feed.
     init(base: FakeScreenshotsRepository = FakeScreenshotsRepository(screenshots: FakeData.screenshots, comments: [:])) { self.base = base }
@@ -75,6 +84,7 @@ final class StubScreenshotsRepository: ScreenshotsRepository {
     }
 
     func setLiked(ownerId: String, screenshotId: String, liked: Bool) async throws -> ScreenshotLike? {
+        likeCount.withLock { $0 += 1 }
         if failures.setLiked { return nil }
         return try await base.setLiked(ownerId: ownerId, screenshotId: screenshotId, liked: liked)
     }

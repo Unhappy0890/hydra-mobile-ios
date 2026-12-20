@@ -13,6 +13,7 @@ import gg.hydralauncher.mobile.core.model.ScreenshotFeatures
 import gg.hydralauncher.mobile.core.model.ScreenshotPage
 import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.model.applying
+import gg.hydralauncher.mobile.core.ui.ActionCooldown
 import gg.hydralauncher.mobile.feature.screenshots.navigation.GameScreenshotsRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -84,7 +85,7 @@ class GameScreenshotsViewModel @Inject constructor(
 
     private var communityJob: Job? = null
     private var mineJob: Job? = null
-    private val liking = mutableSetOf<String>()
+    private val liking = ActionCooldown<String>()
 
     private val refreshingState = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = refreshingState.asStateFlow()
@@ -139,12 +140,12 @@ class GameScreenshotsViewModel @Inject constructor(
     }
 
     fun toggleLike(screenshot: Screenshot) {
-        if (!screenshot.isApproved || !liking.add(screenshot.id)) return
+        if (!screenshot.isApproved || !liking.start(screenshot.id)) return
         val liked = !screenshot.likedByMe
         replace(screenshot.copy(likedByMe = liked, likes = (screenshot.likes + if (liked) 1 else -1).coerceAtLeast(0)))
         viewModelScope.launch {
             val result = repository.setLiked(screenshot.owner.id, screenshot.id, liked)
-            liking.remove(screenshot.id)
+            liking.finish(screenshot.id)
             val latest = find(screenshot.id)
             if (result == null) {
                 latest?.let { replace(it.copy(likedByMe = screenshot.likedByMe, likes = screenshot.likes)) }

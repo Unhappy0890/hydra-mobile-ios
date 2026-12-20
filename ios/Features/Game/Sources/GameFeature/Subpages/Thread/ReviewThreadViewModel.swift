@@ -87,8 +87,8 @@ final class ReviewThreadViewModel {
     @ObservationIgnored private var resolvedAttempt: Int?
     @ObservationIgnored private let catalogue: any CatalogueRepository
     @ObservationIgnored private let library: any LibraryRepository
-    @ObservationIgnored private var votingReview = false
-    @ObservationIgnored private var votingReplies: Set<String> = []
+    @ObservationIgnored private let votingReview = ActionCooldown<String>()
+    @ObservationIgnored private let votingReplies = ActionCooldown<String>()
     @ObservationIgnored private var pageTask: Task<Void, Never>?
 
     init(
@@ -223,10 +223,9 @@ final class ReviewThreadViewModel {
 
     /// Casts `vote` on the review, or takes it back when it's already yours.
     func voteReview(_ vote: Vote) {
-        guard !votingReview else { return }
-        votingReview = true
+        guard votingReview.start(reviewId) else { return }
         Task {
-            defer { votingReview = false }
+            defer { votingReview.finish(reviewId) }
             let voted = (try? await catalogue.voteReview(gameId: gameId, reviewId: reviewId, vote: vote)) ?? false
             if !voted { events.send(.voteFailed) }
         }
@@ -235,10 +234,10 @@ final class ReviewThreadViewModel {
     /// Like `voteReview` for a reply: counts move at once and roll back if the vote fails.
     func voteReply(_ replyId: String, _ vote: Vote) {
         guard let original = feed.replies.first(where: { $0.id == replyId }) else { return }
-        guard votingReplies.insert(replyId).inserted else { return }
+        guard votingReplies.start(replyId) else { return }
         replaceReply(original.withTally(tally: original.tally.toggle(vote: vote)))
         Task {
-            defer { votingReplies.remove(replyId) }
+            defer { votingReplies.finish(replyId) }
             let voted = try? await catalogue.voteReply(gameId: gameId, reviewId: reviewId, reply: original, vote: vote)
             replaceReply(voted ?? original)
             if voted == nil { events.send(.voteFailed) }

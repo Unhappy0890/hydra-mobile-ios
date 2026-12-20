@@ -81,15 +81,22 @@ final class GameScreenshotsViewModel {
     private var communityTask: Task<Void, Never>?
     private var mineTask: Task<Void, Never>?
     private var pending: [Task<Void, Never>] = []
-    private var liking: Set<String> = []
+    private let liking: ActionCooldown<String>
     private var started = false
 
-    init(gameId: String, title: String, mine: Bool, repository: any ScreenshotsRepository) {
+    init(
+        gameId: String,
+        title: String,
+        mine: Bool,
+        repository: any ScreenshotsRepository,
+        now: @escaping () -> ContinuousClock.Instant = { .now }
+    ) {
         self.gameId = gameId
         self.initialMine = mine
         self.repository = repository
         state = GameScreenshotsUiState(title: title, tab: mine ? .mine : .community)
         features = repository.currentFeatures
+        liking = ActionCooldown(now: now)
     }
 
     /// Loads the first page once, then follows feature flags until the screen goes away.
@@ -172,7 +179,7 @@ final class GameScreenshotsViewModel {
     }
 
     func toggleLike(_ screenshot: Screenshot) {
-        guard screenshot.isApproved, liking.insert(screenshot.id).inserted else { return }
+        guard screenshot.isApproved, liking.start(screenshot.id) else { return }
         let liked = !screenshot.likedByMe
         var optimistic = screenshot
         optimistic.likedByMe = liked
@@ -180,7 +187,7 @@ final class GameScreenshotsViewModel {
         replace(optimistic)
         run { [self] in
             let result = try? await repository.setLiked(ownerId: screenshot.owner.id, screenshotId: screenshot.id, liked: liked)
-            liking.remove(screenshot.id)
+            liking.finish(screenshot.id)
             var latest = find(screenshot.id)
             if let result {
                 latest?.likedByMe = result.likedByMe

@@ -41,6 +41,7 @@ import gg.hydralauncher.mobile.core.model.UserProfile
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.model.Vote
 import gg.hydralauncher.mobile.core.model.applying
+import gg.hydralauncher.mobile.core.ui.ActionCooldown
 import gg.hydralauncher.mobile.feature.profile.navigation.ProfileRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -233,8 +234,8 @@ class ProfileViewModel @Inject constructor(
 
     private val screenshotOwner = MutableStateFlow<String?>(null)
     private var screenshotJob: Job? = null
-    private val likingScreenshots = mutableSetOf<String>()
-    private val likingSouvenirs = mutableSetOf<String>()
+    private val likingScreenshots = ActionCooldown<String>()
+    private val likingSouvenirs = ActionCooldown<String>()
 
     /** Your favourites, for the long-press menu on your own library. */
     val favoriteIds: StateFlow<Set<String>> = libraryRepository.games
@@ -366,12 +367,12 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun toggleScreenshotLike(screenshot: Screenshot) {
-        if (!screenshot.isApproved || !likingScreenshots.add(screenshot.id)) return
+        if (!screenshot.isApproved || !likingScreenshots.start(screenshot.id)) return
         val liked = !screenshot.likedByMe
         replaceScreenshot(screenshot.copy(likedByMe = liked, likes = (screenshot.likes + if (liked) 1 else -1).coerceAtLeast(0)))
         viewModelScope.launch {
             val result = screenshotsRepository.setLiked(screenshot.owner.id, screenshot.id, liked)
-            likingScreenshots.remove(screenshot.id)
+            likingScreenshots.finish(screenshot.id)
             val latest = _screenshots.value.screenshots.firstOrNull { it.id == screenshot.id }
             if (result == null) {
                 latest?.let { replaceScreenshot(it.copy(likedByMe = screenshot.likedByMe, likes = screenshot.likes)) }
@@ -498,7 +499,7 @@ class ProfileViewModel @Inject constructor(
             eventChannel.trySend(ProfileEvent.Offline)
             return
         }
-        if (!likingSouvenirs.add(souvenir.id)) return
+        if (!likingSouvenirs.start(souvenir.id)) return
         val before = _souvenirs.value.souvenirs.firstOrNull { it.id == souvenir.id } ?: souvenir
         val liked = !before.likedByMe
         replaceSouvenir(before.copy(likedByMe = liked, likes = (before.likes + if (liked) 1 else -1).coerceAtLeast(0)))
@@ -509,7 +510,7 @@ class ProfileViewModel @Inject constructor(
                     eventChannel.send(ProfileEvent.LikeFailed)
                 }
             } finally {
-                likingSouvenirs.remove(souvenir.id)
+                likingSouvenirs.finish(souvenir.id)
             }
         }
     }

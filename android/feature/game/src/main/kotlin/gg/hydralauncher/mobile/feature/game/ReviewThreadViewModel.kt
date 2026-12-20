@@ -15,6 +15,7 @@ import gg.hydralauncher.mobile.core.model.ReviewReply
 import gg.hydralauncher.mobile.core.model.ReviewReportReason
 import gg.hydralauncher.mobile.core.model.ReviewReportResult
 import gg.hydralauncher.mobile.core.model.Vote
+import gg.hydralauncher.mobile.core.ui.ActionCooldown
 import gg.hydralauncher.mobile.feature.game.navigation.ReviewThreadRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -90,8 +91,8 @@ class ReviewThreadViewModel @Inject constructor(
     private val feed = MutableStateFlow(ReplyFeed())
     private val draft = MutableStateFlow(ReplyDraft())
     private val eventChannel = Channel<ReviewThreadEvent>(Channel.BUFFERED)
-    private var votingReview = false
-    private val votingReplies = mutableSetOf<String>()
+    private val votingReview = ActionCooldown<String>()
+    private val votingReplies = ActionCooldown<String>()
 
     private val refreshingState = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = refreshingState.asStateFlow()
@@ -177,13 +178,12 @@ class ReviewThreadViewModel @Inject constructor(
 
     /** Casts [vote] on the review, or takes it back when it's already yours. */
     fun voteReview(vote: Vote) {
-        if (votingReview) return
-        votingReview = true
+        if (!votingReview.start(reviewId)) return
         viewModelScope.launch {
             try {
                 if (!catalogueRepository.voteReview(gameId, reviewId, vote)) eventChannel.send(ReviewThreadEvent.VoteFailed)
             } finally {
-                votingReview = false
+                votingReview.finish(reviewId)
             }
         }
     }
@@ -191,7 +191,7 @@ class ReviewThreadViewModel @Inject constructor(
     /** Like [voteReview] for a reply: counts move at once and roll back if the vote fails. */
     fun voteReply(replyId: String, vote: Vote) {
         val original = feed.value.replies.firstOrNull { it.id == replyId } ?: return
-        if (!votingReplies.add(replyId)) return
+        if (!votingReplies.start(replyId)) return
         replaceReply(original.withTally(original.tally.toggle(vote)))
         viewModelScope.launch {
             try {
@@ -199,7 +199,7 @@ class ReviewThreadViewModel @Inject constructor(
                 replaceReply(voted ?: original)
                 if (voted == null) eventChannel.send(ReviewThreadEvent.VoteFailed)
             } finally {
-                votingReplies.remove(replyId)
+                votingReplies.finish(replyId)
             }
         }
     }
