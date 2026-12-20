@@ -65,7 +65,7 @@ Both apps test their decoding and mapping against the same JSON files: `android/
 
 | Workflow | Runs on | Does |
 | --- | --- | --- |
-| `release-apk.yml` | every push, on demand | unit tests and a signed Android APK; on main, also the Play release |
+| `release-apk.yml` | pushes that touch `android/`, `VERSION` or the workflow, on demand | unit tests and a signed Android APK; on main, also the Play release |
 | `release-play.yml` | on demand, main only | sends the build on internal testing to production on Google Play, with release notes |
 | `release-testflight.yml` | pushes to main that touch `ios/`, `VERSION` or the workflow, on demand | HydraKit tests and a TestFlight build |
 | `analytics-control.yml` | on demand, main only | changes the share of devices that send usage data |

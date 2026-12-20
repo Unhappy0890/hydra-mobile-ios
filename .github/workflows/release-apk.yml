@@ -1,10 +1,14 @@
 name: Release APK
 
-# Every branch gets a signed release APK so QA can install it. Main also ships an AAB to the
-# Google Play internal testing track.
+# Every push that changes the Android app gets a signed release APK so QA can install it. Main
+# also ships an AAB to the Google Play internal testing track.
 on:
   push:
     branches: ["**"]
+    paths:
+      - "android/**"
+      - VERSION
+      - .github/workflows/release-apk.yml
   pull_request:
   workflow_dispatch:
 
