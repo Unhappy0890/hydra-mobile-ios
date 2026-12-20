@@ -19,83 +19,80 @@ struct AddFriendSheet: View {
     @State private var showCopied = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Add friend")
-                    .font(HydraFont.titleLarge)
-                    .foregroundStyle(HydraColors.muted)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Ask your friend for their 8-character friend code.")
-                    .font(HydraFont.bodySmall)
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Add friend")
+                .font(HydraFont.sheetTitle)
+                .foregroundStyle(HydraColors.muted)
+                .accessibilityAddTraits(.isHeader)
+            Text("Ask your friend for their 8-character friend code.")
+                .font(HydraFont.bodySmall)
+                .foregroundStyle(HydraColors.secondary)
+                .padding(.top, 4)
+
+            Text("Friend code")
+                .font(HydraFont.bodySmall.weight(.semibold))
+                .foregroundStyle(HydraColors.body)
+                .padding(.top, 20)
+                .padding(.bottom, 8)
+            FriendCodeField(code: state.code, onChange: onCodeChange, onSearch: onLookUp, onPaste: onPaste)
+
+            LookupResult(lookup: state.lookup, onSeeProfile: onSeeProfile)
+
+            if case let .found(_, relation) = state.lookup {
+                foundAction(relation)
+                    .padding(.top, 16)
+            }
+
+            HStack(spacing: 12) {
+                HydraDivider()
+                Text("or share yours")
+                    .font(HydraFont.labelMedium.weight(.regular))
                     .foregroundStyle(HydraColors.secondary)
-                    .padding(.top, 4)
+                    .fixedSize()
+                HydraDivider()
+            }
+            .padding(.top, 24)
 
-                Text("Friend code")
-                    .font(HydraFont.bodySmall.weight(.semibold))
-                    .foregroundStyle(HydraColors.body)
-                    .padding(.top, 20)
-                    .padding(.bottom, 8)
-                FriendCodeField(code: state.code, onChange: onCodeChange, onSearch: onLookUp, onPaste: onPaste)
-
-                LookupResult(lookup: state.lookup, onSeeProfile: onSeeProfile)
-
-                if case let .found(_, relation) = state.lookup {
-                    foundAction(relation)
-                        .padding(.top, 16)
-                }
-
-                HStack(spacing: 12) {
-                    HydraDivider()
-                    Text("or share yours")
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Your friend code")
                         .font(HydraFont.labelMedium.weight(.regular))
                         .foregroundStyle(HydraColors.secondary)
-                        .fixedSize()
-                    HydraDivider()
+                    Text(myFriendCode)
+                        .font(.system(.title3, design: .monospaced).weight(.semibold))
+                        .tracking(2)
+                        .foregroundStyle(HydraColors.muted)
+                        .textSelection(.enabled)
                 }
-                .padding(.top, 24)
-
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Your friend code")
-                            .font(HydraFont.labelMedium.weight(.regular))
-                            .foregroundStyle(HydraColors.secondary)
-                        Text(myFriendCode)
-                            .font(.system(.title3, design: .monospaced).weight(.semibold))
-                            .tracking(2)
-                            .foregroundStyle(HydraColors.muted)
-                            .textSelection(.enabled)
-                    }
-                    Spacer(minLength: 0)
-                    Button {
-                        onCopyCode()
-                        HydraHaptics.success()
-                        copies += 1
-                    } label: {
-                        Label(showCopied ? "Friend code copied" : "Copy friend code", hydraIcon: showCopied ? .check : .copy)
-                            .contentTransition(.symbolEffect(.replace))
-                    }
-                    .labelStyle(.iconOnly)
-                    .hydraIconButton(.glass)
-                    .task(id: copies) {
-                        guard copies > 0 else { return }
-                        showCopied = true
-                        AccessibilityNotification.Announcement("Friend code copied").post()
-                        try? await Task.sleep(for: .seconds(2))
-                        if !Task.isCancelled { showCopied = false }
-                    }
-                    ShareLink(item: "Add me on Hydra! My friend code is \(myFriendCode)") {
-                        Label("Share friend code", hydraIcon: .share)
-                    }
-                    .labelStyle(.iconOnly)
-                    .hydraIconButton(.glass)
+                Spacer(minLength: 0)
+                Button {
+                    onCopyCode()
+                    HydraHaptics.success()
+                    copies += 1
+                } label: {
+                    Label(showCopied ? "Friend code copied" : "Copy friend code", hydraIcon: showCopied ? .check : .copy)
+                        .contentTransition(.symbolEffect(.replace))
                 }
-                .padding(.top, 16)
+                .labelStyle(.iconOnly)
+                .hydraIconButton(.glass)
+                .task(id: copies) {
+                    guard copies > 0 else { return }
+                    showCopied = true
+                    AccessibilityNotification.Announcement("Friend code copied").post()
+                    try? await Task.sleep(for: .seconds(2))
+                    if !Task.isCancelled { showCopied = false }
+                }
+                ShareLink(item: "Add me on Hydra! My friend code is \(myFriendCode)") {
+                    Label("Share friend code", hydraIcon: .share)
+                }
+                .labelStyle(.iconOnly)
+                .hydraIconButton(.glass)
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 28)
-            .padding(.bottom, 24)
+            .padding(.top, 16)
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .padding(.horizontal, 24)
+        .padding(.bottom, 24)
+        .fittedSheet()
         // A full code that matches nobody answers no, like a wrong answer; a sent request answers
         // yes. Only changes count, so coming back to a sheet that already shows a result stays quiet.
         .onChange(of: state.lookup == .notFound) { _, notFound in

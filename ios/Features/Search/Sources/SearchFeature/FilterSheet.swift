@@ -100,7 +100,7 @@ struct FilterSheet: View {
                 Button("Clear (\(selected.count))", action: onClear).hydraButton(.text(), size: .regular)
             }
         }
-        .padding(.top, 20)
+        .padding(.top, scrolls ? sheetHandleArea : 0)
         content(scrolls: scrolls)
         Button { dismiss() } label: { Text("Done").frame(maxWidth: .infinity) }
             .hydraButton(.primary)

@@ -10,6 +10,7 @@ public enum HydraFont {
     public static let headline = Font.title.weight(.semibold)
     /// titleLarge / headlineSmall, 22 semibold: screen and sheet titles.
     public static let titleLarge = Font.title2.weight(.semibold)
+    public static let sheetTitle = Font.title3.weight(.semibold)
     /// titleMedium, 16 semibold: section headers, card titles.
     public static let titleMedium = Font.headline
     /// titleSmall, 14 semibold.

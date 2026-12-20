@@ -448,6 +448,18 @@ extension View {
         }
     }
 
+    public func fittedSheet() -> some View {
+        fittedSheet(header: { EmptyView() })
+    }
+
+    public func fittedSheet<Header: View, Footer: View>(
+        maxContentHeight: CGFloat = .infinity,
+        @ViewBuilder header: () -> Header,
+        @ViewBuilder footer: () -> Footer = { EmptyView() }
+    ) -> some View {
+        modifier(FittedSheet(header: header(), footer: footer(), maxContent: maxContentHeight))
+    }
+
     /// `hydraSheet` for an optional item.
     public func hydraSheet<Item: Identifiable, SheetContent: View>(
         item: Binding<Item?>,
@@ -460,6 +472,52 @@ extension View {
                 .presentationDetents(detents)
                 .presentationDragIndicator(.visible)
         }
+    }
+}
+
+public let sheetHandleArea: CGFloat = 48
+
+struct FittedSheet<Header: View, Footer: View>: ViewModifier {
+    let header: Header
+    let footer: Footer
+    @State private var parts: FittedSheetParts
+
+    init(header: Header, footer: Footer, maxContent: CGFloat) {
+        self.header = header
+        self.footer = footer
+        _parts = State(initialValue: FittedSheetParts(maxContent: maxContent))
+    }
+
+    func body(content: Content) -> some View {
+        ScrollView {
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { parts.content = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaBar(edge: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) { header }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, sheetHandleArea)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { parts.header = $0 }
+        }
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) { footer }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { parts.footer = $0 }
+        }
+        .presentationDetents(parts.height.map { [.height($0)] } ?? [.medium])
+        .presentationDragIndicator(.visible)
+    }
+}
+
+struct FittedSheetParts: Equatable {
+    var maxContent: CGFloat = .infinity
+    var header: CGFloat = 0
+    var content: CGFloat?
+    var footer: CGFloat = 0
+
+    var height: CGFloat? {
+        content.map { (header + min($0, maxContent) + footer).rounded(.up) }
     }
 }
 

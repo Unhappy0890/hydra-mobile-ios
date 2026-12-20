@@ -317,8 +317,6 @@ struct ConversationContent: View {
                 onBlock: { later { confirmation = FriendConfirmation(type: .block, user: friend) } },
                 showSendMessage: false
             )
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
         } else {
             // No longer friends (removed elsewhere): close.
             Color.clear.onAppear { friendOptions = false }

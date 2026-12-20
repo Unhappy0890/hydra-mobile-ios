@@ -84,7 +84,7 @@ struct GamePage: View {
         .artworkAccent(details?.game.heroUrl, into: $accent)
         .reviewActionsHost(reviewActions)
         .reviewSheet(gameTitle: details?.game.title ?? "", composer: model.composer, onSubmit: submitReview)
-        .hydraSheet(isPresented: $pegiOpen, detents: [.medium]) {
+        .sheet(isPresented: $pegiOpen) {
             if let pegi = details?.game.pegi { PegiSheet(rating: pegi) }
         }
         .matureGameDialog(

@@ -155,15 +155,9 @@ struct GameActionsSheet: View {
     let onTogglePinned: @MainActor () -> Void
     let onToggleFavorite: @MainActor () -> Void
     let onOpen: @MainActor () -> Void
-    /// Grows with the text size; past what fits, the sheet scrolls.
-    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 340
 
     var body: some View {
-        ScrollView {
-            content
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents([.height(height)])
+        content.fittedSheet()
     }
 
     private var content: some View {
@@ -181,7 +175,6 @@ struct GameActionsSheet: View {
                 }
             }
             .padding(.horizontal, 24)
-            .padding(.top, 24)
             .padding(.bottom, 16)
             HydraDivider(color: HydraColors.border).padding(.horizontal, 16)
             Spacer().frame(height: 8)
@@ -202,15 +195,9 @@ struct SouvenirVisibilitySheet: View {
     let current: ProfileVisibility?
     let onSelect: @MainActor (ProfileVisibility) -> Void
     let onCancel: @MainActor () -> Void
-    /// Grows with the text size; past what fits, the sheet scrolls.
-    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 300
 
     var body: some View {
-        ScrollView {
-            content
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents([.height(height)])
+        content.fittedSheet()
     }
 
     private var content: some View {
@@ -229,7 +216,6 @@ struct SouvenirVisibilitySheet: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, 24)
-        .padding(.top, 24)
     }
 }
 
