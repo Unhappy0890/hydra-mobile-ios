@@ -5,6 +5,7 @@ import HydraModel
 
 @MainActor @Suite struct ScreenshotViewModelTests {
     private let me = FakeData.me
+    private let clock = ManualClock()
     private func comment(_ id: String, own: Bool = false, hidden: Bool = false) -> ScreenshotComment {
         ScreenshotComment(
             id: id, bodyHtml: "<p>\(id)</p>", createdAt: FakeData.now, editedAt: nil, author: own ? FakeData.me : FakeData.ana,
@@ -18,7 +19,7 @@ import HydraModel
     ) -> (ScreenshotViewModel, StubScreenshotsRepository) {
         let ownerId = owner ?? me.id
         let repository = repository ?? StubScreenshotsRepository(base: FakeScreenshotsRepository(comments: ["\(ownerId)/\(id)": comments]))
-        return (ScreenshotViewModel(ownerId: ownerId, screenshotId: id, browse: browse, repository: repository), repository)
+        return (ScreenshotViewModel(ownerId: ownerId, screenshotId: id, browse: browse, repository: repository) { [clock] in clock.now }, repository)
     }
 
     private func started(_ model: ScreenshotViewModel) async -> Task<Void, Never> {
@@ -116,6 +117,7 @@ import HydraModel
         #expect(model.current?.likes == before.likes + 1)
         await model.settle()
         #expect(repository.cached(ownerId: me.id, screenshotId: "s-1")?.likedByMe == true)
+        clock.elapsed += .milliseconds(500)
         model.toggleLike()
         await model.settle()
         #expect(model.current?.likedByMe == false)
@@ -301,6 +303,7 @@ import HydraModel
         #expect(model.feed.comments[0].votes.upvotes == 2)
 
         repository.failures.vote = true
+        clock.elapsed += .milliseconds(500)
         model.vote(model.feed.comments[0], .down)
         await model.settle()
         #expect(model.feed.comments[0].votes.myVote == .up)

@@ -5,9 +5,10 @@ import HydraModel
 
 @MainActor @Suite struct GameScreenshotsViewModelTests {
     private let game = FakeData.witcher
+    private let clock = ManualClock()
 
     private func model(mine: Bool = false, repository: StubScreenshotsRepository = StubScreenshotsRepository()) -> GameScreenshotsViewModel {
-        GameScreenshotsViewModel(gameId: game.id, title: game.title, mine: mine, repository: repository)
+        GameScreenshotsViewModel(gameId: game.id, title: game.title, mine: mine, repository: repository) { [clock] in clock.now }
     }
 
     @Test func startsOnTheRequestedTab() {
@@ -147,6 +148,26 @@ import HydraModel
         #expect(model.state.community.screenshots[0].likes == shot.likes)
         var events = model.events.stream().makeAsyncIterator()
         #expect(await events.next() == .likeFailed)
+        task.cancel()
+    }
+
+    @Test func fiveFastLikeTapsSendOneRequest() async {
+        let repository = StubScreenshotsRepository()
+        let model = model(repository: repository)
+        model.begin()
+        let task = Task { await model.start() }
+        await model.settle()
+        for _ in 0..<5 {
+            model.toggleLike(model.state.community.screenshots[1])
+            await model.settle()
+        }
+        #expect(repository.likeRequests == 1)
+        #expect(model.state.community.screenshots[1].likedByMe)
+        clock.elapsed += .milliseconds(500)
+        model.toggleLike(model.state.community.screenshots[1])
+        await model.settle()
+        #expect(repository.likeRequests == 2)
+        #expect(!model.state.community.screenshots[1].likedByMe)
         task.cancel()
     }
 

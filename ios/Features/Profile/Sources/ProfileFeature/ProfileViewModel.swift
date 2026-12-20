@@ -4,6 +4,7 @@ import Synchronization
 import HydraData
 import HydraDesign
 import HydraModel
+import HydraUI
 
 /// Android's `ProfileUiState`.
 enum ProfileUiState: Equatable {
@@ -174,8 +175,8 @@ final class ProfileViewModel {
     @ObservationIgnored private var screenshotSource: ScreenshotSource?
     @ObservationIgnored private var lastProfileKey: ProfileKey?
     @ObservationIgnored private var sortFallback: ProfileSouvenirsState?
-    @ObservationIgnored private var likingScreenshots: Set<String> = []
-    @ObservationIgnored private var likingSouvenirs: Set<String> = []
+    @ObservationIgnored private let likingScreenshots = ActionCooldown<String>()
+    @ObservationIgnored private let likingSouvenirs = ActionCooldown<String>()
     @ObservationIgnored private var friendActionRunning = false
     @ObservationIgnored private var started = false
     @ObservationIgnored private var libraryJob: Task<Void, Never>?
@@ -473,7 +474,7 @@ final class ProfileViewModel {
     }
 
     func toggleScreenshotLike(_ screenshot: Screenshot) {
-        guard screenshot.isApproved, likingScreenshots.insert(screenshot.id).inserted else { return }
+        guard screenshot.isApproved, likingScreenshots.start(screenshot.id) else { return }
         let liked = !screenshot.likedByMe
         var optimistic = screenshot
         optimistic.likedByMe = liked
@@ -483,7 +484,7 @@ final class ProfileViewModel {
             let result = await self.request {
                 try await self.screenshotsRepository.setLiked(ownerId: screenshot.owner.id, screenshotId: screenshot.id, liked: liked)
             } ?? nil
-            self.likingScreenshots.remove(screenshot.id)
+            self.likingScreenshots.finish(screenshot.id)
             guard var latest = self.screenshots.screenshots.first(where: { $0.id == screenshot.id }) else {
                 if result == nil { self.send(.likeFailed) }
                 return
@@ -622,14 +623,14 @@ final class ProfileViewModel {
     func toggleSouvenirLike(_ souvenir: Souvenir) {
         guard let owner = ownerId else { return }
         guard networkMonitor.currentIsOnline else { return send(.offline) }
-        guard likingSouvenirs.insert(souvenir.id).inserted else { return }
+        guard likingSouvenirs.start(souvenir.id) else { return }
         let before = souvenirs.souvenirs.first { $0.id == souvenir.id } ?? souvenir
         var liked = before
         liked.likedByMe = !before.likedByMe
         liked.likes = max(before.likes + (liked.likedByMe ? 1 : -1), 0)
         replaceSouvenir(liked)
         run {
-            defer { self.likingSouvenirs.remove(souvenir.id) }
+            defer { self.likingSouvenirs.finish(souvenir.id) }
             let done = await self.request { try await self.profileRepository.toggleSouvenirLike(ownerId: owner, souvenirId: souvenir.id) } ?? false
             if !done {
                 self.replaceSouvenir(before)

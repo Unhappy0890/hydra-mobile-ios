@@ -79,17 +79,17 @@ fun rememberReviewActions(
     fun CoroutineScope.toast(message: String) = launch { snackbar.showSnackbar(message, duration = SnackbarDuration.Short) }
 
     return remember(appScope, snackbar) {
-        val voting = mutableSetOf<String>()
+        val voting = ActionCooldown<String>()
         ReviewActions(
             signedIn = { account.value.signedIn },
             canDelete = { deletable.value(it) },
             vote = { review, choice ->
-                if (voting.add(review.id)) {
+                if (voting.start(review.id)) {
                     appScope.launch {
                         try {
                             if (!voteRequest.value(review, choice)) toast(voteFailed)
                         } finally {
-                            voting.remove(review.id)
+                            voting.finish(review.id)
                         }
                     }
                 }

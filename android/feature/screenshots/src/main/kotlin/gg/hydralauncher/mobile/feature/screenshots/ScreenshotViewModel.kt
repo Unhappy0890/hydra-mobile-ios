@@ -19,6 +19,7 @@ import gg.hydralauncher.mobile.core.model.ScreenshotRef
 import gg.hydralauncher.mobile.core.model.ScreenshotReportReason
 import gg.hydralauncher.mobile.core.model.ScreenshotReportResult
 import gg.hydralauncher.mobile.core.model.Vote
+import gg.hydralauncher.mobile.core.ui.ActionCooldown
 import gg.hydralauncher.mobile.feature.screenshots.navigation.ScreenshotRoute
 import gg.hydralauncher.mobile.feature.screenshots.navigation.screenshotRefFromRouteKey
 import javax.inject.Inject
@@ -121,8 +122,8 @@ class ScreenshotViewModel @Inject constructor(
     private val draft = MutableStateFlow(CommentDraft())
     private val eventChannel = Channel<ScreenshotEvent>(Channel.BUFFERED)
     private var commentsJob: Job? = null
-    private var liking = false
-    private val voting = mutableSetOf<String>()
+    private val liking = ActionCooldown<String>()
+    private val voting = ActionCooldown<String>()
 
     val events: Flow<ScreenshotEvent> = eventChannel.receiveAsFlow()
 
@@ -183,13 +184,12 @@ class ScreenshotViewModel @Inject constructor(
 
     fun toggleLike() {
         val shot = current ?: return
-        if (liking || !shot.isApproved) return
-        liking = true
+        if (!shot.isApproved || !liking.start(shot.id)) return
         val liked = !shot.likedByMe
         replace(shot.copy(likedByMe = liked, likes = (shot.likes + if (liked) 1 else -1).coerceAtLeast(0)))
         viewModelScope.launch {
             val result = repository.setLiked(ownerId, screenshotId, liked)
-            liking = false
+            liking.finish(shot.id)
             if (result == null) {
                 current?.let { replace(it.copy(likedByMe = shot.likedByMe, likes = shot.likes)) }
                 eventChannel.send(ScreenshotEvent.LikeFailed)
@@ -342,12 +342,12 @@ class ScreenshotViewModel @Inject constructor(
     }
 
     fun vote(comment: ScreenshotComment, vote: Vote) {
-        if (!voting.add(comment.id)) return
+        if (!voting.start(comment.id)) return
         val before = comment.votes
         replaceComment(comment.id) { it.copy(votes = before.toggle(vote)) }
         viewModelScope.launch {
             val tally = repository.voteComment(ownerId, screenshotId, comment.id, vote)
-            voting.remove(comment.id)
+            voting.finish(comment.id)
             if (tally == null) {
                 replaceComment(comment.id) { it.copy(votes = before) }
                 eventChannel.send(ScreenshotEvent.VoteFailed)

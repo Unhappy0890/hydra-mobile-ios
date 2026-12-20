@@ -5,6 +5,8 @@ import HydraData
 @testable import HydraUI
 
 @MainActor @Suite struct ReviewActionsTests {
+    private let clock = ManualClock()
+
     /// Records what the actions asked for and showed.
     @MainActor final class Recorder {
         var votes: [(String, Vote)] = []
@@ -34,7 +36,8 @@ import HydraData
                 recorder.reports.append((review.id, reason, description))
                 return recorder.reportResult
             },
-            canDelete: canDelete ?? { $0.isOwn }
+            canDelete: canDelete ?? { $0.isOwn },
+            now: { [clock] in clock.now }
         )
         actions.signedIn = signedIn
         actions.toast = ToastAction { recorder.toasts.append($0.message) }
@@ -83,6 +86,7 @@ import HydraData
         #expect(recorder.votes.map(\.0) == [someoneElses.id, mine.id] || recorder.votes.map(\.0) == [someoneElses.id])
         #expect(!recorder.votes.contains { $0.0 == someoneElses.id && $0.1 == .down })
         // Once it lands, the review takes votes again.
+        clock.elapsed += .milliseconds(500)
         actions.voteOn(someoneElses)(.down)
         await actions.settle()
         #expect(recorder.votes.contains { $0.0 == someoneElses.id && $0.1 == .down })

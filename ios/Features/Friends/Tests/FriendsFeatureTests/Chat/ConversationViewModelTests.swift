@@ -35,16 +35,25 @@ private func draftImage(_ id: String) -> ChatDraftImage {
     ChatDraftImage(id: id, path: "/tmp/\(id).jpg", contentType: "image/jpeg", width: 10, height: 10, bytes: 100)
 }
 
+final class ManualClock {
+    private let start = ContinuousClock.now
+    var elapsed: Duration = .zero
+    var now: ContinuousClock.Instant { start + elapsed }
+}
+
 @MainActor
 private func makeModel(
     _ thread: ChatThread = thread(),
     script: ScriptedChatRepository.Script = .init(),
     friends: [Friend] = FakeData.friends,
-    now: @escaping @Sendable () -> Int64 = { 1_000 }
+    now: @escaping @Sendable () -> Int64 = { 1_000 },
+    cooldownClock: ManualClock = ManualClock()
 ) -> (ConversationViewModel, ScriptedChatRepository, FakeFriendsRepository) {
     let chat = ScriptedChatRepository(thread: thread, script: script)
     let friendsRepository = FakeFriendsRepository(friends: friends)
-    let model = ConversationViewModel(friend: ana, chat: chat, friends: friendsRepository, now: now, hintDuration: .milliseconds(30))
+    let model = ConversationViewModel(
+        friend: ana, chat: chat, friends: friendsRepository, now: now, hintDuration: .milliseconds(30)
+    ) { [cooldownClock] in cooldownClock.now }
     return (model, chat, friendsRepository)
 }
 
@@ -184,7 +193,8 @@ private func makeModel(
     }
 
     @Test func pickingYourReactionAgainTakesItBack() async {
-        let (model, chat, _) = makeModel(thread([friendMessage(1, reactions: [ChatReaction(emoji: "🔥", fromMe: true)])]))
+        let clock = ManualClock()
+        let (model, chat, _) = makeModel(thread([friendMessage(1, reactions: [ChatReaction(emoji: "🔥", fromMe: true)])]), cooldownClock: clock)
         let task = Task { await model.start() }
         defer { task.cancel() }
 
@@ -193,6 +203,7 @@ private func makeModel(
         #expect(chat.records.reactions.first?.emoji == nil)
 
         await eventually { model.thread.messages.first?.reactions.isEmpty == true }
+        clock.elapsed += .milliseconds(500)
         model.react(seq: 1, emoji: "👍")
         await eventually { chat.records.reactions.count == 2 }
         #expect(chat.records.reactions.last?.emoji == "👍")

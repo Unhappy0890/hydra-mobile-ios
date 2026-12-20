@@ -21,6 +21,7 @@ import gg.hydralauncher.mobile.core.model.ChatSendResult
 import gg.hydralauncher.mobile.core.model.ChatThread
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.UserSummary
+import gg.hydralauncher.mobile.core.ui.ActionCooldown
 import gg.hydralauncher.mobile.feature.friends.navigation.ConversationRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -270,7 +271,7 @@ internal class ConversationViewModel @Inject constructor(
 
     /** Picking your current reaction takes it back; any other replaces it. */
     fun react(seq: Int, emoji: String) {
-        if (!reacting.add(seq)) return
+        if (!reacting.start(seq)) return
         rememberEmoji(emoji)
         val mine = thread.value.messages.firstOrNull { it.seq == seq }?.reactions?.firstOrNull { it.fromMe }?.emoji
         viewModelScope.launch {
@@ -281,12 +282,12 @@ internal class ConversationViewModel @Inject constructor(
                     ChatReactResult.Failed -> showHint(ReactionHint.Failed)
                 }
             } finally {
-                reacting.remove(seq)
+                reacting.finish(seq)
             }
         }
     }
 
-    private val reacting = mutableSetOf<Int>()
+    private val reacting = ActionCooldown<Int>()
 
     fun insertEmoji(emoji: String) {
         rememberEmoji(emoji)

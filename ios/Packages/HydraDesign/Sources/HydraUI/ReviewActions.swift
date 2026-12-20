@@ -30,7 +30,7 @@ public final class ReviewActions {
     @ObservationIgnored private let delete: DeleteRequest
     @ObservationIgnored private let report: ReportRequest
     @ObservationIgnored private let canDelete: (Review) -> Bool
-    @ObservationIgnored private var voting: Set<String> = []
+    @ObservationIgnored private let voting: ActionCooldown<String>
     @ObservationIgnored var toast: ToastAction = ToastAction { _ in }
     @ObservationIgnored var promptSignIn: (@MainActor (String) -> Void) = { _ in }
     /// The running work, for tests to wait on.
@@ -40,12 +40,14 @@ public final class ReviewActions {
         onVote: @escaping VoteRequest,
         onDelete: @escaping DeleteRequest,
         onReport: @escaping ReportRequest,
-        canDelete: @escaping (Review) -> Bool = { $0.isOwn }
+        canDelete: @escaping (Review) -> Bool = { $0.isOwn },
+        now: @escaping () -> ContinuousClock.Instant = { .now }
     ) {
         vote = onVote
         delete = onDelete
         report = onReport
         self.canDelete = canDelete
+        voting = ActionCooldown(now: now)
     }
 
     /// Votes, or asks a guest to sign in.
@@ -53,9 +55,9 @@ public final class ReviewActions {
         { [weak self] choice in
             guard let self else { return }
             guard signedIn else { return promptSignIn("Sign in to vote on reviews") }
-            guard voting.insert(review.id).inserted else { return }
+            guard voting.start(review.id) else { return }
             run {
-                defer { self.voting.remove(review.id) }
+                defer { self.voting.finish(review.id) }
                 if await !self.vote(review, choice) {
                     self.toast(Toast("Couldn't save your vote. Try again.", style: .failure))
                 }

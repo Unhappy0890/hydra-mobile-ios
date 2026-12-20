@@ -74,7 +74,7 @@ final class ConversationViewModel {
     @ObservationIgnored private let now: @Sendable () -> Int64
     @ObservationIgnored private let hintDuration: Duration
     @ObservationIgnored private var opened = false
-    @ObservationIgnored private var reacting = Set<Int>()
+    @ObservationIgnored private let reacting: ActionCooldown<Int>
     @ObservationIgnored private var hintTask: Task<Void, Never>?
     @ObservationIgnored private var dividerPlaced = false
     @ObservationIgnored private var listEnd: ListEdges.End = .atBottom
@@ -91,13 +91,15 @@ final class ConversationViewModel {
         chat: any ChatRepository,
         friends: any FriendsRepository,
         now: @escaping @Sendable () -> Int64 = currentEpochMillis,
-        hintDuration: Duration = .seconds(5)
+        hintDuration: Duration = .seconds(5),
+        cooldownClock: @escaping () -> ContinuousClock.Instant = { .now }
     ) {
         self.friend = friend
         self.chat = chat
         self.friends = friends
         self.now = now
         self.hintDuration = hintDuration
+        reacting = ActionCooldown(now: cooldownClock)
         // Plain reads of what the streams would replay first, so the first frame isn't a spinner.
         thread = chat.currentThread(friendId: friend.id)
         typing = chat.currentTyping.contains(friend.id)
@@ -332,12 +334,12 @@ final class ConversationViewModel {
 
     /// Picking your current reaction takes it back, silently; any other replaces it, with a toggle.
     func react(seq: Int, emoji: String) {
-        guard reacting.insert(seq).inserted else { return }
+        guard reacting.start(seq) else { return }
         rememberEmoji(emoji)
         let mine = thread.messages.first { $0.seq == seq }?.reactions.first { $0.fromMe }?.emoji
         if emoji != mine { HydraHaptics.toggle(on: true) }
         launch { [chat, friend] in
-            defer { self.reacting.remove(seq) }
+            defer { self.reacting.finish(seq) }
             let result: ChatReactResult
             do {
                 result = try await chat.react(friendId: friend.id, seq: seq, emoji: emoji == mine ? nil : emoji)

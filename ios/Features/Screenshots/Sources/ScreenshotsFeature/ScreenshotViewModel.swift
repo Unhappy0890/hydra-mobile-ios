@@ -102,13 +102,19 @@ final class ScreenshotViewModel {
     private let repository: any ScreenshotsRepository
     private var commentsTask: Task<Void, Never>?
     private var pending: [Task<Void, Never>] = []
-    private var liking = false
-    private var voting: Set<String> = []
+    private let liking: ActionCooldown<String>
+    private let voting: ActionCooldown<String>
     private var started = false
     /// Bumped whenever `load` is replaced, so a quiet refresh can tell it was overtaken.
     private var loadVersion = 0
 
-    init(ownerId: String, screenshotId: String, browse: [String], repository: any ScreenshotsRepository) {
+    init(
+        ownerId: String,
+        screenshotId: String,
+        browse: [String],
+        repository: any ScreenshotsRepository,
+        now: @escaping () -> ContinuousClock.Instant = { .now }
+    ) {
         self.ownerId = ownerId
         self.screenshotId = screenshotId
         self.repository = repository
@@ -117,6 +123,8 @@ final class ScreenshotViewModel {
         position = browse.firstIndex(of: key) ?? -1
         load = repository.cached(ownerId: ownerId, screenshotId: screenshotId).map(ScreenshotLoad.ready) ?? .loading
         features = repository.currentFeatures
+        liking = ActionCooldown(now: now)
+        voting = ActionCooldown(now: now)
     }
 
     var current: Screenshot? { load.screenshot }
@@ -198,8 +206,7 @@ final class ScreenshotViewModel {
     // MARK: Screenshot actions
 
     func toggleLike() {
-        guard let shot = current, !liking, shot.isApproved else { return }
-        liking = true
+        guard let shot = current, shot.isApproved, liking.start(shot.id) else { return }
         let liked = !shot.likedByMe
         var optimistic = shot
         optimistic.likedByMe = liked
@@ -207,7 +214,7 @@ final class ScreenshotViewModel {
         replace(optimistic)
         run { [self] in
             let result = try? await repository.setLiked(ownerId: ownerId, screenshotId: screenshotId, liked: liked)
-            liking = false
+            liking.finish(shot.id)
             guard var latest = current else { return }
             if let result {
                 latest.likedByMe = result.likedByMe
@@ -368,12 +375,12 @@ final class ScreenshotViewModel {
     }
 
     func vote(_ comment: ScreenshotComment, _ vote: Vote) {
-        guard voting.insert(comment.id).inserted else { return }
+        guard voting.start(comment.id) else { return }
         let before = comment.votes
         replaceComment(comment.id) { $0.votes = before.toggle(vote: vote) }
         run { [self] in
             let tally = try? await repository.voteComment(ownerId: ownerId, screenshotId: screenshotId, commentId: comment.id, vote: vote)
-            voting.remove(comment.id)
+            voting.finish(comment.id)
             if let tally {
                 replaceComment(comment.id) { $0.votes = tally }
             } else {
