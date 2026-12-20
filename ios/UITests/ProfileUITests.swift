@@ -6,7 +6,7 @@ final class ProfileUITests: HydraUITestCase {
     /// The profile's Library / Reviews / Gallery tab whose title starts with `title` ("Gallery 2").
     @MainActor
     private func profileTab(_ app: XCUIApplication, _ title: String) -> XCUIElement {
-        Flow.labelled(app.segmentedControls.buttons, beginsWith: title)
+        Flow.labelled(app.descendants(matching: .any)["profile.tabs"].buttons, beginsWith: title)
     }
 
     @MainActor
@@ -186,5 +186,30 @@ final class ProfileUITests: HydraUITestCase {
             app.buttons[wasFavorite ? "Add to favorites" : "Remove from favorites"].waitForExistence(timeout: timeout),
             "The favourite action didn't change the game"
         )
+    }
+
+    @MainActor
+    func testGalleryViewerSwipesBetweenPictures() {
+        let app = launch(route: "myProfile", open: "profile.gallery")
+        let tile = app.buttons["The Witcher 3: Wild Hunt"].firstMatch
+        tile.waitOrFail(timeout, "The gallery's first tile never showed")
+        Flow.pause(1.5)
+        tile.tap()
+        let counter = Flow.labelled(app.staticTexts, beginsWith: "1 of ")
+        counter.waitOrFail(timeout, "The viewer never opened on the first picture")
+        let total = String(counter.label.dropFirst("1 of ".count))
+        Flow.pause(1)
+
+        swipeContent(app, towardsNext: true, y: 0.5)
+        XCTAssertTrue(app.staticTexts["2 of \(total)"].waitForExistence(timeout: timeout), "Swiping left in the viewer didn't page to the second picture")
+        snapshot(app, "profile-viewer-swiped-next")
+
+        swipeContent(app, towardsNext: false, y: 0.5)
+        XCTAssertTrue(app.staticTexts["1 of \(total)"].waitForExistence(timeout: timeout), "Swiping right didn't page back to the first picture")
+
+        swipeContent(app, towardsNext: false, y: 0.5)
+        Flow.pause(1)
+        XCTAssertTrue(app.staticTexts["1 of \(total)"].exists, "Swiping right on the first picture left it")
+        XCTAssertTrue(app.buttons["Close"].exists, "Swiping right on the first picture closed the viewer")
     }
 }

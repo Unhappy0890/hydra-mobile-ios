@@ -442,7 +442,6 @@ struct LeavingHydraSheet: View {
     let onDismiss: @MainActor () -> Void
 
     @State private var trust = false
-    @State private var height: CGFloat = 480
 
     var body: some View {
         let host = linkHost(url)
@@ -532,9 +531,6 @@ struct LeavingHydraSheet: View {
             .padding(.top, 16)
             .padding(.bottom, 8)
         }
-        .padding(.top, 28)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-        .presentationDetents([.height(height)])
-        .presentationDragIndicator(.visible)
+        .fittedSheet()
     }
 }

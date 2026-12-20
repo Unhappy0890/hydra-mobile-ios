@@ -129,7 +129,7 @@ struct FriendsContent: View {
         for _ in 0..<100 where model.state.success == nil { try? await Task.sleep(for: .milliseconds(50)) }
         guard let success = model.state.success, let friend = (success.online + success.offline).first else { return }
         switch state {
-        case "requests": sheet = .requests
+        case "requests", "requests.empty": sheet = .requests
         case "accept":
             // Accepts, then closes the sheet: toasts show under sheets (ToastHost is in TabShell).
             sheet = .requests
@@ -168,13 +168,9 @@ struct FriendsContent: View {
                     onRefuse: model.refuseRequest,
                     onCancel: model.cancelRequest
                 )
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
             }
         case .picker:
             FriendPickerSheet(friends: allFriends) { friend in later { openConversation(friend.user) } }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
         case let .actions(friendId):
             if let friend = allFriends.first(where: { $0.user.id == friendId }) {
                 FriendActionsSheet(
@@ -185,8 +181,6 @@ struct FriendsContent: View {
                     onUndoFriendship: { later { confirmation = FriendConfirmation(type: .undoFriendship, user: friend.user) } },
                     onBlock: { later { confirmation = FriendConfirmation(type: .block, user: friend.user) } }
                 )
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
             } else {
                 // The friend is gone (removed elsewhere): close.
                 Color.clear.onAppear { self.sheet = nil }
@@ -209,8 +203,6 @@ struct FriendsContent: View {
                     // The sheet confirms the copy itself: a toast would show under it.
                     onCopyCode: { UIPasteboard.general.string = success.myFriendCode }
                 )
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
                 .onDisappear { model.resetAddFriend() }
             }
         }

@@ -9,7 +9,7 @@ Reviewer tip: run the simulator with `-HydraFakes YES` and `-HydraRoute <case>` 
 | Android mechanism | iOS equivalent the port uses | Source |
 |---|---|---|
 | Snackbar | `@Environment(\.toast)` toast (glass) | AGENTS.md "UI layer" |
-| ModalBottomSheet | `.sheet` with `.presentationDetents` | AGENTS.md |
+| ModalBottomSheet | `.sheet` with `.fittedSheet(header:footer:)` (HydraDesign): the sheet is as tall as its content up to the large detent and scrolls past that, header and footer pinned, content starting 48 pt down like Android's drag-handle area. Sheets meant to be tall keep `.presentationDetents` | AGENTS.md, here |
 | AlertDialog | `.alert` / `.confirmationDialog` | AGENTS.md |
 | DropdownMenu | `Menu` | AGENTS.md |
 | Bottom bar hidden on full-screen screens | `.toolbarVisibility(.hidden, for: .tabBar)` | AGENTS.md |
@@ -185,6 +185,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [x] Full-screen black dialog, horizontal pager (keyed by item key), starts at `initialIndex` clamped — `GalleryViewer.kt:147`, `GalleryViewer.kt:179`
 - [x] ⚠︎ Item types: souvenir (full = `screenshotUrl`) / screenshot (full = `imageUrl`→`thumbnailUrl`; filmstrip thumb = `thumbnailUrl`→`imageUrl`) — `GalleryViewer.kt:96`, `GalleryViewer.kt:111`
 - [x] ⚠︎ Zoom: pinch 1×–5×, double-tap toggles 2.5× zooming toward finger, reset to 1× on every page change; pan clamped to frame; pager swipe disabled while zoomed (>1.01×); single finger only pans when zoomed — `GalleryViewer.kt:89`, `GalleryViewer.kt:161`, `GalleryViewer.kt:182`, `GalleryViewer.kt:281`, `GalleryViewer.kt:304`
+  ↳ iOS: the pan that zooms and drags down to close is a UIKit pan (`ViewerPan`, HydraDesign) that only takes a drag that is vertical at 1×, or any drag while zoomed, and the pager's own scroll waits for it, so a sideways drag at 1× always pages (a SwiftUI drag on each page used to keep the pager from moving). `FullscreenImageViewer` uses the same pan
 - [x] Single tap toggles chrome (top bar, dots, filmstrip, info) with fade; a11y action label `core_ui_souvenir_hide_details` "Hide details"/`core_ui_souvenir_show_details` "Show details"; chrome state saved across rotation — `GalleryViewer.kt:148`, `GalleryViewer.kt:199`
 - [x] Zoom pill while zoomed: `core_ui_souvenir_zoom` "%1$s×" (1 decimal) + `core_ui_souvenir_zoom_reset` "Double-tap to reset" — `GalleryViewer.kt:232`, `GalleryViewer.kt:646`
 - [x] ⚠︎ Load more: when current page ≥ size − 3 call `onLoadMore` (fires on every page/size change in that window) — `GalleryViewer.kt:94`, `GalleryViewer.kt:164`
@@ -282,7 +283,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - Remove-animations (`ANIMATOR_DURATION_SCALE`) honouring: map to `accessibilityReduceMotion` everywhere motion is decorative — `Motion.kt:10`
 ## game (`feature/game`)
 
-Scope: everything except Achievements*/CompareAchievements*. Strings in `feature/game/src/main/res/values/strings.xml`. No analytics calls exist anywhere in this module (grep: none). Routes in `GameNavigation.kt`.
+Scope: everything except Achievements*/CompareAchievements*. Strings in `android/feature/game/src/main/res/values/strings.xml`. No analytics calls exist anywhere in this module (grep: none). Routes in `GameNavigation.kt`.
 
 ### Navigation / routes (GameNavigation.kt)
 - [x] `GameRoute(gameId, fromSurprise=false)` -> `AppRoute.game(gameId:fromSurprise:)`; `ReviewsRoute(gameId, recompilationSlug?, recompilationName?)` -> `AppRoute.reviews`; `ReviewThreadRoute(gameId, reviewId, recompilationSlug?)` -> `AppRoute.reviewThread` — `GameNavigation.kt:23`
@@ -721,7 +722,7 @@ Part A: everything except `chat/` (conversation row/list items, MessagesViewMode
 ### Add friend sheet (AddFriendSheet)
 - [x] Opened from the bar's Add friend half or the empty-state button; requires Success (needs `myFriendCode`) — `FriendsScreen.kt:420`
 - [x] Skip-partially-expanded sheet, content padded for keyboard (imePadding) — `AddFriendSheet.kt:77`, `AddFriendSheet.kt:82`
-  ↳ iOS: a `.large` sheet; the system keeps the field above the keyboard.
+  ↳ iOS: a fitted sheet; the system lifts it above the keyboard.
 - [x] Title "Add friend" (`add_friend_title`, heading semantics); helper "Ask your friend for their 8-character friend code." (`add_friend_helper`); label "Friend code" (`add_friend_code_label`) — `AddFriendSheet.kt:85`
 - [x] Code field: 48dp, mono (Noto Sans Mono) SemiBold 16sp, letterSpacing 2sp, placeholder "XXXXXXXX", single line, no autocap, autocorrect off, ASCII keyboard, return key = Search, focused border Muted else BorderStrong — `AddFriendSheet.kt:208`
   ↳ iOS: `HydraFont.mono` (SF Mono) stands in for Noto Sans Mono.
@@ -766,7 +767,7 @@ Part A: everything except `chat/` (conversation row/list items, MessagesViewMode
 - (Equivalents exist in HydraUI: LaunchGuard.swift, TabReselect.swift, SharedAvatar.swift cover share guard, tab-reselect scroll, shared avatar transition; verify they are used.) — `FriendsScreen.kt:135`, `FriendsScreen.kt:248`, `FriendsScreen.kt:736`
   ↳ iOS: `scrollToTopOnTabReselect()` and shared avatars are used; the share guard is ShareLink's own modal sheet.
 ### Conversation (direct chat) — `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)`
-Paths: `chat/` = feature/friends/src/main/kotlin/.../friends/chat/. Entry: `ConversationNavigation.kt:15,27` (launchSingleTop: reopening same chat from a profile pops back to it).
+Paths: `chat/` = android/feature/friends/src/main/kotlin/.../friends/chat/. Entry: `ConversationNavigation.kt:15,27` (launchSingleTop: reopening same chat from a profile pops back to it).
 - [x] Route params build a placeholder `UserSummary(friendId, displayName, avatarUrl, isCloudSubscriber)`; live friend (`friendState?.user`) overrides it once the friends list has them — `ConversationViewModel.kt:53`, `ConversationScreen.kt:174`
 - [x] VM init calls `chat.open(friend)`; retry button calls it again — `ConversationViewModel.kt:142-148`
 - [x] Top bar 64pt: back (`chat_back` "Back"), tappable avatar+name area (label `chat_view_profile_of` "View %1$s's profile") -> `AppRoute.profile(userId:displayName:avatarURL:isCloudSubscriber:)` — `ConversationScreen.kt:584-603`
@@ -1071,6 +1072,7 @@ Part A: ProfileScreen, ProfileViewModel, ProfileSortSheet, ProfileFriends*, Prof
 
 ### Tabs
 - [x] Tabs Library / Reviews (count if reviews > 0) / Gallery (count = souvenirs.total + screenshots.total if screenshots enabled, shown if > 0); fit-content tab row, 24pt top padding — `ProfileScreen.kt:1624`, `ProfileScreen.kt:1620`
+  ↳ iOS: `HydraTabRow(fitContent: true)`, Android's `FittedTabRow`: text tabs with a 2pt underline on the selected one, count badges, a 48pt row scrolling sideways from 8pt in, 8pt apart, and a border-coloured divider. When the labels overflow (the largest text sizes) the row scrolls the selected tab into view, which Android's `FittedTabRow` doesn't. The other `HydraTabRow`s keep the segmented control
 - [x] Default tab Library; Gallery when souvenirId given — `ProfileScreen.kt:416`
 - [x] ⚠︎ Switching tab while tabs are stuck scrolls so list's tab row lands right under the bar (up to 3 attempts across frames) — `ProfileScreen.kt:431`, `ProfileScreen.kt:436`, `ProfileScreen.kt:186`
   ↳ iOS: `ScrollViewReader.scrollTo` a marker at the row's top, up to 3 tries a frame apart; runs once per switch, not again when a pushed screen comes back
@@ -1108,7 +1110,7 @@ Part A: ProfileScreen, ProfileViewModel, ProfileSortSheet, ProfileFriends*, Prof
 - [x] Gallery + Souvenirs filter: "Sort by" Most recent / Oldest first / Rarest first (`profile_sort_recent/oldest/rarest`); "Grouping" (`profile_grouping`) chips "No grouping" / "Group by game" (`profile_no_grouping`, `profile_group_by_game`), local state `groupByGame` — `ProfileSortSheet.kt:59`
 - [x] Gallery All/Screenshots filter: "Sort by" Recent / Top (`profile_screenshots_recent/top`); "Game" section (`profile_game`) only if screenshot games non-empty: "All games" then "<title> (<count>)" (`profile_screenshots_game_count`), custom games titled "Custom games" (`profile_screenshots_custom_games`) — `ProfileSortSheet.kt:69`, `ProfileSortSheet.kt:96`
 - [x] Chips apply immediately (no Apply button); sheet stays open; selected chip highlighted — `ProfileSortSheet.kt:89`
-- [x] Sheet scrollable, 24pt horizontal padding — `ProfileSortSheet.kt:43`
+- [x] Sheet wraps its content, title pinned, options scrollable, 24pt horizontal padding — `ProfileSortSheet.kt:39`, `ProfileSortSheet.kt:43`
 
 ### Reviews tab
 - [x] Empty: Star icon "No reviews yet" (`profile_no_reviews`) / "Reviews will show up here once they are written." (`profile_no_reviews_message`) — `ProfileScreen.kt:1801`
@@ -1285,7 +1287,7 @@ Invoked ProfileScreen.kt:840-863; opened via `onGameLongClick` (ProfileScreen.kt
 - [x] Row: 48dp tile (Background fill, 1dp Divider border, 8dp corners) holding 36dp art; title (1 line, titleSmall); on the right "Unlocked MMM yyyy" (`profile_badge_unlocked_month`, secondary) only if `unlockedAt > 0`; description (bodySmall secondary) only if not blank; chevron — `ProfileBadges.kt:238-278`
 - [x] ⚠︎ Row date uses the locale's best pattern for "MMMyyyy" (month-year) in the system time zone — `ProfileBadges.kt:207-209,228,364`
 - [ ] ⚠︎ Tap a row -> detail replaces the list inside the SAME sheet (not a push): shared-axis X slide (enter from the end / back from the start, mirrored in RTL), fade in 250ms after 100ms delay, fade out 100ms, 350 ms emphasized easing `(0.2,0,0,1)`, sheet height animates with it, badge art flies between row and detail (shared element) — `ProfileBadges.kt:92-93,140-196`
-  ↳ iOS: the sheet holds a `NavigationStack`: the detail is pushed inside the same sheet with a zoom transition out of the row's art (accepted deviation), not Compose's shared-axis slide and height animation
+  ↳ iOS: the sheet holds a `NavigationStack`: the detail is pushed inside the same sheet with a zoom transition out of the row's art (accepted deviation), not Compose's shared-axis slide. The list fits its rows up to the large detent and the detail takes the medium detent, so the sheet does resize, but with the system's detent animation
 - [x] ⚠︎ List scroll position is retained when returning from a detail — `ProfileBadges.kt:149-150`
 - [x] ⚠︎ System back (gesture/button) while a detail is shown returns to the list instead of closing the sheet — `ProfileBadges.kt:151`
   ↳ iOS: the sheet's back button ("All badges") and edge swipe
@@ -1877,10 +1879,12 @@ Files: `GameScreenshotsScreen.kt`, `GameScreenshotsViewModel.kt`, `ScreenshotScr
 - [x] ⚠︎ Spoiler screenshots are covered until tapped (`rememberScreenshotReveal`, per-open state) — `ScreenshotScreen.kt:356`, `ScreenshotUi.kt:53`
 - [x] Prev/next: scrim circle chevron buttons (36 dp, a11y "Previous"/"Next") overlaid left/right of media, shown only when a neighbor exists in `browse`; both open the neighbor via replace — `ScreenshotScreen.kt:190-191,446-494`
 - [x] ⚠︎ Horizontal swipe on media: accumulated drag > 64 dp right = previous, < -64 dp left = next (evaluated on drag end) — `ScreenshotScreen.kt:453-468`
+  ↳ iOS: a UIKit pan (`BrowseSwipe`) that begins only sideways and towards a screenshot that exists, so a right swipe on the first one is left to the back swipe; once it begins it cancels the image's tap, so a swipe never opens the full-screen viewer. The page then slides in with Android's 400 ms curve, as the arrows do
 - [x] Details block: description (semibold, if any); owner-only warning "Only you can see this description" (`screenshots_description_hidden`) when `descriptionHiddenFromOthers` — `ScreenshotScreen.kt:508-513`
 - [x] Owner avatar (20 dp) + display name, "·", game icon (18 dp) + game title (ellipsis, 1 line) — `ScreenshotScreen.kt:514-541`
 - [x] "Taken on %s" with medium date + short time (`screenshots_taken_on`); owner also sees a visibility tag: Everyone (globe) / Friends only (friends icon) / Only me (lock) — `ScreenshotScreen.kt:542-549,562-579`
 - [x] Like pill: heart / filled heart + count, selected styling when liked, disabled if screenshot not approved — `ScreenshotScreen.kt:550-558`
+- [x] Spacing: details column 10pt apart with 16/8 padding; owner and game rows lay out at their content height (20pt) with a 44pt hit area; like and vote pills 36pt inside Android's 48pt touch box; comments 8pt apart, row padding 8/8/8 and bottom 14 less the box inset, body 8pt under the banner, votes 12pt under the body less the inset; comment menu 40pt — `ScreenshotScreen.kt:391,499,576-577,672,728,765`
 - [x] Like: signed out -> snackbar "Sign in to like screenshots"; else optimistic toggle with same rules as list (`ActionCooldown` per screenshot id, floor 0, rollback + "Could not update your like") — `ScreenshotScreen.kt:380`, `ScreenshotViewModel.kt:184-200`
 - [x] Overflow menu (more-vertical, a11y "More options") hidden if it would be empty; items: Share (share icon) and "Save to device" (only when `canSaveToGallery`, API 29+) if `imageUrl != null && (owner || approved)`; owner: "Screenshot settings" + red "Delete screenshot"; non-owner: "Report screenshot" only when signed in and approved — `ScreenshotScreen.kt:285-332`
   ↳ iOS: "Save to device" shows when the app can add to Photos (`NSPhotoLibraryAddUsageDescription` present), the API 29 gate's counterpart.

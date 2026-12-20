@@ -641,10 +641,10 @@ struct ProfileTabs: View {
                 HydraTab("Gallery", count: galleryCount > 0 ? galleryCount : nil),
             ],
             selectedIndex: selected.rawValue,
+            fitContent: true,
             onSelect: { index in if let tab = ProfileTab(rawValue: index) { onSelect(tab) } }
         )
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .accessibilityIdentifier("profile.tabs")
         .frame(maxWidth: .infinity)
         .background(HydraColors.background)
     }

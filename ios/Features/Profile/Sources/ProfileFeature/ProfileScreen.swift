@@ -427,7 +427,7 @@ struct ProfileBody: View {
             images: [FullscreenImage(url: profile.user.avatarImageUrl(apiURL: apiURL), accessibilityLabel: "Profile picture of \(profile.user.displayName)")],
             selection: $viewingAvatar
         )
-        .hydraSheet(isPresented: $showSort) {
+        .sheet(isPresented: $showSort) {
             ProfileSortSheet(
                 tab: tab,
                 galleryFilter: galleryFilter,
@@ -707,7 +707,7 @@ struct ProfileBody: View {
         let first = gallery.first
         switch state {
         case "sort": showSort = true
-        case "badges": showBadges = true
+        case "badges", "badgeDetail": showBadges = true
         case "avatar": viewingAvatar = profile.user.avatarImageUrl(apiURL: apiURL)
         case "viewer": viewingKey = first?.key
         case "visibility", "delete", "reportSouvenir":

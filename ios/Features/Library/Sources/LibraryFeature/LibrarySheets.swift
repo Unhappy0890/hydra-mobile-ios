@@ -22,45 +22,43 @@ struct GameActionsSheet: View {
     let onRemove: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                header
-                HydraDivider(color: HydraColors.border).padding(.bottom, 6)
-                if game.hasSteamImport && game.hasEpicImport {
-                    StoreCopies(game: game)
-                    HydraDivider(color: HydraColors.border).padding(.vertical, 6)
-                }
-                // At accessibility sizes the membership summary would squeeze "Collection" into
-                // hyphenated pieces; it moves to VoiceOver's value there.
-                let membership = membershipSummary
-                let showsMembership = !membership.isEmpty && !typeSize.isAccessibilitySize
-                SheetActionItem("Collection", systemImage: HydraIcon.folder.symbol, action: { dismiss(onCollection) }) {
-                    HStack(spacing: 6) {
-                        if showsMembership {
-                            Text(membership).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary).lineLimit(1)
-                        }
-                        chevron.font(.footnote).foregroundStyle(HydraColors.secondary)
+        VStack(spacing: 0) {
+            header
+            HydraDivider(color: HydraColors.border).padding(.bottom, 6)
+            if game.hasSteamImport && game.hasEpicImport {
+                StoreCopies(game: game)
+                HydraDivider(color: HydraColors.border).padding(.vertical, 6)
+            }
+            // At accessibility sizes the membership summary would squeeze "Collection" into
+            // hyphenated pieces; it moves to VoiceOver's value there.
+            let membership = membershipSummary
+            let showsMembership = !membership.isEmpty && !typeSize.isAccessibilitySize
+            SheetActionItem("Collection", systemImage: HydraIcon.folder.symbol, action: { dismiss(onCollection) }) {
+                HStack(spacing: 6) {
+                    if showsMembership {
+                        Text(membership).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary).lineLimit(1)
                     }
-                    .frame(maxWidth: showsMembership ? 160 : nil, alignment: .trailing)
-                }
-                .accessibilityValue(showsMembership ? "" : membership)
-                SheetActionItem(game.isPinned ? "Unpin game" : "Pin game", systemImage: HydraIcon.pin.symbol) { dismiss(onTogglePin) }
-                SheetActionItem(
-                    game.isHiddenFromOthers ? "Show to others" : "Hide from others",
-                    systemImage: (game.isHiddenFromOthers ? HydraIcon.eye : HydraIcon.eyeOff).symbol
-                ) { dismiss(onToggleHiddenFromOthers) }
-                SheetActionItem("Move to Hidden games", systemImage: HydraIcon.lock.symbol) { dismiss(onMoveToHidden) }
-                // Customize and Properties open the same page, as on Android.
-                SheetActionItem("Customize", systemImage: HydraIcon.palette.symbol) { dismiss(onProperties) }
-                SheetActionItem("Properties", systemImage: HydraIcon.pencil.symbol, action: { dismiss(onProperties) }) {
                     chevron.font(.footnote).foregroundStyle(HydraColors.secondary)
                 }
-                HydraDivider(color: HydraColors.border).padding(.vertical, 6)
-                SheetActionItem("Remove from library", systemImage: HydraIcon.trash.symbol, destructive: true) { dismiss(onRemove) }
+                .frame(maxWidth: showsMembership ? 160 : nil, alignment: .trailing)
             }
-            .padding(.top, 20)
-            .padding(.bottom, 16)
+            .accessibilityValue(showsMembership ? "" : membership)
+            SheetActionItem(game.isPinned ? "Unpin game" : "Pin game", systemImage: HydraIcon.pin.symbol) { dismiss(onTogglePin) }
+            SheetActionItem(
+                game.isHiddenFromOthers ? "Show to others" : "Hide from others",
+                systemImage: (game.isHiddenFromOthers ? HydraIcon.eye : HydraIcon.eyeOff).symbol
+            ) { dismiss(onToggleHiddenFromOthers) }
+            SheetActionItem("Move to Hidden games", systemImage: HydraIcon.lock.symbol) { dismiss(onMoveToHidden) }
+            // Customize and Properties open the same page, as on Android.
+            SheetActionItem("Customize", systemImage: HydraIcon.palette.symbol) { dismiss(onProperties) }
+            SheetActionItem("Properties", systemImage: HydraIcon.pencil.symbol, action: { dismiss(onProperties) }) {
+                chevron.font(.footnote).foregroundStyle(HydraColors.secondary)
+            }
+            HydraDivider(color: HydraColors.border).padding(.vertical, 6)
+            SheetActionItem("Remove from library", systemImage: HydraIcon.trash.symbol, destructive: true) { dismiss(onRemove) }
         }
+        .padding(.bottom, 16)
+        .fittedSheet()
     }
 
     private var header: some View {
@@ -151,36 +149,37 @@ struct GameCollectionSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetTitle("Collection", subtitle: game.game.title).padding(.top, 20)
-            ScrollView {
-                VStack(spacing: 0) {
-                    MembershipRow(
-                        icon: game.isFavorite ? .heartFilled : .heart,
-                        tint: game.isFavorite ? HydraColors.favorite : HydraColors.secondary,
-                        label: "Favorites",
-                        checked: game.isFavorite,
-                        onToggle: onToggleFavorite
-                    )
-                    ForEach(collections, id: \.id) { collection in
-                        let member = game.collectionIds.contains(collection.id)
-                        MembershipRow(
-                            icon: member ? .folderFilled : .folder,
-                            tint: member ? HydraColors.muted : HydraColors.secondary,
-                            label: collection.name,
-                            checked: member,
-                            onToggle: { onToggleCollection(collection.id) }
-                        )
-                    }
-                }
+            MembershipRow(
+                icon: game.isFavorite ? .heartFilled : .heart,
+                tint: game.isFavorite ? HydraColors.favorite : HydraColors.secondary,
+                label: "Favorites",
+                checked: game.isFavorite,
+                onToggle: onToggleFavorite
+            )
+            ForEach(collections, id: \.id) { collection in
+                let member = game.collectionIds.contains(collection.id)
+                MembershipRow(
+                    icon: member ? .folderFilled : .folder,
+                    tint: member ? HydraColors.muted : HydraColors.secondary,
+                    label: collection.name,
+                    checked: member,
+                    onToggle: { onToggleCollection(collection.id) }
+                )
             }
-            HydraDivider(color: HydraColors.border).padding(.vertical, 6)
-            SheetActionItem("Create collection", systemImage: HydraIcon.plus.symbol) { dismiss(onCreate) }
-            Button { dismiss {} } label: { Text("Done").frame(maxWidth: .infinity) }
-                .hydraButton(.primary)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
         }
-        .padding(.bottom, 8)
+        .fittedSheet {
+            SheetTitle("Collection", subtitle: game.game.title)
+        } footer: {
+            VStack(spacing: 0) {
+                HydraDivider(color: HydraColors.border).padding(.vertical, 6)
+                SheetActionItem("Create collection", systemImage: HydraIcon.plus.symbol) { dismiss(onCreate) }
+                Button { dismiss {} } label: { Text("Done").frame(maxWidth: .infinity) }
+                    .hydraButton(.primary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+            }
+            .padding(.bottom, 8)
+        }
     }
 }
 
@@ -223,30 +222,30 @@ struct SortFilterSheet: View {
 
     var body: some View {
         let canReset = state.sort != .titleAsc || !state.favoritesFirst || state.sheetFiltersActive
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 16) {
+            sortSection
+            viewModeSection
+            collectionsSection
+            if state.showSources { sourcesSection }
+            if state.showConsoles { consolesSection }
+        }
+        .padding(.horizontal, 24)
+        .fittedSheet {
             SheetTitle("Sort & filter") {
                 if canReset { Button("Reset", action: model.resetSortAndFilters).hydraButton(.text) }
             }
-            .padding(.top, 20)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    sortSection
-                    viewModeSection
-                    collectionsSection
-                    if state.showSources { sourcesSection }
-                    if state.showConsoles { consolesSection }
+        } footer: {
+            VStack(spacing: 0) {
+                HydraDivider(color: HydraColors.border).padding(.top, 12)
+                let count = state.games.count
+                Button { dismiss {} } label: {
+                    Text("Show \(count) \(count == 1 ? "game" : "games")").frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 24)
-            }
-            HydraDivider(color: HydraColors.border).padding(.top, 12)
-            let count = state.games.count
-            Button { dismiss {} } label: {
-                Text("Show \(count) \(count == 1 ? "game" : "games")").frame(maxWidth: .infinity)
-            }
-            .hydraButton(.primary)
-            .padding(.horizontal, 16)
+                .hydraButton(.primary)
+                .padding(.horizontal, 16)
                 .padding(.top, 16)
                 .padding(.bottom, 8)
+            }
         }
     }
 
@@ -370,34 +369,32 @@ struct CollectionOptionsSheet: View {
     let onDelete: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                HStack(spacing: 14) {
-                    HydraIconImage(.folderFilled, size: 22)
-                        .foregroundStyle(HydraColors.muted)
-                        .frame(width: 48, height: 48)
-                        .background(HydraColors.surfaceHigh, in: .hydraRounded(HydraRadius.medium))
-                    VStack(alignment: .leading) {
-                        Text(collection.name).font(.system(.headline, weight: .semibold)).foregroundStyle(HydraColors.muted).lineLimit(2)
-                        Text("\(gameCount) \(gameCount == 1 ? "game" : "games")").font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                HydraIconImage(.folderFilled, size: 22)
+                    .foregroundStyle(HydraColors.muted)
+                    .frame(width: 48, height: 48)
+                    .background(HydraColors.surfaceHigh, in: .hydraRounded(HydraRadius.medium))
+                VStack(alignment: .leading) {
+                    Text(collection.name).font(.system(.headline, weight: .semibold)).foregroundStyle(HydraColors.muted).lineLimit(2)
+                    Text("\(gameCount) \(gameCount == 1 ? "game" : "games")").font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 16)
-                HydraDivider(color: HydraColors.border).padding(.bottom, 6)
-                SheetActionItem("Rename collection", systemImage: HydraIcon.pencil.symbol) { dismiss(onRename) }
-                if gameCount > 1 {
-                    SheetActionItem("Reorder games", systemImage: HydraIcon.gripVertical.symbol) { dismiss(onReorder) }
-                }
-                if hasCustomOrder {
-                    SheetActionItem("Reset custom order", systemImage: HydraIcon.sync.symbol) { dismiss(onResetOrder) }
-                }
-                SheetActionItem("Delete collection", systemImage: HydraIcon.trash.symbol, destructive: true) { dismiss(onDelete) }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.top, 24)
+            .padding(.horizontal, 24)
             .padding(.bottom, 16)
+            HydraDivider(color: HydraColors.border).padding(.bottom, 6)
+            SheetActionItem("Rename collection", systemImage: HydraIcon.pencil.symbol) { dismiss(onRename) }
+            if gameCount > 1 {
+                SheetActionItem("Reorder games", systemImage: HydraIcon.gripVertical.symbol) { dismiss(onReorder) }
+            }
+            if hasCustomOrder {
+                SheetActionItem("Reset custom order", systemImage: HydraIcon.sync.symbol) { dismiss(onResetOrder) }
+            }
+            SheetActionItem("Delete collection", systemImage: HydraIcon.trash.symbol, destructive: true) { dismiss(onDelete) }
         }
+        .padding(.bottom, 16)
+        .fittedSheet()
     }
 }
 

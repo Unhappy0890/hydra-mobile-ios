@@ -125,3 +125,21 @@ import HydraModel
         #expect(ScreenshotExport.fileExtension(of: Data([0xFF, 0xD8, 0xFF, 0xE0])) == "jpg")
     }
 }
+
+@Suite struct BrowseSwipeTests {
+    @Test func beginsOnlySidewaysTowardsANeighbour() {
+        #expect(BrowseSwipeRule.begins(vx: -300, vy: 20, hasPrevious: false, hasNext: true))
+        #expect(!BrowseSwipeRule.begins(vx: -300, vy: 20, hasPrevious: true, hasNext: false))
+        #expect(BrowseSwipeRule.begins(vx: 300, vy: 20, hasPrevious: true, hasNext: false))
+        #expect(!BrowseSwipeRule.begins(vx: 300, vy: 20, hasPrevious: false, hasNext: true))
+        #expect(!BrowseSwipeRule.begins(vx: 20, vy: 300, hasPrevious: true, hasNext: true))
+        #expect(!BrowseSwipeRule.begins(vx: 0, vy: 0, hasPrevious: true, hasNext: true))
+    }
+
+    @Test func stepsPastAndroidsSixtyFourPoints() {
+        #expect(BrowseSwipeRule.step(dx: -65) == 1)
+        #expect(BrowseSwipeRule.step(dx: 65) == -1)
+        #expect(BrowseSwipeRule.step(dx: 64) == nil)
+        #expect(BrowseSwipeRule.step(dx: -20) == nil)
+    }
+}

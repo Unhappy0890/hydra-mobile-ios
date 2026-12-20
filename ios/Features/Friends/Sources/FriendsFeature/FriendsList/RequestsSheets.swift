@@ -67,13 +67,30 @@ struct RequestsSheet: View {
     let onCancel: (String) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        LazyVStack(spacing: 0) {
+            ForEach(state.received, id: \.id) { request in
+                ReceivedRequestRow(
+                    request: request,
+                    onProfileClick: { onProfileClick(request.user) },
+                    onAccept: { onAccept(request.id) },
+                    onRefuse: { onRefuse(request.id) }
+                )
+            }
+            ForEach(state.sent, id: \.id) { request in
+                SentRequestRow(
+                    request: request,
+                    onProfileClick: { onProfileClick(request.user) },
+                    onCancel: { onCancel(request.id) }
+                )
+            }
+        }
+        .padding(.bottom, 16)
+        .fittedSheet(maxContentHeight: 480) {
             Text("Requests")
-                .font(HydraFont.titleLarge)
+                .font(HydraFont.sheetTitle)
                 .foregroundStyle(HydraColors.muted)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 24)
-                .padding(.top, 24)
                 .padding(.bottom, 8)
             if !state.hasRequests {
                 Text("No pending requests")
@@ -83,28 +100,7 @@ struct RequestsSheet: View {
                     .padding(.top, 8)
                     .padding(.bottom, 32)
             }
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(state.received, id: \.id) { request in
-                        ReceivedRequestRow(
-                            request: request,
-                            onProfileClick: { onProfileClick(request.user) },
-                            onAccept: { onAccept(request.id) },
-                            onRefuse: { onRefuse(request.id) }
-                        )
-                    }
-                    ForEach(state.sent, id: \.id) { request in
-                        SentRequestRow(
-                            request: request,
-                            onProfileClick: { onProfileClick(request.user) },
-                            onCancel: { onCancel(request.id) }
-                        )
-                    }
-                }
-                .padding(.bottom, 16)
-            }
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }
 
@@ -114,39 +110,35 @@ struct FriendPickerSheet: View {
     let onPick: (Friend) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        LazyVStack(spacing: 0) {
+            ForEach(friends, id: \.user.id) { friend in
+                Button { onPick(friend) } label: {
+                    HStack(spacing: 16) {
+                        UserAvatar(user: friend.user, size: 40, presence: friend.presence)
+                        VStack(alignment: .leading, spacing: 2) {
+                            FriendName(name: friend.user.displayName)
+                            FriendStatus(friend: friend)
+                        }
+                        Spacer(minLength: 0)
+                        HydraIconImage(.message, size: 20)
+                            .foregroundStyle(HydraColors.secondary)
+                    }
+                    .padding(.horizontal, 24)
+                    .frame(minHeight: 64)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Message \(friend.user.displayName)")
+            }
+        }
+        .padding(.bottom, 16)
+        .fittedSheet(maxContentHeight: 480) {
             Text("New conversation")
-                .font(HydraFont.titleLarge)
+                .font(HydraFont.sheetTitle)
                 .foregroundStyle(HydraColors.muted)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 24)
-                .padding(.top, 24)
                 .padding(.bottom, 8)
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(friends, id: \.user.id) { friend in
-                        Button { onPick(friend) } label: {
-                            HStack(spacing: 16) {
-                                UserAvatar(user: friend.user, size: 40, presence: friend.presence)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    FriendName(name: friend.user.displayName)
-                                    FriendStatus(friend: friend)
-                                }
-                                Spacer(minLength: 0)
-                                HydraIconImage(.message, size: 20)
-                                    .foregroundStyle(HydraColors.secondary)
-                            }
-                            .padding(.horizontal, 24)
-                            .frame(minHeight: 64)
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Message \(friend.user.displayName)")
-                    }
-                }
-                .padding(.bottom, 16)
-            }
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }
