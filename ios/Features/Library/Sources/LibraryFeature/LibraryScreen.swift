@@ -413,8 +413,7 @@ struct LibraryContent: View {
                 }
             }
             if account.signedIn, let me = state.me {
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                ToolbarItem(placement: .topBarTrailing) { profileButton(me) }
+                MyAvatarToolbarItem(me)
             }
         }
         .modifier(LibrarySearchable(model: model, enabled: ready, presented: $searchPresented))
@@ -431,20 +430,6 @@ struct LibraryContent: View {
     private var subtitle: String {
         let count = state.games.count
         return "\(count) \(count == 1 ? "game" : "games") · \(state.sort.label)"
-    }
-
-    private func profileButton(_ me: UserSummary) -> some View {
-        Button {
-            navigate(.profile(
-                userId: me.id,
-                displayName: me.displayName,
-                avatarURL: me.avatarUrl.flatMap(URL.init(string:)),
-                isCloudSubscriber: me.isCloudSubscriber
-            ))
-        } label: {
-            UserAvatar(user: me, size: 30, cornerRadius: HydraRadius.medium, shared: true)
-        }
-        .accessibilityLabel("Your profile")
     }
 
     // MARK: Tabs

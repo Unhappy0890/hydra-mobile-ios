@@ -167,16 +167,7 @@ struct HomeContent: View {
         }
 
         if let me = uiState.me {
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    navigate(profileRoute(me))
-                } label: {
-                    UserAvatar(user: me, size: 32, cornerRadius: 16)
-                }
-                .accessibilityLabel("Your profile")
-            }
-            .zoomSource(SharedTransitionID.avatar(me.id), in: namespace)
+            MyAvatarToolbarItem(me)
         }
     }
 
@@ -298,19 +289,6 @@ struct HomeContent: View {
 private extension View {
     func catalogueRowPadding() -> some View {
         padding(.horizontal, HomeRowMetrics.edgePadding).padding(.top, 12)
-    }
-}
-
-private extension ToolbarContent {
-    /// The toolbar's `sharedAvatar` / `sharedSearchHeader`: the screen this item opens zooms out
-    /// of it. Without the shell's namespace (previews) it does nothing.
-    @ToolbarContentBuilder
-    func zoomSource(_ id: String, in namespace: Namespace.ID?) -> some ToolbarContent {
-        if let namespace {
-            matchedTransitionSource(id: id, in: namespace)
-        } else {
-            self
-        }
     }
 }
 

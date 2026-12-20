@@ -620,19 +620,19 @@ Part A: everything except `chat/` (conversation row/list items, MessagesViewMode
 - [x] Success: pull-to-refresh list; refresh calls `friendsRepository.refresh()`; re-entrant pulls ignored while one is running (compareAndSet) — `FriendsViewModel.kt:134`
 - [x] Refresh indicator offset by top padding of the scaffold — `FriendsScreen.kt:329`
 - [x] Tab reselect scrolls list to top (`ScrollToTopOnTabReselect`) — `FriendsScreen.kt:248`
-- [ ] Top bar actions only when Success+signed in: Search toggle, "New conversation" pencil (`messages_new_conversation`), my-avatar button — `FriendsScreen.kt:287`
-  ↳ iOS: search is the system `.searchable` drawer (Inputs artboard), on the whole signed-in tab, loading included, so the bar keeps one shape; the pencil and avatar still need Success.
+- [x] Top bar actions only when Success+signed in: Search toggle, "New conversation" pencil (`messages_new_conversation`), my-avatar button — `FriendsScreen.kt:287`
+  ↳ iOS: the title sits in the same row as the actions (a leading principal item, Android's titleLarge). Search is the toolbar's search button (`DefaultToolbarItem(kind: .search)`), as in Library; `.searchable` stays on the whole signed-in tab so the bar keeps one shape.
 - [ ] Search icon a11y label toggles "Search friends" (`friends_search_placeholder`) / "Close search" (`friends_close_search`) — `FriendsScreen.kt:290`
-  ↳ iOS: there is no search toggle; the drawer field is labelled "Search friends" and its Cancel closes search.
+  ↳ iOS: the system search button opens a field labelled "Search friends"; its close button closes search.
 - [x] Pencil is disabled when there are no friends (`allFriends.isEmpty()`; allFriends = online + offline AFTER the search filter) — `FriendsScreen.kt:305`
 - [x] ⚠︎ Pencil enabled state follows the active search filter (filtering to zero matches disables it) — `FriendsScreen.kt:258`
 - [x] Pencil opens the friend picker sheet (see below) — `FriendsScreen.kt:301`
-- [ ] My-avatar button (a11y "Your profile", `friends_your_profile_cd`): 48 box, 12 radius, avatar 40 with corner radius 8, shared-element avatar; opens `AppRoute.profile(userId: me.id, displayName: me.displayName, avatarURL: me.avatarUrl, isCloudSubscriber: me.isCloudSubscriber)` — `FriendsScreen.kt:726`
-  ↳ iOS: a 30 pt circular avatar without its own glass, per the TopBars artboard; label, shared avatar and route match.
+- [x] My-avatar button (a11y "Your profile", `friends_your_profile_cd`): 48 box, 12 radius, avatar 40 with corner radius 8, shared-element avatar; opens `AppRoute.profile(userId: me.id, displayName: me.displayName, avatarURL: me.avatarUrl, isCloudSubscriber: me.isCloudSubscriber)` — `FriendsScreen.kt:726`
+  ↳ iOS: HydraUI's `MyAvatarToolbarItem`, shared by Home, Library, Friends and Rankings (sizes in HydraDesign's `HydraTopBar`); no glass of its own, and the profile zooms out of it.
 - [ ] Search: top-bar toggle opens an inline search field as first list item ("Search friends" placeholder), auto-focuses + raises keyboard, list scrolls to item 0 when opened — `FriendsScreen.kt:467`
-  ↳ iOS: `.searchable(placement: .navigationBarDrawer(displayMode: .always))`: always visible, no auto-focus or scroll-to-top on open.
+  ↳ iOS: the search button opens the system field in the top bar, focused with the keyboard up; it's in the bar, so the list doesn't need to scroll.
 - [ ] ⚠︎ Search open state is restored open while a query exists (initial `searchOpen = query.isNotEmpty()`) — `FriendsScreen.kt:261`
-  ↳ iOS: the drawer is always shown, so a query is always visible.
+  ↳ iOS: the query lives in the view model; the field folds back into its button when the tab is rebuilt.
 - [x] Closing search (icon or system back while open and Success) clears focus, hides keyboard, resets query to "" — `FriendsScreen.kt:270`, `FriendsScreen.kt:277`
 - [ ] ⚠︎ Back handler is only active while search is open and state is Success — `FriendsScreen.kt:277`
   ↳ iOS: no system back; the drawer's Cancel closes search.
@@ -997,7 +997,7 @@ Part A: ProfileScreen, ProfileViewModel, ProfileSortSheet, ProfileFriends*, Prof
 
 ### Top bar (collapsing)
 - [x] Bar background fades in as hero scrolls (fill over HeroHeight 176pt); back/share scrim fades out inversely — `ProfileScreen.kt:518`
-  ↳ iOS: the bar never fills (AGENTS: `.scrollEdgeEffectStyle(.soft, for: .top)`); toolbar buttons are system glass, so there's no scrim to fade
+  ↳ iOS: a solid `Background` fades in behind the system bar with `HeroBarState.fill` (no soft scroll edge, so nothing blurs through above the pinned tabs); toolbar buttons are system glass, so there's no scrim to fade
 - [x] Title (display name) fades in and rises 8pt as the in-list name scrolls under bar; maxLines 1 ellipsis — `ProfileScreen.kt:543`, `ProfileScreen.kt:181`
   ↳ iOS: `HydraFont.titleMedium` in the principal slot, as on the game page, rather than titleLarge
 - [x] Banner fades out over `HeroHeight - 96` = 80pt of scroll — `ProfileScreen.kt:176`
@@ -1342,6 +1342,7 @@ Analytics: none fired anywhere in feature/library or feature/home (grep for anal
 
 ### Library tab (root; `LibraryTab`, hosted by tab shell, not a route)
 - [x] Top bar title "Library" (`library_title`); subtitle "<N games> · <sort label>" via plural `library_game_count` ("%d game"/"%d games") + `library_count_and_sort` ("%1$s · %2$s"); subtitle only when signed in and loaded — `LibraryScreen.kt:421`
+  ↳ iOS: the large `.navigationTitle` + `.navigationSubtitle` under the actions row. In the row itself, the two-line title leaves the system bar too little room and it drops the avatar.
 - [x] Signed out: no actions, centered SignInPrompt (Library icon) "Sign in to see your library" / "Your games, favorites and collections from Hydra show up here." (`library_sign_in_title`, `library_sign_in_message`) — `LibraryScreen.kt:452`
 - [x] Loading (`isLoading`): centered 28dp spinner, nothing else — `LibraryScreen.kt:463`
 - [x] Top bar actions when ready: Search icon (a11y "Search library", `library_search_placeholder`; hidden while search is open), Sort & filter action (dot when `sheetFiltersActive`), then my avatar (a11y "Your profile", `library_your_profile`) only when signed in and `me` loaded — `LibraryScreen.kt:432`
@@ -1559,7 +1560,7 @@ Analytics: none fired. Header strings: `home_title` "Hydra".
 ### Home tab (root; `HomeTab`, hosted by tab shell, not a route)
 - [x] Layout order (LazyColumn, bottom padding 24): Featured hero / placeholder / spacer, "Recently played" row, "Friends playing now" row, "Catalogue" header + category chips + catalogue list + "End of Home" — `HomeScreen.kt:175`
 - [x] Top bar floats over content: Hydra logo (34x30, a11y "Hydra", Muted tint) left; right: Search icon button (a11y "Search games"), Bell (only when `me != null` AND signed in), my avatar (when `me != null`, 48dp hit, 40dp avatar, a11y "Your profile") — `HomeScreen.kt:340`
-  ↳ iOS: the avatar is a 32 pt circle in its own glass toolbar item, as on the design canvas's Home bar
+  ↳ iOS: the shared `MyAvatarToolbarItem` (40 pt avatar, radius 8, 48 pt target), as on every tab
 - [x] ⚠︎ Top bar is transparent over hero art and fills (Background + 1dp Border line) with scroll until hero is under it; with no hero the bar is solid from the start. Icon buttons are glass-scrim over art, plain when solid (iOS: `.scrollEdgeEffectStyle(.soft, for: .top)` per AGENTS) — `HomeScreen.kt:162`, `HomeScreen.kt:165`
   ↳ iOS: per AGENTS, the bar never fills: `.scrollEdgeEffectStyle(.soft, for: .top)` over the hero, and system glass toolbar buttons
 - [x] Search tap -> `AppRoute.search` (shared-element search header) — `HomeScreen.kt:356`
@@ -1641,6 +1642,8 @@ No analytics events are fired anywhere in this module (grep for analytics/postho
 - [ ] Top bar (56dp): Hydra logo left (34x30, muted); right: Search icon (a11y `leaderboards_search` "Search") -> `AppRoute.search`; shares the search-header shared-element transition (`sharesSearchHeader = true`) — `LeaderboardsScreen.kt:109`, `BoardUi.kt:141`
   ↳ iOS: every tab root uses a large navigation title, so "Rankings" replaces the logo row; Search is a toolbar button (→ `AppRoute.search`) that the search screen zooms out of (`.sharedSearchHeader()`, on the Rankings root only, as Android's `sharesSearchHeader`).
 - [x] Bell icon only when signed in (a11y `leaderboards_notifications` "Notifications"; with badge>0 a11y plural `leaderboards_notifications_unread` "Notifications, %d unread") -> `AppRoute.notifications`; CountBadge shows min(count, 99) — `BoardUi.kt:169-186`
+- [x] My avatar after the bell, signed in and `me` loaded, on the Rankings root only (a11y `leaderboards_your_profile` "Your profile") -> your profile — `BoardUi.kt:166`, `LeaderboardsScreen.kt:120`
+  ↳ iOS: the shared `MyAvatarToolbarItem`, as on Home, Library and Friends.
 - [x] Header: title `leaderboards_title` "Rankings" (bold headlineMedium, heading trait) + period menu button on the right (wraps below on narrow/large text via FlowRow) — `LeaderboardsScreen.kt:176`
   ↳ iOS: the title is the large `.navigationTitle("Rankings")` (header trait from the system); the period switch is a toolbar `Menu`, so nothing needs to wrap (accepted deviation).
 - [x] Period menu button: Week -> title = UTC date range (`MMM d – d`, day only if same month; end = weekEnd minus 1ms), detail = `leaderboards_resets_in` "Resets in %1$s"; AllTime -> title `leaderboards_period_all` "All time", detail `leaderboards_all_time_subtitle` "Never resets"; chevron-down; a11y click label `leaderboards_change_period` "Change period" — `LeaderboardsScreen.kt:194-225`

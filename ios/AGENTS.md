@@ -134,7 +134,10 @@ final class LibraryViewModel {
   `.toolbarVisibility(.hidden, for: .tabBar)`.
 - Top bars: `.navigationTitle` (+ `.navigationSubtitle`), `.toolbar { ToolbarItem/ToolbarItemGroup }`.
   Toolbar buttons are glass automatically; don't add backgrounds, and never fill the bar on scroll
-  (Android's fill-on-scroll becomes `.scrollEdgeEffectStyle(.soft, for: .top)`).
+  (Android's fill-on-scroll becomes `.scrollEdgeEffectStyle(.soft, for: .top)`). The profile is the
+  one exception: its bar fills solid like Android's, so its pinned tabs don't sit under a blurred strip.
+  Tab roots end their toolbar with HydraUI's `MyAvatarToolbarItem` (Android's `MyAvatarButton`), so
+  your avatar looks the same and sits in the same place on every tab.
 - Glass is for the navigation layer only (toolbars, floating buttons, sheets, menus, toasts, composer).
   Content (cards, rows, chips, covers) is never glass. Use system styles first:
   `.hydraButton(.primary | .outline | .danger | .cloud)`, `.hydraIconButton()`, then `hydraGlass()`.

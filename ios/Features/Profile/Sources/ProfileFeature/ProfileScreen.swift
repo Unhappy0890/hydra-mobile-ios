@@ -416,7 +416,14 @@ struct ProfileBody: View {
             }
             .onChange(of: tabsTop) { updateFiller() }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            .scrollEdgeEffectStyle(.soft, for: .top)
+            .scrollEdgeEffectHidden(true, for: .top)
+            .overlay(alignment: .top) {
+                HydraColors.background
+                    .opacity(bar.fill(heroHeight: ProfileLayout.bannerBelowBar))
+                    .frame(height: barHeight)
+                    .offset(y: -barHeight)
+                    .allowsHitTesting(false)
+            }
             .refreshable { await model.refresh() }
             .task(id: landing) { await landOnTabs(proxy, request: landing) }
             #if DEBUG
