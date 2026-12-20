@@ -92,7 +92,7 @@ Settings > App > About Hydra shows the version and the build. Every build of the
 
 `VERSION` holds the version of both apps.
 
-**Android.** Change `VERSION` in a pull request: `0.1.8` to `0.1.9`, then `0.2.0`. When it reaches main, CI uploads that build to Google Play's internal testing track and tags the commit `v0.1.9`. While the version already has a tag, merges to main only build an APK. If a release fails or is cancelled before the upload there is no tag, so the next merge to main releases it. A version lower than the latest release fails the build on main.
+**Android.** Change `VERSION` in a pull request: `0.1.8` to `0.1.9`, then `0.2.0`. When it reaches main, CI uploads that build to Google Play's internal testing track and tags the commit `v0.1.9`. While the version already has a tag, merges to main only build an APK. If a release fails or is cancelled before the upload there is no tag, so the next merge to main that touches `android/` or `VERSION` releases it. To release it sooner, run [Release APK](https://github.com/hydralauncher/hydra-mobile/actions/workflows/release-apk.yml) on main from the Actions tab. A version lower than the latest release fails the build on main.
 
 If a merge lands while a release is still uploading, its APK is also named like a release, but it isn't uploaded or tagged. The tag shows which commit was released.
 
