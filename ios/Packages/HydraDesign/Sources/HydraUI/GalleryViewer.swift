@@ -405,8 +405,6 @@ private struct GalleryPage: View {
     @State private var offset: CGSize = .zero
     @State private var steadyOffset: CGSize = .zero
     @State private var size: CGSize = .zero
-    /// A one-finger drag at 1× decided vertical (dismiss) or not (paging) on its first move.
-    @State private var dragIsDismiss: Bool?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var covered: Bool { mature || spoiler }
@@ -421,7 +419,7 @@ private struct GalleryPage: View {
             .contentShape(.rect)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
             .gesture(magnify, isEnabled: interactive)
-            .simultaneousGesture(drag, isEnabled: isCurrent)
+            .gesture(ViewerPan(enabled: isCurrent, zoomed: scale > 1.01, onChanged: dragChanged, onEnded: dragEnded))
             .onTapGesture(count: 2, coordinateSpace: .local) { point in
                 if interactive { toggleZoom(at: point) }
             }
@@ -458,34 +456,25 @@ private struct GalleryPage: View {
             }
     }
 
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 8)
-            .onChanged { value in
-                if scale > 1 {
-                    offset = FullscreenViewerMath.clampedOffset(
-                        CGSize(width: steadyOffset.width + value.translation.width, height: steadyOffset.height + value.translation.height),
-                        size: size, scale: scale
-                    )
-                    return
-                }
-                if dragIsDismiss == nil {
-                    dragIsDismiss = abs(value.translation.height) > abs(value.translation.width)
-                }
-                if dragIsDismiss == true { dismissDrag = value.translation.height }
-            }
-            .onEnded { value in
-                defer { dragIsDismiss = nil }
-                if scale > 1 {
-                    steadyOffset = offset
-                } else if dragIsDismiss == true {
-                    let projected = value.predictedEndTranslation.height
-                    if abs(dismissDrag) > GalleryViewerMath.dismissDistance || abs(projected) > GalleryViewerMath.dismissDistance * 2.5 {
-                        onDismiss()
-                    } else {
-                        withAnimation(HydraMotion.animation(.spring(duration: 0.3), reduceMotion: reduceMotion)) { dismissDrag = 0 }
-                    }
-                }
-            }
+    private func dragChanged(_ translation: CGSize) {
+        if scale > 1 {
+            offset = FullscreenViewerMath.clampedOffset(
+                CGSize(width: steadyOffset.width + translation.width, height: steadyOffset.height + translation.height),
+                size: size, scale: scale
+            )
+        } else {
+            dismissDrag = translation.height
+        }
+    }
+
+    private func dragEnded(_ translation: CGSize, projected: CGSize?) {
+        if scale > 1 {
+            steadyOffset = offset
+        } else if let projected, FullscreenViewerMath.dismisses(drag: dismissDrag, projected: projected.height, dismissDistance: GalleryViewerMath.dismissDistance) {
+            onDismiss()
+        } else {
+            withAnimation(HydraMotion.animation(.spring(duration: 0.3), reduceMotion: reduceMotion)) { dismissDrag = 0 }
+        }
     }
 
     private func toggleZoom(at point: CGPoint, zoomIn: Bool? = nil) {

@@ -327,6 +327,7 @@ private struct ScreenshotBody: View {
                             onDelete: { onDeleteComment(comment) },
                             onReport: { onReportComment(comment) }
                         )
+                        .padding(.top, comment.id == feed.comments.first?.id ? 0 : 8)
                     }
                     CommentsFooter(feed: feed, onRetry: model.retryComments, onMore: model.loadMoreComments)
                 }
@@ -387,12 +388,9 @@ private struct BrowsableMedia<Media: View>: View {
             .overlay(alignment: .trailing) { arrow("Next", icon: .chevronRight, action: next) }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 24).onEnded { drag in
-                    guard abs(drag.translation.width) > abs(drag.translation.height) * 1.5 else { return }
-                    if drag.translation.width > 64 { previous?() } else if drag.translation.width < -64 { next?() }
-                }
-            )
+            .gesture(BrowseSwipe(hasPrevious: previous != nil, hasNext: next != nil) { step in
+                (step < 0 ? previous : next)?()
+            })
     }
 
     @ViewBuilder private func arrow(_ label: String, icon: HydraIcon, action: (() -> Void)?) -> some View {
@@ -426,8 +424,9 @@ private struct ScreenshotDetails: View {
                         UserAvatar(user: screenshot.owner, size: 20)
                         Text(screenshot.owner.displayName).font(HydraFont.body.weight(.medium)).foregroundStyle(HydraColors.muted).lineLimit(1)
                     }
-                    .frame(minHeight: 44)
+                    .padding(.vertical, 12)
                     .contentShape(.rect)
+                    .padding(.vertical, -12)
                 }
                 .buttonStyle(.plain)
                 Text("·").foregroundStyle(HydraColors.secondary)
@@ -462,7 +461,7 @@ private struct ScreenshotDetails: View {
             Text(screenshotGameTitle(screenshot)).font(HydraFont.body).foregroundStyle(HydraColors.body).lineLimit(1)
         }
         if let gameId = screenshot.game.gameId {
-            Button { onGame(gameId) } label: { label.frame(minHeight: 44).contentShape(.rect) }.buttonStyle(.plain)
+            Button { onGame(gameId) } label: { label.padding(.vertical, 12).contentShape(.rect).padding(.vertical, -12) }.buttonStyle(.plain)
         } else {
             label
         }
@@ -514,7 +513,7 @@ private struct PillButton: View {
             .frame(minHeight: 36)
             .background(selected ? HydraColors.indicator : .clear, in: shape)
             .overlay(shape.strokeBorder(selected ? HydraColors.muted : HydraColors.border, lineWidth: 1))
-            .frame(minHeight: 44)
+            .frame(minHeight: 48)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -532,7 +531,7 @@ private struct CommentsHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HydraDivider().padding(.top, 8)
+            HydraDivider(color: HydraColors.border).padding(.top, 8)
             HStack(spacing: 8) {
                 HydraIconImage(.message).font(.footnote).foregroundStyle(HydraColors.muted)
                 Text(feed.total > 0 ? "^[\(feed.total) comment](inflect: true)" : "Comments")
@@ -656,13 +655,13 @@ private struct CommentRow: View {
                         accessibilityLabel: "Downvote"
                     ) { onVote(.down) }
                 }
-                .padding(.top, 4)
+                .padding(.top, 6)
             }
             .padding(.horizontal, 8)
         }
         .padding(.horizontal, 8)
         .padding(.top, 8)
-        .padding(.bottom, 6)
+        .padding(.bottom, 8)
     }
 
     @ViewBuilder private func menu(tint: Color) -> some View {
@@ -678,6 +677,7 @@ private struct CommentRow: View {
                     .foregroundStyle(tint)
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)
+                    .padding(-2)
             }
         }
     }

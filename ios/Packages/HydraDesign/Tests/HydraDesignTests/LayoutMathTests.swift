@@ -134,6 +134,22 @@ import Testing
         #expect(FullscreenViewerMath.clampedOffset(CGSize(width: 1000, height: -1000), size: size, scale: 2) == CGSize(width: 200, height: -400))
         #expect(FullscreenViewerMath.clampedOffset(CGSize(width: 50, height: 50), size: size, scale: 1) == .zero)
     }
+    @Test func atOneTimesOnlyAVerticalDragIsTheViewersSoSidewaysPages() {
+        #expect(FullscreenViewerMath.panBegins(zoomed: false, dx: 2, dy: 30))
+        #expect(!FullscreenViewerMath.panBegins(zoomed: false, dx: -30, dy: 2))
+        #expect(!FullscreenViewerMath.panBegins(zoomed: false, dx: 10, dy: 10))
+        #expect(FullscreenViewerMath.panBegins(zoomed: true, dx: -30, dy: 2))
+    }
+
+    @Test func aFlickDismissesBeforeTheDistance() {
+        #expect(!FullscreenViewerMath.dismisses(drag: 40, projected: 60, dismissDistance: 110))
+        #expect(FullscreenViewerMath.dismisses(drag: 120, projected: 120, dismissDistance: 110))
+        #expect(FullscreenViewerMath.dismisses(drag: -40, projected: -300, dismissDistance: 110))
+        let flick = FullscreenViewerMath.projectedEnd(translation: CGSize(width: 0, height: 40), velocity: CGSize(width: 0, height: 1000))
+        #expect(abs(flick.height - 539) < 1)
+        #expect(abs(FullscreenViewerMath.projectionSeconds - 0.499) < 0.001)
+        #expect(FullscreenViewerMath.projectedEnd(translation: CGSize(width: 5, height: 40), velocity: .zero) == CGSize(width: 5, height: 40))
+    }
 }
 
 @Suite struct MotionTests {
