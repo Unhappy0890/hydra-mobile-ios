@@ -52,18 +52,22 @@ public struct HydraTabRow: View {
     private let tabs: [HydraTab]
     private let selectedIndex: Int
     private let scrollable: Bool
+    private let fitContent: Bool
     private let onSelect: (Int) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    public init(tabs: [HydraTab], selectedIndex: Int, scrollable: Bool = false, onSelect: @escaping (Int) -> Void) {
+    public init(tabs: [HydraTab], selectedIndex: Int, scrollable: Bool = false, fitContent: Bool = false, onSelect: @escaping (Int) -> Void) {
         self.tabs = tabs
         self.selectedIndex = selectedIndex
         self.scrollable = scrollable
+        self.fitContent = fitContent
         self.onSelect = onSelect
     }
 
     public var body: some View {
-        if HydraTabRowLayout.prefersSegmented(tabs, scrollable: scrollable, typeSize: typeSize) {
+        if fitContent {
+            FittedTabRow(tabs: tabs, selectedIndex: selectedIndex) { select($0) }
+        } else if HydraTabRowLayout.prefersSegmented(tabs, scrollable: scrollable, typeSize: typeSize) {
             ViewThatFits(in: .horizontal) {
                 segmented
                 CapsuleTabRow(tabs: tabs, selectedIndex: selectedIndex) { select($0) }
@@ -149,6 +153,63 @@ private struct CapsuleTabRow: View {
     }
 }
 
+private struct FittedTabRow: View {
+    let tabs: [HydraTab]
+    let selectedIndex: Int
+    let onSelect: (Int) -> Void
+
+    @ScaledMetric private var height: CGFloat = 48
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(tabs.indices, id: \.self) { index in
+                        FittedTab(tab: tabs[index], isSelected: index == selectedIndex) { onSelect(index) }
+                    }
+                }
+                .padding(.horizontal, 8)
+                .frame(height: height)
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            HydraDivider(color: HydraColors.border)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isTabBar)
+    }
+}
+
+private struct FittedTab: View {
+    let tab: HydraTab
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        let ink = isSelected ? HydraColors.muted : HydraColors.secondary
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Text(tab.label)
+                    .font(HydraFont.titleSmall.weight(isSelected ? .semibold : .medium))
+                    .lineLimit(1)
+                if let count = tab.count {
+                    CountBadge(count, fill: HydraColors.badgeFill, ink: ink)
+                }
+            }
+            .foregroundStyle(ink)
+            .padding(.horizontal, 8)
+            .frame(maxHeight: .infinity)
+            .overlay(alignment: .bottom) {
+                if isSelected { Rectangle().fill(HydraColors.muted).frame(height: 2) }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tab.spokenLabel)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
 private struct CapsuleTab: View {
     let tab: HydraTab
     let isSelected: Bool
@@ -220,6 +281,11 @@ private struct CapsuleTab: View {
             tabs: [HydraTab("Library"), HydraTab("Reviews", count: 8), HydraTab("Gallery", count: 31)],
             selectedIndex: 0,
             scrollable: true
+        ) { _ in }
+        HydraTabRow(
+            tabs: [HydraTab("Library"), HydraTab("Reviews", count: 16), HydraTab("Gallery", count: 110)],
+            selectedIndex: 2,
+            fitContent: true
         ) { _ in }
     }
     .hydraPreviewBackground()

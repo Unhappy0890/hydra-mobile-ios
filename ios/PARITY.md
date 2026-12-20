@@ -185,6 +185,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [x] Full-screen black dialog, horizontal pager (keyed by item key), starts at `initialIndex` clamped — `GalleryViewer.kt:147`, `GalleryViewer.kt:179`
 - [x] ⚠︎ Item types: souvenir (full = `screenshotUrl`) / screenshot (full = `imageUrl`→`thumbnailUrl`; filmstrip thumb = `thumbnailUrl`→`imageUrl`) — `GalleryViewer.kt:96`, `GalleryViewer.kt:111`
 - [x] ⚠︎ Zoom: pinch 1×–5×, double-tap toggles 2.5× zooming toward finger, reset to 1× on every page change; pan clamped to frame; pager swipe disabled while zoomed (>1.01×); single finger only pans when zoomed — `GalleryViewer.kt:89`, `GalleryViewer.kt:161`, `GalleryViewer.kt:182`, `GalleryViewer.kt:281`, `GalleryViewer.kt:304`
+  ↳ iOS: the pan that zooms and drags down to close is a UIKit pan (`ViewerPan`, HydraDesign) that only takes a drag that is vertical at 1×, or any drag while zoomed, and the pager's own scroll waits for it, so a sideways drag at 1× always pages (a SwiftUI drag on each page used to keep the pager from moving). `FullscreenImageViewer` uses the same pan
 - [x] Single tap toggles chrome (top bar, dots, filmstrip, info) with fade; a11y action label `core_ui_souvenir_hide_details` "Hide details"/`core_ui_souvenir_show_details` "Show details"; chrome state saved across rotation — `GalleryViewer.kt:148`, `GalleryViewer.kt:199`
 - [x] Zoom pill while zoomed: `core_ui_souvenir_zoom` "%1$s×" (1 decimal) + `core_ui_souvenir_zoom_reset` "Double-tap to reset" — `GalleryViewer.kt:232`, `GalleryViewer.kt:646`
 - [x] ⚠︎ Load more: when current page ≥ size − 3 call `onLoadMore` (fires on every page/size change in that window) — `GalleryViewer.kt:94`, `GalleryViewer.kt:164`
@@ -1071,6 +1072,7 @@ Part A: ProfileScreen, ProfileViewModel, ProfileSortSheet, ProfileFriends*, Prof
 
 ### Tabs
 - [x] Tabs Library / Reviews (count if reviews > 0) / Gallery (count = souvenirs.total + screenshots.total if screenshots enabled, shown if > 0); fit-content tab row, 24pt top padding — `ProfileScreen.kt:1624`, `ProfileScreen.kt:1620`
+  ↳ iOS: `HydraTabRow(fitContent: true)`, Android's `FittedTabRow`: text tabs with a 2pt underline on the selected one, count badges, a 48pt row scrolling sideways from 8pt in, 8pt apart, and a border-coloured divider. The other `HydraTabRow`s keep the segmented control
 - [x] Default tab Library; Gallery when souvenirId given — `ProfileScreen.kt:416`
 - [x] ⚠︎ Switching tab while tabs are stuck scrolls so list's tab row lands right under the bar (up to 3 attempts across frames) — `ProfileScreen.kt:431`, `ProfileScreen.kt:436`, `ProfileScreen.kt:186`
   ↳ iOS: `ScrollViewReader.scrollTo` a marker at the row's top, up to 3 tries a frame apart; runs once per switch, not again when a pushed screen comes back
@@ -1877,10 +1879,12 @@ Files: `GameScreenshotsScreen.kt`, `GameScreenshotsViewModel.kt`, `ScreenshotScr
 - [x] ⚠︎ Spoiler screenshots are covered until tapped (`rememberScreenshotReveal`, per-open state) — `ScreenshotScreen.kt:356`, `ScreenshotUi.kt:53`
 - [x] Prev/next: scrim circle chevron buttons (36 dp, a11y "Previous"/"Next") overlaid left/right of media, shown only when a neighbor exists in `browse`; both open the neighbor via replace — `ScreenshotScreen.kt:190-191,446-494`
 - [x] ⚠︎ Horizontal swipe on media: accumulated drag > 64 dp right = previous, < -64 dp left = next (evaluated on drag end) — `ScreenshotScreen.kt:453-468`
+  ↳ iOS: a UIKit pan (`BrowseSwipe`) that begins only sideways and towards a screenshot that exists, so a right swipe on the first one is left to the back swipe; once it begins it cancels the image's tap, so a swipe never opens the full-screen viewer. The page then slides in with Android's 400 ms curve, as the arrows do
 - [x] Details block: description (semibold, if any); owner-only warning "Only you can see this description" (`screenshots_description_hidden`) when `descriptionHiddenFromOthers` — `ScreenshotScreen.kt:508-513`
 - [x] Owner avatar (20 dp) + display name, "·", game icon (18 dp) + game title (ellipsis, 1 line) — `ScreenshotScreen.kt:514-541`
 - [x] "Taken on %s" with medium date + short time (`screenshots_taken_on`); owner also sees a visibility tag: Everyone (globe) / Friends only (friends icon) / Only me (lock) — `ScreenshotScreen.kt:542-549,562-579`
 - [x] Like pill: heart / filled heart + count, selected styling when liked, disabled if screenshot not approved — `ScreenshotScreen.kt:550-558`
+- [x] Spacing: details column 10pt apart with 16/8 padding; owner and game rows lay out at their content height (20pt) with a 44pt hit area; like and vote pills 36pt inside Android's 48pt touch box; comments 8pt apart, row padding 8/8/8 and bottom 14 less the box inset, body 8pt under the banner, votes 12pt under the body less the inset; comment menu 40pt — `ScreenshotScreen.kt:391,499,576-577,672,728,765`
 - [x] Like: signed out -> snackbar "Sign in to like screenshots"; else optimistic toggle with same rules as list (single in-flight flag, floor 0, rollback + "Could not update your like") — `ScreenshotScreen.kt:380`, `ScreenshotViewModel.kt:184-200`
 - [x] Overflow menu (more-vertical, a11y "More options") hidden if it would be empty; items: Share (share icon) and "Save to device" (only when `canSaveToGallery`, API 29+) if `imageUrl != null && (owner || approved)`; owner: "Screenshot settings" + red "Delete screenshot"; non-owner: "Report screenshot" only when signed in and approved — `ScreenshotScreen.kt:285-332`
   ↳ iOS: "Save to device" shows when the app can add to Photos (`NSPhotoLibraryAddUsageDescription` present), the API 29 gate's counterpart.

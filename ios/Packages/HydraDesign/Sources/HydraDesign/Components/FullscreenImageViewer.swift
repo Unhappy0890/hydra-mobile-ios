@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// One picture in a `FullscreenImageViewer`.
 public struct FullscreenImage: Identifiable, Hashable, Sendable {
@@ -118,6 +119,20 @@ public enum FullscreenViewerMath {
         let maxY = max(size.height * (scale - 1) / 2, 0)
         return CGSize(width: min(max(offset.width, -maxX), maxX), height: min(max(offset.height, -maxY), maxY))
     }
+
+    public static func panBegins(zoomed: Bool, dx: CGFloat, dy: CGFloat) -> Bool {
+        zoomed || abs(dy) > abs(dx)
+    }
+
+    public static func projectedEnd(translation: CGSize, velocity: CGSize) -> CGSize {
+        let rate = UIScrollView.DecelerationRate.normal.rawValue
+        let factor = rate / (1 - rate) / 1000
+        return CGSize(width: translation.width + velocity.width * factor, height: translation.height + velocity.height * factor)
+    }
+
+    public static func dismisses(drag: CGFloat, projected: CGFloat, dismissDistance: CGFloat) -> Bool {
+        abs(drag) > dismissDistance || abs(projected) > dismissDistance * 2.5
+    }
 }
 
 private struct ZoomablePage: View {
@@ -131,8 +146,6 @@ private struct ZoomablePage: View {
     @State private var offset: CGSize = .zero
     @State private var steadyOffset: CGSize = .zero
     @State private var size: CGSize = .zero
-    /// A one-finger drag at 1× decided vertical (dismiss) or not (paging) on its first move.
-    @State private var dragIsDismiss: Bool?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -142,7 +155,7 @@ private struct ZoomablePage: View {
             .contentShape(.rect)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
             .gesture(magnify)
-            .simultaneousGesture(drag)
+            .gesture(ViewerPan(zoomed: scale > 1, onChanged: dragChanged, onEnded: dragEnded))
             .onTapGesture(count: 2, coordinateSpace: .local) { point in toggleZoom(at: point) }
             .accessibilityZoomAction { action in
                 toggleZoom(at: CGPoint(x: size.width / 2, y: size.height / 2), zoomIn: action.direction == .zoomIn)
@@ -162,34 +175,25 @@ private struct ZoomablePage: View {
             }
     }
 
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 8)
-            .onChanged { value in
-                if scale > 1 {
-                    offset = FullscreenViewerMath.clampedOffset(
-                        CGSize(width: steadyOffset.width + value.translation.width, height: steadyOffset.height + value.translation.height),
-                        size: size, scale: scale
-                    )
-                    return
-                }
-                if dragIsDismiss == nil {
-                    dragIsDismiss = abs(value.translation.height) > abs(value.translation.width)
-                }
-                if dragIsDismiss == true { dismissDrag = value.translation.height }
-            }
-            .onEnded { value in
-                defer { dragIsDismiss = nil }
-                if scale > 1 {
-                    steadyOffset = offset
-                } else if dragIsDismiss == true {
-                    let projected = value.predictedEndTranslation.height
-                    if abs(dismissDrag) > FullscreenImageViewer.dismissDistance || abs(projected) > FullscreenImageViewer.dismissDistance * 2.5 {
-                        onDismiss()
-                    } else {
-                        withAnimation(HydraMotion.animation(.spring(duration: 0.3), reduceMotion: reduceMotion)) { dismissDrag = 0 }
-                    }
-                }
-            }
+    private func dragChanged(_ translation: CGSize) {
+        if scale > 1 {
+            offset = FullscreenViewerMath.clampedOffset(
+                CGSize(width: steadyOffset.width + translation.width, height: steadyOffset.height + translation.height),
+                size: size, scale: scale
+            )
+        } else {
+            dismissDrag = translation.height
+        }
+    }
+
+    private func dragEnded(_ translation: CGSize, projected: CGSize) {
+        if scale > 1 {
+            steadyOffset = offset
+        } else if FullscreenViewerMath.dismisses(drag: dismissDrag, projected: projected.height, dismissDistance: FullscreenImageViewer.dismissDistance) {
+            onDismiss()
+        } else {
+            withAnimation(HydraMotion.animation(.spring(duration: 0.3), reduceMotion: reduceMotion)) { dismissDrag = 0 }
+        }
     }
 
     private func toggleZoom(at point: CGPoint, zoomIn: Bool? = nil) {
