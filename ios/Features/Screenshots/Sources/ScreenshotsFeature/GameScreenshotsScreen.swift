@@ -44,7 +44,7 @@ struct GameScreenshotsContent: View {
     var body: some View {
         VStack(spacing: 0) {
             HydraTabRow(
-                tabs: [HydraTab("My Screenshots"), HydraTab("Community Screenshots")],
+                tabs: [HydraTab(String(localized: "My Screenshots", bundle: #bundle)), HydraTab(String(localized: "Community Screenshots", bundle: #bundle))],
                 selectedIndex: state.tab == .mine ? 0 : 1
             ) { model.selectTab($0 == 0 ? .mine : .community) }
             ScrollView {
@@ -57,14 +57,14 @@ struct GameScreenshotsContent: View {
             .scrollEdgeEffectStyle(.soft, for: .top)
         }
         .background(HydraColors.background)
-        .navigationTitle("Screenshots")
+        .navigationTitle(String(localized: "Screenshots", bundle: #bundle))
         .navigationSubtitle(state.title)
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Delete published screenshots?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { model.deleteAllMine() }
-            Button("Cancel", role: .cancel) {}
+        .confirmationDialog(String(localized: "Delete published screenshots?", bundle: #bundle), isPresented: $confirmDeleteAll, titleVisibility: .visible) {
+            Button(String(localized: "Delete", bundle: #bundle), role: .destructive) { model.deleteAllMine() }
+            Button(String(localized: "Cancel", bundle: #bundle), role: .cancel) {}
         } message: {
-            Text("Your published screenshots of this game, with their likes and comments, will be deleted. This can't be undone.")
+            Text("Your published screenshots of this game, with their likes and comments, will be deleted. This can't be undone.", bundle: #bundle)
         }
         #if DEBUG
         .task { await openDebugState() }
@@ -72,7 +72,7 @@ struct GameScreenshotsContent: View {
         .task {
             for await event in model.events.stream() {
                 switch event {
-                case .likeFailed: toast(Toast("Could not update your like", style: .failure))
+                case .likeFailed: toast(Toast(String(localized: "Could not update your like", bundle: #bundle), style: .failure))
                 case let .mineDeleted(result): toast(Toast(Self.message(for: result), style: result.isDeleted ? .success : .failure))
                 }
             }
@@ -82,11 +82,11 @@ struct GameScreenshotsContent: View {
     @ViewBuilder private var content: some View {
         if state.tab == .community && !communityHidden { toolbar }
         if state.tab == .mine && !account.signedIn {
-            SignInPrompt(icon: .image, title: "Sign in to see your screenshots", message: "Screenshots you publish from Hydra on your PC show up here.")
+            SignInPrompt(icon: .image, title: String(localized: "Sign in to see your screenshots", bundle: #bundle), message: String(localized: "Screenshots you publish from Hydra on your PC show up here.", bundle: #bundle))
                 .frame(maxWidth: .infinity)
         } else if communityHidden {
-            EmptyState(icon: .eyeOff, title: "Community screenshots are hidden", message: "You have disabled community screenshots in settings.") {
-                Button("Proceed anyway") { showCommunityAnyway = true }.hydraButton(.outline, size: .regular)
+            EmptyState(icon: .eyeOff, title: String(localized: "Community screenshots are hidden", bundle: #bundle), message: String(localized: "You have disabled community screenshots in settings.", bundle: #bundle)) {
+                Button(String(localized: "Proceed anyway", bundle: #bundle)) { showCommunityAnyway = true }.hydraButton(.outline, size: .regular)
             }
             .frame(maxWidth: .infinity)
         } else {
@@ -96,22 +96,22 @@ struct GameScreenshotsContent: View {
 
     private var toolbar: some View {
         HStack(spacing: 8) {
-            HydraChip("Recent", isSelected: state.sort == .recent, systemImage: "clock.arrow.circlepath") { model.setSort(.recent) }
-            HydraChip("Top", isSelected: state.sort == .top, systemImage: "star.fill") { model.setSort(.top) }
+            HydraChip(String(localized: "Recent", bundle: #bundle), isSelected: state.sort == .recent, systemImage: "clock.arrow.circlepath") { model.setSort(.recent) }
+            HydraChip(String(localized: "Top", bundle: #bundle), isSelected: state.sort == .top, systemImage: "star.fill") { model.setSort(.top) }
             Spacer(minLength: 8)
             Button { model.setHideSpoilers(!state.hideSpoilers) } label: {
                 HStack(spacing: 6) {
                     Image(systemName: state.hideSpoilers ? "checkmark.square.fill" : "square")
                         .font(.title3)
                         .foregroundStyle(state.hideSpoilers ? HydraColors.muted : HydraColors.secondary)
-                    Text("Hide spoilers").font(HydraFont.bodySmall).foregroundStyle(HydraColors.body)
+                    Text("Hide spoilers", bundle: #bundle).font(HydraFont.bodySmall).foregroundStyle(HydraColors.body)
                 }
                 .frame(minHeight: 44)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(.isToggle)
-            .accessibilityValue(state.hideSpoilers ? "On" : "Off")
+            .accessibilityValue(state.hideSpoilers ? String(localized: "On", bundle: #bundle) : String(localized: "Off", bundle: #bundle))
         }
     }
 
@@ -135,7 +135,7 @@ struct GameScreenshotsContent: View {
                         screenshot: screenshot,
                         onClick: { navigate(ScreenshotBrowse.route(screenshot.ref, browse: ordered)) },
                         showComments: model.features.comments,
-                        onLike: { if account.signedIn { model.toggleLike(screenshot) } else { promptSignIn("Sign in to like screenshots") } },
+                        onLike: { if account.signedIn { model.toggleLike(screenshot) } else { promptSignIn(String(localized: "Sign in to like screenshots", bundle: #bundle)) } },
                         showAuthor: state.tab == .community
                     )
                     .onAppear { if ordered.suffix(3).contains(screenshot.ref) { loadMoreIfIdle() } }
@@ -144,7 +144,7 @@ struct GameScreenshotsContent: View {
         }
         if state.tab == .mine && model.features.enabled && feed.loaded && !feed.screenshots.isEmpty && !feed.loading {
             Button { confirmDeleteAll = true } label: {
-                Label("Delete all published screenshots", hydraIcon: .trash).frame(maxWidth: .infinity)
+                Label(String(localized: "Delete all published screenshots", bundle: #bundle), hydraIcon: .trash).frame(maxWidth: .infinity)
             }
             .hydraButton(.danger, size: .regular)
             .disabled(state.deletingMine)
@@ -192,19 +192,19 @@ struct GameScreenshotsContent: View {
             if feed.loading {
                 ProgressView().tint(HydraColors.muted).padding(.vertical, 16)
             } else if feed.failed {
-                EmptyState(icon: .wifiOff, title: "Could not load screenshots", message: "Check your connection and try again.") {
-                    Button("Try again") { model.retry() }.hydraButton(.outline, size: .regular)
+                EmptyState(icon: .wifiOff, title: String(localized: "Could not load screenshots", bundle: #bundle), message: String(localized: "Check your connection and try again.", bundle: #bundle)) {
+                    Button(String(localized: "Try again", bundle: #bundle)) { model.retry() }.hydraButton(.outline, size: .regular)
                 }
             } else if feed.loaded && feed.screenshots.isEmpty {
                 EmptyState(
                     icon: .image,
-                    title: state.tab == .mine ? "No screenshots for this game yet" : "No community screenshots yet",
+                    title: state.tab == .mine ? String(localized: "No screenshots for this game yet", bundle: #bundle) : String(localized: "No community screenshots yet", bundle: #bundle),
                     message: state.tab == .mine
-                        ? "Take screenshots while playing in Hydra on your PC and publish them to see them here."
-                        : "No one has shared screenshots of this game yet."
+                        ? String(localized: "Take screenshots while playing in Hydra on your PC and publish them to see them here.", bundle: #bundle)
+                        : String(localized: "No one has shared screenshots of this game yet.", bundle: #bundle)
                 )
             } else if feed.loaded && shown.isEmpty {
-                Text("Every screenshot loaded so far is marked as a spoiler")
+                Text("Every screenshot loaded so far is marked as a spoiler", bundle: #bundle)
                     .font(HydraFont.body)
                     .foregroundStyle(HydraColors.secondary)
                     .multilineTextAlignment(.center)
@@ -215,9 +215,9 @@ struct GameScreenshotsContent: View {
 
     static func message(for result: ScreenshotBulkDeleteResult) -> String {
         switch result {
-        case let .deleted(count): count == 1 ? "Deleted \(count) screenshot" : "Deleted \(count) screenshots"
-        case .rateLimited: "You've deleted screenshots too often, so nothing was deleted. Try again in a few minutes."
-        case .failed: "Your published screenshots weren't removed, so nothing was deleted. Try again."
+        case let .deleted(count): String(localized: "Deleted \(count) screenshots", bundle: #bundle)
+        case .rateLimited: String(localized: "You've deleted screenshots too often, so nothing was deleted. Try again in a few minutes.", bundle: #bundle)
+        case .failed: String(localized: "Your published screenshots weren't removed, so nothing was deleted. Try again.", bundle: #bundle)
         }
     }
 }

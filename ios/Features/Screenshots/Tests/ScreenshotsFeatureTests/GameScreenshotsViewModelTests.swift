@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import HydraData
 import HydraModel
@@ -296,5 +297,15 @@ import HydraModel
     @Test func bulkDeleteMessages() {
         #expect(GameScreenshotsContent.message(for: .deleted(count: 1)) == "Deleted 1 screenshot")
         #expect(GameScreenshotsContent.message(for: .deleted(count: 3)) == "Deleted 3 screenshots")
+    }
+
+    @Test func countsTakeRussianPluralForms() {
+        func ru(_ value: String.LocalizationValue) -> String {
+            String(localized: LocalizedStringResource(value, locale: Locale(identifier: "ru"), bundle: .atURL(Bundle.module.bundleURL)))
+        }
+        #expect(ru("Deleted \(1) screenshots") == "Удалён 1 скриншот")
+        #expect(ru("Deleted \(3) screenshots") == "Удалено 3 скриншота")
+        #expect(ru("\(5) comments") == "5 комментариев")
+        #expect(ru("\(21) comments") == "21 комментарий")
     }
 }

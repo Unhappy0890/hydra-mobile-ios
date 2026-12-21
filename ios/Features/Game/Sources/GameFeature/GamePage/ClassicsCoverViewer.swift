@@ -68,7 +68,7 @@ struct ClassicsCoverViewer: View {
         .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { stageOrigin = $0 }
         .overlay(alignment: .topLeading) {
             // Where the page's back button was, so the way out stays under the same thumb.
-            Button("Close", systemImage: "xmark", action: close)
+            Button(String(localized: "Close", bundle: #bundle), systemImage: "xmark", action: close)
                 .labelStyle(.iconOnly)
                 .hydraIconButton()
                 .padding(.leading, 16)
@@ -76,7 +76,7 @@ struct ClassicsCoverViewer: View {
                 .opacity(min(max(open, 0), 1))
         }
         .overlay(alignment: .bottom) {
-            Text("Drag to tilt · Tap to turn over")
+            Text("Drag to tilt · Tap to turn over", bundle: #bundle)
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.secondary)
                 .padding(.bottom, 32)
@@ -137,10 +137,10 @@ struct ClassicsCoverViewer: View {
         .gesture(drag(size: size))
         .position(center)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(backUp ? "\(game.title), back cover" : "\(game.title), front cover")
+        .accessibilityLabel(backUp ? String(localized: "\(game.title), back cover", bundle: #bundle) : String(localized: "\(game.title), front cover", bundle: #bundle))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { turnOver(1) }
-        .accessibilityAction(named: "Turn over") { turnOver(1) }
+        .accessibilityAction(named: Text("Turn over", bundle: #bundle)) { turnOver(1) }
     }
 
     private func drag(size: CGSize) -> some Gesture {
@@ -390,7 +390,7 @@ private struct CoverBack: View {
                     if let pegi = game.pegi {
                         VStack(spacing: 0) {
                             Text(String(pegi.age)).font(.system(size: 13, weight: .bold))
-                            Text("PEGI").font(.system(size: 6, weight: .bold))
+                            Text(verbatim: "PEGI").font(.system(size: 6, weight: .bold))
                         }
                         .foregroundStyle(.white)
                         .frame(width: 26, height: 32)

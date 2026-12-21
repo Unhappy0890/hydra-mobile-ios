@@ -39,7 +39,7 @@ struct ReviewsContent: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(HydraColors.background)
-        .subpageNavigation(title: "Reviews", bar: state.isSuccess ? bar : nil)
+        .subpageNavigation(title: String(localized: "Reviews", bundle: #bundle), bar: state.isSuccess ? bar : nil)
     }
 
     private func list(_ page: ReviewsPage) -> some View {
@@ -48,7 +48,7 @@ struct ReviewsContent: View {
         let reviewKnown = !signedIn || page.hasReviewed != nil
         let canWrite = reviewKnown && page.hasReviewed != true && !feed.reviews.contains { $0.isOwn }
         let locked = canWrite && signedIn && !hasReviewPlaytime(page.playtimeMinutes)
-        let overline = page.recompilationName.map { "Reviews · \($0)" } ?? "Reviews"
+        let overline = page.recompilationName.map { String(localized: "Reviews · \($0)", bundle: #bundle) } ?? String(localized: "Reviews", bundle: #bundle)
         return SubpageScroll(bar: $bar, position: $position) {
             SubpageHero(game: page.game, overline: overline, bar: bar)
         } content: {
@@ -92,11 +92,11 @@ struct ReviewsContent: View {
             case .loading:
                 PageSpinner().padding(.top, 32)
             case .error:
-                EmptyState(icon: .info, title: "Couldn't load reviews", message: "Check your connection and try again.") {
-                    Button("Retry", action: model.retryPage).hydraButton(.primary)
+                EmptyState(icon: .info, title: String(localized: "Couldn't load reviews", bundle: #bundle), message: String(localized: "Check your connection and try again.", bundle: #bundle)) {
+                    Button(String(localized: "Retry", bundle: #bundle), action: model.retryPage).hydraButton(.primary)
                 }
             case .idle:
-                EmptyState(icon: .message, title: "No reviews yet", message: "Be the first to review this game.")
+                EmptyState(icon: .message, title: String(localized: "No reviews yet", bundle: #bundle), message: String(localized: "Be the first to review this game.", bundle: #bundle))
             }
         } else {
             ForEach(Array(feed.reviews.enumerated()), id: \.element.id) { index, review in
@@ -117,7 +117,7 @@ struct ReviewsContent: View {
             }
             switch feed.status {
             case .loading: PageSpinner()
-            case .error: PageError(message: "Couldn't load more reviews", onRetry: model.retryPage)
+            case .error: PageError(message: String(localized: "Couldn't load more reviews", bundle: #bundle), onRetry: model.retryPage)
             case .idle: EmptyView()
             }
         }
@@ -146,23 +146,27 @@ private struct SortTabs: View {
         case .newest, .oldest: 1
         case .highestScore, .lowestScore: 2
         }
-        let dateLabel = sort == .oldest ? "Oldest" : "Newest"
+        let newest = String(localized: "Newest", bundle: #bundle)
+        let oldest = String(localized: "Oldest", bundle: #bundle)
+        let highest = String(localized: "Highest score", bundle: #bundle)
+        let lowest = String(localized: "Lowest score", bundle: #bundle)
+        let dateLabel = sort == .oldest ? oldest : newest
         let arrow = HydraIcon.arrowDown.systemName
         let tabs = [
-            HydraTab("Most voted"),
+            HydraTab(String(localized: "Most voted", bundle: #bundle)),
             HydraTab(
                 dateLabel,
                 systemImage: arrow,
                 iconRotation: sort == .oldest ? .degrees(180) : .zero,
-                accessibilityLabel: selectedIndex == 1 ? "\(dateLabel). Tap again for \(sort == .oldest ? "Newest" : "Oldest")" : nil
+                accessibilityLabel: selectedIndex == 1 ? sortFlip(dateLabel, sort == .oldest ? newest : oldest) : nil
             ),
             HydraTab(
-                "Score",
+                String(localized: "Score", bundle: #bundle),
                 systemImage: arrow,
                 iconRotation: sort == .lowestScore ? .degrees(180) : .zero,
                 accessibilityLabel: selectedIndex == 2
-                    ? "\(sort == .lowestScore ? "Lowest score" : "Highest score"). Tap again for \(sort == .lowestScore ? "Highest score" : "Lowest score")"
-                    : "Highest score"
+                    ? sortFlip(sort == .lowestScore ? lowest : highest, sort == .lowestScore ? highest : lowest)
+                    : highest
             ),
         ]
         HydraTabRow(tabs: tabs, selectedIndex: selectedIndex) { index in
@@ -173,6 +177,10 @@ private struct SortTabs: View {
             }
             onSortChange(next)
         }
+    }
+
+    private func sortFlip(_ current: String, _ next: String) -> String {
+        String(localized: "\(current). Tap again for \(next)", bundle: #bundle)
     }
 }
 

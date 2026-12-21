@@ -1,4 +1,5 @@
 import SwiftUI
+import HydraData
 import HydraDesign
 import HydraModel
 import HydraUI
@@ -22,7 +23,7 @@ struct PegiChip: View {
     var body: some View {
         let tone = Pegi.tone(rating.age)
         HStack(spacing: 0) {
-            Text("PEGI")
+            Text(verbatim: "PEGI")
                 .font(HydraFont.labelSmall)
                 .tracking(0.4)
                 .foregroundStyle(HydraColors.body)
@@ -39,7 +40,7 @@ struct PegiChip: View {
         .clipShape(.hydraRounded(HydraRadius.extraSmall))
         .overlay(RoundedRectangle(cornerRadius: HydraRadius.extraSmall, style: .continuous).strokeBorder(tone.opacity(0.5), lineWidth: 1))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("PEGI \(rating.age)")
+        .accessibilityLabel(String(localized: "PEGI \(rating.age)", bundle: #bundle))
     }
 }
 
@@ -51,7 +52,7 @@ struct AgeRatingRow: View {
     var body: some View {
         Button(action: onClick) {
             HStack(spacing: 8) {
-                Text("Age rating")
+                Text("Age rating", bundle: #bundle)
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.secondary)
                 Text(rating.descriptors.joined(separator: ", "))
@@ -74,7 +75,7 @@ struct AgeRatingRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Show age rating")
+        .accessibilityHint(String(localized: "Show age rating", bundle: #bundle))
     }
 }
 
@@ -89,17 +90,17 @@ struct PegiSheet: View {
             HStack(spacing: 16) {
                 PegiBadge(age: rating.age)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("PEGI \(rating.age)")
+                    Text("PEGI \(rating.age)", bundle: #bundle)
                         .font(HydraFont.titleLarge)
                         .foregroundStyle(HydraColors.muted)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Suitable for ages \(rating.age) and over")
+                    Text("Suitable for ages \(rating.age) and over", bundle: #bundle)
                         .font(HydraFont.body)
                         .foregroundStyle(HydraColors.secondary)
                 }
             }
             if !rating.descriptors.isEmpty {
-                Text("CONTENT")
+                Text(String(localized: "Content", bundle: #bundle).uppercased(with: DeviceLocale.current))
                     .font(HydraFont.overline)
                     .tracking(HydraFont.Tracking.overline)
                     .foregroundStyle(HydraColors.secondary)
@@ -112,14 +113,14 @@ struct PegiSheet: View {
             }
             HydraDivider()
                 .padding(.top, 20)
-            Text("PEGI rates games for Europe. Ratings in other regions can differ.")
+            Text("PEGI rates games for Europe. Ratings in other regions can differ.", bundle: #bundle)
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.secondary)
                 .padding(.top, 16)
             Button {
                 openURL(Pegi.labelsURL)
             } label: {
-                Label("What PEGI ratings mean", hydraIcon: .externalLink)
+                Label(String(localized: "What PEGI ratings mean", bundle: #bundle), hydraIcon: .externalLink)
                     .frame(maxWidth: .infinity)
             }
             .hydraButton(.outline)
@@ -140,7 +141,7 @@ private struct PegiBadge: View {
         VStack(spacing: 0) {
             Text(String(age))
                 .font(.system(size: 24, weight: .bold))
-            Text("PEGI")
+            Text(verbatim: "PEGI")
                 .font(.system(size: 9, weight: .bold))
                 .tracking(0.7)
         }

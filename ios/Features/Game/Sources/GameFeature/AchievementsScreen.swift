@@ -39,10 +39,10 @@ public struct AchievementsScreen: View {
     }
 
     private func addToLibrary() {
-        guard account.signedIn else { return promptSignIn("Sign in to add games to your library") }
+        guard account.signedIn else { return promptSignIn(String(localized: "Sign in to add games to your library", bundle: #bundle)) }
         model.addToLibrary()
         HydraHaptics.success()
         let model = model
-        toast(Toast("Added to your library", style: .success, action: Toast.Action("Undo") { model.removeFromLibrary() }))
+        toast(Toast(String(localized: "Added to your library", bundle: #bundle), style: .success, action: Toast.Action(String(localized: "Undo", bundle: #bundle)) { model.removeFromLibrary() }))
     }
 }

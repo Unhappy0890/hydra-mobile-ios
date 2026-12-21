@@ -168,7 +168,7 @@ private struct MediaPage: View {
                     .frame(width: 56, height: 56)
                     .background(Color(hex: 0x0D0D0D, opacity: 0.7), in: .circle)
                     .overlay(Circle().strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
-                    .accessibilityLabel("Play trailer")
+                    .accessibilityLabel(String(localized: "Play trailer", bundle: #bundle))
             }
         }
         .aspectRatio(16 / 9, contentMode: .fit)
@@ -185,10 +185,10 @@ private struct MediaPage: View {
         // glyph and the pills read together, and a double tap opens the viewer.
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Open fullscreen")
+        .accessibilityHint(String(localized: "Open fullscreen", bundle: #bundle))
         .accessibilityAction(.default, onOpen)
         .overlay(alignment: .topTrailing) {
-            Button("Fullscreen", systemImage: "arrow.up.left.and.arrow.down.right", action: onOpen)
+            Button(String(localized: "Fullscreen", bundle: #bundle), systemImage: "arrow.up.left.and.arrow.down.right", action: onOpen)
                 .labelStyle(.iconOnly)
                 .hydraIconButton(.glass, size: .small)
                 .padding(4)
@@ -231,7 +231,7 @@ private struct FullscreenMedia: View {
         // screen, picture in picture, volume) never sit beneath it.
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 12) {
-                Button("Close", systemImage: "xmark") { dismiss() }
+                Button(String(localized: "Close", bundle: #bundle), systemImage: "xmark") { dismiss() }
                     .labelStyle(.iconOnly)
                     .hydraIconButton(.glass)
                 Text("\(page + 1) / \(media.count)")

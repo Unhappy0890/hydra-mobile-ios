@@ -171,23 +171,23 @@ import HydraUI
     }
 
     @Test func lastPlayedCountsCalendarDays() throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        let utc = try #require(TimeZone(identifier: "UTC"))
+        let enUS = Locale(identifier: "en_US")
         let now: Int64 = 1_765_800_000_000 // 2025-12-15 12:00 UTC
         let hour: Int64 = 3_600_000
-        #expect(lastPlayedDay(now - hour, now: now, calendar: calendar) == "Today")
-        #expect(lastPlayedDay(now - 14 * hour, now: now, calendar: calendar) == "Yesterday")
-        #expect(lastPlayedDay(now - 72 * hour, now: now, calendar: calendar) == "3 days ago")
-        #expect(lastPlayedDay(now - 30 * 24 * hour, now: now, calendar: calendar, locale: Locale(identifier: "en_US")) == "Nov 15, 2025")
+        #expect(lastPlayedText(now - hour, now: now, timeZone: utc, locale: enUS) == "Last played today")
+        #expect(lastPlayedText(now - 14 * hour, now: now, timeZone: utc, locale: enUS) == "Last played yesterday")
+        #expect(lastPlayedText(now - 72 * hour, now: now, timeZone: utc, locale: enUS) == "Last played 3 days ago")
+        #expect(lastPlayedText(now - 30 * 24 * hour, now: now, timeZone: utc, locale: enUS) == "Last played Nov 15, 2025")
     }
 
     @Test func lastPlayedAheadOfTheClockLooksForward() throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        let utc = try #require(TimeZone(identifier: "UTC"))
+        let enUS = Locale(identifier: "en_US")
         let now: Int64 = 1_765_800_000_000 // 2025-12-15 12:00 UTC
         let hour: Int64 = 3_600_000
-        #expect(lastPlayedDay(now + 14 * hour, now: now, calendar: calendar) == "Tomorrow")
-        #expect(lastPlayedDay(now + 72 * hour, now: now, calendar: calendar) == "In 3 days")
+        #expect(lastPlayedText(now + 14 * hour, now: now, timeZone: utc, locale: enUS) == "Last played tomorrow")
+        #expect(lastPlayedText(now + 72 * hour, now: now, timeZone: utc, locale: enUS) == "Last played in 3 days")
     }
 
     @Test func fixturesReshapeTheGame() {

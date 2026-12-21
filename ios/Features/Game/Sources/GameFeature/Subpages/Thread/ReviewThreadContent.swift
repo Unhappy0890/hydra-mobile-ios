@@ -42,10 +42,10 @@ struct ReviewThreadContent: View {
                     .padding(.top, 32)
                     .frame(maxHeight: .infinity, alignment: .top)
             case .notFound:
-                EmptyState(icon: .message, title: "Review not found", message: "It may have been deleted.")
+                EmptyState(icon: .message, title: String(localized: "Review not found", bundle: #bundle), message: String(localized: "It may have been deleted.", bundle: #bundle))
             case .error:
-                EmptyState(icon: .info, title: "Couldn't load this game", message: "Check your connection and try again.") {
-                    Button("Retry", action: model.retry).hydraButton(.primary)
+                EmptyState(icon: .info, title: String(localized: "Couldn't load this game", bundle: #bundle), message: String(localized: "Check your connection and try again.", bundle: #bundle)) {
+                    Button(String(localized: "Retry", bundle: #bundle), action: model.retry).hydraButton(.primary)
                 }
             case let .success(page):
                 thread(page)
@@ -53,22 +53,22 @@ struct ReviewThreadContent: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(HydraColors.background)
-        .navigationTitle(gameTitle ?? "Review")
-        .navigationSubtitle(gameTitle == nil ? "" : "Review")
+        .navigationTitle(gameTitle ?? String(localized: "Review", bundle: #bundle))
+        .navigationSubtitle(gameTitle == nil ? "" : String(localized: "Review", bundle: #bundle))
         .navigationBarTitleDisplayMode(.inline)
         // A composer at the bottom, as in a chat: the tab bar would sit between it and the keyboard.
         .toolbarVisibility(.hidden, for: .tabBar)
-        .alert("Delete your review?", isPresented: $confirmDeleteReview) {
-            Button("Delete", role: .destructive) { model.deleteReview() }
-            Button("Cancel", role: .cancel) {}
+        .alert(String(localized: "Delete your review?", bundle: #bundle), isPresented: $confirmDeleteReview) {
+            Button(String(localized: "Delete", bundle: #bundle), role: .destructive) { model.deleteReview() }
+            Button(String(localized: "Cancel", bundle: #bundle), role: .cancel) {}
         } message: {
-            Text("Your review and every reply to it will be removed. This can't be undone.")
+            Text("Your review and every reply to it will be removed. This can't be undone.", bundle: #bundle)
         }
-        .alert("Delete this reply?", isPresented: Binding(get: { replyToDelete != nil }, set: { if !$0 { replyToDelete = nil } }), presenting: replyToDelete) { reply in
-            Button("Delete", role: .destructive) { model.deleteReply(reply.id) }
-            Button("Cancel", role: .cancel) {}
+        .alert(String(localized: "Delete this reply?", bundle: #bundle), isPresented: Binding(get: { replyToDelete != nil }, set: { if !$0 { replyToDelete = nil } }), presenting: replyToDelete) { reply in
+            Button(String(localized: "Delete", bundle: #bundle), role: .destructive) { model.deleteReply(reply.id) }
+            Button(String(localized: "Cancel", bundle: #bundle), role: .cancel) {}
         } message: { _ in
-            Text("It will be removed for everyone.")
+            Text("It will be removed for everyone.", bundle: #bundle)
         }
         #if DEBUG
         // Once the review and the first replies are in.
@@ -136,14 +136,14 @@ struct ReviewThreadContent: View {
         if feed.status == .loading {
             PageSpinner()
         } else if feed.status == .error {
-            PageError(message: "Couldn't load replies", onRetry: model.loadMore)
+            PageError(message: String(localized: "Couldn't load replies", bundle: #bundle), onRetry: model.loadMore)
         } else if feed.nextSkip != nil {
-            Button("Load more replies", action: model.loadMore)
+            Button(String(localized: "Load more replies", bundle: #bundle), action: model.loadMore)
                 .hydraButton(.outline, size: .regular)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 12)
         } else if feed.replies.isEmpty {
-            EmptyState(icon: .message, title: "No replies yet", message: "Be the first to answer \(page.review.author.displayName).")
+            EmptyState(icon: .message, title: String(localized: "No replies yet", bundle: #bundle), message: String(localized: "Be the first to answer \(page.review.author.displayName).", bundle: #bundle))
         }
     }
 
@@ -181,7 +181,7 @@ private struct ThreadReview: View {
 
     var body: some View {
         if review.isBlocked && !blockedShown {
-            BlockedNotice("Review from blocked user") { blockedShown = true }
+            BlockedNotice(String(localized: "Review from blocked user", bundle: #bundle)) { blockedShown = true }
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 Button(action: onProfileClick) { author }
@@ -202,17 +202,17 @@ private struct ThreadReview: View {
                     VotePill(vote: .down, count: review.downvotes, selected: review.myVote == .down) { onVote(.down) }
                     Spacer(minLength: 0)
                     if let onReply {
-                        Button(action: onReply) { Label("Reply", hydraIcon: .reply) }
+                        Button(action: onReply) { Label(String(localized: "Reply", bundle: #bundle), hydraIcon: .reply) }
                             .hydraButton(.text(color: HydraColors.muted), size: .regular)
                     }
                     // One action at a time, as on Android: your review can only be deleted, someone
                     // else's only reported, so each is its own button rather than a one-item menu.
                     if let onDelete {
-                        Button(action: onDelete) { Label("Delete your review", hydraIcon: .trash) }
+                        Button(action: onDelete) { Label(String(localized: "Delete your review", bundle: #bundle), hydraIcon: .trash) }
                             .hydraIconButton(.plain, tint: HydraColors.secondary)
                     }
                     if let onReport {
-                        Button(action: onReport) { Label("Report review", hydraIcon: .flag) }
+                        Button(action: onReport) { Label(String(localized: "Report review", bundle: #bundle), hydraIcon: .flag) }
                             .hydraIconButton(.plain, tint: HydraColors.secondary)
                     }
                 }
@@ -246,7 +246,7 @@ private struct ThreadReview: View {
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens their profile")
+        .accessibilityHint(String(localized: "Opens their profile", bundle: #bundle))
     }
 }
 
@@ -255,7 +255,7 @@ private struct RepliesHeader: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("Replies")
+            Text("Replies", bundle: #bundle)
                 .font(HydraFont.titleMedium)
                 .foregroundStyle(HydraColors.muted)
             if count > 0 {
@@ -285,11 +285,11 @@ private struct ReplyItem: View {
     var body: some View {
         if reply.isBlocked && !blockedShown {
             HStack(spacing: 0) {
-                Text("Reply from blocked user")
+                Text("Reply from blocked user", bundle: #bundle)
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Show") { blockedShown = true }
+                Button(String(localized: "Show", bundle: #bundle)) { blockedShown = true }
                     .hydraButton(.text, size: .small)
             }
             .padding(.top, 12)
@@ -332,7 +332,7 @@ private struct ReplyItem: View {
             }
             .buttonStyle(.plain)
             .layoutPriority(1)
-            if reply.isOwn { HydraTag("You") }
+            if reply.isOwn { HydraTag(String(localized: "You", bundle: #bundle)) }
             Text(formatRelativeTime(reply.createdAt))
                 .font(HydraFont.labelMedium.weight(.regular))
                 .foregroundStyle(HydraColors.secondary)
@@ -341,13 +341,13 @@ private struct ReplyItem: View {
             if onDelete != nil || onReport != nil {
                 Menu {
                     if let onReport {
-                        Button(action: onReport) { Label("Report reply", hydraIcon: .flag) }
+                        Button(action: onReport) { Label(String(localized: "Report reply", bundle: #bundle), hydraIcon: .flag) }
                     }
                     if let onDelete {
-                        Button(role: .destructive, action: onDelete) { Label("Delete reply", hydraIcon: .trash) }
+                        Button(role: .destructive, action: onDelete) { Label(String(localized: "Delete reply", bundle: #bundle), hydraIcon: .trash) }
                     }
                 } label: {
-                    Label("Reply options", hydraIcon: .moreVertical)
+                    Label(String(localized: "Reply options", bundle: #bundle), hydraIcon: .moreVertical)
                 }
                 .menuStyle(.button)
                 .hydraIconButton(.plain, size: .small)
@@ -389,12 +389,13 @@ private struct VotePill: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(voteLabel)
-        .accessibilityValue(selected ? "Voted" : "Not voted")
+        .accessibilityValue(selected ? String(localized: "Voted", bundle: #bundle) : String(localized: "Not voted", bundle: #bundle))
     }
 
     private var voteLabel: String {
-        let votes = count == 1 ? "1 vote" : "\(count) votes"
-        return vote == .up ? "Upvote, \(votes)" : "Downvote, \(votes)"
+        vote == .up
+            ? String(localized: "Upvote, \(count) votes", bundle: #bundle)
+            : String(localized: "Downvote, \(count) votes", bundle: #bundle)
     }
 }
 
@@ -417,11 +418,11 @@ private struct ReplyBar: View {
         GlassEffectContainer(spacing: 8) {
             if !signedIn {
                 HStack(spacing: 8) {
-                    Text("Sign in to reply")
+                    Text("Sign in to reply", bundle: #bundle)
                         .font(HydraFont.body)
                         .foregroundStyle(HydraColors.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Button("Sign in", action: onSignIn)
+                    Button(String(localized: "Sign in", bundle: #bundle), action: onSignIn)
                         .hydraButton(.text(color: HydraColors.muted), size: .regular)
                 }
                 .padding(.leading, 20)
@@ -434,7 +435,7 @@ private struct ReplyBar: View {
                         .font(.system(size: 14))
                         .foregroundStyle(HydraColors.secondary)
                         .accessibilityHidden(true)
-                    Text("Play for 1 hour to add a comment on a review for this game")
+                    Text("Play for \(ReviewThreadViewModel.replyMinPlaytimeMinutes / 60) hours to add a comment on a review for this game", bundle: #bundle)
                         .font(HydraFont.bodySmall)
                         .foregroundStyle(HydraColors.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -457,9 +458,9 @@ private struct ReplyBar: View {
         HStack(alignment: .bottom, spacing: 8) {
             HStack(alignment: .bottom, spacing: 4) {
                 TextField(
-                    "Write a reply…",
+                    String(localized: "Write a reply…", bundle: #bundle),
                     text: Binding(get: { draft.text }, set: { onTextChange($0) }),
-                    prompt: Text("Write a reply…").foregroundStyle(HydraColors.placeholder),
+                    prompt: Text("Write a reply…", bundle: #bundle).foregroundStyle(HydraColors.placeholder),
                     axis: .vertical
                 )
                 .font(HydraFont.body)
@@ -472,7 +473,7 @@ private struct ReplyBar: View {
                 .padding(.vertical, 12)
                 if !draft.text.isEmpty && !draft.isSubmitting {
                     Button(action: onCancel) {
-                        Label("Cancel", hydraIcon: .close)
+                        Label(String(localized: "Cancel", bundle: #bundle), hydraIcon: .close)
                             .labelStyle(.iconOnly)
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(HydraColors.secondary)
@@ -504,7 +505,7 @@ private struct ReplyBar: View {
                 .buttonStyle(.plain)
                 .glassEffect(.regular.tint(HydraColors.muted).interactive(), in: .circle)
                 .disabled(draft.isSubmitting)
-                .accessibilityLabel("Reply")
+                .accessibilityLabel(String(localized: "Reply", bundle: #bundle))
                 .transition(.scale.combined(with: .opacity))
             }
         }

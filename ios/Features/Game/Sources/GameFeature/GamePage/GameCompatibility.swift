@@ -13,14 +13,14 @@ struct LanguagesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("Languages")
+            SectionHeader(String(localized: "Languages", bundle: #bundle))
             VStack(alignment: .leading, spacing: 0) {
                 HydraCard {
                     VStack(spacing: 0) {
                         LanguageRow {
-                            Text("Language").frame(maxWidth: .infinity, alignment: .leading)
-                            Text("Captions").frame(width: Self.supportColumnWidth)
-                            Text("Audio").frame(width: Self.supportColumnWidth)
+                            Text("Language", bundle: #bundle).frame(maxWidth: .infinity, alignment: .leading)
+                            Text("Captions", bundle: #bundle).frame(width: Self.supportColumnWidth)
+                            Text("Audio", bundle: #bundle).frame(width: Self.supportColumnWidth)
                         }
                         .font(HydraFont.labelMedium)
                         .foregroundStyle(HydraColors.secondary)
@@ -32,9 +32,9 @@ struct LanguagesSection: View {
                                     .font(HydraFont.body)
                                     .foregroundStyle(HydraColors.body)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                SupportCell(supported: true, description: "Captions")
+                                SupportCell(supported: true, description: String(localized: "Captions", bundle: #bundle))
                                     .frame(width: Self.supportColumnWidth)
-                                SupportCell(supported: language.fullAudio, description: language.fullAudio ? "Audio" : "No audio")
+                                SupportCell(supported: language.fullAudio, description: language.fullAudio ? String(localized: "Audio", bundle: #bundle) : String(localized: "No audio", bundle: #bundle))
                                     .frame(width: Self.supportColumnWidth)
                             }
                             .accessibilityElement(children: .combine)
@@ -45,7 +45,7 @@ struct LanguagesSection: View {
                     Button {
                         expanded.toggle()
                     } label: {
-                        Label(expanded ? "Show less" : "Show more", hydraIcon: expanded ? .chevronUp : .chevronDown)
+                        Label(expanded ? String(localized: "Show less", bundle: #bundle) : String(localized: "Show more", bundle: #bundle), hydraIcon: expanded ? .chevronUp : .chevronDown)
                             .labelStyle(.trailingIcon)
                     }
                     .hydraButton(.text(color: HydraColors.muted), size: .regular)

@@ -46,12 +46,12 @@ struct GamePage: View {
                     .scrollDisabled(true)
                     .ignoresSafeArea(edges: .top)
             case .notFound:
-                EmptyState(icon: .search, title: "Game not found", message: "This game isn't in the catalogue.") {
-                    Button("Back") { dismiss() }.hydraButton(.outline, size: .regular)
+                EmptyState(icon: .search, title: String(localized: "Game not found", bundle: #bundle), message: String(localized: "This game isn't in the catalogue.", bundle: #bundle)) {
+                    Button(String(localized: "Back", bundle: #bundle)) { dismiss() }.hydraButton(.outline, size: .regular)
                 }
             case .error:
-                EmptyState(icon: .info, title: "Couldn't load this game", message: "Check your connection and try again.") {
-                    Button("Retry") {
+                EmptyState(icon: .info, title: String(localized: "Couldn't load this game", bundle: #bundle), message: String(localized: "Check your connection and try again.", bundle: #bundle)) {
+                    Button(String(localized: "Retry", bundle: #bundle)) {
                         model.retry()
                         recompilations.retry()
                     }
@@ -70,7 +70,7 @@ struct GamePage: View {
                 Button {
                     model.rollSuggestion(on: stack)
                 } label: {
-                    Label("Next suggestion", hydraIcon: .shuffle)
+                    Label(String(localized: "Next suggestion", bundle: #bundle), hydraIcon: .shuffle)
                 }
                 .hydraButton(.outline)
                 .padding(16)
@@ -282,7 +282,7 @@ struct GamePage: View {
         )
         .padding(.top, GameLayout.sectionGap)
         if details.reviews.isEmpty {
-            EmptyState(icon: .message, title: "No reviews yet", message: "Be the first to review this game.")
+            EmptyState(icon: .message, title: String(localized: "No reviews yet", bundle: #bundle), message: String(localized: "Be the first to review this game.", bundle: #bundle))
         } else {
             VStack(spacing: 8) {
                 ForEach(details.reviews.prefix(GameLayout.previewReviews), id: \.id) { review in
@@ -300,7 +300,7 @@ struct GamePage: View {
                 Button {
                     navigate(.reviews(gameId: model.gameId))
                 } label: {
-                    Text(count == 1 ? "See 1 review" : "See all \(count) reviews").frame(maxWidth: .infinity)
+                    Text("See all \(count) reviews", bundle: #bundle).frame(maxWidth: .infinity)
                 }
                 .hydraButton(.outline)
                 // Android: the last card's 4 below it plus the button's 8 above.
@@ -329,7 +329,7 @@ struct GamePage: View {
             ToolbarItem(placement: .topBarTrailing) {
                 HydraFavoriteButton(
                     favorite: details.isFavorite,
-                    accessibilityLabel: details.isFavorite ? "Remove from favorites" : "Add to favorites",
+                    accessibilityLabel: details.isFavorite ? String(localized: "Remove from favorites", bundle: #bundle) : String(localized: "Add to favorites", bundle: #bundle),
                     isEnabled: account.signedIn,
                     size: .regular,
                     action: details.inLibrary ? library.toggleFavorite : library.addAsFavorite
@@ -338,11 +338,11 @@ struct GamePage: View {
             .sharedBackgroundVisibility(.hidden)
             if details.inLibrary {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Game options", systemImage: "ellipsis") { optionsOpen = true }
+                    Button(String(localized: "Game options", bundle: #bundle), systemImage: "ellipsis") { optionsOpen = true }
                         .labelStyle(.iconOnly)
                         .hydraIconButton(.glass, size: .regular)
                         .confirmationDialog(details.game.title, isPresented: $optionsOpen, titleVisibility: .visible) {
-                            Button("Remove from library", role: .destructive, action: library.remove)
+                            Button(String(localized: "Remove from library", bundle: #bundle), role: .destructive, action: library.remove)
                         }
                 }
                 .sharedBackgroundVisibility(.hidden)
@@ -366,14 +366,14 @@ struct GamePage: View {
     }
 
     private func rate(_ score: Int) {
-        if account.signedIn { model.openReview(score: score) } else { promptSignIn("Sign in to review games") }
+        if account.signedIn { model.openReview(score: score) } else { promptSignIn(String(localized: "Sign in to review games", bundle: #bundle)) }
     }
 
     private func submitReview() {
         Task {
             guard let posted = await model.submitReview() else { return }
             if posted { HydraHaptics.success() } else { HydraHaptics.error() }
-            toast(posted ? Toast("Review submitted", style: .success) : Toast("Couldn't post your review. Try again.", style: .failure))
+            toast(posted ? Toast(String(localized: "Review submitted", bundle: #bundle), style: .success) : Toast(String(localized: "Couldn't post your review. Try again.", bundle: #bundle), style: .failure))
         }
     }
 

@@ -234,10 +234,10 @@ struct SubpageGameError: View {
 
     var body: some View {
         if notFound {
-            EmptyState(icon: .search, title: "Game not found", message: "This game isn't in the catalogue.")
+            EmptyState(icon: .search, title: String(localized: "Game not found", bundle: #bundle), message: String(localized: "This game isn't in the catalogue.", bundle: #bundle))
         } else {
-            EmptyState(icon: .info, title: "Couldn't load this game", message: "Check your connection and try again.") {
-                Button("Retry", action: onRetry).hydraButton(.primary)
+            EmptyState(icon: .info, title: String(localized: "Couldn't load this game", bundle: #bundle), message: String(localized: "Check your connection and try again.", bundle: #bundle)) {
+                Button(String(localized: "Retry", bundle: #bundle), action: onRetry).hydraButton(.primary)
             }
         }
     }
@@ -266,7 +266,7 @@ struct SubpageSortMenu<Option: Hashable>: View {
         }
         .menuStyle(.button)
         .hydraButton(.text(color: HydraColors.body))
-        .accessibilityLabel("Sort: \(label(selected))")
+        .accessibilityLabel(String(localized: "Sort: \(label(selected))", bundle: #bundle))
     }
 }
 
@@ -301,7 +301,7 @@ struct PageError: View {
             Text(message)
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.secondary)
-            Button("Retry", action: onRetry).hydraButton(.text(color: HydraColors.muted))
+            Button(String(localized: "Retry", bundle: #bundle), action: onRetry).hydraButton(.text(color: HydraColors.muted))
         }
         .frame(maxWidth: .infinity)
         .frame(minHeight: 64)

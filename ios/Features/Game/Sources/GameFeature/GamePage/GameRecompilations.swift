@@ -82,7 +82,7 @@ struct GameRecompilationsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("PC versions")
+            SectionHeader(String(localized: "PC versions", bundle: #bundle))
             VStack(spacing: 8) {
                 ForEach(recompilations, id: \.self) { recompilation in
                     HydraCard(padding: 12, action: { onClick(recompilation) }) {
@@ -97,7 +97,7 @@ struct GameRecompilationsSection: View {
                                     .lineLimit(1)
                                 HStack(spacing: 6) {
                                     TestedMedal(level: recompilation.tested.level, size: 14)
-                                    Text("\(testedLevelLabel(recompilation.tested.level)) · \(recompilation.author)")
+                                    Text(verbatim: "\(testedLevelLabel(recompilation.tested.level)) · \(recompilation.author)")
                                         .font(HydraFont.bodySmall)
                                         .foregroundStyle(HydraColors.secondary)
                                         .lineLimit(1)

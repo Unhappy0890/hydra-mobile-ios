@@ -39,11 +39,11 @@ public struct ReviewThreadScreen: View {
             model: model,
             onProfileClick: { navigate(profileRoute($0)) },
             onVoteReview: { vote in
-                guard account.signedIn else { return promptSignIn("Sign in to vote on reviews") }
+                guard account.signedIn else { return promptSignIn(String(localized: "Sign in to vote on reviews", bundle: #bundle)) }
                 model.voteReview(vote)
             },
             onVoteReply: { reply, vote in
-                guard account.signedIn else { return promptSignIn("Sign in to vote on reviews") }
+                guard account.signedIn else { return promptSignIn(String(localized: "Sign in to vote on reviews", bundle: #bundle)) }
                 model.voteReply(reply.id, vote)
             },
             onReport: { reportTarget = $0 },

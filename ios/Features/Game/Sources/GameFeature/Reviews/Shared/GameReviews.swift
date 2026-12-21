@@ -15,7 +15,7 @@ struct ReviewsHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("Reviews", count: summary.count > 0 ? formatCompact(summary.count) : nil)
+            SectionHeader(String(localized: "Reviews", bundle: #bundle), count: summary.count > 0 ? formatCompact(summary.count) : nil)
             VStack(alignment: .leading, spacing: 0) {
                 if summary.count > 0 {
                     SummaryCard(summary: summary)
@@ -75,11 +75,11 @@ struct ReviewLockedNotice: View {
                     .foregroundStyle(HydraColors.secondary)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Review locked")
+                    Text("Review locked", bundle: #bundle)
                         .font(HydraFont.titleSmall)
                         .foregroundStyle(HydraColors.muted)
                     // Android reads the plural with 1: the hour of playtime a review needs.
-                    Text("Play for 1 hour to leave a review for this game")
+                    Text("Play for \(ReviewRules.minPlaytimeMinutes / 60) hours to leave a review for this game", bundle: #bundle)
                         .font(HydraFont.bodySmall)
                         .foregroundStyle(HydraColors.secondary)
                 }
@@ -99,17 +99,17 @@ struct ReviewPromptBalloon: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("You seem to have enjoyed this game")
+            Text("You seem to have enjoyed this game", bundle: #bundle)
                 .font(HydraFont.titleSmall)
                 .foregroundStyle(HydraColors.muted)
-            Text("Would you like to leave a review?")
+            Text("Would you like to leave a review?", bundle: #bundle)
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.secondary)
                 .padding(.top, 2)
             HStack(spacing: 8) {
-                Button("Maybe later", action: onLater)
+                Button(String(localized: "Maybe later", bundle: #bundle), action: onLater)
                     .hydraButton(.text, size: .regular)
-                Button(action: onYes) { Text("Yes").frame(minWidth: 72) }
+                Button(action: onYes) { Text("Yes", bundle: #bundle).frame(minWidth: 72) }
                     .hydraButton(.primary, size: .regular)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
@@ -138,7 +138,7 @@ struct SummaryCard: View {
     private var averageText: String { summary.average.map(formatRating) ?? "—" }
     private var countText: String { reviewsCount(summary.count) }
     private var ratingDescription: String {
-        summary.average.map { "Rated \(formatRating($0)) out of 5, \(countText)" } ?? countText
+        summary.average.map { String(localized: "Rated \(formatRating($0)) out of 5", bundle: #bundle) + ", " + countText } ?? countText
     }
 
     @ViewBuilder
@@ -258,10 +258,10 @@ struct RatePrompt: View {
         let shape = RoundedRectangle(cornerRadius: HydraRadius.medium, style: .continuous)
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Leave a review")
+                Text("Leave a review", bundle: #bundle)
                     .font(HydraFont.titleSmall)
                     .foregroundStyle(HydraColors.muted)
-                Text("Tap a star to rate")
+                Text("Tap a star to rate", bundle: #bundle)
                     .font(.caption)
                     .foregroundStyle(HydraColors.secondary)
             }
@@ -306,7 +306,7 @@ struct ReviewSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Leave a review")
+                    Text("Leave a review", bundle: #bundle)
                         .font(HydraFont.titleLarge)
                         .foregroundStyle(HydraColors.muted)
                         .accessibilityAddTraits(.isHeader)
@@ -316,7 +316,7 @@ struct ReviewSheet: View {
                 }
                 stars
                 field
-                Button(action: onSubmit) { Text("Submit").frame(maxWidth: .infinity) }
+                Button(action: onSubmit) { Text("Submit", bundle: #bundle).frame(maxWidth: .infinity) }
                     .hydraButton(.primary)
                     .disabled(!draft.canSubmit)
             }
@@ -383,7 +383,7 @@ struct ReviewSheet: View {
             TextField(
                 "",
                 text: Binding(get: { draft.text }, set: { onTextChange($0) }),
-                prompt: Text("What did you think of the game?").foregroundStyle(HydraColors.placeholder),
+                prompt: Text("What did you think of the game?", bundle: #bundle).foregroundStyle(HydraColors.placeholder),
                 axis: .vertical
             )
             .lineLimit(6...12)
@@ -399,7 +399,7 @@ struct ReviewSheet: View {
             .overlay(shape.strokeBorder(focused ? HydraColors.muted : HydraColors.border, lineWidth: 1))
             .contentShape(shape)
             .onTapGesture { focused = true }
-            .accessibilityLabel("What did you think of the game?")
+            .accessibilityLabel(String(localized: "What did you think of the game?", bundle: #bundle))
             Text(verbatim: "\(ReviewComposer.length(of: draft.text))/1000")
                 .font(.caption)
                 .foregroundStyle(HydraColors.secondary)
@@ -446,22 +446,22 @@ extension View {
 /// "Very negative" … "Very positive".
 func scoreLabel(_ score: Int) -> String {
     switch score {
-    case 1: "Very negative"
-    case 2: "Negative"
-    case 3: "Neutral"
-    case 4: "Positive"
-    default: "Very positive"
+    case 1: String(localized: "Very negative", bundle: #bundle)
+    case 2: String(localized: "Negative", bundle: #bundle)
+    case 3: String(localized: "Neutral", bundle: #bundle)
+    case 4: String(localized: "Positive", bundle: #bundle)
+    default: String(localized: "Very positive", bundle: #bundle)
     }
 }
 
 /// "1 review", "12 reviews".
-func reviewsCount(_ count: Int) -> String { count == 1 ? "1 review" : "\(count) reviews" }
+func reviewsCount(_ count: Int) -> String { String(localized: "\(count) reviews", bundle: #bundle) }
 
 /// "1 star", "4 stars".
-func scoreStars(_ score: Int) -> String { score == 1 ? "1 star" : "\(score) stars" }
+func scoreStars(_ score: Int) -> String { String(localized: "\(score) stars", bundle: #bundle) }
 
 /// "Rate 1 star", "Rate 4 stars".
-func rateStars(_ score: Int) -> String { score == 1 ? "Rate 1 star" : "Rate \(score) stars" }
+func rateStars(_ score: Int) -> String { String(localized: "Rate \(score) stars", bundle: #bundle) }
 
 // MARK: - Previews
 

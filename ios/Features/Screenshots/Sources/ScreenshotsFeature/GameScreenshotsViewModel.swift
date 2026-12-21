@@ -289,9 +289,9 @@ enum CaptureDays {
     }
 
     /// "Today", "Yesterday", else "Saturday, March 14" (with the year when it isn't this one).
-    static func label(for day: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current) -> String {
-        if calendar.isDate(day, inSameDayAs: now) { return "Today" }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(day, inSameDayAs: yesterday) { return "Yesterday" }
+    static func label(for day: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = DeviceLocale.current) -> String {
+        if calendar.isDate(day, inSameDayAs: now) { return String(localized: "Today", bundle: #bundle) }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(day, inSameDayAs: yesterday) { return String(localized: "Yesterday", bundle: #bundle) }
         var style = Date.FormatStyle(locale: locale, calendar: calendar).weekday(.wide).month(.wide).day()
         if !calendar.isDate(day, equalTo: now, toGranularity: .year) { style = style.year() }
         let text = day.formatted(style)
