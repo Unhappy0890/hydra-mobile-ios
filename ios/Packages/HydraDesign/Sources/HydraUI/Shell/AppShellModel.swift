@@ -271,6 +271,6 @@ extension AppShellModel {
 
     /// The badge's spoken label, Android's `nav_friends_badge` "%1$d new".
     public static func badgeAccessibilityLabel(_ count: Int) -> String {
-        "\(count) new"
+        String(localized: "\(count) new", bundle: #bundle)
     }
 }

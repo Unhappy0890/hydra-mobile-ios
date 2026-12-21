@@ -90,7 +90,7 @@ struct ClassicsHero<Bookmark: View>: View {
                 .disabled(game.coverUrl.isEmpty || onCoverTap == nil)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onCoverFrame?($0) }
                 .opacity(coverHidden ? 0 : 1)
-                .accessibilityLabel("View the cover")
+                .accessibilityLabel(String(localized: "View the cover", bundle: #bundle))
                 VStack(alignment: .leading, spacing: 12) {
                     Text(game.title)
                         .font(.title2.bold())

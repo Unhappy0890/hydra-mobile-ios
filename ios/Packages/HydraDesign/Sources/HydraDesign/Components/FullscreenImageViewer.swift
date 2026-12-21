@@ -35,15 +35,15 @@ public struct FullscreenImageViewer: View {
     @State private var zoomed = false
     @State private var dismissDrag: CGFloat = 0
 
-    public init(images: [FullscreenImage], startAt startID: FullscreenImage.ID? = nil, closeLabel: String = "Close", onDismiss: @escaping () -> Void) {
+    public init(images: [FullscreenImage], startAt startID: FullscreenImage.ID? = nil, closeLabel: String? = nil, onDismiss: @escaping () -> Void) {
         self.images = images
-        self.closeLabel = closeLabel
+        self.closeLabel = closeLabel ?? String(localized: "Close", bundle: #bundle)
         self.onDismiss = onDismiss
         _current = State(initialValue: startID ?? images.first?.id)
     }
 
     /// A single picture.
-    public init(url: String, cacheKey: String? = nil, accessibilityLabel: String? = nil, closeLabel: String = "Close", onDismiss: @escaping () -> Void) {
+    public init(url: String, cacheKey: String? = nil, accessibilityLabel: String? = nil, closeLabel: String? = nil, onDismiss: @escaping () -> Void) {
         self.init(images: [FullscreenImage(url: url, cacheKey: cacheKey, accessibilityLabel: accessibilityLabel)], closeLabel: closeLabel, onDismiss: onDismiss)
     }
 
@@ -90,7 +90,7 @@ extension View {
     public func fullscreenImageViewer(
         images: [FullscreenImage],
         selection: Binding<FullscreenImage.ID?>,
-        closeLabel: String = "Close"
+        closeLabel: String? = nil
     ) -> some View {
         fullScreenCover(isPresented: Binding(get: { selection.wrappedValue != nil }, set: { if !$0 { selection.wrappedValue = nil } })) {
             FullscreenImageViewer(images: images, startAt: selection.wrappedValue, closeLabel: closeLabel) {
@@ -243,7 +243,7 @@ private struct PageDots: View {
         .padding(.vertical, 8)
         .hydraGlass(in: Capsule(), interactive: false)
         .accessibilityElement()
-        .accessibilityLabel("\(index + 1) of \(count)")
+        .accessibilityLabel(String(localized: "\(index + 1) of \(count)", bundle: #bundle))
     }
 }
 

@@ -49,7 +49,7 @@ struct LibraryFormSheet<Content: View>: View {
     }
 
     private var cancelButton: some View {
-        Button(action: onDismiss) { Text("Cancel").lineLimit(1).frame(maxWidth: .infinity) }
+        Button(action: onDismiss) { Text("Cancel", bundle: #bundle).lineLimit(1).frame(maxWidth: .infinity) }
             .hydraButton(.outline)
     }
 
@@ -155,8 +155,8 @@ struct CollectionNameDialog: View {
         ) {
             Text(description).font(HydraFont.body).foregroundStyle(HydraColors.secondary)
             VStack(alignment: .leading, spacing: 6) {
-                FieldLabel("Collection name")
-                TextField("Enter collection name", text: $text, prompt: Text("Enter collection name").foregroundStyle(HydraColors.placeholder))
+                FieldLabel(String(localized: "Collection name", bundle: #bundle))
+                TextField(String(localized: "Enter collection name", bundle: #bundle), text: $text, prompt: Text("Enter collection name", bundle: #bundle).foregroundStyle(HydraColors.placeholder))
                     .modifier(DialogFieldBackground(isError: error != nil))
                     .textInputAutocapitalization(.sentences)
                     .submitLabel(.done)
@@ -171,7 +171,7 @@ struct CollectionNameDialog: View {
                         .font(HydraFont.labelMedium.weight(.medium))
                         .foregroundStyle(HydraColors.errorText)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text("\(text.count)/\(collectionNameMaxLength)")
+                    Text(verbatim: "\(text.count)/\(collectionNameMaxLength)")
                         .font(HydraFont.labelMedium)
                         .foregroundStyle(HydraColors.placeholder)
                 }
@@ -184,17 +184,17 @@ struct CollectionNameDialog: View {
         if busy { return }
         let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if name.isEmpty {
-            error = "Collection name is required"
+            error = String(localized: "Collection name is required", bundle: #bundle)
         } else if !initialName.isEmpty && name == initialName.trimmingCharacters(in: .whitespacesAndNewlines) {
             onDismiss()
         } else if takenNames.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
-            error = "Collection name already in use"
+            error = String(localized: "Collection name already in use", bundle: #bundle)
         } else {
             busy = true
             Task {
                 let result = await onSubmit(name)
                 busy = false
-                if result == .nameInUse { error = "Collection name already in use" } else { onDismiss() }
+                if result == .nameInUse { error = String(localized: "Collection name already in use", bundle: #bundle) } else { onDismiss() }
             }
         }
     }
@@ -254,8 +254,8 @@ struct ResetAchievementsDialog: View {
         let isEpic = game.memberIds.contains { $0.hasPrefix("\(LibraryGame.epicShop):") }
         let title = game.game.title
         LibraryFormSheet(
-            title: "Are you sure?",
-            confirmLabel: "Reset achievements",
+            title: String(localized: "Are you sure?", bundle: #bundle),
+            confirmLabel: String(localized: "Reset achievements", bundle: #bundle),
             confirmEnabled: !game.usesRetroAchievements || resetOnRetroAchievements,
             destructive: true,
             icon: .trophy,
@@ -263,29 +263,29 @@ struct ResetAchievementsDialog: View {
             onDismiss: onDismiss
         ) {
             Text(isSteam || isEpic
-                ? "Only Hydra achievements for \(title) will be reset. Their associated souvenirs will also be permanently deleted."
-                : "Resetting all achievements for \(title) will also permanently delete all associated souvenirs.")
+                ? String(localized: "Only Hydra achievements for \(title) will be reset. Their associated souvenirs will also be permanently deleted.", bundle: #bundle)
+                : String(localized: "Resetting all achievements for \(title) will also permanently delete all associated souvenirs.", bundle: #bundle))
                 .font(HydraFont.body)
                 .foregroundStyle(HydraColors.secondary)
             if game.usesRetroAchievements {
-                Text("Reset the achievements on RetroAchievements first, otherwise they will sync back to Hydra.")
+                Text("Reset the achievements on RetroAchievements first, otherwise they will sync back to Hydra.", bundle: #bundle)
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.body)
                 Button { openURL(retroAchievementsResetURL) } label: {
-                    Label("Open RetroAchievements Website", hydraIcon: .externalLink)
+                    Label(String(localized: "Open RetroAchievements Website", bundle: #bundle), hydraIcon: .externalLink)
                 }
                 .hydraButton(.text)
                 CheckRow(
-                    label: "I have already reset the achievements for this game on RetroAchievements",
+                    label: String(localized: "I have already reset the achievements for this game on RetroAchievements", bundle: #bundle),
                     checked: resetOnRetroAchievements,
                     onToggle: { resetOnRetroAchievements.toggle() }
                 )
             }
             if isSteam {
-                NoteBox(icon: .info, text: "Steam achievements are managed by Steam and cannot be deleted in Hydra. They will not be affected by this reset.")
+                NoteBox(icon: .info, text: String(localized: "Steam achievements are managed by Steam and cannot be deleted in Hydra. They will not be affected by this reset.", bundle: #bundle))
             }
             if isEpic {
-                NoteBox(icon: .info, text: "Epic achievements are managed by Epic Games and cannot be deleted in Hydra. They will not be affected by this reset.")
+                NoteBox(icon: .info, text: String(localized: "Epic achievements are managed by Epic Games and cannot be deleted in Hydra. They will not be affected by this reset.", bundle: #bundle))
             }
         }
     }
@@ -297,12 +297,12 @@ struct ResetPlaytimeDialog: View {
     let onDismiss: () -> Void
 
     var body: some View {
-        LibraryFormSheet(title: "Reset playtime", confirmLabel: "Reset playtime", destructive: true, icon: .history, onConfirm: onConfirm, onDismiss: onDismiss) {
-            Text("Are you sure you want to reset the playtime for \(game.game.title)? This will set your playtime to zero and remove the manually updated tag. This action cannot be undone.")
+        LibraryFormSheet(title: String(localized: "Reset playtime", bundle: #bundle), confirmLabel: String(localized: "Reset playtime", bundle: #bundle), destructive: true, icon: .history, onConfirm: onConfirm, onDismiss: onDismiss) {
+            Text("Are you sure you want to reset the playtime for \(game.game.title)? This will set your playtime to zero and remove the manually updated tag. This action cannot be undone.", bundle: #bundle)
                 .font(HydraFont.body)
                 .foregroundStyle(HydraColors.secondary)
             if game.importedPlaytimeMinutes > 0 {
-                Text("This resets Hydra playtime only (\(hoursAndMinutes(game.hydraPlaytimeMinutes))). Steam and Epic keep the time they report.")
+                Text("This resets Hydra playtime only (\(hoursAndMinutes(game.hydraPlaytimeMinutes))). Steam and Epic keep the time they report.", bundle: #bundle)
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.placeholder)
                 PlaytimeBreakdown(game: game, hydraMinutes: 0)
@@ -332,26 +332,26 @@ struct UpdatePlaytimeDialog: View {
 
     var body: some View {
         LibraryFormSheet(
-            title: "Update playtime",
-            confirmLabel: "Update playtime",
+            title: String(localized: "Update playtime", bundle: #bundle),
+            confirmLabel: String(localized: "Update playtime", bundle: #bundle),
             confirmEnabled: !hours.isEmpty || !minutes.isEmpty,
             onConfirm: { onSubmit(total) },
             onDismiss: onDismiss
         ) {
-            Text("Manually update the playtime for \(game.game.title)").font(HydraFont.body).foregroundStyle(HydraColors.secondary)
+            Text("Manually update the playtime for \(game.game.title)", bundle: #bundle).font(HydraFont.body).foregroundStyle(HydraColors.secondary)
             HStack(spacing: 12) {
-                numberField("hours", $hours, digits: 5, limit: maxHours)
-                numberField("minutes", $minutes, digits: 2, limit: 59)
+                numberField(String(localized: "hours", bundle: #bundle), $hours, digits: 5, limit: maxHours)
+                numberField(String(localized: "minutes", bundle: #bundle), $minutes, digits: 2, limit: 59)
             }
             if game.importedPlaytimeMinutes > 0 {
-                Text("This changes Hydra playtime only. Steam and Epic keep the time they report.")
+                Text("This changes Hydra playtime only. Steam and Epic keep the time they report.", bundle: #bundle)
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.secondary)
                 PlaytimeBreakdown(game: game, hydraMinutes: total)
             }
             NoteBox(
                 icon: .alertTriangle,
-                text: "Your hours will be marked as manually updated. You can only remove this tag by resetting the game's playtime.",
+                text: String(localized: "Your hours will be marked as manually updated. You can only remove this tag by resetting the game's playtime.", bundle: #bundle),
                 tint: HydraColors.warning
             )
         }
@@ -384,11 +384,11 @@ private struct PlaytimeBreakdown: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: HydraRadius.card, style: .continuous)
         VStack(spacing: 0) {
-            row(.hydraLogo, "Hydra", hydraMinutes)
-            if game.steamPlaytimeMinutes > 0 { row(.steamLibrary, "Steam", game.steamPlaytimeMinutes) }
-            if game.epicPlaytimeMinutes > 0 { row(.epicLogo, "Epic", game.epicPlaytimeMinutes) }
+            row(.hydraLogo, String(localized: "Hydra", bundle: #bundle), hydraMinutes)
+            if game.steamPlaytimeMinutes > 0 { row(.steamLibrary, String(localized: "Steam", bundle: #bundle), game.steamPlaytimeMinutes) }
+            if game.epicPlaytimeMinutes > 0 { row(.epicLogo, String(localized: "Epic", bundle: #bundle), game.epicPlaytimeMinutes) }
             HydraDivider(color: HydraColors.borderStrong)
-            row(.clock, "Total", hydraMinutes + game.importedPlaytimeMinutes, total: true)
+            row(.clock, String(localized: "Total", bundle: #bundle), hydraMinutes + game.importedPlaytimeMinutes, total: true)
         }
         .background(HydraColors.surfaceLow, in: shape)
         .overlay(shape.strokeBorder(HydraColors.border, lineWidth: 1))
@@ -401,7 +401,7 @@ private struct PlaytimeBreakdown: View {
                 .font(total ? HydraFont.body.weight(.semibold) : HydraFont.body)
                 .foregroundStyle(total ? HydraColors.muted : HydraColors.body)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(String(format: "%dh %02dm", minutes / 60, minutes % 60))
+            Text(String(localized: "\(minutes / 60)h \(String(format: "%02d", minutes % 60))m", bundle: #bundle))
                 .font(HydraFont.body.weight(total ? .bold : .semibold))
                 .foregroundStyle(HydraColors.muted)
         }
@@ -412,7 +412,7 @@ private struct PlaytimeBreakdown: View {
 }
 
 func hoursAndMinutes(_ totalMinutes: Int) -> String {
-    "\(totalMinutes / 60) hours \(totalMinutes % 60) minutes"
+    String(localized: "\(totalMinutes / 60) hours \(totalMinutes % 60) minutes", bundle: #bundle)
 }
 
 // MARK: - Previews

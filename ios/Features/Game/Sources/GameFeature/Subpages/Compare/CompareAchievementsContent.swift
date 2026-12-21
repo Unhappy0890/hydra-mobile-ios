@@ -25,16 +25,16 @@ struct CompareAchievementsContent: View {
             case .error:
                 SubpageGameError(notFound: false, onRetry: model.retry)
             case .needsCloud:
-                unavailable(icon: .cloud, title: "Comparison unavailable", message: "Comparing achievements needs Hydra Cloud on their account.")
+                unavailable(icon: .cloud, title: String(localized: "Comparison unavailable", bundle: #bundle), message: String(localized: "Comparing achievements needs Hydra Cloud on their account.", bundle: #bundle))
             case .profileHidden, .gameHidden:
-                unavailable(icon: .eyeOff, title: "Achievements hidden", message: "This player keeps this game or their profile private.")
+                unavailable(icon: .eyeOff, title: String(localized: "Achievements hidden", bundle: #bundle), message: String(localized: "This player keeps this game or their profile private.", bundle: #bundle))
             case let .ready(ready):
                 list(ready)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(HydraColors.background)
-        .subpageNavigation(title: "Compare achievements", bar: state.isReady ? bar : nil)
+        .subpageNavigation(title: String(localized: "Compare achievements", bundle: #bundle), bar: state.isReady ? bar : nil)
         #if DEBUG
         .task(id: state.isReady) {
             if state.isReady, debugOpens("compare.comparing") { model.setComparing(true) }
@@ -44,7 +44,7 @@ struct CompareAchievementsContent: View {
 
     private func unavailable(icon: HydraIcon, title: String, message: String) -> some View {
         EmptyState(icon: icon, title: title, message: message) {
-            Button("Open game page", action: onOpenGame)
+            Button(String(localized: "Open game page", bundle: #bundle), action: onOpenGame)
                 .hydraButton(.outline)
         }
     }
@@ -52,14 +52,14 @@ struct CompareAchievementsContent: View {
     private func list(_ state: CompareReady) -> some View {
         let comparison = state.comparison
         let owner = state.showsMine ? comparison.owner : nil
-        let overline = "Achievements · \(comparison.target.name)"
+        let overline = String(localized: "Achievements · \(comparison.target.name)", bundle: #bundle)
         return SubpageScroll(bar: $bar, position: $position, heroUnderBar: state.game != nil) {
             if let game = state.game {
                 Button(action: onOpenGame) {
                     SubpageHero(game: game, overline: overline, bar: bar)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Open game page")
+                .accessibilityHint(String(localized: "Open game page", bundle: #bundle))
             } else {
                 Text(overline)
                     .font(HydraFont.titleMedium)
@@ -70,7 +70,7 @@ struct CompareAchievementsContent: View {
         } content: {
             HStack(spacing: 8) {
                 if let owner {
-                    PlayerCard(player: owner, name: "You")
+                    PlayerCard(player: owner, name: String(localized: "You", bundle: #bundle))
                 }
                 PlayerCard(player: comparison.target, name: comparison.target.name)
             }
@@ -83,7 +83,7 @@ struct CompareAchievementsContent: View {
                 PointsCard(total: comparison.pointsTotal, owner: owner, target: comparison.target)
             }
 
-            HydraSearchField(text: Binding(get: { model.query }, set: { model.setQuery($0) }), prompt: "Search achievements")
+            HydraSearchField(text: Binding(get: { model.query }, set: { model.setQuery($0) }), prompt: String(localized: "Search achievements", bundle: #bundle))
                 .padding(.horizontal, 16)
                 .padding(.top, 16)
 
@@ -92,7 +92,7 @@ struct CompareAchievementsContent: View {
             HStack(spacing: 0) {
                 SubpageSortMenu(selected: state.sort, options: CompareSort.allCases, label: compareSortLabel, onSelect: model.setSort)
                 Spacer(minLength: 8)
-                if owner != nil { StatusHeader(name: "You") }
+                if owner != nil { StatusHeader(name: String(localized: "You", bundle: #bundle)) }
                 StatusHeader(name: comparison.target.name)
             }
             .padding(.leading, 8)
@@ -100,7 +100,7 @@ struct CompareAchievementsContent: View {
             .padding(.top, 4)
 
             if state.entries.isEmpty {
-                EmptyState(icon: .search, title: "No achievements match your search", message: "Try a different name or description.")
+                EmptyState(icon: .search, title: String(localized: "No achievements match your search", bundle: #bundle), message: String(localized: "Try a different name or description.", bundle: #bundle))
             }
             let runs = runsOfRows(state.entries)
             ForEach(Array(state.entries.enumerated()), id: \.element.id) { index, entry in
@@ -145,25 +145,25 @@ private func runsOfRows(_ entries: [CompareEntry]) -> (first: [Bool], last: [Boo
 
 func compareSortLabel(_ sort: CompareSort) -> String {
     switch sort {
-    case .mostCommon: "Most common"
-    case .mostRare: "Most rare"
-    case .recent: "Recently unlocked"
+    case .mostCommon: String(localized: "Most common", bundle: #bundle)
+    case .mostRare: String(localized: "Most rare", bundle: #bundle)
+    case .recent: String(localized: "Recently unlocked", bundle: #bundle)
     }
 }
 
 private func filterLabel(_ filter: CompareFilter, friend: String, comparing: Bool) -> String {
     switch filter {
-    case .all: "All"
-    case .both: "Both"
-    case .neither: comparing ? "Neither" : "Locked"
-    case .mine: "You"
+    case .all: String(localized: "All", bundle: #bundle)
+    case .both: String(localized: "Both", bundle: #bundle)
+    case .neither: comparing ? String(localized: "Neither", bundle: #bundle) : String(localized: "compare_filter_locked", defaultValue: "Locked", bundle: #bundle)
+    case .mine: String(localized: "You", bundle: #bundle)
     case .theirs: friend
     }
 }
 
 /// Java's `DateFormat.SHORT` in the device's locale ("12/13/25" in the US), as Android's status
 /// columns show it.
-func compareShortDate(_ millis: Int64, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+func compareShortDate(_ millis: Int64, locale: Locale = DeviceLocale.current, timeZone: TimeZone = .current) -> String {
     let formatter = DateFormatter()
     formatter.locale = locale
     formatter.timeZone = timeZone
@@ -217,19 +217,19 @@ private struct CompareActions: View {
             HStack(spacing: 8) {
                 if state.canCompare {
                     Button { onComparingChange(!state.comparing) } label: {
-                        Label(state.comparing ? "Stop comparing" : "Compare with me", hydraIcon: state.comparing ? .close : .players)
+                        Label(state.comparing ? String(localized: "Stop comparing", bundle: #bundle) : String(localized: "Compare with me", bundle: #bundle), hydraIcon: state.comparing ? .close : .players)
                             .frame(maxWidth: .infinity)
                     }
                     .hydraButton(.outline, size: .regular)
                 }
                 Button(action: onOpenGame) {
-                    Label("Game page", hydraIcon: .gamepad)
+                    Label(String(localized: "Game page", bundle: #bundle), hydraIcon: .gamepad)
                         .frame(maxWidth: state.canCompare ? nil : .infinity)
                 }
                 .hydraButton(.outline, size: .regular)
             }
             if !state.canCompare {
-                Text("Comparing with your own progress needs your Hydra Cloud.")
+                Text("Comparing with your own progress needs your Hydra Cloud.", bundle: #bundle)
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.secondary)
             }
@@ -252,15 +252,15 @@ private struct PointsCard: View {
                     .foregroundStyle(HydraColors.muted)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Hydra points")
+                    Text("Hydra points", bundle: #bundle)
                         .font(HydraFont.titleSmall)
                         .foregroundStyle(HydraColors.muted)
-                    Text("\(total.formatted(.number)) available")
+                    Text("\(total.formatted(.number)) available", bundle: #bundle)
                         .font(HydraFont.bodySmall)
                         .foregroundStyle(HydraColors.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if let owner { PointsCell(name: "You", points: owner.points) }
+                if let owner { PointsCell(name: String(localized: "You", bundle: #bundle), points: owner.points) }
                 PointsCell(name: target.name, points: target.points)
             }
         }
@@ -343,7 +343,7 @@ private struct CompareRow: View {
                 if concealed {
                     Button(action: onReveal) { content }
                         .buttonStyle(.plain)
-                        .accessibilityHint("Reveal")
+                        .accessibilityHint(String(localized: "Reveal", bundle: #bundle))
                 } else {
                     content
                 }
@@ -357,10 +357,10 @@ private struct CompareRow: View {
         HStack(spacing: 12) {
             CompareIcon(achievement: achievement, concealed: concealed, unlocked: achievement.theirs.unlocked || achievement.mine?.unlocked == true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(concealed ? "Hidden achievement" : achievement.name)
+                Text(concealed ? String(localized: "Hidden achievement", bundle: #bundle) : achievement.name)
                     .font(HydraFont.titleSmall)
                     .foregroundStyle(HydraColors.muted)
-                let description = concealed ? "Contains spoilers · tap to reveal" : achievement.description
+                let description = concealed ? String(localized: "Contains spoilers · tap to reveal", bundle: #bundle) : achievement.description
                 if let description, !description.allSatisfy(\.isWhitespace) {
                     Text(description)
                         .font(HydraFont.bodySmall)
@@ -368,8 +368,8 @@ private struct CompareRow: View {
                         .lineLimit(3)
                 }
                 let meta = [
-                    concealed ? nil : achievement.rarityPercent.map { "\(formatPercent($0)) of players" },
-                    achievement.points.map { "\($0.formatted(.number)) pts" },
+                    concealed ? nil : achievement.rarityPercent.map { String(localized: "\(formatPercent($0)) of players", bundle: #bundle) },
+                    achievement.points.map { String(localized: "compare_row_points", defaultValue: "\($0.formatted(.number)) pts", bundle: #bundle) },
                 ].compactMap { $0 }.joined(separator: " · ")
                 if !meta.isEmpty {
                     Text(meta)
@@ -381,7 +381,7 @@ private struct CompareRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             // Flush, so each column sits under its name in the sort row (Android's spacing drifts).
             HStack(spacing: 0) {
-                if showMine { StatusCell(unlock: achievement.mine, who: "You") }
+                if showMine { StatusCell(unlock: achievement.mine, who: String(localized: "You", bundle: #bundle)) }
                 StatusCell(unlock: achievement.theirs, who: targetName)
             }
         }
@@ -411,12 +411,12 @@ private struct StatusCell: View {
                     .minimumScaleFactor(0.8)
             }
             if unlock?.hardcoreAt != nil {
-                HydraTag("HC")
+                HydraTag(String(localized: "HC", bundle: #bundle))
             }
         }
         .frame(width: statusCellWidth)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(who): \(unlocked ? "Unlocked" : "Locked")")
+        .accessibilityLabel(who + ": " + (unlocked ? String(localized: "Unlocked", bundle: #bundle) : String(localized: "Locked", bundle: #bundle)))
     }
 }
 

@@ -66,23 +66,23 @@ struct TabShell: View {
 
     var body: some View {
         TabView(selection: selection) {
-            Tab("Home", systemImage: "house", value: AppTab.home) {
+            Tab(String(localized: "Home", bundle: #bundle), systemImage: "house", value: AppTab.home) {
                 stack(.home) { HomeScreen(dependencies: dependencies) }
             }
-            Tab("Library", systemImage: "square.stack", value: AppTab.library) {
+            Tab(String(localized: "Library", bundle: #bundle), systemImage: "square.stack", value: AppTab.library) {
                 stack(.library) { LibraryScreen(dependencies: dependencies) }
             }
-            Tab("Friends", systemImage: "person.2", value: AppTab.friends) {
+            Tab(String(localized: "Friends", bundle: #bundle), systemImage: "person.2", value: AppTab.friends) {
                 stack(.friends) { FriendsScreen(dependencies: dependencies) }
             }
             .badge(friendsBadge)
             // Only while leaderboards are on (Android's `destinations`).
             if model.tabs.contains(.ranking) {
-                Tab("Ranking", systemImage: "trophy", value: AppTab.ranking) {
+                Tab(String(localized: "Ranking", bundle: #bundle), systemImage: "trophy", value: AppTab.ranking) {
                     stack(.ranking) { LeaderboardsScreen(dependencies: dependencies) }
                 }
             }
-            Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
+            Tab(String(localized: "Settings", bundle: #bundle), systemImage: "gearshape", value: AppTab.settings) {
                 stack(.settings) { SettingsScreen(dependencies: dependencies) }
             }
         }
@@ -116,6 +116,9 @@ struct TabShell: View {
         .environment(\.navigate, NavigateAction { route in navigation.push(route, on: navigation.tab) })
         .environment(\.account, AccountAccess(signedIn: model.signedIn, requestSignIn: { model.requestSignIn() }))
         .environment(\.toast, toasts.action)
+        .environment(\.openAppSettings, OpenAppSettingsAction {
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        })
         .environment(\.isOffline, model.offline)
         .environment(\.notificationsBadge, model.notificationsBadge)
         .environment(\.displayPreferences, model.displayPreferences)

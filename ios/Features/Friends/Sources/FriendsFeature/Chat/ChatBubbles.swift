@@ -124,7 +124,7 @@ private struct Bubble: View {
     @ScaledMetric(relativeTo: .body) private var bigEmoji: CGFloat = 40
     @ScaledMetric(relativeTo: .body) private var mediumEmoji: CGFloat = 28
 
-    private static let removed = "Message removed for breaking chat rules"
+    private static var removed: String { String(localized: "Message removed for breaking chat rules", bundle: #bundle) }
 
     var body: some View {
         let mine = message.fromMe
@@ -175,8 +175,8 @@ private struct Bubble: View {
 /// What VoiceOver reads for a bubble: who sent it, what it says (Android's `chat_message_cd_mine` /
 /// `chat_message_cd_friend`), then when.
 func messageAccessibilityLabel(_ message: ChatMessage, friendName: String) -> String {
-    let text = message.hidden ? "Message removed for breaking chat rules" : message.text
-    let said = message.fromMe ? "You: \(text)" : "\(friendName): \(text)"
+    let text = message.hidden ? String(localized: "Message removed for breaking chat rules", bundle: #bundle) : message.text
+    let said = message.fromMe ? String(localized: "You: \(text)", bundle: #bundle) : String(localized: "\(friendName): \(text)", bundle: #bundle)
     return "\(said), \(formatTime(message.createdAt))"
 }
 
@@ -234,7 +234,7 @@ private struct Quote: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 4) {
                             HydraIconImage(.reply).font(.caption2.weight(.semibold))
-                            Text(reply.fromMe ? "You" : friendName)
+                            Text(reply.fromMe ? String(localized: "You", bundle: #bundle) : friendName)
                                 .font(.caption.weight(.bold))
                                 .lineLimit(1)
                         }
@@ -247,9 +247,9 @@ private struct Quote: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Go to the original message")
+                .accessibilityHint(String(localized: "Go to the original message", bundle: #bundle))
             } else {
-                Text("The original message is no longer available")
+                Text("The original message is no longer available", bundle: #bundle)
                     .font(.caption.italic())
                     .foregroundStyle(quoteText)
             }
@@ -263,7 +263,7 @@ private struct Quote: View {
 
 /// What a quote of `reply` says: its text, that it was removed, or how many images it had.
 func quotedText(_ reply: ChatReply) -> String {
-    if reply.hidden { return "Message removed for breaking chat rules" }
+    if reply.hidden { return String(localized: "Message removed for breaking chat rules", bundle: #bundle) }
     if !reply.text.isEmpty { return reply.text }
     if reply.imageCount > 0 { return chatImagesLabel(reply.imageCount) }
     return ""
@@ -313,17 +313,17 @@ private struct ReactionPill: View {
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 28
 
     private var label: String {
-        if pill.mine && pill.friend { return "You and \(friendName) reacted with \(pill.emoji)" }
-        if pill.mine { return "You reacted with \(pill.emoji)" }
-        return "\(friendName) reacted with \(pill.emoji)"
+        if pill.mine && pill.friend { return String(localized: "You and \(friendName) reacted with \(pill.emoji)", bundle: #bundle) }
+        if pill.mine { return String(localized: "You reacted with \(pill.emoji)", bundle: #bundle) }
+        return String(localized: "\(friendName) reacted with \(pill.emoji)", bundle: #bundle)
     }
 
     private var hint: String? {
         if !canSend { return nil }
-        if pill.mine && pill.friend { return "Tap to remove yours" }
-        if pill.mine { return "Tap to remove" }
-        if myEmoji != nil { return "Tap to switch to \(pill.emoji)" }
-        return "Tap to react too"
+        if pill.mine && pill.friend { return String(localized: "Tap to remove yours", bundle: #bundle) }
+        if pill.mine { return String(localized: "Tap to remove", bundle: #bundle) }
+        if myEmoji != nil { return String(localized: "Tap to switch to \(pill.emoji)", bundle: #bundle) }
+        return String(localized: "Tap to react too", bundle: #bundle)
     }
 
     var body: some View {
@@ -373,9 +373,9 @@ private struct NotSentLine: View {
     var body: some View {
         HStack(spacing: 6) {
             HydraIconImage(.alertCircle).font(.footnote)
-            Text("Not sent ·").font(.caption)
+            Text(String(localized: "Not sent", bundle: #bundle) + " ·").font(.caption)
             Button(action: onRetry) {
-                Text("Retry").font(.caption.weight(.bold)).underline()
+                Text("Retry", bundle: #bundle).font(.caption.weight(.bold)).underline()
             }
             .buttonStyle(HydraTextButtonStyle())
         }

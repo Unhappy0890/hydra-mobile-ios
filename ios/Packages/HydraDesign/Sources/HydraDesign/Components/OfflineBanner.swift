@@ -6,7 +6,7 @@ import SwiftUI
 /// Place it in the app shell, e.g. `.overlay(alignment: .bottom) { OfflineBanner(isVisible: offline).padding(.bottom, 64) }`,
 /// or pass `glass: false` inside `tabViewBottomAccessory`, which draws its own glass.
 public struct OfflineBanner: View {
-    public static let message = "You're offline · showing saved data"
+    public static let message = String(localized: "You're offline · showing saved data", bundle: #bundle)
 
     private let isVisible: Bool
     private let glass: Bool

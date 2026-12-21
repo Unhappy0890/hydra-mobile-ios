@@ -21,7 +21,7 @@ struct AboutSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("About")
+            SectionHeader(String(localized: "About", bundle: #bundle))
             VStack(alignment: .leading, spacing: 0) {
                 if !genres.isEmpty {
                     FlowLayout(spacing: 8, lineSpacing: 6) {
@@ -58,7 +58,7 @@ struct AboutSection: View {
                         Button {
                             expanded.toggle()
                         } label: {
-                            Label(expanded ? "Show less" : "Read more", hydraIcon: expanded ? .chevronUp : .chevronDown)
+                            Label(expanded ? String(localized: "Show less", bundle: #bundle) : String(localized: "Read more", bundle: #bundle), hydraIcon: expanded ? .chevronUp : .chevronDown)
                                 .labelStyle(.trailingIcon)
                         }
                         .hydraButton(.text(color: HydraColors.muted), size: .regular)
@@ -95,7 +95,7 @@ struct AchievementsSection: View {
         let unlocked = achievements.count(where: \.isUnlocked)
         let preview = achievementsPreview(achievements, inLibrary: inLibrary, showHidden: display.showHiddenAchievementDescriptions)
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("Achievements", count: total == 1 ? "1 achievement" : "\(total) achievements")
+            SectionHeader(String(localized: "Achievements", bundle: #bundle), count: String(localized: "\(total) achievements", bundle: #bundle))
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {
                     HydraProgressBar(inLibrary && total > 0 ? Double(unlocked) / Double(total) : 0, trackColor: Color.white.opacity(0x14 / 255.0))
@@ -118,7 +118,7 @@ struct AchievementsSection: View {
                         }
                     }
                 }
-                Button(action: onSeeAll) { Text("See all achievements").frame(maxWidth: .infinity) }
+                Button(action: onSeeAll) { Text("See all achievements", bundle: #bundle).frame(maxWidth: .infinity) }
                     .hydraButton(.outline)
             }
             .padding(.horizontal, 16)
@@ -127,8 +127,8 @@ struct AchievementsSection: View {
     }
 
     private func progressLabel(unlocked: Int) -> String {
-        if inLibrary { return "\(unlocked) of \(total) unlocked" }
-        return account.signedIn ? "Add to library to track progress" : "Sign in to track progress"
+        if inLibrary { return String(localized: "\(unlocked) of \(total) unlocked", bundle: #bundle) }
+        return account.signedIn ? String(localized: "Add to library to track progress", bundle: #bundle) : String(localized: "Sign in to track progress", bundle: #bundle)
     }
 }
 
@@ -165,7 +165,7 @@ private struct AchievementRow: View {
                             .frame(width: 18, height: 18)
                             .background(HydraColors.background, in: .hydraRounded(HydraRadius.extraSmall))
                             .offset(x: 4, y: 4)
-                            .accessibilityLabel(locked ? "Locked" : "Unlocked")
+                            .accessibilityLabel(locked ? String(localized: "Locked", bundle: #bundle) : String(localized: "Unlocked", bundle: #bundle))
                     }
                 }
             VStack(alignment: .leading, spacing: 2) {
@@ -173,7 +173,7 @@ private struct AchievementRow: View {
                     .font(HydraFont.titleSmall)
                     .foregroundStyle(HydraColors.muted)
                     .lineLimit(1)
-                if let secondary = achievement.rarityPercent.map({ "\(formatPercent($0)) of players" }) ?? achievement.description,
+                if let secondary = achievement.rarityPercent.map({ String(localized: "\(formatPercent($0)) of players", bundle: #bundle) }) ?? achievement.description,
                    !secondary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text(secondary)
                         .font(.caption)
@@ -183,9 +183,9 @@ private struct AchievementRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if achievement.isRare {
-                StatusBadge("Rare", tone: HydraColors.warning)
+                StatusBadge(String(localized: "Rare", bundle: #bundle), tone: HydraColors.warning)
             } else if achievement.rarityPercent == nil, let points = achievement.points {
-                StatusBadge("\(points) pts", tone: HydraColors.muted, textColor: HydraColors.body)
+                StatusBadge(String(localized: "\(points) pts", bundle: #bundle), tone: HydraColors.muted, textColor: HydraColors.body)
             }
         }
         .padding(.horizontal, 14)
@@ -205,7 +205,7 @@ struct DetailsSection: View {
         let rows = detailRows(game: game, regions: regions)
         if !rows.isEmpty || game.pegi != nil {
             VStack(alignment: .leading, spacing: 0) {
-                SectionHeader("Details")
+                SectionHeader(String(localized: "Details", bundle: #bundle))
                 HydraCard {
                     VStack(spacing: 0) {
                         ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
@@ -241,11 +241,11 @@ struct DetailsSection: View {
 func detailRows(game: Game, regions: [GameRegion]) -> [(label: String, value: String)] {
     let regionNames = regions.map(regionLabel).joined(separator: ", ")
     let rows: [(String, String?)] = [
-        ("Platform", game.platform),
-        ("Regions", regionNames.isEmpty ? nil : regionNames),
-        ("Developer", game.developer),
-        ("Publisher", game.publisher),
-        ("Release date", game.releaseDate),
+        (String(localized: "Platform", bundle: #bundle), game.platform),
+        (String(localized: "Regions", bundle: #bundle), regionNames.isEmpty ? nil : regionNames),
+        (String(localized: "Developer", bundle: #bundle), game.developer),
+        (String(localized: "Publisher", bundle: #bundle), game.publisher),
+        (String(localized: "Release date", bundle: #bundle), game.releaseDate),
     ]
     return rows.compactMap { label, value in
         guard let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
@@ -255,11 +255,11 @@ func detailRows(game: Game, regions: [GameRegion]) -> [(label: String, value: St
 
 func regionLabel(_ region: GameRegion) -> String {
     switch region {
-    case .usa: "USA"
-    case .europe: "Europe"
-    case .japan: "Japan"
-    case .korea: "Korea"
-    case .asia: "Asia"
+    case .usa: String(localized: "USA", bundle: #bundle)
+    case .europe: String(localized: "Europe", bundle: #bundle)
+    case .japan: String(localized: "Japan", bundle: #bundle)
+    case .korea: String(localized: "Korea", bundle: #bundle)
+    case .asia: String(localized: "Asia", bundle: #bundle)
     }
 }
 
@@ -268,7 +268,7 @@ func regionLabel(_ region: GameRegion) -> String {
 enum RequirementLevel: Hashable {
     case minimum, recommended
 
-    var label: String { self == .minimum ? "Minimum" : "Recommended" }
+    var label: String { self == .minimum ? String(localized: "Minimum", bundle: #bundle) : String(localized: "Recommended", bundle: #bundle) }
 }
 
 struct RequirementsSection: View {
@@ -295,7 +295,7 @@ struct RequirementsSection: View {
             Button {
                 expanded.toggle()
             } label: {
-                SectionHeader("System requirements") {
+                SectionHeader(String(localized: "System requirements", bundle: #bundle)) {
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(HydraColors.secondary)
@@ -304,7 +304,7 @@ struct RequirementsSection: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityHint(expanded ? "Show less" : "Show system requirements")
+            .accessibilityHint(expanded ? String(localized: "Show less", bundle: #bundle) : String(localized: "Show system requirements", bundle: #bundle))
             .accessibilityAddTraits(.isHeader)
             if expanded {
                 VStack(alignment: .leading, spacing: 8) {
@@ -343,7 +343,7 @@ struct SimilarGamesSection: View {
             rowWidth: rowWidth, compactWidth: GameLayout.similarCoverWidth, minWidth: AdaptiveLayout.minCoverWidth, edgePadding: 16, spacing: 12
         )
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("Similar games") {
+            SectionHeader(String(localized: "Similar games", bundle: #bundle)) {
                 if wide { RowPageButtons(state: pager) }
             }
             ScrollView(.horizontal) {
@@ -395,7 +395,7 @@ struct GameLoading: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .accessibilityElement()
-        .accessibilityLabel("Loading")
+        .accessibilityLabel(String(localized: "Loading", bundle: #bundle))
     }
 
     private func block(width: CGFloat? = nil, height: CGFloat? = nil, radius: CGFloat = HydraRadius.medium) -> some View {

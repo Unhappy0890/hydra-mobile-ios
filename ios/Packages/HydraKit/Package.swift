@@ -13,7 +13,7 @@ let package = Package(
         .library(name: "HydraData", targets: ["HydraData"]),
     ],
     targets: [
-        .target(name: "HydraModel"),
+        .target(name: "HydraModel", resources: [.process("Resources")]),
         .target(name: "HydraNetwork"),
         .target(name: "HydraData", dependencies: ["HydraModel", "HydraNetwork"]),
         .testTarget(name: "HydraModelTests", dependencies: ["HydraModel"]),

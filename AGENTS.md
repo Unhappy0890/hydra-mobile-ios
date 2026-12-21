@@ -86,9 +86,9 @@ Shared by both apps, at the root: `VERSION`, `.github/workflows/`, `docs/` and t
 
 ## Known gaps
 
-- **Languages.** Android is in English, Brazilian Portuguese, Russian and Spanish. iOS is only in English. When iOS gets translations, take the text from Android's `values-*` folders.
+They're in `ios/PARITY.md`, under "Possible gaps" in each section and "Cross-cutting gaps" at the end. Closing one is always welcome. Adding one needs a reason.
 
-Smaller ones are in `ios/PARITY.md`, under "Possible gaps" in each section and "Cross-cutting gaps" at the end. Closing one is always welcome. Adding one needs a reason.
+Both apps are in English, Brazilian Portuguese, Russian and Spanish. A new string ships in all four on both platforms; iOS takes its translations from Android's `values-*` folders.
 
 ## Public to read, closed to outside changes
 

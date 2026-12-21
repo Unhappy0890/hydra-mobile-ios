@@ -66,7 +66,7 @@ final class HiddenGamesViewModel {
             )
         }
         messages.append(restored
-            ? LibraryMessage(text: "\(game.game.title) is back in your library", style: .success)
+            ? LibraryMessage(text: String(localized: "\(game.game.title) is back in your library", bundle: #bundle), style: .success)
             : LibraryMessage(text: LibraryCopy.hideFailed, style: .failure))
     }
 
@@ -104,17 +104,17 @@ struct HiddenGamesContent: View {
             switch model.uiState {
             case .loading:
                 ProgressView().tint(HydraColors.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityLabel("Loading")
+                    .accessibilityLabel(String(localized: "Loading", bundle: #bundle))
             case .error:
-                EmptyState(icon: .info, title: "Couldn't load hidden games", message: "Check your connection and try again.") {
-                    Button { Task { await model.load() } } label: { Label("Retry", hydraIcon: .sync) }
+                EmptyState(icon: .info, title: String(localized: "Couldn't load hidden games", bundle: #bundle), message: String(localized: "Check your connection and try again.", bundle: #bundle)) {
+                    Button { Task { await model.load() } } label: { Label(String(localized: "Retry", bundle: #bundle), hydraIcon: .sync) }
                         .hydraButton(.outline, size: .regular)
                 }
             case let .success(games, restoring):
                 if games.isEmpty {
                     EmptyState(
-                        icon: .lock, title: "No hidden games",
-                        message: "Games you move to Hidden games leave your library and show up here."
+                        icon: .lock, title: String(localized: "No hidden games", bundle: #bundle),
+                        message: String(localized: "Games you move to Hidden games leave your library and show up here.", bundle: #bundle)
                     )
                 } else {
                     ScrollView {
@@ -130,7 +130,7 @@ struct HiddenGamesContent: View {
             }
         }
         .background(HydraColors.background)
-        .navigationTitle("Hidden games")
+        .navigationTitle(String(localized: "Hidden games", bundle: #bundle))
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: model.messages, initial: true) {
             for message in model.takeMessages() { toast(Toast(message.text, style: message.style)) }
@@ -152,7 +152,7 @@ struct HiddenGamesContent: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            Button("Unhide") { Task { await model.restore(game) } }
+            Button(String(localized: "Unhide", bundle: #bundle)) { Task { await model.restore(game) } }
                 .hydraButton(.outline, size: .small)
                 .disabled(restoring)
         }

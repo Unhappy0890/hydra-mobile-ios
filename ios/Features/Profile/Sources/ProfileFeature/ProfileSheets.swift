@@ -46,11 +46,11 @@ struct ReportSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text(target == .profile ? "Report this profile" : "Report souvenir")
+                Text(target == .profile ? String(localized: "Report this profile", bundle: #bundle) : String(localized: "Report souvenir", bundle: #bundle))
                     .font(HydraFont.titleLarge)
                     .foregroundStyle(HydraColors.muted)
                     .accessibilityAddTraits(.isHeader)
-                Text(target == .profile ? "Why are you reporting this profile?" : "Why are you reporting this souvenir?")
+                Text(target == .profile ? String(localized: "Why are you reporting this profile?", bundle: #bundle) : String(localized: "Why are you reporting this souvenir?", bundle: #bundle))
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.secondary)
                 VStack(spacing: 0) {
@@ -60,7 +60,7 @@ struct ReportSheet: View {
                 }
                 DescriptionField(
                     text: $description,
-                    placeholder: descriptionRequired ? "Additional information" : "Additional information (optional)"
+                    placeholder: descriptionRequired ? String(localized: "Additional information", bundle: #bundle) : String(localized: "Additional information (optional)", bundle: #bundle)
                 )
                 Text(verbatim: "\(description.utf16Length)/\(reportDescriptionMax)")
                     .font(HydraFont.labelMedium)
@@ -70,7 +70,7 @@ struct ReportSheet: View {
                 Button {
                     onSubmit(reason, description)
                 } label: {
-                    Label("Report", hydraIcon: .flag).frame(maxWidth: .infinity)
+                    Label(String(localized: "Report", bundle: #bundle), hydraIcon: .flag).frame(maxWidth: .infinity)
                 }
                 .hydraButton(.primary)
                 .disabled(!canSend)
@@ -87,11 +87,11 @@ struct ReportSheet: View {
 extension ReportReason {
     var label: String {
         switch self {
-        case .hate: "Hate speech"
-        case .sexualContent: "Sexual content"
-        case .violence: "Violence"
-        case .spam: "Spam"
-        case .other: "Other"
+        case .hate: String(localized: "Hate speech", bundle: #bundle)
+        case .sexualContent: String(localized: "Sexual content", bundle: #bundle)
+        case .violence: String(localized: "Violence", bundle: #bundle)
+        case .spam: String(localized: "Spam", bundle: #bundle)
+        case .other: String(localized: "Other", bundle: #bundle)
         }
     }
 }
@@ -178,13 +178,13 @@ struct GameActionsSheet: View {
             .padding(.bottom, 16)
             HydraDivider(color: HydraColors.border).padding(.horizontal, 16)
             Spacer().frame(height: 8)
-            SheetActionItem(game.isPinned ? "Unpin from profile" : "Pin to profile", systemImage: "pin", action: onTogglePinned)
+            SheetActionItem(game.isPinned ? String(localized: "Unpin from profile", bundle: #bundle) : String(localized: "Pin to profile", bundle: #bundle), systemImage: "pin", action: onTogglePinned)
             SheetActionItem(
-                isFavorite ? "Remove from favorites" : "Add to favorites",
+                isFavorite ? String(localized: "Remove from favorites", bundle: #bundle) : String(localized: "Add to favorites", bundle: #bundle),
                 systemImage: isFavorite ? "heart.fill" : "heart",
                 action: onToggleFavorite
             )
-            SheetActionItem("Game details", systemImage: "gamecontroller", action: onOpen)
+            SheetActionItem(String(localized: "Game details", bundle: #bundle), systemImage: "gamecontroller", action: onOpen)
             Spacer().frame(height: 16)
         }
     }
@@ -202,7 +202,7 @@ struct SouvenirVisibilitySheet: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Souvenir visibility")
+            Text("Souvenir visibility", bundle: #bundle)
                 .font(HydraFont.titleLarge)
                 .foregroundStyle(HydraColors.muted)
                 .accessibilityAddTraits(.isHeader)
@@ -211,7 +211,7 @@ struct SouvenirVisibilitySheet: View {
                     RadioRow(label: option.label, selected: option == current) { onSelect(option) }
                 }
             }
-            Button("Cancel", action: onCancel)
+            Button(String(localized: "Cancel", bundle: #bundle), action: onCancel)
                 .hydraButton(.text(color: HydraColors.muted))
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }

@@ -39,7 +39,7 @@ struct BadgeStrip: View {
         // Pulls the first icon in line with the name.
         .offset(x: -6)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Badges, \(badges.count). View all")
+        .accessibilityLabel(String(localized: "Badges, \(badges.count). View all", bundle: #bundle))
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -85,7 +85,7 @@ private struct BadgeList: View {
         .padding(.bottom, 16)
         .fittedSheet {
             HStack(spacing: 8) {
-                Text("Badges")
+                Text("Badges", bundle: #bundle)
                     .font(HydraFont.sheetTitle)
                     .foregroundStyle(HydraColors.muted)
                     .accessibilityAddTraits(.isHeader)
@@ -96,7 +96,7 @@ private struct BadgeList: View {
             HydraDivider(color: HydraColors.border).padding(.horizontal, 16)
         }
         // The detail's back button reads "All badges"; the list draws its own title.
-        .navigationTitle("All badges")
+        .navigationTitle(String(localized: "All badges", bundle: #bundle))
         .toolbarVisibility(.hidden, for: .navigationBar)
     }
 }
@@ -122,7 +122,7 @@ private struct BadgeRow: View {
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if badge.unlockedAt > 0 {
-                        Text("Unlocked \(Date(epochMillis: badge.unlockedAt).formatted(.dateTime.month(.abbreviated).year()))")
+                        Text("Unlocked \(Date(epochMillis: badge.unlockedAt).formatted(.dateTime.month(.abbreviated).year().locale(DeviceLocale.current)))", bundle: #bundle)
                             .font(HydraFont.labelMedium.weight(.regular))
                             .foregroundStyle(HydraColors.secondary)
                     }
@@ -170,7 +170,7 @@ private struct BadgeDetail: View {
                 }
                 if badge.unlockedAt > 0 {
                     let shape = RoundedRectangle(cornerRadius: HydraRadius.small, style: .continuous)
-                    Text("Unlocked on \(Date(epochMillis: badge.unlockedAt).formatted(date: .long, time: .omitted))")
+                    Text("Unlocked on \(Date(epochMillis: badge.unlockedAt).formatted(Date.FormatStyle(date: .long, time: .omitted, locale: DeviceLocale.current)))", bundle: #bundle)
                         .font(HydraFont.labelMedium.weight(.regular))
                         .foregroundStyle(HydraColors.secondary)
                         .padding(.horizontal, 12)

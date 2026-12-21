@@ -102,9 +102,7 @@ private func firstFourDigitNumber(in text: String) -> Int? {
 }
 
 private func screenshotMedia(_ urls: some Sequence<String>) -> [GameMedia] {
-    urls.enumerated().map { index, url in
-        GameMedia(type: .screenshot, thumbnailUrl: url, fullUrl: url, title: "Screenshot \(index + 1)")
-    }
+    urls.map { GameMedia(type: .screenshot, thumbnailUrl: $0, fullUrl: $0) }
 }
 
 extension EpicShopDetailsDTO {
@@ -120,7 +118,7 @@ extension EpicShopDetailsDTO {
         }
         let trailers: [GameMedia] = playable.prefix(2).compactMap { video in
             guard let thumbnail = video.thumbnailUrl ?? shots.first else { return nil }
-            return GameMedia(type: .video, thumbnailUrl: thumbnail, fullUrl: video.url, title: video.title ?? "Trailer")
+            return GameMedia(type: .video, thumbnailUrl: thumbnail, fullUrl: video.url, title: video.title)
         }
         return trailers + screenshotMedia(shots.prefix(8))
     }
@@ -173,13 +171,8 @@ extension SteamAppDetailsDTO {
             guard let stream = movie.hlsH264 ?? movie.mp4?.max ?? movie.mp4?.low else { return nil }
             return GameMedia(type: .video, thumbnailUrl: movie.thumbnail, fullUrl: stream, title: movie.name)
         }
-        let shots = (screenshots ?? []).prefix(8).enumerated().map { index, shot in
-            GameMedia(
-                type: .screenshot,
-                thumbnailUrl: shot.pathThumbnail,
-                fullUrl: shot.pathFull,
-                title: "Screenshot \(index + 1)"
-            )
+        let shots = (screenshots ?? []).prefix(8).map { shot in
+            GameMedia(type: .screenshot, thumbnailUrl: shot.pathThumbnail, fullUrl: shot.pathFull)
         }
         return Array(videos.prefix(2)) + shots
     }

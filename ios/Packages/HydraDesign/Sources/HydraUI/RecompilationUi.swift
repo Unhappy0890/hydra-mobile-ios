@@ -62,11 +62,11 @@ func testedMedalStops(_ level: TestedLevel) -> [Color] {
 /// "Platinum", "Gold", "Silver", "Bronze" or "Untested".
 public func testedLevelLabel(_ level: TestedLevel) -> String {
     switch level {
-    case .platinum: "Platinum"
-    case .gold: "Gold"
-    case .silver: "Silver"
-    case .bronze: "Bronze"
-    case .untested: "Untested"
+    case .platinum: String(localized: "Platinum", bundle: #bundle)
+    case .gold: String(localized: "Gold", bundle: #bundle)
+    case .silver: String(localized: "Silver", bundle: #bundle)
+    case .bronze: String(localized: "Bronze", bundle: #bundle)
+    case .untested: String(localized: "Untested", bundle: #bundle)
     }
 }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import HydraData
 import HydraDesign
 import HydraModel
 import HydraUI
@@ -114,7 +115,7 @@ struct CatalogueRow: View {
         }
         .overlay(alignment: .topTrailing) {
             if !entry.inLibrary {
-                Button("Add \(game.title) to library", systemImage: "plus", action: onAdd)
+                Button(String(localized: "Add \(game.title) to library", bundle: #bundle), systemImage: "plus", action: onAdd)
                     .labelStyle(.iconOnly)
                     .hydraIconButton(size: .regular)
                     .padding(8)
@@ -161,8 +162,8 @@ struct CardStats: View {
     var body: some View {
         let values = cardStatValues(stats)
         HStack(spacing: 14) {
-            CardStat(systemImage: "person.2", value: values.players, label: "Active players")
-            CardStat(systemImage: "star.fill", value: values.rating, label: "Rating", iconTint: HydraColors.warning)
+            CardStat(systemImage: "person.2", value: values.players, label: String(localized: "Active players", bundle: #bundle))
+            CardStat(systemImage: "star.fill", value: values.rating, label: String(localized: "Rating", bundle: #bundle), iconTint: HydraColors.warning)
         }
         .padding(.top, 3)
     }
@@ -186,7 +187,7 @@ private struct CardStat: View {
                 .lineLimit(1)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label) \(value)")
+        .accessibilityLabel(label + " " + value)
     }
 }
 
@@ -217,14 +218,14 @@ func catalogueSubtitle(_ game: Game) -> String {
 
 /// What a catalogue card's stats read: grouped players and a one-decimal rating, "…" while unknown
 /// (no stats yet, or no rating above zero).
-func cardStatValues(_ stats: GameStats?, locale: Locale = .current) -> (players: String, rating: String) {
+func cardStatValues(_ stats: GameStats?, locale: Locale = DeviceLocale.current) -> (players: String, rating: String) {
     let unknown = "…"
     let players = stats.map { $0.activePlayers.formatted(.number.locale(locale)) } ?? unknown
-    let rating = stats?.rating.flatMap { $0 > 0 ? formatRating($0) : nil } ?? unknown
+    let rating = stats?.rating.flatMap { $0 > 0 ? formatRating($0, locale: locale) : nil } ?? unknown
     return (players, rating)
 }
 
 /// The bell's VoiceOver label.
 func notificationsLabel(unread: Int) -> String {
-    unread > 0 ? "Notifications, \(unread) unread" : "Notifications"
+    unread > 0 ? String(localized: "Notifications, \(unread) unread", bundle: #bundle) : String(localized: "Notifications", bundle: #bundle)
 }

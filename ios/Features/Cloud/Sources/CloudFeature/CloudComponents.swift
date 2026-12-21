@@ -59,7 +59,7 @@ struct CloudPcNote: View {
     var body: some View {
         HStack(spacing: 12) {
             HydraIconImage(.monitor, size: 18).foregroundStyle(HydraColors.secondary).accessibilityHidden(true)
-            Text("Syncing and restoring saves happen in Hydra on your PC.")
+            Text("Syncing and restoring saves happen in Hydra on your PC.", bundle: #bundle)
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.body)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -72,17 +72,17 @@ struct CloudPcNote: View {
 
 struct CloudNotActive: View {
     var body: some View {
-        EmptyState(icon: .cloud, title: "Hydra Cloud isn't active", message: "Cloud saves are part of Hydra Cloud.")
+        EmptyState(icon: .cloud, title: String(localized: "Hydra Cloud isn't active", bundle: #bundle), message: String(localized: "Cloud saves are part of Hydra Cloud.", bundle: #bundle))
     }
 }
 
 struct CloudLoadFailed: View {
-    var title = "Couldn't load your cloud saves"
+    var title: String?
     let onRetry: () -> Void
 
     var body: some View {
-        EmptyState(icon: .cloud, title: title, message: "Check your connection and try again.") {
-            Button("Try again", action: onRetry).hydraButton(.outline, size: .regular)
+        EmptyState(icon: .cloud, title: title ?? String(localized: "Couldn't load your cloud saves", bundle: #bundle), message: String(localized: "Check your connection and try again.", bundle: #bundle)) {
+            Button(String(localized: "Try again", bundle: #bundle), action: onRetry).hydraButton(.outline, size: .regular)
         }
     }
 }
@@ -101,7 +101,7 @@ struct CloudSummary: View {
             HStack(spacing: 14) {
                 HydraIconImage(.hydraLogo, size: 22).foregroundStyle(HydraColors.body).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Hydra Cloud").font(HydraFont.bodyLarge).fontWeight(.semibold).foregroundStyle(HydraColors.muted)
+                    Text("Hydra Cloud", bundle: #bundle).font(HydraFont.bodyLarge).fontWeight(.semibold).foregroundStyle(HydraColors.muted)
                     if let line = CloudFormat.subscriptionLine(subscription) {
                         Text(line).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
                     }
@@ -118,7 +118,7 @@ struct CloudSummary: View {
                 CloudSummaryStat(value: "\(games.count)", label: CloudFormat.gamesWithSaves(games.count))
                     .padding(.leading, 14)
                 if !stacked { HydraVerticalDivider(color: HydraColors.border) }
-                CloudSummaryStat(value: CloudFormat.bytes(CloudFormat.totalSize(games)), label: "in the cloud")
+                CloudSummaryStat(value: CloudFormat.bytes(CloudFormat.totalSize(games)), label: String(localized: "in the cloud", bundle: #bundle))
                     .padding(.leading, stacked ? 14 : 16)
             }
             .fixedSize(horizontal: false, vertical: true)

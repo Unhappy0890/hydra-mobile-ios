@@ -19,7 +19,7 @@ extension ProfileImageTarget {
     }
 
     var cropSpec: CropSpec { self == .avatar ? .avatar : .banner }
-    var cropTitle: String { self == .avatar ? "Adjust profile picture" : "Adjust banner" }
+    var cropTitle: String { self == .avatar ? String(localized: "Adjust profile picture", bundle: #bundle) : String(localized: "Adjust banner", bundle: #bundle) }
 }
 
 /// A picked picture waiting for its crop.
@@ -81,7 +81,7 @@ struct EditProfileSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Text("Edit profile")
+                    Text("Edit profile", bundle: #bundle)
                         .font(HydraFont.titleLarge)
                         .foregroundStyle(HydraColors.muted)
                         .accessibilityAddTraits(.isHeader)
@@ -94,7 +94,7 @@ struct EditProfileSheet: View {
                 nameForm
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
-                SheetActionItem("Change profile picture", systemImage: "person", action: { pick(.avatar) }) {
+                SheetActionItem(String(localized: "Change profile picture", bundle: #bundle), systemImage: "person", action: { pick(.avatar) }) {
                     if picking == .avatar {
                         SheetSpinner()
                     } else {
@@ -102,11 +102,11 @@ struct EditProfileSheet: View {
                         CurrentImage(url: profile.user.avatarImageUrl(apiURL: apiURL)).frame(width: 36, height: 36)
                     }
                 }
-                SheetActionItem("Change banner", systemImage: "photo", action: { pick(.banner) }) {
+                SheetActionItem(String(localized: "Change banner", bundle: #bundle), systemImage: "photo", action: { pick(.banner) }) {
                     if picking == .banner {
                         SheetSpinner()
                     } else if !profile.user.isCloudSubscriber {
-                        Text("Hydra Cloud")
+                        Text("Hydra Cloud", bundle: #bundle)
                             .font(HydraFont.bodySmall)
                             .foregroundStyle(HydraColors.secondary)
                     } else if let url = profile.backgroundUrl {
@@ -114,7 +114,7 @@ struct EditProfileSheet: View {
                     }
                 }
                 if profile.backgroundUrl != nil {
-                    SheetActionItem("Remove banner", systemImage: "trash", destructive: true) {
+                    SheetActionItem(String(localized: "Remove banner", bundle: #bundle), systemImage: "trash", destructive: true) {
                         if !saving { model.removeBanner() }
                     }
                 }
@@ -162,9 +162,13 @@ struct EditProfileSheet: View {
         #endif
     }
 
+    private var nameLengthHint: String {
+        String(localized: "Use \(displayNameLength.lowerBound) to \(displayNameLength.upperBound) characters", bundle: #bundle)
+    }
+
     private var nameForm: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Display name")
+            Text("Display name", bundle: #bundle)
                 .font(HydraFont.labelMedium)
                 .foregroundStyle(HydraColors.body)
             let shape = RoundedRectangle(cornerRadius: HydraRadius.medium, style: .continuous)
@@ -184,12 +188,12 @@ struct EditProfileSheet: View {
                     let clamped = value.prefix(utf16Units: displayNameLength.upperBound)
                     if clamped != value { name = clamped }
                 }
-                .accessibilityLabel("Display name")
-                .accessibilityHint(nameError ? "Use 3 to 50 characters" : "")
+                .accessibilityLabel(String(localized: "Display name", bundle: #bundle))
+                .accessibilityHint(nameError ? nameLengthHint : "")
             HStack(alignment: .top, spacing: 8) {
                 Group {
                     if nameError {
-                        Text("Use 3 to 50 characters")
+                        Text(nameLengthHint)
                             .foregroundStyle(HydraColors.errorText)
                     } else {
                         privacyHint
@@ -208,7 +212,7 @@ struct EditProfileSheet: View {
                     model.saveDisplayName(nameChange)
                 }
             } label: {
-                Text("Save").frame(maxWidth: .infinity)
+                Text("Save", bundle: #bundle).frame(maxWidth: .infinity)
             }
             .hydraButton(.primary)
             .disabled(!nameValid || nameChange == nil || saving)
@@ -221,14 +225,14 @@ struct EditProfileSheet: View {
     /// Control couldn't reach it, and one word is too small to tap.
     private var privacyHint: some View {
         Button(action: onPrivacyClick) {
-            Text("Who can see your profile is set in \(Text("Settings").fontWeight(.semibold).foregroundStyle(HydraColors.muted))")
+            Text("Who can see your profile is set in \(Text("Settings", bundle: #bundle).fontWeight(.semibold).foregroundStyle(HydraColors.muted))", bundle: #bundle)
                 .foregroundStyle(HydraColors.secondary)
                 .multilineTextAlignment(.leading)
                 .frame(minHeight: 44, alignment: .leading)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Opens Settings")
+        .accessibilityHint(String(localized: "Opens Settings", bundle: #bundle))
         .accessibilityIdentifier("profile.edit.settingsLink")
     }
 

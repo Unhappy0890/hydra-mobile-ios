@@ -364,16 +364,16 @@ private struct FriendChip: View {
                     .lineLimit(1)
                 switch chip {
                 case .playing:
-                    ChipLine(text: games.first?.title ?? "Playing now")
+                    ChipLine(text: games.first?.title ?? String(localized: "Playing now", bundle: #bundle))
                 case .achievement:
-                    ChipLine(text: "New achievement")
+                    ChipLine(text: String(localized: "New achievement", bundle: #bundle))
                 case .session:
                     HStack(spacing: 0) {
                         if let title = games.element(at: 1)?.title {
                             ChipLine(text: title)
-                            ChipLine(text: " · 3h 40m").layoutPriority(1)
+                            ChipLine(text: String(localized: " · 3h 40m", bundle: #bundle)).layoutPriority(1)
                         } else {
-                            ChipLine(text: "3h 40m")
+                            ChipLine(text: String(localized: "3h 40m", bundle: #bundle))
                         }
                     }
                 }
@@ -435,7 +435,7 @@ private struct You: View {
                 .overlay { IdentityPattern(pattern: Orbit.youPattern, main: HydraColors.surfaceLowest, soft: youSoft, inset: 9) }
                 .frame(width: 64, height: 64)
                 .frame(maxHeight: .infinity)
-            Text("You")
+            Text("You", bundle: #bundle)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(HydraColors.surfaceLowest)
                 .lineLimit(1)
@@ -487,7 +487,7 @@ private struct ConnectFlow: View {
             let time = live ? clock.time : 0
             ZStack(alignment: .top) {
                 ConnectLines(time: time)
-                Text("Where your games come from")
+                Text("Where your games come from", bundle: #bundle)
                     .font(.system(size: 11))
                     .foregroundStyle(HydraColors.placeholder)
                     .lineLimit(1)
@@ -498,7 +498,7 @@ private struct ConnectFlow: View {
                     Spacer(minLength: 0)
                     SourceChip(label: "Epic Games", width: 116) { HydraIconImage(.epicLogo, size: 16) }
                     Spacer(minLength: 0)
-                    SourceChip(label: "Your PC", width: 92) { HydraIconImage(.monitor, size: 16) }
+                    SourceChip(label: String(localized: "Your PC", bundle: #bundle), width: 92) { HydraIconImage(.monitor, size: 16) }
                 }
                 .frame(width: 324)
                 .offset(y: 100)
@@ -586,7 +586,7 @@ private struct HydraPulse: View {
                     HydraMark.draw(in: context, size: size, color: HydraColors.surfaceLowest, eyeColor: HydraColors.muted)
                 }
                 .frame(width: 20, height: 18)
-                Text("Hydra")
+                Text("Hydra", bundle: #bundle)
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(HydraColors.surfaceLowest)
                     .lineLimit(1)
@@ -612,10 +612,10 @@ private struct PhoneChip: View {
             HydraIconImage(.smartphone, size: 16)
                 .foregroundStyle(HydraColors.muted)
             VStack(alignment: .leading, spacing: 0) {
-                Text("This phone")
+                Text("This phone", bundle: #bundle)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(HydraColors.muted)
-                Text("Waiting for sign in")
+                Text("Waiting for sign in", bundle: #bundle)
                     .font(.system(size: 11))
                     .foregroundStyle(HydraColors.placeholder)
             }

@@ -1,4 +1,5 @@
 import SwiftUI
+import HydraData
 import HydraDesign
 import HydraModel
 import HydraUI
@@ -41,7 +42,7 @@ struct GameTitle: View {
                     Button(action: onAddToLibrary) {
                         // The accent picked its ink by contrast; the button's own rule (luminance)
                         // can disagree on mid tones.
-                        Label("Add to library", hydraIcon: .plus)
+                        Label(String(localized: "Add to library", bundle: #bundle), hydraIcon: .plus)
                             .foregroundStyle(accent.content)
                     }
                     .hydraButton(.primary(accent: accent.container))
@@ -63,12 +64,12 @@ private struct StatsLine: View {
     var body: some View {
         HStack(spacing: 6) {
             HydraIconImage(.players, size: 14).accessibilityHidden(true)
-            Text("\(formatCompact(stats.activePlayers)) playing")
+            Text("\(formatCompact(stats.activePlayers)) playing", bundle: #bundle)
             if let rating = stats.rating {
                 HydraIconImage(.star, size: 14)
                     .padding(.leading, 6)
                     .accessibilityHidden(true)
-                Text("\(formatRating(rating)) rating")
+                Text("\(formatRating(rating)) rating", bundle: #bundle)
             }
         }
         .font(.caption)
@@ -91,14 +92,14 @@ private struct PlaytimeLine: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
-                    Text(played ? "Played for \(formatPlaytime(playtimeMinutes))" : "You haven't played this yet")
+                    Text(played ? String(localized: "Played for \(formatPlaytime(playtimeMinutes))", bundle: #bundle) : String(localized: "You haven't played this yet", bundle: #bundle))
                         .font(HydraFont.body)
                         .foregroundStyle(HydraColors.body)
                         .lineLimit(1)
                     if manualPlaytime && played { ManualPlaytimePill() }
                 }
                 if played, let lastPlayedAt {
-                    Text("Last played \(lastPlayedDay(lastPlayedAt))")
+                    Text(lastPlayedText(lastPlayedAt))
                         .font(HydraFont.bodySmall)
                         .foregroundStyle(HydraColors.secondary)
                         .lineLimit(1)
@@ -113,7 +114,7 @@ private struct ManualPlaytimePill: View {
     @ScaledMetric private var height: CGFloat = 22
 
     var body: some View {
-        Text("Set manually")
+        Text("Set manually", bundle: #bundle)
             .font(.caption2.weight(.medium))
             .foregroundStyle(HydraColors.secondary)
             .lineLimit(1)
@@ -124,32 +125,12 @@ private struct ManualPlaytimePill: View {
     }
 }
 
-/// Android's `DateUtils.getRelativeTimeSpanString(time, now, DAY_IN_MILLIS)`: "Today",
-/// "Yesterday", "3 days ago" within a week (calendar days; "Tomorrow", "In 3 days" for a clock
-/// ahead of ours), then the date with its year (`FORMAT_SHOW_YEAR` is in that overload's flags).
-func lastPlayedDay(
+func lastPlayedText(
     _ epochMillis: Int64,
     now: Int64 = currentEpochMillis(),
-    calendar: Calendar = .current,
-    locale: Locale = .current
+    timeZone: TimeZone = .current,
+    locale: Locale = DeviceLocale.current
 ) -> String {
-    let week: Int64 = 7 * 24 * 60 * 60 * 1000
-    if abs(now - epochMillis) < week {
-        let from = calendar.startOfDay(for: Date(epochMillis: epochMillis))
-        let to = calendar.startOfDay(for: Date(epochMillis: now))
-        let days = calendar.dateComponents([.day], from: from, to: to).day ?? 0
-        switch days {
-        case 0: return "Today"
-        case 1: return "Yesterday"
-        case -1: return "Tomorrow"
-        case ..<0: return "In \(-days) days"
-        default: return "\(days) days ago"
-        }
-    }
-    let formatter = DateFormatter()
-    formatter.locale = locale
-    formatter.calendar = calendar
-    formatter.timeZone = calendar.timeZone
-    formatter.setLocalizedDateFormatFromTemplate("yMMMd")
-    return formatter.string(from: Date(epochMillis: epochMillis))
+    let day = formatRelativeTime(epochMillis, now: now, resolution: RelativeTime.day, inSentence: true, timeZone: timeZone, locale: locale)
+    return String(localized: "Last played \(day)", bundle: #bundle)
 }

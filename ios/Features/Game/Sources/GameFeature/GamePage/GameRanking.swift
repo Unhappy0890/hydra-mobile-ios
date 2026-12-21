@@ -17,7 +17,7 @@ struct GameRankingSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("Ranking")
+            SectionHeader(String(localized: "Ranking", bundle: #bundle))
             VStack(alignment: .leading, spacing: 8) {
                 SideBySideOrStacked(spacing: 8) {
                     if state.extended && state.signedIn {
@@ -39,7 +39,7 @@ struct GameRankingSection: View {
                     .padding(.horizontal, -16)
                 }
                 board
-                Button(action: onViewFull) { Text("View full ranking").frame(maxWidth: .infinity) }
+                Button(action: onViewFull) { Text("View full ranking", bundle: #bundle).frame(maxWidth: .infinity) }
                     .hydraButton(.outline)
             }
             .padding(.horizontal, 16)
@@ -59,7 +59,7 @@ struct GameRankingSection: View {
             }
             .accessibilityHidden(true)
         case .failed:
-            RankingMessage(text: "Couldn't load the ranking.", action: "Try again", onAction: onRetry)
+            RankingMessage(text: String(localized: "Couldn't load the ranking.", bundle: #bundle), action: String(localized: "Try again", bundle: #bundle), onAction: onRetry)
         case let .ready(metric, leaderboard):
             RankingRows(
                 layout: RankingRowsLayout(board: leaderboard, viewer: state.viewer, scope: state.scope, period: state.period),
@@ -82,10 +82,10 @@ struct RankingRowsLayout: Equatable {
 
         var text: String {
             switch self {
-            case .emptyFriends: "None of your friends are on this ranking yet."
-            case .emptyWeek: "No one played this week."
-            case .emptyAll: "No one on this ranking yet."
-            case .solo: "Only you so far."
+            case .emptyFriends: String(localized: "None of your friends are on this ranking yet.", bundle: #bundle)
+            case .emptyWeek: String(localized: "No one played this week.", bundle: #bundle)
+            case .emptyAll: String(localized: "No one on this ranking yet.", bundle: #bundle)
+            case .solo: String(localized: "Only you so far.", bundle: #bundle)
             }
         }
     }
@@ -124,14 +124,14 @@ struct RankingRowsLayout: Equatable {
 /// The nudge under your own row: you lead, or how far the next place (or the top of a global
 /// board) is.
 func rankingNudge(entry: LeaderboardEntry, board: Leaderboard, kind: LeaderboardValueKind, scope: LeaderboardScope) -> String? {
-    if entry.rank == 1 { return "You lead this ranking" }
+    if entry.rank == 1 { return String(localized: "You lead this ranking", bundle: #bundle) }
     if let above = board.entries.first(where: { $0.rank == entry.rank - 1 }) {
         let gap = above.value - entry.value
-        return gap > 0 ? "\(leaderboardValue(kind, gap)) to reach #\(above.rank)" : nil
+        return gap > 0 ? String(localized: "\(leaderboardValue(kind, gap)) to reach #\(above.rank)", bundle: #bundle) : nil
     }
     guard scope == .global, let top = board.viewer?.toTop else { return nil }
     let gap = top.value - entry.value
-    return gap > 0 ? "\(leaderboardValue(kind, gap)) to reach the top \(top.rank)" : nil
+    return gap > 0 ? String(localized: "\(leaderboardValue(kind, gap)) to reach the top \(top.rank)", bundle: #bundle) : nil
 }
 
 private struct RankingRows: View {
@@ -146,7 +146,7 @@ private struct RankingRows: View {
         if layout.empty, let message = layout.message {
             RankingMessage(
                 text: message.text,
-                action: message == .emptyWeek ? "View all-time ranking" : nil,
+                action: message == .emptyWeek ? String(localized: "View all-time ranking", bundle: #bundle) : nil,
                 onAction: onSeeAllTime
             )
         } else {
@@ -198,17 +198,17 @@ private struct RankingMessage: View {
 }
 
 func rankingScopeLabel(_ scope: LeaderboardScope) -> String {
-    scope == .global ? "Global" : "Friends"
+    scope == .global ? String(localized: "Global", bundle: #bundle) : String(localized: "Friends", bundle: #bundle)
 }
 
 func rankingPeriodLabel(_ period: LeaderboardPeriod) -> String {
-    period == .week ? "This week" : "All time"
+    period == .week ? String(localized: "This week", bundle: #bundle) : String(localized: "All time", bundle: #bundle)
 }
 
 func gameMetricTitle(_ metric: LeaderboardMetric) -> String {
     switch metric.id {
-    case LeaderboardMetric.playtime: "Playtime"
-    case LeaderboardMetric.streak: "Play streak"
+    case LeaderboardMetric.playtime: String(localized: "Playtime", bundle: #bundle)
+    case LeaderboardMetric.streak: String(localized: "Play streak", bundle: #bundle)
     default: metric.label
     }
 }

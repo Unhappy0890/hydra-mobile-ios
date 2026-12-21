@@ -33,7 +33,7 @@ func recentListTime(
         formatter.timeStyle = .short
         formatter.dateStyle = .none
     case 1:
-        return "Yesterday"
+        return String(localized: "Yesterday", bundle: #bundle)
     case 2..<7:
         formatter.setLocalizedDateFormatFromTemplate("EEE")
     default:
@@ -45,12 +45,12 @@ func recentListTime(
 
 /// "Image" or "3 images", Android's `chat_images` plural.
 func chatImagesLabel(_ count: Int) -> String {
-    count == 1 ? "Image" : "\(count) images"
+    String(localized: "\(count) images", bundle: #bundle)
 }
 
 /// "1 new message" / "3 new messages", Android's `messages_new` plural.
 func newMessagesLabel(_ count: Int) -> String {
-    "\(count) new message\(count == 1 ? "" : "s")"
+    String(localized: "\(count) new messages", bundle: #bundle)
 }
 
 struct RecentConversationRow: View {
@@ -62,7 +62,7 @@ struct RecentConversationRow: View {
         let unread = conversation.unreadCount
         let name = conversation.friend.displayName
         let preview = previewText
-        let description = unread > 0 ? "\(name), \(unread) unread" : name
+        let description = unread > 0 ? String(localized: "\(name), \(unread) unread", bundle: #bundle) : name
         Button(action: onClick) {
             HStack(spacing: 16) {
                 UserAvatar(
@@ -85,7 +85,7 @@ struct RecentConversationRow: View {
                     } else {
                         HStack(spacing: 6) {
                             RecentTypingDots(color: HydraColors.successText)
-                            Text("typing…")
+                            Text("typing…", bundle: #bundle)
                                 .font(HydraFont.bodySmall.weight(.medium))
                                 .foregroundStyle(HydraColors.successText)
                         }
@@ -114,13 +114,13 @@ struct RecentConversationRow: View {
         guard let last = conversation.lastMessage else { return newMessagesLabel(conversation.unreadCount) }
         let text: String
         if last.hidden {
-            text = "Message removed for breaking chat rules"
+            text = String(localized: "Message removed for breaking chat rules", bundle: #bundle)
         } else if last.text.isEmpty && last.imageCount > 0 {
             text = chatImagesLabel(last.imageCount)
         } else {
             text = last.text
         }
-        return last.fromMe ? "You: \(text)" : text
+        return last.fromMe ? String(localized: "You: \(text)", bundle: #bundle) : text
     }
 }
 
@@ -135,24 +135,25 @@ struct RecentOfficialRow: View {
         let preview = if last.text.isEmpty && !last.images.isEmpty {
             chatImagesLabel(last.images.count)
         } else if last.text.isEmpty {
-            "Announcements from the Hydra team"
+            String(localized: "Announcements from the Hydra team", bundle: #bundle)
         } else {
             String(last.text.split(separator: "\n", omittingEmptySubsequences: false).first ?? "")
         }
-        let description = unread > 0 ? "Hydra, \(unread) unread" : "Hydra"
+        let name = String(localized: "Hydra", bundle: #bundle)
+        let description = unread > 0 ? String(localized: "\(name), \(unread) unread", bundle: #bundle) : name
         Button(action: onClick) {
             HStack(spacing: 16) {
                 RecentOfficialAvatar(size: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Text("Hydra")
+                        Text(name)
                             .font(HydraFont.bodyLarge.weight(unread > 0 ? .bold : .semibold))
                             .foregroundStyle(HydraColors.muted)
                             .lineLimit(1)
                         HydraIconImage(.checkCircle, size: 14, relativeTo: .caption)
                             .font(.caption)
                             .foregroundStyle(HydraColors.muted)
-                            .accessibilityLabel("Official Hydra account")
+                            .accessibilityLabel(String(localized: "Official Hydra account", bundle: #bundle))
                     }
                     Text(preview)
                         .font(HydraFont.bodySmall)
@@ -249,20 +250,20 @@ struct RecentOlderLoading: View {
         ProgressView()
             .tint(HydraColors.muted)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .accessibilityLabel("Loading older conversations")
+            .accessibilityLabel(String(localized: "Loading older conversations", bundle: #bundle))
     }
 }
 
 struct RecentOlderFailed: View {
-    var message = "Couldn't load older conversations"
+    var message: String?
     let onRetry: () -> Void
 
     var body: some View {
         HStack {
-            Text(message)
+            Text(message ?? String(localized: "Couldn't load older conversations", bundle: #bundle))
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.secondary)
-            Button("Retry", action: onRetry)
+            Button(String(localized: "Retry", bundle: #bundle), action: onRetry)
                 .hydraButton(.text(color: HydraColors.muted))
         }
         .frame(maxWidth: .infinity, minHeight: 56)

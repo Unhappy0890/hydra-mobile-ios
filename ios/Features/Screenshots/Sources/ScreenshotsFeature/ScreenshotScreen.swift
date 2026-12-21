@@ -119,12 +119,12 @@ struct ScreenshotContent: View {
             case .loading:
                 ScreenshotSkeleton(previous: previous.map { r in { onBrowse(r) } }, next: next.map { r in { onBrowse(r) } })
             case .unavailable:
-                EmptyState(icon: .lock, title: "This screenshot is no longer available", message: "It may have been deleted, or its owner made it private.")
+                EmptyState(icon: .lock, title: String(localized: "This screenshot is no longer available", bundle: #bundle), message: String(localized: "It may have been deleted, or its owner made it private.", bundle: #bundle))
             case .withheld:
-                EmptyState(icon: .eyeOff, title: "This screenshot isn't available on mobile", message: "It's marked as sensitive. You can see it in Hydra on your PC.")
+                EmptyState(icon: .eyeOff, title: String(localized: "This screenshot isn't available on mobile", bundle: #bundle), message: String(localized: "It's marked as sensitive. You can see it in Hydra on your PC.", bundle: #bundle))
             case .error:
-                EmptyState(icon: .wifiOff, title: "Could not load the screenshot", message: "Check your connection and try again.") {
-                    Button { model.refresh() } label: { Label("Try again", hydraIcon: .sync) }.hydraButton(.outline, size: .regular)
+                EmptyState(icon: .wifiOff, title: String(localized: "Could not load the screenshot", bundle: #bundle), message: String(localized: "Check your connection and try again.", bundle: #bundle)) {
+                    Button { model.refresh() } label: { Label(String(localized: "Try again", bundle: #bundle), hydraIcon: .sync) }.hydraButton(.outline, size: .regular)
                 }
             case let .ready(screenshot):
                 ScreenshotBody(
@@ -192,22 +192,22 @@ struct ScreenshotContent: View {
                 }
             }
         }
-        .confirmationDialog("Delete screenshot?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete screenshot", role: .destructive) { model.delete() }
-            Button("Cancel", role: .cancel) {}
+        .confirmationDialog(String(localized: "Delete screenshot?", bundle: #bundle), isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button(String(localized: "Delete screenshot", bundle: #bundle), role: .destructive) { model.delete() }
+            Button(String(localized: "Cancel", bundle: #bundle), role: .cancel) {}
         } message: {
-            Text("This screenshot, its likes and its comments will be removed. This can't be undone.")
+            Text("This screenshot, its likes and its comments will be removed. This can't be undone.", bundle: #bundle)
         }
         .confirmationDialog(
-            "Delete comment?",
+            String(localized: "Delete comment?", bundle: #bundle),
             isPresented: Binding(get: { commentToDelete != nil }, set: { if !$0 { commentToDelete = nil } }),
             titleVisibility: .visible,
             presenting: commentToDelete
         ) { comment in
-            Button("Delete comment", role: .destructive) { model.deleteComment(comment) }
-            Button("Cancel", role: .cancel) {}
+            Button(String(localized: "Delete comment", bundle: #bundle), role: .destructive) { model.deleteComment(comment) }
+            Button(String(localized: "Cancel", bundle: #bundle), role: .cancel) {}
         } message: { _ in
-            Text("This comment will be removed for everyone.")
+            Text("This comment will be removed for everyone.", bundle: #bundle)
         }
     }
 
@@ -215,7 +215,7 @@ struct ScreenshotContent: View {
         switch model.load {
         case let .ready(screenshot): screenshotGameTitle(screenshot)
         case .loading: ""
-        default: "Screenshots"
+        default: String(localized: "Screenshots", bundle: #bundle)
         }
     }
 
@@ -237,20 +237,20 @@ struct ScreenshotContent: View {
         Menu {
             if exportable(screenshot), let url = screenshot.imageUrl {
                 ShareLink(item: ScreenshotImage(url: url, id: screenshot.id), preview: SharePreview(screenshotGameTitle(screenshot))) {
-                    Label("Share", hydraIcon: .share)
+                    Label(String(localized: "Share", bundle: #bundle), hydraIcon: .share)
                 }
                 if ScreenshotExport.canSaveToPhotos {
-                    Button { save(url) } label: { Label("Save to device", hydraIcon: .download) }
+                    Button { save(url) } label: { Label(String(localized: "Save to device", bundle: #bundle), hydraIcon: .download) }
                 }
             }
             if screenshot.isMine {
-                Button { sheet = .settings } label: { Label("Screenshot settings", hydraIcon: .settings) }
-                Button(role: .destructive) { confirmDelete = true } label: { Label("Delete screenshot", hydraIcon: .trash) }
+                Button { sheet = .settings } label: { Label(String(localized: "Screenshot settings", bundle: #bundle), hydraIcon: .settings) }
+                Button(role: .destructive) { confirmDelete = true } label: { Label(String(localized: "Delete screenshot", bundle: #bundle), hydraIcon: .trash) }
             } else if reportable(screenshot) {
-                Button { sheet = .report } label: { Label("Report screenshot", hydraIcon: .flag) }
+                Button { sheet = .report } label: { Label(String(localized: "Report screenshot", bundle: #bundle), hydraIcon: .flag) }
             }
         } label: {
-            Label("More options", hydraIcon: .moreVertical).labelStyle(.iconOnly)
+            Label(String(localized: "More options", bundle: #bundle), hydraIcon: .moreVertical).labelStyle(.iconOnly)
         }
     }
 
@@ -261,13 +261,13 @@ struct ScreenshotContent: View {
             defer { exporting = false }
             do {
                 try await ScreenshotExport.saveToPhotos(url: url)
-                toast(Toast("Saved to Photos", style: .success))
+                toast(Toast(String(localized: "Saved to Photos", bundle: #bundle), style: .success))
             } catch is CancellationError {
             } catch ScreenshotExport.Failure.notAllowed {
                 // iOS only: Android's MediaStore needs no permission, so it has no copy for this.
-                toast(Toast("Allow Hydra to add photos in Settings to save screenshots.", style: .failure))
+                toast(Toast(String(localized: "Allow Hydra to add photos in Settings to save screenshots.", bundle: #bundle), style: .failure))
             } catch {
-                toast(Toast("Couldn't get the image. Try again.", style: .failure))
+                toast(Toast(String(localized: "Couldn't get the image. Try again.", bundle: #bundle), style: .failure))
             }
         }
     }
@@ -312,7 +312,7 @@ private struct ScreenshotBody: View {
                     screenshot: screenshot,
                     onProfile: { navigate(.profile(userId: screenshot.owner.id, displayName: screenshot.owner.displayName, avatarURL: screenshot.owner.avatarUrl.flatMap(URL.init(string:)), isCloudSubscriber: screenshot.owner.isCloudSubscriber)) },
                     onGame: { gameId in navigate(.game(gameId: gameId)) },
-                    onLike: { if account.signedIn { model.toggleLike() } else { promptSignIn("Sign in to like screenshots") } }
+                    onLike: { if account.signedIn { model.toggleLike() } else { promptSignIn(String(localized: "Sign in to like screenshots", bundle: #bundle)) } }
                 )
                 if model.features.comments {
                     CommentsHeader(feed: feed, onSort: model.setCommentSort)
@@ -322,7 +322,7 @@ private struct ScreenshotBody: View {
                             isScreenshotOwner: comment.author.id == screenshot.owner.id,
                             signedIn: account.signedIn,
                             onProfile: { navigate(.profile(userId: comment.author.id, displayName: comment.author.displayName, avatarURL: comment.author.avatarUrl.flatMap(URL.init(string:)), isCloudSubscriber: comment.author.isCloudSubscriber)) },
-                            onVote: { vote in if account.signedIn { model.vote(comment, vote) } else { promptSignIn("Sign in to vote on comments") } },
+                            onVote: { vote in if account.signedIn { model.vote(comment, vote) } else { promptSignIn(String(localized: "Sign in to vote on comments", bundle: #bundle)) } },
                             onEdit: { model.startEditing(comment) },
                             onDelete: { onDeleteComment(comment) },
                             onReport: { onReportComment(comment) }
@@ -343,7 +343,7 @@ private struct ScreenshotBody: View {
                 CommentBar(screenshot: screenshot, draft: model.draft, onTextChange: model.updateDraft, onCancelEdit: model.cancelEditing, onSubmit: model.submit)
             }
         }
-        .fullscreenImageViewer(images: viewerImages, selection: $fullscreen, closeLabel: "Close")
+        .fullscreenImageViewer(images: viewerImages, selection: $fullscreen, closeLabel: String(localized: "Close", bundle: #bundle))
     }
 }
 
@@ -368,7 +368,7 @@ private struct ScreenshotSkeleton: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement()
-        .accessibilityLabel("Loading")
+        .accessibilityLabel(String(localized: "Loading", bundle: #bundle))
     }
 
     private func bar(_ width: CGFloat, _ height: CGFloat) -> some View {
@@ -384,8 +384,8 @@ private struct BrowsableMedia<Media: View>: View {
 
     var body: some View {
         media
-            .overlay(alignment: .leading) { arrow("Previous", icon: .chevronLeft, action: previous) }
-            .overlay(alignment: .trailing) { arrow("Next", icon: .chevronRight, action: next) }
+            .overlay(alignment: .leading) { arrow(String(localized: "Previous", bundle: #bundle), icon: .chevronLeft, action: previous) }
+            .overlay(alignment: .trailing) { arrow(String(localized: "Next", bundle: #bundle), icon: .chevronRight, action: next) }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .gesture(BrowseSwipe(hasPrevious: previous != nil, hasNext: next != nil) { step in
@@ -416,7 +416,7 @@ private struct ScreenshotDetails: View {
                 Text(description).font(HydraFont.titleMedium.weight(.semibold)).foregroundStyle(HydraColors.muted)
             }
             if screenshot.isMine && screenshot.descriptionHiddenFromOthers {
-                Text("Only you can see this description").font(HydraFont.labelMedium).foregroundStyle(HydraColors.warning)
+                Text("Only you can see this description", bundle: #bundle).font(HydraFont.labelMedium).foregroundStyle(HydraColors.warning)
             }
             HStack(spacing: 8) {
                 Button(action: onProfile) {
@@ -433,7 +433,7 @@ private struct ScreenshotDetails: View {
                 gameLabel
             }
             HStack(spacing: 8) {
-                Text("Taken on \(Date(timeIntervalSince1970: Double(screenshot.capturedAt) / 1000).formatted(date: .abbreviated, time: .shortened))")
+                Text("Taken on \(Date(timeIntervalSince1970: Double(screenshot.capturedAt) / 1000).formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: DeviceLocale.current)))", bundle: #bundle)
                     .font(HydraFont.labelMedium.weight(.regular))
                     .foregroundStyle(HydraColors.secondary)
                 if screenshot.isMine, let visibility = screenshot.visibility { VisibilityTag(visibility: visibility) }
@@ -442,7 +442,7 @@ private struct ScreenshotDetails: View {
                 icon: screenshot.likedByMe ? .heartFilled : .heart,
                 text: screenshot.likes.formatted(),
                 selected: screenshot.likedByMe,
-                accessibilityLabel: screenshot.likedByMe ? "Unlike" : "Like",
+                accessibilityLabel: screenshot.likedByMe ? String(localized: "Unlike", bundle: #bundle) : String(localized: "Like", bundle: #bundle),
                 action: onLike
             )
             .disabled(!screenshot.isApproved)
@@ -473,9 +473,9 @@ private struct VisibilityTag: View {
 
     var body: some View {
         let (icon, label): (HydraIcon, String) = switch visibility {
-        case .private: (.lock, "Only me")
-        case .friendsOnly: (.friends, "Friends only")
-        case .public: (.globe, "Everyone")
+        case .private: (.lock, String(localized: "Only me", bundle: #bundle))
+        case .friendsOnly: (.friends, String(localized: "Friends only", bundle: #bundle))
+        case .public: (.globe, String(localized: "Everyone", bundle: #bundle))
         }
         HStack(spacing: 4) {
             HydraIconImage(icon).font(.caption2)
@@ -534,14 +534,14 @@ private struct CommentsHeader: View {
             HydraDivider(color: HydraColors.border).padding(.top, 8)
             HStack(spacing: 8) {
                 HydraIconImage(.message).font(.footnote).foregroundStyle(HydraColors.muted)
-                Text(feed.total > 0 ? "^[\(feed.total) comment](inflect: true)" : "Comments")
+                Text(feed.total > 0 ? String(localized: "\(feed.total) comments", bundle: #bundle) : String(localized: "Comments", bundle: #bundle))
                     .font(HydraFont.titleSmall)
                     .foregroundStyle(HydraColors.muted)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 if feed.total > 1 {
-                    HydraChip("Recent", isSelected: feed.sort == .newest) { onSort(.newest) }
-                    HydraChip("Top", isSelected: feed.sort == .top) { onSort(.top) }
+                    HydraChip(String(localized: "Recent", bundle: #bundle), isSelected: feed.sort == .newest) { onSort(.newest) }
+                    HydraChip(String(localized: "Top", bundle: #bundle), isSelected: feed.sort == .top) { onSort(.top) }
                 }
             }
             .padding(.horizontal, 16)
@@ -562,13 +562,13 @@ private struct CommentsFooter: View {
                 ProgressView().tint(HydraColors.muted)
             } else if feed.failed {
                 HStack(spacing: 8) {
-                    Text("Could not load comments").font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
-                    Button("Try again", action: onRetry).hydraButton(.text(color: HydraColors.muted), size: .regular)
+                    Text("Could not load comments", bundle: #bundle).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
+                    Button(String(localized: "Try again", bundle: #bundle), action: onRetry).hydraButton(.text(color: HydraColors.muted), size: .regular)
                 }
             } else if feed.loaded && feed.comments.isEmpty {
-                Text("No comments yet").font(HydraFont.body).foregroundStyle(HydraColors.secondary)
+                Text("No comments yet", bundle: #bundle).font(HydraFont.body).foregroundStyle(HydraColors.secondary)
             } else if feed.nextCursor != nil {
-                Button("Load more comments", action: onMore).hydraButton(.outline, size: .regular)
+                Button(String(localized: "Load more comments", bundle: #bundle), action: onMore).hydraButton(.outline, size: .regular)
             }
         }
         .frame(maxWidth: .infinity)
@@ -605,7 +605,7 @@ private struct CommentRow: View {
                         }
                         .buttonStyle(.plain)
                         if isScreenshotOwner {
-                            Text("Author")
+                            Text("Author", bundle: #bundle)
                                 .font(HydraFont.labelSmall)
                                 .foregroundStyle(HydraColors.muted)
                                 .padding(.horizontal, 4)
@@ -613,7 +613,7 @@ private struct CommentRow: View {
                         }
                     }
                     let time = formatRelativeTime(comment.createdAt)
-                    Text(comment.editedAt != nil ? "\(time) · edited" : time)
+                    Text(comment.editedAt != nil ? String(localized: "\(time) · edited", bundle: #bundle) : time)
                         .font(HydraFont.labelMedium.weight(.regular))
                         .foregroundStyle(detail)
                         .lineLimit(1)
@@ -629,7 +629,7 @@ private struct CommentRow: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 if comment.isHidden {
-                    Text("Only you can see this comment")
+                    Text("Only you can see this comment", bundle: #bundle)
                         .font(HydraFont.labelMedium)
                         .foregroundStyle(HydraColors.warning)
                         .padding(.top, 8)
@@ -646,13 +646,13 @@ private struct CommentRow: View {
                         icon: comment.votes.myVote == .up ? .thumbsUpFilled : .thumbsUp,
                         text: comment.votes.upvotes.formatted(),
                         selected: comment.votes.myVote == .up,
-                        accessibilityLabel: "Upvote"
+                        accessibilityLabel: String(localized: "Upvote", bundle: #bundle)
                     ) { onVote(.up) }
                     PillButton(
                         icon: comment.votes.myVote == .down ? .thumbsDownFilled : .thumbsDown,
                         text: comment.votes.downvotes.formatted(),
                         selected: comment.votes.myVote == .down,
-                        accessibilityLabel: "Downvote"
+                        accessibilityLabel: String(localized: "Downvote", bundle: #bundle)
                     ) { onVote(.down) }
                 }
                 .padding(.top, 6)
@@ -668,11 +668,11 @@ private struct CommentRow: View {
         let canReport = signedIn && !comment.isOwn
         if comment.isOwn || comment.canDelete || canReport {
             Menu {
-                if comment.isOwn { Button(action: onEdit) { Label("Edit comment", hydraIcon: .pencil) } }
-                if canReport { Button(action: onReport) { Label("Report comment", hydraIcon: .flag) } }
-                if comment.canDelete { Button(role: .destructive, action: onDelete) { Label("Delete comment", hydraIcon: .trash) } }
+                if comment.isOwn { Button(action: onEdit) { Label(String(localized: "Edit comment", bundle: #bundle), hydraIcon: .pencil) } }
+                if canReport { Button(action: onReport) { Label(String(localized: "Report comment", bundle: #bundle), hydraIcon: .flag) } }
+                if comment.canDelete { Button(role: .destructive, action: onDelete) { Label(String(localized: "Delete comment", bundle: #bundle), hydraIcon: .trash) } }
             } label: {
-                Label("Comment options", hydraIcon: .moreVertical)
+                Label(String(localized: "Comment options", bundle: #bundle), hydraIcon: .moreVertical)
                     .labelStyle(.iconOnly)
                     .foregroundStyle(tint)
                     .frame(width: 44, height: 44)
@@ -695,9 +695,9 @@ private struct CommentBar: View {
 
     private var notice: String? {
         guard account.signedIn else { return nil }
-        if !screenshot.isApproved { return "Comments are unavailable right now." }
-        if !screenshot.commentsEnabled { return "Comments are turned off for this screenshot." }
-        if !screenshot.canComment { return "The owner has limited who can comment on this screenshot." }
+        if !screenshot.isApproved { return String(localized: "Comments are unavailable right now.", bundle: #bundle) }
+        if !screenshot.commentsEnabled { return String(localized: "Comments are turned off for this screenshot.", bundle: #bundle) }
+        if !screenshot.canComment { return String(localized: "The owner has limited who can comment on this screenshot.", bundle: #bundle) }
         return nil
     }
 
@@ -705,9 +705,9 @@ private struct CommentBar: View {
         VStack(spacing: 8) {
             if !account.signedIn {
                 HStack {
-                    Text("Sign in to join the conversation.").font(HydraFont.body).foregroundStyle(HydraColors.secondary)
+                    Text("Sign in to join the conversation.", bundle: #bundle).font(HydraFont.body).foregroundStyle(HydraColors.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Button("Sign in") { account.requestSignIn() }.hydraButton(.text(color: HydraColors.muted), size: .regular)
+                    Button(String(localized: "Sign in", bundle: #bundle)) { account.requestSignIn() }.hydraButton(.text(color: HydraColors.muted), size: .regular)
                 }
             } else if let notice {
                 Text(notice).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
@@ -727,9 +727,9 @@ private struct CommentBar: View {
             if draft.editing != nil {
                 HStack(spacing: 6) {
                     HydraIconImage(.pencil).font(.caption).foregroundStyle(HydraColors.secondary)
-                    Text("Editing your comment").font(HydraFont.labelMedium.weight(.regular)).foregroundStyle(HydraColors.secondary)
+                    Text("Editing your comment", bundle: #bundle).font(HydraFont.labelMedium.weight(.regular)).foregroundStyle(HydraColors.secondary)
                     Spacer()
-                    Button("Cancel", action: onCancelEdit).hydraButton(.text(color: HydraColors.muted), size: .small)
+                    Button(String(localized: "Cancel", bundle: #bundle), action: onCancelEdit).hydraButton(.text(color: HydraColors.muted), size: .small)
                 }
                 .padding(.horizontal, 8)
             }
@@ -739,7 +739,7 @@ private struct CommentBar: View {
                         text: Binding(get: { draft.text }, set: { onTextChange($0) }),
                         axis: .vertical
                     ) {
-                        Text("Write a comment").foregroundStyle(HydraColors.placeholder)
+                        Text("Write a comment", bundle: #bundle).foregroundStyle(HydraColors.placeholder)
                     }
                     .lineLimit(1...5)
                     .font(HydraFont.body)
@@ -760,7 +760,7 @@ private struct CommentBar: View {
                     }
                     .accessibilityIdentifier("screenshot.commentField")
                     Button(action: onSubmit) {
-                        Label(draft.editing != nil ? "Save comment" : "Comment", hydraIcon: .send).labelStyle(.iconOnly)
+                        Label(draft.editing != nil ? String(localized: "Save comment", bundle: #bundle) : String(localized: "Comment", bundle: #bundle), hydraIcon: .send).labelStyle(.iconOnly)
                     }
                     .hydraIconButton()
                     .disabled(!draft.canSubmit)

@@ -52,6 +52,7 @@ struct MediaCarousel: View {
                 ForEach(media.indices, id: \.self) { index in
                     MediaPage(
                         item: media[index],
+                        title: media.titleAt(index),
                         index: index,
                         count: media.count,
                         playsInline: autoplay && fullscreen == nil && index == settledPage && !failedTrailers.contains(index),
@@ -119,7 +120,7 @@ struct MediaCarousel: View {
                 .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(item.title)
+        .accessibilityLabel(media.titleAt(index))
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 
@@ -134,6 +135,17 @@ struct MediaCarousel: View {
     }
 }
 
+extension [GameMedia] {
+    func titleAt(_ index: Int) -> String {
+        let item = self[index]
+        if let title = item.title { return title }
+        switch item.type {
+        case .video: return String(localized: "Trailer", bundle: #bundle)
+        case .screenshot: return String(localized: "Screenshot \(self[...index].count { $0.type == item.type })", bundle: #bundle)
+        }
+    }
+}
+
 private struct FullscreenStart: Identifiable {
     let page: Int
     var id: Int { page }
@@ -141,6 +153,7 @@ private struct FullscreenStart: Identifiable {
 
 private struct MediaPage: View {
     let item: GameMedia
+    let title: String
     let index: Int
     let count: Int
     let playsInline: Bool
@@ -154,7 +167,7 @@ private struct MediaPage: View {
         ZStack {
             HydraColors.surfaceLowest
             if !frameShown || !isVideo || !playsInline {
-                RemoteImage(item.imageUrl, accessibilityLabel: item.title, placeholderColor: HydraColors.surfaceLowest)
+                RemoteImage(item.imageUrl, accessibilityLabel: title, placeholderColor: HydraColors.surfaceLowest)
             }
             if isVideo && playsInline {
                 TrailerPlayer(url: item.fullUrl, inline: true, onFirstFrame: { frameShown = true }, onError: onFailed)
@@ -168,7 +181,7 @@ private struct MediaPage: View {
                     .frame(width: 56, height: 56)
                     .background(Color(hex: 0x0D0D0D, opacity: 0.7), in: .circle)
                     .overlay(Circle().strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
-                    .accessibilityLabel("Play trailer")
+                    .accessibilityLabel(String(localized: "Play trailer", bundle: #bundle))
             }
         }
         .aspectRatio(16 / 9, contentMode: .fit)
@@ -176,7 +189,7 @@ private struct MediaPage: View {
         .contentShape(.hydraRounded(HydraRadius.medium))
         .onTapGesture(perform: onOpen)
         .overlay(alignment: .bottomLeading) {
-            if isVideo { OverlayPill(item.title).padding(10).allowsHitTesting(false) }
+            if isVideo { OverlayPill(title).padding(10).allowsHitTesting(false) }
         }
         .overlay(alignment: .topLeading) {
             OverlayPill("\(index + 1) / \(count)").padding(10).allowsHitTesting(false)
@@ -185,10 +198,10 @@ private struct MediaPage: View {
         // glyph and the pills read together, and a double tap opens the viewer.
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Open fullscreen")
+        .accessibilityHint(String(localized: "Open fullscreen", bundle: #bundle))
         .accessibilityAction(.default, onOpen)
         .overlay(alignment: .topTrailing) {
-            Button("Fullscreen", systemImage: "arrow.up.left.and.arrow.down.right", action: onOpen)
+            Button(String(localized: "Fullscreen", bundle: #bundle), systemImage: "arrow.up.left.and.arrow.down.right", action: onOpen)
                 .labelStyle(.iconOnly)
                 .hydraIconButton(.glass, size: .small)
                 .padding(4)
@@ -219,7 +232,7 @@ private struct FullscreenMedia: View {
                     if item.type == .video && index == page {
                         TrailerPlayer(url: item.fullUrl, autoplay: autoplay)
                     } else {
-                        RemoteImage(item.imageUrl, accessibilityLabel: item.title, contentMode: .fit, placeholderColor: .black)
+                        RemoteImage(item.imageUrl, accessibilityLabel: media.titleAt(index), contentMode: .fit, placeholderColor: .black)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -231,7 +244,7 @@ private struct FullscreenMedia: View {
         // screen, picture in picture, volume) never sit beneath it.
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 12) {
-                Button("Close", systemImage: "xmark") { dismiss() }
+                Button(String(localized: "Close", bundle: #bundle), systemImage: "xmark") { dismiss() }
                     .labelStyle(.iconOnly)
                     .hydraIconButton(.glass)
                 Text("\(page + 1) / \(media.count)")

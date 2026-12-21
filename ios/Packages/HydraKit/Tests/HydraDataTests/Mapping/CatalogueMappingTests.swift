@@ -124,7 +124,7 @@ import Testing
         #expect(details.toMedia() == [
             GameMedia(type: .video, thumbnailUrl: "ta", fullUrl: "max", title: "a"),
             GameMedia(type: .video, thumbnailUrl: "tc", fullUrl: "low3", title: "c"),
-            GameMedia(type: .screenshot, thumbnailUrl: "s1t", fullUrl: "s1", title: "Screenshot 1"),
+            GameMedia(type: .screenshot, thumbnailUrl: "s1t", fullUrl: "s1"),
         ])
     }
 

@@ -29,11 +29,11 @@ public struct ReviewReportSheet: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text(forReply ? "Report reply" : "Report review")
+                Text(forReply ? String(localized: "Report reply", bundle: #bundle) : String(localized: "Report review", bundle: #bundle))
                     .font(HydraFont.titleLarge)
                     .foregroundStyle(HydraColors.muted)
                     .accessibilityAddTraits(.isHeader)
-                Text(forReply ? "Why are you reporting this reply?" : "Why are you reporting this review?")
+                Text(forReply ? String(localized: "Why are you reporting this reply?", bundle: #bundle) : String(localized: "Why are you reporting this review?", bundle: #bundle))
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.secondary)
                 VStack(spacing: 0) {
@@ -50,7 +50,7 @@ public struct ReviewReportSheet: View {
                 Button {
                     onSubmit(reason, description)
                 } label: {
-                    Label("Report", hydraIcon: .flag).frame(maxWidth: .infinity)
+                    Label(String(localized: "Report", bundle: #bundle), hydraIcon: .flag).frame(maxWidth: .infinity)
                 }
                 .hydraButton(.primary)
             }
@@ -67,12 +67,12 @@ public struct ReviewReportSheet: View {
 /// "Hate speech", "Sexual content", "Violence", "Spam", "Personal information" or "Other".
 public func reviewReportReasonLabel(_ reason: ReviewReportReason) -> String {
     switch reason {
-    case .hate: "Hate speech"
-    case .sexualContent: "Sexual content"
-    case .violence: "Violence"
-    case .spam: "Spam"
-    case .personalInformation: "Personal information"
-    case .other: "Other"
+    case .hate: String(localized: "Hate speech", bundle: #bundle)
+    case .sexualContent: String(localized: "Sexual content", bundle: #bundle)
+    case .violence: String(localized: "Violence", bundle: #bundle)
+    case .spam: String(localized: "Spam", bundle: #bundle)
+    case .personalInformation: String(localized: "Personal information", bundle: #bundle)
+    case .other: String(localized: "Other", bundle: #bundle)
     }
 }
 
@@ -80,11 +80,11 @@ extension ReviewReportResult {
     /// What to tell the person after a report: Android's `messageRes`.
     public var message: String {
         switch self {
-        case .sent: "Report sent. Thanks, moderators will review it."
-        case .alreadyReported: "You already reported this"
-        case .rateLimited: "You've sent too many reports. Try again later."
-        case .gone: "This is no longer available"
-        case .failed: "Couldn't send the report. Try again."
+        case .sent: String(localized: "Report sent. Thanks, moderators will review it.", bundle: #bundle)
+        case .alreadyReported: String(localized: "You already reported this", bundle: #bundle)
+        case .rateLimited: String(localized: "You've sent too many reports. Try again later.", bundle: #bundle)
+        case .gone: String(localized: "This is no longer available", bundle: #bundle)
+        case .failed: String(localized: "Couldn't send the report. Try again.", bundle: #bundle)
         }
     }
 }
@@ -140,7 +140,7 @@ private struct DetailsField: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: HydraRadius.medium, style: .continuous)
-        TextField("", text: $text, prompt: Text("Details (optional)").foregroundStyle(HydraColors.placeholder), axis: .vertical)
+        TextField("", text: $text, prompt: Text("Details (optional)", bundle: #bundle).foregroundStyle(HydraColors.placeholder), axis: .vertical)
             .lineLimit(3...6)
             .font(HydraFont.body)
             .foregroundStyle(HydraColors.muted)
@@ -155,7 +155,7 @@ private struct DetailsField: View {
                 let clamped = clampedReportDescription(value)
                 if clamped != value { text = clamped }
             }
-            .accessibilityLabel("Details (optional)")
+            .accessibilityLabel(String(localized: "Details (optional)", bundle: #bundle))
             .accessibilityValue("\(reportDescriptionLength(text))/\(reportDescriptionMax)")
     }
 }

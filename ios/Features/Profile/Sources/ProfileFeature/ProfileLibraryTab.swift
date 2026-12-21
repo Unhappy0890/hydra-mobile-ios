@@ -29,10 +29,10 @@ struct ProfileLibraryTab: View {
         .padding(.trailing, 4)
         .padding(.top, 8)
         if !state.pinned.isEmpty {
-            LibrarySectionTitle(icon: .pin, title: "Pinned", count: String(state.pinned.count))
+            LibrarySectionTitle(icon: .pin, title: String(localized: "Pinned", bundle: #bundle), count: String(state.pinned.count))
             gameRows(state.pinned)
         }
-        LibrarySectionTitle(icon: nil, title: "Library", count: libraryCount)
+        LibrarySectionTitle(icon: nil, title: String(localized: "Library", bundle: #bundle), count: libraryCount)
         gameRows(state.games)
         if state.loading {
             CoverSkeletonRow(columns: columns)
@@ -41,8 +41,8 @@ struct ProfileLibraryTab: View {
         } else if state.games.isEmpty {
             EmptyState(
                 icon: .gamepad,
-                title: "Hmmm… nothing here",
-                message: isSelf ? "You haven't played any games recently. It's time to change that!" : "No games to show here."
+                title: String(localized: "Hmmm… nothing here", bundle: #bundle),
+                message: isSelf ? String(localized: "You haven't played any games recently. It's time to change that!", bundle: #bundle) : String(localized: "No games to show here.", bundle: #bundle)
             )
         }
     }
@@ -147,10 +147,10 @@ private struct LoadMoreFailed: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Text("Couldn't load more")
+            Text("Couldn't load more", bundle: #bundle)
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.secondary)
-            Button("Try again", action: onRetry)
+            Button(String(localized: "Try again", bundle: #bundle), action: onRetry)
                 .hydraButton(.text(color: HydraColors.muted))
         }
         .frame(maxWidth: .infinity)
@@ -166,7 +166,7 @@ struct ProfileReviewsTab: View {
 
     var body: some View {
         if profile.reviews.isEmpty {
-            EmptyState(icon: .star, title: "No reviews yet", message: "Reviews will show up here once they are written.")
+            EmptyState(icon: .star, title: String(localized: "No reviews yet", bundle: #bundle), message: String(localized: "Reviews will show up here once they are written.", bundle: #bundle))
         } else {
             Color.clear.frame(height: 12)
             ForEach(profile.reviews, id: \.id) { review in
@@ -189,9 +189,9 @@ struct ProfileReviewsTab: View {
 extension ProfileLibrarySort {
     var label: String {
         switch self {
-        case .playedRecently: "Played recently"
-        case .playtime: "Playtime"
-        case .achievements: "Achievements earned"
+        case .playedRecently: String(localized: "Played recently", bundle: #bundle)
+        case .playtime: String(localized: "Playtime", bundle: #bundle)
+        case .achievements: String(localized: "Achievements earned", bundle: #bundle)
         }
     }
 }
@@ -199,9 +199,9 @@ extension ProfileLibrarySort {
 extension ProfileLibraryPlatform {
     var label: String {
         switch self {
-        case .all: "All"
-        case .pc: "PC"
-        case .classics: "Classics"
+        case .all: String(localized: "All", bundle: #bundle)
+        case .pc: String(localized: "PC", bundle: #bundle)
+        case .classics: String(localized: "Classics", bundle: #bundle)
         }
     }
 }

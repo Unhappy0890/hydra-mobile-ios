@@ -69,8 +69,8 @@ struct LibrarySavedFilters: Codable, Equatable, Sendable {
 }
 
 enum LibraryCopy {
-    static let offline = "You're offline. Try again once you're connected."
-    static let hideFailed = "Couldn't change that. Try again."
+    static let offline = String(localized: "You're offline. Try again once you're connected.", bundle: #bundle)
+    static let hideFailed = String(localized: "Couldn't change that. Try again.", bundle: #bundle)
 }
 
 @MainActor @Observable
@@ -315,7 +315,7 @@ final class LibraryViewModel {
             syncing = false
             recompute()
             if let synced {
-                if synced { send("Library synced", style: .success) } else { send("Failed to sync library", style: .failure) }
+                if synced { send(String(localized: "Library synced", bundle: #bundle), style: .success) } else { send(String(localized: "Failed to sync library", bundle: #bundle), style: .failure) }
             }
         }
         await task.value
@@ -325,8 +325,8 @@ final class LibraryViewModel {
     func toggleFavorite(_ gameId: String) -> Task<Void, Never>? {
         guard let wasFavorite = gameFor(gameId)?.isFavorite else { return nil }
         return launchEdit(
-            ok: wasFavorite ? "Game removed from favorites" : "Game added to favorites",
-            failed: "Failed to update favorites",
+            ok: wasFavorite ? String(localized: "Game removed from favorites", bundle: #bundle) : String(localized: "Game added to favorites", bundle: #bundle),
+            failed: String(localized: "Failed to update favorites", bundle: #bundle),
             edit: EditKey(gameId: gameId, action: "favorite")
         ) { [library] in try await library.toggleFavorite(gameId: gameId) }
     }
@@ -335,8 +335,8 @@ final class LibraryViewModel {
     func toggleCollection(gameId: String, collectionId: String) -> Task<Void, Never>? {
         guard gameFor(gameId) != nil else { return nil }
         return launchEdit(
-            ok: "Collection updated",
-            failed: "Failed to update collection",
+            ok: String(localized: "Collection updated", bundle: #bundle),
+            failed: String(localized: "Failed to update collection", bundle: #bundle),
             edit: EditKey(gameId: gameId, action: "collection:\(collectionId)")
         ) { [weak self, library] in
             guard let current = await self?.gameFor(gameId)?.collectionIds else { return false }
@@ -350,8 +350,8 @@ final class LibraryViewModel {
     func togglePin(_ gameId: String) -> Task<Void, Never>? {
         guard let pinned = gameFor(gameId)?.isPinned else { return nil }
         return launchEdit(
-            ok: pinned ? "Game removed from pinned" : "Game added to pinned",
-            failed: "Failed to update pin",
+            ok: pinned ? String(localized: "Game removed from pinned", bundle: #bundle) : String(localized: "Game added to pinned", bundle: #bundle),
+            failed: String(localized: "Failed to update pin", bundle: #bundle),
             edit: EditKey(gameId: gameId, action: "pin")
         ) { [library] in try await library.setPinned(gameId: gameId, pinned: !pinned) }
     }
@@ -371,9 +371,9 @@ final class LibraryViewModel {
                 ids.insert(collection.id)
                 _ = try? await library.setCollections(gameId: addGameId, collectionIds: ids)
             }
-            send("Collection created", style: .success)
-        case .limitReached: send("Collection limit reached", style: .failure)
-        case .failed: send("Failed to create collection", style: .failure)
+            send(String(localized: "Collection created", bundle: #bundle), style: .success)
+        case .limitReached: send(String(localized: "Collection limit reached", bundle: #bundle), style: .failure)
+        case .failed: send(String(localized: "Failed to create collection", bundle: #bundle), style: .failure)
         case .nameInUse: break
         }
         return result
@@ -386,16 +386,16 @@ final class LibraryViewModel {
         }
         let result = await collectionResult { try await self.library.renameCollection(collectionId: collectionId, name: name) }
         switch result {
-        case .saved: send("Collection renamed", style: .success)
+        case .saved: send(String(localized: "Collection renamed", bundle: #bundle), style: .success)
         case .nameInUse: break
-        case .limitReached, .failed: send("Failed to rename collection", style: .failure)
+        case .limitReached, .failed: send(String(localized: "Failed to rename collection", bundle: #bundle), style: .failure)
         }
         return result
     }
 
     @discardableResult
     func deleteCollection(_ collectionId: String) -> Task<Void, Never> {
-        launchEdit(ok: "Collection deleted", failed: "Failed to delete collection") { [library] in
+        launchEdit(ok: String(localized: "Collection deleted", bundle: #bundle), failed: String(localized: "Failed to delete collection", bundle: #bundle)) { [library] in
             try await library.deleteCollection(collectionId: collectionId)
         }
     }
@@ -403,35 +403,35 @@ final class LibraryViewModel {
     @discardableResult
     func saveCollectionOrder(collectionId: String, gameIds: [String]) -> Task<Void, Never> {
         if uiState.collectionFilter.customID == collectionId { onSortSelect(.custom) }
-        return launchEdit(ok: "Order saved", failed: "Couldn't save the new order") { [library] in
+        return launchEdit(ok: String(localized: "Order saved", bundle: #bundle), failed: String(localized: "Couldn't save the new order", bundle: #bundle)) { [library] in
             try await library.setCollectionOrder(collectionId: collectionId, gameIds: gameIds)
         }
     }
 
     @discardableResult
     func resetCollectionOrder(_ collectionId: String) -> Task<Void, Never> {
-        launchEdit(ok: "Custom order reset", failed: "Couldn't save the new order") { [library] in
+        launchEdit(ok: String(localized: "Custom order reset", bundle: #bundle), failed: String(localized: "Couldn't save the new order", bundle: #bundle)) { [library] in
             try await library.setCollectionOrder(collectionId: collectionId, gameIds: [])
         }
     }
 
     @discardableResult
     func updatePlaytime(gameId: String, hydraMinutes: Int) -> Task<Void, Never> {
-        launchEdit(ok: "Playtime updated successfully", failed: "Failed to update playtime") { [library] in
+        launchEdit(ok: String(localized: "Playtime updated successfully", bundle: #bundle), failed: String(localized: "Failed to update playtime", bundle: #bundle)) { [library] in
             try await library.updatePlaytime(gameId: gameId, hydraMinutes: hydraMinutes)
         }
     }
 
     @discardableResult
     func resetPlaytime(_ gameId: String) -> Task<Void, Never> {
-        launchEdit(ok: "Playtime reset successfully", failed: "Failed to reset playtime") { [library] in
+        launchEdit(ok: String(localized: "Playtime reset successfully", bundle: #bundle), failed: String(localized: "Failed to reset playtime", bundle: #bundle)) { [library] in
             try await library.resetPlaytime(gameId: gameId)
         }
     }
 
     @discardableResult
     func resetAchievements(_ gameId: String) -> Task<Void, Never> {
-        launchEdit(ok: "Achievements successfully reset", failed: "Failed to reset achievements") { [library] in
+        launchEdit(ok: String(localized: "Achievements successfully reset", bundle: #bundle), failed: String(localized: "Failed to reset achievements", bundle: #bundle)) { [library] in
             try await library.resetAchievements(gameId: gameId)
         }
     }
@@ -463,14 +463,14 @@ final class LibraryViewModel {
         if !offline { removed = (try? await library.removeFromLibrary(gameId: gameId)) ?? false }
         pendingRemovals.remove(gameId)
         recompute()
-        if !removed { send(offline ? LibraryCopy.offline : "Failed to remove from library", style: .failure) }
+        if !removed { send(offline ? LibraryCopy.offline : String(localized: "Failed to remove from library", bundle: #bundle), style: .failure) }
     }
 
     @discardableResult
     func toggleHiddenFromOthers(_ gameId: String) -> Task<Void, Never>? {
         guard let hidden = gameFor(gameId)?.isHiddenFromOthers else { return nil }
         return launchEdit(
-            ok: hidden ? "Visible to other people again" : "Hidden from other people",
+            ok: hidden ? String(localized: "Visible to other people again", bundle: #bundle) : String(localized: "Hidden from other people", bundle: #bundle),
             failed: LibraryCopy.hideFailed,
             edit: EditKey(gameId: gameId, action: "hide-from-others")
         ) { [library] in try await library.setHiddenFromOthers(gameId: gameId, hidden: !hidden) }
@@ -479,7 +479,7 @@ final class LibraryViewModel {
     @discardableResult
     func moveToHiddenGames(_ gameId: String) -> Task<Void, Never> {
         launchEdit(
-            ok: "Moved to Hidden games",
+            ok: String(localized: "Moved to Hidden games", bundle: #bundle),
             failed: LibraryCopy.hideFailed,
             edit: EditKey(gameId: gameId, action: "move-to-hidden")
         ) { [library] in try await library.moveToHiddenGames(gameId: gameId) }

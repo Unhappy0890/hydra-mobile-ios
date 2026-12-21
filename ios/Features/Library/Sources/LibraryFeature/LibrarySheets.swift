@@ -33,7 +33,7 @@ struct GameActionsSheet: View {
             // hyphenated pieces; it moves to VoiceOver's value there.
             let membership = membershipSummary
             let showsMembership = !membership.isEmpty && !typeSize.isAccessibilitySize
-            SheetActionItem("Collection", systemImage: HydraIcon.folder.symbol, action: { dismiss(onCollection) }) {
+            SheetActionItem(String(localized: "Collection", bundle: #bundle), systemImage: HydraIcon.folder.symbol, action: { dismiss(onCollection) }) {
                 HStack(spacing: 6) {
                     if showsMembership {
                         Text(membership).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary).lineLimit(1)
@@ -43,19 +43,19 @@ struct GameActionsSheet: View {
                 .frame(maxWidth: showsMembership ? 160 : nil, alignment: .trailing)
             }
             .accessibilityValue(showsMembership ? "" : membership)
-            SheetActionItem(game.isPinned ? "Unpin game" : "Pin game", systemImage: HydraIcon.pin.symbol) { dismiss(onTogglePin) }
+            SheetActionItem(game.isPinned ? String(localized: "Unpin game", bundle: #bundle) : String(localized: "Pin game", bundle: #bundle), systemImage: HydraIcon.pin.symbol) { dismiss(onTogglePin) }
             SheetActionItem(
-                game.isHiddenFromOthers ? "Show to others" : "Hide from others",
+                game.isHiddenFromOthers ? String(localized: "Show to others", bundle: #bundle) : String(localized: "Hide from others", bundle: #bundle),
                 systemImage: (game.isHiddenFromOthers ? HydraIcon.eye : HydraIcon.eyeOff).symbol
             ) { dismiss(onToggleHiddenFromOthers) }
-            SheetActionItem("Move to Hidden games", systemImage: HydraIcon.lock.symbol) { dismiss(onMoveToHidden) }
+            SheetActionItem(String(localized: "Move to Hidden games", bundle: #bundle), systemImage: HydraIcon.lock.symbol) { dismiss(onMoveToHidden) }
             // Customize and Properties open the same page, as on Android.
-            SheetActionItem("Customize", systemImage: HydraIcon.palette.symbol) { dismiss(onProperties) }
-            SheetActionItem("Properties", systemImage: HydraIcon.pencil.symbol, action: { dismiss(onProperties) }) {
+            SheetActionItem(String(localized: "Customize", bundle: #bundle), systemImage: HydraIcon.palette.symbol) { dismiss(onProperties) }
+            SheetActionItem(String(localized: "Properties", bundle: #bundle), systemImage: HydraIcon.pencil.symbol, action: { dismiss(onProperties) }) {
                 chevron.font(.footnote).foregroundStyle(HydraColors.secondary)
             }
             HydraDivider(color: HydraColors.border).padding(.vertical, 6)
-            SheetActionItem("Remove from library", systemImage: HydraIcon.trash.symbol, destructive: true) { dismiss(onRemove) }
+            SheetActionItem(String(localized: "Remove from library", bundle: #bundle), systemImage: HydraIcon.trash.symbol, destructive: true) { dismiss(onRemove) }
         }
         .padding(.bottom, 16)
         .fittedSheet()
@@ -83,13 +83,13 @@ struct GameActionsSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Open game page for \(game.game.title)")
+        .accessibilityLabel(String(localized: "Open game page for \(game.game.title)", bundle: #bundle))
     }
 
     /// "Favorites, Road trip": what the game already belongs to.
     private var membershipSummary: String {
         var names: [String] = []
-        if game.isFavorite { names.append("Favorites") }
+        if game.isFavorite { names.append(String(localized: "Favorites", bundle: #bundle)) }
         names += collections.filter { game.collectionIds.contains($0.id) }.map(\.name)
         return names.joined(separator: ", ")
     }
@@ -101,10 +101,10 @@ private struct StoreCopies: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Overline("In your stores")
+            Overline(String(localized: "In your stores", bundle: #bundle))
             HStack(spacing: 8) {
-                tile(.steamLibrary, "Steam", game.steamPlaytimeMinutes)
-                tile(.epicLogo, "Epic", game.epicPlaytimeMinutes)
+                tile(.steamLibrary, String(localized: "Steam", bundle: #bundle), game.steamPlaytimeMinutes)
+                tile(.epicLogo, String(localized: "Epic", bundle: #bundle), game.epicPlaytimeMinutes)
             }
         }
         .padding(.horizontal, 24)
@@ -131,10 +131,11 @@ private struct StoreCopies: View {
 }
 
 func gameMeta(_ game: LibraryGame) -> String {
-    guard !(game.playtimeMinutes == 0 && game.lastPlayedAt == nil) else { return "Not played yet" }
-    let played = "\(formatPlaytime(game.playtimeMinutes)) played"
+    guard !(game.playtimeMinutes == 0 && game.lastPlayedAt == nil) else { return String(localized: "Not played yet", bundle: #bundle) }
+    let played = String(localized: "\(formatPlaytime(game.playtimeMinutes)) played", bundle: #bundle)
     guard let lastPlayed = game.lastPlayedAt else { return played }
-    return "\(played) · Last played \(formatRelativeTime(lastPlayed).lowercased())"
+    let last = String(localized: "Last played \(formatRelativeTime(lastPlayed, inSentence: true))", bundle: #bundle)
+    return "\(played) · \(last)"
 }
 
 /// The desktop's Collection submenu: Favorites first, then each collection. Toggling keeps the
@@ -152,7 +153,7 @@ struct GameCollectionSheet: View {
             MembershipRow(
                 icon: game.isFavorite ? .heartFilled : .heart,
                 tint: game.isFavorite ? HydraColors.favorite : HydraColors.secondary,
-                label: "Favorites",
+                label: String(localized: "Favorites", bundle: #bundle),
                 checked: game.isFavorite,
                 onToggle: onToggleFavorite
             )
@@ -168,12 +169,12 @@ struct GameCollectionSheet: View {
             }
         }
         .fittedSheet {
-            SheetTitle("Collection", subtitle: game.game.title)
+            SheetTitle(String(localized: "Collection", bundle: #bundle), subtitle: game.game.title)
         } footer: {
             VStack(spacing: 0) {
                 HydraDivider(color: HydraColors.border).padding(.vertical, 6)
-                SheetActionItem("Create collection", systemImage: HydraIcon.plus.symbol) { dismiss(onCreate) }
-                Button { dismiss {} } label: { Text("Done").frame(maxWidth: .infinity) }
+                SheetActionItem(String(localized: "Create collection", bundle: #bundle), systemImage: HydraIcon.plus.symbol) { dismiss(onCreate) }
+                Button { dismiss {} } label: { Text("Done", bundle: #bundle).frame(maxWidth: .infinity) }
                     .hydraButton(.primary)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
@@ -231,15 +232,15 @@ struct SortFilterSheet: View {
         }
         .padding(.horizontal, 24)
         .fittedSheet {
-            SheetTitle("Sort & filter") {
-                if canReset { Button("Reset", action: model.resetSortAndFilters).hydraButton(.text) }
+            SheetTitle(String(localized: "Sort & filter", bundle: #bundle)) {
+                if canReset { Button(String(localized: "Reset", bundle: #bundle), action: model.resetSortAndFilters).hydraButton(.text) }
             }
         } footer: {
             VStack(spacing: 0) {
                 HydraDivider(color: HydraColors.border).padding(.top, 12)
                 let count = state.games.count
                 Button { dismiss {} } label: {
-                    Text("Show \(count) \(count == 1 ? "game" : "games")").frame(maxWidth: .infinity)
+                    Text("Show \(count) games", bundle: #bundle).frame(maxWidth: .infinity)
                 }
                 .hydraButton(.primary)
                 .padding(.horizontal, 16)
@@ -251,16 +252,16 @@ struct SortFilterSheet: View {
 
     private var sortSection: some View {
         let customCollection = state.collectionFilter.customID != nil
-        return SheetSection("Sort by") {
+        return SheetSection(String(localized: "Sort by", bundle: #bundle)) {
             ForEach(LibrarySort.allCases.filter { $0 != .custom || customCollection }, id: \.self) { sort in
                 SheetChip(sort.label, selected: sort == state.sort) { model.onSortSelect(sort) }
             }
             if customCollection {
-                SheetChip("Reorder games", selected: false, onClick: { dismiss(onReorder) }, icon: .gripVertical)
+                SheetChip(String(localized: "Reorder games", bundle: #bundle), selected: false, onClick: { dismiss(onReorder) }, icon: .gripVertical)
             }
         } footer: {
             if state.sort != .custom {
-                HydraSwitch("Favorites first", isOn: Binding(
+                HydraSwitch(String(localized: "Favorites first", bundle: #bundle), isOn: Binding(
                     get: { state.favoritesFirst },
                     set: { _ in model.onFavoritesFirstToggle() }
                 ))
@@ -271,7 +272,7 @@ struct SortFilterSheet: View {
 
     private var viewModeSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Overline("View mode")
+            Overline(String(localized: "View mode", bundle: #bundle))
             HydraSegmented(
                 LibraryViewMode.allCases,
                 selection: Binding(get: { state.viewMode }, set: model.onViewModeSelect),
@@ -289,10 +290,10 @@ struct SortFilterSheet: View {
 
     private var collectionsSection: some View {
         let selected = state.collectionFilter
-        return SheetSection("Collections") {
-            SheetChip("All games", selected: selected == .all) { model.onCollectionSelect(.all) }
+        return SheetSection(String(localized: "Collections", bundle: #bundle)) {
+            SheetChip(String(localized: "All games", bundle: #bundle), selected: selected == .all) { model.onCollectionSelect(.all) }
             SheetChip(
-                "Favorites",
+                String(localized: "Favorites", bundle: #bundle),
                 selected: selected == .favorites,
                 onClick: { model.onCollectionSelect(.favorites) },
                 icon: selected == .favorites ? .heartFilled : .heart
@@ -306,20 +307,20 @@ struct SortFilterSheet: View {
                     onClick: { model.onCollectionSelect(filter) },
                     icon: isSelected ? .folderFilled : .folder,
                     onLongClick: { dismiss { onCollectionOptions(collection) } },
-                    onLongClickLabel: "Options for \(collection.name)"
+                    onLongClickLabel: String(localized: "Options for \(collection.name)", bundle: #bundle)
                 )
             }
-            SheetChip("Hidden games", selected: false, onClick: { dismiss(onHiddenGames) }, icon: .lock)
+            SheetChip(String(localized: "Hidden games", bundle: #bundle), selected: false, onClick: { dismiss(onHiddenGames) }, icon: .lock)
         } action: {
-            Button { dismiss(onCreateCollection) } label: { Label("New", hydraIcon: .plus) }
+            Button { dismiss(onCreateCollection) } label: { Label(String(localized: "New", bundle: #bundle), hydraIcon: .plus) }
                 .hydraButton(.text, size: .small)
-                .accessibilityLabel("New collection")
+                .accessibilityLabel(String(localized: "New collection", bundle: #bundle))
         }
     }
 
     private var sourcesSection: some View {
-        SheetSection("Libraries") {
-            SheetChip("All Libraries", selected: state.sources.isEmpty, onClick: { model.onSourcesChange([]) }, icon: .layers, role: .checkbox)
+        SheetSection(String(localized: "Libraries", bundle: #bundle)) {
+            SheetChip(String(localized: "All Libraries", bundle: #bundle), selected: state.sources.isEmpty, onClick: { model.onSourcesChange([]) }, icon: .layers, role: .checkbox)
             ForEach(LibrarySource.allCases, id: \.self) { source in
                 SheetChip(
                     source.label,
@@ -338,8 +339,8 @@ struct SortFilterSheet: View {
 
     /// The desktop's multi-select: unticking the last console means all of them.
     private var consolesSection: some View {
-        SheetSection("Consoles") {
-            SheetChip("All Consoles", selected: state.consoles.isEmpty, onClick: { model.onConsolesChange([]) }, role: .checkbox)
+        SheetSection(String(localized: "Consoles", bundle: #bundle)) {
+            SheetChip(String(localized: "All Consoles", bundle: #bundle), selected: state.consoles.isEmpty, onClick: { model.onConsolesChange([]) }, role: .checkbox)
             ForEach(state.availableConsoles, id: \.self) { console in
                 SheetChip(
                     classicsBadgeLabel(platform: console) ?? console,
@@ -377,21 +378,21 @@ struct CollectionOptionsSheet: View {
                     .background(HydraColors.surfaceHigh, in: .hydraRounded(HydraRadius.medium))
                 VStack(alignment: .leading) {
                     Text(collection.name).font(.system(.headline, weight: .semibold)).foregroundStyle(HydraColors.muted).lineLimit(2)
-                    Text("\(gameCount) \(gameCount == 1 ? "game" : "games")").font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
+                    Text("\(gameCount) games", bundle: #bundle).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 16)
             HydraDivider(color: HydraColors.border).padding(.bottom, 6)
-            SheetActionItem("Rename collection", systemImage: HydraIcon.pencil.symbol) { dismiss(onRename) }
+            SheetActionItem(String(localized: "Rename collection", bundle: #bundle), systemImage: HydraIcon.pencil.symbol) { dismiss(onRename) }
             if gameCount > 1 {
-                SheetActionItem("Reorder games", systemImage: HydraIcon.gripVertical.symbol) { dismiss(onReorder) }
+                SheetActionItem(String(localized: "Reorder games", bundle: #bundle), systemImage: HydraIcon.gripVertical.symbol) { dismiss(onReorder) }
             }
             if hasCustomOrder {
-                SheetActionItem("Reset custom order", systemImage: HydraIcon.sync.symbol) { dismiss(onResetOrder) }
+                SheetActionItem(String(localized: "Reset custom order", bundle: #bundle), systemImage: HydraIcon.sync.symbol) { dismiss(onResetOrder) }
             }
-            SheetActionItem("Delete collection", systemImage: HydraIcon.trash.symbol, destructive: true) { dismiss(onDelete) }
+            SheetActionItem(String(localized: "Delete collection", bundle: #bundle), systemImage: HydraIcon.trash.symbol, destructive: true) { dismiss(onDelete) }
         }
         .padding(.bottom, 16)
         .fittedSheet()

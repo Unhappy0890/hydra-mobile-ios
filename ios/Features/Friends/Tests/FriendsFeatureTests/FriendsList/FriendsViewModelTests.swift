@@ -348,12 +348,6 @@ struct RecentRowsTests {
         #expect(newMessagesLabel(4) == "4 new messages")
     }
 
-    @Test func lowercaseFirstOnlyTouchesTheFirstLetter() {
-        #expect(lowercaseFirst("Yesterday") == "yesterday")
-        #expect(lowercaseFirst("5 minutes ago") == "5 minutes ago")
-        #expect(lowercaseFirst("") == "")
-    }
-
     @Test func confirmationCopyNamesTheUser() {
         let block = FriendConfirmation(type: .block, user: FakeData.ana)
         #expect(block.title == "Block Ana?")

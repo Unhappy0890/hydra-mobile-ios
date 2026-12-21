@@ -20,7 +20,8 @@ let package = Package(
                 .product(name: "HydraData", package: "HydraKit"),
                 .product(name: "HydraDesign", package: "HydraDesign"),
                 .product(name: "HydraUI", package: "HydraDesign"),
-            ]
+            ],
+            resources: [.process("Resources")]
         ),
         .testTarget(name: "HomeFeatureTests", dependencies: ["HomeFeature"]),
     ]

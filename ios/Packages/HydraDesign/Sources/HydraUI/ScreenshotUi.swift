@@ -73,8 +73,8 @@ public struct ScreenshotMedia: View {
                 .contentShape(ScreenshotStyle.mediaShape)
         }
         .buttonStyle(PressHighlightStyle(shape: ScreenshotStyle.mediaShape))
-        .accessibilityLabel(covered ? "Spoiler, tap to reveal" : screenshot.description ?? "Open screenshot")
-        .accessibilityHint(!covered && screenshot.description != nil ? "Open screenshot" : "")
+        .accessibilityLabel(covered ? String(localized: "Spoiler, tap to reveal", bundle: #bundle) : screenshot.description ?? String(localized: "Open screenshot", bundle: #bundle))
+        .accessibilityHint(!covered && screenshot.description != nil ? String(localized: "Open screenshot", bundle: #bundle) : "")
     }
 
     private func image(_ url: String) -> some View {
@@ -102,7 +102,7 @@ struct SpoilerLabel: View {
     var body: some View {
         VStack(spacing: 8) {
             HydraIconImage(.eyeOff).font(.system(size: 16, weight: .medium))
-            Text("Spoiler, tap to reveal").font(HydraFont.labelMedium)
+            Text("Spoiler, tap to reveal", bundle: #bundle).font(HydraFont.labelMedium)
         }
         .foregroundStyle(HydraColors.muted)
         .padding(8)
@@ -150,7 +150,7 @@ public struct ScreenshotStats: View {
     }
 
     public var body: some View {
-        let likes = plural(screenshot.likes, one: "like", other: "likes")
+        let likes = String(localized: "\(screenshot.likes) likes", bundle: #bundle)
         HStack(spacing: 4) {
             let chip = ScreenshotGlassChip(
                 text: "\(screenshot.likes)",
@@ -166,7 +166,7 @@ public struct ScreenshotStats: View {
                 }
                     .buttonStyle(PressHighlightStyle(shape: ScreenshotStyle.chipShape, insets: EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10)))
                     .padding(-10)
-                    .accessibilityLabel("\(screenshot.likedByMe ? "Unlike" : "Like"), \(likes)")
+                    .accessibilityLabel("\(screenshot.likedByMe ? String(localized: "Unlike", bundle: #bundle) : String(localized: "Like", bundle: #bundle)), \(likes)")
                     .accessibilityAddTraits(.isToggle)
                     .accessibilityAddTraits(screenshot.likedByMe ? .isSelected : [])
             } else {
@@ -175,7 +175,7 @@ public struct ScreenshotStats: View {
             if showComments {
                 ScreenshotGlassChip(text: "\(screenshot.comments)", icon: .message)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(plural(screenshot.comments, one: "comment", other: "comments"))
+                    .accessibilityLabel(String(localized: "\(screenshot.comments) comments", bundle: #bundle))
             }
         }
     }
@@ -214,8 +214,8 @@ public struct ScreenshotVisibilityBadge: View {
 func screenshotVisibilityBadge(_ screenshot: Screenshot) -> (icon: HydraIcon, label: String)? {
     guard screenshot.isMine else { return nil }
     switch screenshot.visibility {
-    case .private: return (.lock, "Only me")
-    case .friendsOnly: return (.friends, "Friends only")
+    case .private: return (.lock, String(localized: "Only me", bundle: #bundle))
+    case .friendsOnly: return (.friends, String(localized: "Friends only", bundle: #bundle))
     case .public, nil: return nil
     }
 }
@@ -320,7 +320,7 @@ struct ScreenshotAuthorChip: View {
 
 /// The screenshot's game: its title, "Custom game" for a custom one, else "Unknown game".
 public func screenshotGameTitle(_ screenshot: Screenshot) -> String {
-    screenshot.game.title ?? (screenshot.game.isCustom ? "Custom game" : "Unknown game")
+    screenshot.game.title ?? (screenshot.game.isCustom ? String(localized: "Custom game", bundle: #bundle) : String(localized: "Unknown game", bundle: #bundle))
 }
 
 #Preview("Screenshot cards") {

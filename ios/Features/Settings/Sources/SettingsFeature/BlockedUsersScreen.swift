@@ -35,16 +35,16 @@ struct BlockedUsersContent: View {
                 ProgressView().tint(HydraColors.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
             case .error:
                 EmptyState(
-                    icon: .info, title: "Couldn't load blocked users", message: "Check your connection and try again."
+                    icon: .info, title: String(localized: "Couldn't load blocked users", bundle: #bundle), message: String(localized: "Check your connection and try again.", bundle: #bundle)
                 ) {
-                    Button { Task { await model.load() } } label: { Label("Retry", hydraIcon: .sync) }
+                    Button { Task { await model.load() } } label: { Label(String(localized: "Retry", bundle: #bundle), hydraIcon: .sync) }
                         .hydraButton(.outline)
                 }
             case let .success(users, unblocking):
                 if users.isEmpty {
                     EmptyState(
-                        icon: .ban, title: "No blocked users",
-                        message: "People you block show up here, and you can unblock them at any time."
+                        icon: .ban, title: String(localized: "No blocked users", bundle: #bundle),
+                        message: String(localized: "People you block show up here, and you can unblock them at any time.", bundle: #bundle)
                     )
                 } else {
                     List(users, id: \.user.id) { blocked in
@@ -58,7 +58,7 @@ struct BlockedUsersContent: View {
             }
         }
         .background(HydraColors.background)
-        .navigationTitle("Blocked users")
+        .navigationTitle(String(localized: "Blocked users", bundle: #bundle))
         .navigationBarTitleDisplayMode(.inline)
         .task {
             for await event in model.events() {
@@ -88,7 +88,7 @@ struct BlockedUsersContent: View {
                             .foregroundStyle(HydraColors.muted)
                             .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                         if blocked.blockedAt > 0 {
-                            Text("Blocked on \(Date(timeIntervalSince1970: TimeInterval(blocked.blockedAt) / 1000).formatted(date: .abbreviated, time: .omitted))")
+                            Text("Blocked on \(Date(timeIntervalSince1970: TimeInterval(blocked.blockedAt) / 1000).formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(DeviceLocale.current)))", bundle: #bundle)
                                 .font(HydraFont.bodySmall)
                                 .foregroundStyle(HydraColors.secondary)
                         }
@@ -98,7 +98,7 @@ struct BlockedUsersContent: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            Button("Unblock") { Task { await model.unblock(blocked) } }
+            Button(String(localized: "Unblock", bundle: #bundle)) { Task { await model.unblock(blocked) } }
                 .hydraButton(.outline, size: .regular)
                 .disabled(unblocking)
         }

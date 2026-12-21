@@ -45,8 +45,8 @@ import Testing
         // The DASH stream can't play here, so it's left out rather than shown as a dead button.
         #expect(media == [
             GameMedia(type: .video, thumbnailUrl: "https://img/v1.jpg", fullUrl: "https://cdn/v1/manifest.m3u8", title: "Launch Trailer"),
-            GameMedia(type: .screenshot, thumbnailUrl: "https://img/1.jpg", fullUrl: "https://img/1.jpg", title: "Screenshot 1"),
-            GameMedia(type: .screenshot, thumbnailUrl: "https://img/2.jpg", fullUrl: "https://img/2.jpg", title: "Screenshot 2"),
+            GameMedia(type: .screenshot, thumbnailUrl: "https://img/1.jpg", fullUrl: "https://img/1.jpg"),
+            GameMedia(type: .screenshot, thumbnailUrl: "https://img/2.jpg", fullUrl: "https://img/2.jpg"),
         ])
     }
 
@@ -55,6 +55,6 @@ import Testing
             {"screenshots":["https://img/1.jpg"],"videos":[{"url":"https://cdn/t.mp4?sig=1","contentType":null}]}
             """)
 
-        #expect(page.toMedia().first == GameMedia(type: .video, thumbnailUrl: "https://img/1.jpg", fullUrl: "https://cdn/t.mp4?sig=1", title: "Trailer"))
+        #expect(page.toMedia().first == GameMedia(type: .video, thumbnailUrl: "https://img/1.jpg", fullUrl: "https://cdn/t.mp4?sig=1"))
     }
 }

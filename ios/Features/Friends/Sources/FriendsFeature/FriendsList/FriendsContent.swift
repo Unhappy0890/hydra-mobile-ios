@@ -46,8 +46,8 @@ struct FriendsContent: View {
                 // Friends, requests and friend codes all need a Hydra account.
                 SignInPrompt(
                     icon: .friends,
-                    title: "Sign in to add friends",
-                    message: "See what your friends are playing and share your friend code."
+                    title: String(localized: "Sign in to add friends", bundle: #bundle),
+                    message: String(localized: "See what your friends are playing and share your friend code.", bundle: #bundle)
                 )
             } else if let success {
                 FriendsList(
@@ -72,11 +72,11 @@ struct FriendsContent: View {
         // drawer reshaped the bar and left the title large or small depending on timing.
         .friendsSearch(account.signedIn, text: query)
         .background(HydraColors.background)
-        .navigationTitle("Friends")
+        .navigationTitle(String(localized: "Friends", bundle: #bundle))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text("Friends")
+                Text("Friends", bundle: #bundle)
                     .font(HydraFont.titleLarge)
                     .foregroundStyle(HydraColors.muted)
                     .lineLimit(1)
@@ -87,7 +87,7 @@ struct FriendsContent: View {
                 DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { sheet = .picker } label: {
-                        Label("New conversation", hydraIcon: .pencil)
+                        Label(String(localized: "New conversation", bundle: #bundle), hydraIcon: .pencil)
                     }
                     .disabled(allFriends.isEmpty)
                 }
@@ -108,7 +108,7 @@ struct FriendsContent: View {
                 case .block: model.blockUser(confirmation.user.id)
                 }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(String(localized: "Cancel", bundle: #bundle), role: .cancel) {}
         } message: { confirmation in
             Text(confirmation.message)
         }
@@ -253,13 +253,13 @@ extension FriendsEvent {
     /// The toast Android's snackbar shows for each.
     var toast: Toast {
         switch self {
-        case .accepted: Toast("Friend request accepted", style: .success)
-        case .refused: Toast("Friend request refused", style: .success)
-        case .cancelled: Toast("Request cancelled", style: .success)
-        case .removed: Toast("Friend removed", style: .success)
-        case .blocked: Toast("User blocked successfully", style: .success)
-        case .failed: Toast("That didn't go through. Try again.", style: .failure)
-        case .offline: Toast("You're offline. Try again once you're connected.", style: .failure)
+        case .accepted: Toast(String(localized: "Friend request accepted", bundle: #bundle), style: .success)
+        case .refused: Toast(String(localized: "Friend request refused", bundle: #bundle), style: .success)
+        case .cancelled: Toast(String(localized: "Request cancelled", bundle: #bundle), style: .success)
+        case .removed: Toast(String(localized: "Friend removed", bundle: #bundle), style: .success)
+        case .blocked: Toast(String(localized: "User blocked successfully", bundle: #bundle), style: .success)
+        case .failed: Toast(String(localized: "That didn't go through. Try again.", bundle: #bundle), style: .failure)
+        case .offline: Toast(String(localized: "You're offline. Try again once you're connected.", bundle: #bundle), style: .failure)
         }
     }
 
@@ -296,7 +296,7 @@ private struct FriendsList: View {
         let needle = model.query.trimmingCharacters(in: .whitespacesAndNewlines)
         let conversations = recent.conversations ?? []
         let shownRecent = conversations.filter { FriendsViewModel.nameMatches($0.conversation.friend.displayName, needle) }
-        let shownOfficial = recent.official.flatMap { FriendsViewModel.nameMatches("Hydra", needle) ? $0 : nil }
+        let shownOfficial = recent.official.flatMap { FriendsViewModel.nameMatches(String(localized: "Hydra", bundle: #bundle), needle) ? $0 : nil }
         let chatting = Set(conversations.map(\.conversation.friend.id))
         let online = state.online.filter { !chatting.contains($0.user.id) }
         let offline = state.offline.filter { !chatting.contains($0.user.id) }
@@ -319,7 +319,7 @@ private struct FriendsList: View {
 
                 if hasRecent {
                     ExpandableSectionHeader(
-                        "Recent",
+                        String(localized: "Recent", bundle: #bundle),
                         isExpanded: expansion.recent.wrappedValue,
                         onToggle: { toggle(expansion.recent) }
                     )
@@ -340,7 +340,7 @@ private struct FriendsList: View {
 
                 if !online.isEmpty {
                     ExpandableSectionHeader(
-                        "Online",
+                        String(localized: "Online", bundle: #bundle),
                         isExpanded: expansion.online.wrappedValue,
                         onToggle: { toggle(expansion.online) },
                         leading: { StatusDot(HydraColors.success) },
@@ -351,7 +351,7 @@ private struct FriendsList: View {
 
                 if !offline.isEmpty {
                     ExpandableSectionHeader(
-                        "Offline",
+                        String(localized: "Offline", bundle: #bundle),
                         isExpanded: expansion.offline.wrappedValue,
                         onToggle: { toggle(expansion.offline) },
                         leading: { StatusDot(HydraColors.offline) },
@@ -384,15 +384,15 @@ private struct FriendsList: View {
     @ViewBuilder
     private var emptyState: some View {
         if state.isFiltering {
-            EmptyState(icon: .search, title: "No friends found", message: "Try a different name.")
+            EmptyState(icon: .search, title: String(localized: "No friends found", bundle: #bundle), message: String(localized: "Try a different name.", bundle: #bundle))
         } else if !state.hasRequests {
             EmptyState(
                 icon: .friends,
-                title: "No friends yet",
-                message: "You haven't added any friends yet. Share your friend code to get started."
+                title: String(localized: "No friends yet", bundle: #bundle),
+                message: String(localized: "You haven't added any friends yet. Share your friend code to get started.", bundle: #bundle)
             ) {
                 Button(action: onAddFriendClick) {
-                    Label("Add friend", hydraIcon: .userPlus)
+                    Label(String(localized: "Add friend", bundle: #bundle), hydraIcon: .userPlus)
                 }
                 .hydraButton(.primary)
             }
@@ -408,7 +408,7 @@ private struct FriendsList: View {
             } else if paging.olderFailed {
                 RecentOlderFailed(onRetry: recent.loadMore)
             } else if paging.firstPageFailed {
-                RecentOlderFailed(message: "Couldn't load conversations", onRetry: recent.loadMore)
+                RecentOlderFailed(message: String(localized: "Couldn't load conversations", bundle: #bundle), onRetry: recent.loadMore)
             } else {
                 Color.clear.frame(height: 1)
             }
@@ -429,7 +429,7 @@ private extension View {
     @ViewBuilder
     func friendsSearch(_ enabled: Bool, text: Binding<String>) -> some View {
         if enabled {
-            searchable(text: text, placement: .toolbar, prompt: "Search friends")
+            searchable(text: text, placement: .toolbar, prompt: String(localized: "Search friends", bundle: #bundle))
                 .searchToolbarBehavior(.minimize)
         } else {
             self

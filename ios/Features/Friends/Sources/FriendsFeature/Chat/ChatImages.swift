@@ -101,10 +101,10 @@ struct MessageImages: View {
         if message.hidden {
             VStack(spacing: 4) {
                 HydraIconImage(.eyeOff).font(.footnote).foregroundStyle(HydraColors.secondary)
-                Text(images.count == 1 ? "Image removed" : "Images removed")
+                Text(String(localized: "chat_image_removed", defaultValue: "\(images.count) images removed", bundle: #bundle))
                     .font(HydraFont.bodySmall.weight(.semibold))
                     .foregroundStyle(HydraColors.body)
-                Text("It broke the chat rules.")
+                Text("It broke the chat rules.", bundle: #bundle)
                     .font(.caption)
                     .foregroundStyle(HydraColors.secondary)
                     .multilineTextAlignment(.center)
@@ -175,10 +175,10 @@ private struct ImageCells: View {
 
     private static func label(position: Int, count: Int, covered: Bool) -> String {
         switch (count == 1, covered) {
-        case (true, true): "Show spoiler image"
-        case (true, false): "Open image"
-        case (false, true): "Show spoiler image \(position + 1) of \(count)"
-        case (false, false): "Open image \(position + 1) of \(count)"
+        case (true, true): String(localized: "Show spoiler image", bundle: #bundle)
+        case (true, false): String(localized: "Open image", bundle: #bundle)
+        case (false, true): String(localized: "Show spoiler image \(position + 1) of \(count)", bundle: #bundle)
+        case (false, false): String(localized: "Open image \(position + 1) of \(count)", bundle: #bundle)
         }
     }
 }
@@ -207,14 +207,14 @@ private struct ImagesVeil: View {
         if status == .blocked {
             VStack(spacing: 6) {
                 HydraIconImage(.eyeOff).font(.body)
-                Text("Not sent").font(HydraFont.bodySmall.weight(.semibold))
+                Text(String(localized: "chat_image_not_sent", defaultValue: "Not sent", bundle: #bundle)).font(HydraFont.bodySmall.weight(.semibold))
             }
             .foregroundStyle(HydraColors.muted)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(HydraColors.background.opacity(0.6))
         } else if status == .failed {
             Button(action: onRetry) {
-                Label("Retry", hydraIcon: .sync)
+                Label(String(localized: "Retry", bundle: #bundle), hydraIcon: .sync)
                     .font(HydraFont.bodySmall.weight(.semibold))
                     .foregroundStyle(HydraColors.muted)
                     .padding(.horizontal, 16)
@@ -245,7 +245,7 @@ private struct ImageCellView: View {
                     .opacity(dimmed ? 0.6 : 1)
             }
             if covered {
-                Text("Spoiler")
+                Text("Spoiler", bundle: #bundle)
                     .textCase(.uppercase)
                     .font(.caption.weight(.bold))
                     .tracking(0.5)
@@ -301,12 +301,14 @@ struct ImagesStatusLine: View {
     var body: some View {
         let count = message.images.count
         let content: (text: String, actions: [(String, @MainActor () -> Void)])? = switch message.status {
-        case .pending: ("Sending \(Int((message.uploadProgress * 100).rounded()))%", [])
-        case .checking: (count == 1 ? "Checking image" : "Checking images", [])
-        case .blocked: (count == 1 ? "Not sent. It may break the chat rules." : "Not sent. They may break the chat rules.", [("Remove", onRemove)])
+        case .pending: (String(localized: "Sending \(Int((message.uploadProgress * 100).rounded()))%", bundle: #bundle), [])
+        case .checking: (String(localized: "chat_checking_images", defaultValue: "Checking \(count) images", bundle: #bundle), [])
+        case .blocked: (String(localized: "chat_images_blocked", defaultValue: "Not sent. \(count) images may break the chat rules.", bundle: #bundle), [(String(localized: "Remove", bundle: #bundle), onRemove)])
         case .failed: (
-            message.failure == .dailyImageLimit ? "You've reached today's image limit. Try again tomorrow." : "Couldn't send.",
-            [("Retry", onRetry), ("Remove", onRemove)]
+            message.failure == .dailyImageLimit
+                ? String(localized: "You've reached today's image limit. Try again tomorrow.", bundle: #bundle)
+                : String(localized: "Couldn't send.", bundle: #bundle),
+            [(String(localized: "Retry", bundle: #bundle), onRetry), (String(localized: "Remove", bundle: #bundle), onRemove)]
         )
         case .sent: nil
         }
@@ -342,7 +344,7 @@ struct ComposerImages: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(Array(images.enumerated()), id: \.element.id) { index, image in
-                    let name = "Image \(index + 1)"
+                    let name = String(localized: "Image \(index + 1)", bundle: #bundle)
                     let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
                     LocalThumbnail(path: image.path)
                         .blur(radius: image.spoiler ? 12 : 0, opaque: true)
@@ -352,7 +354,7 @@ struct ComposerImages: View {
                         .overlay(alignment: .bottom) {
                             if image.spoiler {
                                 // Below the buttons, which fill the top corner.
-                                Text("Spoiler")
+                                Text("Spoiler", bundle: #bundle)
                                     .textCase(.uppercase)
                                     .font(.caption2.weight(.bold))
                                     .foregroundStyle(HydraColors.muted)
@@ -365,8 +367,8 @@ struct ComposerImages: View {
                         }
                         .overlay(alignment: .topTrailing) {
                             HStack(spacing: 0) {
-                                ImageTool(icon: .eyeOff, label: "Mark \(name) as spoiler", selected: image.spoiler) { onToggleSpoiler(image.id) }
-                                ImageTool(icon: .close, label: "Remove \(name)", selected: nil) { onRemove(image.id) }
+                                ImageTool(icon: .eyeOff, label: String(localized: "Mark \(name) as spoiler", bundle: #bundle), selected: image.spoiler) { onToggleSpoiler(image.id) }
+                                ImageTool(icon: .close, label: String(localized: "Remove \(name)", bundle: #bundle), selected: nil) { onRemove(image.id) }
                             }
                         }
                         .accessibilityElement(children: .contain)
@@ -377,7 +379,7 @@ struct ComposerImages: View {
             .padding(.top, 8)
         }
         .scrollIndicators(.hidden)
-        .accessibilityLabel("Images to send")
+        .accessibilityLabel(String(localized: "Images to send", bundle: #bundle))
     }
 }
 
@@ -403,7 +405,7 @@ private struct ImageTool: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(selected == true ? .isSelected : [])
-        .accessibilityValue(selected.map { $0 ? "On" : "Off" } ?? "")
+        .accessibilityValue(selected.map { $0 ? String(localized: "On", bundle: #bundle) : String(localized: "Off", bundle: #bundle) } ?? "")
     }
 }
 
@@ -438,11 +440,11 @@ private struct LocalThumbnail: View {
 
 func imageErrorText(_ error: ChatImageError) -> String {
     switch error {
-    case .tooMany: imagesPerMessage == 1 ? "Up to \(imagesPerMessage) image per message." : "Up to \(imagesPerMessage) images per message."
-    case .unsupported: "Only images can be sent."
-    case .gifTooLarge: "GIFs can be up to 8 MB."
-    case .tooLarge: "Too large to send. Images in one message can add up to 16 MB."
-    case .unreadable: "Couldn't read that image. Try another one."
+    case .tooMany: String(localized: "Up to \(imagesPerMessage) images per message.", bundle: #bundle)
+    case .unsupported: String(localized: "Only images can be sent.", bundle: #bundle)
+    case .gifTooLarge: String(localized: "GIFs can be up to 8 MB.", bundle: #bundle)
+    case .tooLarge: String(localized: "Too large to send. Images in one message can add up to 16 MB.", bundle: #bundle)
+    case .unreadable: String(localized: "Couldn't read that image. Try another one.", bundle: #bundle)
     }
 }
 

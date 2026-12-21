@@ -52,7 +52,7 @@ struct LeaderboardsContent: View {
         VStack(spacing: 0) {
             if model.signedIn {
                 HydraTabRow(
-                    tabs: [HydraTab("Friends"), HydraTab("Global")],
+                    tabs: [HydraTab(String(localized: "Friends", bundle: #bundle)), HydraTab(String(localized: "Global", bundle: #bundle))],
                     selectedIndex: filters.scope == .friends ? 0 : 1,
                     onSelect: { model.setScope($0 == 0 ? .friends : .global) }
                 )
@@ -67,8 +67,8 @@ struct LeaderboardsContent: View {
             .scrollToTopOnTabReselect()
         }
         .background(HydraColors.background)
-        .navigationTitle("Rankings")
-        .navigationSubtitle(filters.period == .week ? "Resets in \(countdown(until: range.end, from: now))" : "Never resets")
+        .navigationTitle(String(localized: "Rankings", bundle: #bundle))
+        .navigationSubtitle(filters.period == .week ? String(localized: "Resets in \(countdown(until: range.end, from: now))", bundle: #bundle) : String(localized: "Never resets", bundle: #bundle))
         .toolbar {
             if model.signedIn, let me = model.me {
                 MyAvatarToolbarItem(me.toSummary())
@@ -86,7 +86,7 @@ struct LeaderboardsContent: View {
         case .failed, .unavailable:
             BoardFailure(load: model.boards, onRetry: model.retry)
         case .loading:
-            SectionTitle("Overall")
+            SectionTitle(String(localized: "Overall", bundle: #bundle))
             ForEach(0..<metricSkeletons, id: \.self) { _ in SkeletonRow(height: metricRowHeight) }
         case let .ready(bundle):
             metricRows(bundle)
@@ -96,7 +96,7 @@ struct LeaderboardsContent: View {
             StatsRow { navigate(.leaderboardStats) }
         }
         if !model.signedIn {
-            Text("Sign in to see your position, your games and your friends' ranking.")
+            Text("Sign in to see your position, your games and your friends' ranking.", bundle: #bundle)
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -108,7 +108,7 @@ struct LeaderboardsContent: View {
         let metrics = bundle.metrics.filter { bundle.boards[$0.id] != nil }
         let standings = metrics.map { (key: $0.id, standing: bundle.boards[$0.id]?.standing(me: model.me, kind: $0.kind, scope: filters.scope)) }
         let nearest = closest(standings, scope: filters.scope) { standing, race in Double(race.gap) / Double(max(standing.amount, 1)) }
-        SectionTitle("Overall")
+        SectionTitle(String(localized: "Overall", bundle: #bundle))
         ForEach(metrics, id: \.id) { metric in
             let board = bundle.boards[metric.id]
             let standing = standings.first { $0.key == metric.id }?.standing
@@ -135,7 +135,7 @@ struct LeaderboardsContent: View {
                         RaceText(unrankedText(metric.id, nobodyYet: leader == nil))
                     } else if let leader {
                         UserAvatar(user: leader.user.toSummary(), size: 16)
-                        RaceText("\(leader.user.displayName) leads")
+                        RaceText(String(localized: "\(leader.user.displayName) leads", bundle: #bundle))
                     }
                 },
                 onClick: { navigate(.leaderboard(period: filters.period.apiValue, scope: filters.scope.apiValue, metricId: metric.id)) }
@@ -146,7 +146,7 @@ struct LeaderboardsContent: View {
     @ViewBuilder private var gameRows: some View {
         VStack(spacing: 16) {
             HydraDivider(color: HydraColors.border)
-            SectionTitle("Playtime by game")
+            SectionTitle(String(localized: "Playtime by game", bundle: #bundle))
         }
         .padding(.top, 8)
         switch model.games {
@@ -158,7 +158,7 @@ struct LeaderboardsContent: View {
             }
         case let .ready(games):
             if games.isEmpty {
-                Text("Play a game from your library for at least 5 minutes to join its ranking.")
+                Text("Play a game from your library for at least 5 minutes to join its ranking.", bundle: #bundle)
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(BoardStyle.dimmed)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -194,7 +194,7 @@ struct LeaderboardsContent: View {
     }
 
     private func metricSummary(_ metric: LeaderboardMetric, _ amount: Int64) -> String {
-        metric.id == LeaderboardMetric.achievements ? "\(metricAmount(metric, amount)) unlocked" : metricAmount(metric, amount)
+        metric.id == LeaderboardMetric.achievements ? String(localized: "\(metricAmount(metric, amount)) unlocked", bundle: #bundle) : metricAmount(metric, amount)
     }
 }
 
@@ -208,7 +208,7 @@ private struct PeriodMenu: View {
 
     var body: some View {
         Menu {
-            Picker("Change period", selection: Binding(get: { period }, set: { onPeriod($0) })) {
+            Picker(String(localized: "Change period", bundle: #bundle), selection: Binding(get: { period }, set: { onPeriod($0) })) {
                 ForEach(LeaderboardPeriod.allCases, id: \.self) { option in
                     Text(periodLabel(option)).tag(option)
                 }
@@ -220,7 +220,7 @@ private struct PeriodMenu: View {
             }
             .padding(.horizontal, 4)
         }
-        .accessibilityLabel("Change period")
+        .accessibilityLabel(String(localized: "Change period", bundle: #bundle))
         .accessibilityValue(periodLabel(period))
     }
 }
@@ -277,7 +277,7 @@ private struct RankingRow<Leading: View, Race: View>: View {
                 HStack(spacing: 6) {
                     let percent = standing?.topPercent(scope: scope)
                     RankText(
-                        text: standing == nil ? unranked : percent.map { "Top \($0)%" } ?? rankText(standing!.rank),
+                        text: standing == nil ? unranked : percent.map { String(localized: "Top \($0)%", bundle: #bundle) } ?? rankText(standing!.rank),
                         rank: standing?.rank,
                         font: HydraFont.titleMedium.weight(.bold),
                         color: HydraColors.muted
@@ -358,13 +358,13 @@ private struct RaceLine: View {
             }
             let gap = metricGap(metric, race.gap)
             RaceText(
-                standing.tied ? "Tied with \(race.rival.displayName)"
-                    : race.leading ? "Ahead of \(race.rival.displayName) by \(gap)"
-                    : "\(gap) behind \(race.rival.displayName)",
+                standing.tied ? String(localized: "Tied with \(race.rival.displayName)", bundle: #bundle)
+                    : race.leading ? String(localized: "Ahead of \(race.rival.displayName) by \(gap)", bundle: #bundle)
+                    : String(localized: "\(gap) behind \(race.rival.displayName)", bundle: #bundle),
                 closest: closest
             )
         } else if standing.total == 1 {
-            RaceText("You're the only one here")
+            RaceText(String(localized: "You're the only one here", bundle: #bundle))
         }
     }
 }
@@ -394,8 +394,8 @@ private struct StatsRow: View {
             Button(action: onClick) {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("Your stats").font(HydraFont.titleSmall).foregroundStyle(HydraColors.muted)
-                        RaceText("Streaks among friends and your activity")
+                        Text("Your stats", bundle: #bundle).font(HydraFont.titleSmall).foregroundStyle(HydraColors.muted)
+                        RaceText(String(localized: "Streaks among friends and your activity", bundle: #bundle))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(BoardStyle.dimmed)

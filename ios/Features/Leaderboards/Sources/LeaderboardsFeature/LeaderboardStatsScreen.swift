@@ -14,6 +14,11 @@ private let minMonthLabelGap = 3
 private let cellSize: CGFloat = 12
 private let cellGap: CGFloat = 6
 private let dayLabelWidth: CGFloat = 30
+private let weekdaySymbols: [String] = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.locale = DeviceLocale.current
+    return calendar.shortWeekdaySymbols
+}()
 private let cardSurface = Color(hex: 0x121212)
 private let heatLevels = [
     Color(hex: 0xFFFFFF, opacity: 15.0 / 255), Color(hex: 0x22C7EE, opacity: 71.0 / 255),
@@ -48,7 +53,7 @@ struct StatsContent: View {
         ScrollView {
             VStack(spacing: 24) {
                 StatsCard {
-                    Text("Streaks among friends").font(HydraFont.titleSmall.weight(.bold)).foregroundStyle(HydraColors.muted)
+                    Text("Streaks among friends", bundle: #bundle).font(HydraFont.titleSmall.weight(.bold)).foregroundStyle(HydraColors.muted)
                     switch model.streaks {
                     case .loading:
                         ForEach(0..<3, id: \.self) { _ in cardShape.fill(HydraColors.surfaceLow).frame(height: 72) }
@@ -72,7 +77,7 @@ struct StatsContent: View {
             .padding(16)
         }
         .background(HydraColors.background)
-        .navigationTitle("Your stats")
+        .navigationTitle(String(localized: "Your stats", bundle: #bundle))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -103,11 +108,11 @@ private struct FriendStreaks: View {
 
     var body: some View {
         if friends.isEmpty {
-            Text("No friend is on a streak right now. A day counts after 15 minutes of play.")
+            Text("No friend is on a streak right now. A day counts after 15 minutes of play.", bundle: #bundle)
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.body)
             // Full width, as Android's `Modifier.fillMaxWidth()` buttons: the label fills, not the frame.
-            Button(action: onFindFriends) { Text("Find friends").frame(maxWidth: .infinity) }
+            Button(action: onFindFriends) { Text("Find friends", bundle: #bundle).frame(maxWidth: .infinity) }
                 .hydraButton(.outline, size: .regular)
         } else {
             VStack(spacing: 8) {
@@ -116,7 +121,7 @@ private struct FriendStreaks: View {
                 }
             }
             if friends.count > shown {
-                Button { shown += streaksPage } label: { Text("Show more").frame(maxWidth: .infinity) }
+                Button { shown += streaksPage } label: { Text("Show more", bundle: #bundle).frame(maxWidth: .infinity) }
                     .hydraButton(.outline, size: .regular)
             }
         }
@@ -139,7 +144,7 @@ private struct FriendStreakRow: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(friend.user.displayName).font(HydraFont.bodySmall).foregroundStyle(HydraColors.muted)
                         .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                    Text(friend.online ? "Online" : "Offline").font(HydraFont.labelSmall.weight(.regular)).foregroundStyle(HydraColors.body.opacity(0.7))
+                    Text(friend.online ? String(localized: "Online", bundle: #bundle) : String(localized: "Offline", bundle: #bundle)).font(HydraFont.labelSmall.weight(.regular)).foregroundStyle(HydraColors.body.opacity(0.7))
                     // At accessibility sizes the streak goes under the name: beside it, it left the
                     // name a few letters and split "Online" in two.
                     if typeSize.isAccessibilitySize { streak }
@@ -224,8 +229,8 @@ private struct ActivityHeatmap: View {
                     ViewThatFits(in: .horizontal) {
                         streakStats
                         VStack(alignment: .leading, spacing: 4) {
-                            StreakStat(label: "Current", days: activity.currentStreak)
-                            StreakStat(label: "Best", days: activity.bestStreak)
+                            StreakStat(label: String(localized: "Current", bundle: #bundle), days: activity.currentStreak)
+                            StreakStat(label: String(localized: "Best", bundle: #bundle), days: activity.bestStreak)
                         }
                     }
                 }
@@ -242,13 +247,13 @@ private struct ActivityHeatmap: View {
     }
 
     private var activityTitle: some View {
-        Text("Activity").font(HydraFont.titleSmall.weight(.bold)).foregroundStyle(HydraColors.muted)
+        Text("Activity", bundle: #bundle).font(HydraFont.titleSmall.weight(.bold)).foregroundStyle(HydraColors.muted)
     }
 
     private var streakStats: some View {
         HStack(spacing: 12) {
-            StreakStat(label: "Current", days: activity.currentStreak)
-            StreakStat(label: "Best", days: activity.bestStreak)
+            StreakStat(label: String(localized: "Current", bundle: #bundle), days: activity.currentStreak)
+            StreakStat(label: String(localized: "Best", bundle: #bundle), days: activity.bestStreak)
         }
         .fixedSize()
     }
@@ -266,7 +271,7 @@ private struct ActivityHeatmap: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: cellGap) {
                 // An invisible label sizes the row's height to the month names at any text size.
-                Text("M").font(HydraFont.labelSmall.weight(.regular)).hidden().frame(width: dayLabelWidth, alignment: .leading)
+                Text(verbatim: "M").font(HydraFont.labelSmall.weight(.regular)).hidden().frame(width: dayLabelWidth, alignment: .leading)
                 ForEach(mondays.indices, id: \.self) { index in
                     Color.clear.frame(width: cellSize)
                         .overlay(alignment: .leading) {
@@ -282,7 +287,7 @@ private struct ActivityHeatmap: View {
             HStack(alignment: .top, spacing: cellGap) {
                 VStack(alignment: .leading, spacing: cellGap) {
                     ForEach(0..<7, id: \.self) { index in
-                        Text(index % 2 == 0 && index < 6 ? utc.shortWeekdaySymbols[(index + 1) % 7] : "")
+                        Text(index % 2 == 0 && index < 6 ? weekdaySymbols[(index + 1) % 7] : "")
                             .font(HydraFont.labelSmall.weight(.regular))
                             .foregroundStyle(HydraColors.body)
                             .lineLimit(1).fixedSize()
@@ -314,7 +319,7 @@ private struct ActivityHeatmap: View {
     }
 
     private func monthName(_ date: Date) -> String {
-        date.formatted(Date.FormatStyle(timeZone: utc.timeZone).month(.abbreviated))
+        date.formatted(Date.FormatStyle(timeZone: utc.timeZone).month(.abbreviated).locale(DeviceLocale.current))
     }
 
     @ViewBuilder private func legend(shownDays: [PlayDay]) -> some View {
@@ -325,16 +330,16 @@ private struct ActivityHeatmap: View {
                 .font(HydraFont.labelSmall.weight(.regular))
                 .foregroundStyle(HydraColors.body)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text("Less").font(HydraFont.labelSmall.weight(.regular)).foregroundStyle(HydraColors.body)
+            Text("Less", bundle: #bundle).font(HydraFont.labelSmall.weight(.regular)).foregroundStyle(HydraColors.body)
             ForEach(heatLevels.indices, id: \.self) { cellShape.fill(heatLevels[$0]).frame(width: cellSize, height: cellSize) }
-            Text("More").font(HydraFont.labelSmall.weight(.regular)).foregroundStyle(HydraColors.body)
+            Text("More", bundle: #bundle).font(HydraFont.labelSmall.weight(.regular)).foregroundStyle(HydraColors.body)
         }
     }
 
     private func summary(played: Int, seconds: Int64) -> String {
-        if played == 0 { return "No activity in this period" }
-        let amount = seconds < lowPlaySeconds ? "\(seconds / 60) min" : "\(groupedInt(seconds / 3_600)) h"
-        return "\(amount) in \(daysText(played))"
+        if played == 0 { return String(localized: "No activity in this period", bundle: #bundle) }
+        let amount = seconds < lowPlaySeconds ? String(localized: "\(seconds / 60) min", bundle: #bundle) : String(localized: "\(seconds / 3_600) h", bundle: #bundle)
+        return String(localized: "\(amount) in \(daysText(played))", bundle: #bundle)
     }
 }
 
@@ -346,7 +351,7 @@ private struct StreakStat: View {
         HStack(alignment: .lastTextBaseline, spacing: 4) {
             Text(label).font(HydraFont.labelSmall.weight(.regular)).foregroundStyle(HydraColors.body)
             Text(String(days)).font(HydraFont.body.weight(.bold)).foregroundStyle(HydraColors.muted)
-            Text(days == 1 ? "day" : "days").font(HydraFont.labelSmall.weight(.regular)).foregroundStyle(HydraColors.body)
+            Text(String(localized: "leaderboards_days_word", defaultValue: "\(days) days", bundle: #bundle)).font(HydraFont.labelSmall.weight(.regular)).foregroundStyle(HydraColors.body)
         }
         .accessibilityElement(children: .combine)
     }
@@ -369,21 +374,24 @@ private struct SelectedDay: View {
     }
 }
 
-/// The heatmap's readout. Dates other than today and yesterday use Android's fixed `EEE, d MMM`
-/// pattern ("Wed, 17 Dec"): the order stays put in every locale, only the names translate.
-func selectedDayText(date: LocalDate, today: LocalDate, day: PlayDay?, locale: Locale = .current) -> String {
-    let dayMonth = Date.VerbatimFormatStyle(
-        format: "\(weekday: .abbreviated), \(day: .defaultDigits) \(month: .abbreviated)",
-        locale: locale, timeZone: utc.timeZone, calendar: utc
-    )
+/// The heatmap's readout. Dates other than today and yesterday use the language's best pattern for
+/// Android's `EEEMMMd` skeleton: "Wed, Dec 17" in English, "ср, 17 дек." in Russian.
+func selectedDayText(date: LocalDate, today: LocalDate, day: PlayDay?, locale: Locale = DeviceLocale.current) -> String {
+    let dayMonth = DateFormatter()
+    dayMonth.locale = locale
+    dayMonth.timeZone = utc.timeZone
+    dayMonth.calendar = utc
+    dayMonth.setLocalizedDateFormatFromTemplate("EEEMMMd")
     let yesterday = utc.date(byAdding: .day, value: -1, to: today.utcDate).map { LocalDate(utc: $0) }
-    let label = date == today ? "Today" : date == yesterday ? "Yesterday" : dayMonth.format(date.utcDate)
+    let label = date == today ? String(localized: "Today", bundle: #bundle)
+        : date == yesterday ? String(localized: "Yesterday", bundle: #bundle) : dayMonth.string(from: date.utcDate)
     let seconds = day?.seconds ?? 0
     let hours = Int(seconds / 3_600)
     let minutes = Int((seconds % 3_600) / 60)
-    let played = seconds <= 0 ? "Didn't play"
-        : hours == 0 ? "\(max(minutes, 1)) min"
-        : minutes == 0 ? "\(groupedInt(hours)) h" : "\(groupedInt(hours)) h \(minutes) min"
+    let played = seconds <= 0 ? String(localized: "Didn't play", bundle: #bundle)
+        : hours == 0 ? String(localized: "\(max(minutes, 1)) min", bundle: #bundle)
+        : minutes == 0 ? String(localized: "\(hours) h", bundle: #bundle)
+        : String(localized: "\(hours)\u{00A0}h \(minutes)\u{00A0}min", bundle: #bundle)
     let games = day.map(\.games).flatMap { $0.isEmpty ? nil : $0.joined(separator: ", ") }
     return [label, played, games].compactMap { $0 }.joined(separator: " · ")
 }

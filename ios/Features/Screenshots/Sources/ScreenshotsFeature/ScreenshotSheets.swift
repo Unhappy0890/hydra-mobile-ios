@@ -58,25 +58,25 @@ struct ScreenshotSettingsSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Screenshot settings")
+                Text("Screenshot settings", bundle: #bundle)
                     .font(HydraFont.titleLarge)
                     .foregroundStyle(HydraColors.muted)
                     .accessibilityAddTraits(.isHeader)
                 if screenshot.game.isCustom {
-                    field("Game title", text: $gameTitle, placeholder: "Custom Game", max: gameTitleMax)
+                    field(String(localized: "Game title", bundle: #bundle), text: $gameTitle, placeholder: String(localized: "Custom Game", bundle: #bundle), max: gameTitleMax)
                 }
-                field("Description", text: $description, placeholder: "Add description", max: descriptionMax)
+                field(String(localized: "Description", bundle: #bundle), text: $description, placeholder: String(localized: "Add description", bundle: #bundle), max: descriptionMax)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Visibility").font(HydraFont.labelLarge).foregroundStyle(HydraColors.secondary)
+                    Text("Visibility", bundle: #bundle).font(HydraFont.labelLarge).foregroundStyle(HydraColors.secondary)
                     ForEach(ProfileVisibility.allCases, id: \.self) { option in
                         RadioRow(label: Self.label(option), selected: option == visibility) { visibility = option }
                     }
                 }
-                switchRow("Mark as spoiler", subtitle: "Blurred until someone taps it", isOn: $spoiler)
-                if commentsFeature { switchRow("Allow comments", subtitle: nil, isOn: $comments) }
+                switchRow(String(localized: "Mark as spoiler", bundle: #bundle), subtitle: String(localized: "Blurred until someone taps it", bundle: #bundle), isOn: $spoiler)
+                if commentsFeature { switchRow(String(localized: "Allow comments", bundle: #bundle), subtitle: nil, isOn: $comments) }
                 HStack(spacing: 8) {
-                    Button(action: onDismiss) { Text("Cancel").frame(maxWidth: .infinity) }.hydraButton(.outline)
-                    Button { onSave(edit) } label: { Text("Save").frame(maxWidth: .infinity) }
+                    Button(action: onDismiss) { Text("Cancel", bundle: #bundle).frame(maxWidth: .infinity) }.hydraButton(.outline)
+                    Button { onSave(edit) } label: { Text("Save", bundle: #bundle).frame(maxWidth: .infinity) }
                         .hydraButton(.primary)
                         .disabled(edit == ScreenshotEdit())
                 }
@@ -114,9 +114,9 @@ struct ScreenshotSettingsSheet: View {
 
     static func label(_ visibility: ProfileVisibility) -> String {
         switch visibility {
-        case .public: "Everyone"
-        case .friendsOnly: "Friends only"
-        case .private: "Only me"
+        case .public: String(localized: "Everyone", bundle: #bundle)
+        case .friendsOnly: String(localized: "Friends only", bundle: #bundle)
+        case .private: String(localized: "Only me", bundle: #bundle)
         }
     }
 }
@@ -142,11 +142,11 @@ struct ScreenshotReportSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text(forComment ? "Report comment" : "Report screenshot")
+                Text(forComment ? String(localized: "Report comment", bundle: #bundle) : String(localized: "Report screenshot", bundle: #bundle))
                     .font(HydraFont.titleLarge)
                     .foregroundStyle(HydraColors.muted)
                     .accessibilityAddTraits(.isHeader)
-                Text(forComment ? "Why are you reporting this comment?" : "Why are you reporting this screenshot?")
+                Text(forComment ? String(localized: "Why are you reporting this comment?", bundle: #bundle) : String(localized: "Why are you reporting this screenshot?", bundle: #bundle))
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.secondary)
                 VStack(spacing: 0) {
@@ -154,14 +154,14 @@ struct ScreenshotReportSheet: View {
                         RadioRow(label: Self.label(option), selected: option == reason) { reason = option }
                     }
                 }
-                SheetTextField(text: $description, placeholder: "Details (optional)", multiline: true)
+                SheetTextField(text: $description, placeholder: String(localized: "Details (optional)", bundle: #bundle), multiline: true)
                     .onChange(of: description) { _, value in
                         let clean = value.kotlinPrefix(reportDescriptionMax)
                         if clean != value { description = clean }
                     }
                 Counter(count: description.kotlinLength, max: reportDescriptionMax)
                 Button { onSubmit(reason, description) } label: {
-                    Label("Report", hydraIcon: .flag).frame(maxWidth: .infinity)
+                    Label(String(localized: "Report", bundle: #bundle), hydraIcon: .flag).frame(maxWidth: .infinity)
                 }
                 .hydraButton(.primary)
             }
@@ -175,13 +175,13 @@ struct ScreenshotReportSheet: View {
 
     static func label(_ reason: ScreenshotReportReason) -> String {
         switch reason {
-        case .hate: "Hate speech"
-        case .notGameScreenshot: "Not a game screenshot"
-        case .personalInformation: "Personal information"
-        case .sexualContent: "Sexual content"
-        case .spam: "Spam"
-        case .violence: "Violence"
-        case .other: "Other"
+        case .hate: String(localized: "Hate speech", bundle: #bundle)
+        case .notGameScreenshot: String(localized: "Not a game screenshot", bundle: #bundle)
+        case .personalInformation: String(localized: "Personal information", bundle: #bundle)
+        case .sexualContent: String(localized: "Sexual content", bundle: #bundle)
+        case .spam: String(localized: "Spam", bundle: #bundle)
+        case .violence: String(localized: "Violence", bundle: #bundle)
+        case .other: String(localized: "Other", bundle: #bundle)
         }
     }
 }

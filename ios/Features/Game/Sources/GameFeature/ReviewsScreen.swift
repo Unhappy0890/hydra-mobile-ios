@@ -56,12 +56,12 @@ public struct ReviewsScreen: View {
 
     private func refresh() async {
         if await !model.pullToRefresh(signedIn: account.signedIn) {
-            toast(Toast("Couldn't load reviews", style: .failure))
+            toast(Toast(String(localized: "Couldn't load reviews", bundle: #bundle), style: .failure))
         }
     }
 
     private func writeReview(score: Int) {
-        guard account.signedIn else { return promptSignIn("Sign in to review games") }
+        guard account.signedIn else { return promptSignIn(String(localized: "Sign in to review games", bundle: #bundle)) }
         model.openReview(score: score)
     }
 
@@ -71,7 +71,7 @@ public struct ReviewsScreen: View {
         Task {
             guard let posted = await model.submitReview() else { return }
             if posted { HydraHaptics.success() } else { HydraHaptics.error() }
-            toast(posted ? Toast("Review submitted", style: .success) : Toast("Couldn't post your review. Try again.", style: .failure))
+            toast(posted ? Toast(String(localized: "Review submitted", bundle: #bundle), style: .success) : Toast(String(localized: "Couldn't post your review. Try again.", bundle: #bundle), style: .failure))
         }
     }
 

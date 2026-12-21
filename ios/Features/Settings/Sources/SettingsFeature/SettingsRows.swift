@@ -59,6 +59,7 @@ struct SettingsActionRow: View {
     let icon: HydraIcon
     let title: String
     var subtitle: String?
+    var trailingText: String?
     var trailingIcon: HydraIcon = .chevronRight
     var destructive = false
     let action: () -> Void
@@ -66,7 +67,7 @@ struct SettingsActionRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                SettingsRowLabel(icon: icon, title: title, subtitle: subtitle, destructive: destructive)
+                SettingsRowLabel(icon: icon, title: title, subtitle: subtitle, trailingText: trailingText, destructive: destructive)
                 HydraIconImage(trailingIcon, size: 14, relativeTo: .footnote)
                     .foregroundStyle(HydraColors.secondary)
                     .accessibilityHidden(true)

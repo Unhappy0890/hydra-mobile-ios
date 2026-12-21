@@ -46,28 +46,28 @@ enum ScreenshotEvent: Equatable {
 
     var message: String {
         switch self {
-        case .likeFailed: "Could not update your like"
-        case .reported: "Screenshot reported"
-        case .alreadyReported: "You already reported this"
-        case .reportRateLimited: "You have sent too many reports. Please try again later."
-        case .reportFailed: "Could not send the report"
-        case .saved: "Changes saved"
-        case .descriptionHidden: "Only you can see this description"
-        case .titleNotAllowed: "This title isn't allowed"
-        case .saveRateLimited: "Another change is still being checked, try again in a moment"
-        case .saveFailed: "Could not save your changes"
-        case .deleted: "Screenshot deleted"
-        case .deleteFailed: "Could not delete the screenshot"
-        case .commentPosted: "Comment posted"
-        case .commentUpdated: "Comment updated"
-        case .commentHidden: "Only you can see this comment"
-        case .commentRateLimited: "You're commenting too fast. Please wait a moment."
-        case .commentNotAllowed: "You can't comment on this screenshot"
-        case .commentFailed: "Could not post the comment"
-        case .commentDeleted: "Comment deleted"
-        case .commentDeleteFailed: "Could not delete the comment"
-        case .voteFailed: "Could not register your vote"
-        case .commentReported: "Comment reported"
+        case .likeFailed: String(localized: "Could not update your like", bundle: #bundle)
+        case .reported: String(localized: "Screenshot reported", bundle: #bundle)
+        case .alreadyReported: String(localized: "You already reported this", bundle: #bundle)
+        case .reportRateLimited: String(localized: "You have sent too many reports. Please try again later.", bundle: #bundle)
+        case .reportFailed: String(localized: "Could not send the report", bundle: #bundle)
+        case .saved: String(localized: "Changes saved", bundle: #bundle)
+        case .descriptionHidden: String(localized: "Only you can see this description", bundle: #bundle)
+        case .titleNotAllowed: String(localized: "This title isn't allowed", bundle: #bundle)
+        case .saveRateLimited: String(localized: "Another change is still being checked, try again in a moment", bundle: #bundle)
+        case .saveFailed: String(localized: "Could not save your changes", bundle: #bundle)
+        case .deleted: String(localized: "Screenshot deleted", bundle: #bundle)
+        case .deleteFailed: String(localized: "Could not delete the screenshot", bundle: #bundle)
+        case .commentPosted: String(localized: "Comment posted", bundle: #bundle)
+        case .commentUpdated: String(localized: "Comment updated", bundle: #bundle)
+        case .commentHidden: String(localized: "Only you can see this comment", bundle: #bundle)
+        case .commentRateLimited: String(localized: "You're commenting too fast. Please wait a moment.", bundle: #bundle)
+        case .commentNotAllowed: String(localized: "You can't comment on this screenshot", bundle: #bundle)
+        case .commentFailed: String(localized: "Could not post the comment", bundle: #bundle)
+        case .commentDeleted: String(localized: "Comment deleted", bundle: #bundle)
+        case .commentDeleteFailed: String(localized: "Could not delete the comment", bundle: #bundle)
+        case .voteFailed: String(localized: "Could not register your vote", bundle: #bundle)
+        case .commentReported: String(localized: "Comment reported", bundle: #bundle)
         }
     }
 

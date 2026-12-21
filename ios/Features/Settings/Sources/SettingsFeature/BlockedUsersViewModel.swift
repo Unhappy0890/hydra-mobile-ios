@@ -16,8 +16,8 @@ enum BlockedUsersEvent: Equatable {
 
     var message: String {
         switch self {
-        case let .unblocked(name): "\(name) is unblocked"
-        case .unblockFailed: "Couldn't unblock. Try again."
+        case let .unblocked(name): String(localized: "\(name) is unblocked", bundle: #bundle)
+        case .unblockFailed: String(localized: "Couldn't unblock. Try again.", bundle: #bundle)
         }
     }
 }

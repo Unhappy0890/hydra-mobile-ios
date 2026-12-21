@@ -86,7 +86,7 @@ struct BoardTimeline: View {
 
     @ViewBuilder private func nodes(playerWidth: CGFloat, linkWidth: CGFloat, edgeWidth: CGFloat) -> some View {
         if timeline.aheadCount > 0 {
-            EdgeNode(count: timeline.aheadCount, label: "people ahead", faces: timeline.aheadFaces, width: edgeWidth, left: nil, right: .dashed)
+            EdgeNode(count: timeline.aheadCount, label: String(localized: "people ahead", bundle: #bundle), faces: timeline.aheadFaces, width: edgeWidth, left: nil, right: .dashed)
             Color.clear.frame(width: linkWidth, height: avatarArea).nodeLines(left: .dashed, right: .dashed)
         }
         ForEach(Array(timeline.ahead.enumerated()), id: \.element.user.id) { index, player in
@@ -112,7 +112,7 @@ struct BoardTimeline: View {
         }
         if timeline.behindCount > 0 {
             Color.clear.frame(width: linkWidth, height: avatarArea).nodeLines(left: .dashed, right: .dashed)
-            EdgeNode(count: timeline.behindCount, label: "people behind", faces: timeline.behindFaces, width: edgeWidth, left: .dashed, right: nil)
+            EdgeNode(count: timeline.behindCount, label: String(localized: "people behind", bundle: #bundle), faces: timeline.behindFaces, width: edgeWidth, left: .dashed, right: nil)
         }
     }
 
@@ -214,7 +214,7 @@ private struct GapLink: View {
     let chipShift: CGFloat
 
     var body: some View {
-        Text(gap == 0 ? "Tied" : metricAmount(metric, gap))
+        Text(gap == 0 ? String(localized: "Tied", bundle: #bundle) : metricAmount(metric, gap))
             .font(HydraFont.labelSmall.weight(.bold))
             .foregroundStyle(color.opacity(near ? 1 : 0.7))
             .lineLimit(1)

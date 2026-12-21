@@ -26,9 +26,9 @@ enum SettingsEvent: Equatable {
 
     var message: String {
         switch self {
-        case let .saved(saved): saved ? "Settings saved" : "Couldn't save that. Try again."
-        case .accountUpdated: "Account data updated successfully"
-        case .accountPageFailed: "Couldn't open this page. Sign in again and retry."
+        case let .saved(saved): saved ? String(localized: "Settings saved", bundle: #bundle) : String(localized: "Couldn't save that. Try again.", bundle: #bundle)
+        case .accountUpdated: String(localized: "Account data updated successfully", bundle: #bundle)
+        case .accountPageFailed: String(localized: "Couldn't open this page. Sign in again and retry.", bundle: #bundle)
         }
     }
 }

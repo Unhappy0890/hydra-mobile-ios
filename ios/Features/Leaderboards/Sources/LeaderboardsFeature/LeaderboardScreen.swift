@@ -144,7 +144,7 @@ struct BoardContent: View {
                     rankingRows(players: players, metric: metric, mine: mine)
                 }
             } else {
-                BoardEmpty(title: "No ranking for this game", message: "This game doesn't have a ranking yet.")
+                BoardEmpty(title: String(localized: "No ranking for this game", bundle: #bundle), message: String(localized: "This game doesn't have a ranking yet.", bundle: #bundle))
             }
         }
     }
@@ -153,7 +153,7 @@ struct BoardContent: View {
         let shown = players.shownRows(myRank: mine?.rank, extra: model.extraRows)
         let best = players.first?.value ?? 0
         let canReport = model.features.reports && model.signedIn && model.me != nil
-        Text("Ranking")
+        Text("Ranking", bundle: #bundle)
             .font(HydraFont.titleMedium.weight(.bold))
             .foregroundStyle(HydraColors.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -175,7 +175,7 @@ struct BoardContent: View {
             .padding(.horizontal, 16)
         }
         if shown.count < players.count {
-            Button("Load more", action: model.showMore)
+            Button(String(localized: "Load more", bundle: #bundle), action: model.showMore)
                 .hydraButton(.outline, size: .regular)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
@@ -197,8 +197,8 @@ private struct BoardHero<Content: View>: View {
         let metricName = metric.map(metricTitle) ?? metricTitle(model.metricId, label: "")
         let friends = model.filters.scope == .friends
         let span = switch model.filters.period {
-        case .week: friends ? "This week among friends" : "This week"
-        case .allTime: friends ? "All time among friends" : "All time"
+        case .week: friends ? String(localized: "This week among friends", bundle: #bundle) : String(localized: "This week", bundle: #bundle)
+        case .allTime: friends ? String(localized: "All time among friends", bundle: #bundle) : String(localized: "All time", bundle: #bundle)
         }
         let heading = HStack(alignment: .bottom, spacing: 12) {
             if let cover {
@@ -226,7 +226,7 @@ private struct BoardHero<Content: View>: View {
                     Button { onGameClick(game.id) } label: { heading.contentShape(.rect) }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
-                        .accessibilityHint("Open game page")
+                        .accessibilityHint(String(localized: "Open game page", bundle: #bundle))
                 } else {
                     heading
                 }
@@ -338,7 +338,7 @@ private extension View {
     /// menu at all (not even the lift) on rows that can't be reported.
     @ViewBuilder func reportMenu(_ onReport: (() -> Void)?) -> some View {
         if let onReport {
-            contextMenu { Button("Report for cheating", systemImage: "flag", action: onReport) }
+            contextMenu { Button(String(localized: "Report for cheating", bundle: #bundle), systemImage: "flag", action: onReport) }
         } else {
             self
         }
@@ -389,33 +389,33 @@ private struct EmptyBoard: View {
         let friends = model.filters.scope == .friends
         if friends, game != nil {
             BoardEmpty(
-                title: "No friends in this ranking",
-                message: "When a friend plays this game, they show up here so you can compare your ranks.",
-                action: "See global ranking", onAction: { model.setScope(.global) }
+                title: String(localized: "No friends in this ranking", bundle: #bundle),
+                message: String(localized: "When a friend plays this game, they show up here so you can compare your ranks.", bundle: #bundle),
+                action: String(localized: "See global ranking", bundle: #bundle), onAction: { model.setScope(.global) }
             )
         } else if friends {
             BoardEmpty(
-                title: "None of your friends are here yet",
-                message: "Friends show up once they play through Hydra.",
-                action: "Find friends", onAction: onFindFriends
+                title: String(localized: "None of your friends are here yet", bundle: #bundle),
+                message: String(localized: "Friends show up once they play through Hydra.", bundle: #bundle),
+                action: String(localized: "Find friends", bundle: #bundle), onAction: onFindFriends
             )
         } else if model.filters.period == .week {
             BoardEmpty(
-                title: "No one played this week yet",
-                message: "Rankings fill up as people play through Hydra.",
-                action: "See all time", onAction: { model.setPeriod(.allTime) }
+                title: String(localized: "No one played this week yet", bundle: #bundle),
+                message: String(localized: "Rankings fill up as people play through Hydra.", bundle: #bundle),
+                action: String(localized: "See all time", bundle: #bundle), onAction: { model.setPeriod(.allTime) }
             )
         } else if let game {
             BoardEmpty(
-                title: "No one on this ranking yet",
-                message: "Nobody has scored on this ranking so far. Open the game page and play to be the first.",
-                action: "Open game page", onAction: { onGame(game.id) }
+                title: String(localized: "No one on this ranking yet", bundle: #bundle),
+                message: String(localized: "Nobody has scored on this ranking so far. Open the game page and play to be the first.", bundle: #bundle),
+                action: String(localized: "Open game page", bundle: #bundle), onAction: { onGame(game.id) }
             )
         } else {
             BoardEmpty(
-                title: "No one on this ranking yet",
-                message: "Nobody has scored on this metric so far. Open your library and start playing to be the first.",
-                action: "Go to library", onAction: onLibrary
+                title: String(localized: "No one on this ranking yet", bundle: #bundle),
+                message: String(localized: "Nobody has scored on this metric so far. Open your library and start playing to be the first.", bundle: #bundle),
+                action: String(localized: "Go to library", bundle: #bundle), onAction: onLibrary
             )
         }
     }

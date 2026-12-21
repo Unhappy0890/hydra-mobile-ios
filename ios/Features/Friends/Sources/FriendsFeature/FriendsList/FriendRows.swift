@@ -105,12 +105,12 @@ struct FriendRow: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
             Button(action: onMessageClick) {
-                Label("Message \(friend.user.displayName)", hydraIcon: .message)
+                Label(String(localized: "friends_message_cd", defaultValue: "Message \(friend.user.displayName)", bundle: #bundle), hydraIcon: .message)
             }
             .labelStyle(.iconOnly)
             .hydraIconButton(.plain, tint: actionTint(offline: offline, onBanner: onBanner))
             Button(action: onMoreClick) {
-                Label("More options for \(friend.user.displayName)", hydraIcon: .moreVertical)
+                Label(String(localized: "More options for \(friend.user.displayName)", bundle: #bundle), hydraIcon: .moreVertical)
             }
             .labelStyle(.iconOnly)
             .hydraIconButton(.plain, tint: actionTint(offline: offline, onBanner: onBanner))
@@ -153,12 +153,6 @@ private struct FriendBanner: View {
     }
 }
 
-/// Lowercases the first letter: "Yesterday" → "yesterday".
-func lowercaseFirst(_ text: String) -> String {
-    guard let first = text.first else { return text }
-    return first.lowercased() + text.dropFirst()
-}
-
 struct ReceivedRequestRow: View {
     let request: FriendRequest
     let onProfileClick: () -> Void
@@ -172,7 +166,7 @@ struct ReceivedRequestRow: View {
                     UserAvatar(user: request.user, size: 40)
                     VStack(alignment: .leading, spacing: 0) {
                         FriendName(name: request.user.displayName)
-                        Text("Wants to be your friend · \(lowercaseFirst(formatRelativeTime(request.createdAt)))")
+                        Text("Wants to be your friend · \(formatRelativeTime(request.createdAt, inSentence: true))", bundle: #bundle)
                             .font(HydraFont.bodySmall)
                             .foregroundStyle(HydraColors.secondary)
                             .lineLimit(1)
@@ -184,11 +178,11 @@ struct ReceivedRequestRow: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
             Button(action: onRefuse) {
-                Label("Refuse request from \(request.user.displayName)", hydraIcon: .close)
+                Label(String(localized: "Refuse request from \(request.user.displayName)", bundle: #bundle), hydraIcon: .close)
             }
             .labelStyle(.iconOnly)
             .hydraIconButton(.glass, size: .regular)
-            Button("Accept", action: onAccept)
+            Button(String(localized: "Accept", bundle: #bundle), action: onAccept)
                 .hydraButton(.primary, size: .regular)
         }
         .padding(.horizontal, 16)
@@ -208,7 +202,7 @@ struct SentRequestRow: View {
                     UserAvatar(user: request.user, size: 40)
                     VStack(alignment: .leading, spacing: 0) {
                         FriendName(name: request.user.displayName)
-                        Text("Request sent")
+                        Text("Request sent", bundle: #bundle)
                             .font(HydraFont.bodySmall)
                             .foregroundStyle(HydraColors.secondary)
                     }
@@ -218,7 +212,7 @@ struct SentRequestRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
-            Button("Cancel", action: onCancel)
+            Button(String(localized: "Cancel", bundle: #bundle), action: onCancel)
                 .hydraButton(.text)
         }
         .padding(.leading, 16)

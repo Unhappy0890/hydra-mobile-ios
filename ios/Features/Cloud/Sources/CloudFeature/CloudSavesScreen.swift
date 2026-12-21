@@ -56,10 +56,10 @@ private struct CloudSavesContent: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(HydraColors.background)
-        .navigationTitle("Cloud saves")
+        .navigationTitle(String(localized: "Cloud saves", bundle: #bundle))
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            for await _ in model.refreshFailures() { toast(Toast("Couldn't load your cloud saves", style: .failure)) }
+            for await _ in model.refreshFailures() { toast(Toast(String(localized: "Couldn't load your cloud saves", bundle: #bundle), style: .failure)) }
         }
     }
 
@@ -68,11 +68,11 @@ private struct CloudSavesContent: View {
             LazyVStack(spacing: 8) {
                 CloudSummary(games: games, subscription: subscription)
                 CloudPcNote()
-                CloudSectionTitle(title: "Your games", count: "\(games.count)")
+                CloudSectionTitle(title: String(localized: "Your games", bundle: #bundle), count: "\(games.count)")
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 12)
                 if games.isEmpty {
-                    EmptyState(icon: .cloud, title: "No cloud saves yet", message: "Saves you sync from Hydra on your PC show up here.")
+                    EmptyState(icon: .cloud, title: String(localized: "No cloud saves yet", bundle: #bundle), message: String(localized: "Saves you sync from Hydra on your PC show up here.", bundle: #bundle))
                 }
                 ForEach(games, id: \.listId) { game in
                     CloudGameCard(game: game)
@@ -123,7 +123,7 @@ private struct CloudGameCard: View {
         if let snapshot = game.snapshot {
             [CloudFormat.files(snapshot.fileCount), CloudFormat.bytes(snapshot.sizeBytes), CloudFormat.dateTime(snapshot.updatedAt)]
         } else if let backups = game.backups {
-            ["\(backups.count) of \(CloudRepositoryConstants.backupsPerGame) backups", CloudFormat.bytes(backups.sizeBytes)]
+            [String(localized: "\(backups.count) of \(CloudRepositoryConstants.backupsPerGame) backups", bundle: #bundle), CloudFormat.bytes(backups.sizeBytes)]
         } else {
             []
         }
@@ -147,7 +147,7 @@ private struct CloudGameIcon: View {
 
 private struct BackupsTag: View {
     var body: some View {
-        Text("Backups")
+        Text("Backups", bundle: #bundle)
             .font(HydraFont.labelSmall)
             .foregroundStyle(HydraColors.muted)
             .padding(.horizontal, 6)

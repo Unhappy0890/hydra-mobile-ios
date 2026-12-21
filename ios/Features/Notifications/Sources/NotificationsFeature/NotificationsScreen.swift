@@ -45,8 +45,8 @@ struct NotificationsContent: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 HydraTabRow(
                     tabs: [
-                        HydraTab("All"),
-                        HydraTab("Unread", count: state.unreadCount > 0 ? state.unreadCount : nil),
+                        HydraTab(String(localized: "All", bundle: #bundle)),
+                        HydraTab(String(localized: "Unread", bundle: #bundle), count: state.unreadCount > 0 ? state.unreadCount : nil),
                     ],
                     selectedIndex: state.unreadOnly ? 1 : 0,
                     onSelect: { model.setUnreadOnly($0 == 1) }
@@ -54,33 +54,33 @@ struct NotificationsContent: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
             }
-            .navigationTitle("Notifications")
+            .navigationTitle(String(localized: "Notifications", bundle: #bundle))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if state.hasUnread || state.unreadCount > 0 {
                         Button { model.markAllRead() } label: {
-                            Label { Text("Mark all as read") } icon: { HydraIconImage(.checkCircle, size: 22) }
+                            Label { Text("Mark all as read", bundle: #bundle) } icon: { HydraIconImage(.checkCircle, size: 22) }
                         }
                         .labelStyle(.iconOnly)
                     }
                     if !state.notifications.isEmpty {
                         Menu {
                             Button(role: .destructive) { confirmClear = true } label: {
-                                Label("Clear all", systemImage: HydraIcon.trash.systemName ?? "trash")
+                                Label(String(localized: "Clear all", bundle: #bundle), systemImage: HydraIcon.trash.systemName ?? "trash")
                             }
                         } label: {
-                            Label { Text("More options") } icon: { HydraIconImage(.moreVertical, size: 22) }
+                            Label { Text("More options", bundle: #bundle) } icon: { HydraIconImage(.moreVertical, size: 22) }
                         }
                         .labelStyle(.iconOnly)
                     }
                 }
             }
-            .alert("Clear all notifications?", isPresented: $confirmClear) {
-                Button("Cancel", role: .cancel) {}
-                Button("Clear all", role: .destructive) { model.clearAll() }
+            .alert(String(localized: "Clear all notifications?", bundle: #bundle), isPresented: $confirmClear) {
+                Button(String(localized: "Cancel", bundle: #bundle), role: .cancel) {}
+                Button(String(localized: "Clear all", bundle: #bundle), role: .destructive) { model.clearAll() }
             } message: {
-                Text("Every notification will be removed. This can't be undone.")
+                Text("Every notification will be removed. This can't be undone.", bundle: #bundle)
             }
             .onAppear { model.onEvent = show }
             #if DEBUG
@@ -106,19 +106,19 @@ struct NotificationsContent: View {
         } else if state.notifications.isEmpty && state.failed {
             EmptyState(
                 icon: .info,
-                title: "Couldn't load notifications",
-                message: "Check your connection and try again."
+                title: String(localized: "Couldn't load notifications", bundle: #bundle),
+                message: String(localized: "Check your connection and try again.", bundle: #bundle)
             ) {
-                Button("Retry", systemImage: HydraIcon.sync.systemName ?? "arrow.clockwise") { model.reload() }
+                Button(String(localized: "Retry", bundle: #bundle), systemImage: HydraIcon.sync.systemName ?? "arrow.clockwise") { model.reload() }
                     .hydraButton(.outline, size: .regular)
             }
         } else if state.notifications.isEmpty {
             EmptyState(
                 icon: .bell,
-                title: "You're all caught up",
+                title: String(localized: "You're all caught up", bundle: #bundle),
                 message: state.unreadOnly
-                    ? "No notifications match this filter."
-                    : "Friend requests, badges, review replies and likes show up here."
+                    ? String(localized: "No notifications match this filter.", bundle: #bundle)
+                    : String(localized: "Friend requests, badges, review replies and likes show up here.", bundle: #bundle)
             )
         } else {
             list(state)
@@ -140,12 +140,12 @@ struct NotificationsContent: View {
                 // no confirmation) and the long-press menu. VoiceOver lists both as actions.
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     Button(role: .destructive) { model.delete(notification) } label: {
-                        Label("Dismiss", systemImage: "xmark")
+                        Label(String(localized: "Dismiss", bundle: #bundle), systemImage: "xmark")
                     }
                 }
                 .contextMenu {
                     Button(role: .destructive) { model.delete(notification) } label: {
-                        Label("Dismiss", systemImage: "xmark")
+                        Label(String(localized: "Dismiss", bundle: #bundle), systemImage: "xmark")
                     }
                 }
                 .listRowInsets(EdgeInsets())
@@ -169,11 +169,11 @@ struct NotificationsContent: View {
     private func footer(_ state: NotificationsUiState) -> some View {
         if state.failed {
             HStack {
-                Text("Couldn't load more notifications")
+                Text("Couldn't load more notifications", bundle: #bundle)
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Retry") { model.loadMore() }.hydraButton(.text)
+                Button(String(localized: "Retry", bundle: #bundle)) { model.loadMore() }.hydraButton(.text)
             }
             .padding(.leading, 16)
             .padding(.trailing, 8)
@@ -195,12 +195,12 @@ struct NotificationsContent: View {
 
     private func show(_ event: NotificationsEvent) {
         switch event {
-        case .actionFailed: toast(Toast("Couldn't do that. Try again.", style: .failure))
-        case .refreshFailed: toast(Toast("Couldn't refresh notifications", style: .failure))
-        case .allRead: toast(Toast("All notifications marked as read"))
-        case .cleared: toast(Toast("Notifications cleared"))
-        case .requestAccepted: toast(Toast("Friend request accepted"))
-        case .requestRefused: toast(Toast("Friend request refused"))
+        case .actionFailed: toast(Toast(String(localized: "Couldn't do that. Try again.", bundle: #bundle), style: .failure))
+        case .refreshFailed: toast(Toast(String(localized: "Couldn't refresh notifications", bundle: #bundle), style: .failure))
+        case .allRead: toast(Toast(String(localized: "All notifications marked as read", bundle: #bundle)))
+        case .cleared: toast(Toast(String(localized: "Notifications cleared", bundle: #bundle)))
+        case .requestAccepted: toast(Toast(String(localized: "Friend request accepted", bundle: #bundle)))
+        case .requestRefused: toast(Toast(String(localized: "Friend request refused", bundle: #bundle)))
         }
     }
 }
@@ -229,9 +229,9 @@ private struct NotificationRow: View {
                             .foregroundStyle(HydraColors.secondary)
                     }
                     switch requestStatus {
-                    case .accepted: requestStatusText("Friend request accepted")
-                    case .refused: requestStatusText("Friend request refused")
-                    case .answered: requestStatusText("Friend request already answered")
+                    case .accepted: requestStatusText(String(localized: "Friend request accepted", bundle: #bundle))
+                    case .refused: requestStatusText(String(localized: "Friend request refused", bundle: #bundle))
+                    case .answered: requestStatusText(String(localized: "Friend request already answered", bundle: #bundle))
                     case nil, .pending: EmptyView()
                     }
                 }
@@ -258,8 +258,8 @@ private struct NotificationRow: View {
     }
 
     @ViewBuilder private var answerButtons: some View {
-        Button("Accept") { onAnswer(true) }.hydraButton(.primary, size: .small)
-        Button("Refuse") { onAnswer(false) }.hydraButton(.outline, size: .small)
+        Button(String(localized: "Accept", bundle: #bundle)) { onAnswer(true) }.hydraButton(.primary, size: .small)
+        Button(String(localized: "Refuse", bundle: #bundle)) { onAnswer(false) }.hydraButton(.outline, size: .small)
     }
 
     private func requestStatusText(_ text: String) -> some View {

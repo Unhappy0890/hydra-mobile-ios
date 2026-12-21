@@ -79,33 +79,33 @@ enum ProfileEvent: CaseIterable, Sendable {
 
     var message: String {
         switch self {
-        case .requestSent: "Friend request sent"
-        case .requestCancelled: "Request cancelled"
-        case .requestAccepted: "Friend request accepted"
-        case .requestRefused: "Friend request refused"
-        case .friendshipRemoved: "Friend removed"
-        case .userBlocked: "User blocked successfully"
-        case .offline: "You're offline. Try again once you're connected."
-        case .friendActionFailed: "That didn't go through. Try again."
-        case .souvenirsLoadFailed: "Couldn't load souvenirs. Try again."
-        case .likeFailed: "Could not update the souvenir like"
-        case .profileReported: "Profile reported"
-        case .souvenirReported: "Souvenir reported"
-        case .reportFailed: "Couldn't send the report. Try again."
-        case .gamePinned: "Game added to pinned"
-        case .gameUnpinned: "Game removed from pinned"
-        case .favoriteAdded: "Added to favorites"
-        case .favoriteRemoved: "Removed from favorites"
-        case .libraryEditFailed: "Couldn't save that change. Try again."
-        case .souvenirVisibilityChanged: "Souvenir visibility updated"
-        case .souvenirDeleted: "Souvenir deleted"
-        case .souvenirEditFailed: "Couldn't change that souvenir. Try again."
-        case .profileSaved: "Profile updated"
-        case .profileSaveFailed: "Couldn't update your profile. Try again."
-        case .bannerNeedsCloud: "Banners need an active Hydra Cloud subscription"
-        case .imageTooLarge: "That image is too large"
-        case .imageUnsupported: "Use a PNG, JPEG, WebP or GIF image"
-        case .imageUnreadable: "Couldn't read that image. Try another one."
+        case .requestSent: String(localized: "Friend request sent", bundle: #bundle)
+        case .requestCancelled: String(localized: "Request cancelled", bundle: #bundle)
+        case .requestAccepted: String(localized: "Friend request accepted", bundle: #bundle)
+        case .requestRefused: String(localized: "Friend request refused", bundle: #bundle)
+        case .friendshipRemoved: String(localized: "Friend removed", bundle: #bundle)
+        case .userBlocked: String(localized: "User blocked successfully", bundle: #bundle)
+        case .offline: String(localized: "You're offline. Try again once you're connected.", bundle: #bundle)
+        case .friendActionFailed: String(localized: "That didn't go through. Try again.", bundle: #bundle)
+        case .souvenirsLoadFailed: String(localized: "Couldn't load souvenirs. Try again.", bundle: #bundle)
+        case .likeFailed: String(localized: "Could not update the souvenir like", bundle: #bundle)
+        case .profileReported: String(localized: "Profile reported", bundle: #bundle)
+        case .souvenirReported: String(localized: "Souvenir reported", bundle: #bundle)
+        case .reportFailed: String(localized: "Couldn't send the report. Try again.", bundle: #bundle)
+        case .gamePinned: String(localized: "Game added to pinned", bundle: #bundle)
+        case .gameUnpinned: String(localized: "Game removed from pinned", bundle: #bundle)
+        case .favoriteAdded: String(localized: "Added to favorites", bundle: #bundle)
+        case .favoriteRemoved: String(localized: "Removed from favorites", bundle: #bundle)
+        case .libraryEditFailed: String(localized: "Couldn't save that change. Try again.", bundle: #bundle)
+        case .souvenirVisibilityChanged: String(localized: "Souvenir visibility updated", bundle: #bundle)
+        case .souvenirDeleted: String(localized: "Souvenir deleted", bundle: #bundle)
+        case .souvenirEditFailed: String(localized: "Couldn't change that souvenir. Try again.", bundle: #bundle)
+        case .profileSaved: String(localized: "Profile updated", bundle: #bundle)
+        case .profileSaveFailed: String(localized: "Couldn't update your profile. Try again.", bundle: #bundle)
+        case .bannerNeedsCloud: String(localized: "Banners need an active Hydra Cloud subscription", bundle: #bundle)
+        case .imageTooLarge: String(localized: "That image is too large", bundle: #bundle)
+        case .imageUnsupported: String(localized: "Use a PNG, JPEG, WebP or GIF image", bundle: #bundle)
+        case .imageUnreadable: String(localized: "Couldn't read that image. Try another one.", bundle: #bundle)
         }
     }
 

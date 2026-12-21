@@ -13,12 +13,13 @@ struct RequestsBar: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: HydraRadius.medium, style: .continuous)
+        let requests = String(localized: "Requests", bundle: #bundle)
         HStack(spacing: 0) {
             Button(action: onRequestsClick) {
                 HStack(spacing: 10) {
                     HydraIconImage(.userPlus, size: 20)
                         .foregroundStyle(HydraColors.body)
-                    Text("Requests")
+                    Text(requests)
                         .font(HydraFont.titleSmall)
                         .foregroundStyle(HydraColors.muted)
                     if pending > 0 {
@@ -33,13 +34,13 @@ struct RequestsBar: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(pending > 0 ? "Requests, \(pending)" : "Requests")
+            .accessibilityLabel(pending > 0 ? "\(requests), \(pending)" : requests)
             HydraVerticalDivider().frame(height: 24)
             Button(action: onAddFriendClick) {
                 HStack(spacing: 6) {
                     HydraIconImage(.plus, size: 16)
                         .foregroundStyle(HydraColors.body)
-                    Text("Add friend")
+                    Text("Add friend", bundle: #bundle)
                         .font(HydraFont.titleSmall)
                         .foregroundStyle(HydraColors.body)
                 }
@@ -86,14 +87,14 @@ struct RequestsSheet: View {
         }
         .padding(.bottom, 16)
         .fittedSheet(maxContentHeight: 480) {
-            Text("Requests")
+            Text("Requests", bundle: #bundle)
                 .font(HydraFont.sheetTitle)
                 .foregroundStyle(HydraColors.muted)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 8)
             if !state.hasRequests {
-                Text("No pending requests")
+                Text("No pending requests", bundle: #bundle)
                     .font(HydraFont.body)
                     .foregroundStyle(HydraColors.secondary)
                     .padding(.horizontal, 24)
@@ -128,12 +129,12 @@ struct FriendPickerSheet: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Message \(friend.user.displayName)")
+                .accessibilityLabel(String(localized: "friends_message_cd", defaultValue: "Message \(friend.user.displayName)", bundle: #bundle))
             }
         }
         .padding(.bottom, 16)
         .fittedSheet(maxContentHeight: 480) {
-            Text("New conversation")
+            Text("New conversation", bundle: #bundle)
                 .font(HydraFont.sheetTitle)
                 .foregroundStyle(HydraColors.muted)
                 .accessibilityAddTraits(.isHeader)

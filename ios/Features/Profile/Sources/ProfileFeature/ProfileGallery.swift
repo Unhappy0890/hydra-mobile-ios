@@ -81,16 +81,16 @@ struct ProfileGalleryTab: View {
             if souvenirs.limitReached {
                 SouvenirNotice(
                     icon: .alertTriangle,
-                    title: "Souvenir limit reached",
-                    message: "You have 1,000 souvenirs. Delete one to save new achievement moments."
+                    title: String(localized: "Souvenir limit reached", bundle: #bundle),
+                    message: String(localized: "You have 1,000 souvenirs. Delete one to save new achievement moments.", bundle: #bundle)
                 )
             }
             if let notice = souvenirNotice {
                 let friends = notice == .friendsOnly
                 SouvenirNotice(
                     icon: friends ? .friends : .lock,
-                    title: friends ? "Friends only" : "Private",
-                    message: friends ? "Only you and your friends can see your souvenirs." : "Only you can see your souvenirs.",
+                    title: friends ? String(localized: "Friends only", bundle: #bundle) : String(localized: "Private", bundle: #bundle),
+                    message: friends ? String(localized: "Only you and your friends can see your souvenirs.", bundle: #bundle) : String(localized: "Only you can see your souvenirs.", bundle: #bundle),
                     onDismiss: onDismissNotice
                 )
             }
@@ -100,9 +100,9 @@ struct ProfileGalleryTab: View {
                 if showFilters {
                     ScrollView(.horizontal) {
                         HStack(spacing: 8) {
-                            HydraChip("All", isSelected: filter == .all) { onFilter(.all) }
-                            HydraChip("Souvenirs", isSelected: filter == .souvenirs, count: souvenirs.total > 0 ? souvenirs.total : nil) { onFilter(.souvenirs) }
-                            HydraChip("Screenshots", isSelected: filter == .screenshots, count: (screenshots.total ?? 0) > 0 ? screenshots.total : nil) { onFilter(.screenshots) }
+                            HydraChip(String(localized: "profile_gallery_all", defaultValue: "All", bundle: #bundle), isSelected: filter == .all) { onFilter(.all) }
+                            HydraChip(String(localized: "Souvenirs", bundle: #bundle), isSelected: filter == .souvenirs, count: souvenirs.total > 0 ? souvenirs.total : nil) { onFilter(.souvenirs) }
+                            HydraChip(String(localized: "Screenshots", bundle: #bundle), isSelected: filter == .screenshots, count: (screenshots.total ?? 0) > 0 ? screenshots.total : nil) { onFilter(.screenshots) }
                         }
                         .padding(.horizontal, 16)
                     }
@@ -122,7 +122,7 @@ struct ProfileGalleryTab: View {
             EmptyState(
                 icon: .lock,
                 title: hidden,
-                message: filter == .screenshots ? "The owner chose who can see their screenshots." : "The owner chose who can see their souvenirs."
+                message: filter == .screenshots ? String(localized: "The owner chose who can see their screenshots.", bundle: #bundle) : String(localized: "The owner chose who can see their souvenirs.", bundle: #bundle)
             )
         } else {
             Color.clear.frame(height: 12)
@@ -155,8 +155,8 @@ struct ProfileGalleryTab: View {
                 .frame(maxWidth: .infinity)
                 .padding(24)
         } else if showsScreenshots && screenshots.failed {
-            EmptyState(icon: .wifiOff, title: "Could not load screenshots", message: "Check your connection and try again.") {
-                Button(action: onRetryScreenshots) { Label("Retry", hydraIcon: .sync) }
+            EmptyState(icon: .wifiOff, title: String(localized: "Could not load screenshots", bundle: #bundle), message: String(localized: "Check your connection and try again.", bundle: #bundle)) {
+                Button(action: onRetryScreenshots) { Label(String(localized: "Retry", bundle: #bundle), hydraIcon: .sync) }
                     .hydraButton(.outline, size: .regular)
             }
         } else if items.isEmpty && !more, let empty = emptyCopy {
@@ -169,35 +169,35 @@ struct ProfileGalleryTab: View {
         case .souvenirs:
             guard souvenirs.sort == .recent else { return nil }
             if isSelf {
-                return (.trophy, "You don't have any souvenirs yet", "Play games and unlock achievements. Your souvenirs will appear here.")
+                return (.trophy, String(localized: "You don't have any souvenirs yet", bundle: #bundle), String(localized: "Play games and unlock achievements. Your souvenirs will appear here.", bundle: #bundle))
             }
             if isRemote {
-                return (.trophy, "No souvenirs to show", "Souvenirs are only visible to friends or when shared publicly.")
+                return (.trophy, String(localized: "No souvenirs to show", bundle: #bundle), String(localized: "Souvenirs are only visible to friends or when shared publicly.", bundle: #bundle))
             }
-            return (.trophy, "This user doesn't have any souvenirs yet", "Their souvenirs will appear here after they unlock achievements.")
+            return (.trophy, String(localized: "This user doesn't have any souvenirs yet", bundle: #bundle), String(localized: "Their souvenirs will appear here after they unlock achievements.", bundle: #bundle))
         case .screenshots:
             guard screenshots.loaded else { return nil }
             if screenshots.game != nil {
-                return (.image, "No screenshots for this game", "Pick another game or show all games.")
+                return (.image, String(localized: "No screenshots for this game", bundle: #bundle), String(localized: "Pick another game or show all games.", bundle: #bundle))
             }
             return (
                 .image,
-                "No screenshots yet",
-                isSelf ? "Take screenshots while playing in Hydra on your PC. You can review each one before it's published." : "This user hasn't shared any screenshots yet."
+                String(localized: "No screenshots yet", bundle: #bundle),
+                isSelf ? String(localized: "Take screenshots while playing in Hydra on your PC. You can review each one before it's published.", bundle: #bundle) : String(localized: "This user hasn't shared any screenshots yet.", bundle: #bundle)
             )
         case .all:
             guard screenshots.loaded else { return nil }
-            return (.image, "Nothing in the gallery yet", isSelf ? "Your souvenirs and screenshots will show up here." : "Their souvenirs and screenshots will show up here.")
+            return (.image, String(localized: "Nothing in the gallery yet", bundle: #bundle), isSelf ? String(localized: "Your souvenirs and screenshots will show up here.", bundle: #bundle) : String(localized: "Their souvenirs and screenshots will show up here.", bundle: #bundle))
         }
     }
 }
 
 private func souvenirsHiddenTitle(_ hidden: SouvenirsHidden) -> String {
-    hidden == .friendsOnly ? "Only friends can see these souvenirs" : "These souvenirs are private"
+    hidden == .friendsOnly ? String(localized: "Only friends can see these souvenirs", bundle: #bundle) : String(localized: "These souvenirs are private", bundle: #bundle)
 }
 
 private func screenshotsHiddenTitle(_ hidden: ScreenshotsHidden) -> String {
-    hidden == .friendsOnly ? "Only friends can see these screenshots" : "These screenshots are private"
+    hidden == .friendsOnly ? String(localized: "Only friends can see these screenshots", bundle: #bundle) : String(localized: "These screenshots are private", bundle: #bundle)
 }
 
 /// Three square tiles a row, 3 pt apart; grouped by game under a small header when asked.
@@ -350,7 +350,7 @@ private struct SouvenirNotice: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let onDismiss {
-                Button(action: onDismiss) { Label("Dismiss privacy notice", hydraIcon: .close) }
+                Button(action: onDismiss) { Label(String(localized: "Dismiss privacy notice", bundle: #bundle), hydraIcon: .close) }
                     .labelStyle(.iconOnly)
                     .hydraIconButton(.plain, tint: HydraColors.secondary)
                     .offset(y: -10)

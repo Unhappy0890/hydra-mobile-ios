@@ -26,12 +26,12 @@ Reviewer tip: run the simulator with `-HydraFakes YES` and `-HydraRoute <case>` 
 | ConnectivityManager | `NWPathMonitor` | AGENTS.md |
 | OkHttp WebSocket | `URLSessionWebSocketTask` | AGENTS.md |
 | Coil `AsyncImage` | `RemoteImage` (HydraDesign) | AGENTS.md |
-| `stringResource` / `pluralStringResource` | English literals verbatim / `^[\(n) game](inflect: true)` or explicit branches | AGENTS.md |
+| `stringResource` / `pluralStringResource` | `Text("…", bundle: #bundle)` / `String(localized: "\(n) games", bundle: #bundle)` with plural variations in the target's String Catalog | AGENTS.md |
 | `contentDescription` | `.accessibilityLabel` with the same words | AGENTS.md |
 | Add-to-library morph, favourite burst, hero parallax | SwiftUI springs; respect `accessibilityReduceMotion` | AGENTS.md |
 | Material buttons / chips | `.hydraButton(.primary/.outline/.danger/.cloud)`, `.hydraIconButton()`, `hydraGlass()` (navigation layer only) | AGENTS.md |
 | Material toggles / tint | tint `HydraColors.muted`, toggles `brandTeal`; no system blue | AGENTS.md |
-| Theme (dark only), locale (en only) | dark only, English only | AGENTS.md |
+| Theme (dark only), `values-*` locales, `generateLocaleConfig` | dark only; en, pt-BR, ru and es String Catalogs; `CFBundleLocalizations` | AGENTS.md |
 
 Not covered by AGENTS.md (reviewers should treat as open decisions; see each section's gaps): predictive-back motion, shared-element avatar transitions, notification channels, chat sound, photo pickers, share sheet, keyboard-height emoji panel, orientation policy, AVPlayer trailers, HTML rendering, WebView sign-in callback interception.
 
@@ -48,6 +48,18 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
   ↳ iOS: iPhone is portrait through `OrientationLock` (Info.plist lists landscape so full-screen media can unlock it); iPad keeps all four orientations, since iPadOS 26 windows must resize (`UIRequiresFullScreen` is deprecated). SwiftUI's keyboard avoidance stands in for adjustResize
 - [x] Android declares no deep links / URL intent filters (only MAIN/LAUNCHER); only push-intent opening — `AndroidManifest.xml:27`
 - [x] Permissions: INTERNET, ACCESS_NETWORK_STATE, POST_NOTIFICATIONS — `AndroidManifest.xml:5`
+
+### Languages
+- [x] Copy in English, Brazilian Portuguese, Russian and Spanish, with Android's `values`, `values-pt-rBR`, `values-ru` and `values-es` text for every string both apps share — `app/build.gradle.kts` (`localeFilters`)
+  ↳ iOS: one `Localizable.xcstrings` per target (app, HydraModel, HydraData, HydraDesign, HydraUI, each feature); plurals carry Russian's one/few/many/other
+- [x] The app follows the device language and can have its own: Android 13+ per-app language (`generateLocaleConfig`) — `app/build.gradle.kts`
+  ↳ iOS: `CFBundleLocalizations` lists the four, so Settings > Apps > Hydra > Language picks one; changing it restarts the app
+- [x] Language sent to the API, Steam and the hosted pages is the device's (`Locale.getDefault()`): catalogue, Steam store and genres, notifications, official chat, badges, profile language, account pages, sign-in, push registration, analytics `locale` — `Mappers.kt` (`deviceLanguage`, `steamLanguage`), `AccountRepository.kt` (`profileLanguage`)
+  ↳ iOS: `DeviceLocale` (`Locale.preferredLanguages.first`, which includes the per-app choice) everywhere Android reads `Locale.getDefault()`
+- [x] Dates, relative times, playtime, compact numbers, ratings and percentages in the device language — `Formatters.kt`
+- [ ] Counts inside plural strings print as Android's `%d` does, ungrouped ("1080 hours")
+  ↳ iOS: the String Catalog's `%lld` groups them for the language ("1 080 часов"); playtime outside plurals ("1080h") stays ungrouped as on Android
+- [ ] Strings iOS has and Android doesn't are translated on iOS only; the pull request that added the translations lists them for a native check
 
 ### Tab shell
 - [x] Five tabs in order Home, Library, Friends, Ranking, Settings; labels `nav_home` "Home", `nav_library` "Library", `nav_friends` "Friends", `nav_ranking` "Ranking", `nav_settings` "Settings" — `HydraNavigationBar.kt:29`
@@ -249,7 +261,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [x] `RankGapMarker`: three dots between non-adjacent ranks — `LeaderboardUi.kt:191`
 - [x] Tested medal (Platinum/Gold/Silver/Bronze/Untested) labels `core_ui_tested_*`; Untested uses dash mark — `RecompilationUi.kt:34`, `RecompilationUi.kt:61`
 - [x] RowPageButtons: prev/next chevrons ("Show previous" / "Show more") page a horizontal row by items fully in view; hidden when row fits; each disabled at its edge — `RowPageButtons.kt:25`, `RowPageButtons.kt:58`
-- [x] Formatters: `formatPlaytime` ("8m", "1h 12m" only when hours<10 and minutes≠0, else "18h"); `formatRelativeTime` ("Now" under 1 min, else system relative span); `formatCompact` (K/M, M from 999 950, trailing ".0" dropped); rating 1 decimal; percent integer ≥10 else 1 decimal; `languageName` title-cased display name, unknown → upper-cased code — `Formatters.kt:8`, `Formatters.kt:16`, `Formatters.kt:22`, `Formatters.kt:30`, `Formatters.kt:32`, `Formatters.kt:39`
+- [x] Formatters, in the device language: `formatPlaytime` ("8m", "1h 12m" only when hours<10 and minutes≠0, else "18h"; "18 ч" in Russian); `formatRelativeTime` ("Now" under 1 min, else system relative span, `resolution` and `inSentence` as Android); `formatCompact` (the language's compact units, one decimal at most: "1.2M", "1,2 млн"); rating 1 decimal; percent integer ≥10 else 1 decimal, with the language's decimal separator; `languageName` title-cased display name, unknown → upper-cased code — `Formatters.kt:8`, `Formatters.kt:16`, `Formatters.kt:22`, `Formatters.kt:30`, `Formatters.kt:32`, `Formatters.kt:39`
 - [x] Legal links: `https://legal.hydralauncher.gg/{privacy-policy,terms-of-use}.html`, with `/pt-BR` prefix when device language is `pt` — `LegalLinks.kt:5`
 - [x] Display preferences environment (`LocalDisplayPreferences`) provided from `displayPreferencesRepository.preferences` — `DisplayPreferencesUi.kt:6`, `HydraApp.kt:215`
 
@@ -2016,6 +2028,8 @@ Files: `CloudScreens.kt`, `CloudViewModels.kt`, `CloudGiftPrompt.kt`, `navigatio
 - [x] PC note row (monitor icon): "Syncing and restoring saves happen in Hydra on your PC." — `CloudScreens.kt:152-166`
 - [x] Section "Your games" with count pill = games count; empty -> cloud icon "No cloud saves yet" / "Saves you sync from Hydra on your PC show up here." — `CloudScreens.kt:234-243`
 - [x] Game card (tappable, chevron): 48 dp icon (gamepad fallback), title (1 line), gradient "Backups" tag when the game has legacy backups, detail line joined by " • ": snapshot -> "N file(s)" • size • date-time; else backups -> "%1$d of %2$d backups" • size; hostname line with monitor icon when snapshot has one — `CloudScreens.kt:303-365`
+- [ ] Sizes use the system's short file-size format (`Formatter.formatShortFileSize`) — `CloudScreens.kt:83`
+  ↳ iOS: `CloudFormat.bytes` formats the number in the device language with translated unit names ("4,2 MB", "4,2 МБ"), so a unit can differ slightly from what Android's system prints
 - [x] List keys unique by gameId + recompilationSlug (same game can appear twice) — `CloudScreens.kt:244`
 
 ### Game cloud (`GameCloudScreen`)
@@ -2251,8 +2265,8 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
 ### App section
 - [x] "About Hydra" static row (info icon, no chevron, not tappable): subtitle "Version %1$s" with settings.appVersion — `SettingsSectionScreen.kt:345-351`
 - [x] "Usage data" switch (trending-up icon), subtitle "Send usage statistics to help improve Hydra" -> `setUsageAnalytics` (PostHog opt in/out) — `SettingsSectionScreen.kt:353-359`
-- [x] "App icon" header, then a card of ten icons in rows of four, in this order: Default, Hydra, Graphite, Bone, Christmas, Cloud, Cloud teal, Cloud Desktop, Neo, Recap 2026 (`SettingsSectionScreen.kt:361-368`, `AppIconPicker.kt:71`, `AppIconPicker.kt:154-193`, `DisplayPreferences.kt:22-33`)
-- [x] Access: Cloud, Cloud teal and Cloud Desktop need an active Cloud membership (`settings.cloud?.active`), Neo the `TESTER_NEO` badge, Recap 2026 the `HYDRA_2026_RECAP` badge, the rest are open to everyone, guests included (`DisplayPreferences.kt:35-39`, `SettingsSectionScreen.kt:364`)
+- [x] "App icon" header, then a card of ten icons in rows of four, in this order: Default, Hydra, Graphite, Bone, Christmas, Cloud, Cloud teal, Cloud Desktop, Neo, Recap 2026 (`SettingsSectionScreen.kt:375-382`, `AppIconPicker.kt:71`, `AppIconPicker.kt:154-193`, `DisplayPreferences.kt:22-33`)
+- [x] Access: Cloud, Cloud teal and Cloud Desktop need an active Cloud membership (`settings.cloud?.active`), Neo the `TESTER_NEO` badge, Recap 2026 the `HYDRA_2026_RECAP` badge, the rest are open to everyone, guests included (`DisplayPreferences.kt:35-39`, `SettingsSectionScreen.kt:378`)
 - [x] Badge names come from your own profile (`GET users/{id}`, offline copy as fallback), reloaded when sign-in or connectivity changes; a failed load keeps the last names; signed out they're empty (`SettingsViewModel.kt:78-83`, `NetworkProfileRepository.kt:91-96`)
 - [x] Cell: 54 pt round icon, label below (labelMedium, SemiBold + muted when selected, Medium + secondary otherwise, disabled colour when locked, one line, ellipsis); the selected one gets a 2.5 pt muted ring 3 pt out that springs in from 85% (damping 0.45, stiffness medium-low) (`AppIconPicker.kt:197-290`)
 - [x] Locked icons are desaturated and darkened (300 ms) with a 24 pt badge top-right: lock glyph on the Cloud gradient for Cloud icons, award glyph on the Neo (muted, #7D8190, body) or Recap (#F97316 to #A855F7) gradient (`AppIconPicker.kt:86-111`, `AppIconPicker.kt:293-313`)
@@ -2261,16 +2275,19 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
 - [x] Accessibility: "%1$s, selected" for the current icon, "%1$s, locked, %2$s" for a locked one, the name otherwise (`AppIconPicker.kt:220-224`)
 - [x] Choice saved on the device (`app_icon`, unknown values read as Default) (`PreferencesDisplayRepository.kt:54`, `PreferencesDisplayRepository.kt:76`)
 - [x] Falls back to Default when you sign out or lose access: on session restore and every change of sign-in or of the confirmed membership, a Cloud icon falls back once the membership is confirmed inactive, a badge icon once your badges load without its badge; unconfirmed status keeps the icon (`HydraAppViewModel.kt:64-73`, `DisplayPreferences.kt:41-48`, `AccountRepository.kt:53`, `AccountRepository.kt:71`)
-- [ ] Note under the grid, "Your home screen updates a moment after you leave Hydra." (`SettingsSectionScreen.kt:369-374`)
+- [ ] Note under the grid, "Your home screen updates a moment after you leave Hydra." (`SettingsSectionScreen.kt:383-388`)
   ↳ iOS: left out. It describes Android's timing, and iOS switches the icon at once, so the sentence would be wrong there
 - [ ] Icon art: each icon is the Android adaptive icon's layers (`mipmap-anydpi/ic_launcher_*.xml`, `mipmap-xxxhdpi`) cropped to the 72 dp viewport (`AndroidManifest.xml:28-137`)
   ↳ iOS: an alternate app icon set per icon (`AppIcon-<Name>`, the designer's 1024 px renders of the Android layers, cropped the same way), and the picker tiles are 288 px copies of the same art in SettingsFeature's asset catalog instead of the launcher's own icon. The background dot grid still differs, see Possible gaps
 - [x] Applying the icon (`HydraActivity.kt:62-66`, `LauncherIcon.kt`)
   ↳ iOS: `setAlternateIconName` as soon as the saved choice changes while Hydra is active (or when it next becomes active), and iOS shows its own "You have changed the icon" alert, which apps can't suppress. Android switches the launcher alias when you leave the app instead, because Android closes an app whose entry is disabled. A change picked while another is still running waits for it, then applies only if it's still the latest one. If iOS refuses the change, the saved choice goes back to the icon actually shown
-- [x] "Privacy policy" (lock icon, external-link icon) opens `LegalLinks.privacyPolicy()` in the browser; errors swallowed — `SettingsSectionScreen.kt:376-381`
-- [x] "Terms of use" (clipboard icon, external-link) opens `LegalLinks.termsOfUse()` — `SettingsSectionScreen.kt:383-388`
+- [x] "Language" row (languages icon, external-link icon) after "Usage data": trailing text is the language the app is shown in, named in itself ("Português (Brasil)"), "English" when the device's language isn't one Hydra ships; opens Hydra's own language page in the system settings (`Settings.ACTION_APP_LOCALE_SETTINGS`) — `SettingsSectionScreen.kt:362-373`, `AppLanguage.kt:14-32`
+- [x] ⚠︎ Android hides the row below API 33: the per-app language and its settings page only exist from Android 13, and the row doesn't fall back to the phone-wide language settings — `AppLanguage.kt:14-17`
+  ↳ iOS: always shown (minimum iOS 26); opens Hydra's page in the Settings app through `UIApplication.openSettingsURLString`
+- [x] "Privacy policy" (lock icon, external-link icon) opens `LegalLinks.privacyPolicy()` in the browser; errors swallowed — `SettingsSectionScreen.kt:390-395`
+- [x] "Terms of use" (clipboard icon, external-link) opens `LegalLinks.termsOfUse()` — `SettingsSectionScreen.kt:397-402`
 - [x] ⚠︎ Legal URL = `https://legal.hydralauncher.gg/{privacy-policy|terms-of-use}.html`; device language "pt" uses `/pt-BR/` prefix — `LegalLinks.kt:6-17`
-- [x] Trademark footer text (small, secondary): "Hydra isn't affiliated with Valve, Epic Games or any game publisher. Game names, artwork and trademarks belong to their owners." — `SettingsSectionScreen.kt:390-395`
+- [x] Trademark footer text (small, secondary): "Hydra isn't affiliated with Valve, Epic Games or any game publisher. Game names, artwork and trademarks belong to their owners." — `SettingsSectionScreen.kt:404-409`
 
 ### Blocked users screen (`AppRoute.blockedUsers`)
 - [x] Top bar title "Blocked users" (`settings_blocked_users`) with back (a11y "Back"), then divider — `BlockedUsersScreen.kt:67-81`
@@ -2287,7 +2304,7 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
 - `AppRoute.settingsSection`, `.blockedUsers`, `.cloudSaves`, `.profile` all exist: none missing.
 - Account update web sheet (`AccountUpdateSheet.kt:58-120`): Android system-back-in-webview (`BackHandler`) -> iOS has no back button; needs an explicit web back/swipe or just close. Cache/history wipe on release (`:114-119`) -> use a non-persistent WKWebsiteDataStore.
 - Sign-in hosts and `ACCOUNT_UPDATED` callback matching live in `SessionManager.kt:83-88`; iOS WKWebView needs `decidePolicyFor` equivalent for `hydralauncher://update-account` — no AGENTS.md mention (verify it is ported).
-- Locale-based legal URL (`LegalLinks.kt:10-17`): AGENTS.md says English only, so the pt-BR branch is probably intentionally dropped; confirm.
+- Locale-based legal URL (`LegalLinks.kt:10-17`).
   ↳ iOS: kept; `LegalLinks` uses `/pt-BR/` for a Portuguese device.
 - Account banner scrim (`SettingsScreen.kt:219-223`) and `sharedAvatar` shared-element transition (`:203`) are Android-specific; iOS conventions (glass, matched transition) not specified.
 - `ScrollToTopOnTabReselect` (`SettingsScreen.kt:104`): iOS tab-reselect behaviour only implicitly covered.

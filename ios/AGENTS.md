@@ -12,8 +12,9 @@ Kotlin and say so in the pull request.
 - Minimum iOS 26, Swift 6 language mode (strict concurrency), Xcode 27. No fallbacks for older iOS.
 - Apple frameworks only. One exception: PostHog's iOS SDK (`posthog-ios`) for analytics, as Android
   uses `posthog-android`. Push goes through APNs directly (no Firebase); crash reports use MetricKit.
-- Dark only. English only for now (copy is verbatim from the Android `strings.xml` files). Android
-  is also in Brazilian Portuguese, Russian and Spanish; that gap is open.
+- Dark only. English, Brazilian Portuguese, Russian and Spanish, like Android: the app follows the
+  iPhone's language, and Settings > Apps > Hydra > Language picks one for Hydra alone. See
+  [Localization](#localization).
 
 ## Layout
 
@@ -62,13 +63,51 @@ maps routes to screens in `App/RouteDestination.swift`.
 | `ConnectivityManager` | `NWPathMonitor` |
 | OkHttp WebSocket | `URLSessionWebSocketTask` |
 | Coil `AsyncImage` | `RemoteImage` (HydraDesign) |
-| `stringResource(R.string.x)` | the same English text as a literal: `Text("Add to library")` |
-| `pluralStringResource` | `Text("^[\(count) game](inflect: true)")` or explicit branches matching the Kotlin plurals |
+| `stringResource(R.string.x)` | the same English text, localized: `Text("Add to library", bundle: #bundle)` (see [Localization](#localization)) |
+| `pluralStringResource` | one key with the count: `String(localized: "\(count) games", bundle: #bundle)`, plural variations in the catalog |
 | `contentDescription` | `.accessibilityLabel(...)` with the same words |
 
 Keep Kotlin names (types, methods, parameters, cases) unless Swift naming demands otherwise
 (`Dto` → `DTO`, `Url` → `URL`, `Id` → `ID` only in type names; properties stay `id`, `gameId`, `avatarURL`).
 Port the KDoc comments that explain *why*; drop the ones that restate the code.
+
+## Localization
+
+Every target that shows text has its own String Catalog: `Resources/Localizable.xcstrings` in a
+package target (`resources: [.process("Resources")]`), `App/Localizable.xcstrings` in the app. Keys
+are the English text, which is verbatim from Android's `values/strings.xml`; the pt-BR, ru and es
+values are Android's `values-pt-rBR`, `values-ru` and `values-es` for the same string.
+
+One pattern everywhere, the app target included:
+
+- `Text("Add to library", bundle: #bundle)` for a `Text`.
+- `String(localized: "Add to library", bundle: #bundle)` for everything else: `Button`, `Label`,
+  `.navigationTitle`, `.alert`, `.accessibilityLabel`, toasts, a component's `String` parameter,
+  view-model state, enum labels. Localize where the string is made, not where it's shown.
+- Never pass a bare literal. `Text("Retry")` or `Button("Retry")` look in the app's main bundle and
+  stay English in a package; a literal passed to a `String` parameter is never localized at all.
+- Interpolate counts as `Int` (`%lld`, grouped for the language: "12 345") and text as `String`
+  (`%@`). Never interpolate a `Double` (it prints "4,500000"): format it first, then interpolate
+  the `String`. A number that isn't an amount (a year, an id) goes in as `String(year)`.
+- Plurals are one key with the count, `String(localized: "\(count) games", bundle: #bundle)`, and
+  plural variations in the catalog (Russian needs one, few, many and other). No `count == 1 ?`
+  branches and no `^[…](inflect: true)`, which doesn't know Russian.
+- A sentence is one key with placeholders, never fragments glued together
+  (`"\(count) \(count == 1 ? "game" : "games")"`), because word order changes between languages.
+- When the English can't be the key (the same English needs two translations, or a plural whose
+  English has no number), the key is the Android resource name and the English goes in
+  `defaultValue`: `String(localized: "cloud_games_with_saves", defaultValue: "\(count) games with saves", bundle: #bundle)`.
+- People's and the API's text (game titles, reviews, chat, names) is shown as is: `Text(verbatim:)`
+  or `Text(someString)`. Previews, `#if DEBUG` code and fakes stay plain English.
+- Dates and numbers go through HydraUI's formatters, which use `DeviceLocale.current`, the language
+  Android's `Locale.getDefault()` reports. Never `en_US_POSIX` for text people read.
+
+A new or changed string goes into its target's catalog in all four languages in the same change.
+Copy that exists on Android takes Android's translations; copy that is new to iOS needs all three
+written and called out in the pull request for a native speaker to check.
+
+To test a string in another language, resolve a `LocalizedStringResource` with its `locale` set
+(`String(localized:locale:)` only changes number formatting, not the language).
 
 ## Network layer
 
@@ -180,6 +219,8 @@ sleep 4 && xcrun simctl io "<sim>" screenshot /path/out.png
 Add `-HydraRoute <case>` to open a pushed screen directly (`achievements`, `leaderboardStats`,
 `settings.privacy`, …; the list is in `ios/App/DebugRoutes.swift`), or `-HydraRoute tab.settings`
 (`home`, `library`, `friends`, `ranking`, `settings`) to open a tab root.
+
+Add `-AppleLanguages "(pt-BR)" -AppleLocale pt_BR` (or `ru`/`ru_RU`, `es`/`es_ES`) to see a language.
 
 Add `-HydraSignedOut YES` to see a guest, `-HydraOffline YES` to see no network, `-HydraOnboarded NO`
 to see onboarding.

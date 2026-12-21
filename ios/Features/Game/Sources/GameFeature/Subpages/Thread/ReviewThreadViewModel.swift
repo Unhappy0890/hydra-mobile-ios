@@ -41,13 +41,13 @@ enum ReviewThreadEvent: Sendable, Hashable {
 
     var message: String {
         switch self {
-        case .voteFailed: "Couldn't save your vote"
-        case .replyPosted: "Reply posted"
-        case .replyFailed: "Couldn't post your reply"
-        case .replyDeleted: "Reply deleted"
-        case .deleteFailed: "Couldn't delete your reply"
-        case .reviewDeleted: "Review deleted"
-        case .reviewDeleteFailed: "Couldn't delete your review. Try again."
+        case .voteFailed: String(localized: "Couldn't save your vote", bundle: #bundle)
+        case .replyPosted: String(localized: "Reply posted", bundle: #bundle)
+        case .replyFailed: String(localized: "Couldn't post your reply", bundle: #bundle)
+        case .replyDeleted: String(localized: "Reply deleted", bundle: #bundle)
+        case .deleteFailed: String(localized: "Couldn't delete your reply", bundle: #bundle)
+        case .reviewDeleted: String(localized: "Review deleted", bundle: #bundle)
+        case .reviewDeleteFailed: String(localized: "Couldn't delete your review. Try again.", bundle: #bundle)
         }
     }
 

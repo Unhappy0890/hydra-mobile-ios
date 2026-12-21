@@ -20,16 +20,16 @@ struct AddFriendSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Add friend")
+            Text("Add friend", bundle: #bundle)
                 .font(HydraFont.sheetTitle)
                 .foregroundStyle(HydraColors.muted)
                 .accessibilityAddTraits(.isHeader)
-            Text("Ask your friend for their 8-character friend code.")
+            Text("Ask your friend for their 8-character friend code.", bundle: #bundle)
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.secondary)
                 .padding(.top, 4)
 
-            Text("Friend code")
+            Text("Friend code", bundle: #bundle)
                 .font(HydraFont.bodySmall.weight(.semibold))
                 .foregroundStyle(HydraColors.body)
                 .padding(.top, 20)
@@ -45,7 +45,7 @@ struct AddFriendSheet: View {
 
             HStack(spacing: 12) {
                 HydraDivider()
-                Text("or share yours")
+                Text("or share yours", bundle: #bundle)
                     .font(HydraFont.labelMedium.weight(.regular))
                     .foregroundStyle(HydraColors.secondary)
                     .fixedSize()
@@ -55,7 +55,7 @@ struct AddFriendSheet: View {
 
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Your friend code")
+                    Text("Your friend code", bundle: #bundle)
                         .font(HydraFont.labelMedium.weight(.regular))
                         .foregroundStyle(HydraColors.secondary)
                     Text(myFriendCode)
@@ -70,7 +70,7 @@ struct AddFriendSheet: View {
                     HydraHaptics.success()
                     copies += 1
                 } label: {
-                    Label(showCopied ? "Friend code copied" : "Copy friend code", hydraIcon: showCopied ? .check : .copy)
+                    Label(showCopied ? String(localized: "Friend code copied", bundle: #bundle) : String(localized: "Copy friend code", bundle: #bundle), hydraIcon: showCopied ? .check : .copy)
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .labelStyle(.iconOnly)
@@ -78,12 +78,12 @@ struct AddFriendSheet: View {
                 .task(id: copies) {
                     guard copies > 0 else { return }
                     showCopied = true
-                    AccessibilityNotification.Announcement("Friend code copied").post()
+                    AccessibilityNotification.Announcement(String(localized: "Friend code copied", bundle: #bundle)).post()
                     try? await Task.sleep(for: .seconds(2))
                     if !Task.isCancelled { showCopied = false }
                 }
-                ShareLink(item: "Add me on Hydra! My friend code is \(myFriendCode)") {
-                    Label("Share friend code", hydraIcon: .share)
+                ShareLink(item: String(localized: "Add me on Hydra! My friend code is \(myFriendCode)", bundle: #bundle)) {
+                    Label(String(localized: "Share friend code", bundle: #bundle), hydraIcon: .share)
                 }
                 .labelStyle(.iconOnly)
                 .hydraIconButton(.glass)
@@ -105,11 +105,11 @@ struct AddFriendSheet: View {
 
     /// The button under a found user, by Android's precedence: a request just sent, then the relation.
     static func actionTitle(requestSent: Bool, relation: FoundRelation) -> String {
-        if requestSent { return "Friend request sent" }
+        if requestSent { return String(localized: "Friend request sent", bundle: #bundle) }
         switch relation {
-        case .friends: return "Already friends"
-        case .pending: return "Request pending"
-        case .unrelated: return "Send request"
+        case .friends: return String(localized: "Already friends", bundle: #bundle)
+        case .pending: return String(localized: "Request pending", bundle: #bundle)
+        case .unrelated: return String(localized: "Send request", bundle: #bundle)
         }
     }
 
@@ -174,10 +174,10 @@ private struct FriendCodeField: View {
                 .submitLabel(.search)
                 .focused($focused)
                 .onSubmit(onSearch)
-                .accessibilityLabel("Friend code")
+                .accessibilityLabel(String(localized: "Friend code", bundle: #bundle))
                 .padding(.leading, 14)
             Button(action: onPaste) {
-                Label("Paste from clipboard", hydraIcon: .clipboard)
+                Label(String(localized: "Paste from clipboard", bundle: #bundle), hydraIcon: .clipboard)
             }
             .labelStyle(.iconOnly)
             .hydraIconButton(.plain, tint: HydraColors.secondary)
@@ -214,19 +214,19 @@ private struct LookupResult: View {
         case .searching:
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small).tint(HydraColors.secondary)
-                Text("Searching…")
+                Text("Searching…", bundle: #bundle)
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.secondary)
             }
             .frame(minHeight: 24)
             .padding(.top, 12)
         case .notFound:
-            Text("User not found")
+            Text("User not found", bundle: #bundle)
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.errorText)
                 .padding(.top, 12)
         case .myself:
-            Text("That's your own friend code")
+            Text("That's your own friend code", bundle: #bundle)
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.secondary)
                 .padding(.top, 12)
@@ -249,7 +249,7 @@ private struct FoundUserCard: View {
                     Text(user.displayName)
                         .font(HydraFont.bodyLarge.weight(.semibold))
                         .foregroundStyle(HydraColors.muted)
-                    Text("See profile")
+                    Text("See profile", bundle: #bundle)
                         .font(HydraFont.bodySmall)
                         .foregroundStyle(HydraColors.secondary)
                 }

@@ -20,28 +20,39 @@ import HydraData
     }
 
     @Test(arguments: [
-        (Int64(0), "0"), (-5, "-5"), (999, "999"), (1_000, "1K"), (1_250, "1.3K"), (18_400, "18.4K"),
-        (999_949, "999.9K"), (999_950, "1M"), (1_200_000, "1.2M"), (1_250_000, "1.3M"), (12_345_678, "12.3M"),
+        (Int64(0), "0"), (-5, "-5"), (999, "999"), (1_000, "1K"), (1_250, "1.2K"), (1_350, "1.4K"), (18_400, "18.4K"),
+        (999_949, "999.9K"), (999_950, "1M"), (1_200_000, "1.2M"), (1_250_000, "1.2M"), (12_345_678, "12.3M"),
     ])
     func compact(value: Int64, expected: String) {
-        #expect(formatCompact(value) == expected)
+        #expect(formatCompact(value, locale: enUS) == expected)
+    }
+
+    @Test func compactUsesTheLanguagesUnits() {
+        #expect(formatCompact(1_200_000, locale: Locale(identifier: "ru")) == "1,2\u{00A0}млн")
+        #expect(formatCompact(18_400, locale: Locale(identifier: "ru")) == "18,4\u{00A0}тыс.")
     }
 
     @Test func compactTakesInts() {
-        #expect(formatCompact(18_400 as Int) == "18.4K")
+        #expect(formatCompact(18_400 as Int) == formatCompact(Int64(18_400)))
     }
 
     /// Java rounds the shortest decimal form half up, unlike printf.
     @Test(arguments: [(4.6, "4.6"), (4.0, "4.0"), (4.25, "4.3"), (4.35, "4.4"), (0.15, "0.2"), (0.04, "0.0")])
     func rating(value: Double, expected: String) {
-        #expect(formatRating(value) == expected)
+        #expect(formatRating(value, locale: enUS) == expected)
+    }
+
+    @Test func ratingAndPercentUseTheLanguagesDecimalSeparator() {
+        #expect(formatRating(4.25, locale: Locale(identifier: "pt_BR")) == "4,3")
+        #expect(formatPercent(3.25, locale: Locale(identifier: "ru")) == "3,3%")
+        #expect(formatPercent(12.4, locale: Locale(identifier: "ru")) == "12%")
     }
 
     @Test(arguments: [
         (12.4, "12%"), (12.5, "13%"), (10.0, "10%"), (9.95, "10.0%"), (3.25, "3.3%"), (0.5, "0.5%"), (99.5, "100%"),
     ])
     func percent(value: Double, expected: String) {
-        #expect(formatPercent(value) == expected)
+        #expect(formatPercent(value, locale: enUS) == expected)
     }
 
     @Test func javaFixedHandlesExponentsAndNegatives() {
@@ -67,8 +78,11 @@ import HydraData
 
     // MARK: Relative time
 
-    private func relative(_ ago: Int64, timeZone: TimeZone? = nil) -> String {
-        formatRelativeTime(now - ago, now: now, timeZone: timeZone ?? utc, locale: enUS)
+    private func relative(
+        _ ago: Int64, resolution: Int64 = RelativeTime.minute, inSentence: Bool = false,
+        timeZone: TimeZone? = nil, locale: Locale? = nil
+    ) -> String {
+        formatRelativeTime(now - ago, now: now, resolution: resolution, inSentence: inSentence, timeZone: timeZone ?? utc, locale: locale ?? enUS)
     }
 
     @Test func underAMinuteOrInTheFutureIsNow() {
@@ -107,6 +121,27 @@ import HydraData
         #expect(relative(400 * day) == "Nov 10, 2024")
     }
 
+    @Test func relativeTimeIsInTheDevicesLanguage() {
+        let ru = Locale(identifier: "ru")
+        #expect(relative(5 * minute, locale: ru) == "5 минут назад")
+        #expect(relative(24 * 60 * minute, locale: ru) == "Вчера")
+        #expect(relative(400 * 24 * 60 * minute, locale: ru).contains("2024"))
+    }
+
+    @Test func inSentenceDropsTheCapital() {
+        let day = 24 * 60 * minute
+        #expect(relative(0, inSentence: true) == "now")
+        #expect(relative(day, inSentence: true) == "yesterday")
+        #expect(relative(3 * day, inSentence: true) == "3 days ago")
+        #expect(relative(7 * day, inSentence: true) == "Dec 8, 2025")
+    }
+
+    @Test func dayResolutionCountsCalendarDays() {
+        #expect(relative(30_000, resolution: RelativeTime.day) == "Today")
+        #expect(relative(3 * 60 * minute, resolution: RelativeTime.day, inSentence: true) == "today")
+        #expect(relative(24 * 60 * minute, resolution: RelativeTime.day) == "Yesterday")
+    }
+
     // MARK: Language names
 
     @Test func languageNamesAreCapitalisedLabels() {
@@ -118,11 +153,5 @@ import HydraData
 
     @Test func unknownLanguagesComeBackUpperCased() {
         #expect(languageName("xx", displayLocale: enUS) == "XX")
-    }
-
-    @Test func plurals() {
-        #expect(plural(1, one: "reply", other: "replies") == "1 reply")
-        #expect(plural(0, one: "reply", other: "replies") == "0 replies")
-        #expect(plural(2, one: "reply", other: "replies") == "2 replies")
     }
 }

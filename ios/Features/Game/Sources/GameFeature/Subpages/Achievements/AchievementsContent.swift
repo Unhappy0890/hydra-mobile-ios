@@ -26,10 +26,10 @@ struct AchievementsContent: View {
             switch state {
             case .loading:
                 SubpageLoading()
-                    .subpageNavigation(title: "Achievements", bar: nil)
+                    .subpageNavigation(title: String(localized: "Achievements", bundle: #bundle), bar: nil)
             case .notFound, .error:
                 SubpageGameError(notFound: state == .notFound, onRetry: model.retry)
-                    .subpageNavigation(title: "Achievements", bar: nil)
+                    .subpageNavigation(title: String(localized: "Achievements", bundle: #bundle), bar: nil)
             case let .success(page):
                 loaded(page)
             }
@@ -37,7 +37,7 @@ struct AchievementsContent: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(HydraColors.background)
         .fullscreenImageViewer(
-            images: souvenir.map { [FullscreenImage(url: $0, accessibilityLabel: "View souvenir")] } ?? [],
+            images: souvenir.map { [FullscreenImage(url: $0, accessibilityLabel: String(localized: "View souvenir", bundle: #bundle))] } ?? [],
             selection: $souvenir
         )
         .onAppear { if savedSearchOpen == true { searchOpen = true } }
@@ -51,15 +51,15 @@ struct AchievementsContent: View {
                 searchResults(page)
             } else {
                 SubpageScroll(bar: $bar, position: $position) {
-                    SubpageHero(game: page.game, overline: "Achievements", bar: bar)
+                    SubpageHero(game: page.game, overline: String(localized: "Achievements", bundle: #bundle), bar: bar)
                 } content: {
                     overview(page)
                 }
-                .subpageNavigation(title: "Achievements", bar: bar)
+                .subpageNavigation(title: String(localized: "Achievements", bundle: #bundle), bar: bar)
                 .toolbar {
                     if page.progress.total > 0 {
                         ToolbarItem(placement: .topBarTrailing) {
-                            Button("Search achievements", systemImage: "magnifyingglass") { searchOpen = true }
+                            Button(String(localized: "Search achievements", bundle: #bundle), systemImage: "magnifyingglass") { searchOpen = true }
                         }
                     }
                 }
@@ -72,7 +72,7 @@ struct AchievementsContent: View {
     @ViewBuilder
     private func overview(_ page: AchievementsPage) -> some View {
         if page.progress.total == 0 {
-            EmptyState(icon: .trophy, title: "No achievements", message: "This game doesn't have achievements.")
+            EmptyState(icon: .trophy, title: String(localized: "No achievements", bundle: #bundle), message: String(localized: "This game doesn't have achievements.", bundle: #bundle))
         } else {
             if page.inLibrary {
                 ProgressSummary(progress: page.progress)
@@ -100,13 +100,13 @@ struct AchievementsContent: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .scrollEdgeEffectStyle(.soft, for: .top)
-        .navigationTitle("Achievements")
+        .navigationTitle(String(localized: "Achievements", bundle: #bundle))
         .navigationBarTitleDisplayMode(.inline)
         .searchable(
             text: Binding(get: { model.query }, set: { model.setQuery($0) }),
             isPresented: $searchActive,
             placement: .navigationBarDrawer(displayMode: .always),
-            prompt: "Search achievements"
+            prompt: String(localized: "Search achievements", bundle: #bundle)
         )
         .onChange(of: searchActive) { _, active in
             guard !active else { return }
@@ -121,7 +121,7 @@ struct AchievementsContent: View {
     private func results(_ page: AchievementsPage) -> some View {
         let searching = !page.query.allSatisfy(\.isWhitespace)
         if searching && page.sections.allSatisfy(\.achievements.isEmpty) {
-            EmptyState(icon: .search, title: "No achievements match your search", message: "Try a different name or description.")
+            EmptyState(icon: .search, title: String(localized: "No achievements match your search", bundle: #bundle), message: String(localized: "Try a different name or description.", bundle: #bundle))
         } else {
             ForEach(page.sections, id: \.kind) { section in
                 if !(searching && section.achievements.isEmpty) {
@@ -186,27 +186,29 @@ private struct ProgressSummary: View {
 
     var body: some View {
         let percent = percentOf(progress)
+        let percentLabel = String(localized: "\(percent)%", bundle: #bundle)
+        let completeLabel = String(localized: "complete", bundle: #bundle)
         HStack(spacing: 18) {
             ProgressRing(progress: progress.fraction) {
                 VStack(spacing: 0) {
-                    Text(verbatim: "\(percent)%")
+                    Text(percentLabel)
                         .font(HydraFont.titleLarge.weight(.bold))
                         .foregroundStyle(HydraColors.muted)
-                    Text("complete")
+                    Text(completeLabel)
                         .font(HydraFont.labelSmall.weight(.regular))
                         .foregroundStyle(HydraColors.secondary)
                 }
                 .minimumScaleFactor(0.7)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(percent)% complete")
+            .accessibilityLabel(percentLabel + " " + completeLabel)
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(progress.unlocked) of \(progress.total) unlocked")
+                Text("\(progress.unlocked) of \(progress.total) unlocked", bundle: #bundle)
                     .font(HydraFont.titleMedium)
                     .foregroundStyle(HydraColors.muted)
                 if progress.maxPoints > 0 {
                     let points = Text(progress.points.formatted(.number)).foregroundStyle(HydraColors.muted).fontWeight(.semibold)
-                    Text("\(points) of \(progress.maxPoints.formatted(.number)) points")
+                    Text("\(points) of \(progress.maxPoints.formatted(.number)) points", bundle: #bundle)
                         .font(HydraFont.bodySmall)
                         .foregroundStyle(HydraColors.secondary)
                 }
@@ -216,7 +218,7 @@ private struct ProgressSummary: View {
                             .frame(width: 22, height: 22)
                             .clipShape(.hydraRounded(HydraRadius.extraSmall))
                         let name = Text(latest.name).foregroundStyle(HydraColors.body).fontWeight(.semibold)
-                        Text("Latest: \(name) · \(formatRelativeTime(latest.unlockedAt ?? 0))")
+                        Text("Latest: \(name) · \(formatRelativeTime(latest.unlockedAt ?? 0))", bundle: #bundle)
                             .font(HydraFont.labelMedium.weight(.regular))
                             .foregroundStyle(HydraColors.secondary)
                             .lineLimit(1)
@@ -239,9 +241,9 @@ private struct FilterTabs: View {
     var body: some View {
         HydraTabRow(
             tabs: [
-                HydraTab("All", count: progress.total),
-                HydraTab("Unlocked", count: progress.unlocked),
-                HydraTab("Locked", count: progress.total - progress.unlocked),
+                HydraTab(String(localized: "All", bundle: #bundle), count: progress.total),
+                HydraTab(String(localized: "achievements_filter_unlocked", defaultValue: "Unlocked", bundle: #bundle), count: progress.unlocked),
+                HydraTab(String(localized: "achievements_filter_locked", defaultValue: "Locked", bundle: #bundle), count: progress.total - progress.unlocked),
             ],
             selectedIndex: AchievementFilter.allCases.firstIndex(of: filter) ?? 0
         ) { index in
@@ -255,9 +257,9 @@ private struct CatalogueSummary: View {
     let progress: AchievementProgress
 
     var body: some View {
-        var items = [StatItem(label: "Achievements", value: progress.total.formatted(.number))]
-        if progress.maxPoints > 0 { items.append(StatItem(label: "Points", value: progress.maxPoints.formatted(.number))) }
-        items.append(StatItem(label: "Hidden", value: progress.hidden.formatted(.number)))
+        var items = [StatItem(label: String(localized: "Achievements", bundle: #bundle), value: progress.total.formatted(.number))]
+        if progress.maxPoints > 0 { items.append(StatItem(label: String(localized: "Points", bundle: #bundle), value: progress.maxPoints.formatted(.number))) }
+        items.append(StatItem(label: String(localized: "Hidden", bundle: #bundle), value: progress.hidden.formatted(.number)))
         return StatsCard(items)
             .padding(.horizontal, 16)
             .padding(.top, 12)
@@ -277,16 +279,16 @@ private struct TrackProgressCard: View {
                 .background(HydraColors.muted.opacity(0.08), in: .hydraRounded(HydraRadius.medium))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                Text("Track your progress")
+                Text("Track your progress", bundle: #bundle)
                     .font(HydraFont.titleSmall)
                     .foregroundStyle(HydraColors.muted)
-                Text("Add it to your library to see what you unlock")
+                Text("Add it to your library to see what you unlock", bundle: #bundle)
                     .font(HydraFont.labelMedium.weight(.regular))
                     .foregroundStyle(HydraColors.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            Button("Add", systemImage: "plus", action: onAddToLibrary)
+            Button(String(localized: "Add", bundle: #bundle), systemImage: "plus", action: onAddToLibrary)
                 .hydraButton(.primary, size: .regular)
         }
         .padding(.leading, 12)
@@ -317,20 +319,20 @@ private struct SectionTitleRow: View {
 
 private func sectionTitle(_ kind: AchievementSectionKind) -> String {
     switch kind {
-    case .unlocked: "Unlocked"
-    case .locked: "Locked"
-    case .all: "All achievements"
+    case .unlocked: String(localized: "achievements_filter_unlocked", defaultValue: "Unlocked", bundle: #bundle)
+    case .locked: String(localized: "achievements_filter_locked", defaultValue: "Locked", bundle: #bundle)
+    case .all: String(localized: "All achievements", bundle: #bundle)
     }
 }
 
 func sortLabel(_ sort: AchievementSort) -> String {
     switch sort {
-    case .recent: "Recent"
-    case .gameOrder: "Game order"
-    case .mostPoints: "Most points"
-    case .fewestPoints: "Fewest points"
-    case .mostCommon: "Most common"
-    case .mostRare: "Most rare"
+    case .recent: String(localized: "Recent", bundle: #bundle)
+    case .gameOrder: String(localized: "Game order", bundle: #bundle)
+    case .mostPoints: String(localized: "Most points", bundle: #bundle)
+    case .fewestPoints: String(localized: "Fewest points", bundle: #bundle)
+    case .mostCommon: String(localized: "Most common", bundle: #bundle)
+    case .mostRare: String(localized: "Most rare", bundle: #bundle)
     }
 }
 
@@ -339,9 +341,9 @@ private struct SectionEmpty: View {
 
     var body: some View {
         if kind == .locked {
-            EmptyState(icon: .checkCircle, title: "All unlocked", message: "You've unlocked every achievement in this game.")
+            EmptyState(icon: .checkCircle, title: String(localized: "All unlocked", bundle: #bundle), message: String(localized: "You've unlocked every achievement in this game.", bundle: #bundle))
         } else {
-            EmptyState(icon: .trophy, title: "Nothing unlocked yet", message: "Play the game to start unlocking achievements.")
+            EmptyState(icon: .trophy, title: String(localized: "Nothing unlocked yet", bundle: #bundle), message: String(localized: "Play the game to start unlocking achievements.", bundle: #bundle))
         }
     }
 }
@@ -387,8 +389,8 @@ struct SetHeader: View {
 
 /// "Base game" for an unnamed set, "Other" for achievements outside every set.
 func setName(_ set: AchievementSet?) -> String {
-    guard let set else { return "Other" }
-    return set.name ?? "Base game"
+    guard let set else { return String(localized: "Other", bundle: #bundle) }
+    return set.name ?? String(localized: "Base game", bundle: #bundle)
 }
 
 // MARK: - Rows
@@ -411,13 +413,13 @@ private struct AchievementRow: View {
                 if covered {
                     Button(action: onReveal) { summary }
                         .buttonStyle(.plain)
-                        .accessibilityHint("Reveal")
+                        .accessibilityHint(String(localized: "Reveal", bundle: #bundle))
                 } else {
                     summary
                 }
                 if achievement.isUnlocked, let url = achievement.souvenirUrl {
                     Button { onSouvenir(url) } label: {
-                        RemoteImage(url, accessibilityLabel: "Screenshot taken when \(achievement.name) was unlocked") {
+                        RemoteImage(url, accessibilityLabel: String(localized: "Screenshot taken when \(achievement.name) was unlocked", bundle: #bundle)) {
                             HydraColors.surfaceLowest
                         } failure: {
                             HydraColors.surfaceLowest
@@ -429,7 +431,7 @@ private struct AchievementRow: View {
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityHint("View souvenir")
+                    .accessibilityHint(String(localized: "View souvenir", bundle: #bundle))
                 }
             }
             .padding(.horizontal, 14)
@@ -444,7 +446,7 @@ private struct AchievementRow: View {
             AchievementIcon(achievement: achievement, covered: covered, locked: owned && !achievement.isUnlocked, unlocked: owned && achievement.isUnlocked)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .top, spacing: 8) {
-                    Text(covered ? "Hidden achievement" : achievement.name)
+                    Text(covered ? String(localized: "Hidden achievement", bundle: #bundle) : achievement.name)
                         .font(HydraFont.titleSmall)
                         .foregroundStyle(HydraColors.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -452,7 +454,7 @@ private struct AchievementRow: View {
                         PointsLabel(points: points, unlocked: achievement.isUnlocked)
                     }
                 }
-                let description = covered ? "Contains spoilers · tap to reveal" : achievement.description
+                let description = covered ? String(localized: "Contains spoilers · tap to reveal", bundle: #bundle) : achievement.description
                 if let description, !description.allSatisfy(\.isWhitespace) {
                     Text(description)
                         .font(HydraFont.bodySmall)
@@ -474,7 +476,7 @@ private struct AchievementRow: View {
         if unlockedAt != nil || percent != nil {
             FlowLayout(spacing: 6, lineSpacing: 2) {
                 if let unlockedAt {
-                    MetaText("Unlocked \(formatReviewDate(unlockedAt))")
+                    MetaText(String(localized: "Unlocked \(formatReviewDate(unlockedAt))", bundle: #bundle))
                 }
                 if unlockedAt != nil, percent != nil {
                     MetaText("·").accessibilityHidden(true)
@@ -485,10 +487,10 @@ private struct AchievementRow: View {
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(HydraColors.secondary)
                             .accessibilityHidden(true)
-                        MetaText("\(formatPercent(percent)) of players")
+                        MetaText(String(localized: "\(formatPercent(percent)) of players", bundle: #bundle))
                     }
                     if achievement.isRare {
-                        StatusBadge("Rare", tone: HydraColors.warning)
+                        StatusBadge(String(localized: "Rare", bundle: #bundle), tone: HydraColors.warning)
                     }
                 }
             }
@@ -519,7 +521,7 @@ private struct PointsLabel: View {
         let number = Text(points.formatted(.number))
             .fontWeight(unlocked ? .bold : .semibold)
             .foregroundStyle(unlocked ? HydraColors.muted : HydraColors.body)
-        let unit = Text("pts").font(.caption2.weight(.regular)).foregroundStyle(HydraColors.secondary)
+        let unit = Text("pts", bundle: #bundle).font(.caption2.weight(.regular)).foregroundStyle(HydraColors.secondary)
         Text("\(number) \(unit)")
             .font(HydraFont.titleSmall)
             .lineLimit(1)
@@ -564,7 +566,7 @@ struct AchievementIcon: View {
                     .background(HydraColors.surfaceLow, in: shape)
                     .overlay(shape.strokeBorder(HydraColors.borderStrong, lineWidth: 1))
                     .offset(x: 4, y: 4)
-                    .accessibilityLabel(locked ? "Locked" : "Unlocked")
+                    .accessibilityLabel(locked ? String(localized: "Locked", bundle: #bundle) : String(localized: "Unlocked", bundle: #bundle))
             }
         }
     }

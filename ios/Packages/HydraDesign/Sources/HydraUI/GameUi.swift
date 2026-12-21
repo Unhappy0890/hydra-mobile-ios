@@ -275,7 +275,7 @@ private struct LibraryCardClicks: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .combinedClickable(shape: shape, onClick: onClick, onLongClick: onLongClick, onLongClickLabel: "Game actions")
+            .combinedClickable(shape: shape, onClick: onClick, onLongClick: onLongClick, onLongClickLabel: String(localized: "Game actions", bundle: #bundle))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(libraryCardDescription(entry, platinum: platinum))
     }
@@ -283,11 +283,11 @@ private struct LibraryCardClicks: ViewModifier {
 
 /// What VoiceOver reads for a library card.
 func libraryCardDescription(_ entry: LibraryGame, platinum: Bool) -> String {
-    var text = "\(entry.game.title), \(libraryPlaytime(entry.playtimeMinutes, short: false)) played"
+    var text = String(localized: "\(entry.game.title), \(libraryPlaytime(entry.playtimeMinutes, short: false)) played", bundle: #bundle)
     if entry.achievementsTotal > 0 {
-        text += ", \(entry.achievementsUnlocked) of \(entry.achievementsTotal) achievements"
+        text += ", " + String(localized: "\(entry.achievementsUnlocked) of \(entry.achievementsTotal) achievements", bundle: #bundle)
     }
-    if platinum { text += ", Platinum" }
+    if platinum { text += ", " + String(localized: "Platinum", bundle: #bundle) }
     return text
 }
 
@@ -313,7 +313,7 @@ public struct PlaytimeBadge: View {
                 BadgeIcon(.alertTriangle, size: 11)
                     .foregroundStyle(HydraColors.warning)
                     .accessibilityHidden(false)
-                    .accessibilityLabel("This playtime has been manually updated")
+                    .accessibilityLabel(String(localized: "This playtime has been manually updated", bundle: #bundle))
             } else {
                 BadgeIcon(.clock, size: 11).foregroundStyle(HydraColors.muted)
             }
@@ -332,7 +332,7 @@ public struct PlayingBadge: View {
     public var body: some View {
         OverlayBadge {
             Circle().fill(HydraColors.successText).frame(width: 6, height: 6)
-            Text("Playing")
+            Text("Playing", bundle: #bundle)
                 .font(BadgeFont.text)
                 .foregroundStyle(HydraColors.successText)
         }
@@ -363,9 +363,9 @@ private struct StoreBadge: View {
 /// What the store badge says to VoiceOver; nil when the game came from neither library.
 func storeBadgeLabel(steam: Bool, epic: Bool) -> String? {
     switch (steam, epic) {
-    case (true, true): "Imported from the Steam and Epic Games libraries linked to this profile."
-    case (true, false): "Imported from the Steam library linked to this profile."
-    case (false, true): "Imported from the Epic library linked to this profile."
+    case (true, true): String(localized: "Imported from the Steam and Epic Games libraries linked to this profile.", bundle: #bundle)
+    case (true, false): String(localized: "Imported from the Steam library linked to this profile.", bundle: #bundle)
+    case (false, true): String(localized: "Imported from the Epic library linked to this profile.", bundle: #bundle)
     case (false, false): nil
     }
 }
@@ -505,8 +505,10 @@ func achievementPercent(_ entry: LibraryGame) -> Int {
 /// The desktop's card playtime: minutes under 2 hours, whole hours after; "45m" / "18h" when short.
 public func libraryPlaytime(_ minutes: Int, short: Bool) -> String {
     let hours = minutes / 60
-    if minutes < 120 { return short ? "\(minutes)m" : plural(minutes, one: "minute", other: "minutes") }
-    return short ? "\(hours)h" : plural(hours, one: "hour", other: "hours")
+    if minutes < 120 {
+        return short ? String(localized: "\(minutes)m", bundle: #bundle) : String(localized: "\(minutes) minutes", bundle: #bundle)
+    }
+    return short ? String(localized: "\(String(hours))h", bundle: #bundle) : String(localized: "\(hours) hours", bundle: #bundle)
 }
 
 /// The desktop's console badge for a classic: "PS", "PS2", "PS3", "PSP", "GC", "Wii", or the

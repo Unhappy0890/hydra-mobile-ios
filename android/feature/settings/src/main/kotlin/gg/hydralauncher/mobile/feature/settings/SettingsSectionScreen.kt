@@ -23,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -357,6 +359,18 @@ private fun AppSection(state: SettingsUiState.Success, viewModel: SettingsViewMo
                 checked = state.display.usageAnalytics,
                 onCheckedChange = viewModel::setUsageAnalytics,
             )
+            if (showsLanguageRow()) {
+                val context = LocalContext.current
+                val locales = LocalConfiguration.current.locales
+                HydraDivider()
+                SettingsRow(
+                    icon = HydraIcons.Languages,
+                    title = stringResource(R.string.settings_language),
+                    trailingText = appLanguageName((0 until locales.size()).map(locales::get)),
+                    trailingIcon = HydraIcons.ExternalLink,
+                    onClick = { openAppLanguageSettings(context) },
+                )
+            }
         }
         SectionHeader(stringResource(R.string.settings_app_icon), Modifier.padding(top = 8.dp))
         AppIconGrid(

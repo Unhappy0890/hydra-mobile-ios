@@ -104,9 +104,9 @@ struct ConversationContent: View {
                 for await event in model.events.stream() {
                     switch event {
                     case let .friendAction(done):
-                        if done { dismiss() } else { toast(Toast("That didn't go through. Try again.", style: .failure)) }
+                        if done { dismiss() } else { toast(Toast(String(localized: "That didn't go through. Try again.", bundle: #bundle), style: .failure)) }
                     case .reportSent:
-                        toast(Toast("Report sent. Thanks, moderators will review it.", style: .success))
+                        toast(Toast(String(localized: "Report sent. Thanks, moderators will review it.", bundle: #bundle), style: .success))
                     }
                 }
             }
@@ -122,7 +122,7 @@ struct ConversationContent: View {
                     case .block: model.blockFriend()
                     }
                 }
-                Button("Cancel", role: .cancel) {}
+                Button(String(localized: "Cancel", bundle: #bundle), role: .cancel) {}
             } message: { confirmation in
                 Text(confirmation.message)
             }
@@ -138,7 +138,7 @@ struct ConversationContent: View {
             .sheet(isPresented: Binding(get: { pickerFor != nil }, set: { if !$0 { pickerFor = nil } })) {
                 if let seq = pickerFor {
                     EmojiPickerSheet(
-                        title: "Choose a reaction",
+                        title: String(localized: "Choose a reaction", bundle: #bundle),
                         recent: model.recentEmoji,
                         selected: thread.messages.first { $0.seq == seq }?.reactions.first { $0.fromMe }?.emoji,
                         onPick: { emoji in
@@ -160,7 +160,7 @@ struct ConversationContent: View {
                     onDismiss: { leaving = nil }
                 )
             }
-            .fullscreenImageViewer(images: viewerImages, selection: $viewerSelection, closeLabel: "Close image")
+            .fullscreenImageViewer(images: viewerImages, selection: $viewerSelection, closeLabel: String(localized: "Close image", bundle: #bundle))
             #if DEBUG
             .task { await openDebugState() }
             #endif
@@ -221,7 +221,7 @@ struct ConversationContent: View {
                 onCopy: {
                     UIPasteboard.general.string = message.text
                     // iOS doesn't confirm a copy itself.
-                    toast(Toast("Copied"))
+                    toast(Toast(String(localized: "Copied", bundle: #bundle)))
                 },
                 onReport: { if let seq { model.startReport(seq: seq) } }
             ),
@@ -237,7 +237,7 @@ struct ConversationContent: View {
     }
 
     private func openImage(_ image: ChatImage, of message: ChatMessage) {
-        guard let shown = viewerImage(image, sender: message.fromMe ? "You" : friend.displayName, createdAt: message.createdAt) else { return }
+        guard let shown = viewerImage(image, sender: message.fromMe ? String(localized: "You", bundle: #bundle) : friend.displayName, createdAt: message.createdAt) else { return }
         viewerImages = [shown]
         viewerSelection = shown.id
     }
@@ -290,7 +290,7 @@ struct ConversationContent: View {
         }
         if model.friendState != nil {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Options for \(friend.displayName)", systemImage: symbol(.moreVertical)) { friendOptions = true }
+                Button(String(localized: "Options for \(friend.displayName)", bundle: #bundle), systemImage: symbol(.moreVertical)) { friendOptions = true }
                     .labelStyle(.iconOnly)
             }
         }
@@ -416,7 +416,7 @@ private struct ConversationTitle: View {
                         .lineLimit(1)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("View \(friend.displayName)'s profile")
+                .accessibilityHint(String(localized: "View \(friend.displayName)'s profile", bundle: #bundle))
                 status
             }
         }
@@ -432,7 +432,7 @@ private struct ConversationTitle: View {
         if typing {
             HStack(spacing: 6) {
                 RecentTypingDots(color: HydraColors.successText)
-                Text("typing…")
+                Text("typing…", bundle: #bundle)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(HydraColors.successText)
             }
@@ -441,13 +441,13 @@ private struct ConversationTitle: View {
                 FriendGameLine(currentGame: game)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Open \(game.game.title)")
+            .accessibilityLabel(String(localized: "Open \(game.game.title)", bundle: #bundle))
         } else if friendState?.presence == .online || friendState?.presence == .inGame {
-            Text("Online")
+            Text("Online", bundle: #bundle)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(HydraColors.secondary)
         } else if friendState?.presence == .offline {
-            Text("Offline")
+            Text(String(localized: "chat_offline", defaultValue: "Offline", bundle: #bundle))
                 .font(.caption)
                 .foregroundStyle(HydraColors.placeholder)
         }
@@ -468,10 +468,10 @@ private struct NoMessages: View {
                 .overlay(tile.strokeBorder(HydraColors.border, lineWidth: 1))
                 .padding(.bottom, 8)
                 .accessibilityHidden(true)
-            Text("No messages yet")
+            Text("No messages yet", bundle: #bundle)
                 .font(HydraFont.titleMedium)
                 .foregroundStyle(HydraColors.muted)
-            Text("Say hi to \(friendName).")
+            Text("Say hi to \(friendName).", bundle: #bundle)
                 .font(HydraFont.body)
                 .foregroundStyle(HydraColors.secondary)
                 .multilineTextAlignment(.center)

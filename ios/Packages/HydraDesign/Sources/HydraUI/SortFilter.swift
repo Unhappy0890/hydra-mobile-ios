@@ -18,7 +18,7 @@ public struct SortFilterAction: View {
     public var body: some View {
         Button(action: onClick) {
             Label {
-                Text("Sort & filter")
+                Text("Sort & filter", bundle: #bundle)
             } icon: {
                 HydraIconImage(.sliders)
                     .overlay(alignment: .topTrailing) {
@@ -34,7 +34,7 @@ public struct SortFilterAction: View {
             }
         }
         .hydraIconButton(.plain)
-        .accessibilityValue(active ? Text("Filters on") : Text(verbatim: ""))
+        .accessibilityValue(active ? Text("Filters on", bundle: #bundle) : Text(verbatim: ""))
     }
 }
 

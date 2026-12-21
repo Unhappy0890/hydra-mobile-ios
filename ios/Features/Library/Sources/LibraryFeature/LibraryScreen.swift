@@ -273,10 +273,10 @@ private struct LibraryPresentations: ViewModifier {
             }
         case let .createCollection(addGameId):
             CollectionNameDialog(
-                title: "Create collection",
-                description: "Create a new collection to organize your games",
-                confirmLabel: "Create",
-                busyLabel: "Creating…",
+                title: String(localized: "Create collection", bundle: #bundle),
+                description: String(localized: "Create a new collection to organize your games", bundle: #bundle),
+                confirmLabel: String(localized: "Create", bundle: #bundle),
+                busyLabel: String(localized: "Creating…", bundle: #bundle),
                 takenNames: state.collections.map(\.name),
                 onSubmit: { await model.createCollection(name: $0, addGameId: addGameId) },
                 onDismiss: { nav.sheet = nil }
@@ -284,10 +284,10 @@ private struct LibraryPresentations: ViewModifier {
         case let .renameCollection(collectionId):
             if let collection = state.collections.first(where: { $0.id == collectionId }) {
                 CollectionNameDialog(
-                    title: "Rename collection",
-                    description: "Choose a new name for this collection.",
-                    confirmLabel: "Rename collection",
-                    busyLabel: "Renaming…",
+                    title: String(localized: "Rename collection", bundle: #bundle),
+                    description: String(localized: "Choose a new name for this collection.", bundle: #bundle),
+                    confirmLabel: String(localized: "Rename collection", bundle: #bundle),
+                    busyLabel: String(localized: "Renaming…", bundle: #bundle),
                     takenNames: state.collections.filter { $0.id != collection.id }.map(\.name),
                     onSubmit: { await model.renameCollection(collectionId: collection.id, name: $0) },
                     onDismiss: { nav.sheet = nil },
@@ -330,19 +330,21 @@ private struct LibraryPresentations: ViewModifier {
 
     private var alertTitle: String {
         switch alertBinding.wrappedValue {
-        case .removeGame: "Are you sure?"
-        case .deleteCollection: "Delete collection?"
-        case .resetCollectionOrder: "Reset custom order?"
+        case .removeGame: String(localized: "Are you sure?", bundle: #bundle)
+        case .deleteCollection: String(localized: "Delete collection?", bundle: #bundle)
+        case .resetCollectionOrder: String(localized: "Reset custom order?", bundle: #bundle)
         case nil: ""
         }
     }
 
     private func alertMessage(_ alert: LibraryAlert) -> String {
         switch alert {
-        case let .removeGame(id): "This will remove \(model.gameFor(id)?.game.title ?? "this game") from your library"
+        case let .removeGame(id):
+            let title = model.gameFor(id)?.game.title ?? String(localized: "this game", bundle: #bundle)
+            return String(localized: "This will remove \(title) from your library", bundle: #bundle)
         case let .deleteCollection(id):
-            "Are you sure you want to delete “\(collectionName(id))”? Games will stay in your library and will only be removed from this collection."
-        case .resetCollectionOrder: "Your games will go back to alphabetical order. This can't be undone."
+            return String(localized: "Are you sure you want to delete “\(collectionName(id))”? Games will stay in your library and will only be removed from this collection.", bundle: #bundle)
+        case .resetCollectionOrder: return String(localized: "Your games will go back to alphabetical order. This can't be undone.", bundle: #bundle)
         }
     }
 
@@ -354,13 +356,13 @@ private struct LibraryPresentations: ViewModifier {
     private func alertActions(_ alert: LibraryAlert) -> some View {
         switch alert {
         case let .removeGame(id):
-            Button("Remove", role: .destructive) { removeWithUndo(id, model: model, nav: nav, toast: toast) }
+            Button(String(localized: "Remove", bundle: #bundle), role: .destructive) { removeWithUndo(id, model: model, nav: nav, toast: toast) }
         case let .deleteCollection(id):
-            Button("Delete collection", role: .destructive) { model.deleteCollection(id) }
+            Button(String(localized: "Delete collection", bundle: #bundle), role: .destructive) { model.deleteCollection(id) }
         case let .resetCollectionOrder(id):
-            Button("Reset", role: .destructive) { model.resetCollectionOrder(id) }
+            Button(String(localized: "Reset", bundle: #bundle), role: .destructive) { model.resetCollectionOrder(id) }
         }
-        Button("Cancel", role: .cancel) {}
+        Button(String(localized: "Cancel", bundle: #bundle), role: .cancel) {}
     }
 }
 
@@ -369,7 +371,7 @@ private struct LibraryPresentations: ViewModifier {
 @MainActor func removeWithUndo(_ gameId: String, model: LibraryViewModel, nav: LibraryNav, toast: ToastAction) {
     nav.properties = nil
     model.requestRemove(gameId)
-    toast(Toast("Game removed from library", action: .init("Undo") { model.undoRemove(gameId) }))
+    toast(Toast(String(localized: "Game removed from library", bundle: #bundle), action: .init(String(localized: "Undo", bundle: #bundle)) { model.undoRemove(gameId) }))
 }
 
 // MARK: - Content
@@ -390,10 +392,10 @@ struct LibraryContent: View {
     var body: some View {
         Group {
             if !account.signedIn {
-                SignInPrompt(icon: .library, title: "Sign in to see your library", message: "Your games, favorites and collections from Hydra show up here.")
+                SignInPrompt(icon: .library, title: String(localized: "Sign in to see your library", bundle: #bundle), message: String(localized: "Your games, favorites and collections from Hydra show up here.", bundle: #bundle))
             } else if state.isLoading {
                 ProgressView().tint(HydraColors.body).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityLabel("Loading")
+                    .accessibilityLabel(String(localized: "Loading", bundle: #bundle))
             } else {
                 VStack(spacing: 0) {
                     categoryTabs
@@ -402,7 +404,7 @@ struct LibraryContent: View {
             }
         }
         .background(HydraColors.background)
-        .navigationTitle("Library")
+        .navigationTitle(String(localized: "Library", bundle: #bundle))
         .navigationSubtitle(ready ? subtitle : "")
         .toolbar {
             // Android's order: Search, Sort & filter, then the avatar, which sits apart.
@@ -429,7 +431,7 @@ struct LibraryContent: View {
 
     private var subtitle: String {
         let count = state.games.count
-        return "\(count) \(count == 1 ? "game" : "games") · \(state.sort.label)"
+        return "\(String(localized: "\(count) games", bundle: #bundle)) · \(state.sort.label)"
     }
 
     // MARK: Tabs
@@ -482,7 +484,7 @@ struct LibraryContent: View {
             }
         }
         // VoiceOver can't pull to refresh, so each card offers the sync as an action too.
-        .accessibilityAction(named: Text("Sync library")) { Task { await model.sync() } }
+        .accessibilityAction(named: Text("Sync library", bundle: #bundle)) { Task { await model.sync() } }
     }
 }
 
@@ -495,7 +497,7 @@ struct LibraryEmptyState: View {
         let (icon, title, message) = content
         EmptyState(icon: icon, title: title, message: message) {
             if icon == .search && state.hasActiveFilters {
-                Button("Clear filters", action: onClearFilters).hydraButton(.outline, size: .regular)
+                Button(String(localized: "Clear filters", bundle: #bundle), action: onClearFilters).hydraButton(.outline, size: .regular)
             }
         }
         .frame(maxWidth: .infinity)
@@ -505,15 +507,15 @@ struct LibraryEmptyState: View {
     private var content: (HydraIcon, String, String) {
         let filter = state.collectionFilter
         if state.allGames.isEmpty {
-            return (.library, "Your library is empty", "Add games from the catalogue to get started")
+            return (.library, String(localized: "Your library is empty", bundle: #bundle), String(localized: "Add games from the catalogue to get started", bundle: #bundle))
         }
         if filter == .favorites, !state.allGames.contains(where: \.isFavorite) {
-            return (.heart, "No favorite games", "Mark games as favorites to keep them handy here.")
+            return (.heart, String(localized: "No favorite games", bundle: #bundle), String(localized: "Mark games as favorites to keep them handy here.", bundle: #bundle))
         }
         if let id = filter.customID, !state.allGames.contains(where: { $0.collectionIds.contains(id) }) {
-            return (.folder, "This collection is empty", "Long-press any game, open Collection, and add it here.")
+            return (.folder, String(localized: "This collection is empty", bundle: #bundle), String(localized: "Long-press any game, open Collection, and add it here.", bundle: #bundle))
         }
-        return (.search, "No results found", "Try a different search or adjust your filters.")
+        return (.search, String(localized: "No results found", bundle: #bundle), String(localized: "Try a different search or adjust your filters.", bundle: #bundle))
     }
 }
 
@@ -536,7 +538,7 @@ private struct LibrarySearchable: ViewModifier {
     func body(content: Content) -> some View {
         if enabled {
             content
-                .searchable(text: query, isPresented: $presented, placement: .toolbar, prompt: "Search library")
+                .searchable(text: query, isPresented: $presented, placement: .toolbar, prompt: String(localized: "Search library", bundle: #bundle))
                 .searchToolbarBehavior(.minimize)
                 .searchFocused($focused)
                 .searchSuggestions { if showsSuggestions { suggestions } }
@@ -592,7 +594,7 @@ private struct LibrarySearchable: ViewModifier {
                             Label(recent, hydraIcon: .history).frame(maxWidth: .infinity, alignment: .leading)
                         }
                         Button { Task { await model.forgetSearch(recent) } } label: {
-                            Label("Remove from history", hydraIcon: .close).labelStyle(.iconOnly)
+                            Label(String(localized: "Remove from history", bundle: #bundle), hydraIcon: .close).labelStyle(.iconOnly)
                         }
                         .foregroundStyle(HydraColors.placeholder)
                     }
@@ -600,14 +602,14 @@ private struct LibrarySearchable: ViewModifier {
                 }
             } header: {
                 HStack {
-                    Text("Recent searches")
+                    Text("Recent searches", bundle: #bundle)
                     Spacer()
-                    Button("Clear") { Task { await model.clearSearchHistory() } }
+                    Button(String(localized: "Clear", bundle: #bundle)) { Task { await model.clearSearchHistory() } }
                 }
             }
         }
         if !games.isEmpty {
-            Section("Suggestions") {
+            Section(String(localized: "Suggestions", bundle: #bundle)) {
                 ForEach(games, id: \.game.id) { entry in
                     Button {
                         submit(state.query)

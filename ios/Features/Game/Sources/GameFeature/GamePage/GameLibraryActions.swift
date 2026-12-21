@@ -1,3 +1,4 @@
+import Foundation
 import HydraDesign
 import HydraUI
 
@@ -14,7 +15,7 @@ struct GameLibraryActions {
 
     func add() {
         if !signedIn {
-            promptSignIn("Sign in to add games to your library")
+            promptSignIn(String(localized: "Sign in to add games to your library", bundle: #bundle))
         } else if model.isOffline {
             showOffline()
         } else if model.addToLibrary() {
@@ -28,7 +29,7 @@ struct GameLibraryActions {
         if model.isOffline {
             showOffline()
         } else if model.removeFromLibrary() {
-            toast(Toast("Removed from your library", action: Toast.Action("Undo") { [model] in model.undoRemove() }))
+            toast(Toast(String(localized: "Removed from your library", bundle: #bundle), action: Toast.Action(String(localized: "Undo", bundle: #bundle)) { [model] in model.undoRemove() }))
         }
     }
 
@@ -40,7 +41,7 @@ struct GameLibraryActions {
     /// The heart on a game not in the library adds it first, so the heart always works.
     func addAsFavorite() {
         if !signedIn {
-            promptSignIn("Sign in to favorite games")
+            promptSignIn(String(localized: "Sign in to favorite games", bundle: #bundle))
         } else if model.isOffline {
             showOffline()
         } else if model.addToLibrary(favorite: true) {
@@ -49,10 +50,10 @@ struct GameLibraryActions {
     }
 
     private func showAdded() {
-        toast(Toast("Added to your library", action: Toast.Action("Undo") { [model] in model.undoAdd() }))
+        toast(Toast(String(localized: "Added to your library", bundle: #bundle), action: Toast.Action(String(localized: "Undo", bundle: #bundle)) { [model] in model.undoAdd() }))
     }
 
     private func showOffline() {
-        toast(Toast("You're offline. Try again once you're connected."))
+        toast(Toast(String(localized: "You're offline. Try again once you're connected.", bundle: #bundle)))
     }
 }

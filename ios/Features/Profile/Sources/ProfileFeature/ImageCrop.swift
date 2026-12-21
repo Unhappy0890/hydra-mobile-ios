@@ -197,7 +197,7 @@ struct ImageCropView: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 24)
                 .padding(.top, 16)
-            Text("Drag the image to reposition it, then pinch to resize it.")
+            Text("Drag the image to reposition it, then pinch to resize it.", bundle: #bundle)
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.secondary)
                 .padding(.horizontal, 24)
@@ -205,9 +205,9 @@ struct ImageCropView: View {
             cropStage
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             HStack(spacing: 12) {
-                Button { onDismiss() } label: { Text("Cancel").frame(maxWidth: .infinity) }
+                Button { onDismiss() } label: { Text("Cancel", bundle: #bundle).frame(maxWidth: .infinity) }
                     .hydraButton(.outline)
-                Button(action: apply) { Text("Apply").frame(maxWidth: .infinity) }
+                Button(action: apply) { Text("Apply", bundle: #bundle).frame(maxWidth: .infinity) }
                     .hydraButton(.primary)
                     .disabled(applying || scale <= 0)
             }

@@ -14,10 +14,10 @@ struct GameScreenshotsSection: View {
         let communityHidden = !preview.mine && display.hideCommunityScreenshots
         let screenshots = communityHidden ? [] : preview.screenshots
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(preview.mine || communityHidden ? "My Screenshots" : "Community Screenshots")
+            SectionHeader(preview.mine || communityHidden ? String(localized: "My Screenshots", bundle: #bundle) : String(localized: "Community Screenshots", bundle: #bundle))
             VStack(alignment: .leading, spacing: 8) {
                 if screenshots.isEmpty {
-                    Text("No screenshots for this game yet.")
+                    Text("No screenshots for this game yet.", bundle: #bundle)
                         .font(HydraFont.bodySmall)
                         .foregroundStyle(HydraColors.secondary)
                 } else {
@@ -30,7 +30,7 @@ struct GameScreenshotsSection: View {
                     }
                 }
                 if !preview.screenshots.isEmpty {
-                    Button(action: onSeeAll) { Text("View all").frame(maxWidth: .infinity) }
+                    Button(action: onSeeAll) { Text("View all", bundle: #bundle).frame(maxWidth: .infinity) }
                         .hydraButton(.outline, size: .regular)
                 }
             }

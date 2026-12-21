@@ -15,14 +15,15 @@ let package = Package(
         .package(path: "../HydraKit"),
     ],
     targets: [
-        .target(name: "HydraDesign"),
+        .target(name: "HydraDesign", resources: [.process("Resources")]),
         .target(
             name: "HydraUI",
             dependencies: [
                 "HydraDesign",
                 .product(name: "HydraModel", package: "HydraKit"),
                 .product(name: "HydraData", package: "HydraKit"),
-            ]
+            ],
+            resources: [.process("Resources")]
         ),
         .testTarget(name: "HydraDesignTests", dependencies: ["HydraDesign"]),
         .testTarget(name: "HydraUITests", dependencies: ["HydraUI"]),

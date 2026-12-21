@@ -31,7 +31,7 @@ struct TrailerPlayer: View {
                 }
             }
         }
-        .accessibilityLabel("Play trailer")
+        .accessibilityLabel(String(localized: "Play trailer", bundle: #bundle))
         // Runs again when the page comes back from under a pushed screen; `load` then resumes.
         .task(id: url) {
             controller.load(url: url, inline: inline, autoplay: autoplay, onError: onError)

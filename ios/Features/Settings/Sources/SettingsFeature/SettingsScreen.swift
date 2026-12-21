@@ -42,12 +42,12 @@ struct SettingsContent: View {
             }
         }
         .background(HydraColors.background)
-        .navigationTitle("Settings")
-        .alert("Are you sure?", isPresented: $showSignOutDialog) {
-            Button("Cancel", role: .cancel) {}
-            Button("Sign out", role: .destructive) { Task { await onSignOut() } }
+        .navigationTitle(String(localized: "Settings", bundle: #bundle))
+        .alert(String(localized: "Are you sure?", bundle: #bundle), isPresented: $showSignOutDialog) {
+            Button(String(localized: "Cancel", bundle: #bundle), role: .cancel) {}
+            Button(String(localized: "Sign out", bundle: #bundle), role: .destructive) { Task { await onSignOut() } }
         } message: {
-            Text("Your library is linked with your current account. When signing out, your library will not be visible anymore, and no progress will be saved. Continue with sign out?")
+            Text("Your library is linked with your current account. When signing out, your library will not be visible anymore, and no progress will be saved. Continue with sign out?", bundle: #bundle)
         }
         #if DEBUG
         .task {
@@ -83,7 +83,7 @@ struct SettingsContent: View {
                 Button(role: .destructive) {
                     showSignOutDialog = true
                 } label: {
-                    Label("Sign out", hydraIcon: .logOut)
+                    Label(String(localized: "Sign out", bundle: #bundle), hydraIcon: .logOut)
                         .font(HydraFont.labelLarge)
                         .foregroundStyle(HydraColors.errorText)
                         .frame(maxWidth: .infinity, minHeight: 28)
@@ -140,7 +140,7 @@ private struct AccountRow: View {
                         .font(HydraFont.titleMedium)
                         .foregroundStyle(HydraColors.muted)
                         .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                    Text(state.settings.username.map { "@\($0)" } ?? "View profile")
+                    Text(state.settings.username.map { "@\($0)" } ?? String(localized: "View profile", bundle: #bundle))
                         .font(HydraFont.bodySmall)
                         .foregroundStyle(state.bannerUrl != nil ? HydraColors.body : HydraColors.secondary)
                 }
@@ -163,7 +163,7 @@ private struct CloudRow: View {
                     .frame(width: 24)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Hydra Cloud").font(HydraFont.bodyLarge.weight(.semibold)).foregroundStyle(HydraColors.muted)
+                    Text("Hydra Cloud", bundle: #bundle).font(HydraFont.bodyLarge.weight(.semibold)).foregroundStyle(HydraColors.muted)
                     Text(CloudSummary.subtitle(settings.cloud)).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
                 }
             }
