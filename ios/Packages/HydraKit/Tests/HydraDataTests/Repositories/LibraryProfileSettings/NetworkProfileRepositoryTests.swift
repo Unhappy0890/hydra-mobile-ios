@@ -164,6 +164,21 @@ import Testing
         #expect(table.sent("GET", "/users/Pr000001/souvenirs").isEmpty)
     }
 
+    @Test func badgeNamesComeFromYourOwnProfile() async throws {
+        table["GET /profile/me"] = .json(Self.me)
+        table["GET /users/Me000001"] = .json(#"{"id":"Me000001","displayName":"Night Owl","badges":["TESTER_NEO","x","x"]}"#)
+
+        #expect(try await profiles(signedIn: true).badgeNames() == ["TESTER_NEO", "x"])
+        #expect(try await profiles(signedIn: false).badgeNames() == nil)
+    }
+
+    @Test func badgeNamesAreUnknownWhenTheProfileFails() async throws {
+        table["GET /profile/me"] = .json(Self.me)
+        table["GET /users/Me000001"] = .json("{}", status: 500)
+
+        #expect(try await profiles(signedIn: true).badgeNames() == nil)
+    }
+
     @Test func meIsAPlaceholderUntilTheAccountLoads() async throws {
         let signedOut = try await firstValue(of: profiles(signedIn: false).me()) { _ in true }
         #expect(signedOut.user.id == "guest")

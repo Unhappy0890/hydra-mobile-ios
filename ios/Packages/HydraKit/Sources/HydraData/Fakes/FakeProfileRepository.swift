@@ -48,6 +48,11 @@ public final class FakeProfileRepository: ProfileRepository {
         return faults.stream(.profile, profiles.stream { $0[id] ?? FakeData.profile(for: FakeData.me) })
     }
 
+    public func badgeNames() async throws -> Set<String>? {
+        try await faults.check(.profile)
+        return Set(profiles.value[ownId]?.badges.map(\.name) ?? [])
+    }
+
     /// The profile, again whenever it or (over a graph) your friends, requests or blocks change.
     /// A blocked user, like an unknown one, is not found.
     public func profile(userId: String) -> AsyncThrowingStream<UserProfile, any Error> {

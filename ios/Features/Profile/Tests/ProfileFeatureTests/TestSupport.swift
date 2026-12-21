@@ -47,6 +47,8 @@ final class ScriptedProfileRepository: ProfileRepository {
 
     func me() -> AsyncStream<UserProfile> { answersMe ? base.me() : AsyncStream { _ in } }
 
+    func badgeNames() async throws -> Set<String>? { try await base.badgeNames() }
+
     func profile(userId: String) -> AsyncThrowingStream<UserProfile, any Error> {
         profileCalls.withLock { $0 += 1 }
         let fails = profileFailures.withLock { count in

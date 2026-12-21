@@ -23,6 +23,7 @@ private final class FailingCloud: CloudRepository, @unchecked Sendable {
     var failing = true
     var cloudActive: AsyncStream<Bool> { inner.cloudActive }
     var currentCloudActive: Bool { inner.currentCloudActive }
+    var confirmedMembership: AsyncStream<Bool?> { inner.confirmedMembership }
     var changes: AsyncStream<Void> { inner.changes }
     func cloudGames() async throws -> [CloudGame] { if failing { throw Boom() }; return try await inner.cloudGames() }
     func snapshot(gameId: String, recompilationSlug: String?) async throws -> CloudSnapshot? {
@@ -65,6 +66,7 @@ private final class GatedCloud: CloudRepository, @unchecked Sendable {
 
     var cloudActive: AsyncStream<Bool> { inner.cloudActive }
     var currentCloudActive: Bool { inner.currentCloudActive }
+    var confirmedMembership: AsyncStream<Bool?> { inner.confirmedMembership }
     var changes: AsyncStream<Void> {
         let (stream, continuation) = AsyncStream.makeStream(of: Void.self)
         listeners.append(continuation)

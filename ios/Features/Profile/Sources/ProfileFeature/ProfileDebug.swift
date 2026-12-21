@@ -147,6 +147,8 @@ private struct DebugProfileRepository: ProfileRepository {
 
     func me() -> AsyncStream<UserProfile> { base.me() }
 
+    func badgeNames() async throws -> Set<String>? { try await base.badgeNames() }
+
     func profile(userId: String) -> AsyncThrowingStream<UserProfile, any Error> {
         let mode = mode
         switch mode {

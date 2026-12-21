@@ -39,6 +39,7 @@ struct DebugCloudRepository: CloudRepository {
         return AsyncStream { $0.yield(false) }
     }
     var currentCloudActive: Bool { mode == .inactive ? false : inner.currentCloudActive }
+    var confirmedMembership: AsyncStream<Bool?> { inner.confirmedMembership }
     var changes: AsyncStream<Void> { inner.changes }
 
     func cloudGames() async throws -> [CloudGame] { try await load([]) { try await inner.cloudGames() } }
