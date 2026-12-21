@@ -17,7 +17,11 @@ import HydraModel
 /// `HydraDependencies.fake()` with some repositories swapped.
 private func dependencies(
     onboarded: Bool = true,
+    signedIn: Bool = true,
     friends: (any FriendsRepository)? = nil,
+    cloud: (any CloudRepository)? = nil,
+    profile: (any ProfileRepository)? = nil,
+    displayPreferences: (any DisplayPreferencesRepository)? = nil,
     chat: (any ChatRepository)? = nil,
     officialChat: (any OfficialChatRepository)? = nil,
     leaderboards: (any LeaderboardsRepository)? = nil,
@@ -25,7 +29,7 @@ private func dependencies(
     networkMonitor: (any NetworkMonitor)? = nil,
     library: (any LibraryRepository)? = nil
 ) -> HydraDependencies {
-    let base = HydraDependencies.fake(onboarded: onboarded)
+    let base = HydraDependencies.fake(signedIn: signedIn, onboarded: onboarded)
     return HydraDependencies(
         environment: base.environment,
         api: base.api,
@@ -35,13 +39,13 @@ private func dependencies(
         friends: friends ?? base.friends,
         chat: chat ?? base.chat,
         officialChat: officialChat ?? base.officialChat,
-        profile: base.profile,
+        profile: profile ?? base.profile,
         recompilations: base.recompilations,
-        cloud: base.cloud,
+        cloud: cloud ?? base.cloud,
         leaderboards: leaderboards ?? base.leaderboards,
         screenshots: base.screenshots,
         notifications: notifications ?? base.notifications,
-        displayPreferences: base.displayPreferences,
+        displayPreferences: displayPreferences ?? base.displayPreferences,
         searchHistory: base.searchHistory,
         settings: base.settings,
         session: base.session,
@@ -102,6 +106,48 @@ private final class ForegroundOfficialChat: OfficialChatRepository, @unchecked S
         let running = Task { await model.start() }
         defer { running.cancel() }
         #expect(await eventually { model.launch == .onboarding })
+    }
+
+    private func launch(
+        with icon: AppIcon,
+        signedIn: Bool = true,
+        cloudMember: Bool = true,
+        badges: [String] = [],
+        keeps expected: AppIcon
+    ) async -> Bool {
+        let preferences = PreferencesDisplayRepository(store: InMemoryKeyValueStore())
+        preferences.setAppIcon(icon)
+        var profile = FakeData.profile(for: FakeData.me)
+        profile.badges = badges.map { Badge(name: $0, title: $0, description: "", imageUrl: "", unlockedAt: 0) }
+        let model = AppShellModel(dependencies: dependencies(
+            signedIn: signedIn,
+            cloud: FakeCloudRepository(active: cloudMember),
+            profile: FakeProfileRepository(me: FakeData.me, profiles: [profile]),
+            displayPreferences: preferences
+        ))
+        let running = Task { await model.start() }
+        defer { running.cancel() }
+        let reached = await eventually { model.launch != .loading && preferences.currentPreferences.appIcon == expected }
+        try? await Task.sleep(for: .milliseconds(100))
+        return reached && preferences.currentPreferences.appIcon == expected
+    }
+
+    @Test func signingOutFallsBackFromGatedIconsOnly() async {
+        #expect(await launch(with: .cloud, signedIn: false, keeps: .default))
+        #expect(await launch(with: .neo, signedIn: false, badges: ["TESTER_NEO"], keeps: .default))
+        #expect(await launch(with: .christmas, signedIn: false, keeps: .christmas))
+    }
+
+    @Test func anEndedMembershipFallsBackFromCloudIcons() async {
+        #expect(await launch(with: .cloudTeal, cloudMember: false, keeps: .default))
+        #expect(await launch(with: .cloudTeal, cloudMember: true, keeps: .cloudTeal))
+        #expect(await launch(with: .graphite, cloudMember: false, keeps: .graphite))
+    }
+
+    @Test func aBadgeIconNeedsItsBadge() async {
+        #expect(await launch(with: .recap2026, keeps: .default))
+        #expect(await launch(with: .recap2026, badges: ["HYDRA_2026_RECAP"], keeps: .recap2026))
+        #expect(await launch(with: .neo, cloudMember: false, badges: ["TESTER_NEO"], keeps: .neo))
     }
 
     /// Android's `signIn()`: a guest's "Sign in" goes back to onboarding, where signing in lives.
