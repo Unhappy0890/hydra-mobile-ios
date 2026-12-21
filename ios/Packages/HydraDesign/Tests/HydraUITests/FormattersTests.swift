@@ -143,7 +143,7 @@ import HydraData
     ])
     func inSentenceLowercasesOnlyRelativeWordsInEveryShippedLanguage(identifier: String, yesterday: String, threeDays: String) {
         let locale = Locale(identifier: identifier)
-        let day = 24 * 60 * minute
+        let day = RelativeTime.day
         #expect(relative(day, inSentence: true, locale: locale) == yesterday)
         #expect(relative(3 * day, inSentence: true, locale: locale) == threeDays)
         #expect(relative(7 * day, inSentence: true, locale: locale) == relative(7 * day, locale: locale))
