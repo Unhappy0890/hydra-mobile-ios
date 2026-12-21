@@ -391,4 +391,11 @@ private func firstEvent<E: Sendable>(_ stream: AsyncStream<E>) async -> E? {
         #expect(AppIcon.bone.accessibilityDescription(selected: false, lock: nil) == "Bone")
         #expect(AppIcon.neo.accessibilityDescription(selected: false, lock: .neo) == "Neo, locked, For players with the Neo tester badge")
     }
+
+    @Test func languageRowNamesTheAppLanguageInItself() {
+        #expect(appLanguageName("en") == "English")
+        #expect(appLanguageName("pt-BR") == "Português (Brasil)")
+        #expect(appLanguageName("ru") == "Русский")
+        #expect(appLanguageName("es") == "Español")
+    }
 }

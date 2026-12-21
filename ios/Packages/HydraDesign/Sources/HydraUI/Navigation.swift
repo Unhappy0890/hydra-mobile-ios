@@ -87,6 +87,18 @@ public struct ToastAction: Sendable {
     }
 }
 
+public struct OpenAppSettingsAction: Sendable {
+    private let action: @MainActor @Sendable () -> Void
+
+    public init(_ action: @escaping @MainActor @Sendable () -> Void) {
+        self.action = action
+    }
+
+    @MainActor public func callAsFunction() {
+        action()
+    }
+}
+
 public struct Toast: Identifiable, Sendable {
     public struct Action: Sendable {
         public let title: String
@@ -119,6 +131,7 @@ extension EnvironmentValues {
     /// Signed in outside the app shell (previews), as Android's `LocalAccountAccess` default.
     @Entry public var account = AccountAccess(signedIn: true, requestSignIn: {})
     @Entry public var toast = ToastAction { _ in }
+    @Entry public var openAppSettings = OpenAppSettingsAction {}
     /// True while the device is offline (drives `OfflineBanner` and offline-aware actions).
     @Entry public var isOffline = false
     /// Unread notifications, for the bell's badge on Home, Ranking and the leaderboard screens.

@@ -116,6 +116,9 @@ struct TabShell: View {
         .environment(\.navigate, NavigateAction { route in navigation.push(route, on: navigation.tab) })
         .environment(\.account, AccountAccess(signedIn: model.signedIn, requestSignIn: { model.requestSignIn() }))
         .environment(\.toast, toasts.action)
+        .environment(\.openAppSettings, OpenAppSettingsAction {
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        })
         .environment(\.isOffline, model.offline)
         .environment(\.notificationsBadge, model.notificationsBadge)
         .environment(\.displayPreferences, model.displayPreferences)

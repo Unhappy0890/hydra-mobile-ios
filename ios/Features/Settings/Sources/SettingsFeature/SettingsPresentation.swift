@@ -71,3 +71,9 @@ enum CloudSummary {
         date.formatted(date: .abbreviated, time: .omitted)
     }
 }
+
+func appLanguageName(_ localization: String) -> String {
+    let locale = Locale(identifier: localization)
+    let name = locale.localizedString(forIdentifier: localization) ?? localization
+    return name.prefix(1).uppercased(with: locale) + name.dropFirst()
+}

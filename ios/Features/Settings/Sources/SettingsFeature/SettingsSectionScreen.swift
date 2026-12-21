@@ -28,6 +28,7 @@ struct SettingsSectionContent: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.signInPresenter) private var presenter
     @Environment(\.openURL) private var openURL
+    @Environment(\.openAppSettings) private var openAppSettings
 
     var body: some View {
         Group {
@@ -189,6 +190,12 @@ struct SettingsSectionContent: View {
                 icon: .trendingUp, title: "Usage data", subtitle: "Send usage statistics to help improve Hydra",
                 isOn: Binding(get: { state.display.usageAnalytics }, set: model.setUsageAnalytics)
             )
+            SettingsActionRow(
+                icon: .languages,
+                title: String(localized: "Language", bundle: #bundle),
+                trailingText: appLanguageName(Bundle.main.preferredLocalizations.first ?? "en"),
+                trailingIcon: .externalLink
+            ) { openAppSettings() }
         }
         .settingsRowBackground()
         Section {
