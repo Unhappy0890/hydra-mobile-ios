@@ -2265,8 +2265,8 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
 ### App section
 - [x] "About Hydra" static row (info icon, no chevron, not tappable): subtitle "Version %1$s" with settings.appVersion — `SettingsSectionScreen.kt:345-351`
 - [x] "Usage data" switch (trending-up icon), subtitle "Send usage statistics to help improve Hydra" -> `setUsageAnalytics` (PostHog opt in/out) — `SettingsSectionScreen.kt:353-359`
-- [x] "App icon" header, then a card of ten icons in rows of four, in this order: Default, Hydra, Graphite, Bone, Christmas, Cloud, Cloud teal, Cloud Desktop, Neo, Recap 2026 (`SettingsSectionScreen.kt:361-368`, `AppIconPicker.kt:71`, `AppIconPicker.kt:154-193`, `DisplayPreferences.kt:22-33`)
-- [x] Access: Cloud, Cloud teal and Cloud Desktop need an active Cloud membership (`settings.cloud?.active`), Neo the `TESTER_NEO` badge, Recap 2026 the `HYDRA_2026_RECAP` badge, the rest are open to everyone, guests included (`DisplayPreferences.kt:35-39`, `SettingsSectionScreen.kt:364`)
+- [x] "App icon" header, then a card of ten icons in rows of four, in this order: Default, Hydra, Graphite, Bone, Christmas, Cloud, Cloud teal, Cloud Desktop, Neo, Recap 2026 (`SettingsSectionScreen.kt:375-382`, `AppIconPicker.kt:71`, `AppIconPicker.kt:154-193`, `DisplayPreferences.kt:22-33`)
+- [x] Access: Cloud, Cloud teal and Cloud Desktop need an active Cloud membership (`settings.cloud?.active`), Neo the `TESTER_NEO` badge, Recap 2026 the `HYDRA_2026_RECAP` badge, the rest are open to everyone, guests included (`DisplayPreferences.kt:35-39`, `SettingsSectionScreen.kt:378`)
 - [x] Badge names come from your own profile (`GET users/{id}`, offline copy as fallback), reloaded when sign-in or connectivity changes; a failed load keeps the last names; signed out they're empty (`SettingsViewModel.kt:78-83`, `NetworkProfileRepository.kt:91-96`)
 - [x] Cell: 54 pt round icon, label below (labelMedium, SemiBold + muted when selected, Medium + secondary otherwise, disabled colour when locked, one line, ellipsis); the selected one gets a 2.5 pt muted ring 3 pt out that springs in from 85% (damping 0.45, stiffness medium-low) (`AppIconPicker.kt:197-290`)
 - [x] Locked icons are desaturated and darkened (300 ms) with a 24 pt badge top-right: lock glyph on the Cloud gradient for Cloud icons, award glyph on the Neo (muted, #7D8190, body) or Recap (#F97316 to #A855F7) gradient (`AppIconPicker.kt:86-111`, `AppIconPicker.kt:293-313`)
@@ -2275,18 +2275,19 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
 - [x] Accessibility: "%1$s, selected" for the current icon, "%1$s, locked, %2$s" for a locked one, the name otherwise (`AppIconPicker.kt:220-224`)
 - [x] Choice saved on the device (`app_icon`, unknown values read as Default) (`PreferencesDisplayRepository.kt:54`, `PreferencesDisplayRepository.kt:76`)
 - [x] Falls back to Default when you sign out or lose access: on session restore and every change of sign-in or of the confirmed membership, a Cloud icon falls back once the membership is confirmed inactive, a badge icon once your badges load without its badge; unconfirmed status keeps the icon (`HydraAppViewModel.kt:64-73`, `DisplayPreferences.kt:41-48`, `AccountRepository.kt:53`, `AccountRepository.kt:71`)
-- [ ] Note under the grid, "Your home screen updates a moment after you leave Hydra." (`SettingsSectionScreen.kt:369-374`)
+- [ ] Note under the grid, "Your home screen updates a moment after you leave Hydra." (`SettingsSectionScreen.kt:383-388`)
   ↳ iOS: left out. It describes Android's timing, and iOS switches the icon at once, so the sentence would be wrong there
 - [ ] Icon art: each icon is the Android adaptive icon's layers (`mipmap-anydpi/ic_launcher_*.xml`, `mipmap-xxxhdpi`) cropped to the 72 dp viewport (`AndroidManifest.xml:28-137`)
   ↳ iOS: an alternate app icon set per icon (`AppIcon-<Name>`, the designer's 1024 px renders of the Android layers, cropped the same way), and the picker tiles are 288 px copies of the same art in SettingsFeature's asset catalog instead of the launcher's own icon. The background dot grid still differs, see Possible gaps
 - [x] Applying the icon (`HydraActivity.kt:62-66`, `LauncherIcon.kt`)
   ↳ iOS: `setAlternateIconName` as soon as the saved choice changes while Hydra is active (or when it next becomes active), and iOS shows its own "You have changed the icon" alert, which apps can't suppress. Android switches the launcher alias when you leave the app instead, because Android closes an app whose entry is disabled. A change picked while another is still running waits for it, then applies only if it's still the latest one. If iOS refuses the change, the saved choice goes back to the icon actually shown
-- [ ] "Language" row (globe-with-letters icon, external-link icon) after "Usage data": trailing text is the app's language named in itself ("Português (Brasil)"); opens Hydra's page in the Settings app
-  ↳ iOS only. Android has no such row; its equivalent would open `Settings.ACTION_APP_LOCALE_SETTINGS`. iOS keeps the per-app language on that page, so the row is the way to find it.
-- [x] "Privacy policy" (lock icon, external-link icon) opens `LegalLinks.privacyPolicy()` in the browser; errors swallowed — `SettingsSectionScreen.kt:376-381`
-- [x] "Terms of use" (clipboard icon, external-link) opens `LegalLinks.termsOfUse()` — `SettingsSectionScreen.kt:383-388`
+- [x] "Language" row (languages icon, external-link icon) after "Usage data": trailing text is the language the app is shown in, named in itself ("Português (Brasil)"), "English" when the device's language isn't one Hydra ships; opens Hydra's own language page in the system settings (`Settings.ACTION_APP_LOCALE_SETTINGS`) — `SettingsSectionScreen.kt:362-373`, `AppLanguage.kt:14-32`
+- [x] ⚠︎ Android hides the row below API 33: the per-app language and its settings page only exist from Android 13, and the row doesn't fall back to the phone-wide language settings — `AppLanguage.kt:14-17`
+  ↳ iOS: always shown (minimum iOS 26); opens Hydra's page in the Settings app through `UIApplication.openSettingsURLString`
+- [x] "Privacy policy" (lock icon, external-link icon) opens `LegalLinks.privacyPolicy()` in the browser; errors swallowed — `SettingsSectionScreen.kt:390-395`
+- [x] "Terms of use" (clipboard icon, external-link) opens `LegalLinks.termsOfUse()` — `SettingsSectionScreen.kt:397-402`
 - [x] ⚠︎ Legal URL = `https://legal.hydralauncher.gg/{privacy-policy|terms-of-use}.html`; device language "pt" uses `/pt-BR/` prefix — `LegalLinks.kt:6-17`
-- [x] Trademark footer text (small, secondary): "Hydra isn't affiliated with Valve, Epic Games or any game publisher. Game names, artwork and trademarks belong to their owners." — `SettingsSectionScreen.kt:390-395`
+- [x] Trademark footer text (small, secondary): "Hydra isn't affiliated with Valve, Epic Games or any game publisher. Game names, artwork and trademarks belong to their owners." — `SettingsSectionScreen.kt:404-409`
 
 ### Blocked users screen (`AppRoute.blockedUsers`)
 - [x] Top bar title "Blocked users" (`settings_blocked_users`) with back (a11y "Back"), then divider — `BlockedUsersScreen.kt:67-81`
