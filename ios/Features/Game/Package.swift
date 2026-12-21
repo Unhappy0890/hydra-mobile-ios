@@ -22,7 +22,7 @@ let package = Package(
                 .product(name: "HydraUI", package: "HydraDesign"),
             ],
             // The classics bands' tv-effect clip, shared with Android's res/raw.
-            resources: [.copy("Resources/classics_tv_effect.webp")]
+            resources: [.copy("Resources/classics_tv_effect.webp"), .process("Resources/Localizable.xcstrings")]
         ),
         .testTarget(name: "GameFeatureTests", dependencies: ["GameFeature"]),
     ]

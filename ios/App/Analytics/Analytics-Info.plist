@@ -7,6 +7,13 @@
 -->
 <plist version="1.0">
 <dict>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>pt-BR</string>
+		<string>ru</string>
+		<string>es</string>
+	</array>
 	<!-- Android's system splash: a blank SurfaceLowest (#0D0D0D) until the session is restored. -->
 	<key>UILaunchScreen</key>
 	<dict>
