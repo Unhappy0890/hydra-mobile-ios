@@ -181,22 +181,22 @@ private struct StepCopy {
 
 private let copies = [
     StepCopy(
-        eyebrow: "Library",
-        title: "Your library,",
-        titleEnd: "in your pocket",
-        body: "Every game in your Hydra library, with playtime and what you played last. Synced from desktop."
+        eyebrow: String(localized: "Library", bundle: #bundle),
+        title: String(localized: "Your library,", bundle: #bundle),
+        titleEnd: String(localized: "in your pocket", bundle: #bundle),
+        body: String(localized: "Every game in your Hydra library, with playtime and what you played last. Synced from desktop.", bundle: #bundle)
     ),
     StepCopy(
-        eyebrow: "Friends",
-        title: "Play along",
-        titleEnd: "with friends",
-        body: "See what your friends are playing right now, and follow their achievements and playtime."
+        eyebrow: String(localized: "Friends", bundle: #bundle),
+        title: String(localized: "Play along", bundle: #bundle),
+        titleEnd: String(localized: "with friends", bundle: #bundle),
+        body: String(localized: "See what your friends are playing right now, and follow their achievements and playtime.", bundle: #bundle)
     ),
     StepCopy(
-        eyebrow: "Account",
-        title: "Sign in",
-        titleEnd: "to Hydra",
-        body: "Your account brings your library, achievements and friends. New here? You can create one on the same page."
+        eyebrow: String(localized: "Account", bundle: #bundle),
+        title: String(localized: "onboarding_account_title", defaultValue: "Sign in", bundle: #bundle),
+        titleEnd: String(localized: "to Hydra", bundle: #bundle),
+        body: String(localized: "Your account brings your library, achievements and friends. New here? You can create one on the same page.", bundle: #bundle)
     ),
 ]
 
@@ -217,7 +217,7 @@ private struct StepPanel: View {
             CopyStack(step: step)
                 .onGeometryChange(for: Double.self) { $0.frame(in: .named(space)).minY } action: { onCopyTop($0) }
             Button(action: primaryAction) {
-                Text(step == lastStep ? "Sign in" : "Continue")
+                Text(step == lastStep ? String(localized: "onboarding_sign_in", defaultValue: "Sign in", bundle: #bundle) : String(localized: "Continue", bundle: #bundle))
                     .frame(maxWidth: .infinity, minHeight: labelHeight)
             }
             .hydraButton(.primary, size: .extraLarge)
@@ -337,7 +337,7 @@ private struct StepIndicator: View {
         .opacity(step == 0 ? 0 : 1)
         .animation(.standard(600), value: step == 0)
         .accessibilityElement()
-        .accessibilityLabel("Step \(max(step, 1)) of \(lastStep)")
+        .accessibilityLabel(String(localized: "Step \(max(step, 1)) of \(lastStep)", bundle: #bundle))
     }
 }
 
@@ -354,11 +354,11 @@ private struct Footnote: View {
                 HStack(spacing: 6) {
                     HydraIconImage(.lock, size: 11, relativeTo: .caption2)
                         .accessibilityHidden(true)
-                    Text("Opens \(host) in a secure window")
+                    Text("Opens \(host) in a secure window", bundle: #bundle)
                 }
                 .opacity(failed || returning ? 0 : 1)
                 .accessibilityHidden(failed || returning)
-                Text("Couldn't finish signing in. Try again.")
+                Text("Couldn't finish signing in. Try again.", bundle: #bundle)
                     .foregroundStyle(HydraColors.errorText)
                     .opacity(failed && !returning ? 1 : 0)
                     .accessibilityHidden(!failed || returning)
@@ -366,7 +366,7 @@ private struct Footnote: View {
                     ProgressView()
                         .controlSize(.mini)
                         .tint(HydraColors.cloudText)
-                    Text("Returning to Hydra…")
+                    Text("Returning to Hydra…", bundle: #bundle)
                 }
                 .foregroundStyle(HydraColors.cloudText)
                 .opacity(returning ? 1 : 0)
@@ -374,10 +374,10 @@ private struct Footnote: View {
             }
             .accessibilityElement(children: .combine)
             HStack(spacing: 0) {
-                FootnoteLink(title: "Terms of use", destination: LegalLinks.termsOfUse())
+                FootnoteLink(title: String(localized: "Terms of use", bundle: #bundle), destination: LegalLinks.termsOfUse())
                 Text(" · ")
                     .accessibilityHidden(true)
-                FootnoteLink(title: "Privacy policy", destination: LegalLinks.privacyPolicy())
+                FootnoteLink(title: String(localized: "Privacy policy", bundle: #bundle), destination: LegalLinks.privacyPolicy())
             }
             .disabled(!(visible && enabled))
         }
@@ -387,7 +387,7 @@ private struct Footnote: View {
         .frame(maxWidth: .infinity)
         .accessibilityHidden(!visible)
         .onChange(of: failed) { _, failed in
-            if failed { AccessibilityNotification.Announcement("Couldn't finish signing in. Try again.").post() }
+            if failed { AccessibilityNotification.Announcement(String(localized: "Couldn't finish signing in. Try again.", bundle: #bundle)).post() }
         }
     }
 }
@@ -418,7 +418,7 @@ private struct StepBar: View {
         ZStack {
             if step > 1 {
                 Button(action: onBack) {
-                    Label("Back", hydraIcon: layoutDirection == .leftToRight ? .chevronLeft : .chevronRight)
+                    Label(String(localized: "Back", bundle: #bundle), hydraIcon: layoutDirection == .leftToRight ? .chevronLeft : .chevronRight)
                         .labelStyle(.iconOnly)
                 }
                 .hydraIconButton(.plain, tint: HydraColors.muted)
@@ -429,7 +429,7 @@ private struct StepBar: View {
                 .padding(.leading, 10)
             }
             if (1..<lastStep).contains(step) {
-                Button("Skip", action: onSkip)
+                Button(String(localized: "Skip", bundle: #bundle), action: onSkip)
                     .hydraButton(.text)
                     .padding(.horizontal, 8)
                     .frame(minWidth: barHeight, minHeight: barHeight)

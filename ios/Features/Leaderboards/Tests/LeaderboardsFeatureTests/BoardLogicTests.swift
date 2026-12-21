@@ -105,17 +105,17 @@ private func entry(_ rank: Int, _ id: String, value: Double = 0) -> LeaderboardE
     @Test func textFormats() {
         #expect(durationText(45) == "45 min")
         #expect(durationText(120) == "2 h")
-        #expect(durationText(1_505) == "25 h 5 min")
+        #expect(durationText(1_505) == "25\u{00A0}h 5\u{00A0}min")
         #expect(countdown(until: Date(timeIntervalSince1970: 100_000), from: Date(timeIntervalSince1970: 0)) == "1 d 3 h")
-        #expect(countdown(until: Date(timeIntervalSince1970: 3_900), from: Date(timeIntervalSince1970: 0)) == "1 h 5 min")
+        #expect(countdown(until: Date(timeIntervalSince1970: 3_900), from: Date(timeIntervalSince1970: 0)) == "1\u{00A0}h 5\u{00A0}min")
         #expect(countdown(until: Date(timeIntervalSince1970: 0), from: Date(timeIntervalSince1970: 50)) == "0 min")
         #expect(daysText(1) == "1 day")
-        // LeaderboardsScreen.kt:249-256: a fixed "MMM d" pattern, month first in every locale.
+        // LeaderboardsScreen.kt: DateIntervalFormat "MMMd", in the language's own order.
         let british = Locale(identifier: "en_GB")
         let week = WeekRange(start: Date(timeIntervalSince1970: 1_765_756_800), end: Date(timeIntervalSince1970: 1_766_361_600))
-        #expect(weekDates(week, locale: british) == "Dec 15 – 21")
+        #expect(weekDates(week, locale: british) == "15\u{2009}–\u{2009}21 Dec")
         let straddling = WeekRange(start: Date(timeIntervalSince1970: 1_766_966_400), end: Date(timeIntervalSince1970: 1_767_571_200))
-        #expect(weekDates(straddling, locale: british) == "Dec 29 – Jan 4")
+        #expect(weekDates(straddling, locale: british) == "29 Dec 2025\u{2009}–\u{2009}4 Jan 2026")
         #expect(unrankedText(LeaderboardMetric.achievements, nobodyYet: true) == "Nobody has one yet")
     }
 
@@ -126,9 +126,16 @@ private func entry(_ rank: Int, _ id: String, value: Double = 0) -> LeaderboardE
         let today = LocalDate(year: 2025, month: 12, day: 15)
         #expect(selectedDayText(date: today, today: today, day: nil) == "Today · Didn't play")
         let played = PlayDay(date: LocalDate(year: 2025, month: 12, day: 14), seconds: 5_400, games: ["A", "B"])
-        #expect(selectedDayText(date: played.date, today: today, day: played) == "Yesterday · 1 h 30 min · A, B")
+        #expect(selectedDayText(date: played.date, today: today, day: played) == "Yesterday · 1\u{00A0}h 30\u{00A0}min · A, B")
         // LeaderboardStats.kt:333: "EEE, d MMM", day before month even where the locale says otherwise.
         let older = PlayDay(date: LocalDate(year: 2025, month: 12, day: 12), seconds: 30, games: [])
-        #expect(selectedDayText(date: older.date, today: today, day: older, locale: Locale(identifier: "en_US")) == "Fri, 12 Dec · 1 min")
+        #expect(selectedDayText(date: older.date, today: today, day: older, locale: Locale(identifier: "en_US")) == "Fri, Dec 12 · 1 min")
+    }
+
+    @Test func weekDatesUseTheLanguagesIntervalFormat() {
+        let start = Date(timeIntervalSince1970: 1_767_571_200)
+        let range = WeekRange(start: start, end: start.addingTimeInterval(7 * 86_400))
+        #expect(weekDates(range, locale: Locale(identifier: "en_US")) == "Jan 5\u{2009}–\u{2009}11")
+        #expect(weekDates(range, locale: Locale(identifier: "ru")).contains("янв"))
     }
 }

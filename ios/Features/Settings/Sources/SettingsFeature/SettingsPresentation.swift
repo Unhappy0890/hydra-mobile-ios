@@ -1,4 +1,5 @@
 import Foundation
+import HydraData
 import HydraDesign
 import HydraModel
 import HydraUI
@@ -8,11 +9,11 @@ import HydraUI
 extension SettingsSection {
     var title: String {
         switch self {
-        case .account: "Account"
-        case .privacy: "Privacy"
-        case .content: "Content"
-        case .classics: "Hydra Classics"
-        case .app: "App"
+        case .account: String(localized: "Account", bundle: #bundle)
+        case .privacy: String(localized: "Privacy", bundle: #bundle)
+        case .content: String(localized: "Content", bundle: #bundle)
+        case .classics: String(localized: "Hydra Classics", bundle: #bundle)
+        case .app: String(localized: "App", bundle: #bundle)
         }
     }
 
@@ -30,9 +31,9 @@ extension SettingsSection {
 extension CommentsPolicy {
     var label: String {
         switch self {
-        case .everyone: "Everyone"
-        case .friends: "Friends only"
-        case .nobody: "Nobody"
+        case .everyone: String(localized: "Everyone", bundle: #bundle)
+        case .friends: String(localized: "Friends only", bundle: #bundle)
+        case .nobody: String(localized: "Nobody", bundle: #bundle)
         }
     }
 }
@@ -40,9 +41,9 @@ extension CommentsPolicy {
 extension TrailerAutoplay {
     var label: String {
         switch self {
-        case .off: "Off"
-        case .wifiOnly: "On Wi-Fi only"
-        case .always: "Always"
+        case .off: String(localized: "Off", bundle: #bundle)
+        case .wifiOnly: String(localized: "On Wi-Fi only", bundle: #bundle)
+        case .always: String(localized: "Always", bundle: #bundle)
         }
     }
 }
@@ -50,9 +51,9 @@ extension TrailerAutoplay {
 extension AccountPage {
     var title: String {
         switch self {
-        case .email: "Update email"
-        case .password: "Update password"
-        case .delete: "Delete account"
+        case .email: String(localized: "Update email", bundle: #bundle)
+        case .password: String(localized: "Update password", bundle: #bundle)
+        case .delete: String(localized: "Delete account", bundle: #bundle)
         }
     }
 }
@@ -60,15 +61,15 @@ extension AccountPage {
 /// The Hydra Cloud card's second line.
 enum CloudSummary {
     static func subtitle(_ cloud: CloudSubscription?, formatDate: (Date) -> String = mediumDate) -> String {
-        guard let cloud else { return "Not subscribed" }
+        guard let cloud else { return String(localized: "Not subscribed", bundle: #bundle) }
         let date = formatDate(Date(timeIntervalSince1970: TimeInterval(cloud.expiresAt) / 1000))
-        if cloud.renewing { return "Renews on \(date)" }
-        if cloud.active { return "Active until \(date)" }
-        return "Expired on \(date)"
+        if cloud.renewing { return String(localized: "Renews on \(date)", bundle: #bundle) }
+        if cloud.active { return String(localized: "Active until \(date)", bundle: #bundle) }
+        return String(localized: "Expired on \(date)", bundle: #bundle)
     }
 
     static func mediumDate(_ date: Date) -> String {
-        date.formatted(date: .abbreviated, time: .omitted)
+        date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(DeviceLocale.current))
     }
 }
 

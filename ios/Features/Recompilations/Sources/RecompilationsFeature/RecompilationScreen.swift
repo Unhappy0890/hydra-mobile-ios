@@ -81,16 +81,16 @@ struct RecompilationContent: View {
                     case .notFound:
                         EmptyState(
                             icon: .monitor,
-                            title: "Project not found",
-                            message: "This PC version isn't available right now."
+                            title: String(localized: "Project not found", bundle: #bundle),
+                            message: String(localized: "This PC version isn't available right now.", bundle: #bundle)
                         )
                     case .failed:
                         EmptyState(
                             icon: .monitor,
-                            title: "Couldn't load this project",
-                            message: "Check your connection and try again."
+                            title: String(localized: "Couldn't load this project", bundle: #bundle),
+                            message: String(localized: "Check your connection and try again.", bundle: #bundle)
                         ) {
-                            Button("Try again") { model.load() }.hydraButton(.outline, size: .regular)
+                            Button(String(localized: "Try again", bundle: #bundle)) { model.load() }.hydraButton(.outline, size: .regular)
                         }
                     case .loading:
                         VStack(spacing: 12) {
@@ -124,8 +124,8 @@ struct RecompilationContent: View {
     private func tabs(_ state: RecompilationUiState) -> some View {
         HydraTabRow(
             tabs: [
-                HydraTab("Overview"),
-                HydraTab("Releases", count: state.releases.value.map(\.count).flatMap { $0 > 0 ? $0 : nil }),
+                HydraTab(String(localized: "Overview", bundle: #bundle)),
+                HydraTab(String(localized: "Releases", bundle: #bundle), count: state.releases.value.map(\.count).flatMap { $0 > 0 ? $0 : nil }),
             ],
             selectedIndex: state.tab.rawValue,
             onSelect: { model.selectTab(RecompilationTab(rawValue: $0) ?? .overview) }
@@ -171,9 +171,9 @@ struct RecompilationContent: View {
     private func readmeHeader(_ details: RecompilationDetails, expanded: Bool, collapse: @escaping () -> Void) -> some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 0) {
-                SectionTitle("README")
+                SectionTitle(String(localized: "README", bundle: #bundle))
                 if !details.repositoryName.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Text("From \(details.repositoryName)")
+                    Text("From \(details.repositoryName)", bundle: #bundle)
                         .font(HydraFont.bodySmall)
                         .foregroundStyle(HydraColors.secondary)
                         .lineLimit(1)
@@ -181,11 +181,11 @@ struct RecompilationContent: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let url = details.repositoryUrl.flatMap(URL.init(string:)) {
-                Button("GitHub") { openURL(url) }.hydraButton(.outline, size: .regular)
+                Button(String(localized: "GitHub", bundle: #bundle)) { openURL(url) }.hydraButton(.outline, size: .regular)
             }
             if expanded {
                 Button(action: collapse) {
-                    Label { Text("Show less") } icon: { HydraIconImage(.chevronUp, size: 18) }
+                    Label { Text("Show less", bundle: #bundle) } icon: { HydraIconImage(.chevronUp, size: 18) }
                 }
                 .labelStyle(.iconOnly)
                 .hydraIconButton()
@@ -209,15 +209,15 @@ struct RecompilationContent: View {
                 CollapsibleMarkdown(
                     document: document,
                     previewHeight: Layout.readmePreview,
-                    expandLabel: "Show full README",
-                    collapseLabel: "Show less",
+                    expandLabel: String(localized: "Show full README", bundle: #bundle),
+                    collapseLabel: String(localized: "Show less", bundle: #bundle),
                     expanded: expanded,
                     fadeColor: HydraColors.background
                 ) { wantsExpanded in
                     if wantsExpanded { readmeExpandedChoice = true } else { collapse() }
                 }
             case .ready(.none), .failed, .notFound:
-                Text("README unavailable.")
+                Text("README unavailable.", bundle: #bundle)
                     .font(HydraFont.body)
                     .foregroundStyle(HydraColors.secondary)
             }
@@ -278,17 +278,17 @@ struct RecompilationContent: View {
         case .failed, .notFound:
             EmptyState(
                 icon: .download,
-                title: "Couldn't load this project",
-                message: "Check your connection and try again."
+                title: String(localized: "Couldn't load this project", bundle: #bundle),
+                message: String(localized: "Check your connection and try again.", bundle: #bundle)
             ) {
-                Button("Try again") { model.loadReleases() }.hydraButton(.outline, size: .regular)
+                Button(String(localized: "Try again", bundle: #bundle)) { model.loadReleases() }.hydraButton(.outline, size: .regular)
             }
         case let .ready(entries):
             if entries.isEmpty {
                 EmptyState(
                     icon: .download,
-                    title: "No releases yet",
-                    message: "This project hasn't published a release."
+                    title: String(localized: "No releases yet", bundle: #bundle),
+                    message: String(localized: "This project hasn't published a release.", bundle: #bundle)
                 )
             } else {
                 ForEach(entries, id: \.release.tag) { entry in
@@ -352,15 +352,15 @@ private struct Hero: View {
                             .font(HydraFont.titleLarge)
                             .foregroundStyle(HydraColors.muted)
                             .accessibilityAddTraits(.isHeader)
-                        Text("by \(details.summary.author)")
+                        Text("by \(details.summary.author)", bundle: #bundle)
                             .font(HydraFont.bodySmall)
                             .foregroundStyle(HydraColors.body)
                         if let libraryEntry {
                             HStack(spacing: 6) {
                                 HydraIconImage(.clock, size: 14)
                                 Text(libraryEntry.playtimeMinutes <= 0
-                                    ? "You haven't played \(details.gameTitle) yet"
-                                    : "Played for \(formatPlaytime(libraryEntry.playtimeMinutes))")
+                                    ? String(localized: "You haven't played \(details.gameTitle) yet", bundle: #bundle)
+                                    : String(localized: "Played for \(formatPlaytime(libraryEntry.playtimeMinutes))", bundle: #bundle))
                                     .font(HydraFont.bodySmall)
                             }
                             .foregroundStyle(HydraColors.secondary)
@@ -368,7 +368,7 @@ private struct Hero: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Text("A PC version of this game. Install and play it from Hydra on your PC.")
+                Text("A PC version of this game. Install and play it from Hydra on your PC.", bundle: #bundle)
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.secondary)
             }
@@ -398,15 +398,15 @@ private struct ReviewsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionTitle("Reviews")
+            SectionTitle(String(localized: "Reviews", bundle: #bundle))
             HydraCard(padding: 16, action: action) {
                 HStack(spacing: 12) {
                     HydraIconImage(.starFilled, size: 18).foregroundStyle(HydraColors.muted)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(details.averageScore.map(formatRating) ?? "No rating yet")
+                        Text(details.averageScore.map(formatRating) ?? String(localized: "No rating yet", bundle: #bundle))
                             .font(HydraFont.titleSmall)
                             .foregroundStyle(HydraColors.muted)
-                        Text("\(details.reviewCount) \(details.reviewCount == 1 ? "review" : "reviews")")
+                        Text("\(details.reviewCount) reviews", bundle: #bundle)
                             .font(HydraFont.bodySmall)
                             .foregroundStyle(HydraColors.secondary)
                     }
@@ -424,7 +424,7 @@ private struct TestedCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionTitle("Tested on Hydra")
+            SectionTitle(String(localized: "Tested on Hydra", bundle: #bundle))
             HydraCard(padding: 16) {
                 HStack(spacing: 12) {
                     TestedMedal(level: tested.level, size: 28)
@@ -432,7 +432,7 @@ private struct TestedCard: View {
                         Text(testedLevelLabel(tested.level))
                             .font(HydraFont.bodyLarge.weight(.semibold))
                             .foregroundStyle(HydraColors.muted)
-                        Text("\(tested.workingCount) of \(tested.features.count) features work")
+                        Text("\(tested.workingCount) of \(tested.features.count) features work", bundle: #bundle)
                             .font(HydraFont.bodySmall)
                             .foregroundStyle(HydraColors.body)
                     }
@@ -470,11 +470,11 @@ private struct FeatureRow: View {
                 .foregroundStyle(works ? HydraColors.muted : HydraColors.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if status == .testing {
-                Text("Testing").font(HydraFont.labelSmall).foregroundStyle(HydraColors.secondary)
+                Text("Testing", bundle: #bundle).font(HydraFont.labelSmall).foregroundStyle(HydraColors.secondary)
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityValue(works ? "Works" : status == .testing ? "Testing" : "Unsupported")
+        .accessibilityValue(works ? String(localized: "Works", bundle: #bundle) : status == .testing ? String(localized: "Testing", bundle: #bundle) : String(localized: "Unsupported", bundle: #bundle))
     }
 
     private var icon: HydraIcon {
@@ -487,10 +487,10 @@ private struct FeatureRow: View {
 
     private var label: String {
         switch feature {
-        case .launch: "Launches from Hydra"
-        case .playtime: "Tracks playtime"
-        case .cloudSaves: "Cloud saves"
-        case .controller: "Controller"
+        case .launch: String(localized: "Launches from Hydra", bundle: #bundle)
+        case .playtime: String(localized: "Tracks playtime", bundle: #bundle)
+        case .cloudSaves: String(localized: "Cloud saves", bundle: #bundle)
+        case .controller: String(localized: "Controller", bundle: #bundle)
         }
     }
 }
@@ -502,33 +502,33 @@ private struct AboutCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionTitle("About the project")
+            SectionTitle(String(localized: "About the project", bundle: #bundle))
             HydraCard(padding: 16) {
                 VStack(alignment: .leading, spacing: 12) {
-                    AboutRow(icon: .gamepad, label: "Game", value: details.gameTitle) {
+                    AboutRow(icon: .gamepad, label: String(localized: "Game", bundle: #bundle), value: details.gameTitle) {
                         onGameClick(Game.id(shop: LibraryGame.classicsShop, objectId: details.summary.objectId))
                     }
                     if let version = details.versionName {
-                        let released = details.releasedAt.map { Date(epochMillis: $0).formatted(date: .abbreviated, time: .omitted) }
-                        AboutRow(icon: .sync, label: "Version", value: [version, released].compactMap { $0 }.joined(separator: " · "))
+                        let released = details.releasedAt.map { Date(epochMillis: $0).formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: DeviceLocale.current)) }
+                        AboutRow(icon: .sync, label: String(localized: "Version", bundle: #bundle), value: [version, released].compactMap { $0 }.joined(separator: " · "))
                     }
                     if !details.systems.isEmpty {
-                        AboutRow(icon: .monitor, label: "Systems", value: details.systems.map(systemName).joined(separator: ", "))
+                        AboutRow(icon: .monitor, label: String(localized: "Systems", bundle: #bundle), value: details.systems.map(systemName).joined(separator: ", "))
                     }
                     if let license = details.license {
-                        AboutRow(icon: .info, label: "License", value: license)
+                        AboutRow(icon: .info, label: String(localized: "License", bundle: #bundle), value: license)
                     }
                     if let rom = details.romRequirement {
-                        AboutRow(icon: .folder, label: "Requires", value: rom)
+                        AboutRow(icon: .folder, label: String(localized: "Requires", bundle: #bundle), value: rom)
                     }
                     if let url = details.repositoryUrl.flatMap(URL.init(string:)) {
                         HydraDivider()
-                        AboutRow(icon: .externalLink, label: "GitHub repository", value: details.repositoryName) { openURL(url) }
+                        AboutRow(icon: .externalLink, label: String(localized: "GitHub repository", bundle: #bundle), value: details.repositoryName) { openURL(url) }
                     }
                 }
             }
             if details.romRequirement != nil {
-                Text("You need your own legally obtained copy of the original game. Hydra doesn't provide game files.")
+                Text("You need your own legally obtained copy of the original game. Hydra doesn't provide game files.", bundle: #bundle)
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.secondary)
             }
@@ -537,9 +537,9 @@ private struct AboutCard: View {
 
     private func systemName(_ system: String) -> String {
         switch system {
-        case "windows": "Windows"
-        case "linux": "Linux"
-        case "macos": "macOS"
+        case "windows": String(localized: "Windows", bundle: #bundle)
+        case "linux": String(localized: "Linux", bundle: #bundle)
+        case "macos": String(localized: "macOS", bundle: #bundle)
         default: system
         }
     }
@@ -616,7 +616,7 @@ private struct ReleaseCard: View {
                     .foregroundStyle(HydraColors.muted)
                 if release.isLatest {
                     // Android's `weight(1f, fill = false)` title: a long title wraps, the pill stays whole.
-                    Text("Latest")
+                    Text("Latest", bundle: #bundle)
                         .font(HydraFont.labelSmall)
                         .foregroundStyle(HydraColors.muted)
                         .padding(.horizontal, 8)
@@ -628,7 +628,7 @@ private struct ReleaseCard: View {
             // HydraCard hugs its content; Android's card is `fillMaxWidth`, notes or not.
             .frame(maxWidth: .infinity, alignment: .leading)
             if let publishedAt = release.publishedAt {
-                Text(Date(epochMillis: publishedAt).formatted(date: .abbreviated, time: .omitted))
+                Text(Date(epochMillis: publishedAt).formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: DeviceLocale.current)))
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.secondary)
                     .padding(.top, 4)
@@ -638,8 +638,8 @@ private struct ReleaseCard: View {
                     CollapsibleMarkdown(
                         document: notes,
                         previewHeight: Layout.notesPreview,
-                        expandLabel: "Show more",
-                        collapseLabel: "Show less",
+                        expandLabel: String(localized: "Show more", bundle: #bundle),
+                        collapseLabel: String(localized: "Show less", bundle: #bundle),
                         expanded: expanded,
                         fadeColor: HydraColors.surfaceLow
                     ) { wantsExpanded in
@@ -657,7 +657,7 @@ private struct ReleaseCard: View {
                         }
                     }
                 } else {
-                    Text("No release notes.").font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
+                    Text("No release notes.", bundle: #bundle).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
                 }
             }
             .padding(.top, 12)

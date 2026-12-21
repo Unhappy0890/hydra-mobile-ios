@@ -35,7 +35,7 @@ private struct CloudGiftContent: View {
             switch model.state.gift {
             case .loading: GiftPlaceholder()
             case .failed:
-                CloudLoadFailed(title: "Couldn't load this gift") { Task { await model.load() } }
+                CloudLoadFailed(title: String(localized: "Couldn't load this gift", bundle: #bundle)) { Task { await model.load() } }
             case let .ready(gift):
                 // Centred while it fits (Android's `heightIn(min = maxHeight)`), scrolling once
                 // large text makes it taller than the screen.
@@ -51,7 +51,7 @@ private struct CloudGiftContent: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(HydraColors.background)
-        .navigationTitle("Hydra Cloud")
+        .navigationTitle(String(localized: "Hydra Cloud", bundle: #bundle))
         .navigationBarTitleDisplayMode(.inline)
         .task {
             for await event in model.events() {
@@ -123,10 +123,10 @@ struct GiftColumn: View {
             }
             if gift.pendingAcceptance {
                 VStack(spacing: 8) {
-                    Button(action: onAccept) { Text("Accept gift").frame(maxWidth: .infinity) }
+                    Button(action: onAccept) { Text("Accept gift", bundle: #bundle).frame(maxWidth: .infinity) }
                         .hydraButton(.primary)
                         .disabled(accepting)
-                    Button(action: onLater) { Text("Decide later").frame(maxWidth: .infinity) }
+                    Button(action: onLater) { Text("Decide later", bundle: #bundle).frame(maxWidth: .infinity) }
                         .hydraButton(.outline)
                     if let failure {
                         Text(failure)
@@ -138,7 +138,7 @@ struct GiftColumn: View {
                     }
                 }
             } else {
-                Text("This gift has already been handled.")
+                Text("This gift has already been handled.", bundle: #bundle)
                     .font(HydraFont.body)
                     .foregroundStyle(HydraColors.secondary)
                     .multilineTextAlignment(.center)

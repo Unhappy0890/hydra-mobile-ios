@@ -34,12 +34,12 @@ struct ReportCheaterSheet: View {
                     }
                     .padding(12)
                     .background(HydraColors.surfaceLowest, in: .rect(cornerRadius: 4))
-                    Text("\(name) will be reported for cheating on this ranking (#\(entry.rank), \(value)). A moderator will review it.")
+                    Text("\(name) will be reported for cheating on this ranking (#\(entry.rank), \(value)). A moderator will review it.", bundle: #bundle)
                         .font(HydraFont.body)
                         .foregroundStyle(HydraColors.body)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Details (optional)").font(HydraFont.labelSmall.weight(.regular)).foregroundStyle(HydraColors.body)
-                        TextField("", text: $details, prompt: Text("What looks wrong about this record?").foregroundStyle(HydraColors.placeholder), axis: .vertical)
+                        Text("Details (optional)", bundle: #bundle).font(HydraFont.labelSmall.weight(.regular)).foregroundStyle(HydraColors.body)
+                        TextField("", text: $details, prompt: Text("What looks wrong about this record?", bundle: #bundle).foregroundStyle(HydraColors.placeholder), axis: .vertical)
                             .lineLimit(3...6)
                             .font(HydraFont.body)
                             .foregroundStyle(HydraColors.muted)
@@ -48,7 +48,7 @@ struct ReportCheaterSheet: View {
                             .background(HydraColors.background, in: .rect(cornerRadius: 8))
                             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(HydraColors.borderStrong, lineWidth: 1))
                             .onChange(of: details) { if details.count > reportDetailsMax { details = String(details.prefix(reportDetailsMax)) } }
-                            .accessibilityLabel("Details (optional)")
+                            .accessibilityLabel(String(localized: "Details (optional)", bundle: #bundle))
                         Text("\(details.count)/\(reportDetailsMax)")
                             .font(HydraFont.labelSmall.weight(.regular))
                             .foregroundStyle(HydraColors.placeholder)
@@ -59,12 +59,12 @@ struct ReportCheaterSheet: View {
                 .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Report for cheating")
+            .navigationTitle(String(localized: "Report for cheating", bundle: #bundle))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onDismiss) }
+                ToolbarItem(placement: .cancellationAction) { Button(String(localized: "Cancel", bundle: #bundle), action: onDismiss) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Report", systemImage: "flag") { onReport(details) }
+                    Button(String(localized: "Report", bundle: #bundle), systemImage: "flag") { onReport(details) }
                 }
             }
         }

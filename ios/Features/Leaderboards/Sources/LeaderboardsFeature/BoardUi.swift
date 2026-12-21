@@ -26,18 +26,18 @@ func metricTitle(_ metric: LeaderboardMetric) -> String { metricTitle(metric.id,
 
 func metricTitle(_ id: String, label: String) -> String {
     switch id {
-    case LeaderboardMetric.playtime: "Playtime"
-    case LeaderboardMetric.games: "Games played"
-    case LeaderboardMetric.achievements: "Achievements"
-    case LeaderboardMetric.streak: "Streak"
+    case LeaderboardMetric.playtime: String(localized: "Playtime", bundle: #bundle)
+    case LeaderboardMetric.games: String(localized: "Games played", bundle: #bundle)
+    case LeaderboardMetric.achievements: String(localized: "Achievements", bundle: #bundle)
+    case LeaderboardMetric.streak: String(localized: "Streak", bundle: #bundle)
     default: label
     }
 }
 
 func periodLabel(_ period: LeaderboardPeriod) -> String {
     switch period {
-    case .week: "This week"
-    case .allTime: "All time"
+    case .week: String(localized: "This week", bundle: #bundle)
+    case .allTime: String(localized: "All time", bundle: #bundle)
     }
 }
 
@@ -55,50 +55,41 @@ func metricValue(_ metric: LeaderboardMetric, _ value: Double) -> String {
 func metricAmount(_ metric: LeaderboardMetric, _ amount: Int64) -> String {
     if metric.kind == .duration { return durationText(amount) }
     if metric.kind == .days { return daysText(Int(amount)) }
-    if metric.id == LeaderboardMetric.games { return countText(amount, one: "game", other: "games") }
+    if metric.id == LeaderboardMetric.games { return String(localized: "\(amount) games", bundle: #bundle) }
     return groupedInt(amount)
 }
 
 func metricGap(_ metric: LeaderboardMetric, _ amount: Int64) -> String {
-    metric.id == LeaderboardMetric.achievements ? countText(amount, one: "achievement", other: "achievements") : metricAmount(metric, amount)
+    metric.id == LeaderboardMetric.achievements ? String(localized: "\(amount) achievements", bundle: #bundle) : metricAmount(metric, amount)
 }
 
-func daysText(_ days: Int) -> String { "\(days) \(days == 1 ? "day" : "days")" }
-
-private func countText(_ amount: Int64, one: String, other: String) -> String {
-    "\(groupedInt(amount)) \(amount == 1 ? one : other)"
-}
+func daysText(_ days: Int) -> String { String(localized: "\(days) days", bundle: #bundle) }
 
 func durationText(_ minutes: Int64) -> String {
     let hours = minutes / 60
     let rest = minutes % 60
-    if hours == 0 { return "\(rest) min" }
-    if rest == 0 { return "\(groupedInt(hours)) h" }
-    return "\(groupedInt(hours)) h \(rest) min"
+    if hours == 0 { return String(localized: "\(rest) min", bundle: #bundle) }
+    if rest == 0 { return String(localized: "\(hours) h", bundle: #bundle) }
+    return String(localized: "\(hours)\u{00A0}h \(rest)\u{00A0}min", bundle: #bundle)
 }
 
 func unrankedText(_ metricId: String, nobodyYet: Bool, oneGame: Bool = false) -> String {
-    if metricId == LeaderboardMetric.achievements && nobodyYet { return "Nobody has one yet" }
-    if metricId == LeaderboardMetric.achievements { return "Unlock one to join this ranking" }
-    if nobodyYet { return "Nobody is here yet" }
-    if oneGame { return "Play this game to join its ranking" }
-    return "Play a game to join this ranking"
+    if metricId == LeaderboardMetric.achievements && nobodyYet { return String(localized: "Nobody has one yet", bundle: #bundle) }
+    if metricId == LeaderboardMetric.achievements { return String(localized: "Unlock one to join this ranking", bundle: #bundle) }
+    if nobodyYet { return String(localized: "Nobody is here yet", bundle: #bundle) }
+    if oneGame { return String(localized: "Play this game to join its ranking", bundle: #bundle) }
+    return String(localized: "Play a game to join this ranking", bundle: #bundle)
 }
 
-/// "Jan 5 – 11", or "Jan 29 – Feb 4" across a month: the week's days in UTC, as Android shows them.
-/// A fixed `MMM d` pattern (Android's `DateTimeFormatter.ofPattern("MMM d", locale)`), so the
-/// month leads in every locale and only its name is translated.
-func weekDates(_ range: WeekRange, locale: Locale = .current) -> String {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: "UTC")!
-    let last = range.end.addingTimeInterval(-0.001)
-    let monthDay = Date.VerbatimFormatStyle(
-        format: "\(month: .abbreviated) \(day: .defaultDigits)", locale: locale, timeZone: calendar.timeZone, calendar: calendar
-    )
-    let end = calendar.component(.month, from: range.start) == calendar.component(.month, from: last)
-        ? String(calendar.component(.day, from: last))
-        : monthDay.format(last)
-    return "\(monthDay.format(range.start)) – \(end)"
+/// "Jan 5 – 11", or "Jan 29 – Feb 4" across a month: the week's days in UTC, in the language's own
+/// interval format, as Android's `DateIntervalFormat.getInstance("MMMd", locale)` shows them.
+func weekDates(_ range: WeekRange, locale: Locale = DeviceLocale.current) -> String {
+    let formatter = DateIntervalFormatter()
+    formatter.locale = locale
+    formatter.calendar = Calendar(identifier: .gregorian)
+    formatter.timeZone = TimeZone(identifier: "UTC")
+    formatter.dateTemplate = "MMMd"
+    return formatter.string(from: range.start, to: range.end.addingTimeInterval(-0.001))
 }
 
 func countdown(until end: Date, from now: Date) -> String {
@@ -106,17 +97,17 @@ func countdown(until end: Date, from now: Date) -> String {
     let days = left / 86_400
     let hours = left / 3_600 % 24
     let minutes = left / 60 % 60
-    if days > 0 { return "\(days) d \(hours) h" }
-    if hours > 0 { return "\(groupedInt(hours)) h \(minutes) min" }
-    return "\(minutes) min"
+    if days > 0 { return String(localized: "\(days) d \(hours) h", bundle: #bundle) }
+    if hours > 0 { return String(localized: "\(hours)\u{00A0}h \(minutes)\u{00A0}min", bundle: #bundle) }
+    return String(localized: "\(minutes) min", bundle: #bundle)
 }
 
 /// The snackbar for a report's outcome (ReportSheet.kt `ReportOutcomeSnackbars`).
 func reportOutcomeText(_ outcome: LeaderboardReportResult) -> String {
     switch outcome {
-    case .sent: "Report sent. Thanks for keeping rankings fair."
-    case .rateLimited: "You've sent too many reports. Try again later."
-    case .failed: "Couldn't send the report."
+    case .sent: String(localized: "Report sent. Thanks for keeping rankings fair.", bundle: #bundle)
+    case .rateLimited: String(localized: "You've sent too many reports. Try again later.", bundle: #bundle)
+    case .failed: String(localized: "Couldn't send the report.", bundle: #bundle)
     }
 }
 
@@ -225,12 +216,12 @@ struct BoardFailure<Value: Sendable>: View {
 
     var body: some View {
         if case .unavailable = load {
-            BoardEmpty(title: "Rankings aren't available", message: "They're not turned on for your account right now.")
+            BoardEmpty(title: String(localized: "Rankings aren't available", bundle: #bundle), message: String(localized: "They're not turned on for your account right now.", bundle: #bundle))
         } else {
             BoardEmpty(
-                title: "Couldn't load this ranking",
-                message: "Check your connection and try again.",
-                action: "Try again",
+                title: String(localized: "Couldn't load this ranking", bundle: #bundle),
+                message: String(localized: "Check your connection and try again.", bundle: #bundle),
+                action: String(localized: "Try again", bundle: #bundle),
                 onAction: onRetry
             )
         }
@@ -274,7 +265,7 @@ private struct RankingToolbar: ViewModifier {
     @Environment(\.notificationsBadge) private var unread
 
     private var searchButton: some View {
-        Button("Search", systemImage: "magnifyingglass") { navigate(.search) }
+        Button(String(localized: "Search", bundle: #bundle), systemImage: "magnifyingglass") { navigate(.search) }
     }
 
     func body(content: Content) -> some View {
@@ -301,7 +292,7 @@ private struct RankingToolbar: ViewModifier {
 
 /// The bell's spoken name: Android's `leaderboards_notifications` / `leaderboards_notifications_unread`.
 func notificationsLabel(unread: Int) -> String {
-    unread > 0 ? "Notifications, \(unread) unread" : "Notifications"
+    unread > 0 ? String(localized: "Notifications, \(unread) unread", bundle: #bundle) : String(localized: "Notifications", bundle: #bundle)
 }
 
 extension View {

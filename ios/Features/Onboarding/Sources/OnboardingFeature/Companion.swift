@@ -101,8 +101,8 @@ struct SplashWord: View {
 
     var body: some View {
         let rise = eased(clock.time, 1_900, 1_000, Ease.stage)
-        let hydra = Text("Hydra").foregroundStyle(HydraColors.muted)
-        let companion = Text("Companion").fontWeight(.light).foregroundStyle(HydraColors.placeholder)
+        let hydra = Text("Hydra", bundle: #bundle).foregroundStyle(HydraColors.muted)
+        let companion = Text("Companion", bundle: #bundle).fontWeight(.light).foregroundStyle(HydraColors.placeholder)
         Text("\(hydra) \(companion)")
             .font(.system(size: size, weight: .bold))
             .tracking(-0.02 * size)

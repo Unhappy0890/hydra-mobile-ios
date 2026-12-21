@@ -72,11 +72,11 @@ struct SettingsSectionContent: View {
     @ViewBuilder
     private func accountSections(_ state: SettingsSuccess) -> some View {
         Section {
-            SettingsActionRow(icon: .mail, title: "Update email", subtitle: state.settings.email ?? "You have not set an email yet") {
+            SettingsActionRow(icon: .mail, title: String(localized: "Update email", bundle: #bundle), subtitle: state.settings.email ?? String(localized: "You have not set an email yet", bundle: #bundle)) {
                 openAccountPage(.email)
             }
-            SettingsActionRow(icon: .key, title: "Update password") { openAccountPage(.password) }
-            SettingsActionRow(icon: .trash, title: "Delete account", subtitle: "Permanently erase your account", destructive: true) {
+            SettingsActionRow(icon: .key, title: String(localized: "Update password", bundle: #bundle)) { openAccountPage(.password) }
+            SettingsActionRow(icon: .trash, title: String(localized: "Delete account", bundle: #bundle), subtitle: String(localized: "Permanently erase your account", bundle: #bundle), destructive: true) {
                 openAccountPage(.delete)
             }
         }
@@ -98,31 +98,31 @@ struct SettingsSectionContent: View {
         let visibilityOptions = ProfileVisibility.allCases.map { ($0, $0.label) }
         Section {
             SettingsChoiceRow(
-                icon: .globe, title: "Profile visibility", trailingText: settings.profileVisibility.label,
+                icon: .globe, title: String(localized: "Profile visibility", bundle: #bundle), trailingText: settings.profileVisibility.label,
                 options: visibilityOptions, current: settings.profileVisibility
             ) { choice in Task { await model.setProfileVisibility(choice) } }
             SettingsChoiceRow(
-                icon: .trophy, title: "Souvenirs visibility", trailingText: settings.souvenirsVisibility?.label,
+                icon: .trophy, title: String(localized: "Souvenirs visibility", bundle: #bundle), trailingText: settings.souvenirsVisibility?.label,
                 options: visibilityOptions, current: settings.souvenirsVisibility
             ) { choice in Task { await model.setSouvenirsVisibility(choice) } }
             if let visibility = settings.screenshotsVisibility {
                 SettingsChoiceRow(
-                    icon: .image, title: "Screenshots visibility", trailingText: visibility.label,
+                    icon: .image, title: String(localized: "Screenshots visibility", bundle: #bundle), trailingText: visibility.label,
                     options: visibilityOptions, current: visibility
                 ) { choice in Task { await model.setScreenshotsVisibility(choice) } }
             }
             if let policy = settings.screenshotCommentsPolicy {
                 SettingsChoiceRow(
-                    icon: .message, title: "Screenshot comments", trailingText: policy.label,
+                    icon: .message, title: String(localized: "Screenshot comments", bundle: #bundle), trailingText: policy.label,
                     options: CommentsPolicy.allCases.map { ($0, $0.label) }, current: policy
                 ) { choice in Task { await model.setScreenshotCommentsPolicy(choice) } }
             }
             SettingsSwitchRow(
-                icon: .gift, title: "Accept Hydra Cloud gifts",
-                subtitle: "Let other users gift you a Hydra Cloud subscription",
+                icon: .gift, title: String(localized: "Accept Hydra Cloud gifts", bundle: #bundle),
+                subtitle: String(localized: "Let other users gift you a Hydra Cloud subscription", bundle: #bundle),
                 isOn: Binding(get: { settings.allowCloudGifts }, set: { value in Task { await model.setAllowCloudGifts(value) } })
             )
-            SettingsLinkRow(icon: .ban, title: "Blocked users", value: AppRoute.blockedUsers)
+            SettingsLinkRow(icon: .ban, title: String(localized: "Blocked users", bundle: #bundle), value: AppRoute.blockedUsers)
         }
         .settingsRowBackground()
     }
@@ -134,24 +134,24 @@ struct SettingsSectionContent: View {
         let display = state.display
         Section {
             SettingsSwitchRow(
-                icon: .trophy, title: "Show hidden achievements before unlocking them",
-                subtitle: "Shows their names and descriptions without tapping each one",
+                icon: .trophy, title: String(localized: "Show hidden achievements before unlocking them", bundle: #bundle),
+                subtitle: String(localized: "Shows their names and descriptions without tapping each one", bundle: #bundle),
                 isOn: Binding(get: { display.showHiddenAchievementDescriptions }, set: model.setShowHiddenAchievementDescriptions)
             )
             SettingsChoiceRow(
-                icon: .play, title: "Autoplay trailers", subtitle: display.autoplayTrailers.label,
+                icon: .play, title: String(localized: "Autoplay trailers", bundle: #bundle), subtitle: display.autoplayTrailers.label,
                 options: TrailerAutoplay.allCases.map { ($0, $0.label) }, current: display.autoplayTrailers,
                 onSelect: model.setAutoplayTrailers
             )
             SettingsSwitchRow(
-                icon: .eyeOff, title: "Disable mature content alert",
-                subtitle: "Skip the warning on adult game pages and souvenirs",
+                icon: .eyeOff, title: String(localized: "Disable mature content alert", bundle: #bundle),
+                subtitle: String(localized: "Skip the warning on adult game pages and souvenirs", bundle: #bundle),
                 isOn: Binding(get: { display.disableMatureContentAlert }, set: model.setDisableMatureContentAlert)
             )
             if state.screenshotsEnabled {
                 SettingsSwitchRow(
-                    icon: .image, title: "Hide community screenshots on game pages",
-                    subtitle: "Only your own screenshots show up on game pages",
+                    icon: .image, title: String(localized: "Hide community screenshots on game pages", bundle: #bundle),
+                    subtitle: String(localized: "Only your own screenshots show up on game pages", bundle: #bundle),
                     isOn: Binding(get: { display.hideCommunityScreenshots }, set: model.setHideCommunityScreenshots)
                 )
             }
@@ -166,13 +166,13 @@ struct SettingsSectionContent: View {
         let display = state.display
         Section {
             SettingsSwitchRow(
-                icon: .palette, title: "Hide the Hydra Classics bookmark",
-                subtitle: "The striped ribbon in the corner of classics game pages",
+                icon: .palette, title: String(localized: "Hide the Hydra Classics bookmark", bundle: #bundle),
+                subtitle: String(localized: "The striped ribbon in the corner of classics game pages", bundle: #bundle),
                 isOn: Binding(get: { display.hideClassicsBookmark }, set: model.setHideClassicsBookmark)
             )
             SettingsSwitchRow(
-                icon: .image, title: "Show classics pages with Logo + Hero",
-                subtitle: "Use the regular game page artwork instead of the cover layout",
+                icon: .image, title: String(localized: "Show classics pages with Logo + Hero", bundle: #bundle),
+                subtitle: String(localized: "Use the regular game page artwork instead of the cover layout", bundle: #bundle),
                 isOn: Binding(get: { display.classicsUseHeroLayout }, set: model.setClassicsUseHeroLayout)
             )
         }
@@ -184,10 +184,10 @@ struct SettingsSectionContent: View {
     @ViewBuilder
     private func appSections(_ state: SettingsSuccess) -> some View {
         Section {
-            SettingsRowLabel(icon: .info, title: "About Hydra", subtitle: "Version \(state.settings.appVersion)")
+            SettingsRowLabel(icon: .info, title: String(localized: "About Hydra", bundle: #bundle), subtitle: String(localized: "Version \(state.settings.appVersion)", bundle: #bundle))
                 .accessibilityElement(children: .combine)
             SettingsSwitchRow(
-                icon: .trendingUp, title: "Usage data", subtitle: "Send usage statistics to help improve Hydra",
+                icon: .trendingUp, title: String(localized: "Usage data", bundle: #bundle), subtitle: String(localized: "Send usage statistics to help improve Hydra", bundle: #bundle),
                 isOn: Binding(get: { state.display.usageAnalytics }, set: model.setUsageAnalytics)
             )
             SettingsActionRow(
@@ -198,6 +198,9 @@ struct SettingsSectionContent: View {
             ) { openAppSettings() }
         }
         .settingsRowBackground()
+        #if DEBUG
+        .task { if DebugOpen.take("settings.language") { openAppSettings() } }
+        #endif
         Section {
             AppIconGrid(
                 current: state.display.appIcon,
@@ -208,7 +211,7 @@ struct SettingsSectionContent: View {
             )
             .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 8, trailing: 4))
         } header: {
-            Text("App icon")
+            Text("App icon", bundle: #bundle)
                 .font(HydraFont.titleMedium)
                 .foregroundStyle(HydraColors.muted)
                 .textCase(nil)
@@ -216,14 +219,14 @@ struct SettingsSectionContent: View {
         }
         .settingsRowBackground()
         Section {
-            SettingsActionRow(icon: .lock, title: "Privacy policy", trailingIcon: .externalLink) {
+            SettingsActionRow(icon: .lock, title: String(localized: "Privacy policy", bundle: #bundle), trailingIcon: .externalLink) {
                 openURL(LegalLinks.privacyPolicy())
             }
-            SettingsActionRow(icon: .clipboard, title: "Terms of use", trailingIcon: .externalLink) {
+            SettingsActionRow(icon: .clipboard, title: String(localized: "Terms of use", bundle: #bundle), trailingIcon: .externalLink) {
                 openURL(LegalLinks.termsOfUse())
             }
         } footer: {
-            Text("Hydra isn't affiliated with Valve, Epic Games or any game publisher. Game names, artwork and trademarks belong to their owners.")
+            Text("Hydra isn't affiliated with Valve, Epic Games or any game publisher. Game names, artwork and trademarks belong to their owners.", bundle: #bundle)
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.secondary)
         }

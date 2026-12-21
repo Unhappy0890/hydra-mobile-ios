@@ -51,7 +51,7 @@ struct AppIconLock: Equatable {
 
     static let cloud = AppIconLock(
         colors: [.init(color: HydraColors.cloudStart, location: 0), .init(color: HydraColors.cloudEnd, location: 1)],
-        glyph: .lock, tint: .white, reason: "Available to Cloud members"
+        glyph: .lock, tint: .white, reason: String(localized: "Available to Cloud members", bundle: #bundle)
     )
     static let neo = AppIconLock(
         colors: [
@@ -59,11 +59,11 @@ struct AppIconLock: Equatable {
             .init(color: HydraColors.neoBadgeMid, location: 0.55),
             .init(color: HydraColors.body, location: 1),
         ],
-        glyph: .award, tint: HydraColors.background, reason: "For players with the Neo tester badge"
+        glyph: .award, tint: HydraColors.background, reason: String(localized: "For players with the Neo tester badge", bundle: #bundle)
     )
     static let recap = AppIconLock(
         colors: [.init(color: HydraColors.recapStart, location: 0), .init(color: HydraColors.recapEnd, location: 1)],
-        glyph: .award, tint: .white, reason: "For players with the Recap 2026 badge"
+        glyph: .award, tint: .white, reason: String(localized: "For players with the Recap 2026 badge", bundle: #bundle)
     )
 }
 
@@ -79,22 +79,22 @@ extension AppIcon {
 
     var label: String {
         switch self {
-        case .default: "Default"
-        case .hydra: "Hydra"
-        case .graphite: "Graphite"
-        case .bone: "Bone"
-        case .christmas: "Christmas"
-        case .cloud: "Cloud"
-        case .cloudTeal: "Cloud teal"
-        case .cloudDesktop: "Cloud Desktop"
-        case .neo: "Neo"
-        case .recap2026: "Recap 2026"
+        case .default: String(localized: "Default", bundle: #bundle)
+        case .hydra: String(localized: "Hydra", bundle: #bundle)
+        case .graphite: String(localized: "Graphite", bundle: #bundle)
+        case .bone: String(localized: "Bone", bundle: #bundle)
+        case .christmas: String(localized: "Christmas", bundle: #bundle)
+        case .cloud: String(localized: "Cloud", bundle: #bundle)
+        case .cloudTeal: String(localized: "Cloud teal", bundle: #bundle)
+        case .cloudDesktop: String(localized: "Cloud Desktop", bundle: #bundle)
+        case .neo: String(localized: "Neo", bundle: #bundle)
+        case .recap2026: String(localized: "Recap 2026", bundle: #bundle)
         }
     }
 
     func accessibilityDescription(selected: Bool, lock: AppIconLock?) -> String {
-        if let lock { return "\(label), locked, \(lock.reason)" }
-        return selected ? "\(label), selected" : label
+        if let lock { return String(localized: "\(label), locked, \(lock.reason)", bundle: #bundle) }
+        return selected ? String(localized: "\(label), selected", bundle: #bundle) : label
     }
 }
 

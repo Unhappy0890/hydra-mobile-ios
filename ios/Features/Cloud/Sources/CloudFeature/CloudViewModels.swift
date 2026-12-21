@@ -119,8 +119,8 @@ enum CloudGiftEvent: Sendable {
 
     var message: String {
         switch self {
-        case .accepted: "Hydra Cloud is active. Enjoy!"
-        case .acceptFailed: "Couldn't accept the gift. Try again."
+        case .accepted: String(localized: "Hydra Cloud is active. Enjoy!", bundle: #bundle)
+        case .acceptFailed: String(localized: "Couldn't accept the gift. Try again.", bundle: #bundle)
         }
     }
 }
