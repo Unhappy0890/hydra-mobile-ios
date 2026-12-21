@@ -17,6 +17,7 @@ public final class PreferencesDisplayRepository: DisplayPreferencesRepository {
         static let leaderboardPeriod = "hydra_display.leaderboard_period"
         static let leaderboardScope = "hydra_display.leaderboard_scope"
         static let usageAnalytics = "hydra_display.usage_analytics"
+        static let appIcon = "hydra_display.app_icon"
         static let souvenirNotice = "hydra_display.souvenir_visibility_acknowledged:"
     }
 
@@ -61,6 +62,8 @@ public final class PreferencesDisplayRepository: DisplayPreferencesRepository {
 
     public func setUsageAnalytics(_ enabled: Bool) { update { $0.usageAnalytics = enabled } }
 
+    public func setAppIcon(_ icon: AppIcon) { update { $0.appIcon = icon } }
+
     public func acknowledgedSouvenirNotice(userId: String) -> String? {
         store.string(forKey: Key.souvenirNotice + userId)
     }
@@ -83,7 +86,8 @@ public final class PreferencesDisplayRepository: DisplayPreferencesRepository {
             disableMatureContentAlert: store.bool(forKey: Key.disableMatureAlert) ?? false,
             leaderboardPeriod: store.string(forKey: Key.leaderboardPeriod).flatMap(LeaderboardPeriod.init) ?? .week,
             leaderboardScope: store.string(forKey: Key.leaderboardScope).flatMap(LeaderboardScope.init) ?? .global,
-            usageAnalytics: store.bool(forKey: Key.usageAnalytics) ?? true
+            usageAnalytics: store.bool(forKey: Key.usageAnalytics) ?? true,
+            appIcon: store.string(forKey: Key.appIcon).flatMap(AppIcon.init) ?? .default
         )
     }
 
@@ -105,6 +109,7 @@ public final class PreferencesDisplayRepository: DisplayPreferencesRepository {
             store.set(preferences.leaderboardPeriod.rawValue, forKey: Key.leaderboardPeriod)
             store.set(preferences.leaderboardScope.rawValue, forKey: Key.leaderboardScope)
             store.set(preferences.usageAnalytics, forKey: Key.usageAnalytics)
+            store.set(preferences.appIcon.rawValue, forKey: Key.appIcon)
         }
     }
 }

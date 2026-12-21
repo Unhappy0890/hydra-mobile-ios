@@ -22,6 +22,7 @@ public protocol DisplayPreferencesRepository: Sendable {
     func setDisableMatureContentAlert(_ disabled: Bool)
     func setLeaderboardFilters(period: LeaderboardPeriod, scope: LeaderboardScope)
     func setUsageAnalytics(_ enabled: Bool)
+    func setAppIcon(_ icon: AppIcon)
 
     /// The souvenir visibility `userId` last acknowledged the notice for, if any.
     func acknowledgedSouvenirNotice(userId: String) -> String?
