@@ -39,7 +39,7 @@ public enum HydraIcon: String, CaseIterable, Sendable {
     case maximize, play, smile, keyboard
     /// "More reactions".
     case smilePlus
-    case send, alertCircle, unlock
+    case send, alertCircle, unlock, award
     /// The Hydra mark.
     case hydraLogo
 
@@ -134,6 +134,7 @@ public enum HydraIcon: String, CaseIterable, Sendable {
         case .send: "paperplane"
         case .alertCircle: "exclamationmark.circle"
         case .unlock: "lock.open"
+        case .award: "rosette"
         }
     }
 

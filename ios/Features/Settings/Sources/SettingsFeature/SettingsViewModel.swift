@@ -37,6 +37,7 @@ enum SettingsEvent: Equatable {
 @MainActor @Observable
 final class SettingsViewModel {
     private(set) var state: SettingsUiState = .loading
+    private(set) var badgeNames: Set<String> = []
 
     @ObservationIgnored private let eventQueue = EventQueue<SettingsEvent>()
 
@@ -45,7 +46,15 @@ final class SettingsViewModel {
     @ObservationIgnored private let displayPreferences: any DisplayPreferencesRepository
     @ObservationIgnored private let profileRepository: any ProfileRepository
     @ObservationIgnored private let screenshotsRepository: any ScreenshotsRepository
+    @ObservationIgnored private let networkMonitor: any NetworkMonitor
     @ObservationIgnored private var savingGifts = false
+    @ObservationIgnored private var badgeInputs = BadgeInputs()
+    @ObservationIgnored private var badgeLoad: Task<Void, Never>?
+
+    private struct BadgeInputs {
+        var signedIn: Bool?
+        var online: Bool?
+    }
 
     private struct Parts {
         var me: UserProfile?
@@ -69,13 +78,15 @@ final class SettingsViewModel {
         sessionRepository: any SessionRepository,
         displayPreferences: any DisplayPreferencesRepository,
         profileRepository: any ProfileRepository,
-        screenshotsRepository: any ScreenshotsRepository
+        screenshotsRepository: any ScreenshotsRepository,
+        networkMonitor: any NetworkMonitor
     ) {
         self.settingsRepository = settingsRepository
         self.sessionRepository = sessionRepository
         self.displayPreferences = displayPreferences
         self.profileRepository = profileRepository
         self.screenshotsRepository = screenshotsRepository
+        self.networkMonitor = networkMonitor
     }
 
     /// What to tell the person, for the showing page to collect while it's on screen.
@@ -89,7 +100,7 @@ final class SettingsViewModel {
         self.init(
             settingsRepository: settings, sessionRepository: dependencies.session,
             displayPreferences: dependencies.displayPreferences, profileRepository: dependencies.profile,
-            screenshotsRepository: dependencies.screenshots
+            screenshotsRepository: dependencies.screenshots, networkMonitor: dependencies.networkMonitor
         )
     }
 
@@ -105,7 +116,26 @@ final class SettingsViewModel {
         async let c: Void = consume(signedIn) { $0.signedIn = $1 }
         async let d: Void = consume(display) { $0.display = $1 }
         async let e: Void = consume(screenshots) { $0.screenshots = $1 }
-        _ = await (a, b, c, d, e)
+        async let f: Void = observeBadgeInput(sessionRepository.signedIn) { $0.signedIn = $1 }
+        async let g: Void = observeBadgeInput(networkMonitor.isOnline) { $0.online = $1 }
+        _ = await (a, b, c, d, e, f, g)
+    }
+
+    private func observeBadgeInput<Value: Sendable>(_ stream: AsyncStream<Value>, _ change: (inout BadgeInputs, Value) -> Void) async {
+        for await value in stream {
+            change(&badgeInputs, value)
+            loadBadgeNames()
+        }
+    }
+
+    private func loadBadgeNames() {
+        guard let signedIn = badgeInputs.signedIn, badgeInputs.online != nil else { return }
+        badgeLoad?.cancel()
+        badgeLoad = Task { [profileRepository] in
+            let names: Set<String>? = signedIn ? (try? await profileRepository.badgeNames()) : []
+            guard !Task.isCancelled, let names else { return }
+            badgeNames = names
+        }
     }
 
     private func consume<Value: Sendable>(_ stream: AsyncStream<Value>, _ change: (inout Parts, Value) -> Void) async {
@@ -181,6 +211,11 @@ final class SettingsViewModel {
     func setDisableMatureContentAlert(_ disabled: Bool) { displayPreferences.setDisableMatureContentAlert(disabled) }
     func setClassicsUseHeroLayout(_ enabled: Bool) { displayPreferences.setClassicsUseHeroLayout(enabled) }
     func setUsageAnalytics(_ enabled: Bool) { displayPreferences.setUsageAnalytics(enabled) }
+    func setAppIcon(_ icon: AppIcon) { displayPreferences.setAppIcon(icon) }
+
+    func recheckAccess(_ icon: AppIcon) {
+        if case .badge = icon.requirement { loadBadgeNames() }
+    }
 
     /// Ends the session; the app then goes back to onboarding.
     func signOut() async {
