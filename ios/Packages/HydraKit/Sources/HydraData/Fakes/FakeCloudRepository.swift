@@ -51,6 +51,8 @@ public final class FakeCloudRepository: CloudRepository {
 
     public var cloudActive: AsyncStream<Bool> { active.stream() }
     public var currentCloudActive: Bool { active.value }
+
+    public var confirmedMembership: AsyncStream<Bool?> { active.stream { $0 } }
     public var changes: AsyncStream<Void> { events.stream() }
 
     public func cloudGames() async throws -> [CloudGame] { try await faults.check(.cloud); return gameList.value }

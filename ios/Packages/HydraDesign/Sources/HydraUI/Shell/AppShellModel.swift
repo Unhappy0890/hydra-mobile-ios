@@ -39,6 +39,8 @@ public final class AppShellModel {
     @ObservationIgnored private var restored = false
     @ObservationIgnored private var badgeParts = BadgeParts()
     @ObservationIgnored private var refreshingCount: Task<Void, Never>?
+    @ObservationIgnored private var iconAccess = IconAccess()
+    @ObservationIgnored private var iconCheck: Task<Void, Never>?
 
     /// A blip shorter than this while switching networks doesn't show the offline banner.
     public static let offlineGrace: Duration = .milliseconds(1_500)
@@ -71,6 +73,7 @@ public final class AppShellModel {
             group.addTask { await self.observeSignedIn() }
             group.addTask { await self.observeOffline() }
             group.addTask { await self.observeDisplayPreferences() }
+            group.addTask { await self.observeConfirmedMembership() }
             group.addTask { await self.observeLeaderboards() }
             group.addTask { await self.observeFriendRequests() }
             group.addTask { await self.observeChatUnread() }
@@ -125,6 +128,7 @@ public final class AppShellModel {
         for await restored in dependencies.session.restored {
             self.restored = restored
             updateLaunch()
+            checkAppIcon()
         }
     }
 
@@ -147,6 +151,8 @@ public final class AppShellModel {
     private func observeSignedIn() async {
         for await signedIn in dependencies.session.signedIn {
             self.signedIn = signedIn
+            iconAccess.signedIn = signedIn
+            checkAppIcon()
         }
     }
 
@@ -171,6 +177,36 @@ public final class AppShellModel {
     private func observeDisplayPreferences() async {
         for await preferences in dependencies.displayPreferences.preferences {
             displayPreferences = preferences
+        }
+    }
+
+    private struct IconAccess {
+        var signedIn: Bool?
+        var membershipKnown = false
+        var cloudMember: Bool?
+    }
+
+    private func observeConfirmedMembership() async {
+        for await member in dependencies.cloud.confirmedMembership {
+            iconAccess.membershipKnown = true
+            iconAccess.cloudMember = member
+            checkAppIcon()
+        }
+    }
+
+    private func checkAppIcon() {
+        guard restored, let signedIn = iconAccess.signedIn, iconAccess.membershipKnown else { return }
+        let member = iconAccess.cloudMember
+        let preferences = dependencies.displayPreferences
+        let profile = dependencies.profile
+        iconCheck?.cancel()
+        iconCheck = Task {
+            let icon = preferences.currentPreferences.appIcon
+            var badges: Set<String>?
+            if signedIn, case .badge = icon.requirement { badges = try? await profile.badgeNames() }
+            guard !Task.isCancelled else { return }
+            let kept = icon.keptFor(signedIn: signedIn, cloudMember: member, badges: badges)
+            if kept != icon && preferences.currentPreferences.appIcon == icon { preferences.setAppIcon(kept) }
         }
     }
 

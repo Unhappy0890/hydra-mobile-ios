@@ -61,6 +61,31 @@ import Testing
         try await waitUntil { account.currentMe == nil }
     }
 
+    @Test func onlyAFreshAnswerConfirmsTheMembership() async throws {
+        let online = AccountRepository(api: Self.server().api, session: TestSession(signedIn: true), offline: offline.store, network: TestNetwork())
+        #expect(try await firstValue(of: online.confirmedMembership) { $0 != nil } == true)
+
+        let saved = AccountRepository(api: Self.unreachable, session: TestSession(signedIn: true), offline: offline.store, network: TestNetwork(online: false))
+        _ = try await eventually { saved.currentMe }
+        #expect(try await firstValue(of: saved.confirmedMembership) == nil)
+    }
+
+    @Test func aFreeAccountIsConfirmedAsNotAMember() async throws {
+        let server = Self.server(me: #"{"id":"Me000001","displayName":"Night Owl"}"#)
+        let account = AccountRepository(api: server.api, session: TestSession(signedIn: true), offline: offline.store, network: TestNetwork())
+        #expect(try await firstValue(of: account.confirmedMembership) { $0 != nil } == false)
+    }
+
+    @Test func signingOutForgetsTheConfirmedMembership() async throws {
+        let session = TestSession(signedIn: true)
+        let account = AccountRepository(api: Self.server().api, session: session, offline: offline.store, network: TestNetwork())
+        _ = try await firstValue(of: account.confirmedMembership) { $0 != nil }
+
+        session.state.send(false)
+
+        _ = try await firstValue(of: account.confirmedMembership) { $0 == nil }
+    }
+
     @Test func comingBackOnlineReloadsTheAccount() async throws {
         let server = Self.server()
         let network = TestNetwork(online: false)

@@ -76,6 +76,10 @@ public enum HydraColors {
     public static let rareBorder = Color(hex: 0xF4A510, opacity: 0.85)
     public static let rareTint = Color(hex: 0x302004, opacity: 0.88)
 
+    public static let neoBadgeMid = Color(hex: 0x7D8190)
+    public static let recapStart = Color(hex: 0xF97316)
+    public static let recapEnd = Color(hex: 0xA855F7)
+
     // Scrims
     public static let scrim = Color.black.opacity(0.6)
     /// Translucent pill over imagery (playtime, counters, likes).

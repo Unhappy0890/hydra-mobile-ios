@@ -41,12 +41,56 @@ private func user(_ id: String) -> BlockedUser {
 @MainActor
 private func makeModel(
     _ settings: any SettingsRepository = FakeSettingsRepository(),
-    session: any SessionRepository = FakeSessionRepository()
+    session: any SessionRepository = FakeSessionRepository(),
+    displayPreferences: any DisplayPreferencesRepository = PreferencesDisplayRepository(store: InMemoryKeyValueStore()),
+    profile: any ProfileRepository = FakeProfileRepository(),
+    network: any NetworkMonitor = FakeNetworkMonitor()
 ) -> SettingsViewModel {
     SettingsViewModel(
-        settingsRepository: settings, sessionRepository: session, displayPreferences: PreferencesDisplayRepository(store: InMemoryKeyValueStore()),
-        profileRepository: FakeProfileRepository(), screenshotsRepository: FakeScreenshotsRepository()
+        settingsRepository: settings, sessionRepository: session, displayPreferences: displayPreferences,
+        profileRepository: profile, screenshotsRepository: FakeScreenshotsRepository(), networkMonitor: network
     )
+}
+
+private final class BadgeProfile: ProfileRepository, @unchecked Sendable {
+    private let base = FakeProfileRepository()
+    var badges: Set<String>?
+    private(set) var loads = 0
+
+    init(_ badges: Set<String>?) { self.badges = badges }
+
+    func badgeNames() async throws -> Set<String>? {
+        loads += 1
+        return badges
+    }
+
+    func me() -> AsyncStream<UserProfile> { base.me() }
+    func profile(userId: String) -> AsyncThrowingStream<UserProfile, any Error> { base.profile(userId: userId) }
+    func libraryPage(userId: String, sort: ProfileLibrarySort, platform: ProfileLibraryPlatform, skip: Int, take: Int) async throws -> ProfileLibraryPage {
+        try await base.libraryPage(userId: userId, sort: sort, platform: platform, skip: skip, take: take)
+    }
+    func souvenirPage(userId: String, sort: SouvenirSort, skip: Int, take: Int) async throws -> SouvenirPage {
+        try await base.souvenirPage(userId: userId, sort: sort, skip: skip, take: take)
+    }
+    func friendPage(userId: String, skip: Int, take: Int) async throws -> FriendPage { try await base.friendPage(userId: userId, skip: skip, take: take) }
+    func toggleSouvenirLike(ownerId: String, souvenirId: String) async throws -> Bool { true }
+    func reportUser(userId: String, reason: ReportReason, description: String) async throws -> Bool { true }
+    func reportSouvenir(ownerId: String, souvenirId: String, reason: ReportReason, description: String) async throws -> Bool { true }
+    func setSouvenirVisibility(souvenirId: String, visibility: ProfileVisibility) async throws -> Bool { true }
+    func deleteSouvenir(souvenirId: String) async throws -> Bool { true }
+    func updateProfileDetails(displayName: String?, bio: String?) async throws -> ProfileEditResult { try await base.updateProfileDetails(displayName: displayName, bio: bio) }
+    func uploadProfileImage(bytes: Data, mimeType: String) async throws -> ProfileEditResult { try await base.uploadProfileImage(bytes: bytes, mimeType: mimeType) }
+    func uploadBanner(bytes: Data, mimeType: String) async throws -> ProfileEditResult { try await base.uploadBanner(bytes: bytes, mimeType: mimeType) }
+    func removeBanner() async throws -> ProfileEditResult { try await base.removeBanner() }
+}
+
+@MainActor
+private func eventually(_ condition: @MainActor () -> Bool) async -> Bool {
+    for _ in 0..<200 {
+        if condition() { return true }
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    return condition()
 }
 
 /// A signed-in session whose account pages exist, unlike `FakeSessionRepository`'s.
@@ -98,6 +142,60 @@ private func firstEvent<E: Sendable>(_ stream: AsyncStream<E>) async -> E? {
         #expect(state.signedIn)
         #expect(state.settings.username == "player.one")
         #expect(state.screenshotsEnabled)
+    }
+
+    @Test func pickingAnIconSavesIt() {
+        let preferences = PreferencesDisplayRepository(store: InMemoryKeyValueStore())
+        makeModel(displayPreferences: preferences).setAppIcon(.graphite)
+        #expect(preferences.currentPreferences.appIcon == .graphite)
+    }
+
+    @Test func badgeNamesLoadForTheSignedInAccount() async {
+        let model = makeModel(profile: BadgeProfile(["TESTER_NEO"]))
+        let task = Task { await model.start() }
+        defer { task.cancel() }
+        #expect(await eventually { model.badgeNames == ["TESTER_NEO"] })
+    }
+
+    @Test func aGuestHasNoBadges() async throws {
+        let profile = BadgeProfile(["TESTER_NEO"])
+        let model = makeModel(session: FakeSessionRepository(signedIn: false), profile: profile)
+        let task = Task { await model.start() }
+        defer { task.cancel() }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(model.badgeNames.isEmpty)
+        #expect(profile.loads == 0)
+    }
+
+    @Test func badgeNamesThatFailToLoadKeepTheLastOnes() async throws {
+        let profile = BadgeProfile(["HYDRA_2026_RECAP"])
+        let network = FakeNetworkMonitor()
+        let model = makeModel(profile: profile, network: network)
+        let task = Task { await model.start() }
+        defer { task.cancel() }
+        #expect(await eventually { model.badgeNames == ["HYDRA_2026_RECAP"] })
+        profile.badges = nil
+        network.setOnline(false)
+        #expect(await eventually { profile.loads >= 2 })
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(model.badgeNames == ["HYDRA_2026_RECAP"])
+    }
+
+    @Test func aLockedTapRechecksBadgesOnlyForBadgeIcons() async {
+        let profile = BadgeProfile([])
+        let model = makeModel(profile: profile)
+        let task = Task { await model.start() }
+        defer { task.cancel() }
+        #expect(await eventually { profile.loads == 1 })
+
+        model.recheckAccess(.cloud)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(profile.loads == 1)
+
+        profile.badges = ["TESTER_NEO"]
+        model.recheckAccess(.neo)
+        #expect(await eventually { model.badgeNames == ["TESTER_NEO"] })
+        #expect(profile.loads == 2)
     }
 
     @Test func saveReportsResult() async {
@@ -277,5 +375,20 @@ private func firstEvent<E: Sendable>(_ stream: AsyncStream<E>) async -> E? {
         #expect(CommentsPolicy.allCases.map(\.label) == ["Everyone", "Friends only", "Nobody"])
         #expect(TrailerAutoplay.allCases.map(\.label) == ["Off", "On Wi-Fi only", "Always"])
         #expect(AccountPage.allCases.map(\.title) == ["Update email", "Update password", "Delete account"])
+    }
+
+    @Test func appIconCopyIsAndroids() {
+        #expect(
+            AppIcon.allCases.map(\.label)
+                == ["Default", "Hydra", "Graphite", "Bone", "Christmas", "Cloud", "Cloud teal", "Cloud Desktop", "Neo", "Recap 2026"]
+        )
+        #expect(AppIcon.allCases.map { $0.lock?.reason } == [
+            nil, nil, nil, nil, nil,
+            "Available to Cloud members", "Available to Cloud members", "Available to Cloud members",
+            "For players with the Neo tester badge", "For players with the Recap 2026 badge",
+        ])
+        #expect(AppIcon.graphite.accessibilityDescription(selected: true, lock: nil) == "Graphite, selected")
+        #expect(AppIcon.bone.accessibilityDescription(selected: false, lock: nil) == "Bone")
+        #expect(AppIcon.neo.accessibilityDescription(selected: false, lock: .neo) == "Neo, locked, For players with the Neo tester badge")
     }
 }

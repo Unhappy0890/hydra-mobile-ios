@@ -36,6 +36,8 @@ public final class NetworkCloudRepository: CloudRepository {
 
     public var currentCloudActive: Bool { active.value }
 
+    public var confirmedMembership: AsyncStream<Bool?> { account.confirmedMembership }
+
     public var changes: AsyncStream<Void> { changeEvents.stream() }
 
     public func cloudGames() async throws -> [CloudGame] {

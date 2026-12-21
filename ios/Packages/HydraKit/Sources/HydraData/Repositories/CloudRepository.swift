@@ -8,6 +8,8 @@ public protocol CloudRepository: Sendable {
     var cloudActive: AsyncStream<Bool> { get }
     var currentCloudActive: Bool { get }
 
+    var confirmedMembership: AsyncStream<Bool?> { get }
+
     /// Fires when saves or backups changed (Kotlin's `changes: SharedFlow<Unit>`); no replay.
     var changes: AsyncStream<Void> { get }
 

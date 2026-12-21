@@ -189,6 +189,26 @@ struct SettingsSectionContent: View {
                 icon: .trendingUp, title: "Usage data", subtitle: "Send usage statistics to help improve Hydra",
                 isOn: Binding(get: { state.display.usageAnalytics }, set: model.setUsageAnalytics)
             )
+        }
+        .settingsRowBackground()
+        Section {
+            AppIconGrid(
+                current: state.display.appIcon,
+                cloudMember: state.settings.cloud?.active == true,
+                badges: model.badgeNames,
+                onPick: model.setAppIcon,
+                onLockedTap: model.recheckAccess
+            )
+            .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 8, trailing: 4))
+        } header: {
+            Text("App icon")
+                .font(HydraFont.titleMedium)
+                .foregroundStyle(HydraColors.muted)
+                .textCase(nil)
+                .accessibilityAddTraits(.isHeader)
+        }
+        .settingsRowBackground()
+        Section {
             SettingsActionRow(icon: .lock, title: "Privacy policy", trailingIcon: .externalLink) {
                 openURL(LegalLinks.privacyPolicy())
             }

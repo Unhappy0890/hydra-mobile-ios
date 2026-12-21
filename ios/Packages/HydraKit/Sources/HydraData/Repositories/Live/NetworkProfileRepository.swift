@@ -73,6 +73,15 @@ public final class NetworkProfileRepository: ProfileRepository {
         }
     }
 
+    public func badgeNames() async throws -> Set<String>? {
+        guard let me = try await account.current() else { return nil }
+        let api = api
+        let profile = try await attempt {
+            try await part(me.id, "profile", as: UserProfileDTO.self) { try await api.user(userId: me.id) }
+        }
+        return profile.map { Set($0.badges ?? []) }
+    }
+
     private func ownProfile(_ me: MeDTO?) async throws -> UserProfile {
         guard let me else {
             if session.currentSignedIn { throw APIError.offline }

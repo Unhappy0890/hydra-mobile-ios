@@ -10,6 +10,8 @@ public protocol ProfileRepository: Sendable {
     func me() -> AsyncStream<UserProfile>
     func profile(userId: String) -> AsyncThrowingStream<UserProfile, any Error>
 
+    func badgeNames() async throws -> Set<String>?
+
     /// One page of `userId`'s library (a real id, not `selfId`), `skip` games in. The first page is
     /// kept for offline visits. Throws like `profile`. `take` defaults to `ProfileRepositoryConstants.libraryPageSize`.
     func libraryPage(

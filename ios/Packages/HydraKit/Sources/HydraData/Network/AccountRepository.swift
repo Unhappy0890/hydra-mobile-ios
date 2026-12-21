@@ -13,6 +13,7 @@ public final class AccountRepository: Sendable {
     private let offline: OfflineStore
     private let locale: @Sendable () -> Locale
     private let state = ValueBroadcast<MeDTO?>(nil)
+    private let confirmedMembershipState = ValueBroadcast<Bool?>(nil)
     private let languageSynced = Mutex(false)
 
     /// Follows the session for as long as the app runs, like Android's `@Singleton`.
@@ -31,6 +32,7 @@ public final class AccountRepository: Sendable {
         Task { [self, session] in
             await session.signedIn.collectLatest { signedIn in
                 self.state.send(nil)
+                self.confirmedMembershipState.send(nil)
                 self.languageSynced.withLock { $0 = false }
                 if !signedIn { return }
                 if let saved = await self.offline.read(.account, key: Self.key, as: MeDTO.self) {
@@ -47,6 +49,8 @@ public final class AccountRepository: Sendable {
 
     public var currentMe: MeDTO? { state.value }
 
+    public var confirmedMembership: AsyncStream<Bool?> { confirmedMembershipState.stream() }
+
     public var signedIn: AsyncStream<Bool> { session.signedIn }
 
     /// The account, loading it first if it hasn't been yet; nil when that fails or signed out.
@@ -59,11 +63,15 @@ public final class AccountRepository: Sendable {
     /// The account from the API, or the saved copy when offline. Throws only `CancellationError`.
     @discardableResult
     public func refresh() async throws -> MeDTO? {
+        let fresh = Mutex(true)
         let me = try await attempt { [api, offline] in
-            try await offline.fetch(.account, key: Self.key, as: MeDTO.self) { try await api.me() }
+            try await offline.fetch(.account, key: Self.key, as: MeDTO.self, onFallback: { fresh.withLock { $0 = false } }) {
+                try await api.me()
+            }
         }
         guard let me else { return nil }
         state.send(me)
+        if fresh.withLock({ $0 }) { confirmedMembershipState.send(me.cloudSubscription()?.active == true) }
         syncLanguage(me)
         return me
     }
