@@ -73,7 +73,8 @@ enum CloudSummary {
     }
 }
 
-func appLanguageName(_ localization: String) -> String {
+func appLanguageName(preferences: [String] = Locale.preferredLanguages, localizations: [String] = Bundle.main.localizations) -> String {
+    let localization = Bundle.preferredLocalizations(from: localizations, forPreferences: preferences).first ?? "en"
     let locale = Locale(identifier: localization)
     let name = locale.localizedString(forIdentifier: localization) ?? localization
     return name.prefix(1).uppercased(with: locale) + name.dropFirst()

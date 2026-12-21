@@ -392,10 +392,25 @@ private func firstEvent<E: Sendable>(_ stream: AsyncStream<E>) async -> E? {
         #expect(AppIcon.neo.accessibilityDescription(selected: false, lock: .neo) == "Neo, locked, For players with the Neo tester badge")
     }
 
+    private func languageName(_ preferences: String...) -> String {
+        appLanguageName(preferences: preferences, localizations: ["en", "pt-BR", "ru", "es"])
+    }
+
     @Test func languageRowNamesTheAppLanguageInItself() {
-        #expect(appLanguageName("en") == "English")
-        #expect(appLanguageName("pt-BR") == "Português (Brasil)")
-        #expect(appLanguageName("ru") == "Русский")
-        #expect(appLanguageName("es") == "Español")
+        #expect(languageName("en") == "English")
+        #expect(languageName("pt-BR") == "Português (Brasil)")
+        #expect(languageName("ru") == "Русский")
+        #expect(languageName("es") == "Español")
+    }
+
+    @Test func aLanguageTheAppDoesNotShipFallsBackToEnglish() {
+        #expect(languageName("de-DE") == "English")
+        #expect(languageName("de-DE", "ru-RU") == "Русский")
+    }
+
+    @Test func regionsMatchTheShippedLanguage() {
+        #expect(languageName("pt-PT") == "Português (Brasil)")
+        #expect(languageName("en-GB") == "English")
+        #expect(languageName("es-MX") == "Español")
     }
 }

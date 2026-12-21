@@ -193,7 +193,7 @@ struct SettingsSectionContent: View {
             SettingsActionRow(
                 icon: .languages,
                 title: String(localized: "Language", bundle: #bundle),
-                trailingText: appLanguageName(Bundle.main.preferredLocalizations.first ?? "en"),
+                trailingText: appLanguageName(),
                 trailingIcon: .externalLink
             ) { openAppSettings() }
         }
