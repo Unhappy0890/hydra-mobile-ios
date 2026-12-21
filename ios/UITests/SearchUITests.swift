@@ -67,7 +67,10 @@ final class SearchUITests: HydraUITestCase {
         XCTAssertTrue(Flow.until { !app.navigationBars.firstMatch.identifier.isEmpty }, "The surprise game has no title")
         let first = app.navigationBars.firstMatch.identifier
         next.tap()
-        XCTAssertTrue(Flow.until { app.navigationBars.firstMatch.identifier != first }, "Next suggestion kept \(first)")
+        XCTAssertTrue(Flow.until {
+            let title = app.navigationBars.firstMatch.identifier
+            return !title.isEmpty && title != first
+        }, "Next suggestion didn't load another game than \(first)")
         app.backButton.tap()
         XCTAssertTrue(field(app).waitForExistence(timeout: timeout), "Back didn't return to Search in one step")
     }
