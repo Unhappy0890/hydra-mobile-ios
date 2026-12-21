@@ -59,7 +59,7 @@ public func leaderboardValue(_ kind: LeaderboardValueKind, _ value: Double, loca
         let minutes = value / 60
         if minutes < 120 {
             let amount = value > 0 ? max(JavaFormat.roundToInt(minutes), 1) : 0
-            return "\(amount) min"
+            return String(localized: "\(String(amount)) min", bundle: #bundle)
         }
         let hours = value / 3600
         let format = NumberFormatter()
@@ -67,10 +67,10 @@ public func leaderboardValue(_ kind: LeaderboardValueKind, _ value: Double, loca
         format.numberStyle = .decimal
         format.roundingMode = .halfEven
         format.maximumFractionDigits = hours < 10 ? 1 : 0
-        return "\(format.string(from: NSNumber(value: hours)) ?? String(hours)) h"
+        return String(localized: "\(format.string(from: NSNumber(value: hours)) ?? String(hours)) h", bundle: #bundle)
     case .days:
         let days = JavaFormat.roundToInt(value)
-        return plural(days, one: "day", other: "days")
+        return String(localized: "\(days) days", bundle: #bundle)
     case .count:
         let format = NumberFormatter()
         format.locale = locale
@@ -191,7 +191,7 @@ public struct YouChip: View {
     }
 
     public var body: some View {
-        Text("You")
+        Text("You", bundle: #bundle)
             .font(.system(size: 11, weight: .bold))
             .foregroundStyle(.black)
             .padding(contentPadding)

@@ -58,7 +58,7 @@ public enum GalleryItem: Sendable, Hashable, Identifiable {
     /// What VoiceOver says for the picture.
     var accessibilityDescription: String? {
         switch self {
-        case let .souvenir(souvenir): "Screenshot for \(souvenir.achievementName)"
+        case let .souvenir(souvenir): String(localized: "Screenshot for \(souvenir.achievementName)", bundle: #bundle)
         case let .screenshot(screenshot): screenshot.description
         }
     }
@@ -142,7 +142,7 @@ enum GalleryViewerMath {
     static func infoLine(_ item: GalleryItem, now: Int64 = currentEpochMillis()) -> String {
         switch item {
         case let .souvenir(souvenir): "\(souvenir.game.title) · \(formatRelativeTime(souvenir.unlockedAt, now: now))"
-        case let .screenshot(screenshot): "Screenshot · \(formatRelativeTime(screenshot.capturedAt, now: now))"
+        case let .screenshot(screenshot): String(localized: "Screenshot · \(formatRelativeTime(screenshot.capturedAt, now: now))", bundle: #bundle)
         }
     }
 
@@ -434,10 +434,10 @@ private struct GalleryPage: View {
             // current uncovered page, the reveal on a spoiler.
             .accessibilityActions {
                 if interactive {
-                    Button(chromeVisible ? "Hide details" : "Show details") { onTap() }
+                    Button(chromeVisible ? String(localized: "Hide details", bundle: #bundle) : String(localized: "Show details", bundle: #bundle)) { onTap() }
                 }
                 if spoiler {
-                    Button("Spoiler, tap to reveal") { onReveal() }
+                    Button(String(localized: "Spoiler, tap to reveal", bundle: #bundle)) { onReveal() }
                 }
             }
             .onChange(of: isCurrent) { if !isCurrent { reset() } }
@@ -512,16 +512,16 @@ private struct GalleryTopBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Button(action: onDismiss) { Label("Close", hydraIcon: .close) }
+            Button(action: onDismiss) { Label(String(localized: "Close", bundle: #bundle), hydraIcon: .close) }
                 .labelStyle(.iconOnly)
                 .hydraIconButton()
-            Text(count > 1 ? "\(position) of \(count)" : "")
+            Text(count > 1 ? String(localized: "\(position) of \(count)", bundle: #bundle) : "")
                 .font(HydraFont.titleSmall)
                 .foregroundStyle(HydraColors.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, 4)
             if let screenshot = item?.screenshot, let onDetails = actions.onScreenshotDetails {
-                Button { onDetails(screenshot) } label: { Label("Screenshot details", hydraIcon: .info) }
+                Button { onDetails(screenshot) } label: { Label(String(localized: "Screenshot details", bundle: #bundle), hydraIcon: .info) }
                     .labelStyle(.iconOnly)
                     .hydraIconButton()
             }
@@ -536,16 +536,16 @@ private struct GalleryTopBar: View {
     private func souvenirMenu(_ souvenir: Souvenir) -> some View {
         Menu {
             if let onVisibility = actions.onVisibilityClick {
-                Button { onVisibility(souvenir) } label: { Label("Change visibility", hydraIcon: .lock) }
+                Button { onVisibility(souvenir) } label: { Label(String(localized: "Change visibility", bundle: #bundle), hydraIcon: .lock) }
             }
             if let onDelete = actions.onDeleteClick {
-                Button(role: .destructive) { onDelete(souvenir) } label: { Label("Delete souvenir", hydraIcon: .trash) }
+                Button(role: .destructive) { onDelete(souvenir) } label: { Label(String(localized: "Delete souvenir", bundle: #bundle), hydraIcon: .trash) }
             }
             if let onReport = actions.onReportClick {
-                Button { onReport(souvenir) } label: { Label("Report souvenir", hydraIcon: .flag) }
+                Button { onReport(souvenir) } label: { Label(String(localized: "Report souvenir", bundle: #bundle), hydraIcon: .flag) }
             }
         } label: {
-            Label("More options", hydraIcon: .moreVertical)
+            Label(String(localized: "More options", bundle: #bundle), hydraIcon: .moreVertical)
         }
         .labelStyle(.iconOnly)
         .menuStyle(.button)
@@ -561,7 +561,7 @@ private struct ZoomPill: View {
         HStack(spacing: 8) {
             HydraIconImage(.maximize).font(.system(size: 12, weight: .semibold)).foregroundStyle(HydraColors.muted)
             Text(GalleryViewerMath.zoomLabel(scale)).foregroundStyle(HydraColors.muted)
-            Text("Double-tap to reset").foregroundStyle(HydraColors.secondary)
+            Text("Double-tap to reset", bundle: #bundle).foregroundStyle(HydraColors.secondary)
         }
         .font(HydraFont.labelMedium)
         .padding(.horizontal, 12)
@@ -619,7 +619,7 @@ private struct Filmstrip: View {
                                 .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(index + 1) of \(items.count)")
+                        .accessibilityLabel(String(localized: "\(index + 1) of \(items.count)", bundle: #bundle))
                         .accessibilityAddTraits(index == selected ? .isSelected : [])
                         .id(index)
                     }
@@ -699,7 +699,7 @@ private struct GalleryInfo: View {
                 LikeButton(
                     liked: souvenir.likedByMe,
                     likes: souvenir.likes,
-                    label: souvenir.likedByMe ? "Unlike souvenir" : "Like souvenir",
+                    label: souvenir.likedByMe ? String(localized: "Unlike souvenir", bundle: #bundle) : String(localized: "Like souvenir", bundle: #bundle),
                     onClick: souvenirLike(souvenir)
                 )
             }
@@ -707,7 +707,7 @@ private struct GalleryInfo: View {
                 LikeButton(
                     liked: screenshot.likedByMe,
                     likes: screenshot.likes,
-                    label: screenshot.likedByMe ? "Unlike" : "Like",
+                    label: screenshot.likedByMe ? String(localized: "Unlike", bundle: #bundle) : String(localized: "Like", bundle: #bundle),
                     onClick: screenshotLike(screenshot)
                 )
                 if let onComments = actions.onScreenshotComments {
@@ -764,7 +764,7 @@ private struct CommentsButton: View {
         }
         .buttonStyle(PressHighlightStyle(shape: OutlineAction<EmptyView>.shape))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(plural(count, one: "comment", other: "comments"))
+        .accessibilityLabel(String(localized: "\(count) comments", bundle: #bundle))
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -776,7 +776,7 @@ private struct LikeButton: View {
     let onClick: (@MainActor () -> Void)?
 
     var body: some View {
-        let likesText = plural(likes, one: "like", other: "likes")
+        let likesText = String(localized: "\(likes) likes", bundle: #bundle)
         let content = OutlineAction {
             HydraIconImage(liked ? .heartFilled : .heart)
                 .font(.system(size: 14, weight: .medium))

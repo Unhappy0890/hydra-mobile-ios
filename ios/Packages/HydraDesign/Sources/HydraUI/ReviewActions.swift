@@ -54,12 +54,12 @@ public final class ReviewActions {
     public func voteOn(_ review: Review) -> @MainActor (Vote) -> Void {
         { [weak self] choice in
             guard let self else { return }
-            guard signedIn else { return promptSignIn("Sign in to vote on reviews") }
+            guard signedIn else { return promptSignIn(String(localized: "Sign in to vote on reviews", bundle: #bundle)) }
             guard voting.start(review.id) else { return }
             run {
                 defer { self.voting.finish(review.id) }
                 if await !self.vote(review, choice) {
-                    self.toast(Toast("Couldn't save your vote. Try again.", style: .failure))
+                    self.toast(Toast(String(localized: "Couldn't save your vote. Try again.", bundle: #bundle), style: .failure))
                 }
             }
         }
@@ -72,9 +72,9 @@ public final class ReviewActions {
             guard let self else { return }
             run {
                 if await self.delete(review) {
-                    self.toast(Toast("Review deleted", style: .success))
+                    self.toast(Toast(String(localized: "Review deleted", bundle: #bundle), style: .success))
                 } else {
-                    self.toast(Toast("Couldn't delete your review. Try again.", style: .failure))
+                    self.toast(Toast(String(localized: "Couldn't delete your review. Try again.", bundle: #bundle), style: .failure))
                 }
             }
         }

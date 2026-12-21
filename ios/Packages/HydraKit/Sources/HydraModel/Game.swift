@@ -1,3 +1,5 @@
+import Foundation
+
 /// A game as known by the Hydra catalogue. `id` is `"<shop>:<objectId>"`, e.g. `"steam:1030300"`.
 /// Catalogue lists only carry title, genres and artwork; details fill the rest.
 public struct Game: Sendable, Hashable {
@@ -278,9 +280,9 @@ public enum CatalogueCategory: String, Sendable, CaseIterable {
 
     public var label: String {
         switch self {
-        case .hotNow: "Hot now"
-        case .topOfTheWeek: "Top of the week"
-        case .gamesToBeat: "Games to beat"
+        case .hotNow: String(localized: "Hot now", bundle: #bundle)
+        case .topOfTheWeek: String(localized: "Top of the week", bundle: #bundle)
+        case .gamesToBeat: String(localized: "Games to beat", bundle: #bundle)
         }
     }
 }

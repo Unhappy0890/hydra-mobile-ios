@@ -31,7 +31,7 @@ public struct HydraUICatalog: View {
             .scrollToTopOnTabReselect()
             .background(HydraColors.background)
             .navigationTitle("HydraUI")
-            .navigationSubtitle(plural(sections.count, one: "section", other: "sections"))
+            .navigationSubtitle("\(sections.count) sections")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { CatalogSortAction() }
             }

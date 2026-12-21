@@ -1,3 +1,5 @@
+import Foundation
+
 public struct UserSummary: Sendable, Hashable {
     public var id: String
     public var displayName: String
@@ -346,9 +348,9 @@ public enum ProfileVisibility: String, Sendable, CaseIterable {
 
     public var label: String {
         switch self {
-        case .public: "Public"
-        case .friendsOnly: "Friends only"
-        case .private: "Private"
+        case .public: String(localized: "Public", bundle: #bundle)
+        case .friendsOnly: String(localized: "Friends only", bundle: #bundle)
+        case .private: String(localized: "Private", bundle: #bundle)
         }
     }
 }

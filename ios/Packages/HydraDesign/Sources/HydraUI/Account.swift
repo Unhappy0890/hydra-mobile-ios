@@ -22,7 +22,7 @@ public struct SignInPrompt: View {
             Button {
                 account.requestSignIn()
             } label: {
-                Label("Sign in", hydraIcon: .logIn)
+                Label(String(localized: "Sign in", bundle: #bundle), hydraIcon: .logIn)
             }
             .hydraButton(.primary)
         }
@@ -43,7 +43,7 @@ public struct SignInSnackbarAction: Sendable {
 
     @MainActor public func callAsFunction(_ message: String) {
         let account = account
-        toast(Toast(message, action: Toast.Action("Sign in") { account.requestSignIn() }))
+        toast(Toast(message, action: Toast.Action(String(localized: "Sign in", bundle: #bundle)) { account.requestSignIn() }))
     }
 }
 

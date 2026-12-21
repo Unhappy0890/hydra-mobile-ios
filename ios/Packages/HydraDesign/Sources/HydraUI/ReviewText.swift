@@ -108,7 +108,9 @@ private struct OriginalToggle: View {
 }
 
 func originalToggleLabel(language: String, showOriginal: Bool, displayLocale: Locale = DeviceLocale.current) -> String {
-    showOriginal ? "Hide original" : "Show original (translated from \(languageName(language, displayLocale: displayLocale)))"
+    showOriginal
+        ? String(localized: "Hide original", bundle: #bundle)
+        : String(localized: "Show original (translated from \(languageName(language, displayLocale: displayLocale)))", bundle: #bundle)
 }
 
 #Preview("Translatable body") {

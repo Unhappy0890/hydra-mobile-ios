@@ -1,3 +1,5 @@
+import Foundation
+
 public struct GameDetails: Sendable, Hashable {
     public var game: Game
     public var inLibrary: Bool
@@ -246,11 +248,11 @@ public enum ReviewSort: String, Sendable, CaseIterable {
 
     public var label: String {
         switch self {
-        case .mostVoted: "Most voted"
-        case .newest: "Newest"
-        case .oldest: "Oldest"
-        case .highestScore: "Highest score"
-        case .lowestScore: "Lowest score"
+        case .mostVoted: String(localized: "Most voted", bundle: #bundle)
+        case .newest: String(localized: "Newest", bundle: #bundle)
+        case .oldest: String(localized: "Oldest", bundle: #bundle)
+        case .highestScore: String(localized: "Highest score", bundle: #bundle)
+        case .lowestScore: String(localized: "Lowest score", bundle: #bundle)
         }
     }
 

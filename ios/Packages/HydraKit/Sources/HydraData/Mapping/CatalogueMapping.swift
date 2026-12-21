@@ -103,7 +103,7 @@ private func firstFourDigitNumber(in text: String) -> Int? {
 
 private func screenshotMedia(_ urls: some Sequence<String>) -> [GameMedia] {
     urls.enumerated().map { index, url in
-        GameMedia(type: .screenshot, thumbnailUrl: url, fullUrl: url, title: "Screenshot \(index + 1)")
+        GameMedia(type: .screenshot, thumbnailUrl: url, fullUrl: url, title: String(localized: "Screenshot \(index + 1)", bundle: #bundle))
     }
 }
 
@@ -120,7 +120,7 @@ extension EpicShopDetailsDTO {
         }
         let trailers: [GameMedia] = playable.prefix(2).compactMap { video in
             guard let thumbnail = video.thumbnailUrl ?? shots.first else { return nil }
-            return GameMedia(type: .video, thumbnailUrl: thumbnail, fullUrl: video.url, title: video.title ?? "Trailer")
+            return GameMedia(type: .video, thumbnailUrl: thumbnail, fullUrl: video.url, title: video.title ?? String(localized: "Trailer", bundle: #bundle))
         }
         return trailers + screenshotMedia(shots.prefix(8))
     }
@@ -178,7 +178,7 @@ extension SteamAppDetailsDTO {
                 type: .screenshot,
                 thumbnailUrl: shot.pathThumbnail,
                 fullUrl: shot.pathFull,
-                title: "Screenshot \(index + 1)"
+                title: String(localized: "Screenshot \(index + 1)", bundle: #bundle)
             )
         }
         return Array(videos.prefix(2)) + shots

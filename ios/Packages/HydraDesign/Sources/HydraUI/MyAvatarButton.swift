@@ -27,7 +27,7 @@ public struct MyAvatarToolbarItem: ToolbarContent {
                     .contentShape(.rect(cornerRadius: HydraTopBar.avatarTargetCornerRadius))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Your profile")
+            .accessibilityLabel(String(localized: "Your profile", bundle: #bundle))
         }
         .sharedBackgroundVisibility(.hidden)
         .zoomSource(SharedTransitionID.avatar(me.id), in: namespace)

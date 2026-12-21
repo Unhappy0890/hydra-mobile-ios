@@ -19,8 +19,8 @@ extension View {
         onGoBack: @escaping @MainActor () -> Void
     ) -> some View {
         alert(title, isPresented: .constant(isPresented)) {
-            Button("Go back", role: .cancel) { onGoBack() }
-            Button("Continue") { onContinue() }
+            Button(String(localized: "Go back", bundle: #bundle), role: .cancel) { onGoBack() }
+            Button(String(localized: "Continue", bundle: #bundle)) { onContinue() }
         } message: {
             Text(message)
         }
@@ -57,16 +57,16 @@ public func isMatureContentBlocked(adultOnly: Bool, preferences: DisplayPreferen
 
 /// The mature-content copy, for the alerts here and the gallery's.
 enum MatureCopy {
-    static let gameTitle = "This game contains inappropriate content"
+    static let gameTitle = String(localized: "This game contains inappropriate content", bundle: #bundle)
     static func gameMessage(_ gameTitle: String) -> String {
-        "\(gameTitle) contains content that may not be suitable for all ages. Are you sure you want to continue?"
+        String(localized: "\(gameTitle) contains content that may not be suitable for all ages. Are you sure you want to continue?", bundle: #bundle)
     }
 
-    static let souvenirTitle = "This souvenir may contain inappropriate content"
+    static let souvenirTitle = String(localized: "This souvenir may contain inappropriate content", bundle: #bundle)
     /// A nil or blank title reads "Unknown game" (Kotlin's `ifBlank`).
     static func souvenirMessage(_ gameTitle: String?) -> String {
-        let title = gameTitle.flatMap { isBlank($0) ? nil : $0 } ?? "Unknown game"
-        return "\(title) may contain content that is not suitable for all ages. Are you sure you want to view this souvenir?"
+        let title = gameTitle.flatMap { isBlank($0) ? nil : $0 } ?? String(localized: "Unknown game", bundle: #bundle)
+        return String(localized: "\(title) may contain content that is not suitable for all ages. Are you sure you want to view this souvenir?", bundle: #bundle)
     }
 }
 

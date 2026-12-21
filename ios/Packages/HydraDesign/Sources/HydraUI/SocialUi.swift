@@ -44,7 +44,7 @@ public struct ReviewCard: View {
     public var body: some View {
         Group {
             if review.isBlocked && !blockedShown {
-                BlockedNotice("Review from blocked user") { blockedShown = true }
+                BlockedNotice(String(localized: "Review from blocked user", bundle: #bundle)) { blockedShown = true }
             } else {
                 card
             }
@@ -60,7 +60,7 @@ public struct ReviewCard: View {
             Button(action: onHeaderClick) { headerRow }
                 .buttonStyle(.plain)
             if let name = review.recompilationName {
-                MetaItem(icon: .monitor, text: "Played with \(name)").padding(.top, 8)
+                MetaItem(icon: .monitor, text: String(localized: "Played with \(name)", bundle: #bundle)).padding(.top, 8)
             }
             TranslatableBody(
                 key: review.id,
@@ -80,13 +80,13 @@ public struct ReviewCard: View {
         .onTapGesture { onClick?() }
         // Android's card is clickable, with its "Open review" label, only when there's a thread to open.
         .accessibilityActions {
-            if let onClick { Button("Open review", action: onClick) }
+            if let onClick { Button(String(localized: "Open review", bundle: #bundle), action: onClick) }
         }
-        .alert("Delete your review?", isPresented: $confirmDelete) {
-            Button("Delete review", role: .destructive) { onDelete?() }
-            Button("Cancel", role: .cancel) {}
+        .alert(String(localized: "Delete your review?", bundle: #bundle), isPresented: $confirmDelete) {
+            Button(String(localized: "Delete review", bundle: #bundle), role: .destructive) { onDelete?() }
+            Button(String(localized: "Cancel", bundle: #bundle), role: .cancel) {}
         } message: {
-            Text("Your review and every reply to it will be removed. This can't be undone.")
+            Text("Your review and every reply to it will be removed. This can't be undone.", bundle: #bundle)
         }
     }
 
@@ -111,7 +111,7 @@ public struct ReviewCard: View {
                 HStack(spacing: 10) {
                     ReviewScoreTag(score: review.score)
                     if review.playtimeMinutes > 0 {
-                        MetaItem(icon: .clock, text: "Played for \(formatPlaytime(review.playtimeMinutes))")
+                        MetaItem(icon: .clock, text: String(localized: "Played for \(formatPlaytime(review.playtimeMinutes))", bundle: #bundle))
                     }
                 }
             }
@@ -126,20 +126,20 @@ public struct ReviewCard: View {
             ReviewCount(
                 icon: review.myVote == .up ? .thumbsUpFilled : .thumbsUp,
                 text: "\(review.upvotes)",
-                description: plural(review.upvotes, one: "upvote", other: "upvotes"),
+                description: String(localized: "\(review.upvotes) upvotes", bundle: #bundle),
                 highlighted: review.myVote == .up,
                 onClick: voteAction(.up)
             )
             ReviewCount(
                 icon: review.myVote == .down ? .thumbsDownFilled : .thumbsDown,
                 text: "\(review.downvotes)",
-                description: plural(review.downvotes, one: "downvote", other: "downvotes"),
+                description: String(localized: "\(review.downvotes) downvotes", bundle: #bundle),
                 highlighted: review.myVote == .down,
                 onClick: voteAction(.down)
             )
             Spacer(minLength: 0)
             if review.isBlocked {
-                Button("Hide") { blockedShown = false }
+                Button(String(localized: "Hide", bundle: #bundle)) { blockedShown = false }
                     .hydraButton(.text, size: .small)
             }
             if header == .author, let onClick {
@@ -160,13 +160,13 @@ public struct ReviewCard: View {
     private var optionsMenu: some View {
         Menu {
             if let onReport {
-                Button(action: onReport) { Label("Report review", hydraIcon: .flag) }
+                Button(action: onReport) { Label(String(localized: "Report review", bundle: #bundle), hydraIcon: .flag) }
             }
             if onDelete != nil {
-                Button(role: .destructive) { confirmDelete = true } label: { Label("Delete review", hydraIcon: .trash) }
+                Button(role: .destructive) { confirmDelete = true } label: { Label(String(localized: "Delete review", bundle: #bundle), hydraIcon: .trash) }
             }
         } label: {
-            Label("Review options", hydraIcon: .moreVertical)
+            Label(String(localized: "Review options", bundle: #bundle), hydraIcon: .moreVertical)
         }
         .menuStyle(.button)
         .hydraIconButton(.plain)
@@ -175,7 +175,7 @@ public struct ReviewCard: View {
 
 /// "3 replies", "1 reply", or "Reply" before anyone has.
 func reviewRepliesLabel(_ count: Int) -> String {
-    count > 0 ? plural(count, one: "reply", other: "replies") : "Reply"
+    count > 0 ? String(localized: "\(count) replies", bundle: #bundle) : String(localized: "Reply", bundle: #bundle)
 }
 
 /// "4/5" with a star, outlined.
@@ -229,7 +229,7 @@ public struct BlockedNotice: View {
                 Text(text)
                     .font(HydraFont.bodySmall)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Show", action: onShow).hydraButton(.text)
+                Button(String(localized: "Show", bundle: #bundle), action: onShow).hydraButton(.text)
             }
             .foregroundStyle(HydraColors.secondary)
         }
@@ -291,9 +291,9 @@ public struct SouvenirTierPill: View {
     public var body: some View {
         let shape = RoundedRectangle(cornerRadius: HydraRadius.extraSmall, style: .continuous)
         if souvenir.isPlatinum {
-            pill("Platinum", ink: HydraColors.platinumInk).background(platinumGradient, in: shape)
+            pill(String(localized: "Platinum", bundle: #bundle), ink: HydraColors.platinumInk).background(platinumGradient, in: shape)
         } else if souvenir.isRare {
-            pill("Rare", ink: HydraColors.rare).background(HydraColors.rareTint, in: shape)
+            pill(String(localized: "Rare", bundle: #bundle), ink: HydraColors.rare).background(HydraColors.rareTint, in: shape)
         }
     }
 

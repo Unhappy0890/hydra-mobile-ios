@@ -162,7 +162,7 @@ public struct RowPageButtons: View {
                 Button {
                     state.pageBackward(reduceMotion: reduceMotion)
                 } label: {
-                    Label("Show previous", hydraIcon: .chevronLeft)
+                    Label(String(localized: "Show previous", bundle: #bundle), hydraIcon: .chevronLeft)
                 }
                 // Each button reads its own enabled state for the glyph's tint.
                 .hydraIconButton(.glass, size: .small)
@@ -170,7 +170,7 @@ public struct RowPageButtons: View {
                 Button {
                     state.pageForward(reduceMotion: reduceMotion)
                 } label: {
-                    Label("Show more", hydraIcon: .chevronRight)
+                    Label(String(localized: "Show more", bundle: #bundle), hydraIcon: .chevronRight)
                 }
                 .hydraIconButton(.glass, size: .small)
                 .disabled(!state.canScrollForward)

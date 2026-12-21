@@ -111,7 +111,7 @@ public struct ExpandableSectionHeader<Leading: View, Badge: View>: View {
         .buttonStyle(HydraRowButtonStyle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
-        .accessibilityHint(isExpanded ? "Collapse" : "Expand")
+        .accessibilityHint(isExpanded ? String(localized: "Collapse", bundle: #bundle) : String(localized: "Expand", bundle: #bundle))
     }
 }
 

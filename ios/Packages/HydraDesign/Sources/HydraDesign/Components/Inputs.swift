@@ -25,13 +25,13 @@ public struct HydraSearchField: View {
     public init(
         text: Binding<String>,
         prompt: String,
-        clearLabel: String = "Clear search",
+        clearLabel: String? = nil,
         autoFocus: Bool = false,
         onSubmit: @escaping (String) -> Void = { _ in }
     ) {
         _text = text
         self.prompt = prompt
-        self.clearLabel = clearLabel
+        self.clearLabel = clearLabel ?? String(localized: "Clear search", bundle: #bundle)
         self.autoFocus = autoFocus
         self.onSubmit = onSubmit
     }
