@@ -138,6 +138,7 @@ import Testing
 
         signals.emit(.requests)
         try await waitUntil { server.requests(method: "GET", path: "/profile/friend-requests").count == 2 }
+        try await waitUntil { server.requests(method: "GET", path: "/profile/friends").count == 2 }
 
         // A burst of game sessions reloads once now and once after the throttle, not per signal.
         let before = server.requests(method: "GET", path: "/profile/friends").count
