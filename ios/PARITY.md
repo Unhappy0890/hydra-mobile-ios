@@ -305,7 +305,7 @@ Scope: everything except Achievements*/CompareAchievements*. Strings in `android
 - [x] Game page's review tap passes slug=null; Reviews page's review tap passes its own `recompilationSlug` on to the thread — `GameNavigation.kt:94`, `GameNavigation.kt:120`
   ↳ iOS: `GameRoutes.reviewThread` is used by both: the game page passes no slug, the Reviews page passes `model.recompilationSlug`. Tested.
 - [x] ⚠︎ "Next suggestion" REPLACES the current game (pops it inclusive, pushes `game(fromSurprise:true)`), not a plain push — `GameNavigation.kt:42`
-  ↳ iOS: `GameViewModel.rollSuggestion(on:)` calls `\.stack.replaceTop(.game(gameId:fromSurprise: true))`; tested with a capturing `StackAction`.
+  ↳ iOS: `GameViewModel.rollSuggestion(on:)` calls `\.stack.replaceTop(.game(gameId:fromSurprise: true))`; tested with a capturing `StackAction`. `TabShell` keys each pushed screen by its route (`.id(route)`), so the replaced route builds a new game page instead of keeping the old one's state.
 - [x] ⚠︎ `navigateBackToGame`: pops if previous entry is the same game, else pushes `game` (used by sibling screens) — `GameNavigation.kt:49`
   ↳ iOS: Android's two callers are the recompilation page and the leaderboard screens; both call `@Environment(\.stack).back(to:orPush:)` matching `.game` with the same id (classics ids keep their `launchbox:` prefix, so they match only themselves). `CompareAchievementsScreen` and the other Game screens use a plain push, as Android's `navigateToGame` does. Tested for the recompilation page.
 - [x] Every destination wrapped in `ProvideNavTransition` (shared-avatar transitions) — `GameNavigation.kt:87`

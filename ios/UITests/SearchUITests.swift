@@ -45,6 +45,34 @@ final class SearchUITests: HydraUITestCase {
     }
 
     @MainActor
+    func testBackToHomeTakesTheKeyboardAway() {
+        let app = launch()
+        app.buttons["Search games"].waitOrFail(timeout).tap()
+        field(app).waitOrFail(timeout, "No search field")
+        XCTAssertTrue(Flow.until { Flow.keyboardShown(app) }, "The field didn't take focus on open")
+        field(app).typeText("witcher")
+        app.backButton.tap()
+        app.buttons["Search games"].waitOrFail(timeout, "Back didn't return to Home")
+        XCTAssertTrue(Flow.until { !Flow.keyboardShown(app) }, "The keyboard stayed up over Home")
+        XCTAssertFalse(field(app).exists, "The search field stayed over Home")
+        app.tapTab("Library")
+        XCTAssertTrue(app.libraryCard("Hades").waitForExistence(timeout: timeout), "The tab bar didn't take the tap")
+    }
+
+    @MainActor
+    func testNextSuggestionOpensAnotherGame() {
+        let app = launch(route: "search")
+        Flow.labelled(app.buttons, beginsWith: "Surprise me").waitOrFail(timeout, "No Surprise me card").tap()
+        let next = app.buttons["Next suggestion"].waitOrFail(timeout, "Surprise me opened no game")
+        XCTAssertTrue(Flow.until { !app.navigationBars.firstMatch.identifier.isEmpty }, "The surprise game has no title")
+        let first = app.navigationBars.firstMatch.identifier
+        next.tap()
+        XCTAssertTrue(Flow.until { app.navigationBars.firstMatch.identifier != first }, "Next suggestion kept \(first)")
+        app.backButton.tap()
+        XCTAssertTrue(field(app).waitForExistence(timeout: timeout), "Back didn't return to Search in one step")
+    }
+
+    @MainActor
     func testPickingARecentSearchShowsItsResults() {
         // `search.recents` seeds the history (celeste, hades, elden ring, the witcher 3).
         let app = launch(route: "search", open: "search.recents")
