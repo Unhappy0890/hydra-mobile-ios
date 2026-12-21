@@ -13,6 +13,7 @@ struct RootView: View {
     /// `body`, so writes don't redraw the app.
     @SceneStorage(SavedNavigation.storageKey) private var savedNavigation = Data()
     @State private var restoration = Restoration.pending
+    @Environment(\.scenePhase) private var scenePhase
 
     init(dependencies: HydraDependencies, analytics: Analytics = AppServices.shared.analytics) {
         self.dependencies = dependencies
@@ -55,6 +56,10 @@ struct RootView: View {
         .environment(\.signInPresenter, model.signInPresenter)
         .task { await model.start() }
         .task(id: model.launch) { await decideRestoration() }
+        .task(id: scenePhase == .active ? model.displayPreferences.appIcon : nil) {
+            guard scenePhase == .active else { return }
+            await LauncherIcon.apply(model.displayPreferences.appIcon, preferences: dependencies.displayPreferences)
+        }
     }
 
     /// What the tabs start with: decided once, when the app first reaches them.

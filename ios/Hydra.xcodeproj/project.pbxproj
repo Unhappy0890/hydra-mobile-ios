@@ -345,6 +345,7 @@
 		B0000000000000000000000E /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Hydra AppIcon-Graphite AppIcon-Bone AppIcon-Christmas AppIcon-Cloud AppIcon-CloudTeal AppIcon-CloudDesktop AppIcon-Neo AppIcon-Recap2026";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = App/Hydra.entitlements;
@@ -382,6 +383,7 @@
 		B0000000000000000000000F /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Hydra AppIcon-Graphite AppIcon-Bone AppIcon-Christmas AppIcon-Cloud AppIcon-CloudTeal AppIcon-CloudDesktop AppIcon-Neo AppIcon-Recap2026";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = App/Hydra.entitlements;
