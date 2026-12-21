@@ -13,49 +13,66 @@ struct RequestsBar: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: HydraRadius.medium, style: .continuous)
-        let requests = String(localized: "Requests", bundle: #bundle)
-        HStack(spacing: 0) {
-            Button(action: onRequestsClick) {
-                HStack(spacing: 10) {
-                    HydraIconImage(.userPlus, size: 20)
-                        .foregroundStyle(HydraColors.body)
-                    Text(requests)
-                        .font(HydraFont.titleSmall)
-                        .foregroundStyle(HydraColors.muted)
-                    if pending > 0 {
-                        CountBadge(min(pending, CountBadge.max), fill: HydraColors.muted, ink: HydraColors.background)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.leading, 14)
-                .padding(.trailing, 8)
-                .frame(maxHeight: .infinity)
-                .contentShape(.rect)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                requestsButton
+                HydraVerticalDivider().frame(height: 24)
+                addFriendButton
             }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(pending > 0 ? "\(requests), \(pending)" : requests)
-            HydraVerticalDivider().frame(height: 24)
-            Button(action: onAddFriendClick) {
-                HStack(spacing: 6) {
-                    HydraIconImage(.plus, size: 16)
-                        .foregroundStyle(HydraColors.body)
-                    Text("Add friend", bundle: #bundle)
-                        .font(HydraFont.titleSmall)
-                        .foregroundStyle(HydraColors.body)
-                }
-                .padding(.leading, 14)
-                .padding(.trailing, 18)
-                .frame(maxHeight: .infinity)
-                .contentShape(.rect)
+            .frame(height: height)
+            VStack(spacing: 0) {
+                requestsButton.frame(minHeight: height)
+                HydraDivider()
+                addFriendButton
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(minHeight: height)
             }
-            .buttonStyle(.plain)
         }
-        .frame(height: height)
         .background(HydraColors.surfaceLow, in: shape)
         .overlay(shape.strokeBorder(HydraColors.border, lineWidth: 1))
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
+    }
+
+    private var requestsButton: some View {
+        let requests = String(localized: "Requests", bundle: #bundle)
+        return Button(action: onRequestsClick) {
+            HStack(spacing: 10) {
+                HydraIconImage(.userPlus, size: 20)
+                    .foregroundStyle(HydraColors.body)
+                Text(requests)
+                    .font(HydraFont.titleSmall)
+                    .foregroundStyle(HydraColors.muted)
+                if pending > 0 {
+                    CountBadge(min(pending, CountBadge.max), fill: HydraColors.muted, ink: HydraColors.background)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, 8)
+            .frame(maxHeight: .infinity)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(pending > 0 ? "\(requests), \(pending)" : requests)
+    }
+
+    private var addFriendButton: some View {
+        Button(action: onAddFriendClick) {
+            HStack(spacing: 6) {
+                HydraIconImage(.plus, size: 16)
+                    .foregroundStyle(HydraColors.body)
+                Text("Add friend", bundle: #bundle)
+                    .font(HydraFont.titleSmall)
+                    .foregroundStyle(HydraColors.body)
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, 18)
+            .frame(maxHeight: .infinity)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 }
 
