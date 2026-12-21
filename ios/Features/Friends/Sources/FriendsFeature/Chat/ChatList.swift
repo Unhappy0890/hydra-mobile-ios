@@ -58,18 +58,25 @@ struct ChatList<Row: View>: View {
                 }
                 ForEach(rows) { item in
                     row(item)
+                        .padding(.bottom, item.id == rows.last?.id ? 12 : 0)
                 }
             }
             .scrollTargetLayout()
             .padding(.horizontal, 12)
             .padding(.top, 4)
-            .padding(.bottom, 12)
         }
         .defaultScrollAnchor(.bottom)
         .scrollPosition($position)
         .scrollDismissesKeyboard(.interactively)
         .scrollEdgeEffectStyle(.soft, for: .top)
-        .onScrollGeometryChange(for: ListEdges.self, of: ListEdges.init) { _, new in edges = new }
+        .onScrollGeometryChange(for: Viewport.self, of: Viewport.init) { old, new in
+            if settled && new.height != old.height && old.edges.atBottom {
+                scrollToNewest()
+            } else {
+                if !settled { scrollToNewest() }
+                edges = new.edges
+            }
+        }
         .task {
             // The first layouts pass through the top before the bottom anchor settles.
             try? await Task.sleep(for: .milliseconds(500))
@@ -78,6 +85,20 @@ struct ChatList<Row: View>: View {
         .onChange(of: settled && edges.nearTop && canLoadOlder, initial: true) { _, load in
             if load { onLoadOlder() }
         }
+    }
+
+    private func scrollToNewest() {
+        if let newest = rows.last { position.scrollTo(id: newest.id, anchor: .bottom) }
+    }
+}
+
+private struct Viewport: Equatable {
+    let edges: ListEdges
+    let height: CGFloat
+
+    init(_ geometry: ScrollGeometry) {
+        edges = ListEdges(geometry)
+        height = geometry.containerSize.height
     }
 }
 
