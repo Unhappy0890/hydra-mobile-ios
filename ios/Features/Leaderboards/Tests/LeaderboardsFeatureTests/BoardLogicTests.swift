@@ -127,7 +127,7 @@ private func entry(_ rank: Int, _ id: String, value: Double = 0) -> LeaderboardE
         #expect(selectedDayText(date: today, today: today, day: nil) == "Today · Didn't play")
         let played = PlayDay(date: LocalDate(year: 2025, month: 12, day: 14), seconds: 5_400, games: ["A", "B"])
         #expect(selectedDayText(date: played.date, today: today, day: played) == "Yesterday · 1\u{00A0}h 30\u{00A0}min · A, B")
-        // LeaderboardStats.kt:333: "EEE, d MMM", day before month even where the locale says otherwise.
+        // LeaderboardStats.kt:336: the language's best pattern for "EEEMMMd", so en_US reads "Fri, Dec 12".
         let older = PlayDay(date: LocalDate(year: 2025, month: 12, day: 12), seconds: 30, games: [])
         #expect(selectedDayText(date: older.date, today: today, day: older, locale: Locale(identifier: "en_US")) == "Fri, Dec 12 · 1 min")
     }
