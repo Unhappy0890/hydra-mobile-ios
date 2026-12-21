@@ -259,6 +259,7 @@ struct TabShell: View {
                         RouteDestination(route: route, dependencies: dependencies)
                             .modifier(BannerClearance())
                             .routeState(routeStates, tab: tab, route: route)
+                            .id(route)
                     }
             }
         }

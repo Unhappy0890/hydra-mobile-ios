@@ -2091,6 +2091,7 @@ Files: SearchViewModel.kt (VM), SearchScreen.kt (S), FilterSheet.kt (F), SortAnd
   ↳ iOS: Android's shared search header (`SearchScreen.kt:438`) maps to the zoom navigation transition. The screen grows out of Home's search button, which applies `sharedSearchHeader()`, and shrinks back into it. A NavigationStack push has no 300 ms cross-fade. Leaderboards' search button has no source yet (see Requests).
 - [x] Back arrow (a11y "Back" `search_back`) calls onBack (pop) — `SearchScreen.kt:451-459`
 - [x] Search field auto-focuses (keyboard up) when screen appears — `SearchScreen.kt:426,428`
+  ↳ iOS: focuses again when a game opened from Search is closed, as Android's `LaunchedEffect` runs again. The search ends as soon as the screen leaves the top of the stack (`\.isPresented`), so leaving by the back button, the edge swipe or back from a game leaves no keyboard and no search bar over the screen below, as Android drops the field with its screen (`SearchScreen.kt:431-433`); the query stays for when the screen comes back.
 - [x] Placeholder "Search the catalogue" (`search_placeholder`), also the field's a11y label; single line; IME action = Search — `SearchScreen.kt:460,467,470,478`
 - [x] Return/Search key: runs onSubmit (marks submitted + saves query to history) and hides keyboard — `SearchScreen.kt:471-474`, `SearchViewModel.kt:227-230`
 - [x] Clear (X, a11y "Clear search" `search_clear`) shown only when query non-empty; sets query "" (and submitted=false) — `SearchScreen.kt:492-502`, `SearchViewModel.kt:219`
