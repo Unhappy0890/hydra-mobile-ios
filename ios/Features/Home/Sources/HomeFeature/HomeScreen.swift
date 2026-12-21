@@ -69,7 +69,7 @@ public struct HomeScreen: View {
 
     private func addToLibrary(_ game: Game) {
         guard account.signedIn else {
-            promptSignIn("Sign in to add games to your library")
+            promptSignIn(String(localized: "Sign in to add games to your library", bundle: #bundle))
             return
         }
         Task {
@@ -80,8 +80,8 @@ public struct HomeScreen: View {
 
     private func showAddResult(_ game: Game, _ added: Bool) {
         toast(added
-            ? Toast("Added \(game.title) to your library", style: .success)
-            : Toast("Couldn't add \(game.title) to your library. Try again.", style: .failure))
+            ? Toast(String(localized: "Added \(game.title) to your library", bundle: #bundle), style: .success)
+            : Toast(String(localized: "Couldn't add \(game.title) to your library. Try again.", bundle: #bundle), style: .failure))
     }
 }
 
@@ -130,7 +130,7 @@ struct HomeContent: View {
             .scrollToTopOnTabReselect($position)
         }
         .background(HydraColors.background)
-        .navigationTitle("Hydra")
+        .navigationTitle(String(localized: "Hydra", bundle: #bundle))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(removing: .title)
         .toolbar { toolbar }
@@ -148,7 +148,7 @@ struct HomeContent: View {
                 .fill(HydraColors.muted)
                 .frame(width: 34, height: 30)
                 .accessibilityElement()
-                .accessibilityLabel("Hydra")
+                .accessibilityLabel(String(localized: "Hydra", bundle: #bundle))
                 .accessibilityAddTraits(.isImage)
         }
         .sharedBackgroundVisibility(.hidden)
@@ -156,7 +156,7 @@ struct HomeContent: View {
         // Toolbar buttons zoom from the item itself (iOS 26), not from a view inside it: the bar
         // draws its own button, so a view-level source would never be found.
         ToolbarItem(placement: .topBarTrailing) {
-            Button("Search games", systemImage: "magnifyingglass") { navigate(.search) }
+            Button(String(localized: "Search games", bundle: #bundle), systemImage: "magnifyingglass") { navigate(.search) }
         }
         .zoomSource(SharedTransitionID.searchHeader, in: namespace)
         if uiState.me != nil, account.signedIn {
@@ -195,9 +195,9 @@ struct HomeContent: View {
                 rowWidth: width, compactWidth: HomeRowMetrics.recentCardWidth, minWidth: AdaptiveLayout.minCoverWidth,
                 edgePadding: HomeRowMetrics.edgePadding, spacing: HomeRowMetrics.recentSpacing
             )
-            SectionHeader("Recently played") {
+            SectionHeader(String(localized: "Recently played", bundle: #bundle)) {
                 SectionActions(pager: wide ? recentPager : nil) {
-                    Button("See library", systemImage: "chevron.right") { selectTab(.library) }
+                    Button(String(localized: "See library", bundle: #bundle), systemImage: "chevron.right") { selectTab(.library) }
                         .labelStyle(.trailingIcon)
                         .hydraButton(.text)
                 }
@@ -219,9 +219,9 @@ struct HomeContent: View {
                 rowWidth: width, compactWidth: HomeRowMetrics.friendCardWidth, minWidth: HomeRowMetrics.minFriendCardWidth,
                 edgePadding: HomeRowMetrics.edgePadding, spacing: HomeRowMetrics.friendSpacing
             )
-            SectionHeader("Friends playing now") {
+            SectionHeader(String(localized: "Friends playing now", bundle: #bundle)) {
                 SectionActions(pager: wide ? friendsPager : nil) {
-                    Button("See all") { selectTab(.friends) }.hydraButton(.text)
+                    Button(String(localized: "See all", bundle: #bundle)) { selectTab(.friends) }.hydraButton(.text)
                 }
             }
             .padding(.top, 16)
@@ -245,7 +245,7 @@ struct HomeContent: View {
 
     @ViewBuilder
     private var catalogue: some View {
-        SectionHeader("Catalogue")
+        SectionHeader(String(localized: "Catalogue", bundle: #bundle))
             .padding(.top, 16)
         HydraSegmented(selection: Binding(get: { uiState.category }, set: { onCategorySelect($0) }), label: \.label)
             .padding(.horizontal, HomeRowMetrics.edgePadding)
@@ -257,15 +257,15 @@ struct HomeContent: View {
                 CatalogueRowPlaceholder().catalogueRowPadding()
             }
         case .error:
-            EmptyState(icon: .info, title: "Couldn't load the catalogue", message: "Check your connection and try again.") {
+            EmptyState(icon: .info, title: String(localized: "Couldn't load the catalogue", bundle: #bundle), message: String(localized: "Check your connection and try again.", bundle: #bundle)) {
                 Button(action: onRetry) {
-                    Label("Retry", hydraIcon: .sync)
+                    Label(String(localized: "Retry", bundle: #bundle), hydraIcon: .sync)
                 }
                 .hydraButton(.outline, size: .regular)
             }
             .frame(maxWidth: .infinity)
         case let .success(entries) where entries.isEmpty:
-            EmptyState(icon: .search, title: "Nothing here yet", message: "Check back soon for more games.")
+            EmptyState(icon: .search, title: String(localized: "Nothing here yet", bundle: #bundle), message: String(localized: "Check back soon for more games.", bundle: #bundle))
                 .frame(maxWidth: .infinity)
         case let .success(entries):
             ForEach(entries, id: \.game.id) { entry in
@@ -277,7 +277,7 @@ struct HomeContent: View {
                 )
                 .catalogueRowPadding()
             }
-            Text("End of Home")
+            Text("End of Home", bundle: #bundle)
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.placeholder)
                 .frame(maxWidth: .infinity)

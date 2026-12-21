@@ -14,9 +14,9 @@ enum PlatformGroup: Int, CaseIterable, Comparable {
 
     var label: String {
         switch self {
-        case .sony: "Sony"
-        case .nintendo: "Nintendo"
-        case .other: "Other"
+        case .sony: String(localized: "Sony", bundle: #bundle)
+        case .nintendo: String(localized: "Nintendo", bundle: #bundle)
+        case .other: String(localized: "Other", bundle: #bundle)
         }
     }
 
@@ -97,12 +97,12 @@ struct FilterSheet: View {
     @ViewBuilder private func sheetBody(scrolls: Bool) -> some View {
         SheetTitle(filter.label) {
             if !selected.isEmpty {
-                Button("Clear (\(selected.count))", action: onClear).hydraButton(.text(), size: .regular)
+                Button(String(localized: "Clear (\(selected.count))", bundle: #bundle), action: onClear).hydraButton(.text(), size: .regular)
             }
         }
         .padding(.top, scrolls ? sheetHandleArea : 0)
         content(scrolls: scrolls)
-        Button { dismiss() } label: { Text("Done").frame(maxWidth: .infinity) }
+        Button { dismiss() } label: { Text("Done", bundle: #bundle).frame(maxWidth: .infinity) }
             .hydraButton(.primary)
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 16)
     }
@@ -112,8 +112,8 @@ struct FilterSheet: View {
         case .loading:
             ProgressView().tint(HydraColors.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed:
-            EmptyState(icon: .info, title: "Couldn't load this list", message: "Check your connection and try again.") {
-                Button { onRetry() } label: { Label("Retry", hydraIcon: .sync) }
+            EmptyState(icon: .info, title: String(localized: "Couldn't load this list", bundle: #bundle), message: String(localized: "Check your connection and try again.", bundle: #bundle)) {
+                Button { onRetry() } label: { Label(String(localized: "Retry", bundle: #bundle), hydraIcon: .sync) }
                     .hydraButton(.outline)
             }
             .frame(maxHeight: .infinity)
@@ -121,10 +121,10 @@ struct FilterSheet: View {
             let groups = PlatformGroup.groups(all, filter: filter)
             if groups.count > 1, let opening = PlatformGroup.opening(groups, pickedAtOpen: pickedAtOpen) {
                 let active = group.flatMap { groups[$0] == nil ? nil : $0 } ?? opening
-                Picker("Platform group", selection: Binding(get: { active }, set: { group = $0 })) {
+                Picker(String(localized: "Platform group", bundle: #bundle), selection: Binding(get: { active }, set: { group = $0 })) {
                     ForEach(groups.keys.sorted(), id: \.self) { key in
                         let picked = groups[key, default: []].filter { selected.contains($0.value) }.count
-                        Text(picked > 0 ? "\(key.label) · \(picked)" : key.label).tag(key)
+                        Text(picked > 0 ? String(localized: "\(key.label) · \(picked)", bundle: #bundle) : key.label).tag(key)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -169,12 +169,12 @@ private struct OptionList: View {
 
     var body: some View {
         if searchable {
-            HydraSearchField(text: $query, prompt: "Search")
+            HydraSearchField(text: $query, prompt: String(localized: "Search", bundle: #bundle))
                 .padding(.init(top: 4, leading: 16, bottom: 8, trailing: 16))
         }
         let rows = shown
         if rows.isEmpty {
-            Text("No matches")
+            Text("No matches", bundle: #bundle)
                 .font(HydraFont.body)
                 .foregroundStyle(HydraColors.secondary)
                 .padding(.top, 24)

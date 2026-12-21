@@ -11,7 +11,7 @@ struct SortSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetTitle("Sort")
+            SheetTitle(String(localized: "Sort", bundle: #bundle))
             ForEach(CatalogueSort.allCases, id: \.self) { sort in
                 let isSelected = sort == selected
                 Button {
@@ -64,9 +64,9 @@ struct ReleaseYearSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetTitle("Release year") {
+            SheetTitle(String(localized: "Release year", bundle: #bundle)) {
                 if selected != nil {
-                    Button("Clear (1)") {
+                    Button(String(localized: "Clear (\(1))", bundle: #bundle)) {
                         range = minYear...maxYear
                         onChange(nil)
                     }
@@ -88,7 +88,7 @@ struct ReleaseYearSheet: View {
                 apply()
                 dismiss()
             } label: {
-                Text("Done").frame(maxWidth: .infinity)
+                Text("Done", bundle: #bundle).frame(maxWidth: .infinity)
             }
             .hydraButton(.primary)
             .padding(16)
@@ -131,8 +131,8 @@ private struct YearRangeSlider: View {
                 Capsule().fill(HydraColors.muted)
                     .frame(width: max(high - low, 0), height: 4)
                     .offset(x: low + thumb / 2)
-                handle(at: low, label: "Earliest year", value: range.lowerBound, thumb: .lower)
-                handle(at: high, label: "Latest year", value: range.upperBound, thumb: .upper)
+                handle(at: low, label: String(localized: "Earliest year", bundle: #bundle), value: range.lowerBound, thumb: .lower)
+                handle(at: high, label: String(localized: "Latest year", bundle: #bundle), value: range.upperBound, thumb: .upper)
             }
             .frame(height: thumb)
             .contentShape(Rectangle())

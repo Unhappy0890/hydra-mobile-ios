@@ -51,21 +51,21 @@ final class GamePropertiesViewModel {
     }
 
     func select(gameId: String, kind: ArtworkKind, option: ArtworkOption) async {
-        await save(ok: "Artwork updated") { try await self.library.setArtwork(gameId: gameId, kind: kind, option: option) }
+        await save(ok: String(localized: "Artwork updated", bundle: #bundle)) { try await self.library.setArtwork(gameId: gameId, kind: kind, option: option) }
     }
 
     func upload(gameId: String, kind: ArtworkKind, bytes: Data, mimeType: String) async {
-        await save(ok: "Artwork updated") {
+        await save(ok: String(localized: "Artwork updated", bundle: #bundle)) {
             try await self.library.uploadArtwork(gameId: gameId, kind: kind, bytes: bytes, mimeType: mimeType)
         }
     }
 
     func reportUploadFailed() {
-        messages.append(LibraryMessage(text: "Failed to update assets", style: .failure))
+        messages.append(LibraryMessage(text: String(localized: "Failed to update assets", bundle: #bundle), style: .failure))
     }
 
     func reset(gameId: String, kind: ArtworkKind) async {
-        await save(ok: "Artwork reset to default") { try await self.library.resetArtwork(gameId: gameId, kind: kind) }
+        await save(ok: String(localized: "Artwork reset to default", bundle: #bundle)) { try await self.library.resetArtwork(gameId: gameId, kind: kind) }
     }
 
     private func save(ok: String, _ request: () async throws -> Bool) async {
@@ -73,6 +73,6 @@ final class GamePropertiesViewModel {
         isBusy = true
         let saved = (try? await request()) ?? false
         isBusy = false
-        messages.append(saved ? LibraryMessage(text: ok, style: .success) : LibraryMessage(text: "Failed to update assets", style: .failure))
+        messages.append(saved ? LibraryMessage(text: ok, style: .success) : LibraryMessage(text: String(localized: "Failed to update assets", bundle: #bundle), style: .failure))
     }
 }

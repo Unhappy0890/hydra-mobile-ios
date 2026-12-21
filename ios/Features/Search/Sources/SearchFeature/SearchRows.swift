@@ -40,12 +40,12 @@ struct RecentSearchRow: View {
             }
             .buttonStyle(.plain)
             if !typeSize.isAccessibilitySize {
-                Button { onPick() } label: { Label("Search for \(text)", hydraIcon: .arrowUpLeft) }
+                Button { onPick() } label: { Label(String(localized: "Search for \(text)", bundle: #bundle), hydraIcon: .arrowUpLeft) }
                     .labelStyle(.iconOnly)
                     .hydraIconButton(.plain)
                     .foregroundStyle(HydraColors.secondary)
             }
-            Button { onForget() } label: { Label("Remove \(text) from history", hydraIcon: .close) }
+            Button { onForget() } label: { Label(String(localized: "Remove \(text) from history", bundle: #bundle), hydraIcon: .close) }
                 .labelStyle(.iconOnly)
                 .hydraIconButton(.plain, size: .small, tint: HydraColors.placeholder)
         }
@@ -79,7 +79,7 @@ struct SuggestionRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            Button { onFill() } label: { Label("Search for \(text)", hydraIcon: .arrowUpLeft) }
+            Button { onFill() } label: { Label(String(localized: "Search for \(text)", bundle: #bundle), hydraIcon: .arrowUpLeft) }
                 .labelStyle(.iconOnly)
                 .hydraIconButton(.plain)
                 .foregroundStyle(HydraColors.secondary)
@@ -141,7 +141,7 @@ struct SearchResultRow: View {
                             .foregroundStyle(HydraColors.secondary)
                             .lineLimit(large ? 3 : 1)
                     }
-                    if game.hasRecompilation && showRecompBadge { HydraTag("Recomp") }
+                    if game.hasRecompilation && showRecompBadge { HydraTag(String(localized: "Recomp", bundle: #bundle)) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -152,11 +152,11 @@ struct SearchResultRow: View {
 
     @ViewBuilder private func libraryButton(_ game: Game) -> some View {
         if entry.inLibrary {
-            Button(action: onClick) { Label("\(game.title) is in your library", hydraIcon: .check) }
+            Button(action: onClick) { Label(String(localized: "\(game.title) is in your library", bundle: #bundle), hydraIcon: .check) }
                 .labelStyle(.iconOnly)
                 .hydraIconButton(.success, size: .regular)
         } else {
-            Button(action: onAdd) { Label("Add \(game.title) to library", hydraIcon: .plus) }
+            Button(action: onAdd) { Label(String(localized: "Add \(game.title) to library", bundle: #bundle), hydraIcon: .plus) }
                 .labelStyle(.iconOnly)
                 .hydraIconButton(.glass, size: .regular)
         }
@@ -208,7 +208,7 @@ struct SeeAllResultsRow: View {
     var body: some View {
         Button(action: onClick) {
             HStack(spacing: 8) {
-                Text(total == 1 ? "See \(total.formatted()) result" : "See all \(total.formatted()) results")
+                Text("See all \(total) results", bundle: #bundle)
                     .font(HydraFont.titleSmall)
                     .foregroundStyle(HydraColors.muted)
                 HydraIconImage(.chevronRight, size: 16).foregroundStyle(HydraColors.muted).accessibilityHidden(true)
@@ -227,7 +227,7 @@ struct SurpriseCard: View {
     let onClick: () -> Void
 
     var body: some View {
-        HydraCard(padding: 14, action: onClick, accessibilityHint: "Open a random game from the catalogue") {
+        HydraCard(padding: 14, action: onClick, accessibilityHint: String(localized: "Open a random game from the catalogue", bundle: #bundle)) {
             HStack(spacing: 14) {
                 HydraIconImage(.shuffle, size: 20)
                     .foregroundStyle(HydraColors.muted)
@@ -235,8 +235,8 @@ struct SurpriseCard: View {
                     .background(HydraColors.muted.opacity(0.08), in: .rect(cornerRadius: HydraRadius.medium))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Surprise me").font(HydraFont.titleSmall).foregroundStyle(HydraColors.muted)
-                    Text("Open a random game from the catalogue").font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
+                    Text("Surprise me", bundle: #bundle).font(HydraFont.titleSmall).foregroundStyle(HydraColors.muted)
+                    Text("Open a random game from the catalogue", bundle: #bundle).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if busy {
@@ -253,14 +253,20 @@ struct SurpriseCard: View {
 struct GenreShortcuts: View {
     let onPick: (String) -> Void
 
-    private static let genres = [
-        ("Action", "Action"), ("Adventure", "Adventure"), ("RPG", "RPG"),
-        ("Indie", "Indie"), ("Strategy", "Strategy"), ("Simulation", "Simulation"),
-    ]
+    private static var genres: [(String, String)] {
+        [
+            ("Action", String(localized: "Action", bundle: #bundle)),
+            ("Adventure", String(localized: "Adventure", bundle: #bundle)),
+            ("RPG", String(localized: "RPG", bundle: #bundle)),
+            ("Indie", String(localized: "Indie", bundle: #bundle)),
+            ("Strategy", String(localized: "Strategy", bundle: #bundle)),
+            ("Simulation", String(localized: "Simulation", bundle: #bundle)),
+        ]
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Overline("Browse by genre").padding(.horizontal, 16)
+            Overline(String(localized: "Browse by genre", bundle: #bundle)).padding(.horizontal, 16)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(Self.genres, id: \.0) { value, label in
@@ -297,7 +303,7 @@ struct ResultsHeader: View {
     }
 
     private func count(lines: Int?) -> some View {
-        Text(total == 1 ? "\(total.formatted()) result in the catalogue" : "\(total.formatted()) results in the catalogue")
+        Text("\(total) results in the catalogue", bundle: #bundle)
             .font(HydraFont.labelMedium.weight(.regular))
             .foregroundStyle(HydraColors.secondary)
             .lineLimit(lines)
@@ -318,11 +324,11 @@ struct LoadMoreFooter: View {
     var body: some View {
         if failed {
             HStack {
-                Text("Couldn't load more results")
+                Text("Couldn't load more results", bundle: #bundle)
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Retry", action: onLoadMore).hydraButton(.text(), size: .regular)
+                Button(String(localized: "Retry", bundle: #bundle), action: onLoadMore).hydraButton(.text(), size: .regular)
             }
             .padding(.leading, 16).padding(.trailing, 4).padding(.vertical, 8)
         } else {
@@ -330,7 +336,7 @@ struct LoadMoreFooter: View {
                 .tint(HydraColors.muted)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 20)
-                .accessibilityLabel("Loading more results")
+                .accessibilityLabel(String(localized: "Loading more results", bundle: #bundle))
                 .task(id: loaded) { onLoadMore() }
         }
     }
@@ -339,13 +345,13 @@ struct LoadMoreFooter: View {
 extension CatalogueSort {
     var label: String {
         switch self {
-        case .popularity: "Popularity"
-        case .newest: "Newest"
-        case .oldest: "Oldest"
-        case .titleAscending: "Title, A to Z"
-        case .titleDescending: "Title, Z to A"
-        case .highestRated: "Highest rated"
-        case .lowestRated: "Lowest rated"
+        case .popularity: String(localized: "Popularity", bundle: #bundle)
+        case .newest: String(localized: "Newest", bundle: #bundle)
+        case .oldest: String(localized: "Oldest", bundle: #bundle)
+        case .titleAscending: String(localized: "Title, A to Z", bundle: #bundle)
+        case .titleDescending: String(localized: "Title, Z to A", bundle: #bundle)
+        case .highestRated: String(localized: "Highest rated", bundle: #bundle)
+        case .lowestRated: String(localized: "Lowest rated", bundle: #bundle)
         }
     }
 }
@@ -353,11 +359,11 @@ extension CatalogueSort {
 extension CatalogueFilter {
     var label: String {
         switch self {
-        case .platforms: "Platforms"
-        case .genres: "Genres"
-        case .tags: "Tags"
-        case .developers: "Developers"
-        case .publishers: "Publishers"
+        case .platforms: String(localized: "Platforms", bundle: #bundle)
+        case .genres: String(localized: "Genres", bundle: #bundle)
+        case .tags: String(localized: "Tags", bundle: #bundle)
+        case .developers: String(localized: "Developers", bundle: #bundle)
+        case .publishers: String(localized: "Publishers", bundle: #bundle)
         }
     }
 }
@@ -365,8 +371,8 @@ extension CatalogueFilter {
 extension CatalogueMode {
     var label: String {
         switch self {
-        case .modern: "Modern games"
-        case .classics: "Classics"
+        case .modern: String(localized: "Modern games", bundle: #bundle)
+        case .classics: String(localized: "Classics", bundle: #bundle)
         }
     }
 
@@ -394,24 +400,24 @@ struct FilterChips: View {
                 HydraSegmented(selection: $mode, label: \.label, systemImage: { $0.systemImage })
                     .fixedSize()
                 if showRecompilations {
-                    HydraChip("Recomps", isSelected: filters.onlyRecompilations, systemImage: "desktopcomputer", action: onToggleRecompilations)
+                    HydraChip(String(localized: "Recomps", bundle: #bundle), isSelected: filters.onlyRecompilations, systemImage: "desktopcomputer", action: onToggleRecompilations)
                 }
                 ForEach(CatalogueFilter.of(mode: mode), id: \.self) { filter in
                     let picked = filters[filter].count
                     HydraChip(
-                        picked == 0 ? filter.label : "\(filter.label) · \(picked)",
+                        picked == 0 ? filter.label : String(localized: "\(filter.label) · \(picked)", bundle: #bundle),
                         isSelected: picked > 0,
                         trailingSystemImage: "chevron.down"
                     ) { onFilterClick(filter) }
                 }
                 HydraChip(
-                    filters.releaseYears.map { "\($0.lowerBound)–\($0.upperBound)" } ?? "Release year",
+                    filters.releaseYears.map { "\($0.lowerBound)–\($0.upperBound)" } ?? String(localized: "Release year", bundle: #bundle),
                     isSelected: filters.releaseYears != nil,
                     trailingSystemImage: "chevron.down",
                     action: onReleaseYearClick
                 )
                 if !filters.isEmpty {
-                    HydraChip("Clear filters", systemImage: "xmark", action: onClearFilters)
+                    HydraChip(String(localized: "Clear filters", bundle: #bundle), systemImage: "xmark", action: onClearFilters)
                 }
             }
             .padding(.horizontal, 16)

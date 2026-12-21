@@ -13,9 +13,9 @@ enum LibraryCategory: String, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .all: "All"
-        case .pc: "PC"
-        case .classics: "Classics"
+        case .all: String(localized: "All", bundle: #bundle)
+        case .pc: String(localized: "PC", bundle: #bundle)
+        case .classics: String(localized: "Classics", bundle: #bundle)
         }
     }
 
@@ -33,8 +33,8 @@ enum LibrarySource: String, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .steam: "Steam"
-        case .epic: "Epic"
+        case .steam: String(localized: "Steam", bundle: #bundle)
+        case .epic: String(localized: "Epic", bundle: #bundle)
         }
     }
 }
@@ -45,9 +45,9 @@ enum LibraryViewMode: String, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .compact: "Compact"
-        case .grid: "Grid"
-        case .large: "Large"
+        case .compact: String(localized: "Compact", bundle: #bundle)
+        case .grid: String(localized: "Grid", bundle: #bundle)
+        case .large: String(localized: "Large", bundle: #bundle)
         }
     }
 }
@@ -76,12 +76,12 @@ struct LibraryFilters: Sendable {
 extension LibrarySort {
     var label: String {
         switch self {
-        case .titleAsc: "Title (A-Z)"
-        case .recentlyPlayed: "Recently Played"
-        case .mostPlayed: "Most played"
-        case .achievements: "Achievements"
-        case .titleDesc: "Title (Z-A)"
-        case .custom: "Custom"
+        case .titleAsc: String(localized: "Title (A-Z)", bundle: #bundle)
+        case .recentlyPlayed: String(localized: "Recently Played", bundle: #bundle)
+        case .mostPlayed: String(localized: "Most played", bundle: #bundle)
+        case .achievements: String(localized: "Achievements", bundle: #bundle)
+        case .titleDesc: String(localized: "Title (Z-A)", bundle: #bundle)
+        case .custom: String(localized: "Custom", bundle: #bundle)
         }
     }
 }

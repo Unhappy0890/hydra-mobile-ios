@@ -25,7 +25,7 @@ struct GamePropertiesPage: View {
         Group {
             if let game = model.gameFor(gameId) {
                 PropertiesContent(game: game, model: properties, nav: nav)
-                    .navigationTitle("Properties")
+                    .navigationTitle(String(localized: "Properties", bundle: #bundle))
                     .navigationSubtitle(game.game.title)
             } else {
                 Color.clear
@@ -53,7 +53,7 @@ struct PropertiesContent: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                SectionTitle(title: "Artwork")
+                SectionTitle(title: String(localized: "Artwork", bundle: #bundle))
                 ArtworkSection(game: game, model: model)
                 Color.clear.frame(height: 4)
                 dangerZone
@@ -67,21 +67,21 @@ struct PropertiesContent: View {
     private var dangerZone: some View {
         let id = game.game.id
         return VStack(alignment: .leading, spacing: 16) {
-            SectionTitle(title: "Danger zone", description: "Actions that delete or change this game's data.")
+            SectionTitle(title: String(localized: "Danger zone", bundle: #bundle), description: String(localized: "Actions that delete or change this game's data.", bundle: #bundle))
             VStack(spacing: 0) {
                 DangerRow(
-                    label: "Playtime",
-                    description: "You played for \(libraryPlaytime(game.playtimeMinutes, short: false)). Adjust it if it's wrong.",
-                    action: "Change", tone: HydraColors.warning, first: true
+                    label: String(localized: "Playtime", bundle: #bundle),
+                    description: String(localized: "You played for \(libraryPlaytime(game.playtimeMinutes, short: false)). Adjust it if it's wrong.", bundle: #bundle),
+                    action: String(localized: "Change", bundle: #bundle), tone: HydraColors.warning, first: true
                 ) { nav.sheet = .updatePlaytime(id) }
                 DangerRow(
-                    label: "Reset playtime", description: "Sets Hydra's recorded playtime back to zero.", action: "Reset"
+                    label: String(localized: "Reset playtime", bundle: #bundle), description: String(localized: "Sets Hydra's recorded playtime back to zero.", bundle: #bundle), action: String(localized: "library_danger_reset", defaultValue: "Reset", bundle: #bundle)
                 ) { nav.sheet = .resetPlaytime(id) }
                 DangerRow(
-                    label: "Achievements", description: "Removes the achievements unlocked in this game.", action: "Reset"
+                    label: String(localized: "Achievements", bundle: #bundle), description: String(localized: "Removes the achievements unlocked in this game.", bundle: #bundle), action: String(localized: "library_danger_reset", defaultValue: "Reset", bundle: #bundle)
                 ) { nav.sheet = .resetAchievements(id) }
                 DangerRow(
-                    label: "Library", description: "Removes the game from your library.", action: "Remove"
+                    label: String(localized: "Library", bundle: #bundle), description: String(localized: "Removes the game from your library.", bundle: #bundle), action: String(localized: "Remove", bundle: #bundle)
                 ) { nav.alert = .removeGame(id) }
             }
         }
@@ -132,19 +132,19 @@ private struct DangerRow: View {
 extension ArtworkKind {
     var label: String {
         switch self {
-        case .cover: "Cover"
-        case .hero: "Library Hero"
-        case .logo: "Logo"
-        case .icon: "Icon"
+        case .cover: String(localized: "Cover", bundle: #bundle)
+        case .hero: String(localized: "Library Hero", bundle: #bundle)
+        case .logo: String(localized: "Logo", bundle: #bundle)
+        case .icon: String(localized: "Icon", bundle: #bundle)
         }
     }
 
     var resolution: String {
         switch self {
-        case .cover: "Recommended resolution: 600x900px"
-        case .hero: "Recommended resolution: 1920x620px"
-        case .logo: "Recommended resolution: 640x360px"
-        case .icon: "Recommended resolution: 256x256px"
+        case .cover: String(localized: "Recommended resolution: 600x900px", bundle: #bundle)
+        case .hero: String(localized: "Recommended resolution: 1920x620px", bundle: #bundle)
+        case .logo: String(localized: "Recommended resolution: 640x360px", bundle: #bundle)
+        case .icon: String(localized: "Recommended resolution: 256x256px", bundle: #bundle)
         }
     }
 
@@ -226,7 +226,7 @@ extension ArtworkKind {
             if !canSave {
                 HStack(alignment: .top, spacing: 10) {
                     HydraIconImage(.info, size: 18).foregroundStyle(HydraColors.cloudText)
-                    Text("Saving custom artwork to your account needs Hydra Cloud.").font(HydraFont.bodySmall).foregroundStyle(HydraColors.body)
+                    Text("Saving custom artwork to your account needs Hydra Cloud.", bundle: #bundle).font(HydraFont.bodySmall).foregroundStyle(HydraColors.body)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -261,21 +261,21 @@ extension ArtworkKind {
             HStack(spacing: 8) {
                 Text(kind.label).font(HydraFont.titleSmall).foregroundStyle(HydraColors.muted)
                 if custom {
-                    StatusBadge("Custom", tone: HydraColors.brandTeal)
+                    StatusBadge(String(localized: "library_artwork_custom", defaultValue: "Custom", bundle: #bundle), tone: HydraColors.brandTeal)
                 } else {
-                    StatusBadge("Default", tone: HydraColors.secondary)
+                    StatusBadge(String(localized: "Default", bundle: #bundle), tone: HydraColors.secondary)
                 }
             }
             Text(kind.resolution).font(HydraFont.labelSmall).foregroundStyle(HydraColors.secondary).padding(.top, 4)
             Spacer(minLength: 12)
             VStack(spacing: 8) {
                 PhotosPicker(selection: $picked, matching: .images) {
-                    Label("Browse", systemImage: "photo").frame(maxWidth: .infinity)
+                    Label(String(localized: "Browse", bundle: #bundle), systemImage: "photo").frame(maxWidth: .infinity)
                 }
                 .hydraButton(.outline, size: .regular)
                 .disabled(!canBrowse)
                 Button { Task { await model.reset(gameId: game.game.id, kind: kind) } } label: {
-                    Text("Use default").frame(maxWidth: .infinity)
+                    Text("Use default", bundle: #bundle).frame(maxWidth: .infinity)
                 }
                 .hydraButton(.outline, size: .regular)
                 .disabled(!(canBrowse && custom))
@@ -307,14 +307,14 @@ extension ArtworkKind {
         if case let .loaded(options)? = state { loaded = options }
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Overline("SteamGridDB").frame(maxWidth: .infinity, alignment: .leading)
+                Overline(String(localized: "SteamGridDB", bundle: #bundle)).frame(maxWidth: .infinity, alignment: .leading)
                 Button { model.load(gameId: game.game.id, kind: kind, refresh: true) } label: {
-                    Label("Refresh", hydraIcon: .sync).labelStyle(.iconOnly)
+                    Label(String(localized: "Refresh", bundle: #bundle), hydraIcon: .sync).labelStyle(.iconOnly)
                 }
                 .hydraIconButton(.plain)
                 if loaded.count > columns {
                     Button { showAll.toggle() } label: {
-                        Label(showAll ? "Show less" : "See all", hydraIcon: showAll ? .chevronUp : .chevronRight)
+                        Label(showAll ? String(localized: "Show less", bundle: #bundle) : String(localized: "See all", bundle: #bundle), hydraIcon: showAll ? .chevronUp : .chevronRight)
                     }
                     .labelStyle(.trailingIcon)
                     .hydraButton(.text, size: .small)
@@ -322,13 +322,13 @@ extension ArtworkKind {
             }
             switch state {
             case let .loaded(options)? where options.isEmpty:
-                Text("No SteamGridDB assets found for this game.").font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
+                Text("No SteamGridDB assets found for this game.", bundle: #bundle).font(HydraFont.bodySmall).foregroundStyle(HydraColors.secondary)
             case let .loaded(options)?:
                 ArtworkGrid(kind: kind, options: options, visible: showAll ? options.count : columns, selectedURL: custom, enabled: canSave) { option in
                     Task { await model.select(gameId: game.game.id, kind: kind, option: option) }
                 }
             case .failed?:
-                Text("Failed to load SteamGridDB assets").font(HydraFont.bodySmall).foregroundStyle(HydraColors.errorText)
+                Text("Failed to load SteamGridDB assets", bundle: #bundle).font(HydraFont.bodySmall).foregroundStyle(HydraColors.errorText)
             case .loading?, nil:
                 ProgressView().tint(HydraColors.body).frame(maxWidth: .infinity).padding(24)
             }
@@ -379,7 +379,7 @@ private struct ArtworkGrid: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
-        .accessibilityLabel("Artwork option \(number)")
+        .accessibilityLabel(String(localized: "Artwork option \(number)", bundle: #bundle))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

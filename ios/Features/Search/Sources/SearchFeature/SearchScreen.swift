@@ -94,7 +94,7 @@ struct SearchContent: View {
         .searchable(
             text: Binding(get: { model.query }, set: { model.onSearchFieldChange($0) }),
             placement: .navigationBarDrawer(displayMode: .always),
-            prompt: "Search the catalogue"
+            prompt: String(localized: "Search the catalogue", bundle: #bundle)
         )
         // Android's back arrow stays beside the field while typing; keep the bar's back button too.
         .searchPresentationToolbarBehavior(.avoidHidingContent)
@@ -161,8 +161,8 @@ struct SearchContent: View {
             }
             if !model.recentSearches.isEmpty {
                 HStack {
-                    Overline("Recent searches").frame(maxWidth: .infinity, alignment: .leading)
-                    Button("Clear all") { model.clearRecentSearches() }
+                    Overline(String(localized: "Recent searches", bundle: #bundle)).frame(maxWidth: .infinity, alignment: .leading)
+                    Button(String(localized: "Clear all", bundle: #bundle)) { model.clearRecentSearches() }
                         .hydraButton(.text(), size: .regular)
                 }
                 .padding(.leading, 16).padding(.trailing, 4).padding(.top, 8)
@@ -198,7 +198,7 @@ struct SearchContent: View {
         if model.browsing, case .success = results {
             let trending = Array(entries.prefix(Self.trendingCount))
             if !trending.isEmpty {
-                Overline("Trending in the catalogue")
+                Overline(String(localized: "Trending in the catalogue", bundle: #bundle))
                     .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 4)
                 ForEach(trending, id: \.game.id) { entry in
                     TrendingRow(entry: entry) { open(entry) }
@@ -209,7 +209,7 @@ struct SearchContent: View {
             case .idle:
                 EmptyView()
             case .tooShort:
-                Text("Type at least \(SearchViewModel.minQueryLength) characters to search")
+                Text("Type at least \(SearchViewModel.minQueryLength) characters to search", bundle: #bundle)
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.secondary)
                     .padding(.horizontal, 16).padding(.top, 16)
@@ -218,17 +218,17 @@ struct SearchContent: View {
                     .tint(HydraColors.muted)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 32)
-                    .accessibilityLabel("Loading")
+                    .accessibilityLabel(String(localized: "Loading", bundle: #bundle))
             case .error:
-                EmptyState(icon: .info, title: "Search is unavailable", message: "Check your connection and try again.") {
-                    Button { model.retry() } label: { Label("Retry", hydraIcon: .sync) }
+                EmptyState(icon: .info, title: String(localized: "Search is unavailable", bundle: #bundle), message: String(localized: "Check your connection and try again.", bundle: #bundle)) {
+                    Button { model.retry() } label: { Label(String(localized: "Retry", bundle: #bundle), hydraIcon: .sync) }
                         .hydraButton(.outline)
                 }
             case let .success(entries, total, hasMore, loadMoreFailed):
                 if entries.isEmpty {
-                    EmptyState(icon: .search, title: "No results found", message: "Try another name or remove a filter.")
+                    EmptyState(icon: .search, title: String(localized: "No results found", bundle: #bundle), message: String(localized: "Try another name or remove a filter.", bundle: #bundle))
                 } else if model.suggesting {
-                    Overline("Games")
+                    Overline(String(localized: "Games", bundle: #bundle))
                         .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 4)
                     ForEach(entries.prefix(Self.topMatchCount), id: \.game.id) { entry in
                         resultRow(entry, compact: true)
@@ -276,11 +276,13 @@ struct SearchContent: View {
     }
 
     private func add(_ entry: CatalogueEntry) {
-        guard account.signedIn else { return promptSignIn("Sign in to add games to your library") }
+        guard account.signedIn else { return promptSignIn(String(localized: "Sign in to add games to your library", bundle: #bundle)) }
         Task {
             let added = await model.addToLibrary(entry.game)
             if added { HydraHaptics.success() } else { HydraHaptics.error() }
-            toast(Toast(added ? "Added \(entry.game.title) to your library" : "Couldn't add \(entry.game.title) to your library. Try again."))
+            toast(Toast(added
+                ? String(localized: "Added \(entry.game.title) to your library", bundle: #bundle)
+                : String(localized: "Couldn't add \(entry.game.title) to your library. Try again.", bundle: #bundle)))
         }
     }
 
@@ -294,7 +296,7 @@ struct SearchContent: View {
             if let gameId {
                 navigate(.game(gameId: gameId, fromSurprise: true))
             } else {
-                toast(Toast("Couldn't pick a game. Try again."))
+                toast(Toast(String(localized: "Couldn't pick a game. Try again.", bundle: #bundle)))
             }
         }
     }

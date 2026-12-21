@@ -57,7 +57,7 @@ struct FeaturedHero: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityHint("View game")
+        .accessibilityHint(String(localized: "View game", bundle: #bundle))
         .onAppear { onScreen = true }
         .onDisappear {
             onScreen = false

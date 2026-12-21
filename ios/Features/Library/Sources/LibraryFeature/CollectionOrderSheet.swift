@@ -25,13 +25,13 @@ struct CollectionOrderSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Reorder games")
+            Text(String(localized: "library_reorder_title", defaultValue: "Reorder games", bundle: #bundle))
                 .font(HydraFont.titleLarge)
                 .foregroundStyle(HydraColors.muted)
                 .padding(.horizontal, 24)
                 .padding(.top, 24)
                 .accessibilityAddTraits(.isHeader)
-            Text("Drag the handles to set the order of \(collectionName).")
+            Text("Drag the handles to set the order of \(collectionName).", bundle: #bundle)
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.secondary)
                 .padding(.horizontal, 24)
@@ -47,9 +47,9 @@ struct CollectionOrderSheet: View {
             .scrollContentBackground(.hidden)
             .environment(\.editMode, .constant(.active))
             HStack(spacing: 12) {
-                Button(action: onCancel) { Text("Cancel").frame(maxWidth: .infinity) }
+                Button(action: onCancel) { Text("Cancel", bundle: #bundle).frame(maxWidth: .infinity) }
                     .hydraButton(.outline)
-                Button { onSave(order.map(\.game.id)) } label: { Text("Save order").frame(maxWidth: .infinity) }
+                Button { onSave(order.map(\.game.id)) } label: { Text("Save order", bundle: #bundle).frame(maxWidth: .infinity) }
                     .hydraButton(.primary)
                     .disabled(!changed)
             }
@@ -66,9 +66,9 @@ struct CollectionOrderSheet: View {
         }
         .listRowBackground(HydraColors.surfaceLow)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Move \(game.game.title)")
-        .accessibilityAction(named: Text("Move up")) { if index > 0 { order.move(fromOffsets: [index], toOffset: index - 1) } }
-        .accessibilityAction(named: Text("Move down")) { if index < order.count - 1 { order.move(fromOffsets: [index], toOffset: index + 2) } }
+        .accessibilityLabel(String(localized: "Move \(game.game.title)", bundle: #bundle))
+        .accessibilityAction(named: Text("Move up", bundle: #bundle)) { if index > 0 { order.move(fromOffsets: [index], toOffset: index - 1) } }
+        .accessibilityAction(named: Text("Move down", bundle: #bundle)) { if index < order.count - 1 { order.move(fromOffsets: [index], toOffset: index + 2) } }
     }
 }
 
