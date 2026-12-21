@@ -34,8 +34,9 @@ import UIKit
     }
 
     @Test func keepsEveryAndroidIcon() {
-        // HydraIcons.kt declares 91 icons (+ LOGO_PATH).
-        #expect(HydraIcon.allCases.count == 91)
+        let androidIconCount = 94
+        let androidOnlyIcons = ["HydraCreature"]
+        #expect(HydraIcon.allCases.count == androidIconCount - androidOnlyIcons.count)
     }
 
     /// A font around the icon sizes its symbol; with none, `size` does (20 ≈ a 17 pt body symbol).

@@ -2266,11 +2266,11 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
 - [x] Icon art: each icon is the Android adaptive icon's layers (`mipmap-anydpi/ic_launcher_*.xml`, `mipmap-xxxhdpi`) cropped to the 72 dp viewport (`AndroidManifest.xml:28-137`)
   ↳ iOS: an alternate app icon set per icon (`AppIcon-<Name>`, 1024 px built from the Android layers), and the picker tiles are images in SettingsFeature's asset catalog instead of the launcher's own icon
 - [x] Applying the icon (`HydraActivity.kt:62-66`, `LauncherIcon.kt`)
-  ↳ iOS: `setAlternateIconName` as soon as the saved choice changes while Hydra is active (or when it next becomes active), and iOS shows its own "You have changed the icon" alert, which apps can't suppress. Android switches the launcher alias when you leave the app instead, because Android closes an app whose entry is disabled. If iOS refuses the change, the saved choice goes back to the icon actually shown
-- [x] "Privacy policy" (lock icon, external-link icon) opens `LegalLinks.privacyPolicy()` in the browser; errors swallowed — `SettingsSectionScreen.kt:361-366`
-- [x] "Terms of use" (clipboard icon, external-link) opens `LegalLinks.termsOfUse()` — `SettingsSectionScreen.kt:368-373`
+  ↳ iOS: `setAlternateIconName` as soon as the saved choice changes while Hydra is active (or when it next becomes active), and iOS shows its own "You have changed the icon" alert, which apps can't suppress. Android switches the launcher alias when you leave the app instead, because Android closes an app whose entry is disabled. A change picked while another is still running waits for it, then applies only if it's still the latest one. If iOS refuses the change, the saved choice goes back to the icon actually shown
+- [x] "Privacy policy" (lock icon, external-link icon) opens `LegalLinks.privacyPolicy()` in the browser; errors swallowed — `SettingsSectionScreen.kt:376-381`
+- [x] "Terms of use" (clipboard icon, external-link) opens `LegalLinks.termsOfUse()` — `SettingsSectionScreen.kt:383-388`
 - [x] ⚠︎ Legal URL = `https://legal.hydralauncher.gg/{privacy-policy|terms-of-use}.html`; device language "pt" uses `/pt-BR/` prefix — `LegalLinks.kt:6-17`
-- [x] Trademark footer text (small, secondary): "Hydra isn't affiliated with Valve, Epic Games or any game publisher. Game names, artwork and trademarks belong to their owners." — `SettingsSectionScreen.kt:375-380`
+- [x] Trademark footer text (small, secondary): "Hydra isn't affiliated with Valve, Epic Games or any game publisher. Game names, artwork and trademarks belong to their owners." — `SettingsSectionScreen.kt:390-395`
 
 ### Blocked users screen (`AppRoute.blockedUsers`)
 - [x] Top bar title "Blocked users" (`settings_blocked_users`) with back (a11y "Back"), then divider — `BlockedUsersScreen.kt:67-81`
