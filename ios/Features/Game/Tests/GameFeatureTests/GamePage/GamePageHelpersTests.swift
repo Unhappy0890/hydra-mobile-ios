@@ -227,3 +227,15 @@ import HydraUI
         #expect(controller.player == nil)
     }
 }
+
+@Suite struct MediaTitleTests {
+    @Test func untitledMediaIsNamedByKindAndCountedPerKind() {
+        let media = [
+            GameMedia(type: .video, thumbnailUrl: "t", fullUrl: "v"),
+            GameMedia(type: .video, thumbnailUrl: "t", fullUrl: "w", title: "Launch Trailer"),
+            GameMedia(type: .screenshot, thumbnailUrl: "s1", fullUrl: "s1"),
+            GameMedia(type: .screenshot, thumbnailUrl: "s2", fullUrl: "s2"),
+        ]
+        #expect((0..<4).map(media.titleAt) == ["Trailer", "Launch Trailer", "Screenshot 1", "Screenshot 2"])
+    }
+}

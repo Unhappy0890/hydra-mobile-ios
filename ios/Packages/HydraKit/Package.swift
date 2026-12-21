@@ -15,7 +15,7 @@ let package = Package(
     targets: [
         .target(name: "HydraModel", resources: [.process("Resources")]),
         .target(name: "HydraNetwork"),
-        .target(name: "HydraData", dependencies: ["HydraModel", "HydraNetwork"], resources: [.process("Resources")]),
+        .target(name: "HydraData", dependencies: ["HydraModel", "HydraNetwork"]),
         .testTarget(name: "HydraModelTests", dependencies: ["HydraModel"]),
         .testTarget(
             name: "HydraNetworkTests",

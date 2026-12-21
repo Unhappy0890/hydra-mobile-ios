@@ -4405,6 +4405,28 @@
         }
       }
     },
+    "Screenshot %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captura de pantalla %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captura de tela %lld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скриншот %lld"
+          }
+        }
+      }
+    },
     "Screenshot taken when %@ was unlocked" : {
       "localizations" : {
         "es" : {
@@ -5117,6 +5139,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отслеживайте прогресс"
+          }
+        }
+      }
+    },
+    "Trailer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tráiler"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trailer"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Трейлер"
           }
         }
       }

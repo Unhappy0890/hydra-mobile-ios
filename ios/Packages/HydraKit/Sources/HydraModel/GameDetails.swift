@@ -124,9 +124,9 @@ public struct GameMedia: Sendable, Hashable {
     public var thumbnailUrl: String
     /// Full-size image, or the video stream for `Kind.video`.
     public var fullUrl: String
-    public var title: String
+    public var title: String?
 
-    public init(type: Kind, thumbnailUrl: String, fullUrl: String, title: String) {
+    public init(type: Kind, thumbnailUrl: String, fullUrl: String, title: String? = nil) {
         self.type = type
         self.thumbnailUrl = thumbnailUrl
         self.fullUrl = fullUrl
