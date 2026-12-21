@@ -56,6 +56,26 @@ final class FriendsChatUITests: HydraUITestCase {
         XCTAssertTrue(app.buttons["Message Carla"].waitUntilGone(timeout), "Carla still shows after blocking her")
     }
 
+    @MainActor
+    func testFirstMessageMovesTheFriendIntoRecentAsAConversation() {
+        let app = launch(route: "tab.friends")
+        app.buttons["Message Carla"].waitOrFail(timeout).tap()
+        let field = app.chatField("Carla").waitOrFail(timeout)
+        field.tap()
+        field.typeText("Hi Carla")
+        app.buttons["Send message"].waitOrFail(timeout).tap()
+        XCTAssertTrue(app.chatMessage(startingWith: "You: Hi Carla").waitForExistence(timeout: timeout), "The first message didn't send")
+        app.backButton.tap()
+        app.navigationBars["Friends"].waitOrFail(timeout)
+
+        let conversation = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Hi Carla")).firstMatch
+        conversation.waitOrFail(timeout, "Carla's first conversation isn't a conversation row under Recent")
+        XCTAssertFalse(app.buttons["Message Carla"].exists, "Carla still shows as a friend row")
+        snapshot(app, "friends-first-conversation")
+        conversation.tap()
+        XCTAssertTrue(app.chatField("Carla").waitForExistence(timeout: timeout), "The Recent row didn't open the chat")
+    }
+
     // MARK: Chat
 
     /// A long press on a friend's message shows the reaction palette and its actions, and a
