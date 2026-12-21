@@ -57,6 +57,8 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [x] Language sent to the API, Steam and the hosted pages is the device's (`Locale.getDefault()`): catalogue, Steam store and genres, notifications, official chat, badges, profile language, account pages, sign-in, push registration, analytics `locale` — `Mappers.kt` (`deviceLanguage`, `steamLanguage`), `AccountRepository.kt` (`profileLanguage`)
   ↳ iOS: `DeviceLocale` (`Locale.preferredLanguages.first`, which includes the per-app choice) everywhere Android reads `Locale.getDefault()`
 - [x] Dates, relative times, playtime, compact numbers, ratings and percentages in the device language — `Formatters.kt`
+- [ ] Counts inside plural strings print as Android's `%d` does, ungrouped ("1080 hours")
+  ↳ iOS: the String Catalog's `%lld` groups them for the language ("1 080 часов"); playtime outside plurals ("1080h") stays ungrouped as on Android
 - [ ] Strings iOS has and Android doesn't are translated on iOS only; the pull request that added the translations lists them for a native check
 
 ### Tab shell
@@ -2026,6 +2028,8 @@ Files: `CloudScreens.kt`, `CloudViewModels.kt`, `CloudGiftPrompt.kt`, `navigatio
 - [x] PC note row (monitor icon): "Syncing and restoring saves happen in Hydra on your PC." — `CloudScreens.kt:152-166`
 - [x] Section "Your games" with count pill = games count; empty -> cloud icon "No cloud saves yet" / "Saves you sync from Hydra on your PC show up here." — `CloudScreens.kt:234-243`
 - [x] Game card (tappable, chevron): 48 dp icon (gamepad fallback), title (1 line), gradient "Backups" tag when the game has legacy backups, detail line joined by " • ": snapshot -> "N file(s)" • size • date-time; else backups -> "%1$d of %2$d backups" • size; hostname line with monitor icon when snapshot has one — `CloudScreens.kt:303-365`
+- [ ] Sizes use the system's short file-size format (`Formatter.formatShortFileSize`) — `CloudScreens.kt:83`
+  ↳ iOS: `CloudFormat.bytes` formats the number in the device language with translated unit names ("4,2 MB", "4,2 МБ"), so a unit can differ slightly from what Android's system prints
 - [x] List keys unique by gameId + recompilationSlug (same game can appear twice) — `CloudScreens.kt:244`
 
 ### Game cloud (`GameCloudScreen`)
