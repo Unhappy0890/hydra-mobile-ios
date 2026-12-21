@@ -12,8 +12,10 @@ struct AppIconGrid: View {
 
     @Environment(\.toast) private var toast
 
+    private static let columns = 4
+
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 4), spacing: 0) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: Self.columns), spacing: 0) {
             ForEach(AppIcon.allCases, id: \.self) { icon in
                 let lock = lock(for: icon)
                 AppIconCell(icon: icon, selected: icon == current, lock: lock) {
@@ -109,6 +111,12 @@ private struct AppIconCell: View {
     private static let iconSize: CGFloat = 54
     private static let ringGap: CGFloat = 3
     private static let ringWidth: CGFloat = 2.5
+    private static let ringStartScale = 0.85
+    private static let ringDamping = 0.45
+    private static let ringStiffness = 400.0
+    private static let dimDuration = 0.3
+    private static let lockedDesaturation = 0.85
+    private static let lockedDarkening = 0.55
 
     var body: some View {
         Button {
@@ -136,12 +144,17 @@ private struct AppIconCell: View {
         .accessibilityAddTraits(.isButton)
     }
 
+    private static let ringSpring = Animation.interpolatingSpring(
+        stiffness: ringStiffness,
+        damping: 2 * ringDamping * ringStiffness.squareRoot()
+    )
+
     private var artwork: some View {
         Image(icon.rawValue, bundle: .module)
             .resizable()
-            .saturation(lock == nil ? 1 : 0.15)
-            .opacity(lock == nil ? 1 : 0.45)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: lock == nil)
+            .saturation(lock == nil ? 1 : 1 - Self.lockedDesaturation)
+            .opacity(lock == nil ? 1 : 1 - Self.lockedDarkening)
+            .animation(reduceMotion ? nil : .easeInOut(duration: Self.dimDuration), value: lock == nil)
             .clipShape(.circle)
             .keyframeAnimator(initialValue: Hop(), trigger: hops) { content, hop in
                 content
@@ -157,9 +170,9 @@ private struct AppIconCell: View {
                 Circle()
                     .stroke(HydraColors.muted, lineWidth: Self.ringWidth)
                     .frame(width: Self.iconSize + 2 * Self.ringGap + Self.ringWidth, height: Self.iconSize + 2 * Self.ringGap + Self.ringWidth)
-                    .scaleEffect(selected ? 1 : 0.85)
+                    .scaleEffect(selected ? 1 : Self.ringStartScale)
                     .opacity(selected ? 1 : 0)
-                    .animation(reduceMotion ? nil : .interpolatingSpring(stiffness: 400, damping: 18), value: selected)
+                    .animation(reduceMotion ? nil : Self.ringSpring, value: selected)
             }
             .overlay(alignment: .topTrailing) {
                 if let lock { LockBadge(lock: lock).offset(x: 6, y: -6) }
@@ -180,7 +193,9 @@ private struct Hop {
     var scaleY = 1.0
     var offsetY = 0.0
 
-    private static let durations = [0.155, 0.186, 0.155, 0.124]
+    private static let duration = 0.62
+    private static let marks = [0, 0.25, 0.55, 0.8, 1]
+    private static let durations = zip(marks, marks.dropFirst()).map { (start, end) in (end - start) * duration }
     private static let curve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.34, y: 1.56), endControlPoint: UnitPoint(x: 0.64, y: 1))
 
     @KeyframeTrackContentBuilder<Double>
@@ -195,12 +210,14 @@ private struct Shake {
     var offsetX = 0.0
     var angle = 0.0
 
+    private static let duration = 0.45
+    private static let stepCount = 5
     private static let curve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.4, y: 0), endControlPoint: UnitPoint(x: 0.2, y: 1))
 
     @KeyframeTrackContentBuilder<Double>
     static func steps(_ values: [Double]) -> some KeyframeTrackContent<Double> {
         for value in values {
-            LinearKeyframe(value, duration: 0.09, timingCurve: curve)
+            LinearKeyframe(value, duration: duration / Double(stepCount), timingCurve: curve)
         }
     }
 }
