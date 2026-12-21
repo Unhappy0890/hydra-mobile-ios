@@ -2,75 +2,78 @@ import Foundation
 import HydraData
 
 // Android's core/ui Formatters.kt, producing exactly its output: Java's `String.format` rounding,
-// Kotlin's `roundToInt`, and `DateUtils.getRelativeTimeSpanString` as it reads in English.
+// Kotlin's `roundToInt`, and `DateUtils.getRelativeTimeSpanString` in the device's language.
 
 /// 8 → "8m", 72 → "1h 12m", 1080 → "18h".
 public func formatPlaytime(_ minutes: Int) -> String {
-    if minutes < 60 { return "\(minutes)m" }
+    if minutes < 60 { return String(localized: "\(minutes)m", bundle: #bundle) }
     let hours = minutes / 60
     let rest = minutes % 60
-    return hours < 10 && rest != 0 ? "\(hours)h \(rest)m" : "\(hours)h"
+    if hours < 10 && rest != 0 { return String(localized: "\(hours)h \(rest)m", bundle: #bundle) }
+    return String(localized: "\(String(hours))h", bundle: #bundle)
 }
 
 /// "Now", "5 minutes ago", "3 hours ago", "Yesterday", "2 days ago", then the date ("Dec 15, 2025").
 ///
-/// Android's `DateUtils.getRelativeTimeSpanString(time, now, MINUTE_IN_MILLIS)` behind a "Now"
-/// for anything under a minute old (or in the future): minutes and hours count elapsed time, days
-/// count calendar days in `timeZone`, and a week or more shows the date with its year, formatted
-/// in the device's language as `DateUtils` does (`Locale.getDefault()`), not the app's English.
+/// Android's `formatRelativeTime`: `DateUtils.getRelativeTimeSpanString(time, now, resolution)`
+/// behind a "Now" for anything under a minute old (or in the future) when `resolution` is a minute.
+/// Minutes and hours count elapsed time, days count calendar days in `timeZone`, and a week or more
+/// shows the date with its year, all in the device's language (`Locale.getDefault()`).
+/// `inSentence` drops the capital for text that follows other words ("Last played yesterday").
 public func formatRelativeTime(
     _ epochMillis: Int64,
     now: Int64 = currentEpochMillis(),
+    resolution: Int64 = RelativeTime.minute,
+    inSentence: Bool = false,
     timeZone: TimeZone = .current,
     locale: Locale = DeviceLocale.current
 ) -> String {
-    let elapsed = now - epochMillis
-    if elapsed < RelativeTime.minute { return "Now" }
-    if elapsed < RelativeTime.hour {
-        return RelativeTime.ago(Int(elapsed / RelativeTime.minute), one: "minute", other: "minutes")
+    let age = now - epochMillis
+    if age < RelativeTime.minute && resolution <= RelativeTime.minute { return String(localized: "Now", bundle: #bundle) }
+    let relative = RelativeDateTimeFormatter()
+    relative.locale = locale
+    relative.formattingContext = inSentence ? .middleOfSentence : .beginningOfSentence
+    if abs(age) < RelativeTime.hour && resolution < RelativeTime.hour {
+        return relative.localizedString(from: DateComponents(minute: -Int(age / RelativeTime.minute)))
     }
-    if elapsed < RelativeTime.day {
-        return RelativeTime.ago(Int(elapsed / RelativeTime.hour), one: "hour", other: "hours")
+    if abs(age) < RelativeTime.day && resolution < RelativeTime.day {
+        return relative.localizedString(from: DateComponents(hour: -Int(age / RelativeTime.hour)))
     }
-    if elapsed < RelativeTime.week {
-        let days = abs(RelativeTime.julianDay(now, in: timeZone) - RelativeTime.julianDay(epochMillis, in: timeZone))
-        switch days {
-        case 0: return "Today"
-        case 1: return "Yesterday"
-        default: return RelativeTime.ago(days, one: "day", other: "days")
-        }
+    if abs(age) < RelativeTime.week {
+        let days = RelativeTime.julianDay(now, in: timeZone) - RelativeTime.julianDay(epochMillis, in: timeZone)
+        relative.dateTimeStyle = abs(days) <= 1 ? .named : .numeric
+        return relative.localizedString(from: DateComponents(day: -days))
     }
     let formatter = DateFormatter()
     formatter.locale = locale
     formatter.timeZone = timeZone
-    // FORMAT_SHOW_DATE | FORMAT_SHOW_YEAR | FORMAT_ABBREV_MONTH → ICU's best pattern for "yMMMd".
     formatter.setLocalizedDateFormatFromTemplate("yMMMd")
     return formatter.string(from: Date(epochMillis: epochMillis))
 }
 
-/// 1_200_000 → "1.2M", 18_400 → "18.4K", 999 → "999".
-public func formatCompact(_ value: Int64) -> String {
-    func compact(_ scaled: Double, _ unit: String) -> String {
-        let text = JavaFormat.fixed(scaled, fractionDigits: 1)
-        return (text.hasSuffix(".0") ? String(text.dropLast(2)) : text) + unit
-    }
-    if value >= 999_950 { return compact(Double(value) / 1_000_000, "M") }
-    if value >= 1_000 { return compact(Double(value) / 1_000, "K") }
-    return String(value)
+/// 1_200_000 → "1.2M", 18_400 → "18.4K", with the language's own units ("1,2 млн").
+public func formatCompact(_ value: Int64, locale: Locale) -> String {
+    value.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)).locale(locale))
 }
+
+public func formatCompact(_ value: Int64) -> String { formatCompact(value, locale: DeviceLocale.current) }
 
 /// `formatCompact` for an `Int` count.
 public func formatCompact(_ value: Int) -> String { formatCompact(Int64(value)) }
 
-/// 4.25 → "4.3": one decimal, Java's half-up rounding.
-public func formatRating(_ value: Double) -> String {
-    JavaFormat.fixed(value, fractionDigits: 1)
+/// 4.25 → "4.3": one decimal, Java's half-up rounding, the language's decimal separator ("4,3").
+public func formatRating(_ value: Double, locale: Locale) -> String {
+    JavaFormat.fixed(value, fractionDigits: 1, locale: locale)
 }
 
-/// 12.4 → "12%", 3.25 → "3.3%".
-public func formatPercent(_ value: Double) -> String {
-    value >= 10 ? "\(JavaFormat.roundToInt(value))%" : JavaFormat.fixed(value, fractionDigits: 1) + "%"
+public func formatRating(_ value: Double) -> String { formatRating(value, locale: DeviceLocale.current) }
+
+/// 12.4 → "12%", 3.25 → "3.3%" ("3,3%").
+public func formatPercent(_ value: Double, locale: Locale) -> String {
+    value >= 10 ? "\(JavaFormat.roundToInt(value))%" : JavaFormat.fixed(value, fractionDigits: 1, locale: locale) + "%"
 }
+
+public func formatPercent(_ value: Double) -> String { formatPercent(value, locale: DeviceLocale.current) }
 
 /// "pt" → "Portuguese", named in `displayLocale` and capitalised as a label, like desktop's
 /// `Intl.DisplayNames`. Codes the system can't name come back upper-cased ("XX"). Android names
@@ -99,20 +102,11 @@ extension Date {
 
 // MARK: - Helpers
 
-/// Android's English `one`/`other` plurals: "1 reply", "3 replies".
-func plural(_ count: Int, one: String, other: String) -> String {
-    "\(count) \(count == 1 ? one : other)"
-}
-
-enum RelativeTime {
-    static let minute: Int64 = 60_000
-    static let hour: Int64 = 3_600_000
-    static let day: Int64 = 86_400_000
-    static let week: Int64 = 604_800_000
-
-    static func ago(_ count: Int, one: String, other: String) -> String {
-        plural(count, one: one, other: other) + " ago"
-    }
+public enum RelativeTime {
+    public static let minute: Int64 = 60_000
+    public static let hour: Int64 = 3_600_000
+    public static let day: Int64 = 86_400_000
+    public static let week: Int64 = 604_800_000
 
     /// libcore's `julianDay`: local milliseconds over a day, truncated like Java's integer division.
     static func julianDay(_ millis: Int64, in timeZone: TimeZone) -> Int {
@@ -125,6 +119,11 @@ enum RelativeTime {
 enum JavaFormat {
     /// `String.format(Locale.US, "%.Nf", value)`. Java rounds the shortest decimal form of the
     /// double half up (1.25 → "1.3", 0.15 → "0.2"), where C's printf rounds its binary value.
+    static func fixed(_ value: Double, fractionDigits: Int, locale: Locale) -> String {
+        let text = fixed(value, fractionDigits: fractionDigits)
+        return text.replacingOccurrences(of: ".", with: locale.decimalSeparator ?? ".")
+    }
+
     static func fixed(_ value: Double, fractionDigits: Int) -> String {
         guard value.isFinite else { return value.isNaN ? "NaN" : (value > 0 ? "Infinity" : "-Infinity") }
         var exact = Decimal(string: "\(value)", locale: Locale(identifier: "en_US_POSIX")) ?? Decimal(value)
