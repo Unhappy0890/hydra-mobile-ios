@@ -15,17 +15,15 @@ struct RequestsBar: View {
         let shape = RoundedRectangle(cornerRadius: HydraRadius.medium, style: .continuous)
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 0) {
-                requestsButton
+                requestsButton(stacked: false)
                 HydraVerticalDivider().frame(height: 24)
-                addFriendButton
+                addFriendButton(stacked: false)
             }
             .frame(height: height)
             VStack(spacing: 0) {
-                requestsButton.frame(minHeight: height)
+                requestsButton(stacked: true)
                 HydraDivider()
-                addFriendButton
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(minHeight: height)
+                addFriendButton(stacked: true)
             }
         }
         .background(HydraColors.surfaceLow, in: shape)
@@ -34,7 +32,7 @@ struct RequestsBar: View {
         .padding(.vertical, 4)
     }
 
-    private var requestsButton: some View {
+    private func requestsButton(stacked: Bool) -> some View {
         let requests = String(localized: "Requests", bundle: #bundle)
         return Button(action: onRequestsClick) {
             HStack(spacing: 10) {
@@ -50,7 +48,7 @@ struct RequestsBar: View {
             }
             .padding(.leading, 14)
             .padding(.trailing, 8)
-            .frame(maxHeight: .infinity)
+            .frame(maxWidth: stacked ? .infinity : nil, minHeight: stacked ? height : nil, maxHeight: .infinity, alignment: .leading)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -58,7 +56,7 @@ struct RequestsBar: View {
         .accessibilityLabel(pending > 0 ? "\(requests), \(pending)" : requests)
     }
 
-    private var addFriendButton: some View {
+    private func addFriendButton(stacked: Bool) -> some View {
         Button(action: onAddFriendClick) {
             HStack(spacing: 6) {
                 HydraIconImage(.plus, size: 16)
@@ -69,7 +67,7 @@ struct RequestsBar: View {
             }
             .padding(.leading, 14)
             .padding(.trailing, 18)
-            .frame(maxHeight: .infinity)
+            .frame(maxWidth: stacked ? .infinity : nil, minHeight: stacked ? height : nil, maxHeight: .infinity, alignment: .leading)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
