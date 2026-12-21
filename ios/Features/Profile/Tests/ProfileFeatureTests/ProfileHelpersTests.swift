@@ -246,7 +246,8 @@ struct ImageCropTests {
 struct ProfileFormattingTests {
     @Test func percentilesKeepOneDecimalBelowOne() {
         #expect(formatPercentile(5) == "5%")
-        #expect(formatPercentile(0.4) == "0.4%")
+        #expect(formatPercentile(0.4, locale: Locale(identifier: "en")) == "0.4%")
+        #expect(formatPercentile(0.4, locale: Locale(identifier: "pt-BR")) == "0,4%")
         #expect(formatPercentile(0) == "0%")
     }
 

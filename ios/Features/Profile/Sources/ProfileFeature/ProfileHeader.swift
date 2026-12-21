@@ -26,10 +26,10 @@ struct ProfileMenu: View {
     let onBlock: @MainActor () -> Void
 
     var body: some View {
-        ShareLink(item: shareText) { menuLabel("Share profile", .share) }
+        ShareLink(item: shareText) { menuLabel(String(localized: "Share profile", bundle: #bundle), .share) }
         Button(action: onCopyFriendCode) {
             Label {
-                Text("Copy friend code")
+                Text("Copy friend code", bundle: #bundle)
                 Text(profile.user.id)
             } icon: {
                 menuImage(.copy)
@@ -37,12 +37,12 @@ struct ProfileMenu: View {
         }
         if profile.relation != .myself {
             Divider()
-            Button(action: onReport) { menuLabel("Report profile", .flag) }
+            Button(action: onReport) { menuLabel(String(localized: "Report profile", bundle: #bundle), .flag) }
             if profile.relation == .friends {
-                Button(role: .destructive, action: onUndoFriendship) { menuLabel("Undo friendship", .userMinus) }
+                Button(role: .destructive, action: onUndoFriendship) { menuLabel(String(localized: "Undo friendship", bundle: #bundle), .userMinus) }
             }
             if profile.relation != .unknown {
-                Button(role: .destructive, action: onBlock) { menuLabel("Block user", .ban) }
+                Button(role: .destructive, action: onBlock) { menuLabel(String(localized: "Block user", bundle: #bundle), .ban) }
             }
         }
     }
@@ -177,7 +177,7 @@ private struct ProfileAvatar: View {
         .withPresence(presence, orbSize: 18, ringColor: HydraColors.background)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(profile.user.displayName)
-        .accessibilityHint(profile.user.avatarUrl != nil ? Text("View profile picture") : Text(verbatim: ""))
+        .accessibilityHint(profile.user.avatarUrl != nil ? Text("View profile picture", bundle: #bundle) : Text(verbatim: ""))
     }
 
     private var picture: some View {
@@ -206,31 +206,31 @@ private struct HeroActionRow: View {
         layout {
             switch profile.relation {
             case .myself:
-                Button(action: actions.onEditProfile) { Label("Edit profile", hydraIcon: .pencil) }
+                Button(action: actions.onEditProfile) { Label(String(localized: "Edit profile", bundle: #bundle), hydraIcon: .pencil) }
                     .hydraButton(.outline, size: .regular)
             case .friends:
                 FriendsStatus()
-                Button { actions.onMessage(profile.user) } label: { Label("Send message", hydraIcon: .message) }
+                Button { actions.onMessage(profile.user) } label: { Label(String(localized: "Send message", bundle: #bundle), hydraIcon: .message) }
                     .labelStyle(.iconOnly)
                     .hydraIconButton()
             case .unrelated:
-                Button(action: actions.onSendRequest) { Label("Add friend", hydraIcon: .userPlus) }
+                Button(action: actions.onSendRequest) { Label(String(localized: "Add friend", bundle: #bundle), hydraIcon: .userPlus) }
                     .hydraButton(.primary, size: .regular)
             case .requestSent:
-                Button(action: actions.onCancelRequest) { Label("Cancel request", hydraIcon: .clock) }
+                Button(action: actions.onCancelRequest) { Label(String(localized: "Cancel request", bundle: #bundle), hydraIcon: .clock) }
                     .hydraButton(.outline, size: .regular)
             case .requestReceived:
-                Button(action: actions.onRefuseRequest) { Label("Ignore request", hydraIcon: .close) }
+                Button(action: actions.onRefuseRequest) { Label(String(localized: "Ignore request", bundle: #bundle), hydraIcon: .close) }
                     .labelStyle(.iconOnly)
                     .hydraIconButton()
-                Button("Accept request", action: actions.onAcceptRequest)
+                Button(String(localized: "Accept request", bundle: #bundle), action: actions.onAcceptRequest)
                     .hydraButton(.primary, size: .regular)
             case .unknown:
                 // Signed out there's no account to befriend them from; the menu still shares and reports.
                 EmptyView()
             }
             if profile.relation != .myself {
-                Menu { menu } label: { Label("More options", hydraIcon: .moreVertical) }
+                Menu { menu } label: { Label(String(localized: "More options", bundle: #bundle), hydraIcon: .moreVertical) }
                     .labelStyle(.iconOnly)
                     .hydraIconButton()
             }
@@ -243,7 +243,7 @@ private struct FriendsStatus: View {
     var body: some View {
         HStack(spacing: 6) {
             HydraIconImage(.check, size: 16).font(.footnote.weight(.semibold))
-            Text("Friends").font(HydraFont.labelLarge)
+            Text("Friends", bundle: #bundle).font(HydraFont.labelLarge)
         }
         .foregroundStyle(HydraColors.brandTealText)
         .padding(.horizontal, 12)
@@ -299,10 +299,10 @@ private struct FriendCodeLine: View {
         Button {
             UIPasteboard.general.string = code
             HydraHaptics.success()
-            toast(Toast("Friend code copied", style: .success))
+            toast(Toast(String(localized: "Friend code copied", bundle: #bundle), style: .success))
         } label: {
             HStack(spacing: 6) {
-                Text("Friend code")
+                Text("Friend code", bundle: #bundle)
                     .font(HydraFont.labelMedium.weight(.regular))
                     .foregroundStyle(HydraColors.secondary)
                 Text(code)
@@ -322,7 +322,7 @@ private struct FriendCodeLine: View {
         .buttonStyle(.plain)
         .offset(y: -4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Copy friend code \(code)")
+        .accessibilityLabel(String(localized: "Copy friend code \(code)", bundle: #bundle))
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -360,7 +360,7 @@ struct ProfileStatsCard: View {
                     HydraDivider()
                     HStack(spacing: 8) {
                         HydraIconImage(.hydraLogo, size: 15)
-                        Text("Hydra Cloud subscribers show their achievements and earned points here.")
+                        Text("Hydra Cloud subscribers show their achievements and earned points here.", bundle: #bundle)
                             .font(HydraFont.bodySmall)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -373,16 +373,16 @@ struct ProfileStatsCard: View {
     }
 
     private var statCells: [StatCell] {
-        var cells = [StatCell(icon: .clock, label: "Playtime", value: "\(groupedNumber(stats.playtimeHours))h", topPercent: stats.playtimeTopPercent)]
+        var cells = [StatCell(icon: .clock, label: String(localized: "Playtime", bundle: #bundle), value: String(localized: "\(stats.playtimeHours)h", bundle: #bundle), topPercent: stats.playtimeTopPercent)]
         if let achievements = stats.achievementsUnlocked {
-            cells.append(StatCell(icon: .trophy, label: "Achievements", value: groupedNumber(achievements), topPercent: nil))
+            cells.append(StatCell(icon: .trophy, label: String(localized: "Achievements", bundle: #bundle), value: groupedNumber(achievements), topPercent: nil))
         }
         if let points = stats.points {
             let value = points >= 100_000 ? formatCompact(points) : groupedNumber(points)
-            cells.append(StatCell(icon: .hydraLogo, label: "Earned points", value: value, topPercent: stats.pointsTopPercent))
+            cells.append(StatCell(icon: .hydraLogo, label: String(localized: "Earned points", bundle: #bundle), value: value, topPercent: stats.pointsTopPercent))
         }
         if let karma = stats.karma {
-            cells.append(StatCell(icon: .star, label: "Karma", value: groupedNumber(karma), topPercent: nil))
+            cells.append(StatCell(icon: .star, label: String(localized: "Karma", bundle: #bundle), value: groupedNumber(karma), topPercent: nil))
         }
         return cells
     }
@@ -415,7 +415,7 @@ private struct StatCellView: View {
                     .foregroundStyle(HydraColors.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let top = cell.topPercent {
-                    Text("Top \(formatPercentile(top))")
+                    Text("Top \(formatPercentile(top))", bundle: #bundle)
                         .font(HydraFont.labelMedium)
                         .foregroundStyle(HydraColors.secondary)
                 }
@@ -428,14 +428,14 @@ private struct StatCellView: View {
 }
 
 /// "3%", or "0.5%" under one percent.
-func formatPercentile(_ value: Double) -> String {
+func formatPercentile(_ value: Double, locale: Locale = DeviceLocale.current) -> String {
     if value >= 1 || value == 0 { return "\(Int(value))%" }
-    return String(format: "%.1f%%", locale: Locale(identifier: "en_US_POSIX"), value)
+    return String(format: "%.1f%%", locale: locale, value)
 }
 
 /// 12345 → "12,345", in the person's locale (Android's `%,d`).
 func groupedNumber<Value: BinaryInteger>(_ value: Value) -> String {
-    Int64(value).formatted(.number.grouping(.automatic))
+    Int64(value).formatted(.number.grouping(.automatic).locale(DeviceLocale.current))
 }
 
 extension Array {
@@ -454,7 +454,7 @@ struct RecentGamesStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("Recent activity")
+            SectionHeader(String(localized: "Recent activity", bundle: #bundle))
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 12) {
                     ForEach(games, id: \.game.id) { recent in
@@ -511,10 +511,10 @@ struct FriendsStrip: View {
     var body: some View {
         let isSelf = profile.relation == .myself
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("Friends", count: profile.stats.friends > 0 ? String(profile.stats.friends) : nil) {
+            SectionHeader(String(localized: "Friends", bundle: #bundle), count: profile.stats.friends > 0 ? String(profile.stats.friends) : nil) {
                 if !profile.friends.isEmpty {
                     Button(action: onViewAll) {
-                        Label("View all", systemImage: "chevron.right").labelStyle(.trailingIcon)
+                        Label(String(localized: "View all", bundle: #bundle), systemImage: "chevron.right").labelStyle(.trailingIcon)
                     }
                     .hydraButton(.text)
                 }
@@ -522,7 +522,7 @@ struct FriendsStrip: View {
             if profile.friends.isEmpty {
                 HStack(spacing: 12) {
                     if isSelf { AddFriendTile(onClick: onAdd) }
-                    Text("You haven't added any friends yet")
+                    Text("You haven't added any friends yet", bundle: #bundle)
                         .font(HydraFont.bodySmall)
                         .foregroundStyle(HydraColors.secondary)
                 }
@@ -555,7 +555,7 @@ private struct AddFriendTile: View {
                     .strokeBorder(HydraColors.borderStrong, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                     .frame(width: 56, height: 56)
                     .overlay { HydraIconImage(.userPlus, size: 20).foregroundStyle(HydraColors.body) }
-                Text("Add")
+                Text("Add", bundle: #bundle)
                     .font(HydraFont.labelMedium.weight(.regular))
                     .foregroundStyle(HydraColors.body)
                     .lineLimit(1)
@@ -565,7 +565,7 @@ private struct AddFriendTile: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Add friend")
+        .accessibilityLabel(String(localized: "Add friend", bundle: #bundle))
     }
 }
 
@@ -597,7 +597,7 @@ struct LockedProfile: View {
     var body: some View {
         VStack(spacing: 0) {
             HydraDivider(color: HydraColors.border)
-            EmptyState(icon: .lock, title: "This profile is private", message: "Only friends can see this profile's library and activity.")
+            EmptyState(icon: .lock, title: String(localized: "This profile is private", bundle: #bundle), message: String(localized: "Only friends can see this profile's library and activity.", bundle: #bundle))
         }
         .padding(.top, 16)
     }
@@ -636,9 +636,9 @@ struct ProfileTabs: View {
     var body: some View {
         HydraTabRow(
             tabs: [
-                HydraTab("Library"),
-                HydraTab("Reviews", count: reviewCount > 0 ? reviewCount : nil),
-                HydraTab("Gallery", count: galleryCount > 0 ? galleryCount : nil),
+                HydraTab(String(localized: "Library", bundle: #bundle)),
+                HydraTab(String(localized: "Reviews", bundle: #bundle), count: reviewCount > 0 ? reviewCount : nil),
+                HydraTab(String(localized: "Gallery", bundle: #bundle), count: galleryCount > 0 ? galleryCount : nil),
             ],
             selectedIndex: selected.rawValue,
             fitContent: true,

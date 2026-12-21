@@ -17,8 +17,8 @@ enum ProfileFriendsEvent: Sendable {
 
     var message: String {
         switch self {
-        case .requestSent: "Friend request sent"
-        case .requestFailed: "That didn't go through. Try again."
+        case .requestSent: String(localized: "Friend request sent", bundle: #bundle)
+        case .requestFailed: String(localized: "That didn't go through. Try again.", bundle: #bundle)
         }
     }
 }

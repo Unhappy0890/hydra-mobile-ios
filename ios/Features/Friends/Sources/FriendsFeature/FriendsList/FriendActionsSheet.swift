@@ -12,24 +12,24 @@ struct FriendConfirmation: Equatable, Sendable {
 
     var title: String {
         switch type {
-        case .undoFriendship: "Undo friendship?"
-        case .block: "Block \(user.displayName)?"
+        case .undoFriendship: String(localized: "Undo friendship?", bundle: #bundle)
+        case .block: String(localized: "Block \(user.displayName)?", bundle: #bundle)
         }
     }
 
     var message: String {
         switch type {
         case .undoFriendship:
-            "This will undo your friendship with \(user.displayName). You can send a new request later."
+            String(localized: "This will undo your friendship with \(user.displayName). You can send a new request later.", bundle: #bundle)
         case .block:
-            "This will block \(user.displayName). They won't be able to see your profile or send you friend requests."
+            String(localized: "This will block \(user.displayName). They won't be able to see your profile or send you friend requests.", bundle: #bundle)
         }
     }
 
     var confirmLabel: String {
         switch type {
-        case .undoFriendship: "Undo friendship"
-        case .block: "Block"
+        case .undoFriendship: String(localized: "Undo friendship", bundle: #bundle)
+        case .block: String(localized: "Block", bundle: #bundle)
         }
     }
 
@@ -70,17 +70,17 @@ struct FriendActionsSheet: View {
             HydraDivider().padding(.horizontal, 16)
             VStack(spacing: 0) {
                 if showSendMessage {
-                    SheetActionItem("Send message", systemImage: symbol(.message), action: onSendMessage)
+                    SheetActionItem(String(localized: "Send message", bundle: #bundle), systemImage: symbol(.message), action: onSendMessage)
                 }
-                SheetActionItem("View profile", systemImage: symbol(.user), action: onViewProfile)
+                SheetActionItem(String(localized: "View profile", bundle: #bundle), systemImage: symbol(.user), action: onViewProfile)
                 if friend.presence == .inGame, let currentGame = friend.currentGame {
-                    SheetActionItem("Open \(currentGame.game.title)", systemImage: symbol(.externalLink)) {
+                    SheetActionItem(String(localized: "Open \(currentGame.game.title)", bundle: #bundle), systemImage: symbol(.externalLink)) {
                         onOpenGame(currentGame.game.id)
                     }
                 }
                 HydraDivider().padding(.horizontal, 16).padding(.vertical, 8)
-                SheetActionItem("Undo friendship", systemImage: symbol(.userMinus), destructive: true, action: onUndoFriendship)
-                SheetActionItem("Block user", systemImage: symbol(.ban), destructive: true, action: onBlock)
+                SheetActionItem(String(localized: "Undo friendship", bundle: #bundle), systemImage: symbol(.userMinus), destructive: true, action: onUndoFriendship)
+                SheetActionItem(String(localized: "Block user", bundle: #bundle), systemImage: symbol(.ban), destructive: true, action: onBlock)
             }
             .padding(.top, 8)
         }

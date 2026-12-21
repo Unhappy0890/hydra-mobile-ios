@@ -62,11 +62,11 @@ struct ProfileFriendsContent: View {
         .searchable(
             text: $query,
             placement: .navigationBarDrawer(displayMode: .always),
-            prompt: state.total == 1 ? "Search \(state.total) friend" : "Search \(state.total) friends"
+            prompt: String(localized: "Search \(state.total) friends", bundle: #bundle)
         )
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
-        .navigationTitle("Friends")
+        .navigationTitle(String(localized: "Friends", bundle: #bundle))
         .navigationSubtitle("\(model.ownerName) · \(state.total)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
@@ -86,12 +86,12 @@ struct ProfileFriendsContent: View {
                 .frame(maxWidth: .infinity)
                 .padding(24)
         } else if state.failed {
-            Button { model.load() } label: { Label("Retry", hydraIcon: .sync) }
+            Button { model.load() } label: { Label(String(localized: "Retry", bundle: #bundle), hydraIcon: .sync) }
                 .hydraButton(.outline, size: .regular)
                 .frame(maxWidth: .infinity)
                 .padding(16)
         } else if empty {
-            EmptyState(icon: .friends, title: query.trimmingCharacters(in: .whitespaces).isEmpty ? "No friends to show" : "No friends match your search", message: "")
+            EmptyState(icon: .friends, title: query.trimmingCharacters(in: .whitespaces).isEmpty ? String(localized: "No friends to show", bundle: #bundle) : String(localized: "No friends match your search", bundle: #bundle), message: "")
         }
     }
 
@@ -152,7 +152,7 @@ private struct ProfileFriendRow: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
             if let onAdd {
-                Button(action: onAdd) { Label("Add \(friend.user.displayName) as a friend", hydraIcon: .userPlus) }
+                Button(action: onAdd) { Label(String(localized: "Add \(friend.user.displayName) as a friend", bundle: #bundle), hydraIcon: .userPlus) }
                     .labelStyle(.iconOnly)
                     .hydraIconButton(.plain, tint: onBanner ? Color.white.opacity(0.88) : HydraColors.secondary)
                     .frame(width: 48, height: 48)

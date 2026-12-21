@@ -17,15 +17,15 @@ struct ProfileSortSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             if tab == .library {
                 let sorts = ProfileLibrarySort.allCases.filter { $0 != .achievements || isCloudSubscriber }
-                options("Sort by", sorts, selected: model.library.sort, label: \.label) { model.setLibrarySort($0) }
-                options("Platform", ProfileLibraryPlatform.allCases, selected: model.library.platform, label: \.label) { model.setLibraryPlatform($0) }
+                options(String(localized: "Sort by", bundle: #bundle), sorts, selected: model.library.sort, label: \.label) { model.setLibrarySort($0) }
+                options(String(localized: "Platform", bundle: #bundle), ProfileLibraryPlatform.allCases, selected: model.library.platform, label: \.label) { model.setLibraryPlatform($0) }
             } else if galleryFilter == .souvenirs {
-                options("Sort by", SouvenirSort.allCases, selected: model.souvenirs.sort, label: \.label) { model.setSouvenirSort($0) }
-                options("Grouping", [false, true], selected: groupByGame, label: { $0 ? "Group by game" : "No grouping" }) { groupByGame = $0 }
+                options(String(localized: "Sort by", bundle: #bundle), SouvenirSort.allCases, selected: model.souvenirs.sort, label: \.label) { model.setSouvenirSort($0) }
+                options(String(localized: "Grouping", bundle: #bundle), [false, true], selected: groupByGame, label: { $0 ? String(localized: "Group by game", bundle: #bundle) : String(localized: "No grouping", bundle: #bundle) }) { groupByGame = $0 }
             } else {
-                options("Sort by", ScreenshotSort.allCases, selected: model.screenshots.sort, label: \.label) { model.setScreenshotSort($0) }
+                options(String(localized: "Sort by", bundle: #bundle), ScreenshotSort.allCases, selected: model.screenshots.sort, label: \.label) { model.setScreenshotSort($0) }
                 if !model.screenshots.games.isEmpty {
-                    options("Game", [nil] + model.screenshots.games, selected: model.screenshots.game, label: screenshotGameLabel) { model.setScreenshotGame($0) }
+                    options(String(localized: "Game", bundle: #bundle), [nil] + model.screenshots.games, selected: model.screenshots.game, label: screenshotGameLabel) { model.setScreenshotGame($0) }
                 }
             }
         }
@@ -33,7 +33,7 @@ struct ProfileSortSheet: View {
         .padding(.horizontal, 24)
         .padding(.bottom, 24)
         .fittedSheet {
-            SheetTitle("Sort & filter")
+            SheetTitle(String(localized: "Sort & filter", bundle: #bundle))
         }
     }
 
@@ -54,17 +54,17 @@ struct ProfileSortSheet: View {
 
 /// "All games", or a game's title (or "Custom games") with its count.
 func screenshotGameLabel(_ game: ScreenshotGameFilter?) -> String {
-    guard let game else { return "All games" }
-    let title = game.isCustom ? nil : game.title
-    return "\(title ?? "Custom games") (\(game.count))"
+    guard let game else { return String(localized: "All games", bundle: #bundle) }
+    let title = (game.isCustom ? nil : game.title) ?? String(localized: "Custom games", bundle: #bundle)
+    return String(localized: "\(title) (\(game.count))", bundle: #bundle)
 }
 
 extension SouvenirSort {
     var label: String {
         switch self {
-        case .recent: "Most recent"
-        case .oldest: "Oldest first"
-        case .rarest: "Rarest first"
+        case .recent: String(localized: "Most recent", bundle: #bundle)
+        case .oldest: String(localized: "Oldest first", bundle: #bundle)
+        case .rarest: String(localized: "Rarest first", bundle: #bundle)
         }
     }
 }
@@ -72,8 +72,8 @@ extension SouvenirSort {
 extension ScreenshotSort {
     var label: String {
         switch self {
-        case .recent: "Recent"
-        case .top: "Top"
+        case .recent: String(localized: "Recent", bundle: #bundle)
+        case .top: String(localized: "Top", bundle: #bundle)
         }
     }
 }

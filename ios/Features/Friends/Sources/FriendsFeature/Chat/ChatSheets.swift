@@ -22,11 +22,11 @@ struct MessageActionsMenu: ViewModifier {
                 // The same actions in VoiceOver's Actions rotor (Android's "Message actions" long-click label).
                 .accessibilityActions {
                     if actions.canSend {
-                        Button("Reply") { actions.onReply() }
-                        Button("More reactions") { actions.onMoreReactions() }
+                        Button(String(localized: "Reply", bundle: #bundle)) { actions.onReply() }
+                        Button(String(localized: "More reactions", bundle: #bundle)) { actions.onMoreReactions() }
                     }
-                    if !message.text.isEmpty { Button("Copy text") { actions.onCopy() } }
-                    if !message.fromMe { Button("Report message") { actions.onReport() } }
+                    if !message.text.isEmpty { Button(String(localized: "Copy text", bundle: #bundle)) { actions.onCopy() } }
+                    if !message.fromMe { Button(String(localized: "Report message", bundle: #bundle)) { actions.onReport() } }
                 }
         } else {
             content
@@ -58,20 +58,20 @@ private struct MessageActionsMenuItems: View {
                             Text(emoji)
                         }
                     }
-                    .accessibilityLabel("React with \(emoji)")
+                    .accessibilityLabel(String(localized: "React with \(emoji)", bundle: #bundle))
                     .accessibilityAddTraits(emoji == mine ? .isSelected : [])
                 }
-                Button("More reactions", systemImage: symbol(.smilePlus)) { actions.onMoreReactions() }
+                Button(String(localized: "More reactions", bundle: #bundle), systemImage: symbol(.smilePlus)) { actions.onMoreReactions() }
             }
             .controlGroupStyle(.palette)
-            .accessibilityLabel("Quick reactions")
-            Button("Reply", systemImage: symbol(.reply)) { actions.onReply() }
+            .accessibilityLabel(String(localized: "Quick reactions", bundle: #bundle))
+            Button(String(localized: "Reply", bundle: #bundle), systemImage: symbol(.reply)) { actions.onReply() }
         }
         if !message.text.isEmpty {
-            Button("Copy text", systemImage: symbol(.copy)) { actions.onCopy() }
+            Button(String(localized: "Copy text", bundle: #bundle), systemImage: symbol(.copy)) { actions.onCopy() }
         }
         if !message.fromMe {
-            Button("Report message", systemImage: symbol(.flag)) { actions.onReport() }
+            Button(String(localized: "Report message", bundle: #bundle), systemImage: symbol(.flag)) { actions.onReport() }
         }
     }
 }
@@ -135,7 +135,7 @@ struct ReportMessageSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Why are you reporting this?")
+                    Text("Why are you reporting this?", bundle: #bundle)
                         .font(HydraFont.bodySmall.weight(.semibold))
                         .foregroundStyle(HydraColors.secondary)
                         .padding(.horizontal, 4)
@@ -153,7 +153,7 @@ struct ReportMessageSheet: View {
                     .disabled(sending)
 
                     HStack {
-                        Text("Details (optional)")
+                        Text("Details (optional)", bundle: #bundle)
                             .font(HydraFont.bodySmall.weight(.semibold))
                             .foregroundStyle(HydraColors.secondary)
                         Spacer()
@@ -165,7 +165,7 @@ struct ReportMessageSheet: View {
                     .padding(.horizontal, 4)
                     .padding(.top, 20)
                     .padding(.bottom, 8)
-                    TextField("Anything that helps moderators understand", text: $details, axis: .vertical)
+                    TextField(String(localized: "Anything that helps moderators understand", bundle: #bundle), text: $details, axis: .vertical)
                         .lineLimit(3...6)
                         .textInputAutocapitalization(.sentences)
                         .font(HydraFont.body)
@@ -184,8 +184,8 @@ struct ReportMessageSheet: View {
                     if let error {
                         Label(
                             error == .rateLimited
-                                ? "You've reached the report limit. Try again in a little while."
-                                : "Couldn't send the report. Try again.",
+                                ? String(localized: "You've reached the report limit. Try again in a little while.", bundle: #bundle)
+                                : String(localized: "Couldn't send the report. Try again.", bundle: #bundle),
                             hydraIcon: .alertCircle
                         )
                         .font(HydraFont.bodySmall)
@@ -200,18 +200,18 @@ struct ReportMessageSheet: View {
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Report message")
+            .navigationTitle(String(localized: "Report message", bundle: #bundle))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: symbol(.close)) { onDismiss() }
+                    Button(String(localized: "chat_cancel", defaultValue: "Cancel", bundle: #bundle), systemImage: symbol(.close)) { onDismiss() }
                         .disabled(sending)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if sending {
                         ProgressView().tint(HydraColors.muted)
                     } else {
-                        Button("Send report", systemImage: symbol(.flag)) {
+                        Button(String(localized: "Send report", bundle: #bundle), systemImage: symbol(.flag)) {
                             if let reason { onSend(reason, details) }
                         }
                         .tint(HydraColors.muted)
@@ -255,13 +255,13 @@ private struct ReasonRow: View {
 
 private func reasonLabel(_ reason: ChatReportReason) -> String {
     switch reason {
-    case .harassment: "Harassment"
-    case .scam: "Scam or phishing"
-    case .sexualContent: "Sexual content"
-    case .hate: "Hate speech"
-    case .selfHarm: "Self-harm"
-    case .personalInformation: "Personal information"
-    case .other: "Other"
+    case .harassment: String(localized: "Harassment", bundle: #bundle)
+    case .scam: String(localized: "Scam or phishing", bundle: #bundle)
+    case .sexualContent: String(localized: "Sexual content", bundle: #bundle)
+    case .hate: String(localized: "Hate speech", bundle: #bundle)
+    case .selfHarm: String(localized: "Self-harm", bundle: #bundle)
+    case .personalInformation: String(localized: "Personal information", bundle: #bundle)
+    case .other: String(localized: "Other", bundle: #bundle)
     }
 }
 
@@ -282,7 +282,7 @@ struct EmojiPickerSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Go back", systemImage: symbol(.close)) { onDismiss() }
+                        Button(String(localized: "Go back", bundle: #bundle), systemImage: symbol(.close)) { onDismiss() }
                     }
                 }
         }
@@ -323,7 +323,7 @@ private struct EmojiPicker: View {
     var body: some View {
         VStack(spacing: 0) {
             if searchable {
-                HydraSearchField(text: $query, prompt: "Search emoji", clearLabel: "Clear search")
+                HydraSearchField(text: $query, prompt: String(localized: "Search emoji", bundle: #bundle), clearLabel: String(localized: "Clear search", bundle: #bundle))
                     .padding(.horizontal, 16)
                     .padding(.bottom, 8)
             }
@@ -355,7 +355,7 @@ private struct EmojiPicker: View {
                             .accessibilityAddTraits(entry.char == selected ? .isSelected : [])
                         }
                     } header: {
-                        Text(search.isEmpty ? categoryLabel(category) : "Search results")
+                        Text(search.isEmpty ? categoryLabel(category) : String(localized: "Search results", bundle: #bundle))
                             .textCase(.uppercase)
                             .font(HydraFont.overline)
                             .tracking(HydraFont.Tracking.overline)
@@ -370,10 +370,10 @@ private struct EmojiPicker: View {
                 .padding(.horizontal, 12)
                 if shown.isEmpty {
                     VStack(spacing: 4) {
-                        Text("No emoji found")
+                        Text("No emoji found", bundle: #bundle)
                             .font(HydraFont.titleSmall)
                             .foregroundStyle(HydraColors.muted)
-                        Text("Nothing matches “\(query.trimmingCharacters(in: .whitespacesAndNewlines))”. Try a shorter word.")
+                        Text("Nothing matches “\(query.trimmingCharacters(in: .whitespacesAndNewlines))”. Try a shorter word.", bundle: #bundle)
                             .font(HydraFont.bodySmall)
                             .foregroundStyle(HydraColors.secondary)
                             .multilineTextAlignment(.center)
@@ -411,13 +411,13 @@ private struct CategoryTab: View {
 
 private func categoryLabel(_ category: EmojiCategory) -> String {
     switch category {
-    case .recent: "Recent"
-    case .people: "Smileys & people"
-    case .nature: "Animals, nature & food"
-    case .activity: "Activities & games"
-    case .travel: "Travel & places"
-    case .objects: "Objects"
-    case .symbols: "Symbols"
+    case .recent: String(localized: "Recent", bundle: #bundle)
+    case .people: String(localized: "Smileys & people", bundle: #bundle)
+    case .nature: String(localized: "Animals, nature & food", bundle: #bundle)
+    case .activity: String(localized: "Activities & games", bundle: #bundle)
+    case .travel: String(localized: "Travel & places", bundle: #bundle)
+    case .objects: String(localized: "Objects", bundle: #bundle)
+    case .symbols: String(localized: "Symbols", bundle: #bundle)
     }
 }
 
@@ -465,12 +465,12 @@ struct LeavingHydraSheet: View {
                         .background(HydraColors.surfaceLow, in: Circle())
                 }
                 .accessibilityHidden(true)
-                Text("You're leaving Hydra")
+                Text("You're leaving Hydra", bundle: #bundle)
                     .font(HydraFont.titleLarge)
                     .foregroundStyle(HydraColors.muted)
                     .padding(.top, 16)
                     .padding(.bottom, 4)
-                Text("This link opens in your web browser.")
+                Text("This link opens in your web browser.", bundle: #bundle)
                     .font(HydraFont.body)
                     .foregroundStyle(HydraColors.secondary)
                     .multilineTextAlignment(.center)
@@ -478,7 +478,7 @@ struct LeavingHydraSheet: View {
             .padding(.horizontal, 24)
 
             VStack(alignment: .leading, spacing: 4) {
-                Label(secure ? "Secure connection" : "Not secure", hydraIcon: secure ? .lock : .unlock)
+                Label(secure ? String(localized: "Secure connection", bundle: #bundle) : String(localized: "Not secure", bundle: #bundle), hydraIcon: secure ? .lock : .unlock)
                     .font(HydraFont.labelMedium)
                     .foregroundStyle(secure ? HydraColors.successText : HydraColors.warning)
                 Text(host)
@@ -499,8 +499,8 @@ struct LeavingHydraSheet: View {
             .padding(.top, 20)
 
             Text(secure
-                ? "Links from friends can lead anywhere. Only continue if you trust this site."
-                : "This site doesn't use a secure connection. Anything you enter there can be seen by others on your network.")
+                ? String(localized: "Links from friends can lead anywhere. Only continue if you trust this site.", bundle: #bundle)
+                : String(localized: "This site doesn't use a secure connection. Anything you enter there can be seen by others on your network.", bundle: #bundle))
                 .font(HydraFont.bodySmall)
                 .foregroundStyle(HydraColors.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -509,7 +509,7 @@ struct LeavingHydraSheet: View {
 
             if secure {
                 Toggle(isOn: $trust) {
-                    Text("Don't ask again for \(Text(host).bold().foregroundStyle(HydraColors.muted))")
+                    Text("Don't ask again for \(Text(host).bold().foregroundStyle(HydraColors.muted))", bundle: #bundle)
                 }
                 .font(HydraFont.body)
                 .foregroundStyle(HydraColors.body)
@@ -520,10 +520,10 @@ struct LeavingHydraSheet: View {
             }
 
             HStack(spacing: 12) {
-                Button("Go back") { onDismiss() }
+                Button(String(localized: "Go back", bundle: #bundle)) { onDismiss() }
                     .hydraButton(.outline)
                     .frame(maxWidth: .infinity)
-                Button(secure ? "Open link" : "Open anyway", systemImage: symbol(.externalLink)) { onOpen(secure && trust) }
+                Button(secure ? String(localized: "Open link", bundle: #bundle) : String(localized: "Open anyway", bundle: #bundle), systemImage: symbol(.externalLink)) { onOpen(secure && trust) }
                     .hydraButton(.primary)
                     .frame(maxWidth: .infinity)
             }

@@ -131,13 +131,13 @@ struct ProfileContent: View {
                 titleVisibility: .visible,
                 presenting: dialog
             ) { shown in
-                Button(shown == .block ? "Block user" : "Undo friendship", role: .destructive) {
+                Button(shown == .block ? String(localized: "Block user", bundle: #bundle) : String(localized: "Undo friendship", bundle: #bundle), role: .destructive) {
                     if shown == .block { model.blockUser() } else { model.undoFriendship() }
                 }
-                Button("Cancel", role: .cancel) {}
+                Button(String(localized: "Cancel", bundle: #bundle), role: .cancel) {}
             } message: { shown in
                 let name = profile?.user.displayName ?? ""
-                Text(shown == .block ? "This will block \(name)" : "This will undo your friendship with \(name)")
+                Text(shown == .block ? String(localized: "This will block \(name)", bundle: #bundle) : String(localized: "This will undo your friendship with \(name)", bundle: #bundle))
             }
             .hydraSheet(isPresented: $reporting) {
                 ReportSheet(target: .profile) { reason, description in
@@ -173,15 +173,15 @@ struct ProfileContent: View {
                 ProgressView().tint(HydraColors.muted)
             }
         case .notFound:
-            EmptyState(icon: .user, title: "User not found", message: "This profile doesn't exist or is no longer available.")
+            EmptyState(icon: .user, title: String(localized: "User not found", bundle: #bundle), message: String(localized: "This profile doesn't exist or is no longer available.", bundle: #bundle))
         case .error:
-            EmptyState(icon: .globe, title: "Couldn't load this profile", message: "Check your connection and try again.") {
-                Button { model.retry() } label: { Label("Retry", hydraIcon: .sync) }
+            EmptyState(icon: .globe, title: String(localized: "Couldn't load this profile", bundle: #bundle), message: String(localized: "Check your connection and try again.", bundle: #bundle)) {
+                Button { model.retry() } label: { Label(String(localized: "Retry", bundle: #bundle), hydraIcon: .sync) }
                     .hydraButton(.outline, size: .regular)
             }
         case let .success(profile) where !account.signedIn && profile.relation == .myself:
             // Signed out, your own profile is only a placeholder.
-            SignInPrompt(icon: .user, title: "Sign in to see your profile", message: "Your games, playtime, reviews and souvenirs show up here.")
+            SignInPrompt(icon: .user, title: String(localized: "Sign in to see your profile", bundle: #bundle), message: String(localized: "Your games, playtime, reviews and souvenirs show up here.", bundle: #bundle))
         case let .success(profile):
             ProfileBody(
                 model: model,
@@ -212,12 +212,12 @@ struct ProfileContent: View {
         if let profile, account.signedIn || profile.relation != .myself {
             if profile.relation == .myself {
                 ToolbarItem(placement: .topBarTrailing) {
-                    ShareLink(item: shareText(profile)) { Label("Share profile", hydraIcon: .share) }
+                    ShareLink(item: shareText(profile)) { Label(String(localized: "Share profile", bundle: #bundle), hydraIcon: .share) }
                 }
             } else if bar.title(top: ProfileLayout.nameTop) > 0.5 {
                 // The hero's action row holds the menu; the bar offers it once that row has gone.
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu { menu(profile) } label: { Label("More options", hydraIcon: .moreVertical) }
+                    Menu { menu(profile) } label: { Label(String(localized: "More options", bundle: #bundle), hydraIcon: .moreVertical) }
                 }
             }
         }
@@ -229,7 +229,7 @@ struct ProfileContent: View {
             shareText: shareText(profile),
             onCopyFriendCode: { copyFriendCode(profile.user.id) },
             onReport: {
-                if account.signedIn { reporting = true } else { signInSnackbar("Sign in to report this profile") }
+                if account.signedIn { reporting = true } else { signInSnackbar(String(localized: "Sign in to report this profile", bundle: #bundle)) }
             },
             onUndoFriendship: { dialog = .undoFriendship },
             onBlock: { dialog = .block }
@@ -237,14 +237,15 @@ struct ProfileContent: View {
     }
 
     private func dialogTitle(_ profile: UserProfile?) -> String {
-        dialog == .block ? "Block \(profile?.user.displayName ?? "")?" : "Undo friendship?"
+        let name = profile?.user.displayName ?? ""
+        return dialog == .block ? String(localized: "Block \(name)?", bundle: #bundle) : String(localized: "Undo friendship?", bundle: #bundle)
     }
 
     /// Copies a friend code (a user's id, as on desktop) and says so.
     private func copyFriendCode(_ code: String) {
         UIPasteboard.general.string = code
         HydraHaptics.success()
-        toast(Toast("Friend code copied", style: .success))
+        toast(Toast(String(localized: "Friend code copied", bundle: #bundle), style: .success))
     }
 
     #if DEBUG
@@ -266,8 +267,8 @@ struct ProfileContent: View {
 /// Shares your friend code, or someone else's name and code.
 func shareText(_ profile: UserProfile) -> String {
     profile.relation == .myself
-        ? "Add me on Hydra! My friend code is \(profile.user.id)"
-        : "\(profile.user.displayName) on Hydra. Friend code: \(profile.user.id)"
+        ? String(localized: "Add me on Hydra! My friend code is \(profile.user.id)", bundle: #bundle)
+        : String(localized: "\(profile.user.displayName) on Hydra. Friend code: \(profile.user.id)", bundle: #bundle)
 }
 
 /// The loaded page: hero, identity, stats, strips, then the tabs, which stick under the bar.
@@ -431,7 +432,7 @@ struct ProfileBody: View {
             #endif
         }
         .fullscreenImageViewer(
-            images: [FullscreenImage(url: profile.user.avatarImageUrl(apiURL: apiURL), accessibilityLabel: "Profile picture of \(profile.user.displayName)")],
+            images: [FullscreenImage(url: profile.user.avatarImageUrl(apiURL: apiURL), accessibilityLabel: String(localized: "Profile picture of \(profile.user.displayName)", bundle: #bundle))],
             selection: $viewingAvatar
         )
         .sheet(isPresented: $showSort) {
@@ -477,19 +478,19 @@ struct ProfileBody: View {
                     .presentationDragIndicator(.visible)
                 }
                 .confirmationDialog(
-                    "Delete this souvenir?",
+                    String(localized: "Delete this souvenir?", bundle: #bundle),
                     isPresented: Binding(get: { deletingSouvenir != nil }, set: { if !$0 { deletingSouvenirId = nil } }),
                     titleVisibility: .visible,
                     presenting: deletingSouvenir
                 ) { souvenir in
-                    Button("Delete", role: .destructive) {
+                    Button(String(localized: "Delete", bundle: #bundle), role: .destructive) {
                         deletingSouvenirId = nil
                         if viewingKey == GalleryItem.souvenir(souvenir).key { viewingKey = nil }
                         model.deleteSouvenir(souvenir)
                     }
-                    Button("Cancel", role: .cancel) {}
+                    Button(String(localized: "Cancel", bundle: #bundle), role: .cancel) {}
                 } message: { _ in
-                    Text("The screenshot is removed from your profile. This can't be undone.")
+                    Text("The screenshot is removed from your profile. This can't be undone.", bundle: #bundle)
                 }
                 .hydraSheet(item: reportingBinding) { souvenir in
                     ReportSheet(target: .souvenir) { reason, description in
@@ -653,10 +654,10 @@ struct ProfileBody: View {
     private var viewerActions: GalleryViewerActions {
         let signedIn = account.signedIn
         let like: @MainActor (Souvenir) -> Void = { souvenir in
-            if signedIn { model.toggleSouvenirLike(souvenir) } else { signInSnackbar("Sign in to like this souvenir") }
+            if signedIn { model.toggleSouvenirLike(souvenir) } else { signInSnackbar(String(localized: "Sign in to like this souvenir", bundle: #bundle)) }
         }
         let likeScreenshot: @MainActor (Screenshot) -> Void = { shot in
-            if signedIn { model.toggleScreenshotLike(shot) } else { signInSnackbar("Sign in to like this souvenir") }
+            if signedIn { model.toggleScreenshotLike(shot) } else { signInSnackbar(String(localized: "Sign in to like this souvenir", bundle: #bundle)) }
         }
         let openScreenshot: @MainActor (Screenshot) -> Void = { shot in
             viewingKey = nil

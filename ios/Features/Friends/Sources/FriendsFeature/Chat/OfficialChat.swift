@@ -108,7 +108,7 @@ struct OfficialChatContent: View {
     @State private var edges = ListEdges()
     @State private var listWidth: CGFloat = 390
 
-    private static let name = "Hydra"
+    private static var name: String { String(localized: "Hydra", bundle: #bundle) }
 
     var body: some View {
         let thread = model.thread
@@ -118,7 +118,7 @@ struct OfficialChatContent: View {
             .background(HydraColors.background.ignoresSafeArea())
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
             .safeAreaBar(edge: .bottom) {
-                Text("Only Hydra can send messages here.")
+                Text("Only Hydra can send messages here.", bundle: #bundle)
                     .font(HydraFont.bodySmall)
                     .foregroundStyle(HydraColors.secondary)
                     .multilineTextAlignment(.center)
@@ -143,7 +143,7 @@ struct OfficialChatContent: View {
                 if appeared { model.onVisible(phase == .active) }
             }
             .onChange(of: edges.atBottom, initial: true) { _, atBottom in model.listMoved(atBottom: atBottom) }
-            .fullscreenImageViewer(images: viewerImages, selection: $viewerSelection, closeLabel: "Close image")
+            .fullscreenImageViewer(images: viewerImages, selection: $viewerSelection, closeLabel: String(localized: "Close image", bundle: #bundle))
     }
 
     @ViewBuilder
@@ -205,7 +205,7 @@ private struct OfficialTitle: View {
             VStack(alignment: .leading, spacing: 1) {
                 OfficialName()
                     .accessibilityAddTraits(.isHeader)
-                Text("Announcements from the Hydra team")
+                Text("Announcements from the Hydra team", bundle: #bundle)
                     .font(.caption)
                     .foregroundStyle(HydraColors.secondary)
                     .lineLimit(1)
@@ -224,14 +224,14 @@ private struct OfficialTitle: View {
 private struct OfficialName: View {
     var body: some View {
         HStack(spacing: 6) {
-            Text("Hydra")
+            Text("Hydra", bundle: #bundle)
                 .font(HydraFont.titleMedium.weight(.bold))
                 .foregroundStyle(HydraColors.muted)
                 .lineLimit(1)
             HydraIconImage(.checkCircle, size: 14, relativeTo: .caption)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(HydraColors.muted)
-                .accessibilityLabel("Official Hydra account")
+                .accessibilityLabel(String(localized: "Official Hydra account", bundle: #bundle))
         }
     }
 }
@@ -241,10 +241,10 @@ private struct OfficialEmpty: View {
         VStack(spacing: 8) {
             RecentOfficialAvatar(size: 56)
                 .padding(.bottom, 8)
-            Text("No messages yet")
+            Text("No messages yet", bundle: #bundle)
                 .font(HydraFont.titleMedium)
                 .foregroundStyle(HydraColors.muted)
-            Text("News and updates from Hydra will show up here.")
+            Text("News and updates from Hydra will show up here.", bundle: #bundle)
                 .font(HydraFont.body)
                 .foregroundStyle(HydraColors.secondary)
                 .multilineTextAlignment(.center)

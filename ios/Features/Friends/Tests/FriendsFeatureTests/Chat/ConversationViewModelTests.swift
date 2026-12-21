@@ -492,7 +492,7 @@ private func makeModel(
     @Test func theCounterShowsNearTheLimit() {
         #expect(composerCounter(length: 1_799) == nil)
         // Grouped in the device locale, as Android's `NumberFormat.getIntegerInstance()`.
-        #expect(composerCounter(length: 1_800) == "\(1_800.formatted()) / \(2_000.formatted())")
+        #expect(composerCounter(length: 1_800) == "\(1_800.formatted(.number.locale(DeviceLocale.current))) / \(2_000.formatted(.number.locale(DeviceLocale.current)))")
         #expect(draftLength("  🔥 ") == 2)
     }
 

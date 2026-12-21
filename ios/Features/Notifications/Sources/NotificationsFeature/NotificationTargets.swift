@@ -3,58 +3,40 @@ import HydraData
 import HydraModel
 import HydraUI
 
-/// What a notification says, Android's `Resources.notificationText`. English plurals: one for 1,
-/// other for everything else.
+/// What a notification says, Android's `Resources.notificationText`.
 public func notificationText(for kind: NotificationKind) -> String {
-    func plural(_ count: Int, one: String, other: String) -> String { count == 1 ? one : other }
     switch kind {
     case let .friendRequestReceived(user):
-        return "\(user.displayName) sent you a friend request"
+        return String(localized: "\(user.displayName) sent you a friend request", bundle: #bundle)
     case let .friendRequestAccepted(user):
-        return "\(user.displayName) accepted your friend request"
+        return String(localized: "\(user.displayName) accepted your friend request", bundle: #bundle)
     case let .badgeReceived(badgeTitle):
-        return "You earned a new badge: \(badgeTitle)"
+        return String(localized: "You earned a new badge: \(badgeTitle)", bundle: #bundle)
     case let .reviewUpvoted(_, gameTitle, _, count):
-        return plural(
-            count,
-            one: "Your review of \(gameTitle) got an upvote",
-            other: "Your review of \(gameTitle) got \(count) upvotes"
-        )
+        return String(localized: "Your review of \(gameTitle) got \(count) upvotes", bundle: #bundle)
     case let .reviewReplied(_, gameTitle, _, authorName):
-        return "\(authorName) replied to your review of \(gameTitle)"
+        return String(localized: "\(authorName) replied to your review of \(gameTitle)", bundle: #bundle)
     case let .replyUpvoted(_, gameTitle, _, count):
-        return plural(
-            count,
-            one: "Your reply on \(gameTitle) got an upvote",
-            other: "Your reply on \(gameTitle) got \(count) upvotes"
-        )
+        return String(localized: "Your reply on \(gameTitle) got \(count) upvotes", bundle: #bundle)
     case let .souvenirLiked(gameTitle, achievementName, count, _, _):
         let name = achievementName ?? gameTitle
-        return plural(
-            count,
-            one: "Someone liked your souvenir of \(name)",
-            other: "\(count) people liked your souvenir of \(name)"
-        )
+        return String(localized: "\(count) people liked your souvenir of \(name)", bundle: #bundle)
     case let .screenshotLiked(_, count, _):
-        return plural(count, one: "Someone liked your screenshot", other: "\(count) people liked your screenshot")
+        return String(localized: "\(count) people liked your screenshot", bundle: #bundle)
     case let .screenshotCommented(_, commenterName, _):
-        return "\(commenterName) commented on your screenshot"
+        return String(localized: "\(commenterName) commented on your screenshot", bundle: #bundle)
     case let .screenshotCommentUpvoted(_, count, _):
-        return plural(count, one: "Your comment got an upvote", other: "Your comment got \(count) upvotes")
+        return String(localized: "Your comment got \(count) upvotes", bundle: #bundle)
     case let .cloudGiftReceived(buyerName, months, _):
-        return plural(
-            months,
-            one: "\(buyerName) gifted you \(months) month of Hydra Cloud",
-            other: "\(buyerName) gifted you \(months) months of Hydra Cloud"
-        )
+        return String(localized: "\(buyerName) gifted you \(months) months of Hydra Cloud", bundle: #bundle)
     case let .retroAchievementsSyncFailed(_, gameTitle):
-        return "Couldn't sync RetroAchievements for \(gameTitle)"
+        return String(localized: "Couldn't sync RetroAchievements for \(gameTitle)", bundle: #bundle)
     case .retroAchievementsCredentialsInvalid:
-        return "Your RetroAchievements login stopped working. Reconnect it on desktop."
+        return String(localized: "Your RetroAchievements login stopped working. Reconnect it on desktop.", bundle: #bundle)
     case .retroAchievementsCredentialsRestored:
-        return "Your RetroAchievements connection works again"
+        return String(localized: "Your RetroAchievements connection works again", bundle: #bundle)
     case .other:
-        return "You have a new notification"
+        return String(localized: "You have a new notification", bundle: #bundle)
     }
 }
 

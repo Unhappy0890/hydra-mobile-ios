@@ -1,4 +1,5 @@
 import SwiftUI
+import HydraData
 import HydraDesign
 import HydraModel
 import HydraUI
@@ -92,7 +93,7 @@ struct DayDivider: View {
 /// Before the first message that came in unread.
 struct NewMessagesDivider: View {
     var body: some View {
-        ChatDivider(label: "New messages", text: HydraColors.muted, line: HydraColors.muted.opacity(0.4), tracking: 0)
+        ChatDivider(label: String(localized: "New messages", bundle: #bundle), text: HydraColors.muted, line: HydraColors.muted.opacity(0.4), tracking: 0)
     }
 }
 
@@ -126,10 +127,10 @@ func dayLabel(
     _ day: ChatDay,
     today: ChatDay = ChatDay(epochMillis: currentEpochMillis(), timeZone: .current),
     timeZone: TimeZone = .current,
-    locale: Locale = .current
+    locale: Locale = DeviceLocale.current
 ) -> String {
-    if day == today { return "Today" }
-    if day == today.previous(in: timeZone) { return "Yesterday" }
+    if day == today { return String(localized: "Today", bundle: #bundle) }
+    if day == today.previous(in: timeZone) { return String(localized: "Yesterday", bundle: #bundle) }
     let formatter = DateFormatter()
     formatter.locale = locale
     formatter.timeZone = timeZone
@@ -164,7 +165,7 @@ struct JumpToLatest: View {
                     .accessibilityHidden(true)
             }
         }
-        .accessibilityLabel(unseen == 1 ? "Jump to 1 new message" : unseen > 0 ? "Jump to \(unseen) new messages" : "Jump to latest messages")
+        .accessibilityLabel(unseen > 0 ? String(localized: "Jump to \(unseen) new messages", bundle: #bundle) : String(localized: "Jump to latest messages", bundle: #bundle))
     }
 }
 
@@ -174,10 +175,10 @@ struct LoadFailed: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text("Couldn't load messages.")
+            Text("Couldn't load messages.", bundle: #bundle)
                 .font(HydraFont.body)
                 .foregroundStyle(HydraColors.secondary)
-            Button("Retry") { onRetry() }
+            Button(String(localized: "Retry", bundle: #bundle)) { onRetry() }
                 .hydraButton(.outline, size: .regular)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

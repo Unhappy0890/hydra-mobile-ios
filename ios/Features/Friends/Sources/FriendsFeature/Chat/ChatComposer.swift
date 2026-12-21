@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import PhotosUI
+import HydraData
 import HydraDesign
 import HydraModel
 import HydraUI
@@ -28,20 +29,17 @@ func composerHint(
     typing: Bool,
     offline: Bool
 ) -> ComposerHint? {
-    if !canSend { return ComposerHint(text: "You can only message friends. Your history with \(friendName) stays here.", error: false) }
-    if coolingDown { return ComposerHint(text: "You're sending messages too fast. Wait a moment before sending more.", error: true) }
+    if !canSend { return ComposerHint(text: String(localized: "You can only message friends. Your history with \(friendName) stays here.", bundle: #bundle), error: false) }
+    if coolingDown { return ComposerHint(text: String(localized: "You're sending messages too fast. Wait a moment before sending more.", bundle: #bundle), error: true) }
     if let imageError { return ComposerHint(text: imageErrorText(imageError), error: true) }
     switch reactionHint {
-    case .rateLimited: return ComposerHint(text: "You're reacting too fast. Wait a moment and try again.", error: true)
-    case .failed: return ComposerHint(text: "Couldn't save your reaction. Try again.", error: true)
+    case .rateLimited: return ComposerHint(text: String(localized: "You're reacting too fast. Wait a moment and try again.", bundle: #bundle), error: true)
+    case .failed: return ComposerHint(text: String(localized: "Couldn't save your reaction. Try again.", bundle: #bundle), error: true)
     case nil: break
     }
-    if tooLongBy > 0 {
-        let unit = tooLongBy == 1 ? "character" : "characters"
-        return ComposerHint(text: "Too long to send. Remove \(tooLongBy) \(unit).", error: true)
-    }
-    if typing { return ComposerHint(text: "\(friendName) is typing…", error: false, kind: .typing) }
-    if offline { return ComposerHint(text: "\(friendName) is offline. They'll see your messages when they're back.", error: false, kind: .offline) }
+    if tooLongBy > 0 { return ComposerHint(text: String(localized: "Too long to send. Remove \(tooLongBy) characters.", bundle: #bundle), error: true) }
+    if typing { return ComposerHint(text: String(localized: "\(friendName) is typing…", bundle: #bundle), error: false, kind: .typing) }
+    if offline { return ComposerHint(text: String(localized: "\(friendName) is offline. They'll see your messages when they're back.", bundle: #bundle), error: false, kind: .offline) }
     return nil
 }
 
@@ -57,7 +55,7 @@ func isSendable(length: Int, hasImages: Bool, coolingDown: Bool, preparingImages
 
 /// "1,850 / 2,000" once the draft nears the limit.
 func composerCounter(length: Int) -> String? {
-    length >= messageCounterFrom ? "\(length.formatted()) / \(messageMaxLength.formatted())" : nil
+    length >= messageCounterFrom ? "\(length.formatted(.number.locale(DeviceLocale.current))) / \(messageMaxLength.formatted(.number.locale(DeviceLocale.current)))" : nil
 }
 
 /// The emoji panel's height for a keyboard that covers `keyboardOverlap` of the window: what it
@@ -268,7 +266,7 @@ struct Composer: View {
         .foregroundStyle(canSend && images.count < imagesPerMessage ? HydraColors.muted : HydraColors.disabled)
         .disabled(!canSend || model.preparingImages || images.count >= imagesPerMessage)
         .glassEffect(.regular.interactive(), in: Circle())
-        .accessibilityLabel("Add images")
+        .accessibilityLabel(String(localized: "Add images", bundle: #bundle))
         .photosPicker(isPresented: $pickingImages, selection: $picked, maxSelectionCount: imagesPerMessage, selectionBehavior: .ordered, matching: .images)
     }
 
@@ -281,7 +279,7 @@ struct Composer: View {
         cooldownProgress: Double
     ) -> some View {
         let shape = RoundedRectangle(cornerRadius: barHeight / 2, style: .continuous)
-        let placeholder = "Message \(friendName)"
+        let placeholder = String(localized: "Message \(friendName)", bundle: #bundle)
         let showSend = !draft.isEmpty || !images.isEmpty || cooldownSeconds > 0
         return VStack(alignment: .leading, spacing: 0) {
             if !images.isEmpty {
@@ -322,7 +320,7 @@ struct Composer: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(canSend ? HydraColors.secondary : HydraColors.disabled)
                 .disabled(!canSend)
-                .accessibilityLabel(emojiPanel == .open ? "Show keyboard" : "Add emoji")
+                .accessibilityLabel(emojiPanel == .open ? String(localized: "Show keyboard", bundle: #bundle) : String(localized: "Add emoji", bundle: #bundle))
                 .padding(.bottom, (barHeight - controlSize) / 2)
                 if showSend {
                     SendButton(
@@ -395,7 +393,7 @@ private struct SendButton: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
-        .accessibilityLabel("Send message")
+        .accessibilityLabel(String(localized: "chat_send", defaultValue: "Send message", bundle: #bundle))
     }
 }
 
@@ -414,10 +412,16 @@ private struct ReplyStrip: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(HydraColors.secondary)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Replying to \(Text(replyTo.fromMe ? "yourself" : friendName).bold().foregroundStyle(HydraColors.muted))")
-                            .font(.caption)
-                            .foregroundStyle(HydraColors.secondary)
-                            .lineLimit(1)
+                        Group {
+                            if replyTo.fromMe {
+                                Text("Replying to yourself", bundle: #bundle)
+                            } else {
+                                Text("Replying to \(Text(friendName).bold().foregroundStyle(HydraColors.muted))", bundle: #bundle)
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(HydraColors.secondary)
+                        .lineLimit(1)
                         Text(replyTo.text.isEmpty ? chatImagesLabel(replyTo.images.count) : replyTo.text)
                             .font(HydraFont.bodySmall)
                             .foregroundStyle(HydraColors.body)
@@ -429,7 +433,7 @@ private struct ReplyStrip: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Show the message you're replying to")
+            .accessibilityHint(String(localized: "Show the message you're replying to", bundle: #bundle))
             Button(action: onCancel) {
                 HydraIconImage(.close)
                     .font(.footnote.weight(.semibold))
@@ -438,7 +442,7 @@ private struct ReplyStrip: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Cancel reply")
+            .accessibilityLabel(String(localized: "Cancel reply", bundle: #bundle))
         }
         .padding(.leading, 14)
         .padding(.vertical, 2)
