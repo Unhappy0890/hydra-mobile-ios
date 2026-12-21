@@ -733,6 +733,28 @@
         }
       }
     },
+    "%lld new" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novedades: %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld novos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новых: %lld"
+          }
+        }
+      }
+    },
     "%lld of %lld" : {
       "localizations" : {
         "es" : {
