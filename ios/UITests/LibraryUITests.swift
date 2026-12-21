@@ -46,6 +46,34 @@ final class LibraryUITests: HydraUITestCase {
         XCTAssertTrue(app.navigationBars["Hades"].waitForExistence(timeout: timeout), "The sheet's header didn't open the game page")
     }
 
+    @MainActor
+    func testPropertiesShowArtworkAndPlaytimeEditsAtOnce() {
+        let app = launch(route: "tab.library")
+        app.libraryCard("Hades").waitOrFail(timeout).press(forDuration: 1.0)
+        app.buttons["Properties"].waitOrFail(timeout).tap()
+
+        app.buttons["Artwork option 1"].waitOrFail(timeout).tap()
+        XCTAssertTrue(app.staticTexts["Artwork updated"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.staticTexts["Custom"].waitForExistence(timeout: timeout), "The cover still shows Default after picking one")
+        snapshot(app, "properties-artwork-picked")
+
+        app.buttons["Use default"].tap()
+        XCTAssertTrue(app.staticTexts["Artwork reset to default"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.staticTexts["Default"].waitForExistence(timeout: timeout), "The cover still shows Custom after Use default")
+
+        app.buttons["Change"].tap()
+        let hours = app.textFields["hours"].waitOrFail(timeout)
+        hours.tap()
+        hours.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "300")
+        app.buttons.matching(identifier: "Update playtime").firstMatch.tap()
+        let played = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "You played for 3")).firstMatch
+        XCTAssertTrue(played.waitForExistence(timeout: timeout), "The Playtime row kept the old value")
+        snapshot(app, "properties-playtime-updated")
+
+        app.buttons["Change"].tap()
+        XCTAssertEqual(app.textFields["hours"].waitOrFail(timeout).value as? String, "300", "Change opened with the old playtime")
+    }
+
     /// The toolbar's Sort & filter opens the sheet; a sort picked there applies to the grid.
     @MainActor
     func testSortAndFilterSheetSortsTheGrid() {
