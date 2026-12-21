@@ -27,6 +27,7 @@
     <string name="settings_version">Версия %1$s</string>
     <string name="settings_usage_analytics">Данные об использовании</string>
     <string name="settings_usage_analytics_subtitle">Отправлять статистику использования для улучшения Hydra</string>
+    <string name="settings_language">Язык</string>
     <string name="settings_privacy_policy">Политика конфиденциальности</string>
     <string name="settings_terms_of_use">Условия использования</string>
     <string name="settings_trademark_notice">Hydra не связана с Valve, Epic Games или какими-либо издателями игр. Названия игр, изображения и товарные знаки принадлежат их владельцам.</string>
