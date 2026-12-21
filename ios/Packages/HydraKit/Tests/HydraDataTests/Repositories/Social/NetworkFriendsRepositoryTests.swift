@@ -1,6 +1,7 @@
 import Foundation
 import HydraModel
 import HydraNetwork
+import Synchronization
 import Testing
 @testable import HydraData
 
@@ -15,6 +16,16 @@ import Testing
              "backgroundImageUrl":"https://cdn.example/ana-banner.jpg",
              "currentGame":{"objectId":"1030300","shop":"steam","title":"Silksong","sessionDurationInSeconds":600}},
             {"id":"Fr000002","displayName":"Bia","isOnline":false}]}
+        """#
+
+    private static let ownFriend = #"""
+        {"totalFriends":1,"friends":[{"id":"Fr000001","displayName":"Ana","isOnline":true}]}
+        """#
+
+    private static let ownAndAcceptedFriends = #"""
+        {"totalFriends":2,"friends":[
+            {"id":"Fr000001","displayName":"Ana","isOnline":true},
+            {"id":"Us000004","displayName":"Duda","isOnline":true}]}
         """#
 
     private static let twoRequests = #"""
@@ -134,6 +145,34 @@ import Testing
         try await waitUntil { server.requests(method: "GET", path: "/profile/friends").count == before + 1 }
         try await Task.sleep(for: .milliseconds(200))
         #expect(server.requests(method: "GET", path: "/profile/friends").count == before + 1)
+    }
+
+    @Test func anAnsweredRequestReloadsFriendsToo() async throws {
+        let server = StubServer()
+        let accepted = Mutex(false)
+        server.on("/profile/friends") { _ in
+            .json(accepted.withLock { $0 } ? Self.ownAndAcceptedFriends : Self.ownFriend)
+        }
+        server.on("/profile/friend-requests") { _ in
+            .json(accepted.withLock { $0 } ? "[]" : #"[{"id":"Us000004","displayName":"Duda","type":"SENT"}]"#)
+        }
+        let signals = FriendSignals()
+        let friends = NetworkFriendsRepository(
+            api: server.api,
+            session: TestSession(signedIn: true),
+            offline: offline.store,
+            network: network,
+            friendSignals: signals
+        )
+        _ = try await firstValue(of: friends.friends()) { $0.count == 1 }
+        _ = try await firstValue(of: friends.requests()) { $0.count == 1 }
+
+        accepted.withLock { $0 = true }
+        signals.emit(.requests)
+
+        let list = try await firstValue(of: friends.friends()) { $0.count == 2 }
+        #expect(list.map(\.user.id) == ["Fr000001", "Us000004"])
+        _ = try await firstValue(of: friends.requests()) { $0.isEmpty }
     }
 
     @Test func signingOutEmptiesTheLists() async throws {
