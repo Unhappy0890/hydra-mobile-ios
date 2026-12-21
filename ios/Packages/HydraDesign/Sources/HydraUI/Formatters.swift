@@ -29,7 +29,10 @@ public func formatRelativeTime(
     locale: Locale = DeviceLocale.current
 ) -> String {
     let age = now - epochMillis
-    if age < RelativeTime.minute && resolution <= RelativeTime.minute { return String(localized: "Now", bundle: #bundle) }
+    if age < RelativeTime.minute && resolution <= RelativeTime.minute {
+        let now = String(localized: "Now", bundle: #bundle)
+        return inSentence ? now.prefix(1).lowercased(with: locale) + now.dropFirst() : now
+    }
     let relative = RelativeDateTimeFormatter()
     relative.locale = locale
     relative.formattingContext = inSentence ? .middleOfSentence : .beginningOfSentence

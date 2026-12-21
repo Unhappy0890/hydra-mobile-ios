@@ -130,6 +130,7 @@ import HydraData
 
     @Test func inSentenceDropsTheCapital() {
         let day = 24 * 60 * minute
+        #expect(relative(0, inSentence: true) == "now")
         #expect(relative(day, inSentence: true) == "yesterday")
         #expect(relative(3 * day, inSentence: true) == "3 days ago")
         #expect(relative(7 * day, inSentence: true) == "Dec 8, 2025")
