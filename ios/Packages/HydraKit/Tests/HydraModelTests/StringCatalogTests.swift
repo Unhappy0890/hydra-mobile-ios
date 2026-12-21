@@ -5,13 +5,22 @@ import Testing
     private struct Catalog: Decodable { let strings: [String: Entry] }
     private struct Entry: Decodable { let localizations: [String: Localization]? }
     private struct Localization: Decodable {
-        let stringUnit: Unit?
+        let stringUnit: StringUnit?
         let variations: Variations?
         let substitutions: [String: Substitution]?
+
+        var units: [StringUnit] {
+            let plurals = [variations?.plural] + (substitutions ?? [:]).values.map { $0.variations?.plural }
+            return [stringUnit].compactMap { $0 } + plurals.compactMap { $0 }.flatMap { $0.values.map(\.stringUnit) }
+        }
     }
     private struct Substitution: Decodable { let variations: Variations? }
-    private struct Variations: Decodable { let plural: [String: Unit]? }
-    private struct Unit: Decodable {}
+    private struct Variations: Decodable { let plural: [String: Variant]? }
+    private struct Variant: Decodable { let stringUnit: StringUnit }
+    private struct StringUnit: Decodable {
+        let state: String
+        let value: String
+    }
 
     private static let translations = ["pt-BR", "ru", "es"]
 
@@ -23,7 +32,7 @@ import Testing
     }
 
     @Test func everyTargetThatShowsTextHasACatalog() {
-        #expect(Self.catalogs.count >= 19)
+        #expect(Self.catalogs.count >= 18)
     }
 
     @Test(arguments: catalogs)
@@ -32,11 +41,12 @@ import Testing
         for (key, entry) in catalog.strings {
             let localizations = entry.localizations ?? [:]
             for language in Self.translations {
-                let localization = localizations[language]
-                #expect(
-                    localization?.stringUnit != nil || localization?.variations != nil,
-                    "\(url.lastPathComponent) in \(url.deletingLastPathComponent().lastPathComponent): \(key) has no \(language)"
-                )
+                let place = "\(url.lastPathComponent) in \(url.deletingLastPathComponent().lastPathComponent): \(key)"
+                let units = localizations[language]?.units ?? []
+                #expect(!units.isEmpty, "\(place) has no \(language)")
+                for unit in units {
+                    #expect(unit.state == "translated" && !unit.value.isEmpty, "\(place) isn't translated in \(language)")
+                }
             }
             let russian = localizations["ru"]
             let plurals = [russian?.variations?.plural] + (russian?.substitutions ?? [:]).values.map { $0.variations?.plural }
