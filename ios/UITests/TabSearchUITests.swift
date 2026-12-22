@@ -1,6 +1,5 @@
 import XCTest
 
-/// The search in the Friends and Library top bars.
 final class TabSearchUITests: HydraUITestCase {
     private struct TabSearch {
         let route: String
