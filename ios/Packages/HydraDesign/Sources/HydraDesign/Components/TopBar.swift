@@ -26,12 +26,18 @@ public struct HydraTopBarButton: View {
         let inset = (HydraTopBar.buttonSize - HydraTopBar.iconSize) / 2
         Button(action: action) {
             Image(systemName: systemImage)
+                .font(.system(size: 17, weight: .medium))
+                .imageScale(.large)
+                .foregroundStyle(HydraColors.muted)
                 .frame(width: HydraTopBar.iconSize, height: HydraTopBar.iconSize)
                 .frame(width: HydraTopBar.buttonSize, height: HydraTopBar.buttonSize)
-                .glassEffect(.regular.interactive(), in: .circle)
+                .hydraGlass(in: .circle)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
+        .accessibilityShowsLargeContentViewer {
+            Label(title, systemImage: systemImage)
+        }
         .overlay(alignment: .topTrailing) {
             if badge > 0 {
                 CountBadge(min(badge, CountBadge.max))
