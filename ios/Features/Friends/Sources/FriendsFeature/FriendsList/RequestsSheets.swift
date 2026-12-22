@@ -10,6 +10,7 @@ struct RequestsBar: View {
     let onAddFriendClick: () -> Void
     /// Android's 52 dp, grown with Dynamic Type.
     @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 52
+    private static let stackedRowHeight: CGFloat = 52
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: HydraRadius.medium, style: .continuous)
@@ -48,7 +49,8 @@ struct RequestsBar: View {
             }
             .padding(.leading, 14)
             .padding(.trailing, 8)
-            .frame(maxWidth: stacked ? .infinity : nil, minHeight: stacked ? height : nil, maxHeight: .infinity, alignment: .leading)
+            .padding(.vertical, stacked ? 8 : 0)
+            .frame(maxWidth: stacked ? .infinity : nil, minHeight: stacked ? Self.stackedRowHeight : nil, maxHeight: .infinity, alignment: .leading)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -67,7 +69,8 @@ struct RequestsBar: View {
             }
             .padding(.leading, 14)
             .padding(.trailing, 18)
-            .frame(maxWidth: stacked ? .infinity : nil, minHeight: stacked ? height : nil, maxHeight: .infinity, alignment: .leading)
+            .padding(.vertical, stacked ? 8 : 0)
+            .frame(maxWidth: stacked ? .infinity : nil, minHeight: stacked ? Self.stackedRowHeight : nil, maxHeight: .infinity, alignment: .leading)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
