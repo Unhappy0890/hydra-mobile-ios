@@ -103,6 +103,8 @@ private struct FirstResponderFocus: UIViewRepresentable {
         var focus = Binding.constant(false)
         var wanted = false
         private weak var field: UITextField?
+        private static let lookupAttempts = 10
+        private static let lookupPause = Duration.milliseconds(50)
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -110,11 +112,15 @@ private struct FirstResponderFocus: UIViewRepresentable {
         }
 
         func applyAfterUpdate() {
-            Task { apply() }
+            Task {
+                for _ in 1...Self.lookupAttempts where window != nil {
+                    if let field = field ?? fieldBesideAnchor() { return apply(to: field) }
+                    try? await Task.sleep(for: Self.lookupPause)
+                }
+            }
         }
 
-        private func apply() {
-            guard window != nil, let field = field ?? nearestField() else { return }
+        private func apply(to field: UITextField) {
             if wanted, !field.isFirstResponder {
                 field.becomeFirstResponder()
             } else if !wanted, field.isFirstResponder {
@@ -122,17 +128,12 @@ private struct FirstResponderFocus: UIViewRepresentable {
             }
         }
 
-        private func nearestField() -> UITextField? {
-            var ancestor = superview
-            while let view = ancestor {
-                if let found = Self.firstField(in: view) {
-                    found.addTarget(self, action: #selector(editingChanged), for: [.editingDidBegin, .editingDidEnd])
-                    field = found
-                    return found
-                }
-                ancestor = view.superview
-            }
-            return nil
+        private func fieldBesideAnchor() -> UITextField? {
+            let host = superview
+            guard let container = host?.superview, let found = Self.firstField(in: container) else { return nil }
+            found.addTarget(self, action: #selector(editingChanged), for: [.editingDidBegin, .editingDidEnd])
+            field = found
+            return found
         }
 
         private static func firstField(in view: UIView) -> UITextField? {
