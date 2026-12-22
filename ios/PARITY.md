@@ -655,7 +655,8 @@ Part A: everything except `chat/` (conversation row/list items, MessagesViewMode
 
 #### Requests / Add friend bar
 - [x] Rounded (8) 52dp bar, SurfaceLow, 1dp border, split by 1x24 divider; left half "Requests" (`friends_section_requests`) with user-plus icon, right half "+ Add friend" (`friends_add_friend`) — `FriendsScreen.kt:625`
-  ↳ iOS: the bar's height grows with Dynamic Type, and when the two halves don't fit side by side (the accessibility sizes) they stack, Requests above Add friend with a divider between, so neither label truncates. Android keeps one fixed 52dp row (not checked on a device at 2×).
+- [x] Large text: the two halves stack, Requests above Add friend with a 1dp divider between; each stacked row is at least 52dp with 8dp above and below its content, so a long label wraps instead of being cut. The one-row layout is unchanged (`FriendsScreen.kt` `RequestsBar`)
+  ↳ iOS: stacks when the halves don't fit side by side (`ViewThatFits`, the accessibility sizes in English), where Android stacks from `isLargeText()` (fontScale > 1.3). The one-row bar's height still grows with Dynamic Type.
 - [x] ⚠︎ Count badge on Requests = number of RECEIVED requests only (sent not counted), capped via `coerceAtMost(99)`, hidden at 0; a11y label "Requests, N" (or "Requests") — `FriendsScreen.kt:515`, `FriendsScreen.kt:644`, `FriendsScreen.kt:653`
 - [x] Requests half opens Requests sheet; Add friend half opens Add friend sheet — `FriendsScreen.kt:348`
 
@@ -1655,7 +1656,7 @@ No analytics events are fired anywhere in this module (grep for analytics/postho
 - [ ] Top bar (56dp): Hydra logo left (34x30, muted); right: Search icon (a11y `leaderboards_search` "Search") -> `AppRoute.search`; shares the search-header shared-element transition (`sharesSearchHeader = true`) — `LeaderboardsScreen.kt:109`, `BoardUi.kt:141`
   ↳ iOS: every tab root uses a large navigation title, so "Rankings" replaces the logo row; Search is a toolbar button (→ `AppRoute.search`) that the search screen zooms out of (`.sharedSearchHeader()`, on the Rankings root only, as Android's `sharesSearchHeader`).
 - [x] Bell icon only when signed in (a11y `leaderboards_notifications` "Notifications"; with badge>0 a11y plural `leaderboards_notifications_unread` "Notifications, %d unread") -> `AppRoute.notifications`; CountBadge shows min(count, 99) — `BoardUi.kt:169-186`
-  ↳ iOS: the count is the toolbar's system `.badge`, which grows with the text size; at the accessibility sizes it covers most of the bell, and `.dynamicTypeSize` on the button doesn't reach it (accepted deviation, same on Home).
+  ↳ iOS: the count is the toolbar's system `.badge`, which grows with the text size; at the accessibility sizes it covers most of the bell, and `.dynamicTypeSize` on the button doesn't reach it (accepted deviation, same on Home). Android's `CountBadge` stays an 18dp pill at the button's corner at any font scale, so it never covers the bell; at 2× its digit is clipped.
 - [x] My avatar after the bell, signed in and `me` loaded, on the Rankings root only (a11y `leaderboards_your_profile` "Your profile") -> your profile — `BoardUi.kt:166`, `LeaderboardsScreen.kt:120`
   ↳ iOS: the shared `MyAvatarToolbarItem`, as on Home, Library and Friends.
 - [x] Header: title `leaderboards_title` "Rankings" (bold headlineMedium, heading trait) + period menu button on the right (wraps below on narrow/large text via FlowRow) — `LeaderboardsScreen.kt:176`
