@@ -78,6 +78,51 @@ final class SearchUITests: HydraUITestCase {
     }
 
     @MainActor
+    func testCancelledBackSwipeKeepsASubmittedSearch() {
+        let app = launch()
+        submitThenCancelABackSwipe(app)
+        XCTAssertTrue(Flow.until { field(app).value as? String == "witcher" }, "The query didn't come back after a cancelled back swipe")
+        Flow.pause(2)
+        snapshot(app, "search-cancelled-swipe-submitted")
+        XCTAssertEqual(field(app).value as? String, "witcher", "The query didn't stay after a cancelled back swipe")
+        XCTAssertFalse(Flow.keyboardShown(app), "A cancelled back swipe raised the keyboard")
+        XCTAssertTrue(resultsHeader(app).exists, "A cancelled back swipe changed the results")
+        field(app).tap()
+        XCTAssertTrue(Flow.until { Flow.keyboardShown(app) }, "Tapping the field didn't raise the keyboard")
+        XCTAssertEqual(field(app).value as? String, "witcher", "Tapping the field lost the query")
+        app.backButton.tap()
+        app.buttons["Search games"].waitOrFail(timeout, "Back didn't return to Home")
+        XCTAssertTrue(Flow.until { !Flow.keyboardShown(app) }, "The keyboard stayed up over Home")
+        XCTAssertFalse(field(app).exists, "The search field stayed over Home")
+    }
+
+    @MainActor
+    func testClearingTheFieldAfterACancelledBackSwipe() {
+        let app = launch()
+        submitThenCancelABackSwipe(app)
+        XCTAssertTrue(Flow.until { field(app).value as? String == "witcher" }, "The query didn't come back after a cancelled back swipe")
+        field(app).buttons["Clear text"].tap()
+        XCTAssertTrue(Flow.labelled(app.buttons, beginsWith: "Surprise me").waitForExistence(timeout: timeout), "Clearing the field kept the old results")
+        field(app).typeText("hades")
+        XCTAssertTrue(Flow.until { suggestionsShown(app) }, "Typing after clearing showed no suggestions")
+        XCTAssertEqual(field(app).value as? String, "hades", "The field dropped what was typed after clearing")
+    }
+
+    @MainActor
+    private func submitThenCancelABackSwipe(_ app: XCUIApplication) {
+        app.buttons["Search games"].waitOrFail(timeout).tap()
+        field(app).waitOrFail(timeout, "No search field")
+        XCTAssertTrue(Flow.until { Flow.keyboardShown(app) }, "The field didn't take focus on open")
+        field(app).typeText("witcher")
+        XCTAssertTrue(Flow.until { suggestionsShown(app) }, "Typing showed no suggestions")
+        field(app).typeText("\n")
+        XCTAssertTrue(resultsHeader(app).waitForExistence(timeout: timeout), "Submitting didn't show the results list")
+        XCTAssertTrue(Flow.until { !Flow.keyboardShown(app) }, "Submitting kept the keyboard up")
+        app.cancelledSwipeBackFromEdge()
+        XCTAssertTrue(field(app).waitForExistence(timeout: timeout), "The back swipe didn't cancel")
+    }
+
+    @MainActor
     func testNextSuggestionOpensAnotherGame() {
         let app = launch(route: "search")
         Flow.labelled(app.buttons, beginsWith: "Surprise me").waitOrFail(timeout, "No Surprise me card").tap()
