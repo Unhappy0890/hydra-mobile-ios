@@ -19,6 +19,42 @@ final class SearchUITests: HydraUITestCase {
     }
 
     @MainActor
+    private func clearButton(_ app: XCUIApplication) -> XCUIElement {
+        app.navigationBars.buttons["Clear search"]
+    }
+
+    @MainActor
+    func testBackButtonAndFieldShareARow() {
+        let app = launch()
+        app.buttons["Search games"].waitOrFail(timeout).tap()
+        field(app).waitOrFail(timeout, "No search field")
+        XCTAssertTrue(Flow.until { Flow.keyboardShown(app) }, "The field didn't take focus on open")
+        let back = app.backButton.waitOrFail(timeout, "No back button").frame
+        let search = field(app).frame
+        XCTAssertEqual(back.midY, search.midY, accuracy: 2, "The back button and the field aren't in one row")
+        XCTAssertGreaterThan(search.minX, back.maxX, "The field overlaps the back button")
+        XCTAssertGreaterThan(search.width, app.frame.width * 0.6, "The field doesn't fill the row")
+    }
+
+    @MainActor
+    func testClearButtonShowsOnlyWithTextAndKeepsTheKeyboard() {
+        let app = launch(route: "search")
+        field(app).waitOrFail(timeout, "No search field")
+        XCTAssertTrue(Flow.until { Flow.keyboardShown(app) }, "The field didn't take focus on open")
+        XCTAssertFalse(clearButton(app).exists, "An empty field has a clear button")
+        field(app).typeText("witcher")
+        let clear = clearButton(app).waitOrFail(timeout, "A field with text has no clear button")
+        let smallestTarget: CGFloat = 44
+        XCTAssertGreaterThanOrEqual(clear.frame.width, smallestTarget, "The clear button is too narrow")
+        XCTAssertGreaterThanOrEqual(clear.frame.height, smallestTarget, "The clear button is too short")
+        clear.tap()
+        XCTAssertTrue(clear.waitForNonExistence(timeout: timeout), "The clear button stayed on an empty field")
+        XCTAssertTrue(Flow.keyboardShown(app), "Clearing dropped the keyboard")
+        field(app).typeText("hades")
+        XCTAssertEqual(field(app).value as? String, "hades", "The field dropped what was typed after clearing")
+    }
+
+    @MainActor
     func testTypeAQueryAndSeeResults() {
         let app = launch(route: "search")
         field(app).waitOrFail(timeout, "No search field")
@@ -102,7 +138,7 @@ final class SearchUITests: HydraUITestCase {
         let app = launch()
         submitThenCancelABackSwipe(app)
         XCTAssertTrue(Flow.until { field(app).value as? String == "witcher" }, "The query didn't come back after a cancelled back swipe")
-        field(app).buttons["Clear text"].tap()
+        clearButton(app).tap()
         XCTAssertTrue(Flow.labelled(app.buttons, beginsWith: "Surprise me").waitForExistence(timeout: timeout), "Clearing the field kept the old results")
         field(app).typeText("hades")
         XCTAssertTrue(Flow.until { suggestionsShown(app) }, "Typing after clearing showed no suggestions")

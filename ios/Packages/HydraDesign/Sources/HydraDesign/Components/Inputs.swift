@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - Search
 
@@ -7,15 +8,17 @@ import SwiftUI
 /// inside a card.
 ///
 /// **Prefer `.searchable(text:prompt:)`** whenever the search belongs to a screen in a navigation
-/// stack (library search, the catalogue's search screen, friends search): the system draws the
-/// same glass field in the toolbar, handles focus, Cancel and keyboard avoidance, and moves it to
-/// the bottom bar on iPhone. Reach for `HydraSearchField` only where `.searchable` can't go: inside
-/// a sheet's custom header, beside other controls in one row, or on a screen without a navigation bar.
+/// stack (library search, friends search): the system draws the same glass field in the toolbar,
+/// handles focus, Cancel and keyboard avoidance, and moves it to the bottom bar on iPhone. Reach
+/// for `HydraSearchField` only where `.searchable` can't go: inside a sheet's custom header, beside
+/// other controls in one row (the catalogue's search screen, next to its back button), or on a
+/// screen without a navigation bar.
 public struct HydraSearchField: View {
     @Binding private var text: String
     private let prompt: String
     private let clearLabel: String
     private let autoFocus: Bool
+    private let toolbarFocus: Binding<Bool>?
     private let onSubmit: (String) -> Void
 
     @FocusState private var focused: Bool
@@ -27,12 +30,14 @@ public struct HydraSearchField: View {
         prompt: String,
         clearLabel: String? = nil,
         autoFocus: Bool = false,
+        toolbarFocus: Binding<Bool>? = nil,
         onSubmit: @escaping (String) -> Void = { _ in }
     ) {
         _text = text
         self.prompt = prompt
         self.clearLabel = clearLabel ?? String(localized: "Clear search", bundle: #bundle)
         self.autoFocus = autoFocus
+        self.toolbarFocus = toolbarFocus
         self.onSubmit = onSubmit
     }
 
@@ -50,13 +55,14 @@ public struct HydraSearchField: View {
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .focused($focused)
+                .background { if let toolbarFocus { FirstResponderFocus(isFocused: toolbarFocus) } }
                 .onSubmit { onSubmit(text) }
                 // The whole capsule's height is the field, so a tap anywhere in it focuses.
                 .frame(minHeight: height)
             if !text.isEmpty {
                 Button(clearLabel, systemImage: "xmark.circle.fill") {
                     text = ""
-                    focused = true
+                    focus()
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(HydraPlainIconButtonStyle())
@@ -68,7 +74,79 @@ public struct HydraSearchField: View {
         .padding(.trailing, text.isEmpty ? 16 : 2)
         .hydraGlass(in: Capsule())
         .hydraAnimation(HydraMotion.quick, value: text.isEmpty)
-        .onAppear { if autoFocus { focused = true } }
+        .onAppear { if autoFocus { focus() } }
+    }
+
+    private func focus() {
+        if let toolbarFocus {
+            toolbarFocus.wrappedValue = true
+        } else {
+            focused = true
+        }
+    }
+}
+
+private struct FirstResponderFocus: UIViewRepresentable {
+    @Binding var isFocused: Bool
+
+    func makeUIView(context: Context) -> Anchor { Anchor() }
+
+    func updateUIView(_ anchor: Anchor, context: Context) {
+        anchor.focus = $isFocused
+        if anchor.wanted != isFocused {
+            anchor.wanted = isFocused
+            anchor.applyAfterUpdate()
+        }
+    }
+
+    final class Anchor: UIView {
+        var focus = Binding.constant(false)
+        var wanted = false
+        private weak var field: UITextField?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            applyAfterUpdate()
+        }
+
+        func applyAfterUpdate() {
+            Task { apply() }
+        }
+
+        private func apply() {
+            guard window != nil, let field = field ?? nearestField() else { return }
+            if wanted, !field.isFirstResponder {
+                field.becomeFirstResponder()
+            } else if !wanted, field.isFirstResponder {
+                field.resignFirstResponder()
+            }
+        }
+
+        private func nearestField() -> UITextField? {
+            var ancestor = superview
+            while let view = ancestor {
+                if let found = Self.firstField(in: view) {
+                    found.addTarget(self, action: #selector(editingChanged), for: [.editingDidBegin, .editingDidEnd])
+                    field = found
+                    return found
+                }
+                ancestor = view.superview
+            }
+            return nil
+        }
+
+        private static func firstField(in view: UIView) -> UITextField? {
+            if let field = view as? UITextField { return field }
+            for child in view.subviews {
+                if let field = firstField(in: child) { return field }
+            }
+            return nil
+        }
+
+        @objc private func editingChanged(_ field: UITextField) {
+            wanted = field.isEditing
+            focus.wrappedValue = field.isEditing
+        }
     }
 }
 
