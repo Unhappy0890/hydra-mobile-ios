@@ -14,14 +14,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -53,6 +51,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -65,6 +64,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -88,7 +88,6 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraTopAppBar
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.component.StatusDot
-import gg.hydralauncher.mobile.core.designsystem.component.isLargeText
 import gg.hydralauncher.mobile.core.designsystem.component.rememberHydraHaptics
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -659,38 +658,59 @@ private const val RECENT_END_KEY = "recent-end"
 @Composable
 private fun RequestsBar(pending: Int, onRequestsClick: () -> Unit, onAddFriendClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
-    val bar = Modifier
-        .padding(horizontal = 16.dp, vertical = 4.dp)
-        .fillMaxWidth()
-        .clip(shape)
-        .background(HydraColors.SurfaceLow)
-        .border(1.dp, HydraColors.Border, shape)
-    if (isLargeText()) {
-        Column(bar) {
-            RequestsButton(pending, onRequestsClick, stacked = true, Modifier.fillMaxWidth().heightIn(min = 52.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(HydraColors.Border))
-            AddFriendButton(onAddFriendClick, stacked = true, Modifier.fillMaxWidth().heightIn(min = 52.dp))
-        }
-    } else {
-        Row(bar.height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-            RequestsButton(pending, onRequestsClick, stacked = false, Modifier.weight(1f).fillMaxHeight())
-            Box(Modifier.width(1.dp).height(24.dp).background(HydraColors.Border))
-            AddFriendButton(onAddFriendClick, stacked = false, Modifier.fillMaxHeight())
+    Layout(
+        content = {
+            RequestsButton(pending, onRequestsClick)
+            Box(Modifier.background(HydraColors.Border))
+            AddFriendButton(onAddFriendClick)
+        },
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(HydraColors.SurfaceLow)
+            .border(1.dp, HydraColors.Border, shape),
+    ) { (requests, divider, addFriend), constraints ->
+        val width = constraints.maxWidth
+        val line = 1.dp.roundToPx()
+        val minHeight = 52.dp.roundToPx()
+        val addFriendWidth = addFriend.maxIntrinsicWidth(Constraints.Infinity)
+        val requestsWidth = width - line - addFriendWidth
+        if (requests.maxIntrinsicWidth(Constraints.Infinity) <= requestsWidth) {
+            val height = maxOf(minHeight, requests.minIntrinsicHeight(requestsWidth), addFriend.minIntrinsicHeight(addFriendWidth))
+            val dividerHeight = 24.dp.roundToPx()
+            val start = requests.measure(Constraints.fixed(requestsWidth, height))
+            val middle = divider.measure(Constraints.fixed(line, dividerHeight))
+            val end = addFriend.measure(Constraints.fixed(addFriendWidth, height))
+            layout(width, height) {
+                start.placeRelative(0, 0)
+                middle.placeRelative(requestsWidth, (height - dividerHeight) / 2)
+                end.placeRelative(requestsWidth + line, 0)
+            }
+        } else {
+            val row = Constraints(minWidth = width, maxWidth = width, minHeight = minHeight)
+            val top = requests.measure(row)
+            val middle = divider.measure(Constraints.fixed(width, line))
+            val bottom = addFriend.measure(row)
+            layout(width, top.height + line + bottom.height) {
+                top.placeRelative(0, 0)
+                middle.placeRelative(0, top.height)
+                bottom.placeRelative(0, top.height + line)
+            }
         }
     }
 }
 
 @Composable
-private fun RequestsButton(pending: Int, onClick: () -> Unit, stacked: Boolean, modifier: Modifier) {
+private fun RequestsButton(pending: Int, onClick: () -> Unit) {
     val requestsLabel = stringResource(R.string.friends_section_requests)
-    val vertical = if (stacked) 8.dp else 0.dp
     Row(
-        modifier = modifier
+        modifier = Modifier
             .clickable(role = Role.Button, onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = if (pending > 0) "$requestsLabel, $pending" else requestsLabel
             }
-            .padding(start = 14.dp, end = 8.dp, top = vertical, bottom = vertical),
+            .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -703,12 +723,11 @@ private fun RequestsButton(pending: Int, onClick: () -> Unit, stacked: Boolean, 
 }
 
 @Composable
-private fun AddFriendButton(onClick: () -> Unit, stacked: Boolean, modifier: Modifier) {
-    val vertical = if (stacked) 8.dp else 0.dp
+private fun AddFriendButton(onClick: () -> Unit) {
     Row(
-        modifier = modifier
+        modifier = Modifier
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 14.dp, end = 18.dp, top = vertical, bottom = vertical),
+            .padding(start = 14.dp, end = 18.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
