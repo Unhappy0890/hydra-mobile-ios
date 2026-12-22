@@ -55,6 +55,7 @@ public struct HydraSearchField: View {
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .focused($focused)
+                .accessibilityAddTraits(toolbarFocus == nil ? [] : .isSearchField)
                 .background { if let toolbarFocus { FirstResponderFocus(isFocused: toolbarFocus) } }
                 .onSubmit { onSubmit(text) }
                 // The whole capsule's height is the field, so a tap anywhere in it focuses.

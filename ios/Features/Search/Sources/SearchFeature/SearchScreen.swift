@@ -104,7 +104,6 @@ struct SearchContent: View {
                     toolbarFocus: $searchFocused,
                     onSubmit: { _ in model.onSubmit() }
                 )
-                .accessibilityAddTraits(.isSearchField)
             }
         }
         .task { searchFocused = true }
