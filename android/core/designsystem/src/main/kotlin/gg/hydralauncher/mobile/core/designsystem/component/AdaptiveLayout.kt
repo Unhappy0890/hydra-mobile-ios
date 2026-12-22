@@ -35,7 +35,7 @@ fun rowItemWidth(rowWidth: Dp, compactWidth: Dp, minWidth: Dp, edgePadding: Dp, 
         adaptiveColumnWidth(rowWidth - edgePadding * 2, minWidth, spacing)
     }
 
-private const val LARGE_TEXT_SCALE = 1.3f
+internal const val LARGE_TEXT_SCALE = 1.3f
 
 @Composable
 fun isLargeText(): Boolean = LocalDensity.current.fontScale > LARGE_TEXT_SCALE
