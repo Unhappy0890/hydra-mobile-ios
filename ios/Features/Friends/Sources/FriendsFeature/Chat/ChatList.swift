@@ -45,6 +45,8 @@ struct ChatList<Row: View>: View {
     @ViewBuilder let row: (ChatRow) -> Row
 
     @State private var settled = false
+    @State private var phase = ScrollPhase.idle
+    @State private var kept = KeptViewport()
 
     var body: some View {
         ScrollView {
@@ -58,18 +60,29 @@ struct ChatList<Row: View>: View {
                 }
                 ForEach(rows) { item in
                     row(item)
+                        .padding(.bottom, item.id == rows.last?.id ? 12 : 0)
                 }
             }
-            .scrollTargetLayout()
             .padding(.horizontal, 12)
             .padding(.top, 4)
-            .padding(.bottom, 12)
         }
         .defaultScrollAnchor(.bottom)
         .scrollPosition($position)
         .scrollDismissesKeyboard(.interactively)
         .scrollEdgeEffectStyle(.soft, for: .top)
-        .onScrollGeometryChange(for: ListEdges.self, of: ListEdges.init) { _, new in edges = new }
+        .onScrollGeometryChange(for: Viewport.self, of: Viewport.init) { old, new in
+            if settled && phase != .interacting && new.height != old.height {
+                keepBottomEdge(in: new)
+            } else {
+                if !settled && new.belowBottomEdge >= 1 { scrollToNewest() }
+                kept.viewport = new
+                if edges != new.edges { edges = new.edges }
+            }
+        }
+        .onScrollPhaseChange { _, new in
+            phase = new
+            if [ScrollPhase.tracking, .interacting, .decelerating].contains(new) { settled = true }
+        }
         .task {
             // The first layouts pass through the top before the bottom anchor settles.
             try? await Task.sleep(for: .milliseconds(500))
@@ -78,6 +91,33 @@ struct ChatList<Row: View>: View {
         .onChange(of: settled && edges.nearTop && canLoadOlder, initial: true) { _, load in
             if load { onLoadOlder() }
         }
+    }
+
+    private func scrollToNewest() {
+        if let newest = rows.last { position.scrollTo(id: newest.id, anchor: .bottom) }
+    }
+
+    private func keepBottomEdge(in new: Viewport) {
+        guard let old = kept.viewport, old.belowBottomEdge >= 1 else { return scrollToNewest() }
+        position.scrollTo(y: old.bottomEdge - new.height)
+    }
+}
+
+private final class KeptViewport {
+    var viewport: Viewport?
+}
+
+private struct Viewport: Equatable {
+    let edges: ListEdges
+    let height: CGFloat
+    let bottomEdge: CGFloat
+    let belowBottomEdge: CGFloat
+
+    init(_ geometry: ScrollGeometry) {
+        edges = ListEdges(geometry)
+        height = geometry.containerSize.height
+        bottomEdge = geometry.contentOffset.y + geometry.contentInsets.top + height
+        belowBottomEdge = geometry.contentSize.height - bottomEdge
     }
 }
 

@@ -65,6 +65,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarLogo
+import gg.hydralauncher.mobile.core.designsystem.component.isLargeText
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.LeaderboardBundle

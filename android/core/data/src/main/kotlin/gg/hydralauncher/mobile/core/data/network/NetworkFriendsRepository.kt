@@ -112,7 +112,10 @@ internal class NetworkFriendsRepository @Inject constructor(
                         }
                     }
                 }
-                FriendSignal.Requests -> launch { loadRequests() }
+                FriendSignal.Requests -> {
+                    launch { loadRequests() }
+                    launch { loadFriends() }
+                }
             }
         }
     }

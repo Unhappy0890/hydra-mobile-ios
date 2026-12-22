@@ -356,6 +356,28 @@ class AccountRepositoriesTest {
     }
 
     @Test
+    fun anAnsweredRequestReloadsFriendsToo() {
+        routes["GET /profile/friends"] = json("""{"totalFriends":1,"friends":[{"id":"Fr000001","displayName":"Ana","isOnline":true}]}""")
+        routes["GET /profile/friend-requests"] = json("""[{"id":"Us000004","displayName":"Duda","type":"SENT"}]""")
+        val signals = FriendSignals()
+        val friends = NetworkFriendsRepository(api, SignedIn, scope, offline, network, signals)
+        eventually { friends.friends.first { it.size == 1 } }
+        eventually { friends.requests.first { it.size == 1 } }
+
+        routes["GET /profile/friends"] = json(
+            """{"totalFriends":2,"friends":[
+                {"id":"Fr000001","displayName":"Ana","isOnline":true},
+                {"id":"Us000004","displayName":"Duda","isOnline":true}]}""",
+        )
+        routes["GET /profile/friend-requests"] = json("[]")
+        signals.emit(FriendSignal.Requests)
+
+        val list = eventually { friends.friends.first { it.size == 2 } }
+        assertEquals(listOf("Fr000001", "Us000004"), list.map { it.user.id })
+        eventually { friends.requests.first { it.isEmpty() } }
+    }
+
+    @Test
     fun signedOutEditsNeverReachTheApi() {
         val signedOut = TestSession(signedIn = false)
         val library = NetworkLibraryRepository(api, signedOut, scope, OkHttpClient(), offline, network)

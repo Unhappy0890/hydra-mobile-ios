@@ -331,8 +331,8 @@ private struct FriendsList: View {
                                 onClick: { navigate(.officialChat) }
                             )
                         }
-                        ForEach(shownRecent) { item in
-                            RecentConversationRow(item: item) { onMessageClick(item.conversation.friend) }
+                        ForEach(shownRecent.map { (key: "chat-\($0.id)", item: $0) }, id: \.key) { row in
+                            RecentConversationRow(item: row.item) { onMessageClick(row.item.conversation.friend) }
                         }
                     }
                 }
@@ -346,7 +346,7 @@ private struct FriendsList: View {
                         leading: { StatusDot(HydraColors.success) },
                         badge: { SectionCount(count: online.count) }
                     )
-                    if expansion.online.wrappedValue { friendRows(online) }
+                    if expansion.online.wrappedValue { friendRows(online, section: "online") }
                 }
 
                 if !offline.isEmpty {
@@ -357,7 +357,7 @@ private struct FriendsList: View {
                         leading: { StatusDot(HydraColors.offline) },
                         badge: { SectionCount(count: offline.count) }
                     )
-                    if expansion.offline.wrappedValue { friendRows(offline) }
+                    if expansion.offline.wrappedValue { friendRows(offline, section: "offline") }
                 }
             }
             .padding(.bottom, 16)
@@ -370,8 +370,9 @@ private struct FriendsList: View {
         withAnimation(HydraMotion.standard) { binding.wrappedValue.toggle() }
     }
 
-    private func friendRows(_ friends: [Friend]) -> some View {
-        ForEach(friends, id: \.user.id) { friend in
+    private func friendRows(_ friends: [Friend], section: String) -> some View {
+        ForEach(friends.map { (key: "\(section)-\($0.user.id)", friend: $0) }, id: \.key) { row in
+            let friend = row.friend
             FriendRow(
                 friend: friend,
                 onClick: { onProfileClick(friend.user) },

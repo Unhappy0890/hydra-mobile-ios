@@ -280,11 +280,11 @@ private struct RankingToolbar: ViewModifier {
                 }
                 if signedIn {
                     ToolbarItem(placement: .topBarTrailing) {
-                        // The toolbar's own count bubble ("Top bars" artboard: `.badge(unread)`);
-                        // Android caps its CountBadge at 99.
-                        Button(notificationsLabel(unread: unread), systemImage: "bell") { navigate(.notifications) }
-                            .badge(min(unread, CountBadge.max))
+                        HydraTopBarButton(notificationsLabel(unread: unread), systemImage: "bell", badge: unread) {
+                            navigate(.notifications)
+                        }
                     }
+                    .sharedBackgroundVisibility(.hidden)
                 }
             }
     }

@@ -77,7 +77,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [ ] Selected label bold, unselected medium; 1 dp top divider on bar — `HydraNavigationBar.kt:48`
   ↳ iOS: the system Liquid Glass tab bar draws the selection pill and label weights, with no divider ("Tab bar spec" artboard)
 - [x] Notifications badge (unread count) is passed to Home and Ranking top bars (not a tab badge); also to leaderboard sub-screens — `HydraApp.kt:258`, `HydraApp.kt:279`, `HydraApp.kt:312`
-  ↳ iOS: the shell provides `@Environment(\.notificationsBadge)`, following `unreadCount` and refreshed on foreground. Home's bell (`HomeScreen.swift`) and Ranking's toolbar bell, on the board and its sub-screens (`BoardUi.swift` `RankingToolbar`, a `ToolbarItem` `.badge`), both read it; neither observes the repository itself.
+  ↳ iOS: the shell provides `@Environment(\.notificationsBadge)`, following `unreadCount` and refreshed on foreground. Home's bell (`HomeScreen.swift`) and Ranking's toolbar bell, on the board and its sub-screens (`BoardUi.swift` `RankingToolbar`, `HydraTopBarButton` with `CountBadge`), both read it; neither observes the repository itself.
 - [x] Tab-switch shortcuts from content: Home "see library" → Library tab, "see friends" → Friends tab — `HydraApp.kt:256`
 - [x] ⚠︎ `onFindFriends` (leaderboards), `onLibraryClick` (leaderboards), profile `onFriendsClick`, profile `onSettingsClick`: pop back to the tab shell root (only if pop succeeded) THEN select Friends/Library/Friends/Settings tab — `HydraApp.kt:304`, `HydraApp.kt:307`, `HydraApp.kt:336`, `HydraApp.kt:346`
   ↳ iOS: the chosen tab goes back to its root; the tab you came from keeps its stack (iOS tab conventions, user's call).
@@ -631,6 +631,7 @@ Part A: everything except `chat/` (conversation row/list items, MessagesViewMode
 - [x] Loading (`FriendsUiState.Loading`, initial value of the combined flow): centered spinner tinted Muted, no top-bar actions — `FriendsScreen.kt:322`
 - [x] Success: pull-to-refresh list; refresh calls `friendsRepository.refresh()`; re-entrant pulls ignored while one is running (compareAndSet) — `FriendsViewModel.kt:134`
 - [x] Refresh indicator offset by top padding of the scaffold — `FriendsScreen.kt:329`
+- [x] ⚠︎ Live updates: a `friendRequest` socket event reloads both requests and friends, so a request the other person accepts moves them into your friends without a pull to refresh — `NetworkFriendsRepository.kt` (`followSignals`)
 - [x] Tab reselect scrolls list to top (`ScrollToTopOnTabReselect`) — `FriendsScreen.kt:248`
 - [x] Top bar actions only when Success+signed in: Search toggle, "New conversation" pencil (`messages_new_conversation`), my-avatar button — `FriendsScreen.kt:287`
   ↳ iOS: the title sits in the same row as the actions (a leading principal item, Android's titleLarge). Search is the toolbar's search button (`DefaultToolbarItem(kind: .search)`), as in Library; `.searchable` stays on the whole signed-in tab so the bar keeps one shape.
@@ -655,6 +656,8 @@ Part A: everything except `chat/` (conversation row/list items, MessagesViewMode
 
 #### Requests / Add friend bar
 - [x] Rounded (8) 52dp bar, SurfaceLow, 1dp border, split by 1x24 divider; left half "Requests" (`friends_section_requests`) with user-plus icon, right half "+ Add friend" (`friends_add_friend`) — `FriendsScreen.kt:625`
+- [x] Requests above Add friend when the two halves don't fit in one row at their full width (large text, long translations, narrow phones), with a 1dp divider between; each stacked row is at least 52dp with 8dp above and below its content. When they fit, the one-row layout is used (`FriendsScreen.kt` `RequestsBar`)
+  ↳ iOS: same rule through `ViewThatFits`. The one-row bar's height grows with Dynamic Type.
 - [x] ⚠︎ Count badge on Requests = number of RECEIVED requests only (sent not counted), capped via `coerceAtMost(99)`, hidden at 0; a11y label "Requests, N" (or "Requests") — `FriendsScreen.kt:515`, `FriendsScreen.kt:644`, `FriendsScreen.kt:653`
 - [x] Requests half opens Requests sheet; Add friend half opens Add friend sheet — `FriendsScreen.kt:348`
 
@@ -662,6 +665,7 @@ Part A: everything except `chat/` (conversation row/list items, MessagesViewMode
 - [x] ⚠︎ Friends who already have a conversation are removed from Online/Offline (shown only under Recent) — `FriendsScreen.kt:473`
 - [x] Recent section (header "Recent", `friends_section_recent`, expandable, default expanded): official Hydra conversation row first (if present and matches search), then conversation rows (rows are Part B); tapping a conversation row = message click `AppRoute.conversation(...)`; tapping official row = `AppRoute.officialChat` — `FriendsScreen.kt:547`
 - [x] Recent header shown only when there is the official row or any conversation after filtering — `FriendsScreen.kt:476`
+- [x] ⚠︎ Row keys: conversation rows `chat-<id>`, friend rows `online-<id>` / `offline-<id>`, so a friend whose first conversation moves them into Recent shows as a conversation row (preview, time, unread; opens the chat), not their old friend row — `FriendsScreen.kt:595`, `FriendsScreen.kt:619`
 - [x] ⚠︎ Conversation paging: `RECENT_END_KEY` sentinel item; when it becomes visible AND recent expanded AND firstPageLoaded AND !olderFailed AND rowCount>0, calls `loadMore` (re-fires when rowCount changes) — `FriendsScreen.kt:478`
 - [x] Sentinel shows: loadingOlder -> OlderLoading; olderFailed -> OlderFailed(retry = loadMore) (copy "Couldn't load older conversations" `messages_older_failed`, Part B component); firstPageFailed -> OlderFailed with "Couldn't load conversations" (`messages_load_failed`) and retry = loadMore — `FriendsScreen.kt:566`
 - [x] Online section: header "Online" (`friends_section_online`), green StatusDot leading, count at trailing (titleSmall, Secondary), expandable, default expanded; hidden when empty — `FriendsScreen.kt:574`
@@ -796,7 +800,7 @@ Paths: `chat/` = android/feature/friends/src/main/kotlin/.../friends/chat/. Entr
 - [x] Body states: empty+Load.Error -> `chat_load_failed` "Couldn't load messages." + outline button `chat_retry` "Retry"; empty+not Loaded -> centered spinner (Muted); empty+Loaded -> NoMessages; else list — `ConversationScreen.kt:316-322,790-799`
 - [x] NoMessages: 56 icon tile (message icon), title `chat_no_messages` "No messages yet", body `chat_empty_description` "Say hi to %1$s." — `ConversationScreen.kt:760-787`
 - [x] Message list is reversed (newest at bottom, `reverseLayout`), padding 12/12/4/12; spinner row (20pt) appended at the older end while `loadingOlder` — `ConversationScreen.kt:322-365`
-  ↳ iOS: a bottom-anchored `ScrollView` stands in for `reverseLayout`.
+  ↳ iOS: a bottom-anchored `ScrollView` stands in for `reverseLayout`. The anchor alone lands on estimated row heights (image rows, a thread already loaded on reopen), so the list also scrolls to its newest row by id until it first settles (a scroll of yours ends that early), and every open lands on the newest message. When its height changes (keyboard, emoji panel, composer, reply strip) it keeps its bottom edge where it was, as Android's reversed list does with `adjustResize`: at the newest message it stays on it (by id, so image rows land right), and anywhere above, the message that sat just above the composer stays there. Nothing snaps; a finger on the list (interactive dismiss) holds the re-scroll until it lifts. Older pages still load above without moving the rows in view.
 - [x] ⚠︎ Paging: when last visible item index >= rowCount-6 and `hasMoreBefore && !loadingOlder` -> `loadOlder()`; page size 50 (repo `PAGE_SIZE`) — `ConversationScreen.kt:271-275`, `NetworkChatRepository.kt:892`
   ↳ iOS: "six rows from the top" is 600 pt from the top, measured once the bottom anchor settles.
 - [x] Row grouping (`chatRows`): Day divider when day changes (and before first); new group when sender changes, day changes, gap > 5 min (`GROUP_GAP_MILLIS`), or message is the "New messages" seq; `last` = group's last message (shows time); `emojiCount` is 0 for replies/image messages/hidden — `ChatRows.kt:36-64`
@@ -1422,7 +1426,7 @@ Analytics: none fired anywhere in feature/library or feature/home (grep for anal
 
 ### Game actions sheet (long-press a card)
 - [x] Header row (tap opens game, a11y "Open game page for %1$s"): 44dp cover, title (2 lines), meta line, chevron -> dismiss sheet then `AppRoute.game(gameId:)` — `LibrarySheets.kt:123`
-- [x] Meta: "Not played yet" if 0 min and never played; else "%1$s played" (+ " · Last played %1$s" with lowercased relative time) — `LibrarySheets.kt:258`
+- [x] Meta: "Not played yet" if 0 min and never played; else "%1$s played" (+ " · Last played %1$s" via `formatRelativeTime(inSentence = true)`: relative words lowercased under a week, dates kept as formatted) — `LibrarySheets.kt:267`
 - [x] ⚠︎ If game in BOTH Steam and Epic: "IN YOUR STORES" overline + two tiles (Steam, Epic) showing each store's playtime — `LibrarySheets.kt:146`
 - [x] Row "Collection" (Folder) with trailing summary of memberships ("Favorites, <names>" joined by ", ", max 160dp, 1 line) + chevron -> Game collection sheet — `LibrarySheets.kt:151`
 - [x] Row "Pin game"/"Unpin game" -> `togglePin`; toast "Game added to pinned"/"Game removed from pinned"/"Failed to update pin" — `LibrarySheets.kt:172`, `LibraryViewModel.kt:285`
@@ -1527,6 +1531,7 @@ Analytics: none fired anywhere in feature/library or feature/home (grep for anal
 - [x] Row "Reset playtime": "Sets Hydra's recorded playtime back to zero." + "Reset" -> Reset playtime dialog — `GameProperties.kt:439`
 - [x] Row "Achievements": "Removes the achievements unlocked in this game." + "Reset" -> Reset achievements dialog — `GameProperties.kt:445`
 - [x] Row "Library": "Removes the game from your library." + "Remove" -> Remove dialog — `GameProperties.kt:451`
+- [x] ⚠︎ Reads the game from the live library state: an artwork pick or reset and a playtime update or reset show on the page, and in the dialogs opened over it, without reopening it — `GameMenu.kt:96`, `GameProperties.kt:188`, `GameProperties.kt:436`
 
 ### Update playtime dialog
 - [x] Title/confirm "Update playtime"; "Manually update the playtime for %1$s"; prefilled hours/minutes of HYDRA share (`hydraPlaytimeMinutes` = total - steam - epic, min 0), empty when 0 — `LibraryDialogs.kt:228`
@@ -1654,6 +1659,8 @@ No analytics events are fired anywhere in this module (grep for analytics/postho
 - [ ] Top bar (56dp): Hydra logo left (34x30, muted); right: Search icon (a11y `leaderboards_search` "Search") -> `AppRoute.search`; shares the search-header shared-element transition (`sharesSearchHeader = true`) — `LeaderboardsScreen.kt:109`, `BoardUi.kt:141`
   ↳ iOS: every tab root uses a large navigation title, so "Rankings" replaces the logo row; Search is a toolbar button (→ `AppRoute.search`) that the search screen zooms out of (`.sharedSearchHeader()`, on the Rankings root only, as Android's `sharesSearchHeader`).
 - [x] Bell icon only when signed in (a11y `leaderboards_notifications` "Notifications"; with badge>0 a11y plural `leaderboards_notifications_unread` "Notifications, %d unread") -> `AppRoute.notifications`; CountBadge shows min(count, 99) — `BoardUi.kt:169-186`
+- [x] Count badge at large text: `CountBadge` text grows with the font scale up to 1.3× (11 to 14.3) and then stops; the pill is at least 18 tall and wide and wraps its text, so the number is never clipped and the badge grows by at most a few points, leaving the bell visible. Pixel-identical at the default size (`Chips.kt` `CountBadge`, `AdaptiveLayout.kt` `LARGE_TEXT_SCALE`)
+  ↳ iOS: `CountBadge` scales 11pt with `caption2` and caps it at 11 × `AdaptiveLayout.largeTextScale`. The bell is `HydraTopBarButton` (same name as Android's), with the badge's top-trailing corner 6pt right of and 6pt above the 24pt icon box, as on Android, and the same a11y label. The glyph keeps one size at any text size, like Android's 24dp icon, and a long press at the accessibility sizes shows the large content viewer, as system bar items do. The badge has to sit above the glass, because the toolbar's shared glass renders anything inside it with a lightening blend, so the bell is its own glass circle instead of sharing a pill with search (and, on Rankings, the period menu). Same on Home.
 - [x] My avatar after the bell, signed in and `me` loaded, on the Rankings root only (a11y `leaderboards_your_profile` "Your profile") -> your profile — `BoardUi.kt:166`, `LeaderboardsScreen.kt:120`
   ↳ iOS: the shared `MyAvatarToolbarItem`, as on Home, Library and Friends.
 - [x] Header: title `leaderboards_title` "Rankings" (bold headlineMedium, heading trait) + period menu button on the right (wraps below on narrow/large text via FlowRow) — `LeaderboardsScreen.kt:176`
