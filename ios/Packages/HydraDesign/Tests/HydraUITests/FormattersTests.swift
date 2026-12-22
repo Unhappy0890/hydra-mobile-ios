@@ -136,6 +136,20 @@ import HydraData
         #expect(relative(7 * day, inSentence: true) == "Dec 8, 2025")
     }
 
+    @Test(arguments: [
+        ("pt_BR", "ontem", "há 3 dias"),
+        ("ru", "вчера", "3 дня назад"),
+        ("es_ES", "ayer", "hace 3 días"),
+    ])
+    func inSentenceLowercasesOnlyRelativeWordsInEveryShippedLanguage(identifier: String, yesterday: String, threeDays: String) {
+        let locale = Locale(identifier: identifier)
+        let day = RelativeTime.day
+        #expect(relative(day, inSentence: true, locale: locale) == yesterday)
+        #expect(relative(3 * day, inSentence: true, locale: locale) == threeDays)
+        #expect(relative(7 * day, inSentence: true, locale: locale) == relative(7 * day, locale: locale))
+        #expect(relative(400 * day, inSentence: true, locale: locale) == relative(400 * day, locale: locale))
+    }
+
     @Test func dayResolutionCountsCalendarDays() {
         #expect(relative(30_000, resolution: RelativeTime.day) == "Today")
         #expect(relative(3 * 60 * minute, resolution: RelativeTime.day, inSentence: true) == "today")
