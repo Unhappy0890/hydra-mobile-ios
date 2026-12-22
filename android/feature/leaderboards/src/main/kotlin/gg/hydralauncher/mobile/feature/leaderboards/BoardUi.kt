@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -47,7 +46,6 @@ internal val RowHighlight = Color(0x1AFFFFFF)
 internal val RowOutline = Color(0x0FFFFFFF)
 internal val Dimmed = Color(0xFF8E919B)
 private val ShinePositions = listOf(0f, 0.11f, 0.16f, 0.34f, 0.45f, 0.56f, 0.82f, 0.97f)
-private const val LARGE_TEXT_SCALE = 1.3f
 private const val MINUTES_PER_HOUR = 60
 private const val COUNTDOWN_TICK_MILLIS = 30_000L
 private const val FIRST_ROLLOVER_RETRY_MILLIS = 30_000L
@@ -116,9 +114,6 @@ internal fun RankMedal.shine(): Brush = Brush.verticalGradient(
 
 private fun shineStops(vararg colors: Long): Array<Pair<Float, Color>> =
     Array(colors.size) { index -> ShinePositions[index] to Color(colors[index]) }
-
-@Composable
-internal fun isLargeText(): Boolean = LocalDensity.current.fontScale > LARGE_TEXT_SCALE
 
 @Composable
 internal fun RankText(text: String, rank: Int?, style: TextStyle, color: Color, modifier: Modifier = Modifier) {

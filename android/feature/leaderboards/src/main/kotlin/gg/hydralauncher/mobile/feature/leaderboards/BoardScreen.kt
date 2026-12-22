@@ -68,6 +68,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
+import gg.hydralauncher.mobile.core.designsystem.component.isLargeText
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.LeaderboardEntry
 import gg.hydralauncher.mobile.core.model.LeaderboardMetric
