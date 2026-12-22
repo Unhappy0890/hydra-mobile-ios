@@ -39,6 +39,7 @@ struct GamePropertiesPage: View {
             if gone && nav.properties == gameId { nav.properties = nil }
         }
         .task { await properties.start() }
+        .task { await model.start() }
         .onChange(of: properties.messages, initial: true) {
             for message in properties.takeMessages() { toast(Toast(message.text, style: message.style)) }
         }

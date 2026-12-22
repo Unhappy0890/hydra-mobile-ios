@@ -1,5 +1,7 @@
 package gg.hydralauncher.mobile.core.designsystem.component
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -32,3 +34,8 @@ fun rowItemWidth(rowWidth: Dp, compactWidth: Dp, minWidth: Dp, edgePadding: Dp, 
     } else {
         adaptiveColumnWidth(rowWidth - edgePadding * 2, minWidth, spacing)
     }
+
+internal const val LARGE_TEXT_SCALE = 1.3f
+
+@Composable
+fun isLargeText(): Boolean = LocalDensity.current.fontScale > LARGE_TEXT_SCALE

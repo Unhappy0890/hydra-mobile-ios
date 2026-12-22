@@ -16,16 +16,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
@@ -155,14 +158,16 @@ fun CountBadge(
     container: Color = HydraColors.Error,
     content: Color = Color.White,
 ) {
+    val density = LocalDensity.current
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 18.dp)
-            .height(18.dp)
-            .background(container, RoundedCornerShape(9.dp))
+            .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
+            .background(container, RoundedCornerShape(percent = 50))
             .padding(horizontal = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(count.toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = content, style = MaterialTheme.typography.labelSmall)
+        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(LARGE_TEXT_SCALE))) {
+            Text(count.toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = content, style = MaterialTheme.typography.labelSmall)
+        }
     }
 }

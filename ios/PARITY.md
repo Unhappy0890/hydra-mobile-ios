@@ -77,7 +77,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [ ] Selected label bold, unselected medium; 1 dp top divider on bar — `HydraNavigationBar.kt:48`
   ↳ iOS: the system Liquid Glass tab bar draws the selection pill and label weights, with no divider ("Tab bar spec" artboard)
 - [x] Notifications badge (unread count) is passed to Home and Ranking top bars (not a tab badge); also to leaderboard sub-screens — `HydraApp.kt:258`, `HydraApp.kt:279`, `HydraApp.kt:312`
-  ↳ iOS: the shell provides `@Environment(\.notificationsBadge)`, following `unreadCount` and refreshed on foreground. Home's bell (`HomeScreen.swift`) and Ranking's toolbar bell, on the board and its sub-screens (`BoardUi.swift` `RankingToolbar`, a `ToolbarItem` `.badge`), both read it; neither observes the repository itself.
+  ↳ iOS: the shell provides `@Environment(\.notificationsBadge)`, following `unreadCount` and refreshed on foreground. Home's bell (`HomeScreen.swift`) and Ranking's toolbar bell, on the board and its sub-screens (`BoardUi.swift` `RankingToolbar`, `HydraTopBarButton` with `CountBadge`), both read it; neither observes the repository itself.
 - [x] Tab-switch shortcuts from content: Home "see library" → Library tab, "see friends" → Friends tab — `HydraApp.kt:256`
 - [x] ⚠︎ `onFindFriends` (leaderboards), `onLibraryClick` (leaderboards), profile `onFriendsClick`, profile `onSettingsClick`: pop back to the tab shell root (only if pop succeeded) THEN select Friends/Library/Friends/Settings tab — `HydraApp.kt:304`, `HydraApp.kt:307`, `HydraApp.kt:336`, `HydraApp.kt:346`
   ↳ iOS: the chosen tab goes back to its root; the tab you came from keeps its stack (iOS tab conventions, user's call).
@@ -656,6 +656,8 @@ Part A: everything except `chat/` (conversation row/list items, MessagesViewMode
 
 #### Requests / Add friend bar
 - [x] Rounded (8) 52dp bar, SurfaceLow, 1dp border, split by 1x24 divider; left half "Requests" (`friends_section_requests`) with user-plus icon, right half "+ Add friend" (`friends_add_friend`) — `FriendsScreen.kt:625`
+- [x] Requests above Add friend when the two halves don't fit in one row at their full width (large text, long translations, narrow phones), with a 1dp divider between; each stacked row is at least 52dp with 8dp above and below its content. When they fit, the one-row layout is used (`FriendsScreen.kt` `RequestsBar`)
+  ↳ iOS: same rule through `ViewThatFits`. The one-row bar's height grows with Dynamic Type.
 - [x] ⚠︎ Count badge on Requests = number of RECEIVED requests only (sent not counted), capped via `coerceAtMost(99)`, hidden at 0; a11y label "Requests, N" (or "Requests") — `FriendsScreen.kt:515`, `FriendsScreen.kt:644`, `FriendsScreen.kt:653`
 - [x] Requests half opens Requests sheet; Add friend half opens Add friend sheet — `FriendsScreen.kt:348`
 
@@ -1424,7 +1426,7 @@ Analytics: none fired anywhere in feature/library or feature/home (grep for anal
 
 ### Game actions sheet (long-press a card)
 - [x] Header row (tap opens game, a11y "Open game page for %1$s"): 44dp cover, title (2 lines), meta line, chevron -> dismiss sheet then `AppRoute.game(gameId:)` — `LibrarySheets.kt:123`
-- [x] Meta: "Not played yet" if 0 min and never played; else "%1$s played" (+ " · Last played %1$s" with lowercased relative time) — `LibrarySheets.kt:258`
+- [x] Meta: "Not played yet" if 0 min and never played; else "%1$s played" (+ " · Last played %1$s" via `formatRelativeTime(inSentence = true)`: relative words lowercased under a week, dates kept as formatted) — `LibrarySheets.kt:267`
 - [x] ⚠︎ If game in BOTH Steam and Epic: "IN YOUR STORES" overline + two tiles (Steam, Epic) showing each store's playtime — `LibrarySheets.kt:146`
 - [x] Row "Collection" (Folder) with trailing summary of memberships ("Favorites, <names>" joined by ", ", max 160dp, 1 line) + chevron -> Game collection sheet — `LibrarySheets.kt:151`
 - [x] Row "Pin game"/"Unpin game" -> `togglePin`; toast "Game added to pinned"/"Game removed from pinned"/"Failed to update pin" — `LibrarySheets.kt:172`, `LibraryViewModel.kt:285`
@@ -1529,6 +1531,7 @@ Analytics: none fired anywhere in feature/library or feature/home (grep for anal
 - [x] Row "Reset playtime": "Sets Hydra's recorded playtime back to zero." + "Reset" -> Reset playtime dialog — `GameProperties.kt:439`
 - [x] Row "Achievements": "Removes the achievements unlocked in this game." + "Reset" -> Reset achievements dialog — `GameProperties.kt:445`
 - [x] Row "Library": "Removes the game from your library." + "Remove" -> Remove dialog — `GameProperties.kt:451`
+- [x] ⚠︎ Reads the game from the live library state: an artwork pick or reset and a playtime update or reset show on the page, and in the dialogs opened over it, without reopening it — `GameMenu.kt:96`, `GameProperties.kt:188`, `GameProperties.kt:436`
 
 ### Update playtime dialog
 - [x] Title/confirm "Update playtime"; "Manually update the playtime for %1$s"; prefilled hours/minutes of HYDRA share (`hydraPlaytimeMinutes` = total - steam - epic, min 0), empty when 0 — `LibraryDialogs.kt:228`
@@ -1656,6 +1659,8 @@ No analytics events are fired anywhere in this module (grep for analytics/postho
 - [ ] Top bar (56dp): Hydra logo left (34x30, muted); right: Search icon (a11y `leaderboards_search` "Search") -> `AppRoute.search`; shares the search-header shared-element transition (`sharesSearchHeader = true`) — `LeaderboardsScreen.kt:109`, `BoardUi.kt:141`
   ↳ iOS: every tab root uses a large navigation title, so "Rankings" replaces the logo row; Search is a toolbar button (→ `AppRoute.search`) that the search screen zooms out of (`.sharedSearchHeader()`, on the Rankings root only, as Android's `sharesSearchHeader`).
 - [x] Bell icon only when signed in (a11y `leaderboards_notifications` "Notifications"; with badge>0 a11y plural `leaderboards_notifications_unread` "Notifications, %d unread") -> `AppRoute.notifications`; CountBadge shows min(count, 99) — `BoardUi.kt:169-186`
+- [x] Count badge at large text: `CountBadge` text grows with the font scale up to 1.3× (11 to 14.3) and then stops; the pill is at least 18 tall and wide and wraps its text, so the number is never clipped and the badge grows by at most a few points, leaving the bell visible. Pixel-identical at the default size (`Chips.kt` `CountBadge`, `AdaptiveLayout.kt` `LARGE_TEXT_SCALE`)
+  ↳ iOS: `CountBadge` scales 11pt with `caption2` and caps it at 11 × `AdaptiveLayout.largeTextScale`. The bell is `HydraTopBarButton` (same name as Android's), with the badge's top-trailing corner 6pt right of and 6pt above the 24pt icon box, as on Android, and the same a11y label. The glyph keeps one size at any text size, like Android's 24dp icon, and a long press at the accessibility sizes shows the large content viewer, as system bar items do. The badge has to sit above the glass, because the toolbar's shared glass renders anything inside it with a lightening blend, so the bell is its own glass circle instead of sharing a pill with search (and, on Rankings, the period menu). Same on Home.
 - [x] My avatar after the bell, signed in and `me` loaded, on the Rankings root only (a11y `leaderboards_your_profile` "Your profile") -> your profile — `BoardUi.kt:166`, `LeaderboardsScreen.kt:120`
   ↳ iOS: the shared `MyAvatarToolbarItem`, as on Home, Library and Friends.
 - [x] Header: title `leaderboards_title` "Rankings" (bold headlineMedium, heading trait) + period menu button on the right (wraps below on narrow/large text via FlowRow) — `LeaderboardsScreen.kt:176`

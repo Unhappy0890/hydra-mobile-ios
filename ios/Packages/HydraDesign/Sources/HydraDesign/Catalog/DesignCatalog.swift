@@ -23,10 +23,13 @@ public struct DesignCatalog: View {
             .navigationTitle("HydraDesign")
             .navigationSubtitle("\(CatalogSection.allCases.count) sections")
             .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Search", systemImage: "magnifyingglass") {}
-                    Button("Notifications", systemImage: "bell") {}.badge(3)
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    HydraTopBarButton("Notifications", systemImage: "bell", badge: 3) {}
+                }
+                .sharedBackgroundVisibility(.hidden)
             }
         }
         .foregroundStyle(HydraColors.muted)

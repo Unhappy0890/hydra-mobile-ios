@@ -161,9 +161,11 @@ struct HomeContent: View {
         .zoomSource(SharedTransitionID.searchHeader, in: namespace)
         if uiState.me != nil, account.signedIn {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(notificationsLabel(unread: notificationsBadge), systemImage: "bell") { navigate(.notifications) }
-                    .badge(min(notificationsBadge, CountBadge.max))
+                HydraTopBarButton(notificationsLabel(unread: notificationsBadge), systemImage: "bell", badge: notificationsBadge) {
+                    navigate(.notifications)
+                }
             }
+            .sharedBackgroundVisibility(.hidden)
         }
 
         if let me = uiState.me {
