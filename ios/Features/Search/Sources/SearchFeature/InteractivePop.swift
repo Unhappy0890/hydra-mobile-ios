@@ -3,7 +3,7 @@ import UIKit
 
 struct InteractivePopObserver: UIViewControllerRepresentable {
     let onStart: @MainActor () -> Void
-    let onCancel: @MainActor (UISearchController?) -> Void
+    let onCancel: @MainActor () -> Void
 
     func makeUIViewController(context: Context) -> Controller { Controller() }
 
@@ -14,7 +14,7 @@ struct InteractivePopObserver: UIViewControllerRepresentable {
 
     final class Controller: UIViewController {
         var onStart: @MainActor () -> Void = {}
-        var onCancel: @MainActor (UISearchController?) -> Void = { _ in }
+        var onCancel: @MainActor () -> Void = {}
 
         override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)
@@ -23,7 +23,7 @@ struct InteractivePopObserver: UIViewControllerRepresentable {
             coordinator.animate(alongsideTransition: nil) { [weak self] context in
                 MainActor.assumeIsolated {
                     guard let self, context.isCancelled else { return }
-                    self.onCancel(self.navigationController?.topViewController?.navigationItem.searchController)
+                    self.onCancel()
                 }
             }
         }

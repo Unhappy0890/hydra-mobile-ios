@@ -75,11 +75,8 @@ struct SearchContent: View {
     @State private var sheet: SearchSheet?
     @State private var surprising = false
     @State private var surpriseTask: Task<Void, Never>?
-    @State private var searchPresented = false
-    @State private var searchEnded = false
+    @State private var searchFocused = false
     @State private var searchFocusedBeforeSwipe = false
-    @FocusState private var searchFocused: Bool
-    @Environment(\.isPresented) private var isPresented
 
     private static let suggestionCount = 3
     private static let topMatchCount = 2
@@ -93,26 +90,23 @@ struct SearchContent: View {
             .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(InteractivePopObserver(onStart: swipeStarted, onCancel: swipeCancelled))
+        .background(InteractivePopObserver(
+            onStart: { searchFocusedBeforeSwipe = searchFocused },
+            onCancel: { searchFocused = searchFocusedBeforeSwipe }
+        ))
         .background(HydraColors.background)
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(
-            text: Binding(get: { model.query }, set: onSearchFieldChange),
-            isPresented: $searchPresented,
-            placement: .navigationBarDrawer(displayMode: .always),
-            prompt: String(localized: "Search the catalogue", bundle: #bundle)
-        )
-        // Android's back arrow stays beside the field while typing; keep the bar's back button too.
-        .searchPresentationToolbarBehavior(.avoidHidingContent)
-        .searchFocused($searchFocused)
-        .onSubmit(of: .search) { model.onSubmit() }
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                HydraSearchField(
+                    text: Binding(get: { model.query }, set: model.onSearchFieldChange),
+                    prompt: String(localized: "Search the catalogue", bundle: #bundle),
+                    toolbarFocus: $searchFocused,
+                    onSubmit: { _ in model.onSubmit() }
+                )
+            }
+        }
         .task { searchFocused = true }
-        .onChange(of: isPresented) { _, presented in
-            if !presented { endSearch() }
-        }
-        .onChange(of: searchPresented) { _, presented in
-            if presented { searchEnded = false }
-        }
         #if DEBUG
         .task {
             guard SearchDebug.state != nil else { return }
@@ -130,36 +124,6 @@ struct SearchContent: View {
         }
         // A surprise still loading when the screen goes doesn't push a game onto whatever is left.
         .onDisappear { surpriseTask?.cancel() }
-    }
-
-    private func swipeStarted() {
-        searchFocusedBeforeSwipe = searchFocused
-        endSearch()
-    }
-
-    private func swipeCancelled(_ search: UISearchController?) {
-        search?.searchBar.text = model.query
-        if searchFocusedBeforeSwipe {
-            searchFocused = true
-        } else {
-            searchEnded = false
-        }
-    }
-
-    private func endSearch() {
-        searchEnded = true
-        searchFocused = false
-        searchPresented = false
-    }
-
-    private func onSearchFieldChange(_ value: String) {
-        guard !searchEnded else {
-            if searchPresented {
-                UIApplication.shared.sendAction(#selector(UIResponder.hydraDeactivateEnclosingSearch), to: nil, from: nil, for: nil)
-            }
-            return
-        }
-        model.onSearchFieldChange(value)
     }
 
     // MARK: Layout
@@ -370,17 +334,4 @@ struct SearchContent: View {
     NavigationStack { SearchScreen(dependencies: .fake()) }
         .environment(\.account, AccountAccess(signedIn: true, requestSignIn: {}))
         .preferredColorScheme(.dark)
-}
-
-private extension UIResponder {
-    @objc func hydraDeactivateEnclosingSearch() {
-        var responder: UIResponder? = self
-        while let current = responder {
-            if let search = current as? UISearchController {
-                search.isActive = false
-                return
-            }
-            responder = current.next
-        }
-    }
 }
