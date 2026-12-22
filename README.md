@@ -90,6 +90,6 @@ The Hydra team develops this app, and it doesn't accept outside pull requests. I
 
 ## License
 
-Hydra Mobile is licensed under the [Apache License 2.0 with the Commons Clause](LICENSE): you may use, change and share it, but you may not sell it. Some bundled components keep their own licenses; [NOTICE](NOTICE) lists them.
+Hydra Mobile is licensed under the [Apache License 2.0](LICENSE). Some bundled components keep their own licenses; [NOTICE](NOTICE) lists them.
 
 Hydra isn't affiliated with Valve, Epic Games or any game publisher. Names, logos and artwork belong to their owners.
