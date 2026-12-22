@@ -56,7 +56,49 @@ final class FriendsChatUITests: HydraUITestCase {
         XCTAssertTrue(app.buttons["Message Carla"].waitUntilGone(timeout), "Carla still shows after blocking her")
     }
 
+    @MainActor
+    func testFirstMessageMovesTheFriendIntoRecentAsAConversation() {
+        let app = launch(route: "tab.friends")
+        app.buttons["Message Carla"].waitOrFail(timeout).tap()
+        let field = app.chatField("Carla").waitOrFail(timeout)
+        field.tap()
+        field.typeText("Hi Carla")
+        app.buttons["Send message"].waitOrFail(timeout).tap()
+        XCTAssertTrue(app.chatMessage(startingWith: "You: Hi Carla").waitForExistence(timeout: timeout), "The first message didn't send")
+        app.backButton.tap()
+        app.navigationBars["Friends"].waitOrFail(timeout)
+
+        let conversation = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Hi Carla")).firstMatch
+        conversation.waitOrFail(timeout, "Carla's first conversation isn't a conversation row under Recent")
+        XCTAssertFalse(app.buttons["Message Carla"].exists, "Carla still shows as a friend row")
+        snapshot(app, "friends-first-conversation")
+        conversation.tap()
+        XCTAssertTrue(app.chatField("Carla").waitForExistence(timeout: timeout), "The Recent row didn't open the chat")
+    }
+
     // MARK: Chat
+
+    @MainActor
+    func testKeyboardKeepsTheMessageAboveTheComposer() {
+        let app = launch(route: "conversation", open: "chat.middle", extra: ["-HydraChatScenario", "long"])
+        let field = app.chatField("Ana").waitOrFail(timeout)
+        sleep(2)
+        let bubbles = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Ana: ' OR label BEGINSWITH 'You: '"))
+        let composerTop = field.frame.minY
+        guard let anchor = bubbles.allElementsBoundByIndex.filter({ $0.frame.maxY < composerTop && $0.frame.height > 0 }).max(by: { $0.frame.maxY < $1.frame.maxY }) else {
+            return XCTFail("No message above the composer")
+        }
+        let label = anchor.label
+        let gap = composerTop - anchor.frame.maxY
+
+        field.tap()
+        let raised = NSPredicate { _, _ in field.frame.minY < composerTop - 100 }
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: raised, object: nil)], timeout: timeout), .completed, "The keyboard didn't open")
+        sleep(1)
+        let moved = app.staticTexts[label]
+        let newGap = field.frame.minY - moved.frame.maxY
+        XCTAssertEqual(newGap, gap, accuracy: 6, "\"\(label)\" was \(gap) pt above the composer and is \(newGap) pt above it with the keyboard up")
+    }
 
     /// A long press on a friend's message shows the reaction palette and its actions, and a
     /// reaction picked there shows on the message. Your own message's menu has no Report, and its

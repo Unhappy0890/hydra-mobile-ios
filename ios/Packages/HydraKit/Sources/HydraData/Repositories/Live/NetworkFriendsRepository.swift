@@ -176,6 +176,7 @@ final class NetworkFriendsRepository: FriendsRepository {
                     }
                 case .requests:
                     group.addTask { try? await self.loadRequests() }
+                    group.addTask { try? await self.loadFriends() }
                 }
             }
             // The session ended: the reload loop and request loads go with it.
