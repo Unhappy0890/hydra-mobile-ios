@@ -73,6 +73,10 @@ final class SearchUITests: HydraUITestCase {
         }, "Next suggestion didn't load another game than \(first)")
         app.backButton.tap()
         XCTAssertTrue(field(app).waitForExistence(timeout: timeout), "Back didn't return to Search in one step")
+        XCTAssertTrue(Flow.until { Flow.keyboardShown(app) }, "Search didn't focus the field again after the game")
+        field(app).typeText("witcher")
+        XCTAssertTrue(Flow.until { suggestionsShown(app) }, "Typing after the game showed no suggestions")
+        XCTAssertEqual(field(app).value as? String, "witcher", "The field dropped what was typed after the game")
     }
 
     @MainActor
