@@ -139,7 +139,7 @@ struct SearchContent: View {
     private func onSearchFieldChange(_ value: String) {
         guard !searchEnded else {
             if searchPresented {
-                UIApplication.shared.sendAction(#selector(UIResponder.deactivateEnclosingSearch), to: nil, from: nil, for: nil)
+                UIApplication.shared.sendAction(#selector(UIResponder.hydraDeactivateEnclosingSearch), to: nil, from: nil, for: nil)
             }
             return
         }
@@ -357,7 +357,7 @@ struct SearchContent: View {
 }
 
 private extension UIResponder {
-    @objc func deactivateEnclosingSearch() {
+    @objc func hydraDeactivateEnclosingSearch() {
         var responder: UIResponder? = self
         while let current = responder {
             if let search = current as? UISearchController {
