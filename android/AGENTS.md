@@ -58,7 +58,6 @@ Feature modules depend on `core/*` only, never on each other. Each exposes its r
 - Hydra's desktop tokens map onto Material 3 colour roles in `core/designsystem/theme`. Take colours and type from there, not from literals.
 - Hydra's own components (buttons, chips, search field, game card, tags) follow the desktop look. System chrome keeps the Material 3 structure, tinted with Hydra's colours: navigation bar, top app bar, sheets, dialogs, switches, snackbars.
 - Avatars are square with small rounded corners. Presence uses the desktop's status orb, `#1C9749` online and `#6D6D6D` offline.
-- Hydra Cloud subscribers get an animated gradient ring around their avatar. It stays still when system animations are off.
 - Icons are stroke paths in `HydraIcons`. Every icon-only button has a content description.
 - The app icon has several variants, each an `activity-alias` of `HydraActivity` in `app/src/main/AndroidManifest.xml`. Keep the `.MainActivity` alias name: icons already on people's home screens point to it. The choice is saved at once, but the launcher entry changes when the person leaves the app, because Android closes an app whose entry is disabled.
 

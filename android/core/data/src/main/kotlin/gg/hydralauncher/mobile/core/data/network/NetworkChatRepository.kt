@@ -604,6 +604,7 @@ internal class NetworkChatRepository @Inject constructor(
             }
             "friendRequest" -> {
                 friendSignals.emit(FriendSignal.Requests)
+                notificationSignalFlow.tryEmit(Unit)
                 return
             }
         }

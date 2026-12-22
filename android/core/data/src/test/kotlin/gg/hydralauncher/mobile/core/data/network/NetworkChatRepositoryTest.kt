@@ -384,6 +384,19 @@ class NetworkChatRepositoryTest {
     }
 
     @Test
+    fun aChangedFriendRequestRefreshesTheUnreadNotifications() = eventually {
+        routes["GET /profile/notifications/count"] = json("""{"count":1}""")
+        val repo = repository()
+        val notifications = NetworkNotificationsRepository(api, session, repo, scope)
+        notifications.unreadCount.first { it == 1 }
+
+        routes["GET /profile/notifications/count"] = json("""{"count":0}""")
+        repo.handle(envelope("friendRequest", """{"invalidate":"friendRequests"}"""))
+
+        assertEquals(0, notifications.unreadCount.first { it == 0 })
+    }
+
+    @Test
     fun moderationHidesAndRestoresAMessage() = eventually {
         val repo = opened()
 
