@@ -774,7 +774,8 @@ Part A: everything except `chat/` (conversation row/list items, MessagesViewMode
 
 ### Possible gaps (no iOS equivalent planned)
 - System back handler closing the search field (`BackHandler`): iOS has no hardware back; needs a Cancel / toggle-only equivalent — `FriendsScreen.kt:277`
-  ↳ iOS: the search drawer's Cancel.
+  ↳ iOS: the X at the field's end.
+- The title "Friends" while search is open (`FriendsScreen.kt:285`): the field is in the top bar's row on iOS, so it takes the title's place.
 - Clipboard ClipData label "Hydra friend code": UIPasteboard has no label, drop silently — `FriendsScreen.kt:200`
   ↳ iOS: dropped.
 - Still-frame banner decode (`BitmapFactoryDecoder`, cache key `#still`, so animated banners do not animate): not mentioned in AGENTS.md; RemoteImage must show the first frame only — `FriendsScreen.kt:893`
@@ -1357,7 +1358,7 @@ Analytics: none fired anywhere in feature/library or feature/home (grep for anal
 
 ### Library tab (root; `LibraryTab`, hosted by tab shell, not a route)
 - [x] Top bar title "Library" (`library_title`); subtitle "<N games> · <sort label>" via plural `library_game_count` ("%d game"/"%d games") + `library_count_and_sort` ("%1$s · %2$s"); subtitle only when signed in and loaded — `LibraryScreen.kt:421`
-  ↳ iOS: the large `.navigationTitle` + `.navigationSubtitle` under the actions row. In the row itself, the two-line title leaves the system bar too little room and it drops the avatar. While search is open the bar is inline, because iOS hides the field under an expanded large title, so the title and subtitle come back when search closes. While the library loads, the subtitle is a blank line: a subtitle that arrives with the grid leaves the large title scrolled under the bar.
+  ↳ iOS: the large `.navigationTitle` + `.navigationSubtitle` under the actions row. In the row itself, the two-line title leaves the system bar too little room and it drops the avatar. While search is open, the subtitle is a line under the field; the title is hidden, see Possible gaps.
 - [x] Signed out: no actions, centered SignInPrompt (Library icon) "Sign in to see your library" / "Your games, favorites and collections from Hydra show up here." (`library_sign_in_title`, `library_sign_in_message`) — `LibraryScreen.kt:452`
 - [x] Loading (`isLoading`): centered 28dp spinner, nothing else — `LibraryScreen.kt:463`
 - [x] Top bar actions when ready: Search icon (a11y "Search library", `library_search_placeholder`; hidden while search is open), Sort & filter action (dot when `sheetFiltersActive`), then my avatar (a11y "Your profile", `library_your_profile`) only when signed in and `me` loaded — `LibraryScreen.kt:432`
@@ -1392,9 +1393,9 @@ Analytics: none fired anywhere in feature/library or feature/home (grep for anal
 - [x] Fuzzy match: fold NFD diacritics + lowercase; query chars must appear in title IN ORDER ("hk" finds "Hollow Knight"); blank query = no filter — `LibraryFilters.kt:89`
 - [x] Dropdown shows only while field focused AND (recents or suggestions non-empty) — `LibraryScreen.kt:673`
   ↳ iOS: a plain list over the grid instead of a dropdown card, the look the system's search suggestions had.
-- [x] Recents: up to 3, filtered by case-insensitive `contains(trimmedQuery)` (all when query empty); header "Recent searches" + "Clear" (`library_recent_searches`, `library_clear`) clears all history — `LibraryScreen.kt:629`
+- [x] Recents: up to 3, filtered by case-insensitive `contains(trimmedQuery)` (all when query empty); header "Recent searches" + "Clear" (`library_recent_searches`, `library_clear`) clears all history — `searchSuggestions` in `LibraryFilters.kt`
 - [x] Recent row tap = submit that text (sets query, saves to history, unfocus); row X (a11y "Remove from history") forgets that one — `LibraryScreen.kt:687`
-- [x] Suggestions: only when trimmed query >= 2 chars; up to 3 library games fuzzy-matching, sorted by CURRENT sort; section "Suggestions" (`library_suggestions`); row = 26dp cover + title (1 line) — `LibraryScreen.kt:630`
+- [x] Suggestions: only when trimmed query >= 2 chars; up to 3 library games fuzzy-matching, sorted by CURRENT sort; section "Suggestions" (`library_suggestions`); row = 26dp cover + title (1 line) — `searchSuggestions` in `LibraryFilters.kt`
 - [x] ⚠︎ Suggestion tap: saves current query to history, unfocuses, then opens `AppRoute.game(gameId:)` (does not set the query) — `LibraryScreen.kt:713`
 - [x] Keyboard search/submit: sets query, saves to history, clears focus — `LibraryScreen.kt:642`
 - [x] Search history is persisted (LibrarySearchHistoryRepository add/remove/clear) — `LibraryViewModel.kt:180`
@@ -1561,6 +1562,8 @@ Analytics: none fired anywhere in feature/library or feature/home (grep for anal
 - [x] Back handled by nav (`onBack`) — `LibraryNavigation.kt:29`
 
 ### Possible gaps (no iOS equivalent planned)
+- The title "Library" while search is open (`LibraryScreen.kt:275`): iOS hides a field in the top bar's row while a large title is expanded, so the bar is a small one and the field takes the title's place. The count and sort stay, under the field.
+- No subtitle while the library loads (`LibraryScreen.kt:276`): iOS keeps a blank line there, because a subtitle that arrives with the grid leaves the large title scrolled under the bar.
 - Hardware back handler closing search (`LibraryScreen.kt:418`) and Properties (`GameProperties.kt:98`): Android-only; iOS equivalents are the close button / back button, no AppRoute needed.
 - Game Properties is an in-tab overlay, not a route (`LibraryScreen.kt:190`): no `AppRoute` case; iOS must present it as a full-screen cover/sheet inside the Library tab (or push) since AppRoute has none.
 - System photo picker for artwork upload (`GameProperties.kt:164`): no mention in AGENTS.md; needs PhotosPicker (mime type + bytes).

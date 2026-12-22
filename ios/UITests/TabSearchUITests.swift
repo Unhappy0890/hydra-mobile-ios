@@ -84,11 +84,13 @@ final class TabSearchUITests: HydraUITestCase {
     func testSortingALibrarySearchKeepsTheQuery() {
         let app = launch(route: Self.library.route)
         openSearch(app, Self.library).typeText(Self.library.query)
+        app.staticTexts["1 game · Title (A-Z)"].waitOrFail(timeout, "The search doesn't show its count and sort")
         app.navigationBars.buttons[Self.library.action].tap()
         app.buttons["Title (Z-A)"].waitOrFail(timeout, "Sort & filter didn't open over the search")
         XCTAssertTrue(Flow.until { !Flow.keyboardShown(app) }, "The keyboard stayed up over Sort & filter")
         app.buttons["Title (Z-A)"].tap()
         app.buttons["Show 1 game"].tap()
+        app.staticTexts["1 game · Title (Z-A)"].waitOrFail(timeout, "The new sort isn't shown during the search")
         assertStillSearching(app, Self.library)
     }
 

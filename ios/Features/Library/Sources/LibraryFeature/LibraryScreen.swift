@@ -404,12 +404,15 @@ struct LibraryContent: View {
                 let suggestions = LibrarySuggestions(state: state)
                 let showsSuggestions = searchFocused && !suggestions.isEmpty
                 VStack(spacing: 0) {
-                    categoryTabs
-                    grid
-                }
-                .accessibilityHidden(showsSuggestions)
-                .overlay {
-                    if showsSuggestions { suggestionList(suggestions) }
+                    if showSearch { searchSubtitle }
+                    VStack(spacing: 0) {
+                        categoryTabs
+                        grid
+                    }
+                    .accessibilityHidden(showsSuggestions)
+                    .overlay {
+                        if showsSuggestions { suggestionList(suggestions) }
+                    }
                 }
             }
         }
@@ -465,8 +468,20 @@ struct LibraryContent: View {
     private var subtitle: String {
         if showSearch { return "" }
         guard ready else { return account.signedIn ? Self.reservedSubtitleLine : "" }
-        let count = state.games.count
-        return "\(String(localized: "\(count) games", bundle: #bundle)) · \(state.sort.label)"
+        return countAndSort
+    }
+
+    private var countAndSort: String {
+        "\(String(localized: "\(state.games.count) games", bundle: #bundle)) · \(state.sort.label)"
+    }
+
+    private var searchSubtitle: some View {
+        Text(countAndSort)
+            .font(.caption)
+            .foregroundStyle(HydraColors.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
     }
 
     // MARK: Search
