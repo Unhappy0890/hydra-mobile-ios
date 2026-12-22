@@ -2,7 +2,7 @@ import CoreGraphics
 import Testing
 @testable import HydraDesign
 
-@Suite struct CountBadgeTests {
+@MainActor @Suite struct CountBadgeTests {
     @Test func textKeepsItsDefaultSize() {
         #expect(CountBadge.cappedTextSize(11) == 11)
     }
