@@ -46,6 +46,7 @@ struct ChatList<Row: View>: View {
 
     @State private var settled = false
     @State private var phase = ScrollPhase.idle
+    @State private var kept = KeptViewport()
 
     var body: some View {
         ScrollView {
@@ -62,7 +63,6 @@ struct ChatList<Row: View>: View {
                         .padding(.bottom, item.id == rows.last?.id ? 12 : 0)
                 }
             }
-            .scrollTargetLayout()
             .padding(.horizontal, 12)
             .padding(.top, 4)
         }
@@ -71,11 +71,12 @@ struct ChatList<Row: View>: View {
         .scrollDismissesKeyboard(.interactively)
         .scrollEdgeEffectStyle(.soft, for: .top)
         .onScrollGeometryChange(for: Viewport.self, of: Viewport.init) { old, new in
-            if settled && phase != .interacting && new.height != old.height && old.edges.atBottom {
-                scrollToNewest()
+            if settled && phase != .interacting && new.height != old.height {
+                keepBottomEdge(in: new)
             } else {
-                if !settled { scrollToNewest() }
-                edges = new.edges
+                if !settled && new.belowBottomEdge >= 1 { scrollToNewest() }
+                kept.viewport = new
+                if edges != new.edges { edges = new.edges }
             }
         }
         .onScrollPhaseChange { _, new in
@@ -95,15 +96,28 @@ struct ChatList<Row: View>: View {
     private func scrollToNewest() {
         if let newest = rows.last { position.scrollTo(id: newest.id, anchor: .bottom) }
     }
+
+    private func keepBottomEdge(in new: Viewport) {
+        guard let old = kept.viewport, old.belowBottomEdge >= 1 else { return scrollToNewest() }
+        position.scrollTo(y: old.bottomEdge - new.height)
+    }
+}
+
+private final class KeptViewport {
+    var viewport: Viewport?
 }
 
 private struct Viewport: Equatable {
     let edges: ListEdges
     let height: CGFloat
+    let bottomEdge: CGFloat
+    let belowBottomEdge: CGFloat
 
     init(_ geometry: ScrollGeometry) {
         edges = ListEdges(geometry)
         height = geometry.containerSize.height
+        bottomEdge = geometry.contentOffset.y + geometry.contentInsets.top + height
+        belowBottomEdge = geometry.contentSize.height - bottomEdge
     }
 }
 
