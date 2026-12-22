@@ -460,13 +460,7 @@ private fun LibrarySearch(
     var focused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
-    val query = uiState.query.trim()
-    val recents = uiState.recentSearches.filter { query.isEmpty() || it.contains(query, ignoreCase = true) }.take(3)
-    val suggestions = if (query.length >= 2) {
-        uiState.allGames.filter { fuzzyMatches(it.game.title, query) }.sortedWith(comparatorFor(uiState.sort)).take(3)
-    } else {
-        emptyList()
-    }
+    val suggestions = uiState.searchSuggestions()
 
     // Opened from the top bar: straight to the keyboard. Restored with a query: leave it shut.
     val openedEmpty = remember { uiState.query.isEmpty() }
@@ -505,7 +499,7 @@ private fun LibrarySearch(
                 modifier = Modifier.padding(end = 4.dp),
             )
         }
-        if (focused && (recents.isNotEmpty() || suggestions.isNotEmpty())) {
+        if (focused && !suggestions.isEmpty) {
             val shape = RoundedCornerShape(8.dp)
             Column(
                 modifier = Modifier
@@ -514,12 +508,12 @@ private fun LibrarySearch(
                     .border(1.dp, HydraColors.BorderStrong, shape)
                     .padding(vertical = 6.dp),
             ) {
-                if (recents.isNotEmpty()) {
+                if (suggestions.recents.isNotEmpty()) {
                     Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Overline(stringResource(R.string.library_recent_searches), Modifier.weight(1f))
                         HydraTextButton(text = stringResource(R.string.library_clear), onClick = onClearHistory)
                     }
-                    recents.forEach { recent ->
+                    suggestions.recents.forEach { recent ->
                         Row(
                             modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { submit(recent) }.padding(start = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -539,9 +533,9 @@ private fun LibrarySearch(
                         }
                     }
                 }
-                if (suggestions.isNotEmpty()) {
+                if (suggestions.games.isNotEmpty()) {
                     Overline(stringResource(R.string.library_suggestions), Modifier.padding(start = 14.dp, top = 8.dp, bottom = 4.dp))
-                    suggestions.forEach { entry ->
+                    suggestions.games.forEach { entry ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

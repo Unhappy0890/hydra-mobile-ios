@@ -94,6 +94,26 @@ class LibraryFiltersTest {
     }
 
     @Test
+    fun searchSuggestsRecentSearchesAndGamesFromTwoCharacters() {
+        fun suggestions(query: String) = LibraryUiState(
+            query = query,
+            sort = LibrarySort.TitleDesc,
+            allGames = library,
+            recentSearches = listOf("hades", "Alan", "celeste", "patapon"),
+        ).searchSuggestions()
+        fun games(query: String) = suggestions(query).games.map { it.game.title }
+
+        assertEquals(listOf("hades", "Alan", "celeste"), suggestions(" ").recents)
+        assertTrue(games(" ").isEmpty())
+        assertEquals(listOf("hades", "Alan", "patapon"), suggestions("A").recents)
+        assertTrue(games("a").isEmpty())
+        assertEquals(listOf("Alan"), suggestions("la ").recents)
+        assertEquals(listOf("Balatro"), games("la"))
+        assertEquals(listOf("Shadow of the Colossus", "Outer Wilds", "Hades"), games("es"))
+        assertTrue(suggestions("zz").isEmpty)
+    }
+
+    @Test
     fun sortsFollowTheDesktop() {
         assertEquals(
             listOf("Balatro", "Celeste", "Hades", "Outer Wilds", "Patapon", "Shadow of the Colossus"),
