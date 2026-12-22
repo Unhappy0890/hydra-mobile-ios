@@ -45,6 +45,7 @@ struct ChatList<Row: View>: View {
     @ViewBuilder let row: (ChatRow) -> Row
 
     @State private var settled = false
+    @State private var phase = ScrollPhase.idle
 
     var body: some View {
         ScrollView {
@@ -70,12 +71,16 @@ struct ChatList<Row: View>: View {
         .scrollDismissesKeyboard(.interactively)
         .scrollEdgeEffectStyle(.soft, for: .top)
         .onScrollGeometryChange(for: Viewport.self, of: Viewport.init) { old, new in
-            if settled && new.height != old.height && old.edges.atBottom {
+            if settled && phase != .interacting && new.height != old.height && old.edges.atBottom {
                 scrollToNewest()
             } else {
                 if !settled { scrollToNewest() }
                 edges = new.edges
             }
+        }
+        .onScrollPhaseChange { _, new in
+            phase = new
+            if new != .idle { settled = true }
         }
         .task {
             // The first layouts pass through the top before the bottom anchor settles.
