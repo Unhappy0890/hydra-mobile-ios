@@ -634,21 +634,20 @@ Part A: everything except `chat/` (conversation row/list items, MessagesViewMode
 - [x] ⚠︎ Live updates: a `friendRequest` socket event reloads both requests and friends, so a request the other person accepts moves them into your friends without a pull to refresh — `NetworkFriendsRepository.kt` (`followSignals`)
 - [x] Tab reselect scrolls list to top (`ScrollToTopOnTabReselect`) — `FriendsScreen.kt:248`
 - [x] Top bar actions only when Success+signed in: Search toggle, "New conversation" pencil (`messages_new_conversation`), my-avatar button — `FriendsScreen.kt:287`
-  ↳ iOS: the title sits in the same row as the actions (a leading principal item, Android's titleLarge). Search is the toolbar's search button (`DefaultToolbarItem(kind: .search)`), as in Library; `.searchable` stays on the whole signed-in tab so the bar keeps one shape.
-- [ ] Search icon a11y label toggles "Search friends" (`friends_search_placeholder`) / "Close search" (`friends_close_search`) — `FriendsScreen.kt:290`
-  ↳ iOS: the system search button opens a field labelled "Search friends"; its close button closes search.
+  ↳ iOS: the title sits in the same row as the actions (a leading principal item, Android's titleLarge). While search is open, the field and its X take the whole row, and the title and the other buttons come back when it closes.
+- [x] Search icon a11y label toggles "Search friends" (`friends_search_placeholder`) / "Close search" (`friends_close_search`) — `FriendsScreen.kt:290`
+  ↳ iOS: two buttons, since the field takes the row: "Search friends" opens search and "Close search", beside the field, closes it.
 - [x] Pencil is disabled when there are no friends (`allFriends.isEmpty()`; allFriends = online + offline AFTER the search filter) — `FriendsScreen.kt:305`
 - [x] ⚠︎ Pencil enabled state follows the active search filter (filtering to zero matches disables it) — `FriendsScreen.kt:258`
 - [x] Pencil opens the friend picker sheet (see below) — `FriendsScreen.kt:301`
 - [x] My-avatar button (a11y "Your profile", `friends_your_profile_cd`): 48 box, 12 radius, avatar 40 with corner radius 8, shared-element avatar; opens `AppRoute.profile(userId: me.id, displayName: me.displayName, avatarURL: me.avatarUrl, isCloudSubscriber: me.isCloudSubscriber)` — `FriendsScreen.kt:726`
   ↳ iOS: HydraUI's `MyAvatarToolbarItem`, shared by Home, Library, Friends and Rankings (sizes in HydraDesign's `HydraTopBar`); no glass of its own, and the profile zooms out of it.
-- [ ] Search: top-bar toggle opens an inline search field as first list item ("Search friends" placeholder), auto-focuses + raises keyboard, list scrolls to item 0 when opened — `FriendsScreen.kt:467`
-  ↳ iOS: the search button opens the system field in the top bar, focused with the keyboard up; it's in the bar, so the list doesn't need to scroll.
-- [ ] ⚠︎ Search open state is restored open while a query exists (initial `searchOpen = query.isNotEmpty()`) — `FriendsScreen.kt:261`
-  ↳ iOS: the query lives in the view model; the field folds back into its button when the tab is rebuilt.
+- [x] Search: top-bar toggle opens an inline search field as first list item ("Search friends" placeholder), auto-focuses + raises keyboard, list scrolls to item 0 when opened — `FriendsScreen.kt:467`
+  ↳ iOS: the field is HydraDesign's `HydraToolbarSearch` in the top bar's row, focused with the keyboard up; it's in the bar, so the list doesn't need to scroll. Not `.searchable` with `.searchToolbarBehavior(.minimize)`: iOS 27.0 to 27.2 open that one again right after its X closes it.
+- [x] ⚠︎ Search open state is restored open while a query exists (initial `searchOpen = query.isNotEmpty()`) — `FriendsScreen.kt:261`
 - [x] Closing search (icon or system back while open and Success) clears focus, hides keyboard, resets query to "" — `FriendsScreen.kt:270`, `FriendsScreen.kt:277`
 - [ ] ⚠︎ Back handler is only active while search is open and state is Success — `FriendsScreen.kt:277`
-  ↳ iOS: no system back; the drawer's Cancel closes search.
+  ↳ iOS: no system back; the X beside the field closes search.
 - [x] Search filter: trimmed query, case-insensitive substring match on displayName; applied to friends AND requests (VM) and to conversations (Recent) and official chat name "Hydra" — `FriendsViewModel.kt:96`, `FriendsScreen.kt:469`
 - [x] `isFiltering` = trimmed query non-empty; hides the Requests/Add-friend bar while filtering — `FriendsScreen.kt:513`
 - [x] Query state is held immediately (no debounce) — `FriendsViewModel.kt:82`
@@ -1358,7 +1357,7 @@ Analytics: none fired anywhere in feature/library or feature/home (grep for anal
 
 ### Library tab (root; `LibraryTab`, hosted by tab shell, not a route)
 - [x] Top bar title "Library" (`library_title`); subtitle "<N games> · <sort label>" via plural `library_game_count` ("%d game"/"%d games") + `library_count_and_sort` ("%1$s · %2$s"); subtitle only when signed in and loaded — `LibraryScreen.kt:421`
-  ↳ iOS: the large `.navigationTitle` + `.navigationSubtitle` under the actions row. In the row itself, the two-line title leaves the system bar too little room and it drops the avatar.
+  ↳ iOS: the large `.navigationTitle` + `.navigationSubtitle` under the actions row. In the row itself, the two-line title leaves the system bar too little room and it drops the avatar. While search is open the bar is inline, because iOS hides the field under an expanded large title, so the title and subtitle come back when search closes. While the library loads, the subtitle is a blank line: a subtitle that arrives with the grid leaves the large title scrolled under the bar.
 - [x] Signed out: no actions, centered SignInPrompt (Library icon) "Sign in to see your library" / "Your games, favorites and collections from Hydra show up here." (`library_sign_in_title`, `library_sign_in_message`) — `LibraryScreen.kt:452`
 - [x] Loading (`isLoading`): centered 28dp spinner, nothing else — `LibraryScreen.kt:463`
 - [x] Top bar actions when ready: Search icon (a11y "Search library", `library_search_placeholder`; hidden while search is open), Sort & filter action (dot when `sheetFiltersActive`), then my avatar (a11y "Your profile", `library_your_profile`) only when signed in and `me` loaded — `LibraryScreen.kt:432`
@@ -1382,15 +1381,17 @@ Analytics: none fired anywhere in feature/library or feature/home (grep for anal
 - [x] Card tap -> `AppRoute.game(gameId:)`; long-press -> Game actions sheet — `LibraryScreen.kt:532`
 - [x] Games keyed by game id; list excludes games in `pendingRemovals` (optimistic remove) — `LibraryViewModel.kt:122`
 - [ ] Android back closes search if open — `LibraryScreen.kt:418` (iOS: no back handler; search dismiss via close button/cancel)
-  ↳ iOS: iOS has no hardware back. The search field's Cancel closes the search.
+  ↳ iOS: iOS has no hardware back. The X beside the search field closes the search.
 
 ### Library search
-- [ ] Opens from top-bar Search button; stays open while query non-empty (also restored after process death); `showSearch = ready && (searchOpen || query not empty)` — `LibraryScreen.kt:413`
-  ↳ iOS: The process-death half is done: the query comes back from `@SceneStorage("library.filters")`, so the field reopens with it. Not verified: whether the minimized toolbar field (`.searchToolbarBehavior(.minimize)`) stays expanded and shows its query after the keyboard drops. When search is opened from code, it stays folded into the magnifier button while the query filters the grid.
+- [x] Opens from top-bar Search button; stays open while query non-empty (also restored after process death); `showSearch = ready && (searchOpen || query not empty)` — `LibraryScreen.kt:413`
+  ↳ iOS: `HydraToolbarSearch`, as in Friends: the field and its X take the top bar's row, so Sort & filter and the avatar step aside until search closes. The query comes back from `@SceneStorage("library.filters")` and search shows open with it, without the keyboard.
 - [x] Search field placeholder "Search library"; max length 255 (`take(255)`); close X (a11y "Close search", `library_close_search`) clears query + unfocuses + closes — `LibraryScreen.kt:650`
+  ↳ iOS: one X, as on Android: "Close search" sits beside the field, and the field's own clear button is off in both tabs.
 - [x] ⚠︎ Auto-focus keyboard only if opened with empty query (not when restored with a query) — `LibraryScreen.kt:637`
 - [x] Fuzzy match: fold NFD diacritics + lowercase; query chars must appear in title IN ORDER ("hk" finds "Hollow Knight"); blank query = no filter — `LibraryFilters.kt:89`
 - [x] Dropdown shows only while field focused AND (recents or suggestions non-empty) — `LibraryScreen.kt:673`
+  ↳ iOS: a plain list over the grid instead of a dropdown card, the look the system's search suggestions had.
 - [x] Recents: up to 3, filtered by case-insensitive `contains(trimmedQuery)` (all when query empty); header "Recent searches" + "Clear" (`library_recent_searches`, `library_clear`) clears all history — `LibraryScreen.kt:629`
 - [x] Recent row tap = submit that text (sets query, saves to history, unfocus); row X (a11y "Remove from history") forgets that one — `LibraryScreen.kt:687`
 - [x] Suggestions: only when trimmed query >= 2 chars; up to 3 library games fuzzy-matching, sorted by CURRENT sort; section "Suggestions" (`library_suggestions`); row = 26dp cover + title (1 line) — `LibraryScreen.kt:630`
@@ -2432,7 +2433,7 @@ Android behaviour with no iOS plan evident in `ios/AGENTS.md` / `AppRoute.swift`
 - [x] WebView sign-in: `hydralauncher://auth` / `update-account` callback interception, host check, cache wipe (`SignInSheet.kt:139-158`, `SessionManager.kt:83-88`, `AccountUpdateSheet.kt:114-119`).
   ↳ iOS: an ephemeral `ASWebAuthenticationSession` catches every `hydralauncher:` URL and starts with no cookies or storage (`SignInPresenter`). It can't tell which page sent the callback, so Android's "only from the auth page" check can't be made.
 - [x] Chat keyboard-height emoji panel (`ConversationScreen.kt:1019-1065`); `BackHandler` closers (search, emoji panel, badges sheet, onboarding) need explicit controls.
-  ↳ iOS: search and badges done. The library (`LibraryScreen.kt:418`) and friends (`FriendsScreen.kt:277`) searches are `.searchable` fields whose Cancel clears and closes them; the achievements search (`AchievementsScreen.kt:307`) and game Properties (`GameProperties.kt:98`) are pushed pages with the back button and edge swipe. The badges sheet (`ProfileBadges.kt:151`) is a `NavigationStack` inside the sheet, so the detail goes back with its "All badges" button or the edge swipe. The account update page (`AccountUpdateSheet.kt:60`) is the system web sheet with its own Cancel. The shell's back-to-Home (`HydraTabsShell.kt:43`) has no iOS counterpart: iOS has no system back on a tab root.
+  ↳ iOS: search and badges done. The library (`LibraryScreen.kt:418`) and friends (`FriendsScreen.kt:277`) searches have an X beside the field that clears and closes them; the achievements search (`AchievementsScreen.kt:307`) and game Properties (`GameProperties.kt:98`) are pushed pages with the back button and edge swipe. The badges sheet (`ProfileBadges.kt:151`) is a `NavigationStack` inside the sheet, so the detail goes back with its "All badges" button or the edge swipe. The account update page (`AccountUpdateSheet.kt:60`) is the system web sheet with its own Cancel. The shell's back-to-Home (`HydraTabsShell.kt:43`) has no iOS counterpart: iOS has no system back on a tab root.
   ↳ iOS: the chat emoji panel is done (keyboard-height, hand-off, closed by the keyboard button), and onboarding's system back (`OnboardingScreen.kt:165`) is the bar's Back and a swipe.
 - [x] Image prefetch rules: unmetered only, 3 s settle, 70% cache share (`ImagePrefetcher.kt:40`); portrait lock (`AndroidManifest.xml:24`); animated banners shown as still frame (`FriendsScreen.kt:893`).
   ↳ iOS: prefetch done, started at launch (`HydraApp`): `ImagePrefetchURLs` builds your avatar and banner (only with a friend code), every cover, then heroes and logos, and an empty list while offline or metered; `RemoteImagePrefetcher` waits 3 s for a list to settle, re-checks unmetered before each URL, skips what's on disk and stops past 70% of the disk cache (`ShellTests`, `ImageCacheTests`). Timing matches Kotlin's `debounce` + `collectLatest`: `run` keeps a settle task, restarted by every new list, and a download task, replaced only when a list has settled, so a list arriving mid-download doesn't stop it; the replaced download winds down before the next starts, and a list still settling when the updates end goes at once, as `debounce` emits its last value (`RemoteImagePrefetcherTimingTests`, on a hand-moved clock). Still-frame friend banners done: the friend row asks `RemoteImage(url, still: true)`, cached in memory as `url#still` like Android (the bytes on disk are shared).

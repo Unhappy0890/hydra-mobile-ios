@@ -67,6 +67,22 @@ struct LibraryFiltersTests {
         #expect(titles(LibraryFilters(query: "outw")) == ["Outer Wilds"])
     }
 
+    @Test func searchSuggestsRecentSearchesAndGamesFromTwoCharacters() {
+        func suggestions(_ query: String) -> LibrarySuggestions {
+            LibrarySuggestions(state: LibraryUiState(
+                query: query, sort: .titleDesc, allGames: Self.library, recentSearches: ["hades", "Alan", "celeste", "patapon"]
+            ))
+        }
+        #expect(suggestions(" ").recents == ["hades", "Alan", "celeste"])
+        #expect(suggestions(" ").games.isEmpty)
+        #expect(suggestions("A").recents == ["hades", "Alan", "patapon"])
+        #expect(suggestions("a").games.isEmpty)
+        #expect(suggestions("la ").recents == ["Alan"])
+        #expect(suggestions("la").games.map(\.game.title) == ["Balatro"])
+        #expect(suggestions("es").games.map(\.game.title) == ["Shadow of the Colossus", "Outer Wilds", "Hades"])
+        #expect(suggestions("zz").isEmpty)
+    }
+
     @Test func sortsFollowTheDesktop() {
         #expect(titles(LibraryFilters(sort: .titleAsc)) == ["Balatro", "Celeste", "Hades", "Outer Wilds", "Patapon", "Shadow of the Colossus"])
         #expect(titles(LibraryFilters(sort: .titleDesc)).first == "Shadow of the Colossus")

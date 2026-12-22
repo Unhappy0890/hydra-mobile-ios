@@ -36,6 +36,8 @@ struct FriendsContent: View {
     @State private var recentExpanded = true
     @State private var onlineExpanded = true
     @State private var offlineExpanded = true
+    @State private var searchOpen = false
+    @State private var searchFocused = false
 
     var body: some View {
         let success = account.signedIn ? model.state.success : nil
@@ -68,30 +70,41 @@ struct FriendsContent: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        // On the whole tab, not only the loaded list: added once the list arrives, the search
-        // drawer reshaped the bar and left the title large or small depending on timing.
-        .friendsSearch(account.signedIn, text: query)
         .background(HydraColors.background)
         .navigationTitle(String(localized: "Friends", bundle: #bundle))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text("Friends", bundle: #bundle)
-                    .font(HydraFont.titleLarge)
-                    .foregroundStyle(HydraColors.muted)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            if let success {
-                DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { sheet = .picker } label: {
-                        Label(String(localized: "New conversation", bundle: #bundle), hydraIcon: .pencil)
-                    }
-                    .disabled(allFriends.isEmpty)
+            if success != nil, searchOpen || !model.query.isEmpty {
+                HydraToolbarSearch(
+                    text: query,
+                    isFocused: $searchFocused,
+                    prompt: String(localized: "Search friends", bundle: #bundle),
+                    onClose: closeSearch
+                )
+            } else {
+                ToolbarItem(placement: .principal) {
+                    Text("Friends", bundle: #bundle)
+                        .font(HydraFont.titleLarge)
+                        .foregroundStyle(HydraColors.muted)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
                 }
-                MyAvatarToolbarItem(success.me)
+                if let success {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(action: openSearch) {
+                            Label(String(localized: "Search friends", bundle: #bundle), hydraIcon: .search)
+                        }
+                        .hydraIconButton(.plain, tint: HydraColors.muted)
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { sheet = .picker } label: {
+                            Label(String(localized: "New conversation", bundle: #bundle), hydraIcon: .pencil)
+                        }
+                        .disabled(allFriends.isEmpty)
+                    }
+                    MyAvatarToolbarItem(success.me)
+                }
             }
         }
         .sheet(item: $sheet, onDismiss: runAfterSheet) { sheet in
@@ -224,11 +237,24 @@ struct FriendsContent: View {
         action?()
     }
 
-    // MARK: Navigation
+    // MARK: Search
 
     private var query: Binding<String> {
         Binding(get: { model.query }, set: { model.onQueryChange($0) })
     }
+
+    private func openSearch() {
+        searchOpen = true
+        searchFocused = true
+    }
+
+    private func closeSearch() {
+        searchFocused = false
+        searchOpen = false
+        model.onQueryChange("")
+    }
+
+    // MARK: Navigation
 
     private func openProfile(_ user: UserSummary) {
         navigate(.profile(
@@ -424,16 +450,4 @@ private struct FriendsList: View {
 private struct LoadMoreTrigger: Hashable {
     var rowCount: Int
     var autoLoad: Bool
-}
-
-private extension View {
-    @ViewBuilder
-    func friendsSearch(_ enabled: Bool, text: Binding<String>) -> some View {
-        if enabled {
-            searchable(text: text, placement: .toolbar, prompt: String(localized: "Search friends", bundle: #bundle))
-                .searchToolbarBehavior(.minimize)
-        } else {
-            self
-        }
-    }
 }
