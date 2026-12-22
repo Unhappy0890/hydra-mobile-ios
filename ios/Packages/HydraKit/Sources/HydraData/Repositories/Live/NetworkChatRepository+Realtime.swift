@@ -41,6 +41,7 @@ extension NetworkChatRepository {
             return
         case "friendRequest":
             friendSignals.emit(.requests)
+            notificationSignal.emit(())
             return
         default:
             break
