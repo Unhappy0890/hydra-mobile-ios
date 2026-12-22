@@ -31,9 +31,11 @@ final class SearchUITests: HydraUITestCase {
         XCTAssertTrue(Flow.until { Flow.keyboardShown(app) }, "The field didn't take focus on open")
         let back = app.backButton.waitOrFail(timeout, "No back button").frame
         let search = field(app).frame
-        XCTAssertEqual(back.midY, search.midY, accuracy: 2, "The back button and the field aren't in one row")
+        let rowAlignmentTolerance: CGFloat = 2
+        let smallestShareOfTheWidth: CGFloat = 0.6
+        XCTAssertEqual(back.midY, search.midY, accuracy: rowAlignmentTolerance, "The back button and the field aren't in one row")
         XCTAssertGreaterThan(search.minX, back.maxX, "The field overlaps the back button")
-        XCTAssertGreaterThan(search.width, app.frame.width * 0.6, "The field doesn't fill the row")
+        XCTAssertGreaterThan(search.width, app.frame.width * smallestShareOfTheWidth, "The field doesn't fill the row")
     }
 
     @MainActor
