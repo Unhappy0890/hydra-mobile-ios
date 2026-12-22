@@ -66,9 +66,7 @@ final class SearchUITests: HydraUITestCase {
         field(app).waitOrFail(timeout, "No search field")
         XCTAssertTrue(Flow.until { Flow.keyboardShown(app) }, "The field didn't take focus on open")
         field(app).typeText("witcher")
-        let window = app.windows.firstMatch
-        window.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5))
-            .press(forDuration: 0.1, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.5)
+        app.cancelledSwipeBackFromEdge()
         XCTAssertTrue(field(app).waitForExistence(timeout: timeout), "The back swipe didn't cancel")
         XCTAssertTrue(Flow.until { Flow.keyboardShown(app) }, "The keyboard didn't come back after a cancelled back swipe")
         XCTAssertEqual(field(app).value as? String, "witcher", "The query didn't come back after a cancelled back swipe")

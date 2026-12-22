@@ -85,6 +85,14 @@ extension XCUIApplication {
         start.press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0)
     }
 
+    func cancelledSwipeBackFromEdge() {
+        let pressBeforeDrag: TimeInterval = 0.1
+        let holdSoTheReleaseHasNoSpeed: TimeInterval = 0.5
+        let edge = coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 2, dy: 0))
+        let shortOfHalfway = coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5))
+        edge.press(forDuration: pressBeforeDrag, thenDragTo: shortOfHalfway, withVelocity: .slow, thenHoldForDuration: holdSoTheReleaseHasNoSpeed)
+    }
+
     /// Swipes the screen's main scroll view up until `element` can be tapped, at most `swipes` times.
     func scrollToElement(_ element: XCUIElement, swipes: Int = 12) {
         let scroll = scrollViews.firstMatch
