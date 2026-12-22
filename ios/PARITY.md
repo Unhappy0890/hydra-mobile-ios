@@ -2102,7 +2102,7 @@ Files: SearchViewModel.kt (VM), SearchScreen.kt (S), FilterSheet.kt (F), SortAnd
 - [x] Placeholder "Search the catalogue" (`search_placeholder`), also the field's a11y label; single line; IME action = Search — `SearchScreen.kt:460,467,470,478`
 - [x] Return/Search key: runs onSubmit (marks submitted + saves query to history) and hides keyboard — `SearchScreen.kt:471-474`, `SearchViewModel.kt:227-230`
 - [x] Clear (X, a11y "Clear search" `search_clear`) shown only when query non-empty; sets query "" (and submitted=false) — `SearchScreen.kt:492-502`, `SearchViewModel.kt:219`
-  ↳ iOS: the X is inside the field and also focuses it, so the keyboard stays up, or comes back after a submit
+  ↳ iOS: the X is inside the field and also focuses it. While typing the keyboard stays up, as on Android. After a submit the keyboard comes back, where Android's stays down: on purpose, because that's what the clear button of an iOS search field does (`UISearchBar`'s, and `HydraSearchField`'s everywhere else it's used)
 - [x] Typing sets query and resets submitted=false (so suggest mode returns) — `SearchViewModel.kt:184-187`
 - [x] ⚠︎ Query, submitted flag and mode survive process death (SavedStateHandle); filters per mode do NOT (in-memory) — `SearchViewModel.kt:105-108,108`
   ↳ iOS: the screen comes back with its tab's restored stack, and its query, submitted flag and mode with it (`@RouteSaved("search")`, `SearchSavedState`). The restored search runs at once for its query, with no empty search first. Per-mode filters stay in memory, as on Android. `SearchRestoreTests`, and `RestorationUITests` (Search, then a game, ended in the background, relaunched to the game with the query under it).
