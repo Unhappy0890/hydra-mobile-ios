@@ -9,6 +9,7 @@ public enum AdaptiveLayout {
     public static let expandedLayoutMinWidth: CGFloat = 840
     /// Narrowest 2:3 cover in grids and cover rows: 2 columns on a phone, 8 on an 11" iPad in landscape.
     public static let minCoverWidth: CGFloat = 136
+    public static let largeTextScale: CGFloat = 1.3
 
     /// How many columns at least `minWidth` wide fit `available`, `spacing` apart (at least 1).
     /// Same math as `GridItem(.adaptive(minimum:))` and Compose's `GridCells.Adaptive`.

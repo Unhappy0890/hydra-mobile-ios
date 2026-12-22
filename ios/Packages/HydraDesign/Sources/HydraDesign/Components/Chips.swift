@@ -208,10 +208,13 @@ public struct CountBadge: View {
     /// Android's `CountBadgeMax`.
     public static let max = 99
 
+    static let textSize: CGFloat = 11
+    static let side: CGFloat = 18
+
     private let count: Int
     private let fill: Color
     private let ink: Color
-    @ScaledMetric private var side: CGFloat = 18
+    @ScaledMetric(relativeTo: .caption2) private var scaledTextSize: CGFloat = 11
 
     public init(_ count: Int, fill: Color = HydraColors.error, ink: Color = .white) {
         self.count = count
@@ -221,12 +224,16 @@ public struct CountBadge: View {
 
     public var body: some View {
         Text(count, format: .number)
-            .font(.caption2.weight(.bold))
+            .font(.system(size: Self.cappedTextSize(scaledTextSize), weight: .bold))
             .monospacedDigit()
             .foregroundStyle(ink)
             .padding(.horizontal, 5)
-            .frame(minWidth: side, minHeight: side)
+            .frame(minWidth: Self.side, minHeight: Self.side)
             .background(fill, in: Capsule())
+    }
+
+    static func cappedTextSize(_ scaled: CGFloat) -> CGFloat {
+        min(scaled, textSize * AdaptiveLayout.largeTextScale)
     }
 }
 
