@@ -106,7 +106,9 @@ final class TabSearchUITests: HydraUITestCase {
         XCTAssertTrue(Flow.until { !Flow.keyboardShown(app) }, "The keyboard stayed up over the friend picker")
         let title = app.staticTexts[Self.friends.action].firstMatch.waitOrFail(timeout, "The friend picker has no title")
         let grab = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        grab.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        let pressBeforeDrag: TimeInterval = 0.1
+        let nearScreenBottom = CGVector(dx: 0.5, dy: 0.98)
+        grab.press(forDuration: pressBeforeDrag, thenDragTo: app.coordinate(withNormalizedOffset: nearScreenBottom))
         XCTAssertTrue(pencil.waitUntilHittable(timeout), "The friend picker didn't close")
         assertStillSearching(app, Self.friends)
     }
