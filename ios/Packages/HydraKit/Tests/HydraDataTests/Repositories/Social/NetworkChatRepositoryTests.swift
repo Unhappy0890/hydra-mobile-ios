@@ -204,6 +204,20 @@ import Testing
         #expect(rows.first?.unreadCount == 2)
     }
 
+    @Test func aChangedFriendRequestRefreshesTheUnreadNotifications() async throws {
+        routes["GET /profile/notifications/count"] = route(#"{"count":1}"#)
+        let repo = repository()
+        let notifications = NetworkNotificationsRepository(
+            api: routes.server.api, session: session, notificationSignals: { repo.notificationSignals }
+        )
+        try await waitUntil { notifications.currentUnreadCount == 1 }
+
+        routes["GET /profile/notifications/count"] = route(#"{"count":0}"#)
+        try await repo.handle(envelope("friendRequest", #"{"invalidate":"friendRequests"}"#))
+
+        try await waitUntil { notifications.currentUnreadCount == 0 }
+    }
+
     @Test func aMessageForTheConversationOnScreenIsMarkedRead() async throws {
         let repo = try await opened()
         routes["POST /profile/chats/Fr000001/read"] = route(#"{"unreadCount":0}"#)
