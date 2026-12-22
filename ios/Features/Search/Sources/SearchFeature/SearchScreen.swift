@@ -138,10 +138,10 @@ struct SearchContent: View {
     }
 
     private func swipeCancelled(_ search: UISearchController?) {
+        search?.searchBar.text = model.query
         if searchFocusedBeforeSwipe {
             searchFocused = true
         } else {
-            search?.searchBar.text = model.query
             searchEnded = false
         }
     }
