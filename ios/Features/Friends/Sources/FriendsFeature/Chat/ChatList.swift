@@ -80,7 +80,7 @@ struct ChatList<Row: View>: View {
         }
         .onScrollPhaseChange { _, new in
             phase = new
-            if new != .idle { settled = true }
+            if [ScrollPhase.tracking, .interacting, .decelerating].contains(new) { settled = true }
         }
         .task {
             // The first layouts pass through the top before the bottom anchor settles.
