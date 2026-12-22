@@ -77,6 +77,7 @@ struct SearchContent: View {
     @State private var surpriseTask: Task<Void, Never>?
     @State private var searchPresented = false
     @State private var searchEnded = false
+    @State private var searchFocusedBeforeSwipe = false
     @FocusState private var searchFocused: Bool
     @Environment(\.isPresented) private var isPresented
 
@@ -92,6 +93,7 @@ struct SearchContent: View {
             .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
+        .background(InteractivePopObserver(onStart: swipeStarted, onCancel: swipeCancelled))
         .background(HydraColors.background)
         .navigationBarTitleDisplayMode(.inline)
         .searchable(
@@ -128,6 +130,17 @@ struct SearchContent: View {
         }
         // A surprise still loading when the screen goes doesn't push a game onto whatever is left.
         .onDisappear { surpriseTask?.cancel() }
+    }
+
+    private func swipeStarted() {
+        searchFocusedBeforeSwipe = searchFocused
+        endSearch()
+    }
+
+    private func swipeCancelled() {
+        guard searchFocusedBeforeSwipe else { return }
+        searchFocusedBeforeSwipe = false
+        searchFocused = true
     }
 
     private func endSearch() {
