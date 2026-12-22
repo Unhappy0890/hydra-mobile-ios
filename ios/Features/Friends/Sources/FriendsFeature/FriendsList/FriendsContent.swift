@@ -74,13 +74,16 @@ struct FriendsContent: View {
         .navigationTitle(String(localized: "Friends", bundle: #bundle))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if success != nil, searchOpen || !model.query.isEmpty {
-                HydraToolbarSearch(
-                    text: query,
-                    isFocused: $searchFocused,
-                    prompt: String(localized: "Search friends", bundle: #bundle),
-                    onClose: closeSearch
-                )
+            let showSearch = success != nil && (searchOpen || !model.query.isEmpty)
+            if showSearch {
+                ToolbarItem(placement: .principal) {
+                    HydraSearchField(
+                        text: query,
+                        prompt: String(localized: "Search friends", bundle: #bundle),
+                        toolbarFocus: $searchFocused,
+                        onClose: closeSearch
+                    )
+                }
             } else {
                 ToolbarItem(placement: .principal) {
                     Text("Friends", bundle: #bundle)
@@ -90,21 +93,23 @@ struct FriendsContent: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityAddTraits(.isHeader)
                 }
-                if let success {
+            }
+            if let success {
+                if !showSearch {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button(action: openSearch) {
                             Label(String(localized: "Search friends", bundle: #bundle), hydraIcon: .search)
                         }
                         .hydraIconButton(.plain, tint: HydraColors.muted)
                     }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { sheet = .picker } label: {
-                            Label(String(localized: "New conversation", bundle: #bundle), hydraIcon: .pencil)
-                        }
-                        .disabled(allFriends.isEmpty)
-                    }
-                    MyAvatarToolbarItem(success.me)
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: pickFriend) {
+                        Label(String(localized: "New conversation", bundle: #bundle), hydraIcon: .pencil)
+                    }
+                    .disabled(allFriends.isEmpty)
+                }
+                MyAvatarToolbarItem(success.me)
             }
         }
         .sheet(item: $sheet, onDismiss: runAfterSheet) { sheet in
@@ -252,6 +257,11 @@ struct FriendsContent: View {
         searchFocused = false
         searchOpen = false
         model.onQueryChange("")
+    }
+
+    private func pickFriend() {
+        HydraKeyboard.dismiss()
+        sheet = .picker
     }
 
     // MARK: Navigation

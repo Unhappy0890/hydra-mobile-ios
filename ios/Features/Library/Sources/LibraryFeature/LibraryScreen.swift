@@ -418,30 +418,32 @@ struct LibraryContent: View {
         .navigationSubtitle(subtitle)
         .navigationBarTitleDisplayMode(showSearch ? .inline : .automatic)
         .toolbar {
+            // Android's order: Search, Sort & filter, then the avatar, which sits apart.
             if showSearch {
-                HydraToolbarSearch(
-                    text: Binding(get: { state.query }, set: model.onQueryChange),
-                    isFocused: $searchFocused,
-                    prompt: String(localized: "Search library", bundle: #bundle),
-                    onSubmit: submit,
-                    onClose: closeSearch
-                )
-            } else {
-                // Android's order: Search, Sort & filter, then the avatar, which sits apart.
-                if ready {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(action: openSearch) {
-                            Label(String(localized: "Search library", bundle: #bundle), hydraIcon: .search)
-                        }
-                        .hydraIconButton(.plain, tint: HydraColors.muted)
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        SortFilterAction(active: state.sheetFiltersActive) { nav.sheet = .sortFilter }
-                    }
+                ToolbarItem(placement: .principal) {
+                    HydraSearchField(
+                        text: Binding(get: { state.query }, set: model.onQueryChange),
+                        prompt: String(localized: "Search library", bundle: #bundle),
+                        toolbarFocus: $searchFocused,
+                        onSubmit: submit,
+                        onClose: closeSearch
+                    )
                 }
-                if account.signedIn, let me = state.me {
-                    MyAvatarToolbarItem(me)
+            } else if ready {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: openSearch) {
+                        Label(String(localized: "Search library", bundle: #bundle), hydraIcon: .search)
+                    }
+                    .hydraIconButton(.plain, tint: HydraColors.muted)
                 }
+            }
+            if ready {
+                ToolbarItem(placement: .topBarTrailing) {
+                    SortFilterAction(active: state.sheetFiltersActive, onClick: openSortFilter)
+                }
+            }
+            if account.signedIn, let me = state.me {
+                MyAvatarToolbarItem(me)
             }
         }
         .onChange(of: searchFocused) { _, focused in
@@ -486,6 +488,11 @@ struct LibraryContent: View {
         searchFocused = false
         model.onQueryChange(text)
         Task { await model.rememberSearch(text) }
+    }
+
+    private func openSortFilter() {
+        HydraKeyboard.dismiss()
+        nav.sheet = .sortFilter
     }
 
     private func suggestionList(_ suggestions: LibrarySuggestions) -> some View {

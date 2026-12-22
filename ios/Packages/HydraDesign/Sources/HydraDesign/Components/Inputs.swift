@@ -9,24 +9,25 @@ import UIKit
 ///
 /// **Prefer `.searchable(text:prompt:)`** for a field that's always visible on a screen in a
 /// navigation stack (a profile's friends, achievements): the system draws the same glass field in
-/// the toolbar and handles focus, Cancel and keyboard avoidance. For a search that folds into a
-/// toolbar button (library, friends) use `HydraToolbarSearch`: iOS 27.0 to 27.2 reopen a
-/// `.searchToolbarBehavior(.minimize)` field after it's closed. Reach for `HydraSearchField` itself
-/// where `.searchable` can't go: inside a sheet's custom header, beside other controls in one row
-/// (the catalogue's search screen, next to its back button), or on a screen without a navigation bar.
+/// the toolbar and handles focus, Cancel and keyboard avoidance. Reach for `HydraSearchField` where
+/// `.searchable` can't go: inside a sheet's custom header, beside other controls in one row (the
+/// catalogue's search screen, next to its back button), on a screen without a navigation bar, or for
+/// a search that folds into a toolbar button (library, friends; pass `onClose`), because iOS 27.0 to
+/// 27.2 reopen a `.searchToolbarBehavior(.minimize)` field after it's closed.
 public struct HydraSearchField: View {
     @Binding private var text: String
     private let prompt: String
     private let clearLabel: String
     private let autoFocus: Bool
     private let toolbarFocus: Binding<Bool>?
-    private let showsClearButton: Bool
     private let onSubmit: (String) -> Void
+    private let onClose: (() -> Void)?
 
     @FocusState private var focused: Bool
     @ScaledMetric private var height: CGFloat = 48
 
     private static let widerThanAnyToolbar: CGFloat = 2_000
+    private static let smallestTextScaleBesideButtons: CGFloat = 0.8
 
     /// `onSubmit` runs on the keyboard's Search key, with the current text.
     public init(
@@ -35,16 +36,16 @@ public struct HydraSearchField: View {
         clearLabel: String? = nil,
         autoFocus: Bool = false,
         toolbarFocus: Binding<Bool>? = nil,
-        showsClearButton: Bool = true,
-        onSubmit: @escaping (String) -> Void = { _ in }
+        onSubmit: @escaping (String) -> Void = { _ in },
+        onClose: (() -> Void)? = nil
     ) {
         _text = text
         self.prompt = prompt
         self.clearLabel = clearLabel ?? String(localized: "Clear search", bundle: #bundle)
         self.autoFocus = autoFocus
         self.toolbarFocus = toolbarFocus
-        self.showsClearButton = showsClearButton
         self.onSubmit = onSubmit
+        self.onClose = onClose
     }
 
     public var body: some View {
@@ -55,6 +56,7 @@ public struct HydraSearchField: View {
             TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(HydraColors.placeholder))
                 .textFieldStyle(.plain)
                 .font(.body)
+                .minimumScaleFactor(onClose == nil ? 1 : Self.smallestTextScaleBesideButtons)
                 .foregroundStyle(HydraColors.muted)
                 .tint(HydraColors.muted)
                 .submitLabel(.search)
@@ -66,7 +68,11 @@ public struct HydraSearchField: View {
                 .onSubmit { onSubmit(text) }
                 // The whole capsule's height is the field, so a tap anywhere in it focuses.
                 .frame(minHeight: height)
-            if clearable {
+            if let onClose {
+                Button(String(localized: "Close search", bundle: #bundle), systemImage: "xmark", action: onClose)
+                    .buttonStyle(HydraPlainIconButtonStyle())
+                    .foregroundStyle(HydraColors.secondary)
+            } else if !text.isEmpty {
                 Button(clearLabel, systemImage: "xmark.circle.fill") {
                     text = ""
                     focus()
@@ -78,14 +84,12 @@ public struct HydraSearchField: View {
             }
         }
         .padding(.leading, 16)
-        .padding(.trailing, clearable ? 2 : 16)
+        .padding(.trailing, onClose == nil && text.isEmpty ? 16 : 2)
         .hydraGlass(in: Capsule())
         .frame(idealWidth: toolbarFocus == nil ? nil : Self.widerThanAnyToolbar, maxWidth: .infinity)
         .hydraAnimation(HydraMotion.quick, value: text.isEmpty)
         .onAppear { if autoFocus { focus() } }
     }
-
-    private var clearable: Bool { showsClearButton && !text.isEmpty }
 
     private func focus() {
         if let toolbarFocus {
@@ -96,41 +100,10 @@ public struct HydraSearchField: View {
     }
 }
 
-public struct HydraToolbarSearch: ToolbarContent {
-    @Binding private var text: String
-    @Binding private var isFocused: Bool
-    private let prompt: String
-    private let onSubmit: (String) -> Void
-    private let onClose: () -> Void
-
-    public init(
-        text: Binding<String>,
-        isFocused: Binding<Bool>,
-        prompt: String,
-        onSubmit: @escaping (String) -> Void = { _ in },
-        onClose: @escaping () -> Void
-    ) {
-        _text = text
-        _isFocused = isFocused
-        self.prompt = prompt
-        self.onSubmit = onSubmit
-        self.onClose = onClose
-    }
-
-    public var body: some ToolbarContent {
-        ToolbarItem(placement: .principal) {
-            HydraSearchField(
-                text: $text,
-                prompt: prompt,
-                toolbarFocus: $isFocused,
-                showsClearButton: false,
-                onSubmit: onSubmit
-            )
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-            HydraTopBarButton(String(localized: "Close search", bundle: #bundle), systemImage: "xmark", action: onClose)
-        }
-        .sharedBackgroundVisibility(.hidden)
+public enum HydraKeyboard {
+    @MainActor
+    public static func dismiss() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 }
 
