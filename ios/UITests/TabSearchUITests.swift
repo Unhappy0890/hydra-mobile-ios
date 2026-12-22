@@ -5,10 +5,11 @@ final class TabSearchUITests: HydraUITestCase {
         let route: String
         let prompt: String
         let query: String
+        let action: String
     }
 
-    private static let friends = TabSearch(route: "tab.friends", prompt: "Search friends", query: "Carla")
-    private static let library = TabSearch(route: "tab.library", prompt: "Search library", query: "hades")
+    private static let friends = TabSearch(route: "tab.friends", prompt: "Search friends", query: "Carla", action: "New conversation")
+    private static let library = TabSearch(route: "tab.library", prompt: "Search library", query: "hades", action: "Sort & filter")
     private static let reopenWindow: TimeInterval = 3
     private static let smallestTarget: CGFloat = 44
 
@@ -55,7 +56,7 @@ final class TabSearchUITests: HydraUITestCase {
     }
 
     @MainActor
-    func testFieldAndCloseButtonTakeTheTitleRow() {
+    func testFieldSharesTheTopRowWithTheOtherButtons() {
         for search in [Self.friends, Self.library] {
             let app = launch(route: search.route)
             let button = openButton(app, search).waitOrFail(timeout, "\(search.route) has no search button").frame
@@ -71,10 +72,43 @@ final class TabSearchUITests: HydraUITestCase {
             XCTAssertGreaterThanOrEqual(close.frame.width.rounded(), Self.smallestTarget, "\(search.route)'s close button is too narrow")
             XCTAssertGreaterThanOrEqual(close.frame.height.rounded(), Self.smallestTarget, "\(search.route)'s close button is too short")
             XCTAssertFalse(app.buttons["Clear search"].exists, "\(search.route)'s search has two X buttons")
-            XCTAssertFalse(app.buttons["Your profile"].exists, "\(search.route)'s other buttons stayed beside the field")
-            close.tap()
-            XCTAssertTrue(app.buttons["Your profile"].waitForExistence(timeout: timeout), "\(search.route)'s buttons didn't come back")
+            for label in [search.action, "Your profile"] {
+                let other = app.navigationBars.buttons[label]
+                XCTAssertTrue(other.isHittable, "\(label) went away while searching")
+                XCTAssertGreaterThanOrEqual(other.frame.minX, close.frame.maxX, "The field runs under \(label)")
+            }
         }
+    }
+
+    @MainActor
+    func testSortingALibrarySearchKeepsTheQuery() {
+        let app = launch(route: Self.library.route)
+        openSearch(app, Self.library).typeText(Self.library.query)
+        app.navigationBars.buttons[Self.library.action].tap()
+        app.buttons["Title (Z-A)"].waitOrFail(timeout, "Sort & filter didn't open over the search")
+        XCTAssertTrue(Flow.until { !Flow.keyboardShown(app) }, "The keyboard stayed up over Sort & filter")
+        app.buttons["Title (Z-A)"].tap()
+        app.buttons["Show 1 game"].tap()
+        assertStillSearching(app, Self.library)
+    }
+
+    @MainActor
+    func testNewConversationFollowsTheFriendsSearch() {
+        let app = launch(route: Self.friends.route)
+        let field = openSearch(app, Self.friends)
+        let pencil = app.navigationBars.buttons[Self.friends.action]
+        XCTAssertTrue(pencil.isEnabled, "New conversation is off with friends listed")
+        field.typeText("zzz")
+        XCTAssertTrue(Flow.until { !pencil.isEnabled }, "New conversation stayed on with no match")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + Self.friends.query)
+        XCTAssertTrue(Flow.until { pencil.isEnabled }, "New conversation stayed off with a match")
+        pencil.tap()
+        XCTAssertTrue(Flow.until { !Flow.keyboardShown(app) }, "The keyboard stayed up over the friend picker")
+        let title = app.staticTexts[Self.friends.action].firstMatch.waitOrFail(timeout, "The friend picker has no title")
+        let grab = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        grab.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(pencil.waitUntilHittable(timeout), "The friend picker didn't close")
+        assertStillSearching(app, Self.friends)
     }
 
     @MainActor
