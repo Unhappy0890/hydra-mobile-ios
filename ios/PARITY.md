@@ -1424,7 +1424,7 @@ Analytics: none fired anywhere in feature/library or feature/home (grep for anal
 
 ### Game actions sheet (long-press a card)
 - [x] Header row (tap opens game, a11y "Open game page for %1$s"): 44dp cover, title (2 lines), meta line, chevron -> dismiss sheet then `AppRoute.game(gameId:)` — `LibrarySheets.kt:123`
-- [x] Meta: "Not played yet" if 0 min and never played; else "%1$s played" (+ " · Last played %1$s" with lowercased relative time) — `LibrarySheets.kt:258`
+- [x] Meta: "Not played yet" if 0 min and never played; else "%1$s played" (+ " · Last played %1$s" via `formatRelativeTime(inSentence = true)`: relative words lowercased under a week, dates kept as formatted) — `LibrarySheets.kt:267`
 - [x] ⚠︎ If game in BOTH Steam and Epic: "IN YOUR STORES" overline + two tiles (Steam, Epic) showing each store's playtime — `LibrarySheets.kt:146`
 - [x] Row "Collection" (Folder) with trailing summary of memberships ("Favorites, <names>" joined by ", ", max 160dp, 1 line) + chevron -> Game collection sheet — `LibrarySheets.kt:151`
 - [x] Row "Pin game"/"Unpin game" -> `togglePin`; toast "Game added to pinned"/"Game removed from pinned"/"Failed to update pin" — `LibrarySheets.kt:172`, `LibraryViewModel.kt:285`
@@ -1529,6 +1529,7 @@ Analytics: none fired anywhere in feature/library or feature/home (grep for anal
 - [x] Row "Reset playtime": "Sets Hydra's recorded playtime back to zero." + "Reset" -> Reset playtime dialog — `GameProperties.kt:439`
 - [x] Row "Achievements": "Removes the achievements unlocked in this game." + "Reset" -> Reset achievements dialog — `GameProperties.kt:445`
 - [x] Row "Library": "Removes the game from your library." + "Remove" -> Remove dialog — `GameProperties.kt:451`
+- [x] ⚠︎ Reads the game from the live library state: an artwork pick or reset and a playtime update or reset show on the page, and in the dialogs opened over it, without reopening it — `GameMenu.kt:96`, `GameProperties.kt:188`, `GameProperties.kt:436`
 
 ### Update playtime dialog
 - [x] Title/confirm "Update playtime"; "Manually update the playtime for %1$s"; prefilled hours/minutes of HYDRA share (`hydraPlaytimeMinutes` = total - steam - epic, min 0), empty when 0 — `LibraryDialogs.kt:228`
