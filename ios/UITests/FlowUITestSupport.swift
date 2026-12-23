@@ -70,6 +70,17 @@ enum Flow {
             .press(forDuration: hold, thenDragTo: window.coordinate(withNormalizedOffset: to))
     }
 
+    static func pullDown(_ app: XCUIApplication) {
+        let nearTheTop = CGVector(dx: 0.5, dy: 0.3)
+        let nearTheBottom = CGVector(dx: 0.5, dy: 0.85)
+        drag(app, from: nearTheTop, to: nearTheBottom)
+    }
+
+    static func waitForThePageToSettle() {
+        let settleTime: TimeInterval = 1.5
+        pause(settleTime)
+    }
+
     /// Swipes up over `container` until `element` is hittable, at most `attempts` times.
     @discardableResult
     static func scrollTo(_ element: XCUIElement, in container: XCUIElement, attempts: Int = 6) -> Bool {

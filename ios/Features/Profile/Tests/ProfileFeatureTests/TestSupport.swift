@@ -19,6 +19,7 @@ final class ScriptedProfileRepository: ProfileRepository {
     let base: FakeProfileRepository
     private let failures = Mutex<Set<Failure>>([])
     private let profileFailures = Mutex(0)
+    private let holdsProfile = Mutex(false)
     private let friendList: [Friend]?
     private let answersMe: Bool
     let friendPageCalls = Mutex(0)
@@ -41,6 +42,10 @@ final class ScriptedProfileRepository: ProfileRepository {
         profileFailures.withLock { $0 = count }
     }
 
+    func holdProfile(_ hold: Bool) {
+        holdsProfile.withLock { $0 = hold }
+    }
+
     private func failing(_ failure: Failure) -> Bool {
         failures.withLock { $0.contains(failure) }
     }
@@ -56,6 +61,7 @@ final class ScriptedProfileRepository: ProfileRepository {
             return count > 0
         }
         if fails { return AsyncThrowingStream { $0.finish(throwing: URLError(.notConnectedToInternet)) } }
+        if holdsProfile.withLock({ $0 }) { return AsyncThrowingStream { _ in } }
         return base.profile(userId: userId)
     }
 

@@ -13,8 +13,7 @@ import HydraUI
 /// `home.scrolled` opens scrolled to the catalogue (`-HydraScrollY <points>` scrolls elsewhere);
 /// `home.reselect` scrolls there, then reselects the tab; `home.add` taps the first card's "+"
 /// (with `-HydraSignedOut YES`, the sign-in prompt); `home.addFailed` shows the failed-add toast;
-/// `home.searchZoom`, `home.avatarZoom` open Search or your profile as that toolbar button does
-/// (zooming out of it); `home.pushBack` pushes a stand-in over Home and pops it.
+/// `home.pushBack` pushes a stand-in over Home and pops it.
 public struct HomeScreen: View {
     @State private var model: HomeViewModel
 
@@ -107,7 +106,6 @@ struct HomeContent: View {
     @Environment(\.navigate) private var navigate
     @Environment(\.selectTab) private var selectTab
     @Environment(\.account) private var account
-    @Environment(\.sharedTransitionNamespace) private var namespace
 
     var body: some View {
         GeometryReader { proxy in
@@ -145,12 +143,9 @@ struct HomeContent: View {
     private var toolbar: some ToolbarContent {
         HydraTopBarLogo(label: String(localized: "Hydra", bundle: #bundle))
 
-        // Toolbar buttons zoom from the item itself (iOS 26), not from a view inside it: the bar
-        // draws its own button, so a view-level source would never be found.
         ToolbarItem(placement: .topBarTrailing) {
             Button(String(localized: "Search games", bundle: #bundle), systemImage: "magnifyingglass") { navigate(.search) }
         }
-        .zoomSource(SharedTransitionID.searchHeader, in: namespace)
         if uiState.me != nil, account.signedIn {
             ToolbarItem(placement: .topBarTrailing) {
                 HydraTopBarButton(notificationsLabel(unread: notificationsBadge), systemImage: "bell", badge: notificationsBadge) {

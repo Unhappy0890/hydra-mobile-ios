@@ -37,9 +37,6 @@ public struct SearchScreen: View {
                 await model.start()
             }
             .onChange(of: model.savedState) { _, state in saved = state }
-            // Android's shared search header (`SearchScreen.kt:438`): the screen grows out of the
-            // search button that opened it (Home's top bar) and shrinks back into it on return.
-            .sharedSearchHeaderDestination()
     }
 }
 

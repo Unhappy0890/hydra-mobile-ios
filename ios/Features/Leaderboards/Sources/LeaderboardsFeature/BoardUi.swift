@@ -246,26 +246,15 @@ struct SectionLabel: View {
 /// ranking screen (Android's `LeaderboardsTopBar`).
 private struct RankingToolbar: ViewModifier {
     let signedIn: Bool
-    /// The Rankings tab's search button is where the search screen grows from (Android's
-    /// `sharesSearchHeader`, true on the tab root only).
-    let sharesSearchHeader: Bool
     @Environment(\.navigate) private var navigate
     /// The shell's unread count (Android's `notificationsBadge`, passed down from the app).
     @Environment(\.notificationsBadge) private var unread
-
-    private var searchButton: some View {
-        Button(String(localized: "Search", bundle: #bundle), systemImage: "magnifyingglass") { navigate(.search) }
-    }
 
     func body(content: Content) -> some View {
         content
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    if sharesSearchHeader {
-                        searchButton.sharedSearchHeader()
-                    } else {
-                        searchButton
-                    }
+                    Button(String(localized: "Search", bundle: #bundle), systemImage: "magnifyingglass") { navigate(.search) }
                 }
                 if signedIn {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -285,7 +274,7 @@ func notificationsLabel(unread: Int) -> String {
 }
 
 extension View {
-    func rankingToolbar(signedIn: Bool, sharesSearchHeader: Bool = false) -> some View {
-        modifier(RankingToolbar(signedIn: signedIn, sharesSearchHeader: sharesSearchHeader))
+    func rankingToolbar(signedIn: Bool) -> some View {
+        modifier(RankingToolbar(signedIn: signedIn))
     }
 }

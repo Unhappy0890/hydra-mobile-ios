@@ -93,7 +93,7 @@ public struct ReviewCard: View {
     private var headerRow: some View {
         HStack(spacing: 12) {
             switch header {
-            case .author: UserAvatar(user: review.author, size: 40, shared: true)
+            case .author: UserAvatar(user: review.author, size: 40)
             case .game: GameCover(url: review.game.coverUrl, width: 32, cornerRadius: HydraRadius.extraSmall)
             }
             VStack(alignment: .leading, spacing: 4) {

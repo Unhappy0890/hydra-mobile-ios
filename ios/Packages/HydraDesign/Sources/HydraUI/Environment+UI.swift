@@ -20,10 +20,6 @@ extension EnvironmentValues {
     /// while its root screen shows. Observe it with `onTabReselect(perform:)` or
     /// `scrollToTopOnTabReselect()`; don't compare the count yourself.
     @Entry public var tabReselect = TabReselect()
-
-    /// Where shared avatars and the search header fly between screens (Android's
-    /// `LocalSharedTransitionScope`). Nil turns `sharedAvatar` and friends into no-ops.
-    @Entry public var sharedTransitionNamespace: Namespace.ID?
 }
 
 /// Constants the environment defaults use.

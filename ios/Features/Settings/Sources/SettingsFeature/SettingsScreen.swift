@@ -134,7 +134,7 @@ private struct AccountRow: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                 : AnyLayout(HStackLayout(spacing: 16))
             layout {
-                UserAvatar(user: me, size: 48, shared: true)
+                UserAvatar(user: me, size: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(me.displayName)
                         .font(HydraFont.titleMedium)

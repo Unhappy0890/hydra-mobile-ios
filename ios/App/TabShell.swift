@@ -251,17 +251,15 @@ struct TabShell: View {
     }
 
     private func stack(_ tab: AppTab, @ViewBuilder root: () -> some View) -> some View {
-        TransitionScope {
-            NavigationStack(path: path(for: tab)) {
-                root()
-                    .modifier(BannerClearance())
-                    .navigationDestination(for: AppRoute.self) { route in
-                        RouteDestination(route: route, dependencies: dependencies)
-                            .modifier(BannerClearance())
-                            .routeState(routeStates, tab: tab, route: route)
-                            .id(route)
-                    }
-            }
+        NavigationStack(path: path(for: tab)) {
+            root()
+                .modifier(BannerClearance())
+                .navigationDestination(for: AppRoute.self) { route in
+                    RouteDestination(route: route, dependencies: dependencies)
+                        .modifier(BannerClearance())
+                        .routeState(routeStates, tab: tab, route: route)
+                        .id(route)
+                }
         }
         // In every tab, since a tab's screens load when it's first shown; the bar gets one observer.
         .background(MinimizedTabBarTaps(
@@ -370,13 +368,6 @@ private struct MinimizedTabBarTaps: UIViewControllerRepresentable {
             }
         }
     }
-}
-
-/// One shared-transition namespace per tab stack, for the avatar and search-header zooms.
-private struct TransitionScope<Content: View>: View {
-    @Namespace private var namespace
-    @ViewBuilder let content: Content
-    var body: some View { content.environment(\.sharedTransitionNamespace, namespace) }
 }
 
 #if DEBUG

@@ -11,11 +11,10 @@ import HydraUI
 //   profile.delete, profile.reportSouvenir, profile.gameActions, profile.crop.
 //   Whose profile, and how it loads (ProfileDebug.swift): profile.stranger, profile.private,
 //   profile.requestSent, profile.requestReceived, profile.empty, profile.notFound, profile.error,
-//   profile.loading.
+//   profile.loading, profile.refreshing.
 
 /// Entry point the app target routes to. Keep this initializer's signature: `ios/App` calls it.
 public struct ProfileScreen: View {
-    private let userId: String
     @State private var model: ProfileViewModel
 
     public init(userId: String, displayName: String?, avatarURL: URL?, isCloudSubscriber: Bool, souvenirId: String?, dependencies: HydraDependencies) {
@@ -24,7 +23,6 @@ public struct ProfileScreen: View {
         let userId = scenario.userId
         let dependencies = scenario.dependencies
         #endif
-        self.userId = userId
         _model = State(initialValue: ProfileViewModel(
             userId: userId, displayName: displayName, avatarURL: avatarURL, isCloudSubscriber: isCloudSubscriber,
             souvenirId: souvenirId, dependencies: dependencies
@@ -34,7 +32,6 @@ public struct ProfileScreen: View {
     public var body: some View {
         ProfileContent(model: model)
             .task { await model.start() }
-            .sharedAvatarDestination(userId)
     }
 }
 

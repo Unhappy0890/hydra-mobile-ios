@@ -91,7 +91,7 @@ struct FriendRow: View {
         HStack(spacing: 0) {
             Button(action: onClick) {
                 HStack(spacing: 16) {
-                    UserAvatar(user: friend.user, size: 40, presence: friend.presence, shared: true)
+                    UserAvatar(user: friend.user, size: 40, presence: friend.presence)
                     VStack(alignment: .leading, spacing: 2) {
                         FriendName(name: friend.user.displayName, muted: offline, onBanner: onBanner)
                         FriendStatus(friend: friend, onBanner: onBanner)

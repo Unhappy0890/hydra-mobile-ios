@@ -22,6 +22,37 @@ final class ProfileUITests: HydraUITestCase {
     }
 
     @MainActor
+    func testPullingDownYourProfileRefreshesItAndKeepsItOpen() {
+        let app = launch(open: "profile.refreshing")
+        app.buttons["Your profile"].waitOrFail(timeout, "Home has no avatar").tap()
+        app.buttons["Edit profile"].waitOrFail(timeout, "Your profile didn't open")
+        Flow.waitForThePageToSettle()
+        let refreshedBio = app.staticTexts["Refreshed just now."]
+        XCTAssertFalse(refreshedBio.exists, "The profile refreshed before the pull")
+
+        Flow.pullDown(app)
+        XCTAssertTrue(refreshedBio.waitForExistence(timeout: timeout), "Pulling down didn't refresh your profile")
+        XCTAssertTrue(app.navigationBars["Player One"].exists, "Pulling down closed your profile")
+        snapshot(app, "profile-refreshed")
+    }
+
+    @MainActor
+    func testPullingDownAFriendsProfileKeepsItOpen() {
+        let app = launch(route: "tab.friends")
+        Flow.labelled(app.buttons, beginsWith: "Marina").waitOrFail(timeout, "Friends has no Marina").tap()
+        app.navigationBars["Marina"].waitOrFail(timeout, "Marina's profile didn't open")
+        Flow.waitForThePageToSettle()
+
+        Flow.pullDown(app)
+        Flow.waitForThePageToSettle()
+        XCTAssertTrue(app.navigationBars["Marina"].exists, "Pulling down closed Marina's profile")
+        snapshot(app, "profile-friend-pulled")
+
+        app.swipeBackFromEdge()
+        XCTAssertTrue(app.navigationBars["Friends"].waitForExistence(timeout: timeout), "The edge swipe didn't go back to Friends")
+    }
+
+    @MainActor
     func testSwipeLeftOverTheLibraryMovesToReviews() {
         // `profile.library` scrolls the tabs up under the bar, so the games fill the screen.
         let app = launch(route: "myProfile", open: "profile.library")
@@ -69,12 +100,7 @@ final class ProfileUITests: HydraUITestCase {
         snapshot(app, "profile-first-tab-swiped-back")
         // The tab swipe leaves the drag to iOS: nothing switches.
         XCTAssertFalse(profileTab(app, "Reviews").exists && profileTab(app, "Reviews").isSelected, "A right swipe on the first tab switched tabs")
-        // The profile is pushed with a zoom transition (`sharedAvatarDestination`), which iOS
-        // dismisses with its own gesture; synthesized drags don't drive it (not even the edge one,
-        // while they pop a plain push such as Privacy), so the pop itself is checked on a device.
-        XCTExpectFailure("Not driven by XCUITest: synthesized drags don't dismiss the zoom-pushed profile", options: .nonStrict()) {
-            XCTAssertTrue(app.navigationBars["Friends"].waitForExistence(timeout: 3), "Swiping right on the first tab didn't go back")
-        }
+        XCTAssertTrue(app.navigationBars["Friends"].waitForExistence(timeout: timeout), "Swiping right on the first tab didn't go back")
     }
 
     @MainActor
@@ -87,10 +113,7 @@ final class ProfileUITests: HydraUITestCase {
         Flow.drag(app, from: CGVector(dx: 0.003, dy: 0.6), to: CGVector(dx: 0.9, dy: 0.6), hold: 0.01)
         snapshot(app, "profile-edge-swiped-back")
         XCTAssertFalse(profileTab(app, "Library").exists && profileTab(app, "Library").isSelected, "The edge swipe switched to Library instead of being left to iOS")
-        // See `testSwipeRightOnTheFirstTabGoesBack`: the zoom-pushed profile's dismissal isn't driven here.
-        XCTExpectFailure("Not driven by XCUITest: synthesized drags don't dismiss the zoom-pushed profile", options: .nonStrict()) {
-            XCTAssertTrue(app.navigationBars["Friends"].waitForExistence(timeout: 3), "The edge swipe on Reviews didn't go back")
-        }
+        XCTAssertTrue(app.navigationBars["Friends"].waitForExistence(timeout: timeout), "The edge swipe on Reviews didn't go back")
     }
 
     @MainActor
