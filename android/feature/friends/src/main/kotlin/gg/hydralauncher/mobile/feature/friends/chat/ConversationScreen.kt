@@ -161,6 +161,7 @@ private val FallbackKeyboardHeight = 300.dp
 private val ChatBarRadius = 24.dp
 private val ComposerDimming = Brush.verticalGradient(listOf(HydraColors.Background.copy(alpha = 0f), HydraColors.Background))
 private const val JUMP_BUTTON_MILLIS = 220
+private const val JUMP_BUTTON_HIDDEN_SCALE = 0.6f
 private const val KEYBOARD_START_MILLIS = 600L
 private const val KEYBOARD_RISE_MILLIS = 1_000L
 
@@ -749,8 +750,8 @@ private fun JumpToLatest(visible: Boolean, unseen: Int, onClick: () -> Unit, mod
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = fadeIn(tween(JUMP_BUTTON_MILLIS)) + scaleIn(tween(JUMP_BUTTON_MILLIS), initialScale = 0.6f),
-        exit = fadeOut(tween(JUMP_BUTTON_MILLIS)) + scaleOut(tween(JUMP_BUTTON_MILLIS), targetScale = 0.6f),
+        enter = fadeIn(tween(JUMP_BUTTON_MILLIS)) + scaleIn(tween(JUMP_BUTTON_MILLIS), initialScale = JUMP_BUTTON_HIDDEN_SCALE),
+        exit = fadeOut(tween(JUMP_BUTTON_MILLIS)) + scaleOut(tween(JUMP_BUTTON_MILLIS), targetScale = JUMP_BUTTON_HIDDEN_SCALE),
     ) {
         Box {
             Box(
