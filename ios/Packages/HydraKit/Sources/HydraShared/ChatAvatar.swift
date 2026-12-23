@@ -8,6 +8,10 @@ public enum ChatAvatar {
     static let side = 180
     static let maxBytes = 5 << 20
     static let timeout: TimeInterval = 2
+    static let maxLongSide = 4 * side
+    private static let maxStreamedPixels = 16_000_000
+    private static let maxWebPPixels = 2_500_000
+    private static let maxOtherPixels = 1_000_000
     private static let initialsScale = 0.34
 
     public static let session = URLSession(configuration: configuration())
@@ -55,15 +59,15 @@ public enum ChatAvatar {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: longSide,
+            kCGImageSourceThumbnailMaxPixelSize: min(longSide, Double(maxLongSide)),
         ] as CFDictionary)
     }
 
     private static func maxPixels(of source: CGImageSource) -> Int {
         switch (CGImageSourceGetType(source) as String?).flatMap({ UTType($0) }) {
-        case .jpeg, .png: 16_000_000
-        case .webP: 2_500_000
-        default: 1_000_000
+        case .jpeg, .png: maxStreamedPixels
+        case .webP: maxWebPPixels
+        default: maxOtherPixels
         }
     }
 
@@ -74,7 +78,7 @@ public enum ChatAvatar {
         context.setFillColor(color(background))
         context.fill(bounds)
         if let picture {
-            context.interpolationQuality = picture.width < side ? .none : .high
+            context.interpolationQuality = picture.width <= PixelAvatar.maxGrid ? .none : .high
             context.draw(picture, in: fill(bounds, width: picture.width, height: picture.height))
         } else {
             drawInitials(AvatarRules.initials(sender.name), color: color(AvatarRules.textColor(on: background)), in: context)

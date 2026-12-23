@@ -63,6 +63,23 @@ import UniformTypeIdentifiers
         #expect(ChatAvatar.decode(photo(width: 1001, height: 1000, type: .gif)) == nil)
     }
 
+    @Test func aNarrowPictureStaysSmall() throws {
+        let tall = try #require(ChatAvatar.decode(photo(width: 200, height: 80_000)))
+        #expect(tall.height == ChatAvatar.maxLongSide && tall.width <= ChatAvatar.side)
+        let wide = try #require(ChatAvatar.decode(photo(width: 80_000, height: 200)))
+        #expect(wide.width == ChatAvatar.maxLongSide && wide.height <= ChatAvatar.side)
+    }
+
+    @Test func aSmallPhotoIsSmoothed() throws {
+        let context = try #require(ChatAvatar.bitmap(width: 100, height: 100))
+        context.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 50, height: 100))
+        context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+        context.fill(CGRect(x: 50, y: 0, width: 50, height: 100))
+        let drawn = try #require(ChatAvatar.draw(withPicture, picture: context.makeImage()))
+        #expect(allPixels(of: drawn).contains { $0[0] > 0 && $0[2] > 0 })
+    }
+
     @Test func aSlowDownloadIsDroppedAfterTwoSeconds() async {
         let started = ContinuousClock.now
         #expect(await picture(for: withPicture, .hang) == nil)

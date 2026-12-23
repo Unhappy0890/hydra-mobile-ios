@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 enum PixelAvatar {
-    private static let maxGrid = 64
+    static let maxGrid = 64
 
     static func image(svg data: Data) -> CGImage? {
         guard let svg = String(data: data, encoding: .utf8),
