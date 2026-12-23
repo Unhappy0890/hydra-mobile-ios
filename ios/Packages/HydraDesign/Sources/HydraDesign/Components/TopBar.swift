@@ -7,6 +7,28 @@ public enum HydraTopBar {
     public static let avatarTargetCornerRadius: CGFloat = 12
     public static let buttonSize: CGFloat = 44
     public static let iconSize: CGFloat = 24
+    public static let logoSize = CGSize(width: 34, height: 30)
+}
+
+public struct HydraTopBarLogo: ToolbarContent {
+    private let label: String?
+
+    public init(label: String?) {
+        self.label = label
+    }
+
+    public var body: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            HydraCreatureShape()
+                .fill(HydraColors.muted)
+                .frame(width: HydraTopBar.logoSize.width, height: HydraTopBar.logoSize.height)
+                .accessibilityElement()
+                .accessibilityLabel(label ?? "")
+                .accessibilityAddTraits(.isImage)
+                .accessibilityHidden(label == nil)
+        }
+        .sharedBackgroundVisibility(.hidden)
+    }
 }
 
 public struct HydraTopBarButton: View {

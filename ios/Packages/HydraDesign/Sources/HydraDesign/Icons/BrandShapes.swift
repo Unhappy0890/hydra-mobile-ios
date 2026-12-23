@@ -55,6 +55,18 @@ public struct HydraLogoShape: Shape {
     }
 }
 
+public struct HydraCreatureShape: Shape {
+    public static let viewport = CGSize(width: 266, height: 247)
+    private static let path = ((try? SVGPath.path(HydraIconPaths.creature)) ?? Path())
+        .offsetBy(dx: 1, dy: 2)
+
+    public init() {}
+
+    public func path(in rect: CGRect) -> Path {
+        SVGShape(path: Self.path, viewport: Self.viewport).path(in: rect)
+    }
+}
+
 /// Steam's logo (24×24), for games imported from a linked Steam library.
 public struct SteamLogoShape: Shape {
     public static let viewport = CGSize(width: 24, height: 24)
@@ -94,6 +106,7 @@ public struct EpicLogoShape: Shape {
 #Preview("Brand glyphs") {
     HStack(spacing: 24) {
         HydraLogoShape().frame(width: 55, height: 49)
+        HydraCreatureShape().frame(width: 55, height: 51)
         SteamLogoShape().frame(width: 32, height: 32)
         EpicShieldShape().frame(width: 32, height: 32)
         EpicLogoShape().frame(width: 32, height: 32)

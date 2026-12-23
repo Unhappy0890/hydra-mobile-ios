@@ -35,8 +35,8 @@ import UIKit
 
     @Test func keepsEveryAndroidIcon() {
         let androidIconCount = 94
-        let androidOnlyIcons = ["HydraCreature"]
-        #expect(HydraIcon.allCases.count == androidIconCount - androidOnlyIcons.count)
+        let iconsDrawnAsShapes = ["HydraCreature"]
+        #expect(HydraIcon.allCases.count == androidIconCount - iconsDrawnAsShapes.count)
     }
 
     /// A font around the icon sizes its symbol; with none, `size` does (20 ≈ a 17 pt body symbol).

@@ -70,6 +70,7 @@ struct LeaderboardsContent: View {
         .navigationTitle(String(localized: "Rankings", bundle: #bundle))
         .navigationSubtitle(String(localized: "Resets in \(countdown(until: range.end, from: now))", bundle: #bundle))
         .toolbar {
+            HydraTopBarLogo(label: nil)
             if model.signedIn, let me = model.me {
                 MyAvatarToolbarItem(me.toSummary())
             }
