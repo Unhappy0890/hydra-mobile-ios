@@ -115,7 +115,6 @@
     <string name="chat_send">Отправить сообщение</string>
     <string name="chat_add_emoji">Добавить эмодзи</string>
     <string name="chat_show_keyboard">Показать клавиатуру</string>
-    <string name="chat_offline_hint">%1$s не в сети. Пользователь увидит ваши сообщения, когда вернётся.</string>
     <string name="chat_cannot_send_hint">Писать можно только друзьям. История чата с пользователем %1$s останется здесь.</string>
     <string name="chat_rate_limited_hint">Вы отправляете сообщения слишком быстро. Подождите немного перед следующей отправкой.</string>
     <plurals name="chat_message_too_long">

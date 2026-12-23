@@ -112,7 +112,6 @@
     <string name="chat_send">Enviar mensaje</string>
     <string name="chat_add_emoji">Añadir emoji</string>
     <string name="chat_show_keyboard">Mostrar teclado</string>
-    <string name="chat_offline_hint">%1$s no está en línea. Verá tus mensajes cuando vuelva.</string>
     <string name="chat_cannot_send_hint">Solo puedes enviar mensajes a tus amigos. Tu historial con %1$s se queda aquí.</string>
     <string name="chat_rate_limited_hint">Estás enviando mensajes demasiado rápido. Espera un momento antes de enviar más.</string>
     <plurals name="chat_message_too_long">

@@ -32,7 +32,6 @@ import androidx.compose.foundation.content.contentReceiver
 import androidx.compose.foundation.content.hasMediaType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
@@ -86,9 +85,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
@@ -107,6 +109,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -156,10 +159,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private val FallbackKeyboardHeight = 300.dp
 private val ChatBarRadius = 24.dp
+private val ComposerDimming = Brush.verticalGradient(listOf(HydraColors.Background.copy(alpha = 0f), HydraColors.Background))
+private const val JUMP_BUTTON_MILLIS = 220
 private const val KEYBOARD_START_MILLIS = 600L
 private const val KEYBOARD_RISE_MILLIS = 1_000L
 
 private enum class EmojiPanelState { Closed, Open, ToKeyboard }
+private enum class FloatingComposerSlot { Composer, Content }
 private const val KEYBOARD_CONTENT_GRANT = "EXTRA_INPUT_CONTENT_INFO"
 
 @Composable
@@ -320,141 +326,139 @@ internal fun ConversationScreen(
             onGameClick = onGameClick,
             onOptionsClick = { friendOptions = true },
         )
-        BoxWithConstraints(
+        FloatingComposerLayout(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-        ) {
-            val maxBubbleWidth = (maxWidth - 24.dp) * 0.78f
-            when {
-                thread.messages.isEmpty() && thread.load == ChatThread.Load.Error -> LoadFailed(onRetry = viewModel::retryLoad)
-                thread.messages.isEmpty() && thread.load != ChatThread.Load.Loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = HydraColors.Muted)
+            composer = {
+                var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+                LaunchedEffect(viewModel.cooldownUntil) {
+                    while (System.currentTimeMillis() < viewModel.cooldownUntil) {
+                        now = System.currentTimeMillis()
+                        delay(100)
+                    }
+                    now = System.currentTimeMillis()
                 }
-                thread.messages.isEmpty() -> NoMessages(friend.displayName)
-                else -> LazyColumn(
-                    state = listState,
-                    reverseLayout = true,
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(rows, key = { it.key }, contentType = { it::class }) { row ->
-                        when (row) {
-                            is ChatRow.Day -> DayDivider(row.date)
-                            ChatRow.NewMessages -> NewMessagesDivider()
-                            is ChatRow.Message -> {
-                                val message = row.message
-                                MessageRow(
-                                    row = row,
-                                    friendName = friend.displayName,
-                                    maxBubbleWidth = maxBubbleWidth,
-                                    highlight = when {
-                                        message.seq != null && message.seq == flashSeq -> Highlight.Flash
-                                        message.id == actionsFor -> Highlight.Active
-                                        message.seq != null && (message.seq == viewModel.replyToSeq || message.seq == pickerFor) -> Highlight.Active
-                                        else -> Highlight.None
-                                    },
-                                    canSend = thread.canSend,
-                                    revealedImages = revealed.toSet(),
-                                    onLongPress = { actionsFor = message.id },
-                                    onSwipeReply = { message.seq?.let(viewModel::replyTo) },
-                                    onQuoteClick = { message.replyToSeq?.let(::jumpTo) },
-                                    onLinkClick = ::openLink,
-                                    onReactionClick = { emoji -> message.seq?.let { react(it, emoji) } },
-                                    onRevealImage = { id -> revealed = revealed + id },
-                                    onOpenImage = { image -> openImage = message to image },
-                                    onRetry = { viewModel.retry(message.id) },
-                                    onRemove = { viewModel.dismiss(message.id) },
-                                )
+                val coolingDown = now < viewModel.cooldownUntil
+                val draft = viewModel.draft
+                val length = draft.trim().length
+                val tooLongBy = length - MESSAGE_MAX_LENGTH
+                val images = viewModel.draftImages
+                val imageError = viewModel.imageError
+                val hint: Pair<String, Boolean>? = when {
+                    !thread.canSend -> stringResource(R.string.chat_cannot_send_hint, friend.displayName) to false
+                    coolingDown -> stringResource(R.string.chat_rate_limited_hint) to true
+                    imageError != null -> imageErrorText(imageError) to true
+                    viewModel.reactionHint == ReactionHint.RateLimited -> stringResource(R.string.chat_reaction_rate_limited_hint) to true
+                    viewModel.reactionHint == ReactionHint.Failed -> stringResource(R.string.chat_reaction_failed_hint) to true
+                    tooLongBy > 0 -> pluralStringResource(R.plurals.chat_message_too_long, tooLongBy, tooLongBy) to true
+                    typing -> stringResource(R.string.chat_typing, friend.displayName) to false
+                    else -> null
+                }
+                val replyTo = viewModel.replyToSeq?.let { seq -> thread.messages.firstOrNull { it.seq == seq } }
+                Composer(
+                    friendName = friend.displayName,
+                    draft = draft,
+                    onDraftChange = viewModel::onDraftChange,
+                    canSend = thread.canSend,
+                    replyTo = replyTo,
+                    onShowReply = { replyTo?.seq?.let(::jumpTo) },
+                    onCancelReply = viewModel::cancelReply,
+                    emojiPanel = emojiPanel,
+                    onEmojiPanelChange = { emojiPanel = it },
+                    recentEmoji = viewModel.recentEmoji,
+                    onEmojiPick = viewModel::insertEmoji,
+                    images = images,
+                    imagesEnabled = imagesEnabled,
+                    preparingImages = viewModel.preparingImages,
+                    onAddImages = { imagePickerLaunches.launch { imagePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) } },
+                    onPasteImages = viewModel::addImages,
+                    onToggleSpoiler = viewModel::toggleSpoiler,
+                    onRemoveImage = viewModel::removeImage,
+                    onSend = viewModel::send,
+                    sendable = (length in 1..MESSAGE_MAX_LENGTH || (images.isNotEmpty() && length <= MESSAGE_MAX_LENGTH)) &&
+                        !coolingDown && !viewModel.preparingImages,
+                    cooldownSeconds = if (coolingDown) ceil((viewModel.cooldownUntil - now) / 1_000.0).toInt() else 0,
+                    cooldownProgress = if (coolingDown) ((viewModel.cooldownUntil - now) / COOLDOWN_SPAN).coerceIn(0f, 1f) else 0f,
+                    overLimitFrom = if (tooLongBy > 0) draft.length - draft.trimStart().length + MESSAGE_MAX_LENGTH else null,
+                    hint = hint,
+                    typingHint = typing && thread.canSend && !coolingDown && imageError == null && viewModel.reactionHint == null && tooLongBy <= 0,
+                    counter = if (length >= MESSAGE_COUNTER_FROM) {
+                        val format = NumberFormat.getIntegerInstance()
+                        stringResource(R.string.chat_counter, format.format(length), format.format(MESSAGE_MAX_LENGTH))
+                    } else {
+                        null
+                    },
+                    counterError = tooLongBy > 0,
+                    shakes = viewModel.composerShakes,
+                    focusRequester = composerFocus,
+                )
+            },
+        ) { width, composerHeight ->
+            Box(Modifier.fillMaxSize()) {
+                val maxBubbleWidth = (width - 24.dp) * 0.78f
+                when {
+                    thread.messages.isEmpty() && thread.load == ChatThread.Load.Error -> LoadFailed(onRetry = viewModel::retryLoad, modifier = Modifier.padding(bottom = composerHeight))
+                    thread.messages.isEmpty() && thread.load != ChatThread.Load.Loaded -> Box(Modifier.padding(bottom = composerHeight).fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = HydraColors.Muted)
+                    }
+                    thread.messages.isEmpty() -> NoMessages(friend.displayName, Modifier.padding(bottom = composerHeight))
+                    else -> LazyColumn(
+                        state = listState,
+                        reverseLayout = true,
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = composerHeight + 12.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(rows, key = { it.key }, contentType = { it::class }) { row ->
+                            when (row) {
+                                is ChatRow.Day -> DayDivider(row.date)
+                                ChatRow.NewMessages -> NewMessagesDivider()
+                                is ChatRow.Message -> {
+                                    val message = row.message
+                                    MessageRow(
+                                        row = row,
+                                        friendName = friend.displayName,
+                                        maxBubbleWidth = maxBubbleWidth,
+                                        highlight = when {
+                                            message.seq != null && message.seq == flashSeq -> Highlight.Flash
+                                            message.id == actionsFor -> Highlight.Active
+                                            message.seq != null && (message.seq == viewModel.replyToSeq || message.seq == pickerFor) -> Highlight.Active
+                                            else -> Highlight.None
+                                        },
+                                        canSend = thread.canSend,
+                                        revealedImages = revealed.toSet(),
+                                        onLongPress = { actionsFor = message.id },
+                                        onSwipeReply = { message.seq?.let(viewModel::replyTo) },
+                                        onQuoteClick = { message.replyToSeq?.let(::jumpTo) },
+                                        onLinkClick = ::openLink,
+                                        onReactionClick = { emoji -> message.seq?.let { react(it, emoji) } },
+                                        onRevealImage = { id -> revealed = revealed + id },
+                                        onOpenImage = { image -> openImage = message to image },
+                                        onRetry = { viewModel.retry(message.id) },
+                                        onRemove = { viewModel.dismiss(message.id) },
+                                    )
+                                }
+                            }
+                        }
+                        if (thread.loadingOlder) {
+                            item(key = "older") {
+                                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(color = HydraColors.Secondary, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                                }
                             }
                         }
                     }
-                    if (thread.loadingOlder) {
-                        item(key = "older") {
-                            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(color = HydraColors.Secondary, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                            }
-                        }
-                    }
                 }
-            }
-            if (!atBottom && thread.messages.isNotEmpty()) {
                 JumpToLatest(
+                    visible = !atBottom && thread.messages.isNotEmpty(),
                     unseen = unseen,
                     onClick = { scope.launch { listState.animateScrollToItem(0) } },
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 16.dp, bottom = 12.dp),
+                        .padding(end = 12.dp, bottom = composerHeight + 4.dp),
                 )
             }
         }
-
-        var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-        LaunchedEffect(viewModel.cooldownUntil) {
-            while (System.currentTimeMillis() < viewModel.cooldownUntil) {
-                now = System.currentTimeMillis()
-                delay(100)
-            }
-            now = System.currentTimeMillis()
-        }
-        val coolingDown = now < viewModel.cooldownUntil
-        val draft = viewModel.draft
-        val length = draft.trim().length
-        val tooLongBy = length - MESSAGE_MAX_LENGTH
-        val offline = friendState?.presence == Presence.Offline
-        val images = viewModel.draftImages
-        val imageError = viewModel.imageError
-        val hint: Pair<String, Boolean>? = when {
-            !thread.canSend -> stringResource(R.string.chat_cannot_send_hint, friend.displayName) to false
-            coolingDown -> stringResource(R.string.chat_rate_limited_hint) to true
-            imageError != null -> imageErrorText(imageError) to true
-            viewModel.reactionHint == ReactionHint.RateLimited -> stringResource(R.string.chat_reaction_rate_limited_hint) to true
-            viewModel.reactionHint == ReactionHint.Failed -> stringResource(R.string.chat_reaction_failed_hint) to true
-            tooLongBy > 0 -> pluralStringResource(R.plurals.chat_message_too_long, tooLongBy, tooLongBy) to true
-            typing -> stringResource(R.string.chat_typing, friend.displayName) to false
-            offline -> stringResource(R.string.chat_offline_hint, friend.displayName) to false
-            else -> null
-        }
-        val offlineHint = offline && thread.canSend && !coolingDown && imageError == null && viewModel.reactionHint == null && tooLongBy <= 0 && !typing
-        val replyTo = viewModel.replyToSeq?.let { seq -> thread.messages.firstOrNull { it.seq == seq } }
-        Composer(
-            friendName = friend.displayName,
-            draft = draft,
-            onDraftChange = viewModel::onDraftChange,
-            canSend = thread.canSend,
-            replyTo = replyTo,
-            onShowReply = { replyTo?.seq?.let(::jumpTo) },
-            onCancelReply = viewModel::cancelReply,
-            emojiPanel = emojiPanel,
-            onEmojiPanelChange = { emojiPanel = it },
-            recentEmoji = viewModel.recentEmoji,
-            onEmojiPick = viewModel::insertEmoji,
-            images = images,
-            imagesEnabled = imagesEnabled,
-            preparingImages = viewModel.preparingImages,
-            onAddImages = { imagePickerLaunches.launch { imagePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) } },
-            onPasteImages = viewModel::addImages,
-            onToggleSpoiler = viewModel::toggleSpoiler,
-            onRemoveImage = viewModel::removeImage,
-            onSend = viewModel::send,
-            sendable = (length in 1..MESSAGE_MAX_LENGTH || (images.isNotEmpty() && length <= MESSAGE_MAX_LENGTH)) &&
-                !coolingDown && !viewModel.preparingImages,
-            cooldownSeconds = if (coolingDown) ceil((viewModel.cooldownUntil - now) / 1_000.0).toInt() else 0,
-            cooldownProgress = if (coolingDown) ((viewModel.cooldownUntil - now) / COOLDOWN_SPAN).coerceIn(0f, 1f) else 0f,
-            overLimitFrom = if (tooLongBy > 0) draft.length - draft.trimStart().length + MESSAGE_MAX_LENGTH else null,
-            hint = hint,
-            offlineHint = offlineHint,
-            typingHint = typing && thread.canSend && !coolingDown && imageError == null && viewModel.reactionHint == null && tooLongBy <= 0,
-            counter = if (length >= MESSAGE_COUNTER_FROM) {
-                val format = NumberFormat.getIntegerInstance()
-                stringResource(R.string.chat_counter, format.format(length), format.format(MESSAGE_MAX_LENGTH))
-            } else {
-                null
-            },
-            counterError = tooLongBy > 0,
-            shakes = viewModel.composerShakes,
-            focusRequester = composerFocus,
-        )
     }
 
     val optionsFriend = friendState
@@ -719,45 +723,68 @@ private fun Divider(label: String, textColor: Color, lineColor: Color, letterSpa
 }
 
 @Composable
-private fun JumpToLatest(unseen: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun FloatingComposerLayout(
+    composer: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (width: Dp, composerHeight: Dp) -> Unit,
+) {
+    SubcomposeLayout(modifier) { constraints ->
+        val composerPlaceables = subcompose(FloatingComposerSlot.Composer, composer).map { it.measure(constraints.copy(minHeight = 0)) }
+        val composerHeight = composerPlaceables.maxOfOrNull { it.height } ?: 0
+        val contentPlaceables = subcompose(FloatingComposerSlot.Content) { content(constraints.maxWidth.toDp(), composerHeight.toDp()) }.map { it.measure(constraints) }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            contentPlaceables.forEach { it.place(0, 0) }
+            composerPlaceables.forEach { it.place(0, constraints.maxHeight - it.height) }
+        }
+    }
+}
+
+@Composable
+private fun JumpToLatest(visible: Boolean, unseen: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val label = if (unseen > 0) {
         pluralStringResource(R.plurals.chat_jump_to_new, unseen, unseen)
     } else {
         stringResource(R.string.chat_jump_to_latest)
     }
-    Box(modifier.size(48.dp)) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(HydraColors.SurfaceLow)
-                .border(1.dp, HydraColors.BorderStrong, CircleShape)
-                .clickable(onClick = onClick)
-                .semantics { contentDescription = label },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(HydraIcons.ArrowDown, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(20.dp))
-        }
-        if (unseen > 0) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn(tween(JUMP_BUTTON_MILLIS)) + scaleIn(tween(JUMP_BUTTON_MILLIS), initialScale = 0.6f),
+        exit = fadeOut(tween(JUMP_BUTTON_MILLIS)) + scaleOut(tween(JUMP_BUTTON_MILLIS), targetScale = 0.6f),
+    ) {
+        Box {
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .heightIn(min = 18.dp)
-                    .background(HydraColors.Muted, RoundedCornerShape(9.dp))
-                    .padding(horizontal = 5.dp),
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(HydraColors.SurfaceLow)
+                    .border(1.dp, HydraColors.BorderStrong, CircleShape)
+                    .clickable(onClick = onClick)
+                    .semantics { contentDescription = label },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(if (unseen > 99) "99+" else unseen.toString(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = HydraColors.Background)
+                Icon(HydraIcons.ChevronDown, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(24.dp))
+            }
+            if (unseen > 0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .heightIn(min = 18.dp)
+                        .background(HydraColors.Muted, RoundedCornerShape(9.dp))
+                        .padding(horizontal = 5.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(if (unseen > 99) "99+" else unseen.toString(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = HydraColors.Background)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun NoMessages(friendName: String) {
+private fun NoMessages(friendName: String, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -785,9 +812,9 @@ private fun NoMessages(friendName: String) {
 }
 
 @Composable
-internal fun LoadFailed(onRetry: () -> Unit) {
+internal fun LoadFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
@@ -823,7 +850,6 @@ private fun Composer(
     cooldownProgress: Float,
     overLimitFrom: Int?,
     hint: Pair<String, Boolean>?,
-    offlineHint: Boolean,
     typingHint: Boolean,
     counter: String?,
     counterError: Boolean,
@@ -870,7 +896,7 @@ private fun Composer(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(HydraColors.Background),
+            .background(ComposerDimming),
     ) {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
@@ -880,7 +906,8 @@ private fun Composer(
                         .weight(1f)
                         .clip(boxShape)
                         .background(HydraColors.SurfaceLow)
-                        .border(1.dp, border, boxShape),
+                        .border(1.dp, border, boxShape)
+                        .pointerInput(Unit) {},
                 ) {
                     if (replyTo != null) ReplyStrip(replyTo, friendName, onShowReply, onCancelReply)
                     if (images.isNotEmpty()) ComposerImages(images, onToggleSpoiler, onRemoveImage)
@@ -985,14 +1012,15 @@ private fun Composer(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 4.dp, end = 4.dp, top = 6.dp),
+                        .padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (typingHint) TypingDots(HydraColors.Secondary)
-                        if (offlineHint) Icon(HydraIcons.Zzz, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(14.dp))
+                    Box(Modifier.weight(1f)) {
                         if (hint != null) {
-                            Text(hint.first, fontSize = 12.sp, lineHeight = 16.sp, color = if (hint.second) HydraColors.ErrorText else HydraColors.Secondary)
+                            Row(Modifier.hintSurface(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (typingHint) TypingDots(HydraColors.Secondary)
+                                Text(hint.first, fontSize = 12.sp, lineHeight = 16.sp, color = if (hint.second) HydraColors.ErrorText else HydraColors.Secondary)
+                            }
                         }
                     }
                     if (counter != null) {
@@ -1002,6 +1030,7 @@ private fun Composer(
                             lineHeight = 16.sp,
                             fontWeight = if (counterError) FontWeight.Bold else FontWeight.Normal,
                             color = if (counterError) HydraColors.ErrorText else HydraColors.Secondary,
+                            modifier = Modifier.hintSurface(),
                         )
                     }
                 }
@@ -1013,6 +1042,8 @@ private fun Composer(
         ) { modifier -> EmojiPanel(recentEmoji, onEmojiPick, modifier) }
     }
 }
+
+private fun Modifier.hintSurface() = background(HydraColors.Background, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 2.dp)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1058,7 +1089,7 @@ private fun KeyboardArea(
                 ?: (FallbackKeyboardHeight + WindowInsets.navigationBars.getBottom(this).toDp())
         }
         val height = maxOf(reserved, with(density) { ime.getBottom(this).toDp() })
-        panel(Modifier.fillMaxWidth().height(height))
+        panel(Modifier.fillMaxWidth().height(height).pointerInput(Unit) {})
     }
 }
 
