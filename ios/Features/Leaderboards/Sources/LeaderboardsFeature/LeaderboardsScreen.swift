@@ -68,14 +68,11 @@ struct LeaderboardsContent: View {
         }
         .background(HydraColors.background)
         .navigationTitle(String(localized: "Rankings", bundle: #bundle))
-        .navigationSubtitle(filters.period == .week ? String(localized: "Resets in \(countdown(until: range.end, from: now))", bundle: #bundle) : String(localized: "Never resets", bundle: #bundle))
+        .navigationSubtitle(String(localized: "Resets in \(countdown(until: range.end, from: now))", bundle: #bundle))
         .toolbar {
             if model.signedIn, let me = model.me {
                 MyAvatarToolbarItem(me.toSummary())
             }
-        }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { PeriodMenu(period: filters.period, range: range, onPeriod: model.setPeriod) }
         }
         .rankingToolbar(signedIn: model.signedIn, sharesSearchHeader: true)
         .weekClock(range, now: $now, onWeekEnd: model.retry)
@@ -195,33 +192,6 @@ struct LeaderboardsContent: View {
 
     private func metricSummary(_ metric: LeaderboardMetric, _ amount: Int64) -> String {
         metric.id == LeaderboardMetric.achievements ? String(localized: "\(metricAmount(metric, amount)) unlocked", bundle: #bundle) : metricAmount(metric, amount)
-    }
-}
-
-// MARK: - Header
-
-/// The period switch: this week's dates (or "All time") with a chevron, opening a two-item menu.
-private struct PeriodMenu: View {
-    let period: LeaderboardPeriod
-    let range: WeekRange
-    let onPeriod: (LeaderboardPeriod) -> Void
-
-    var body: some View {
-        Menu {
-            Picker(String(localized: "Change period", bundle: #bundle), selection: Binding(get: { period }, set: { onPeriod($0) })) {
-                ForEach(LeaderboardPeriod.allCases, id: \.self) { option in
-                    Text(periodLabel(option)).tag(option)
-                }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Text(period == .week ? weekDates(range) : periodLabel(.allTime))
-                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
-            }
-            .padding(.horizontal, 4)
-        }
-        .accessibilityLabel(String(localized: "Change period", bundle: #bundle))
-        .accessibilityValue(periodLabel(period))
     }
 }
 

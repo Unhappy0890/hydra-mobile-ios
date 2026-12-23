@@ -14,7 +14,6 @@ import Testing
         #expect(defaults.libraryFavoritesFirst)
         #expect(defaults.usageAnalytics)
         #expect(defaults.autoplayTrailers == .wifiOnly)
-        #expect(defaults.leaderboardPeriod == .week)
         #expect(defaults.leaderboardScope == .global)
         #expect(defaults.appIcon == .default)
     }
@@ -36,7 +35,7 @@ import Testing
         repository.setClassicsUseHeroLayout(true)
         repository.setAutoplayTrailers(.always)
         repository.setDisableMatureContentAlert(true)
-        repository.setLeaderboardFilters(period: .allTime, scope: .friends)
+        repository.setLeaderboardScope(.friends)
         repository.setUsageAnalytics(false)
         repository.setAppIcon(.graphite)
 
@@ -51,7 +50,6 @@ import Testing
             classicsUseHeroLayout: true,
             autoplayTrailers: .always,
             disableMatureContentAlert: true,
-            leaderboardPeriod: .allTime,
             leaderboardScope: .friends,
             usageAnalytics: false,
             appIcon: .graphite
@@ -63,11 +61,11 @@ import Testing
 
     @Test func unknownStoredValuesFallBackToTheDefaults() {
         store.set("Sometimes", forKey: "hydra_display.autoplay_trailers_mode")
-        store.set("decade", forKey: "hydra_display.leaderboard_period")
+        store.set("strangers", forKey: "hydra_display.leaderboard_scope")
         store.set("Retired", forKey: "hydra_display.app_icon")
         let preferences = PreferencesDisplayRepository(store: store).currentPreferences
         #expect(preferences.autoplayTrailers == .wifiOnly)
-        #expect(preferences.leaderboardPeriod == .week)
+        #expect(preferences.leaderboardScope == .global)
         #expect(preferences.appIcon == .default)
     }
 

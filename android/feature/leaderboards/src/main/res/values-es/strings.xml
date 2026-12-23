@@ -8,7 +8,6 @@
     <string name="leaderboards_period_all">Histórico</string>
     <string name="leaderboards_resets_in">Se reinicia en %1$s</string>
     <string name="leaderboards_countdown_days">%1$d d %2$d h</string>
-    <string name="leaderboards_all_time_subtitle">Nunca se reinicia</string>
     <string name="leaderboards_metric_playtime">Tiempo de juego</string>
     <string name="leaderboards_metric_games">Juegos jugados</string>
     <string name="leaderboards_metric_achievements">Logros</string>
@@ -82,7 +81,6 @@
         <item quantity="many">Notificaciones, %d sin leer</item>
         <item quantity="other">Notificaciones, %d sin leer</item>
     </plurals>
-    <string name="leaderboards_change_period">Cambiar periodo</string>
     <string name="leaderboards_overall">General</string>
     <string name="leaderboards_playtime_by_game">Tiempo de juego por título</string>
     <string name="leaderboards_ranking">Ranking</string>

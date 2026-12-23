@@ -57,10 +57,7 @@ class LeaderboardsViewModel @Inject constructor(
         LeaderboardsUiState(
             enabled = repository.features.value.enabled,
             signedIn = session.signedIn.value,
-            filters = BoardFilters(
-                period = displayPreferences.preferences.value.leaderboardPeriod,
-                scope = savedScope(session.signedIn.value),
-            ),
+            filters = BoardFilters(scope = savedScope(session.signedIn.value)),
         ),
     )
     val uiState: StateFlow<LeaderboardsUiState> = state.asStateFlow()
@@ -97,7 +94,7 @@ class LeaderboardsViewModel @Inject constructor(
                         state.update { it.copy(boards = Load.Unavailable, games = Load.Unavailable) }
                         return@collectLatest
                     }
-                    // Switching back to a period or scope shows what it loaded before; a retry starts over.
+                    // Switching back to a scope shows what it loaded before; a retry starts over.
                     val cacheKey = signedIn to filters
                     val cached = snapshots[cacheKey]?.takeIf { it.reload == reload }
                     if (cached != null) {
@@ -128,27 +125,16 @@ class LeaderboardsViewModel @Inject constructor(
         }
     }
 
-    fun setPeriod(period: LeaderboardPeriod) {
-        state.update { it.copy(filters = it.filters.copy(period = period)) }
-        saveFilters()
-    }
-
     fun setScope(scope: LeaderboardScope) {
         if (!state.value.signedIn) return
         state.update { it.copy(filters = it.filters.copy(scope = scope)) }
-        saveFilters()
+        displayPreferences.setLeaderboardScope(scope)
     }
 
     fun retry() = reloads.update { it + 1 }
 
     private fun savedScope(signedIn: Boolean): LeaderboardScope =
         if (signedIn) displayPreferences.preferences.value.leaderboardScope else LeaderboardScope.Global
-
-    private fun saveFilters() {
-        val current = state.value
-        val scope = if (current.signedIn) current.filters.scope else displayPreferences.preferences.value.leaderboardScope
-        displayPreferences.setLeaderboardFilters(current.filters.period, scope)
-    }
 }
 
 private class BoardsSnapshot(

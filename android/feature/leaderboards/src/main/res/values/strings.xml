@@ -8,7 +8,6 @@
     <string name="leaderboards_period_all">All time</string>
     <string name="leaderboards_resets_in">Resets in %1$s</string>
     <string name="leaderboards_countdown_days">%1$d d %2$d h</string>
-    <string name="leaderboards_all_time_subtitle">Never resets</string>
     <string name="leaderboards_metric_playtime">Playtime</string>
     <string name="leaderboards_metric_games">Games played</string>
     <string name="leaderboards_metric_achievements">Achievements</string>
@@ -79,7 +78,6 @@
         <item quantity="one">Notifications, %d unread</item>
         <item quantity="other">Notifications, %d unread</item>
     </plurals>
-    <string name="leaderboards_change_period">Change period</string>
     <string name="leaderboards_overall">Overall</string>
     <string name="leaderboards_playtime_by_game">Playtime by game</string>
     <string name="leaderboards_ranking">Ranking</string>

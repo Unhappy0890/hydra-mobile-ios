@@ -14,7 +14,6 @@ public final class PreferencesDisplayRepository: DisplayPreferencesRepository {
         static let classicsHeroLayout = "hydra_display.classics_use_hero_layout"
         static let autoplayTrailers = "hydra_display.autoplay_trailers_mode"
         static let disableMatureAlert = "hydra_display.disable_mature_content_alert"
-        static let leaderboardPeriod = "hydra_display.leaderboard_period"
         static let leaderboardScope = "hydra_display.leaderboard_scope"
         static let usageAnalytics = "hydra_display.usage_analytics"
         static let appIcon = "hydra_display.app_icon"
@@ -53,12 +52,7 @@ public final class PreferencesDisplayRepository: DisplayPreferencesRepository {
 
     public func setDisableMatureContentAlert(_ disabled: Bool) { update { $0.disableMatureContentAlert = disabled } }
 
-    public func setLeaderboardFilters(period: LeaderboardPeriod, scope: LeaderboardScope) {
-        update {
-            $0.leaderboardPeriod = period
-            $0.leaderboardScope = scope
-        }
-    }
+    public func setLeaderboardScope(_ scope: LeaderboardScope) { update { $0.leaderboardScope = scope } }
 
     public func setUsageAnalytics(_ enabled: Bool) { update { $0.usageAnalytics = enabled } }
 
@@ -84,7 +78,6 @@ public final class PreferencesDisplayRepository: DisplayPreferencesRepository {
             classicsUseHeroLayout: store.bool(forKey: Key.classicsHeroLayout) ?? false,
             autoplayTrailers: store.string(forKey: Key.autoplayTrailers).flatMap(TrailerAutoplay.init) ?? .wifiOnly,
             disableMatureContentAlert: store.bool(forKey: Key.disableMatureAlert) ?? false,
-            leaderboardPeriod: store.string(forKey: Key.leaderboardPeriod).flatMap(LeaderboardPeriod.init) ?? .week,
             leaderboardScope: store.string(forKey: Key.leaderboardScope).flatMap(LeaderboardScope.init) ?? .global,
             usageAnalytics: store.bool(forKey: Key.usageAnalytics) ?? true,
             appIcon: store.string(forKey: Key.appIcon).flatMap(AppIcon.init) ?? .default
@@ -106,7 +99,6 @@ public final class PreferencesDisplayRepository: DisplayPreferencesRepository {
             store.set(preferences.classicsUseHeroLayout, forKey: Key.classicsHeroLayout)
             store.set(preferences.autoplayTrailers.rawValue, forKey: Key.autoplayTrailers)
             store.set(preferences.disableMatureContentAlert, forKey: Key.disableMatureAlert)
-            store.set(preferences.leaderboardPeriod.rawValue, forKey: Key.leaderboardPeriod)
             store.set(preferences.leaderboardScope.rawValue, forKey: Key.leaderboardScope)
             store.set(preferences.usageAnalytics, forKey: Key.usageAnalytics)
             store.set(preferences.appIcon.rawValue, forKey: Key.appIcon)

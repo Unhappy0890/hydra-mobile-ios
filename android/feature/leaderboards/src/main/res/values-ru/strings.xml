@@ -8,7 +8,6 @@
     <string name="leaderboards_period_all">Всё время</string>
     <string name="leaderboards_resets_in">Сброс через %1$s</string>
     <string name="leaderboards_countdown_days">%1$d д %2$d ч</string>
-    <string name="leaderboards_all_time_subtitle">Не сбрасывается</string>
     <string name="leaderboards_metric_playtime">Время в игре</string>
     <string name="leaderboards_metric_games">Сыграно игр</string>
     <string name="leaderboards_metric_achievements">Достижения</string>
@@ -85,7 +84,6 @@
         <item quantity="many">Уведомления, %d непрочитанных</item>
         <item quantity="other">Уведомления, %d непрочитанного</item>
     </plurals>
-    <string name="leaderboards_change_period">Сменить период</string>
     <string name="leaderboards_overall">В целом</string>
     <string name="leaderboards_playtime_by_game">Время по играм</string>
     <string name="leaderboards_ranking">Рейтинг</string>
