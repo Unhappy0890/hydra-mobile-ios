@@ -97,6 +97,25 @@ internal fun fuzzyMatches(title: String, query: String): Boolean {
     return matched == q.length
 }
 
+internal data class LibrarySuggestions(val recents: List<String>, val games: List<LibraryGame>) {
+    val isEmpty: Boolean get() = recents.isEmpty() && games.isEmpty()
+}
+
+internal fun LibraryUiState.searchSuggestions(): LibrarySuggestions {
+    val query = query.trim()
+    return LibrarySuggestions(
+        recents = recentSearches.filter { query.isEmpty() || it.contains(query, ignoreCase = true) }.take(MaxSuggestionRows),
+        games = if (query.length >= MinSuggestionQueryLength) {
+            allGames.filter { fuzzyMatches(it.game.title, query) }.sortedWith(comparatorFor(sort)).take(MaxSuggestionRows)
+        } else {
+            emptyList()
+        },
+    )
+}
+
+private const val MaxSuggestionRows = 3
+private const val MinSuggestionQueryLength = 2
+
 private fun fold(text: String): String =
     Normalizer.normalize(text, Normalizer.Form.NFD).replace(DIACRITICS, "").lowercase()
 

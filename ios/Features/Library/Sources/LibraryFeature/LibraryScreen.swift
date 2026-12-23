@@ -382,12 +382,16 @@ struct LibraryContent: View {
     @Environment(\.account) private var account
     @Environment(\.navigate) private var navigate
     @Environment(\.toast) private var toast
-    @State private var searchPresented = false
+    @State private var searchOpen = false
+    @State private var searchFocused = false
     @State private var gridWidth: CGFloat = 390
     @State private var position = ScrollPosition(edge: .top)
 
+    private static let reservedSubtitleLine = " "
+
     private var state: LibraryUiState { model.uiState }
     private var ready: Bool { account.signedIn && !state.isLoading }
+    private var showSearch: Bool { ready && (searchOpen || !state.query.isEmpty) }
 
     var body: some View {
         Group {
@@ -397,41 +401,126 @@ struct LibraryContent: View {
                 ProgressView().tint(HydraColors.body).frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityLabel(String(localized: "Loading", bundle: #bundle))
             } else {
+                let suggestions = LibrarySuggestions(state: state)
+                let showsSuggestions = searchFocused && !suggestions.isEmpty
                 VStack(spacing: 0) {
-                    categoryTabs
-                    grid
+                    if showSearch { searchSubtitle }
+                    VStack(spacing: 0) {
+                        categoryTabs
+                        grid
+                    }
+                    .accessibilityHidden(showsSuggestions)
+                    .overlay {
+                        if showsSuggestions { suggestionList(suggestions) }
+                    }
                 }
             }
         }
         .background(HydraColors.background)
         .navigationTitle(String(localized: "Library", bundle: #bundle))
-        .navigationSubtitle(ready ? subtitle : "")
+        .navigationSubtitle(subtitle)
+        .navigationBarTitleDisplayMode(showSearch ? .inline : .automatic)
         .toolbar {
             // Android's order: Search, Sort & filter, then the avatar, which sits apart.
-            if ready {
-                DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
+            if showSearch {
+                ToolbarItem(placement: .principal) {
+                    HydraSearchField(
+                        text: Binding(get: { state.query }, set: model.onQueryChange),
+                        prompt: String(localized: "Search library", bundle: #bundle),
+                        toolbarFocus: $searchFocused,
+                        onSubmit: submit,
+                        onClose: closeSearch
+                    )
+                }
+            } else if ready {
                 ToolbarItem(placement: .topBarTrailing) {
-                    SortFilterAction(active: state.sheetFiltersActive) { nav.sheet = .sortFilter }
+                    Button(action: openSearch) {
+                        Label(String(localized: "Search library", bundle: #bundle), hydraIcon: .search)
+                    }
+                    .hydraIconButton(.plain, tint: HydraColors.muted)
+                }
+            }
+            if ready {
+                ToolbarItem(placement: .topBarTrailing) {
+                    SortFilterAction(active: state.sheetFiltersActive, onClick: openSortFilter)
                 }
             }
             if account.signedIn, let me = state.me {
                 MyAvatarToolbarItem(me)
             }
         }
-        .modifier(LibrarySearchable(model: model, enabled: ready, presented: $searchPresented))
+        .onChange(of: searchFocused) { _, focused in
+            if focused { searchOpen = true }
+        }
         #if DEBUG
         .task {
             await LibraryDebug.open(model: model, nav: nav, search: { query in
                 model.onQueryChange(query)
-                searchPresented = true
+                openSearch()
             }, toast: toast)
+            guard LibraryDebug.state == "searchSubmitted" else { return }
+            try? await Task.sleep(for: .milliseconds(2_000))
+            submit("elden")
         }
         #endif
     }
 
     private var subtitle: String {
-        let count = state.games.count
-        return "\(String(localized: "\(count) games", bundle: #bundle)) · \(state.sort.label)"
+        if showSearch { return "" }
+        guard ready else { return account.signedIn ? Self.reservedSubtitleLine : "" }
+        return countAndSort
+    }
+
+    private var countAndSort: String {
+        "\(String(localized: "\(state.games.count) games", bundle: #bundle)) · \(state.sort.label)"
+    }
+
+    private var searchSubtitle: some View {
+        Text(countAndSort)
+            .font(.caption)
+            .foregroundStyle(HydraColors.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+    }
+
+    // MARK: Search
+
+    private func openSearch() {
+        searchOpen = true
+        searchFocused = true
+    }
+
+    private func closeSearch() {
+        searchFocused = false
+        searchOpen = false
+        model.onQueryChange("")
+    }
+
+    /// Android's `submit`: search for `text`, remember it, and drop the keyboard so the
+    /// suggestions give way to the results.
+    private func submit(_ text: String) {
+        searchFocused = false
+        model.onQueryChange(text)
+        Task { await model.rememberSearch(text) }
+    }
+
+    private func openSortFilter() {
+        HydraKeyboard.dismiss()
+        nav.sheet = .sortFilter
+    }
+
+    private func suggestionList(_ suggestions: LibrarySuggestions) -> some View {
+        LibrarySuggestionList(
+            suggestions: suggestions,
+            onPick: submit,
+            onForget: { recent in Task { await model.forgetSearch(recent) } },
+            onClearHistory: { Task { await model.clearSearchHistory() } },
+            onOpenGame: { gameId in
+                submit(state.query)
+                navigate(.game(gameId: gameId))
+            }
+        )
     }
 
     // MARK: Tabs
@@ -521,109 +610,95 @@ struct LibraryEmptyState: View {
 
 // MARK: - Search
 
-/// The desktop's library search: fuzzy title match, up to 3 recent searches and, from 2
-/// characters, up to 3 of your games as suggestions. `.searchable` draws the field (it folds into
-/// a toolbar button until opened, like Android's top bar search) and Cancel clears the query.
-private struct LibrarySearchable: ViewModifier {
-    let model: LibraryViewModel
-    let enabled: Bool
-    @Binding var presented: Bool
-    @Environment(\.navigate) private var navigate
-    @FocusState private var focused: Bool
-    /// Android's dropdown shows only while the field has focus: a pick or a submit drops the
-    /// keyboard and gives the screen to the results, and typing or focusing brings it back. The
-    /// suggestions list follows this flag, since it stays up for as long as search is open.
-    @State private var showsSuggestions = true
+/// The desktop's library search: up to 3 recent searches and, from 2 characters, up to 3 of your
+/// games as suggestions.
+struct LibrarySuggestions {
+    private static let maxRows = 3
+    private static let minQueryLength = 2
 
-    func body(content: Content) -> some View {
-        if enabled {
-            content
-                .searchable(text: query, isPresented: $presented, placement: .toolbar, prompt: String(localized: "Search library", bundle: #bundle))
-                .searchToolbarBehavior(.minimize)
-                .searchFocused($focused)
-                .searchSuggestions { if showsSuggestions { suggestions } }
-                .onSubmit(of: .search) { submit(model.uiState.query) }
-                .onChange(of: focused) { _, now in if now { showsSuggestions = true } }
-                .onChange(of: presented) { _, now in if now { showsSuggestions = true } }
-                #if DEBUG
-                .task {
-                    // `searchSubmitted`: the suggestions, then a pick of the recent "elden".
-                    guard LibraryDebug.state == "searchSubmitted" else { return }
-                    try? await Task.sleep(for: .milliseconds(2_000))
-                    submit("elden")
-                }
-                #endif
-        } else {
-            content
-        }
-    }
+    let recents: [String]
+    let games: [LibraryGame]
 
-    private var query: Binding<String> {
-        Binding(get: { model.uiState.query }, set: { text in
-            // The field writes its text back when focus moves; only a real edit reopens the list.
-            guard text != model.uiState.query else { return }
-            showsSuggestions = true
-            model.onQueryChange(text)
-        })
-    }
+    var isEmpty: Bool { recents.isEmpty && games.isEmpty }
 
-    /// Android's `submit`: search for `text`, remember it, and drop the keyboard so the
-    /// suggestions give way to the results.
-    private func submit(_ text: String) {
-        showsSuggestions = false
-        focused = false
-        model.onQueryChange(text)
-        Task { await model.rememberSearch(text) }
-    }
-
-    @ViewBuilder
-    private var suggestions: some View {
-        let state = model.uiState
-        let trimmed = state.query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let recents = state.recentSearches
-            .filter { trimmed.isEmpty || $0.localizedCaseInsensitiveContains(trimmed) }
-            .prefix(3)
-        let games = trimmed.count >= 2
-            ? Array(state.allGames.filter { fuzzyMatches($0.game.title, trimmed) }.sorted(by: areInOrder(state.sort)).prefix(3))
+    init(state: LibraryUiState) {
+        let query = state.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        recents = Array(state.recentSearches
+            .filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
+            .prefix(Self.maxRows))
+        games = query.count >= Self.minQueryLength
+            ? Array(state.allGames.filter { fuzzyMatches($0.game.title, query) }.sorted(by: areInOrder(state.sort)).prefix(Self.maxRows))
             : []
-        if !recents.isEmpty {
-            Section {
-                ForEach(Array(recents), id: \.self) { recent in
+    }
+}
+
+private struct LibrarySuggestionList: View {
+    let suggestions: LibrarySuggestions
+    let onPick: (String) -> Void
+    let onForget: (String) -> Void
+    let onClearHistory: () -> Void
+    let onOpenGame: (String) -> Void
+
+    private static let minTarget: CGFloat = 44
+    private static let rowInset: CGFloat = 4
+
+    var body: some View {
+        List {
+            if !suggestions.recents.isEmpty {
+                Section {
+                    ForEach(suggestions.recents, id: \.self) { recent in
+                        HStack {
+                            Button { onPick(recent) } label: {
+                                Label(recent, hydraIcon: .history)
+                                    .frame(maxWidth: .infinity, minHeight: Self.minTarget, alignment: .leading)
+                                    .contentShape(.rect)
+                            }
+                            Button { onForget(recent) } label: {
+                                Label(String(localized: "Remove from history", bundle: #bundle), hydraIcon: .close)
+                                    .labelStyle(.iconOnly)
+                                    .frame(minWidth: Self.minTarget, minHeight: Self.minTarget, alignment: .trailing)
+                                    .contentShape(.rect)
+                            }
+                            .foregroundStyle(HydraColors.placeholder)
+                        }
+                        .buttonStyle(.plain)
+                        .listRowInsets(.vertical, Self.rowInset)
+                        .listRowBackground(HydraColors.background)
+                    }
+                } header: {
                     HStack {
-                        Button { submit(recent) } label: {
-                            Label(recent, hydraIcon: .history).frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Recent searches", bundle: #bundle)
+                        Spacer()
+                        Button(action: onClearHistory) {
+                            Text("Clear", bundle: #bundle)
+                                .frame(minWidth: Self.minTarget, minHeight: Self.minTarget, alignment: .trailing)
+                                .contentShape(.rect)
                         }
-                        Button { Task { await model.forgetSearch(recent) } } label: {
-                            Label(String(localized: "Remove from history", bundle: #bundle), hydraIcon: .close).labelStyle(.iconOnly)
-                        }
-                        .foregroundStyle(HydraColors.placeholder)
                     }
-                    .buttonStyle(.plain)
+                    .listRowInsets(.vertical, 0)
                 }
-            } header: {
-                HStack {
-                    Text("Recent searches", bundle: #bundle)
-                    Spacer()
-                    Button(String(localized: "Clear", bundle: #bundle)) { Task { await model.clearSearchHistory() } }
+            }
+            if !suggestions.games.isEmpty {
+                Section(String(localized: "Suggestions", bundle: #bundle)) {
+                    ForEach(suggestions.games, id: \.game.id) { entry in
+                        Button { onOpenGame(entry.game.id) } label: {
+                            HStack(spacing: 12) {
+                                GameCover(url: entry.game.coverUrl, width: 26, cornerRadius: 3)
+                                Text(entry.game.title).font(HydraFont.body.weight(.medium)).lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .listRowBackground(HydraColors.background)
+                    }
                 }
             }
         }
-        if !games.isEmpty {
-            Section(String(localized: "Suggestions", bundle: #bundle)) {
-                ForEach(games, id: \.game.id) { entry in
-                    Button {
-                        submit(state.query)
-                        navigate(.game(gameId: entry.game.id))
-                    } label: {
-                        HStack(spacing: 12) {
-                            GameCover(url: entry.game.coverUrl, width: 26, cornerRadius: 3)
-                            Text(entry.game.title).font(HydraFont.body.weight(.medium)).lineLimit(1)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.never)
+        .background(HydraColors.background)
     }
 }
 
