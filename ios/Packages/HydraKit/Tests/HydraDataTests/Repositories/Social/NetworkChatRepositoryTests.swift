@@ -23,10 +23,11 @@ import Testing
         routes["GET /profile/chats/unread"] = route(#"{"totalUnread":0,"conversations":[]}"#)
     }
 
-    private func repository() -> NetworkChatRepository {
-        let account = AccountRepository(api: routes.server.api, session: session, offline: offline.store, network: network)
+    private func repository(on server: StubServer? = nil) -> NetworkChatRepository {
+        let api = (server ?? routes.server).api
+        let account = AccountRepository(api: api, session: session, offline: offline.store, network: network)
         return NetworkChatRepository(
-            api: routes.server.api,
+            api: api,
             session: session,
             account: account,
             friends: friends,
@@ -245,6 +246,20 @@ import Testing
         let reads = routes.sent("POST", "/profile/chats/Fr000001/read")
         #expect(reads.count == 1)
         #expect(reads.first?.json as? [String: Int] == ["seq": 7])
+    }
+
+    @Test func aReadThatAnswersAfterSignOutLeavesTheCountsAlone() async throws {
+        let server = StubServer()
+        let repo = repository(on: server)
+        server.on("/profile/chats/Fr000001/read", method: "POST") { _ in
+            repo.reset()
+            return .json(#"{"unreadCount":3}"#)
+        }
+
+        #expect((try? await repo.markRead(friendId: kael.id, seq: 7)) != true)
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(repo.currentTotalUnread == 0)
     }
 
     private func attachment(_ id: String, url: String? = nil, defaultURL: Bool = true, spoiler: Bool = false) -> String {

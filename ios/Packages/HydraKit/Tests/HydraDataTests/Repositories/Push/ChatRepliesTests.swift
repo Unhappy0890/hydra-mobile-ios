@@ -14,7 +14,8 @@ import Testing
     private final class Notifications: ChatReplyNotifications {
         private struct State {
             var delivered: [ShownPush] = []
-            var failed: [String] = []
+            var failed: [(id: String, text: String)] = []
+            var failures = 0
         }
 
         private let state: Mutex<State>
@@ -24,13 +25,22 @@ import Testing
         }
 
         var left: [String] { state.withLock { $0.delivered.map(\.id) } }
-        var failed: [String] { state.withLock { $0.failed } }
+        var failed: [String] { state.withLock { $0.failed.map(\.text) } }
+        var failures: Int { state.withLock { $0.failures } }
 
         func deliver(_ push: ShownPush) { state.withLock { $0.delivered.append(push) } }
         func shown() async -> [ShownPush] { state.withLock { $0.delivered } }
-        func remove(ids: [String]) async { state.withLock { $0.delivered.removeAll { ids.contains($0.id) } } }
-        func showReplyFailed(_ text: String, to chat: ChatPush) async {
-            state.withLock { $0.failed.append("\(chat.sender.id): \(text)") }
+        func remove(ids: [String]) async {
+            state.withLock { state in
+                state.delivered.removeAll { ids.contains($0.id) }
+                state.failed.removeAll { ids.contains($0.id) }
+            }
+        }
+        func showReplyFailed(_ text: String, to chat: ChatPush, id: String) async {
+            state.withLock { state in
+                state.failed.append((id, "\(chat.sender.id): \(text)"))
+                state.failures += 1
+            }
         }
     }
 
@@ -202,12 +212,26 @@ import Testing
     }
 
     @Test func aReplyThatNeverAnswersShowsItFailed() async {
-        let rig = rig([], hanging: true, limits: .init(friend: .milliseconds(50), reply: .milliseconds(300)))
+        let rig = rig([], hanging: true, limits: .init(friend: .milliseconds(50), reply: .milliseconds(300), late: .milliseconds(50)))
 
         await rig.replies.send("hi", to: chat(5))
 
         #expect(rig.notifications.failed == ["Fr000001: hi"])
         #expect(marked.isEmpty)
+    }
+
+    @Test func aReplyThatArrivesLateTakesItsFailureBack() async {
+        answerSends()
+        answerReads()
+        let rig = rig([chat(5)], limits: .init(friend: .milliseconds(100), reply: .zero))
+
+        await rig.replies.send("hi", to: chat(5))
+
+        #expect(sent == ["hi"])
+        #expect(rig.notifications.failures == 1)
+        #expect(rig.notifications.failed.isEmpty)
+        #expect(marked == [5])
+        #expect(rig.notifications.left.isEmpty)
     }
 
     @Test func aColdLaunchWaitsForTheStoredSession() async {

@@ -57,13 +57,13 @@ extension PushNotifier: ChatReplyNotifications {
         center.removeDeliveredNotifications(withIdentifiers: ids)
     }
 
-    func showReplyFailed(_ text: String, to chat: ChatPush) async {
+    func showReplyFailed(_ text: String, to chat: ChatPush, id: String) async {
         let content = UNMutableNotificationContent()
         content.title = chat.sender.name
         content.body = "\(text)\n\(String(localized: "Couldn't send", bundle: #bundle))"
         content.threadIdentifier = chat.sender.conversationId
         content.categoryIdentifier = ChatPush.category
         content.userInfo = chat.data
-        try? await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 }

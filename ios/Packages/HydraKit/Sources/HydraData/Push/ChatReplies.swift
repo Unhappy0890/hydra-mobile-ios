@@ -15,7 +15,7 @@ public struct ShownPush: Sendable, Equatable {
 public protocol ChatReplyNotifications: Sendable {
     func shown() async -> [ShownPush]
     func remove(ids: [String]) async
-    func showReplyFailed(_ text: String, to chat: ChatPush) async
+    func showReplyFailed(_ text: String, to chat: ChatPush, id: String) async
 }
 
 public final class ChatReplies: Sendable {
@@ -23,6 +23,7 @@ public final class ChatReplies: Sendable {
         var account: Duration = .seconds(2)
         var friend: Duration = .seconds(1)
         var reply: Duration = .seconds(22)
+        var late: Duration = .seconds(4)
     }
 
     private let push: any PushRepository
@@ -65,14 +66,20 @@ public final class ChatReplies: Sendable {
         }
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { return }
-        if signedIn != nil, await send(text, to: chat, by: deadline) {
-            await notifications.remove(ids: conversation.ids)
-            guard push.isCurrentUser(userId: chat.recipientId) else { return }
-            await markRead(chat, seq: conversation.newestSeq, by: deadline)
-            return
+        let delivery = Task { signedIn == nil ? false : await deliver(text, to: chat) }
+        defer { delivery.cancel() }
+        let sent = await result(by: deadline) { await delivery.value }
+        let failureId = UUID().uuidString
+        if sent != true {
+            let current = await signedInUserId(within: limits.account)
+            if current == nil || current == chat.recipientId {
+                await notifications.showReplyFailed(text, to: chat, id: failureId)
+            }
+            guard sent == nil, await result(by: deadline + limits.late, of: { await delivery.value }) == true else { return }
         }
-        let current = await signedInUserId(within: limits.account)
-        if current == nil || current == chat.recipientId { await notifications.showReplyFailed(text, to: chat) }
+        await notifications.remove(ids: conversation.ids + [failureId])
+        guard push.isCurrentUser(userId: chat.recipientId) else { return }
+        await markRead(chat, seq: conversation.newestSeq, by: deadline + limits.late)
     }
 
     private func conversation(of chat: ChatPush, actedOn id: String) async -> (ids: [String], newestSeq: Int?) {
@@ -84,12 +91,10 @@ public final class ChatReplies: Sendable {
         return ([id] + others.map(\.id), ([chat.seq] + others.map(\.seq)).compactMap(\.self).max())
     }
 
-    private func send(_ text: String, to chat: ChatPush, by deadline: ContinuousClock.Instant) async -> Bool {
+    private func deliver(_ text: String, to chat: ChatPush) async -> Bool {
         let friend = await friend(chat.sender)
         guard push.isCurrentUser(userId: chat.recipientId) else { return false }
-        return await result(by: deadline) { [chats] in
-            try? await chats.send(friend: friend, text: text, replyToSeq: nil)
-        } == .sent
+        return (try? await chats.send(friend: friend, text: text, replyToSeq: nil)) == .sent
     }
 
     private func friend(_ sender: ChatSender) async -> UserSummary {

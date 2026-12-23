@@ -153,7 +153,8 @@ public final class FakeChatRepository: ChatRepository {
             let latest = threads[friendId]?.lastReadSeq ?? 0
             threads[friendId]?.lastReadSeq = max(latest, seq)
         }
-        clearUnread(friendId)
+        let newer = threads.value[friendId]?.messages.filter { !$0.fromMe && ($0.seq ?? 0) > seq }.count ?? 0
+        clearUnread(friendId, keeping: newer)
         return true
     }
 
@@ -185,11 +186,11 @@ public final class FakeChatRepository: ChatRepository {
         if unreadDelta != 0 { unread.update { $0 += unreadDelta } }
     }
 
-    private func clearUnread(_ friendId: String) {
-        let cleared = conversationList.value.first { $0.friend.id == friendId }?.unreadCount ?? 0
+    private func clearUnread(_ friendId: String, keeping kept: Int = 0) {
+        let cleared = (conversationList.value.first { $0.friend.id == friendId }?.unreadCount ?? 0) - kept
         guard cleared > 0 else { return }
         conversationList.update { list in
-            if let index = list.firstIndex(where: { $0.friend.id == friendId }) { list[index].unreadCount = 0 }
+            if let index = list.firstIndex(where: { $0.friend.id == friendId }) { list[index].unreadCount = kept }
         }
         unread.update { $0 = max($0 - cleared, 0) }
     }
