@@ -11,7 +11,8 @@ import HydraModel
             gameId: SubpageFixtures.game.id,
             catalogue: FixtureCatalogueRepository(details: details),
             library: FakeLibraryRepository(),
-            displayPreferences: HydraDependencies.fake().displayPreferences
+            displayPreferences: HydraDependencies.fake().displayPreferences,
+            cloud: FakeCloudRepository()
         )
     }
 
@@ -89,7 +90,8 @@ import HydraModel
         let catalogue = FixtureCatalogueRepository()
         let model = AchievementsViewModel(
             gameId: SubpageFixtures.game.id, catalogue: catalogue, library: FakeLibraryRepository(),
-            displayPreferences: HydraDependencies.fake().displayPreferences
+            displayPreferences: HydraDependencies.fake().displayPreferences,
+            cloud: FakeCloudRepository()
         )
         await model.loadDetails()
         _ = try page(model)
@@ -123,7 +125,8 @@ import HydraModel
             gameId: SubpageFixtures.game.id,
             catalogue: FixtureCatalogueRepository(details: .value(SubpageFixtures.details(inLibrary: true))),
             library: FakeLibraryRepository(),
-            displayPreferences: HydraDependencies.fake().displayPreferences
+            displayPreferences: HydraDependencies.fake().displayPreferences,
+            cloud: FakeCloudRepository()
         )
     }
 

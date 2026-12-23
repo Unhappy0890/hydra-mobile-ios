@@ -75,6 +75,7 @@ struct AchievementsPage: Sendable, Hashable {
     var sets: [AchievementSetGroup] = []
     /// Display preference: spoiler achievements show their text without a tap.
     var showHidden = false
+    var showCloudNote = false
 
     var grouped: Bool { sets.count { $0.set != nil } >= 2 }
 
@@ -107,10 +108,14 @@ final class AchievementsViewModel {
     private var revealed: [String] = []
     private(set) var query = ""
     private var showHidden = false
+    private var cloudMember: Bool?
 
     @ObservationIgnored private let catalogue: any CatalogueRepository
     @ObservationIgnored private let library: any LibraryRepository
     @ObservationIgnored private let displayPreferences: any DisplayPreferencesRepository
+    @ObservationIgnored private let cloud: any CloudRepository
+    @ObservationIgnored private let tasks = ViewModelTasks()
+    @ObservationIgnored private var followsMembership = false
     /// The attempt `loadDetails` last started, so coming back to the screen follows the details
     /// again without blanking the page.
     @ObservationIgnored private var collectedAttempt: Int?
@@ -120,12 +125,14 @@ final class AchievementsViewModel {
         gameId: String,
         catalogue: any CatalogueRepository,
         library: any LibraryRepository,
-        displayPreferences: any DisplayPreferencesRepository
+        displayPreferences: any DisplayPreferencesRepository,
+        cloud: any CloudRepository
     ) {
         self.gameId = gameId
         self.catalogue = catalogue
         self.library = library
         self.displayPreferences = displayPreferences
+        self.cloud = cloud
     }
 
     var uiState: AchievementsUiState {
@@ -150,7 +157,8 @@ final class AchievementsViewModel {
                 revealed: revealedSet,
                 query: query,
                 sets: setsOf(data.achievements),
-                showHidden: showHidden
+                showHidden: showHidden,
+                showCloudNote: showsCloudNote(inLibrary: data.inLibrary, achievements: data.achievements.count, cloudMember: cloudMember)
             ))
         }
     }
@@ -177,6 +185,18 @@ final class AchievementsViewModel {
         for await preferences in displayPreferences.preferences {
             showHidden = preferences.showHiddenAchievementDescriptions
         }
+    }
+
+    func followMembership() {
+        guard !followsMembership else { return }
+        followsMembership = true
+        let membership = cloud.confirmedMembership
+        tasks.add(Task { [weak self] in
+            for await member in membership {
+                guard let self else { return }
+                self.cloudMember = member
+            }
+        })
     }
 
     func retry() {
@@ -240,6 +260,10 @@ final class AchievementsViewModel {
 }
 
 // MARK: - Sections
+
+func showsCloudNote(inLibrary: Bool, achievements: Int, cloudMember: Bool?) -> Bool {
+    inLibrary && achievements > 0 && cloudMember == false
+}
 
 func progressOf(_ achievements: [Achievement]) -> AchievementProgress {
     let unlocked = achievements.filter(\.isUnlocked)

@@ -76,6 +76,11 @@ struct AchievementsContent: View {
         } else {
             if page.inLibrary {
                 ProgressSummary(progress: page.progress)
+                if page.showCloudNote {
+                    CloudNote(String(localized: "Syncing achievements from your PC needs Hydra Cloud.", bundle: #bundle))
+                        .padding(.horizontal, 16)
+                        .padding(.top, 16)
+                }
                 FilterTabs(filter: page.filter, progress: page.progress, onFilterChange: model.setFilter)
                     .padding(.top, 16)
             } else {

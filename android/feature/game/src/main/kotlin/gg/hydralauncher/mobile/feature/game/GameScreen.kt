@@ -88,6 +88,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import gg.hydralauncher.mobile.core.designsystem.component.CloudNote
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HeroBarState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
@@ -618,6 +619,7 @@ private fun GameDetailsList(
                     achievements = details.achievements,
                     total = details.achievementsTotal,
                     inLibrary = details.inLibrary,
+                    showCloudNote = state.showCloudNote,
                     onSeeAll = onSeeAllAchievements,
                 )
             }
@@ -1104,6 +1106,7 @@ private fun AchievementsSection(
     achievements: List<Achievement>,
     total: Int,
     inLibrary: Boolean,
+    showCloudNote: Boolean,
     onSeeAll: () -> Unit,
 ) {
     Column(Modifier.padding(top = SectionGap)) {
@@ -1135,6 +1138,9 @@ private fun AchievementsSection(
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
                     color = HydraColors.Secondary,
                 )
+            }
+            if (showCloudNote) {
+                CloudNote(stringResource(R.string.achievements_cloud_only), Modifier.padding(bottom = 8.dp))
             }
             // Latest unlocks first when owned; spoilers stay on the full page.
             achievements

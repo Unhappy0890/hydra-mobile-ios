@@ -1,6 +1,7 @@
 package gg.hydralauncher.mobile.core.data.network
 
 import gg.hydralauncher.mobile.core.data.local.OfflineStore
+import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.model.ArtworkKind
 import gg.hydralauncher.mobile.core.model.ArtworkOption
 import gg.hydralauncher.mobile.core.model.CollectionResult
@@ -18,6 +19,7 @@ import java.util.Collections
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -488,6 +490,39 @@ class AccountRepositoriesTest {
         val url = gone.url("/").toString()
         gone.close()
         createHydraApi(OkHttpClient(), url)
+    }
+
+    @Test
+    fun onlyAFreshAnswerConfirmsTheMembership() {
+        routes["GET /profile/me"] = json(me)
+        val online = AccountRepository(api, SignedIn, offline, network, scope)
+        assertEquals(true, eventually { online.confirmedMembership.first { it != null } })
+
+        val saved = AccountRepository(unreachableApi, SignedIn, offline, TestNetwork(online = false), scope)
+        eventually { saved.me.first { it != null } }
+        assertNull(saved.confirmedMembership.value)
+    }
+
+    @Test
+    fun aFreeAccountIsConfirmedAsNotAMember() {
+        routes["GET /profile/me"] = json("""{"id":"Me000001","displayName":"Night Owl"}""")
+        val account = AccountRepository(api, SignedIn, offline, network, scope)
+        assertEquals(false, eventually { account.confirmedMembership.first { it != null } })
+    }
+
+    @Test
+    fun signingOutForgetsTheConfirmedMembership() {
+        routes["GET /profile/me"] = json(me)
+        val signedIn = MutableStateFlow(true)
+        val session = object : SessionRepository by SignedIn {
+            override val signedIn = signedIn
+        }
+        val account = AccountRepository(api, session, offline, network, scope)
+        eventually { account.confirmedMembership.first { it != null } }
+
+        signedIn.value = false
+
+        assertNull(eventually { account.confirmedMembership.first { it == null } })
     }
 
     @Test

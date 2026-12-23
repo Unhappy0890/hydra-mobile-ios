@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
+import gg.hydralauncher.mobile.core.data.repository.CloudRepository
 import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.util.LoadState
@@ -103,6 +104,7 @@ sealed interface AchievementsUiState {
         val revealed: Set<String>,
         val query: String = "",
         val sets: List<AchievementSetGroup> = emptyList(),
+        val showCloudNote: Boolean = false,
     ) : AchievementsUiState {
         val grouped: Boolean get() = sets.count { it.set != null } >= 2
     }
@@ -115,6 +117,7 @@ class AchievementsViewModel @Inject constructor(
     catalogueRepository: CatalogueRepository,
     private val libraryRepository: LibraryRepository,
     displayPreferences: DisplayPreferencesRepository,
+    cloudRepository: CloudRepository,
 ) : ViewModel() {
 
     private val gameId = savedStateHandle.toRoute<AchievementsRoute>().gameId
@@ -136,7 +139,7 @@ class AchievementsViewModel @Inject constructor(
     private val details = retry.flatMapLatest { catalogueRepository.gameDetails(gameId).asLoadState() }
 
     val uiState: StateFlow<AchievementsUiState> =
-        combine(details, filter, sorts, revealed, combine(query, showHidden, ::Pair)) { details, filter, sorts, revealed, (query, showHidden) ->
+        combine(details, filter, sorts, revealed, combine(query, showHidden, cloudRepository.confirmedMembership, ::Triple)) { details, filter, sorts, revealed, (query, showHidden, cloudMember) ->
             when (details) {
                 LoadState.Loading -> AchievementsUiState.Loading
                 is LoadState.Error -> if (details.isNotFound) AchievementsUiState.NotFound else AchievementsUiState.Error
@@ -153,6 +156,7 @@ class AchievementsViewModel @Inject constructor(
                         revealed = revealed,
                         query = query,
                         sets = setsOf(data.achievements),
+                        showCloudNote = showsCloudNote(data.inLibrary, data.achievements.size, cloudMember),
                     )
                 }
             }
@@ -199,6 +203,9 @@ class AchievementsViewModel @Inject constructor(
         fun sortKey(kind: AchievementSectionKind) = "sort_${kind.name}"
     }
 }
+
+internal fun showsCloudNote(inLibrary: Boolean, achievements: Int, cloudMember: Boolean?): Boolean =
+    inLibrary && achievements > 0 && cloudMember == false
 
 internal fun progressOf(achievements: List<Achievement>): AchievementProgress {
     val unlocked = achievements.filter { it.isUnlocked }

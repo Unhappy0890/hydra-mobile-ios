@@ -24,7 +24,8 @@ public struct AchievementsScreen: View {
             gameId: gameId,
             catalogue: dependencies.catalogue,
             library: dependencies.library,
-            displayPreferences: dependencies.displayPreferences
+            displayPreferences: dependencies.displayPreferences,
+            cloud: dependencies.cloud
         ))
     }
 
@@ -35,6 +36,7 @@ public struct AchievementsScreen: View {
                 await model.loadDetails()
             }
             .task { await model.observePreferences() }
+            .onAppear { model.followMembership() }
             .onChange(of: model.savedState) { _, state in saved = state }
     }
 
