@@ -59,6 +59,7 @@ final class Analytics {
     private var waiting: [(Sampling) -> Void] = []
     private let summary = UiSummary()
     private var startReported = false
+    private var waitingForScreen: [() -> Void] = []
     private var configured = false
     private var user: String?
     private var observation: Task<Void, Never>?
@@ -107,15 +108,31 @@ final class Analytics {
     func started() {
         if startReported { return }
         startReported = true
-        let startMillis = startMillis()
-        capture("app_start", properties: (0...Self.maxStartMillis).contains(startMillis) ? ["start_ms": startMillis] : [:])
-        whenOn { self.reportUpdate() }
+        whenOnScreen {
+            let startMillis = self.startMillis()
+            self.capture("app_start", properties: (0...Self.maxStartMillis).contains(startMillis) ? ["start_ms": startMillis] : [:])
+            self.whenOn { self.reportUpdate() }
+        }
     }
 
     func screen(_ name: String) {
         let name = AnalyticsRules.validScreenName(name)
-        summary.show(name, now: now())
-        whenOn(detail: true) { PostHogSDK.shared.screen(name) }
+        whenOnScreen {
+            self.summary.show(name, now: self.now())
+            self.whenOn(detail: true) { PostHogSDK.shared.screen(name) }
+        }
+    }
+
+    private func whenOnScreen(_ report: @escaping () -> Void) {
+        if appForeground.isForeground, waitingForScreen.isEmpty { return report() }
+        waitingForScreen.append(report)
+        guard waitingForScreen.count == 1 else { return }
+        Task {
+            for await foreground in appForeground.foreground where foreground { break }
+            let reports = waitingForScreen
+            waitingForScreen = []
+            reports.forEach { $0() }
+        }
     }
 
     func pushOpened(kind: String) {

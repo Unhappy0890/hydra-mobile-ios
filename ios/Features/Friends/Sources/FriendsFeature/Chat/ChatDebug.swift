@@ -202,6 +202,12 @@ final class ScriptedChatRepository: ChatRepository {
         update { $0.lastReadSeq = $0.latestSeq }
     }
 
+    func markRead(friendId: String, seq: Int) async throws -> Bool {
+        recordState.withLock { $0.markReadCount += 1 }
+        update { $0.lastReadSeq = max($0.lastReadSeq, seq) }
+        return true
+    }
+
     func notifyTyping(friendId: String) { recordState.withLock { $0.typingNotified += 1 } }
     func setVisibleConversation(friendId: String?) { recordState.withLock { $0.visible.append(friendId) } }
     func setForeground(foreground: Bool) {}

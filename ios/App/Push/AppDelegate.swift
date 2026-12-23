@@ -1,6 +1,7 @@
 import UIKit
 import UserNotifications
 import os
+import HydraData
 import HydraShared
 import HydraUI
 
@@ -18,6 +19,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     ) -> Bool {
         // Before launch finishes, or the tap that launched the app is never delivered.
         UNUserNotificationCenter.current().delegate = self
+        UNUserNotificationCenter.current().setNotificationCategories([.chatMessage])
         services.start()
         #if DEBUG
         openLaunchArgumentPush()
@@ -57,6 +59,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
+        guard notification.request.trigger is UNPushNotificationTrigger else { return services.pushNotifier.localPresentation() }
         let data = PushMessage.data(userInfo: notification.request.content.userInfo)
         Self.logger.debug("Push in the foreground, not shown: \(data[PushMessage.kind] ?? "?", privacy: .public)")
         return services.pushNotifier.foregroundPresentation()
@@ -64,7 +67,25 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     /// A notification was tapped. Android's `PushIntents.contentIntent` → `MainActivity.openPush`.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
-        services.pushCenter.open(PushMessage.data(userInfo: response.notification.request.content.userInfo))
+        let request = response.notification.request
+        let data = PushMessage.data(userInfo: request.content.userInfo)
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+            services.pushCenter.open(data)
+        } else if response.actionIdentifier == ChatPush.replyAction, let reply = response as? UNTextInputNotificationResponse {
+            await keepingAwake {
+                await services.chatReplies.send(reply.userText, to: ShownPush(id: request.identifier, data: data))
+            }
+        }
+    }
+
+    private func keepingAwake(_ work: () async -> Void) async {
+        var assertion = UIBackgroundTaskIdentifier.invalid
+        func release() {
+            UIApplication.shared.endBackgroundTask(assertion)
+            assertion = .invalid
+        }
+        assertion = UIApplication.shared.beginBackgroundTask { release() }
+        await work()
+        release()
     }
 }
