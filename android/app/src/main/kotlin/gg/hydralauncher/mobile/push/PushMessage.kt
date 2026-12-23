@@ -31,6 +31,13 @@ object PushMessage {
     const val BODY = "body"
     const val PREVIEW = "preview"
 
+    fun tag(data: Map<String, String>): String? = when (data[KIND]) {
+        KIND_CHAT_MESSAGE -> data[SENDER_ID]?.let(ChatNotifications::tag)
+        KIND_NOTIFICATION -> data[NOTIFICATION_ID]?.let { "notification:$it" }
+        KIND_OFFICIAL_MESSAGE -> data[MESSAGE_ID]?.let { "official:$it" }
+        else -> null
+    }
+
     fun createdAtMillis(value: String?, nowMillis: Long): Long? {
         value ?: return null
         val millis = try {

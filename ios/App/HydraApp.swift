@@ -35,6 +35,9 @@ struct HydraApp: App {
                 .preferredColorScheme(.dark)
                 .environment(services.pushCenter)
                 .environment(\.screen, services.analytics.screenAction)
+                .environment(\.clearChatNotifications, ClearChatNotificationsAction { [notifier = services.pushNotifier] friendId in
+                    Task { await notifier.clearChatNotifications(friendId: friendId) }
+                })
         }
     }
 }

@@ -73,12 +73,7 @@ class PushNotifier @Inject constructor(
 
     suspend fun show(data: Map<String, String>, recipientId: String) {
         val kind = data[PushMessage.KIND]
-        val tag = when (kind) {
-            PushMessage.KIND_CHAT_MESSAGE -> data[PushMessage.SENDER_ID]?.let(ChatNotifications::tag)
-            PushMessage.KIND_NOTIFICATION -> data[PushMessage.NOTIFICATION_ID]?.let { "notification:$it" }
-            PushMessage.KIND_OFFICIAL_MESSAGE -> data[PushMessage.MESSAGE_ID]?.let { "official:$it" }
-            else -> null
-        } ?: return
+        val tag = PushMessage.tag(data) ?: return
         val builder = when (kind) {
             PushMessage.KIND_CHAT_MESSAGE -> chats.build(data, recipientId, CHANNEL_CHAT)
             PushMessage.KIND_NOTIFICATION -> notification(data, tag)

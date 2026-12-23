@@ -1,4 +1,5 @@
 import UserNotifications
+import HydraUI
 
 /// What the app decides about showing pushes. Android's `PushNotifier`.
 ///
@@ -20,6 +21,11 @@ final class PushNotifier {
     /// iOS only asks while Hydra is in the foreground, so the answer is always "don't show".
     func foregroundPresentation() -> UNNotificationPresentationOptions {
         []
+    }
+
+    func clearChatNotifications(friendId: String) async {
+        let delivered = await center.deliveredNotifications().map { (id: $0.request.identifier, userInfo: $0.request.content.userInfo) }
+        center.removeDeliveredNotifications(withIdentifiers: PushMessage.chatNotificationIDs(from: friendId, in: delivered))
     }
 
     /// Removes every Hydra notification on screen. Android's `clearAll`.

@@ -378,6 +378,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onBack = navController::popOnce,
                             onProfileClick = navController::navigateToProfile,
                             onGameClick = navController::navigateToGame,
+                            clearChatNotifications = viewModel::clearChatNotifications,
                         )
                         notificationsScreen(
                             onBack = navController::popOnce,
