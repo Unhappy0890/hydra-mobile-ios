@@ -98,6 +98,19 @@ final class SearchUITests: HydraUITestCase {
     }
 
     @MainActor
+    func testPullingDownKeepsSearchOpen() {
+        let app = launch()
+        app.buttons["Search games"].waitOrFail(timeout).tap()
+        field(app).waitOrFail(timeout, "No search field")
+        Flow.pause(1.5)
+        Flow.drag(app, from: CGVector(dx: 0.5, dy: 0.2), to: CGVector(dx: 0.5, dy: 0.85))
+        Flow.pause(1.5)
+        XCTAssertTrue(field(app).exists, "Pulling down closed Search")
+        XCTAssertFalse(app.buttons["Your profile"].exists, "Pulling down went back to Home")
+        snapshot(app, "search-pulled")
+    }
+
+    @MainActor
     func testCancelledBackSwipeKeepsTheSearch() {
         let app = launch()
         app.buttons["Search games"].waitOrFail(timeout).tap()

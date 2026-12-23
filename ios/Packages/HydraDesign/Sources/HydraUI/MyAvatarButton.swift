@@ -5,7 +5,6 @@ import HydraModel
 public struct MyAvatarToolbarItem: ToolbarContent {
     private let me: UserSummary
     @Environment(\.navigate) private var navigate
-    @Environment(\.sharedTransitionNamespace) private var namespace
 
     public init(_ me: UserSummary) {
         self.me = me
@@ -30,17 +29,5 @@ public struct MyAvatarToolbarItem: ToolbarContent {
             .accessibilityLabel(String(localized: "Your profile", bundle: #bundle))
         }
         .sharedBackgroundVisibility(.hidden)
-        .zoomSource(SharedTransitionID.avatar(me.id), in: namespace)
-    }
-}
-
-extension ToolbarContent {
-    @ToolbarContentBuilder
-    public func zoomSource(_ id: String, in namespace: Namespace.ID?) -> some ToolbarContent {
-        if let namespace {
-            matchedTransitionSource(id: id, in: namespace)
-        } else {
-            self
-        }
     }
 }

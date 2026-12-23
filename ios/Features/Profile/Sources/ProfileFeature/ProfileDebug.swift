@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import Synchronization
 import UIKit
 import HydraData
 import HydraModel
@@ -73,7 +74,7 @@ enum ProfileDebug {
     ]
 
     enum Mode: Sendable {
-        case stranger, locked, requestSent, requestReceived, empty, notFound, error, loading, badges, friends, souvenir
+        case stranger, locked, requestSent, requestReceived, empty, notFound, error, loading, refreshing, badges, friends, souvenir
 
         init?(_ state: String) {
             switch state {
@@ -85,6 +86,7 @@ enum ProfileDebug {
             case "notFound": self = .notFound
             case "error": self = .error
             case "loading": self = .loading
+            case "refreshing": self = .refreshing
             case "badges", "badgeDetail": self = .badges
             case "friends": self = .friends
             case "reportSouvenir": self = .souvenir
@@ -132,7 +134,7 @@ enum ProfileDebug {
                     profile.souvenirs = [FakeProfileRepository.sampleSouvenir]
                     profile.souvenirsTotal = 1
                 }
-            case .stranger, .notFound, .error, .loading:
+            case .stranger, .notFound, .error, .loading, .refreshing:
                 break
             }
             return profile
@@ -141,9 +143,15 @@ enum ProfileDebug {
 }
 
 /// The fake profile repository with a debug scenario laid over its profiles and pages.
-private struct DebugProfileRepository: ProfileRepository {
+private final class DebugProfileRepository: ProfileRepository {
     let base: any ProfileRepository
     let mode: ProfileDebug.Mode
+    private let loads = Mutex(0)
+
+    init(base: any ProfileRepository, mode: ProfileDebug.Mode) {
+        self.base = base
+        self.mode = mode
+    }
 
     func me() -> AsyncStream<UserProfile> { base.me() }
 
@@ -151,6 +159,10 @@ private struct DebugProfileRepository: ProfileRepository {
 
     func profile(userId: String) -> AsyncThrowingStream<UserProfile, any Error> {
         let mode = mode
+        let reloading = loads.withLock { loads in
+            loads += 1
+            return mode == .refreshing && loads > 1
+        }
         switch mode {
         case .notFound:
             return AsyncThrowingStream { $0.finish(throwing: NotFoundError("No profile \(userId)")) }
@@ -169,7 +181,12 @@ private struct DebugProfileRepository: ProfileRepository {
             return AsyncThrowingStream { continuation in
                 let task = Task {
                     do {
-                        for try await profile in upstream { continuation.yield(mode.apply(profile)) }
+                        if reloading { try await Task.sleep(for: .seconds(3)) }
+                        for try await profile in upstream {
+                            var profile = mode.apply(profile)
+                            if reloading { profile.bio = "Refreshed just now." }
+                            continuation.yield(profile)
+                        }
                         continuation.finish()
                     } catch {
                         continuation.finish(throwing: error)

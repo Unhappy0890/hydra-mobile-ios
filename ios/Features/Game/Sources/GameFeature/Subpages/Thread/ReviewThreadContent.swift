@@ -80,9 +80,6 @@ struct ReviewThreadContent: View {
         let review = page.review
         let feed = page.feed
         let signedIn = account.signedIn
-        // One flying avatar per person: the review's author, then each replier's first reply.
-        var seen: Set<String> = [review.author.id]
-        let sharedAvatarReplies = Set(feed.replies.filter { seen.insert($0.author.id).inserted }.map(\.id))
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ThreadReview(
@@ -100,7 +97,6 @@ struct ReviewThreadContent: View {
                 ForEach(feed.replies, id: \.id) { reply in
                     ReplyItem(
                         reply: reply,
-                        sharedAvatar: sharedAvatarReplies.contains(reply.id),
                         onProfileClick: { onProfileClick(reply.author) },
                         onVote: { onVoteReply(reply, $0) },
                         onDelete: reply.isOwn ? { @MainActor in replyToDelete = reply } : nil,
@@ -223,7 +219,7 @@ private struct ThreadReview: View {
 
     private var author: some View {
         HStack(spacing: 12) {
-            UserAvatar(user: review.author, size: 48, shared: true)
+            UserAvatar(user: review.author, size: 48)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text(review.author.displayName)
@@ -274,7 +270,6 @@ private struct RepliesHeader: View {
 
 private struct ReplyItem: View {
     let reply: ReviewReply
-    let sharedAvatar: Bool
     let onProfileClick: @MainActor () -> Void
     let onVote: @MainActor (Vote) -> Void
     let onDelete: (@MainActor () -> Void)?
@@ -296,7 +291,7 @@ private struct ReplyItem: View {
         } else {
             HStack(alignment: .top, spacing: 12) {
                 Button(action: onProfileClick) {
-                    UserAvatar(user: reply.author, size: 32, shared: sharedAvatar)
+                    UserAvatar(user: reply.author, size: 32)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(reply.author.displayName)

@@ -53,8 +53,7 @@ func presenceOrb(_ presence: Presence?) -> Bool? {
     }
 }
 
-/// User avatar with an optional presence orb. `presence` nil hides the orb. `shared` zooms the
-/// next screen out of this picture (see `sharedAvatar(_:)`); the orb stays put.
+/// User avatar with an optional presence orb. `presence` nil hides the orb.
 public struct UserAvatar: View {
     private let user: UserSummary
     private let size: CGFloat
@@ -62,7 +61,6 @@ public struct UserAvatar: View {
     private let cornerRadius: CGFloat
     private let ringColor: Color
     private let orbSize: CGFloat
-    private let shared: Bool
     @Environment(\.hydraAPIURL) private var apiURL
 
     public init(
@@ -71,8 +69,7 @@ public struct UserAvatar: View {
         presence: Presence? = nil,
         cornerRadius: CGFloat = HydraRadius.extraSmall,
         ringColor: Color = HydraColors.background,
-        orbSize: CGFloat = 12,
-        shared: Bool = false
+        orbSize: CGFloat = 12
     ) {
         self.user = user
         self.size = size
@@ -80,7 +77,6 @@ public struct UserAvatar: View {
         self.cornerRadius = cornerRadius
         self.ringColor = ringColor
         self.orbSize = orbSize
-        self.shared = shared
     }
 
     public var body: some View {
@@ -91,7 +87,6 @@ public struct UserAvatar: View {
             imageURL: user.avatarImageUrl(apiURL: apiURL),
             cornerRadius: cornerRadius
         )
-        .sharedAvatar(shared ? user.id : nil)
         .withPresence(presenceOrb(presence), orbSize: orbSize, ringColor: ringColor)
     }
 }

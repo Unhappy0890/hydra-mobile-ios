@@ -75,7 +75,7 @@ struct LeaderboardsContent: View {
                 MyAvatarToolbarItem(me.toSummary())
             }
         }
-        .rankingToolbar(signedIn: model.signedIn, sharesSearchHeader: true)
+        .rankingToolbar(signedIn: model.signedIn)
         .weekClock(range, now: $now, onWeekEnd: model.retry)
     }
 

@@ -405,7 +405,7 @@ private struct ConversationTitle: View {
     var body: some View {
         HStack(spacing: 10) {
             Button(action: onProfileClick) {
-                UserAvatar(user: friend, size: 36, presence: friendState?.presence, cornerRadius: 18, orbSize: 10, shared: true)
+                UserAvatar(user: friend, size: 36, presence: friendState?.presence, cornerRadius: 18, orbSize: 10)
             }
             .buttonStyle(.plain)
             .accessibilityHidden(true)

@@ -69,8 +69,7 @@ struct RecentConversationRow: View {
                     user: conversation.friend,
                     size: 48,
                     presence: item.presence,
-                    cornerRadius: HydraRadius.small,
-                    shared: true
+                    cornerRadius: HydraRadius.small
                 )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name)

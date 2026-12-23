@@ -42,9 +42,4 @@ import SwiftUI
         #expect(presenceOrb(.online) == true)
         #expect(presenceOrb(.inGame) == true)
     }
-
-    @Test func sharedTransitionIds() {
-        #expect(SharedTransitionID.avatar("u-1") == "avatar-u-1")
-        #expect(SharedTransitionID.searchHeader == "search-header")
-    }
 }

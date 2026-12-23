@@ -14,7 +14,6 @@ final class HomeDebug {
         case loading, noHero, catalogueError, catalogueEmpty, friends
         case scrolled, reselect
         case add, addFailed
-        case searchZoom, avatarZoom
         /// Scrolls, pushes a screen over Home and pops it: Home comes back as it was.
         case pushBack
     }
@@ -93,7 +92,7 @@ final class HomeDebug {
     }
 }
 
-/// The scroll and zoom states, which need `HomeContent`'s scroll position and toolbar.
+/// The scroll and push states, which need `HomeContent`'s scroll position and toolbar.
 struct HomeDebugContent: ViewModifier {
     let debug: HomeDebug?
     let me: UserSummary?
@@ -101,11 +100,9 @@ struct HomeDebugContent: ViewModifier {
     @Binding var position: ScrollPosition
     @Binding var zoom: String?
     @State private var pushedBack = false
-    @Environment(\.navigate) private var navigate
 
     func body(content: Content) -> some View {
         content
-            // Again once your profile is known, for the avatar.
             .task(id: meId) {
                 switch debug?.open {
                 case .scrolled, .reselect, .catalogueError, .catalogueEmpty, .friends:
@@ -114,12 +111,6 @@ struct HomeDebugContent: ViewModifier {
                     // `-HydraScrollY <points>` picks another spot, e.g. for large text.
                     let custom = UserDefaults.standard.double(forKey: "HydraScrollY")
                     position.scrollTo(y: custom > 0 ? custom : debug?.open == .friends ? 380 : 900)
-                case .searchZoom:
-                    // Once, as a tap on the search button.
-                    guard meId != nil, !pushedBack else { return }
-                    pushedBack = true
-                    try? await Task.sleep(for: .seconds(2))
-                    if !Task.isCancelled { navigate(.search) }
                 case .pushBack:
                     // Once: this task stops under the pushed screen and starts again on return.
                     guard meId != nil, !pushedBack else { return }
@@ -132,12 +123,6 @@ struct HomeDebugContent: ViewModifier {
                         try? await Task.sleep(for: .seconds(2))
                         zoom.wrappedValue = nil
                     }
-                case .avatarZoom:
-                    // Once, as a tap on your avatar.
-                    guard let me, !pushedBack else { return }
-                    pushedBack = true
-                    try? await Task.sleep(for: .seconds(2))
-                    if !Task.isCancelled { navigate(profileRoute(me)) }
                 default:
                     break
                 }

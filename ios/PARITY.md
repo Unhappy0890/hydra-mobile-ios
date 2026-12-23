@@ -103,9 +103,9 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [ ] Motion: every push slides new screen in from right over old; old drifts 1/4 left and fades to alpha 0.6; pop is the mirror; 400 ms emphasized-decelerate (0.2,0,0,1); predictive-back uses linear so screen follows finger — `NavMotion.kt:22`
   ↳ iOS: the system NavigationStack push and pop, with the interactive edge swipe
 - [ ] ⚠︎ Tabs ⇄ Search uses fade (SearchFadeIn/Out) instead of slide — `HydraApp.kt:235`
-  ↳ iOS: search is a push on the tab's stack; it can zoom out of the search field (`sharedSearchHeader`), but no screen applies `sharedSearchHeaderDestination` yet
+  ↳ iOS: search is a normal push on the tab's stack, with no fade
 - [ ] Avatars fly between destinations (shared element) and search header shared bounds (400 ms emphasized) — `HydraApp.kt:210`, `SharedAvatar.kt:39`, `SharedAvatar.kt:53`
-  ↳ iOS: the zoom navigation transition stands in (see core/ui); the shell gives each tab stack a namespace, but no screen applies `sharedAvatarDestination` yet
+  ↳ iOS: left out on purpose, the profile and search are normal pushes (see the shared avatar line in core/ui)
 - [x] ⚠︎ All navigate/pop go through `navigateOnce/popOnce/popToOnce`: ignored while current entry not RESUMED (blocks double-tap double-push and mid-transition pops) — `SettledNavigation.kt:7`
 - [x] Route table (Android destination → iOS): Tabs(root); recompilation → `AppRoute.recompilation`; cloud → `.cloudSaves/.gameCloud/.cloudGift`; leaderboards → `.leaderboard/.leaderboardStats`; search → `.search`; game → `.game/.achievements/.compareAchievements/.reviews/.reviewThread`; profile → `.profile/.profileFriends`; conversation → `.conversation/.officialChat`; notifications → `.notifications`; screenshots → `.gameScreenshots/.screenshot`; hiddenGames → `.hiddenGames`; settings section → `.settingsSection`; blockedUsers → `.blockedUsers` — `HydraApp.kt:224`
 - [ ] Cross-screen edges wired in shell (verify each pushes the right `AppRoute`): game→achievements/reviews/review thread/screenshot/game screenshots/game leaderboard/game cloud/recompilation/next suggestion; recompilation→game (`navigateBackToGame`)/recompilation reviews; leaderboards→profile/game(back-to)/search/notifications; search→game/surprise game; profile→game/review thread/conversation/screenshot/compare/profile friends/profile; notifications→profile/my profile/game/review/screenshot/cloud gift/souvenir; settings section→blocked users; blocked users→profile; cloud→game cloud/profile — `HydraApp.kt:290`
@@ -185,7 +185,7 @@ Not covered by AGENTS.md (reviewers should treat as open decisions; see each sec
 - [ ] `ScrollToTopOnTabReselect`: no-op if list empty; if first visible index > 6 jump to item 6 first, then animate to 0 — `TabReselect.kt:14`, `TabReselect.kt:19`
   ↳ iOS: animates straight to the top edge (status-bar-tap style) without the jump-to-item-6 step; a reselect on a pushed screen first pops to the root, and a tap on the minimized bar counts at the root (see the shell) — `TabReselect.swift` (shell-owned). A `List` ignores `ScrollPosition`, so it uses `scrollToTopOnTabReselect(firstRow:)`, which scrolls the row with that `.id` to the top (nothing while no row has it, as Android's no-op on an empty list)
 - [ ] Shared avatar (flies between destinations, key `avatar-<userId>`, once per user per screen, never inside sheet/dialog) and `search-header` shared bounds, 400 ms emphasized — `SharedAvatar.kt:39`, `SharedAvatar.kt:26`
-  ↳ iOS: no shared-element flight; the zoom navigation transition (system timing, not 400 ms emphasized) grows the pushed screen out of the marked avatar/search field, off under Reduce Motion — needs `sharedAvatarDestination`/`sharedSearchHeaderDestination` on the destination screens
+  ↳ iOS: left out on purpose. SwiftUI has no shared element between pushed screens, and its nearest thing, the zoom navigation transition, lets a drag down close the page: at the top of a profile that took the pull to refresh, and it closed Search too. SwiftUI can't turn off only that drag, so both open with the normal push. The badges sheet keeps its own zoom
 
 ### LaunchGuard (external launches)
 - [x] ⚠︎ `launch(key)` ignored while one pending; pending released when app resumes after leaving it, or after 2000 ms if the app never paused; exception releases immediately — `LaunchGuard.kt:25`, `LaunchGuard.kt:79`
@@ -508,7 +508,7 @@ Surprise mode
 - `TrailerPlayer.kt:42` Media3/ExoPlayer HLS+MP4 trailer playback with inline muted loop and stock controls: no mention of an AVPlayer plan or inline autoplay rules (pref `autoplayTrailers`, `unmetered` network check needs `NWPath.isConstrained/isExpensive`).
 - `GameNavigation.kt:42` `replaceWithSurpriseGame` (pop current then push): AppRoute has `game(fromSurprise:)` but no documented "replace top route" navigation action in `@Environment(\.navigate)`.
 - `GameNavigation.kt:49` `navigateBackToGame` (pop if previous is same game else push): needs back-stack inspection, not documented for iOS NavigationPath.
-- `GameNavigation.kt:87` `ProvideNavTransition` / shared-avatar flying transitions (`UserAvatar shared=`): no iOS transition plan in AGENTS.md (matchedTransitionSource/zoom would be needed).
+- `GameNavigation.kt:87` `ProvideNavTransition` / shared-avatar flying transitions (`UserAvatar shared=`): left out on purpose, see the shared avatar line in core/ui.
 - `GameScreen.kt:804` `Build.VERSION.SDK_INT >= S` blur fallback for classics hero: Android-only, iOS always blurs (no gap, just drop the 0.72 branch).
 - `PegiRating.kt:187` Opens `https://pegi.info/...` via `LocalUriHandler`: iOS needs openURL/SFSafariViewController, not mentioned in AGENTS.md.
 - `GameScreen.kt:1308` `AnnotatedString.fromHtml` for system requirements (also `TranslatableBody` HTML): iOS needs an HTML-to-AttributedString path (a "HTML reader" was recently added in core/ui per git log, so likely covered).
@@ -783,7 +783,7 @@ Part A: everything except `chat/` (conversation row/list items, MessagesViewMode
   ↳ iOS: dropped.
 - Still-frame banner decode (`BitmapFactoryDecoder`, cache key `#still`, so animated banners do not animate): not mentioned in AGENTS.md; RemoteImage must show the first frame only — `FriendsScreen.kt:893`
   ↳ iOS: `FriendBanner` shows `RemoteImage(url, still: true)`: the first frame, cached in memory as `url#still`, while banners play everywhere else.
-- (Equivalents exist in HydraUI: LaunchGuard.swift, TabReselect.swift, SharedAvatar.swift cover share guard, tab-reselect scroll, shared avatar transition; verify they are used.) — `FriendsScreen.kt:135`, `FriendsScreen.kt:248`, `FriendsScreen.kt:736`
+- (Equivalents exist in HydraUI: LaunchGuard.swift, TabReselect.swift cover share guard, tab-reselect scroll; verify they are used.) — `FriendsScreen.kt:135`, `FriendsScreen.kt:248`, `FriendsScreen.kt:736`
   ↳ iOS: `scrollToTopOnTabReselect()` and shared avatars are used; the share guard is ShareLink's own modal sheet.
 ### Conversation (direct chat) — `AppRoute.conversation(friendId:displayName:avatarURL:isCloudSubscriber:)`
 Paths: `chat/` = android/feature/friends/src/main/kotlin/.../friends/chat/. Entry: `ConversationNavigation.kt:15,27` (launchSingleTop: reopening same chat from a profile pops back to it).
@@ -1010,6 +1010,7 @@ Part A: ProfileScreen, ProfileViewModel, ProfileSortSheet, ProfileFriends*, Prof
 - [x] Private profile (`isPrivate`): hero + identity only, then divider + EmptyState Lock "This profile is private" (`profile_locked`) / "Only friends can see this profile's library and activity." (`profile_locked_message`); no stats/strips/tabs, no tab swipe, no sticky tab bar — `ProfileScreen.kt:918`, `ProfileScreen.kt:1543`, `ProfileScreen.kt:904`, `ProfileScreen.kt:580`
 - [x] ⚠︎ Reviews list is filtered live: ids in `deletedReviews` removed, `reviewUpdates` replace matching reviews (votes/replies from thread show here) — `ProfileViewModel.kt:212`
 - [x] Success wrapped in pull-to-refresh; indicator padded below top bar — `ProfileScreen.kt:491`
+  ↳ iOS: `.refreshable`, wherever the profile was opened from; the pull never moves or closes the page, and the spinner stays until the profile answers. Seen with `-HydraOpen profile.refreshing`
 - [x] Pull to refresh: ignored if already refreshing; quiet profile reload; if not private also reloads library (`keepShown`) and screenshots (only if screenshots feature enabled, `keepShown`); refreshing flag clears on first emission or error — `ProfileViewModel.kt:287`, `ProfileViewModel.kt:203`
 - [x] Back button always present (Scrim style, 40pt) a11y "Back" (`profile_back`) — `ProfileScreen.kt:533`
   ↳ iOS: the system back button and edge swipe
@@ -1205,7 +1206,7 @@ Part A: ProfileScreen, ProfileViewModel, ProfileSortSheet, ProfileFriends*, Prof
 - Clipboard copy of friend code (`ClipboardManager`, `ProfileScreen.kt:1594`): iOS pasteboard; toast host exists, verify copy is wired.
 - `onSettingsClick` from EditProfileSheet privacy link (`ProfileScreen.kt:374`, `ProfileNavigation.kt:46`): AppRoute has `settingsSection(.privacy)`; sheet must dismiss then push it (no standalone case).
 - Friends tab root switch from "View all"/"Add" on own profile (`onFriendsClick`, `ProfileScreen.kt:937`, `ProfileScreen.kt:944`): AppRoute has no case; needs tab selection (`AppTab.friends`), not a push.
-- Shared-element avatar transition (`sharedAvatar`, `ProfileScreen.kt:1174`, `ProvideNavTransition` `ProfileNavigation.kt:49`): Android-only transition system; iOS needs `matchedTransitionSource`/zoom or accept a gap.
+- Shared-element avatar transition (`sharedAvatar`, `ProfileScreen.kt:1174`, `ProvideNavTransition` `ProfileNavigation.kt:49`): left out on purpose, see the shared avatar line in core/ui.
 - Edge-to-edge navigation-bar insets / `tabSwipe` custom gesture (`ProfileScreen.kt:990`): resolved: the tab swipe and iOS's back swipes are ordered (see the tab swipe line above).
 ### Edit profile sheet (own profile only)
 Invoked from ProfileScreen.kt:361-377 only when `editingProfile && relation == Self`; props: displayName, hasBanner (`backgroundUrl != null`), isCloudSubscriber, saving (`profileSaving`), avatarUrl, bannerUrl.
@@ -1588,11 +1589,11 @@ Analytics: none fired. Header strings: `home_title` "Hydra".
 - [x] ⚠︎ Top bar is transparent over hero art and fills (Background + 1dp Border line) with scroll until hero is under it; with no hero the bar is solid from the start. Icon buttons are glass-scrim over art, plain when solid (iOS: `.scrollEdgeEffectStyle(.soft, for: .top)` per AGENTS) — `HomeScreen.kt:162`, `HomeScreen.kt:165`
   ↳ iOS: per AGENTS, the bar never fills: `.scrollEdgeEffectStyle(.soft, for: .top)` over the hero, and system glass toolbar buttons
 - [x] Search tap -> `AppRoute.search` (shared-element search header) — `HomeScreen.kt:356`
-  ↳ iOS: Search zooms out of the search button (toolbar-level `matchedTransitionSource` on Home, `sharedSearchHeaderDestination` on Search), seen with `-HydraOpen home.searchZoom`
+  ↳ iOS: a normal push, without the shared search header (see the shared avatar line in core/ui)
 - [x] Bell tap -> `AppRoute.notifications`; a11y "Notifications" or plural "Notifications, %1$d unread" when badge > 0; count badge overlay (top 6, end 6) shows min(badge, 99) — `HomeScreen.kt:367`
   ↳ iOS: the count comes from the shell's `notificationsBadge` (refreshed on foreground); the system `ToolbarItem` badge draws min(count, 99)
 - [x] Avatar tap -> `AppRoute.profile(userId: me.id, displayName:, avatarURL:, isCloudSubscriber:)` — `HomeScreen.kt:391`
-  ↳ iOS: your profile zooms out of the avatar (`sharedAvatarDestination` on Profile), seen with `-HydraOpen home.avatarZoom`
+  ↳ iOS: a normal push, without the shared avatar (see the shared avatar line in core/ui)
 - [x] Tab reselect scrolls to top (`ScrollToTopOnTabReselect`) — `HomeScreen.kt:160`
   ↳ iOS: `scrollToTopOnTabReselect`, seen with `-HydraOpen home.reselect`; a real tap on the Home tab goes through the shell
 
@@ -1664,7 +1665,7 @@ No analytics events are fired anywhere in this module (grep for analytics/postho
 
 ### Rankings tab (`LeaderboardsScreen`, tab `AppTab.ranking`)
 - [x] Top bar (56dp): Hydra logo left (34x30, muted, no a11y label); right: Search icon (a11y `leaderboards_search` "Search") -> `AppRoute.search`; shares the search-header shared-element transition (`sharesSearchHeader = true`) — `LeaderboardsScreen.kt:109`, `BoardUi.kt:141`
-  ↳ iOS: `HydraTopBarLogo` sits in the toolbar, above the large "Rankings" title; Search is a toolbar button (→ `AppRoute.search`) that the search screen zooms out of (`.sharedSearchHeader()`, on the Rankings root only, as Android's `sharesSearchHeader`).
+  ↳ iOS: `HydraTopBarLogo` sits in the toolbar, above the large "Rankings" title; Search is a toolbar button (→ `AppRoute.search`) that opens with a normal push, without Android's `sharesSearchHeader`.
 - [x] Bell icon only when signed in (a11y `leaderboards_notifications` "Notifications"; with badge>0 a11y plural `leaderboards_notifications_unread` "Notifications, %d unread") -> `AppRoute.notifications`; CountBadge shows min(count, 99) — `BoardUi.kt:169-186`
 - [x] Count badge at large text: `CountBadge` text grows with the font scale up to 1.3× (11 to 14.3) and then stops; the pill is at least 18 tall and wide and wraps its text, so the number is never clipped and the badge grows by at most a few points, leaving the bell visible. Pixel-identical at the default size (`Chips.kt` `CountBadge`, `AdaptiveLayout.kt` `LARGE_TEXT_SCALE`)
   ↳ iOS: `CountBadge` scales 11pt with `caption2` and caps it at 11 × `AdaptiveLayout.largeTextScale`. The bell is `HydraTopBarButton` (same name as Android's), with the badge's top-trailing corner 6pt right of and 6pt above the 24pt icon box, as on Android, and the same a11y label. The glyph keeps one size at any text size, like Android's 24dp icon, and a long press at the accessibility sizes shows the large content viewer, as system bar items do. The badge has to sit above the glass, because the toolbar's shared glass renders anything inside it with a lightening blend, so the bell is its own glass circle instead of sharing a pill with search. Same on Home.
@@ -1852,7 +1853,7 @@ No analytics events fired in this module. Page size `NOTIFICATION_PAGE_SIZE = 20
 - `AppRoute.leaderboard` has `coverURL` but `title`/`coverURL` blank-to-nil normalisation (`coverUrl?.ifBlank { null }`) is only in Android's nav helper — `LeaderboardsNavigation.kt:41`; iOS callers must replicate.
 - Android-only: dynamic font-scale layouts (`isLargeText` > 1.3 stacking, pill overflow compensation) — `BoardUi.kt:125`, `BoardScreen.kt:391-392`; iOS would need Dynamic Type equivalents, none specified in AGENTS.md.
 - Android-only: blur backdrop gated to API >= 31 (`Build.VERSION_CODES.S`), no blur below — `BoardScreen.kt:278`; irrelevant on iOS 26 (always available).
-- Shared-element search header transition (`sharedSearchHeader`) on the Rankings tab — `BoardUi.kt:164`; no iOS equivalent specified (zoom transition optional).
+- Shared-element search header transition (`sharedSearchHeader`) on the Rankings tab — `BoardUi.kt:164`; left out on purpose, see the shared avatar line in core/ui.
 ## screenshots (`feature/screenshots`)
 
 Files: `GameScreenshotsScreen.kt`, `GameScreenshotsViewModel.kt`, `ScreenshotScreen.kt`, `ScreenshotViewModel.kt`, `ScreenshotSheets.kt`, `ScreenshotExport.kt`, `navigation/ScreenshotsNavigation.kt`. No analytics events, no haptics in this module.
@@ -2098,7 +2099,7 @@ Files: SearchViewModel.kt (VM), SearchScreen.kt (S), FilterSheet.kt (F), SortAnd
 
 ### Search screen (route, bar, state machine)
 - [ ] Route `SearchRoute` = `AppRoute.search`; entered from Home/Library/Friends top bars (search icon); enter is a 300 ms fade, pop-exit 300 ms fade (not a slide) — `SearchNavigation.kt:15,19-22,29-32`
-  ↳ iOS: Android's shared search header (`SearchScreen.kt:438`) maps to the zoom navigation transition. The screen grows out of Home's search button, which applies `sharedSearchHeader()`, and shrinks back into it. A NavigationStack push has no 300 ms cross-fade. Leaderboards' search button has no source yet (see Requests).
+  ↳ iOS: Android's shared search header (`SearchScreen.kt:438`) is left out on purpose: Search opens with the normal push (see the shared avatar line in core/ui), so pulling down in it can't close it. A NavigationStack push has no 300 ms cross-fade.
 - [x] Back arrow (a11y "Back" `search_back`) calls onBack (pop) — `SearchScreen.kt:451-459`
 - [x] Search field auto-focuses (keyboard up) when screen appears — `SearchScreen.kt:426,428`
   ↳ iOS: focuses again when a game opened from Search is closed, as Android's `LaunchedEffect` runs again. The field is `HydraSearchField` in the navigation bar's principal item, in one row with the system back button, not `.searchable`. It leaves with its screen, so going back by the button, the edge swipe or from a game leaves no keyboard over the screen below, as on Android (`SearchScreen.kt:431-433`), and a cancelled back swipe keeps the query, the results and the keyboard as they were (iOS drops the keyboard when the swipe starts, so `InteractivePopObserver` brings it back if it was up). SwiftUI's `FocusState` does nothing inside a toolbar item, so the field's focus goes through UIKit's first responder (`toolbarFocus`).
@@ -2206,7 +2207,7 @@ Files: SearchViewModel.kt (VM), SearchScreen.kt (S), FilterSheet.kt (F), SortAnd
 - [x] Haptics: none; analytics: none — (module-wide)
 
 ### Possible gaps (no iOS equivalent planned)
-- none found. (Notes: `AppRoute.search` exists. Surprise opens `AppRoute.game(gameId:fromSurprise: true)` which exists. `sharedSearchHeader()` shared-element morph from the top-bar search field — `SearchScreen.kt:438` — has no AppRoute concern but no mention in ios/AGENTS.md; and the 300 ms cross-fade nav transition `SearchNavigation.kt:19-22`; and `rememberSignInSnackbar` — `SearchScreen.kt:110` — is core/ui, check its iOS counterpart.)
+- none found. (Notes: `AppRoute.search` exists. Surprise opens `AppRoute.game(gameId:fromSurprise: true)` which exists. `sharedSearchHeader()` shared-element morph from the top-bar search field — `SearchScreen.kt:438` — is left out on purpose, see the shared avatar line in core/ui; and the 300 ms cross-fade nav transition `SearchNavigation.kt:19-22`; and `rememberSignInSnackbar` — `SearchScreen.kt:110` — is core/ui, check its iOS counterpart.)
 
 ## settings (`feature/settings`)
 Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.kt (VM), AccountUpdateSheet.kt (AU), BlockedUsersScreen.kt (BS), BlockedUsersViewModel.kt (BVM), SettingsNavigation.kt (N). Analytics events: none fired by this module (only the "Usage data" opt-out toggle).
@@ -2318,7 +2319,7 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
 - Sign-in hosts and `ACCOUNT_UPDATED` callback matching live in `SessionManager.kt:83-88`; iOS WKWebView needs `decidePolicyFor` equivalent for `hydralauncher://update-account` — no AGENTS.md mention (verify it is ported).
 - Locale-based legal URL (`LegalLinks.kt:10-17`).
   ↳ iOS: kept; `LegalLinks` uses `/pt-BR/` for a Portuguese device.
-- Account banner scrim (`SettingsScreen.kt:219-223`) and `sharedAvatar` shared-element transition (`:203`) are Android-specific; iOS conventions (glass, matched transition) not specified.
+- Account banner scrim (`SettingsScreen.kt:219-223`) and `sharedAvatar` shared-element transition (`:203`) are Android-specific; the avatar transition is left out on purpose, see the shared avatar line in core/ui.
 - `ScrollToTopOnTabReselect` (`SettingsScreen.kt:104`): iOS tab-reselect behaviour only implicitly covered.
   ↳ iOS: the root is a `List`, which ignores `scrollToTopOnTabReselect()`'s `ScrollPosition`; it scrolls to its first row through a `ScrollViewReader` instead. HydraUI's `scrollToTopOnTabReselect(firstRow:)` does the same for any `List`, and replaces that reader when Settings adopts it.
 - App icon dot grid: the iOS app icons (`ios/App/Assets.xcassets/AppIcon*.appiconset`) draw the background dot grid denser than Android's launcher layers, about 89 px apart at 1024 px against about 114 px, and Hydra and Cloud Desktop have a faint grid that Android's backgrounds don't. Everything else in the art matches. Closes with a re-export that uses Android's spacing and no grid on those two, then the icon art line goes back to `[x]`.

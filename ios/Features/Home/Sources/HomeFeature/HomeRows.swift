@@ -68,7 +68,7 @@ struct FriendPlayingCard: View {
         // 64 pt like Android's; with large text it grows, keeping 8 pt above and below.
         HydraCard(padding: EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12), action: onClick) {
             HStack(spacing: 12) {
-                UserAvatar(user: friend.user, size: 40, presence: friend.presence, ringColor: HydraColors.surfaceLow, shared: true)
+                UserAvatar(user: friend.user, size: 40, presence: friend.presence, ringColor: HydraColors.surfaceLow)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(friend.user.displayName)
                         .font(HydraFont.titleSmall)
