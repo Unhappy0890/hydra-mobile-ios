@@ -2,6 +2,7 @@ package gg.hydralauncher.mobile.core.data.network
 
 import gg.hydralauncher.mobile.core.data.chat.ChatImagePreparer
 import gg.hydralauncher.mobile.core.data.chat.pick
+import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.model.ChatDraftImage
 import gg.hydralauncher.mobile.core.model.ChatImageError
 import gg.hydralauncher.mobile.core.model.ChatMessage
@@ -21,10 +22,15 @@ import gg.hydralauncher.mobile.core.network.model.RealtimeEnvelopeDto
 import java.io.File
 import java.nio.file.Files
 import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -48,11 +54,15 @@ class NetworkChatRepositoryTest {
     private val requests = CopyOnWriteArrayList<RecordedRequest>()
     /** `METHOD /path` → code and body; `NONCE` in a body becomes the request's `clientNonce`. */
     private val routes = Collections.synchronizedMap(mutableMapOf<String, Pair<Int, String>>())
+    private val heldAnswers = ConcurrentHashMap<String, CountDownLatch>()
 
     private val scope = CoroutineScope(Dispatchers.Unconfined)
     private val offline = testOfflineStore()
     private val network = TestNetwork()
-    private val session = TestSession(signedIn = true)
+    private val signedIn = MutableStateFlow(true)
+    private val session = object : SessionRepository by TestSession(signedIn = true) {
+        override val signedIn = this@NetworkChatRepositoryTest.signedIn
+    }
     private val api by lazy { createHydraApi(OkHttpClient(), server.url("/").toString()) }
 
     private val kael = UserSummary("Fr000001", "Kael", avatarUrl = null, isCloudSubscriber = false)
@@ -64,6 +74,7 @@ class NetworkChatRepositoryTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 requests += request
                 val (code, body) = routes["${request.method} ${request.url.encodedPath}"] ?: (404 to """{"message":"not-found"}""")
+                heldAnswers["${request.method} ${request.url.encodedPath}"]?.await(5, TimeUnit.SECONDS)
                 val nonce = Nonce.find(request.body?.utf8().orEmpty())?.groupValues?.get(1).orEmpty()
                 return MockResponse.Builder().code(code).body(body.replace("NONCE", nonce)).build()
             }
@@ -273,6 +284,52 @@ class NetworkChatRepositoryTest {
         assertTrue(repo.markRead(kael.id, seq = 7))
 
         assertEquals("""{"seq":7}""", sent("POST", "/profile/chats/Fr000001/read").single().body!!.utf8())
+    }
+
+    private fun unreadSummary(count: Int) =
+        json("""{"totalUnread":$count,"conversations":[{"friendId":"Fr000001","unreadCount":$count,"lastMessageAt":"2026-10-09T14:02:00.000Z"}]}""")
+
+    private suspend fun NetworkChatRepository.unreadCounts() = conversations.first().map { it.unreadCount }
+
+    @Test
+    fun aReadThatAnswersAfterSignOutLeavesTheCountsAlone() = eventually {
+        routes["GET /profile/chats/unread"] = unreadSummary(4)
+        routes["POST /profile/chats/Fr000001/read"] = json("""{"unreadCount":3}""")
+        val answer = CountDownLatch(1).also { heldAnswers["POST /profile/chats/Fr000001/read"] = it }
+        val repo = repository()
+        repo.totalUnread.first { it == 4 }
+        val read = scope.async { repo.markRead(kael.id, seq = 7) }
+        while (sent("POST", "/profile/chats/Fr000001/read").isEmpty()) delay(10)
+
+        signedIn.value = false
+        repo.totalUnread.first { it == 0 }
+        answer.countDown()
+        val marked = read.await()
+
+        assertEquals(emptyList<Int>(), repo.unreadCounts())
+        assertFalse(marked)
+    }
+
+    @Test
+    fun aReadThatAnswersAfterAnAccountSwitchLeavesTheNewCountsAlone() = eventually {
+        routes["GET /profile/chats/unread"] = unreadSummary(4)
+        routes["POST /profile/chats/Fr000001/read"] = json("""{"unreadCount":3}""")
+        val answer = CountDownLatch(1).also { heldAnswers["POST /profile/chats/Fr000001/read"] = it }
+        val repo = repository()
+        repo.totalUnread.first { it == 4 }
+        val read = scope.async { repo.markRead(kael.id, seq = 7) }
+        while (sent("POST", "/profile/chats/Fr000001/read").isEmpty()) delay(10)
+
+        signedIn.value = false
+        routes["GET /profile/me"] = json("""{"id":"Me000002","displayName":"Day Owl"}""")
+        routes["GET /profile/chats/unread"] = unreadSummary(2)
+        signedIn.value = true
+        repo.totalUnread.first { it == 2 }
+        answer.countDown()
+        val marked = read.await()
+
+        assertEquals(listOf(2), repo.unreadCounts())
+        assertFalse(marked)
     }
 
     private fun attachment(id: String, url: String? = "https://cdn.test/$id.jpg", spoiler: Boolean = false) =

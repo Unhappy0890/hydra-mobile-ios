@@ -62,6 +62,7 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -148,6 +149,7 @@ internal class NetworkChatRepository @Inject constructor(
     private val trustedHosts = MutableStateFlow<Set<String>>(emptySet())
     private val imagesFlag = MutableStateFlow(false)
     private val sendWindow = SendWindow()
+    private val endedSessions = AtomicInteger()
 
     /** Your messages with images not delivered yet, by client nonce. */
     private val outgoing = ConcurrentHashMap<String, Outgoing>()
@@ -200,6 +202,7 @@ internal class NetworkChatRepository @Inject constructor(
     init {
         scope.launch {
             session.signedIn.collectLatest { signedIn ->
+                if (!signedIn) endedSessions.incrementAndGet()
                 reset()
                 if (!signedIn) return@collectLatest
                 restoreIndex()
@@ -558,8 +561,10 @@ internal class NetworkChatRepository @Inject constructor(
 
     override suspend fun markRead(friendId: String, seq: Int): Boolean {
         session.restored.first { it }
+        val endedBefore = endedSessions.get()
         if (!session.signedIn.value) return false
         val result = attempt { api.markChatRead(friendId, MarkChatReadRequestDto(seq)) } ?: return false
+        if (endedSessions.get() != endedBefore) return false
         markedSeq.merge(friendId, seq, ::maxOf)
         threads[friendId]?.update { it.copy(lastReadSeq = maxOf(it.lastReadSeq, seq)) }
         setUnread(friendId, result.unreadCount)
