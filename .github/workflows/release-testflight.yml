@@ -82,8 +82,10 @@ jobs:
         run: |
           cp ios/App/Hydra.entitlements "$RUNNER_TEMP/Hydra.entitlements"
           plutil -replace aps-environment -string production "$RUNNER_TEMP/Hydra.entitlements"
-          codesign --force --sign - --entitlements "$RUNNER_TEMP/Hydra.entitlements" \
-            "$RUNNER_TEMP/Hydra.xcarchive/Products/Applications/Hydra.app"
+          app="$RUNNER_TEMP/Hydra.xcarchive/Products/Applications/Hydra.app"
+          codesign --force --sign - "$app/PlugIns/NotificationService.appex"
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/Hydra.entitlements" "$app"
+          codesign --verify --deep --strict "$app"
 
       - name: Export
         env:
@@ -112,7 +114,14 @@ jobs:
         run: |
           unzip -q "$RUNNER_TEMP/export/Hydra.ipa" -d "$RUNNER_TEMP/ipa"
           app="$RUNNER_TEMP/ipa/Payload/Hydra.app"
+          extension="$app/PlugIns/NotificationService.appex"
+          if [ ! -d "$extension" ]; then
+            echo "::error::The app has no NotificationService extension."
+            exit 1
+          fi
+          codesign --verify --deep --strict "$app"
           codesign -d --entitlements - --xml "$app" > "$RUNNER_TEMP/signed.plist"
+          codesign -d --entitlements - --xml "$extension" > "$RUNNER_TEMP/signed-extension.plist"
           check() {
             if [ "$2" != "$3" ]; then
               echo "::error::$1 is '$2', expected '$3'."
@@ -120,9 +129,15 @@ jobs:
             fi
           }
           check aps-environment "$(plutil -extract aps-environment raw "$RUNNER_TEMP/signed.plist")" production
-          check CFBundleIdentifier "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" "$BUNDLE_ID"
-          check CFBundleShortVersionString "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" "$VERSION"
-          check CFBundleVersion "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" "$BUILD_NUMBER"
+          check "communication entitlement" "$(plutil -extract 'com\.apple\.developer\.usernotifications\.communication' raw "$RUNNER_TEMP/signed.plist")" true
+          check "extension application-identifier" "$(plutil -extract application-identifier raw "$RUNNER_TEMP/signed-extension.plist")" "$TEAM_ID.$BUNDLE_ID.NotificationService"
+          check_bundle() {
+            check "$2 CFBundleIdentifier" "$(plutil -extract CFBundleIdentifier raw "$1/Info.plist")" "$2"
+            check "$2 CFBundleShortVersionString" "$(plutil -extract CFBundleShortVersionString raw "$1/Info.plist")" "$VERSION"
+            check "$2 CFBundleVersion" "$(plutil -extract CFBundleVersion raw "$1/Info.plist")" "$BUILD_NUMBER"
+          }
+          check_bundle "$app" "$BUNDLE_ID"
+          check_bundle "$extension" "$BUNDLE_ID.NotificationService"
 
       # These turn the addresses in MetricKit crash reports into names. Kept as long as a TestFlight
       # build lasts.
