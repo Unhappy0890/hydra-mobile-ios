@@ -145,9 +145,4 @@ enum JavaFormat {
         guard value.isFinite else { return value.isNaN ? 0 : (value > 0 ? Int.max : Int.min) }
         return Int((value + 0.5).rounded(.down))
     }
-
-    /// Java's `String.hashCode()`: 31-based over UTF-16 units, wrapping in 32 bits.
-    static func hashCode(_ string: String) -> Int32 {
-        string.utf16.reduce(Int32(0)) { hash, unit in hash &* 31 &+ Int32(unit) }
-    }
 }

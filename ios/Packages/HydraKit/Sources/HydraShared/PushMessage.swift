@@ -17,6 +17,7 @@ public enum PushMessage {
 
     public static let senderId = "senderId"
     public static let senderDisplayName = "senderDisplayName"
+    public static let senderProfileImageUrl = "senderProfileImageUrl"
     public static let hasAttachments = "hasAttachments"
 
     public static let messageId = "messageId"

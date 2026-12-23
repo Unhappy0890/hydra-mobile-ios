@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import HydraModel
 import HydraDesign
+import HydraShared
 import SwiftUI
 @testable import HydraUI
 
@@ -10,19 +11,9 @@ import SwiftUI
         UserSummary(id: id, displayName: "Someone", avatarUrl: avatar, isCloudSubscriber: false)
     }
 
-    /// Indices from Kotlin's `(id.hashCode() and Int.MAX_VALUE) % 12`.
-    @Test func paletteSlotsMatchJava() {
-        #expect(avatarPaletteIndex("hello") == 99_162_322 % 12)
-        #expect(avatarPaletteIndex("polygenelubricants") == 0, "Int.MIN_VALUE masks to 0")
-        #expect(avatarPaletteIndex("") == 0)
-        // "u-ana".hashCode() = 109_489_276 → 4
-        #expect(JavaFormat.hashCode("u-ana") == 109_489_276)
-        #expect(avatarPaletteIndex("u-ana") == 4)
-    }
-
     @Test func meIsBrandBlue() {
-        #expect(avatarColor(user("me")) == Color(hex: 0x3E62C0))
-        #expect(avatarColor(user("u-ana")) == avatarPalette[4])
+        #expect(avatarColor(user("me")) == HydraColors.brandBlue)
+        #expect(avatarColor(user("u-ana")) == Color(hex: 0x94A3B8))
     }
 
     @Test func setAvatarsWin() {
@@ -32,7 +23,12 @@ import SwiftUI
     @Test func generatedAvatarsAreSeededByTheEncodedId() {
         #expect(user("u-1").avatarImageUrl() == "https://hydra-api-us-east-1.losbroxas.org/avatars?seed=u-1")
         #expect(user("a b/c?é").avatarImageUrl(apiURL: URL(string: "https://api.example")!) == "https://api.example/avatars?seed=a%20b%2Fc%3F%C3%A9")
-        #expect(androidUriEncode("_-!.~'()*") == "_-!.~'()*")
+    }
+
+    @Test func avatarTextColorsAreTheThemeOnes() {
+        #expect(Color(hex: AvatarRules.darkText) == HydraColors.background)
+        #expect(ColorMath.content(on: Color(hex: 0xFACC15)) == HydraColors.background)
+        #expect(ColorMath.content(on: HydraColors.brandBlue) == .white)
     }
 
     @Test func presenceDrivesTheOrb() {

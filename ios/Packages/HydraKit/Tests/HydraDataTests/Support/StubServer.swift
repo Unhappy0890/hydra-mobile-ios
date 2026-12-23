@@ -1,5 +1,6 @@
 import Foundation
 import HydraNetwork
+import HydraShared
 import Synchronization
 
 // The repository test harness: Android's MockWebServer `Dispatcher` + `takeRequest()`, and the

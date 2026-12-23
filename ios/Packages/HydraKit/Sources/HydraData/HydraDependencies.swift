@@ -1,5 +1,6 @@
 import Foundation
 import HydraNetwork
+import HydraShared
 
 /// Everything the UI needs from the data layer, built once by the app (`HydraDependencies.live`)
 /// and handed to each feature's entry view. Previews and tests build one from fakes.

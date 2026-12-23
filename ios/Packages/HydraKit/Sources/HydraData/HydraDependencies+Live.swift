@@ -1,5 +1,6 @@
 import Foundation
 import HydraNetwork
+import HydraShared
 
 extension HydraDependencies {
     /// The real graph: one HTTP client for the API (signed by the session), the repositories on top.

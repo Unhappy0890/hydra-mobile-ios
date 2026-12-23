@@ -1,4 +1,5 @@
 import Foundation
+import HydraShared
 
 /// The session's access token, read by `HTTPClient` for requests to the Hydra API.
 /// Mirrors Android's `AuthTokenSource`.
