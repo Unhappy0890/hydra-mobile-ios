@@ -74,7 +74,7 @@ class NetworkChatRepositoryTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 requests += request
                 val (code, body) = routes["${request.method} ${request.url.encodedPath}"] ?: (404 to """{"message":"not-found"}""")
-                heldAnswers["${request.method} ${request.url.encodedPath}"]?.await(5, TimeUnit.SECONDS)
+                heldAnswers["${request.method} ${request.url.encodedPath}"]?.await(HELD_ANSWER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 val nonce = Nonce.find(request.body?.utf8().orEmpty())?.groupValues?.get(1).orEmpty()
                 return MockResponse.Builder().code(code).body(body.replace("NONCE", nonce)).build()
             }
@@ -562,6 +562,7 @@ class NetworkChatRepositoryTest {
 }
 
 private val Nonce = Regex(""""clientNonce":"([^"]+)"""")
+private const val HELD_ANSWER_TIMEOUT_SECONDS = 5L
 
 /** Prepares an image named by its URI as a small file, or one said to fill a message alone for `big`. */
 private class FakeImages : ChatImagePreparer {
