@@ -54,6 +54,7 @@ final class AppServices {
     let pushNotifier = PushNotifier()
     let pushRegistrar: PushRegistrar
     let pushCenter: PushCenter
+    let chatReplies: ChatReplies
     let diagnostics = Diagnostics()
     private var started = false
     private var prefetching: Task<Void, Never>?
@@ -68,6 +69,7 @@ final class AppServices {
         let pushPreferences = PushPreferences(store: preferences)
         pushRegistrar = PushRegistrar(push: push, preferences: pushPreferences, notifier: pushNotifier)
         pushCenter = PushCenter(push: push, preferences: pushPreferences, dependencies: dependencies, analytics: analytics)
+        chatReplies = ChatReplies(push: push, chats: dependencies.chat, friends: dependencies.friends, notifications: pushNotifier)
     }
 
     /// Android's `HydraApplication.onCreate`.

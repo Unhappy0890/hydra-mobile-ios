@@ -65,6 +65,8 @@ public protocol ChatRepository: Sendable {
     /// Marks the loaded messages read, a moment after the last call.
     func markRead(friendId: String)
 
+    func markRead(friendId: String, seq: Int) async throws -> Bool
+
     /// Tells the friend you're typing, at most every 3 seconds.
     func notifyTyping(friendId: String)
 

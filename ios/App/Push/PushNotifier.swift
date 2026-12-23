@@ -1,5 +1,6 @@
 import Intents
 import UserNotifications
+import HydraData
 import HydraShared
 
 /// What the app decides about showing pushes. Android's `PushNotifier`.
@@ -24,6 +25,10 @@ final class PushNotifier {
         []
     }
 
+    func localPresentation() -> UNNotificationPresentationOptions {
+        [.banner, .list]
+    }
+
     func clearChatNotifications(friendId: String) async {
         let delivered = await center.deliveredNotifications().map { (id: $0.request.identifier, userInfo: $0.request.content.userInfo) }
         center.removeDeliveredNotifications(withIdentifiers: PushMessage.chatNotificationIDs(from: friendId, in: delivered))
@@ -38,5 +43,27 @@ final class PushNotifier {
     func clearAll() {
         center.removeAllDeliveredNotifications()
         INInteraction.deleteAll()
+    }
+}
+
+extension PushNotifier: ChatReplyNotifications {
+    func shown() async -> [ShownPush] {
+        await center.deliveredNotifications().map {
+            ShownPush(id: $0.request.identifier, data: PushMessage.data(userInfo: $0.request.content.userInfo))
+        }
+    }
+
+    func remove(ids: [String]) async {
+        center.removeDeliveredNotifications(withIdentifiers: ids)
+    }
+
+    func showReplyFailed(_ text: String, to chat: ChatPush, id: String) async {
+        let content = UNMutableNotificationContent()
+        content.title = chat.sender.name
+        content.body = "\(text)\n\(String(localized: "Couldn't send", bundle: #bundle))"
+        content.threadIdentifier = chat.sender.conversationId
+        content.categoryIdentifier = ChatPush.category
+        content.userInfo = chat.data
+        try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 }

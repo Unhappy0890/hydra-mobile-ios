@@ -143,6 +143,19 @@ struct FakeChatRepositoryTests {
 }
 
 struct FakeNotificationsRepositoryTests {
+    @Test func markingReadUpToAMessageKeepsTheNewerOnesUnread() async throws {
+        let chat = FakeChatRepository()
+        chat.receive("one", from: FakeData.bruno)
+        let read = chat.currentThread(friendId: FakeData.bruno.id).latestSeq
+        chat.receive("two", from: FakeData.bruno)
+        #expect(chat.currentTotalUnread == 4)
+
+        #expect(try await chat.markRead(friendId: FakeData.bruno.id, seq: read))
+
+        #expect(chat.currentTotalUnread == 1)
+        #expect(await current(chat.conversations())?.first { $0.friend == FakeData.bruno }?.unreadCount == 1)
+    }
+
     @Test func unreadCountTracksReadsDeletesAndClear() async throws {
         let inbox = FakeNotificationsRepository()
         // n-1, n-2 and the gift (n-4) are unread.
