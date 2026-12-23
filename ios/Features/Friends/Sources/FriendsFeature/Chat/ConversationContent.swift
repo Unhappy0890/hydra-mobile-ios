@@ -21,6 +21,7 @@ struct ConversationContent: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.clearChatNotifications) private var clearChatNotifications
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // Spoiler images you uncovered, and the image open full screen.
@@ -89,14 +90,14 @@ struct ConversationContent: View {
             .toolbarVisibility(.hidden, for: .tabBar)
             .onAppear {
                 appeared = true
-                model.onVisible(scenePhase == .active)
+                model.onVisible(scenePhase == .active, clearChatNotifications: clearChatNotifications)
             }
             .onDisappear {
                 appeared = false
-                model.onVisible(false)
+                model.onVisible(false, clearChatNotifications: clearChatNotifications)
             }
             .onChange(of: scenePhase) { _, phase in
-                if appeared { model.onVisible(phase == .active) }
+                if appeared { model.onVisible(phase == .active, clearChatNotifications: clearChatNotifications) }
             }
             .onChange(of: edges.end, initial: true) { _, end in model.listMoved(to: end) }
             .onChange(of: model.scrollToBottomRequests) { scrollToBottom() }

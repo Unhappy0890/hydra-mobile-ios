@@ -99,6 +99,18 @@ public struct OpenAppSettingsAction: Sendable {
     }
 }
 
+public struct ClearChatNotificationsAction: Sendable {
+    private let action: @MainActor @Sendable (String) -> Void
+
+    public init(_ action: @escaping @MainActor @Sendable (String) -> Void) {
+        self.action = action
+    }
+
+    @MainActor public func callAsFunction(friendId: String) {
+        action(friendId)
+    }
+}
+
 public struct Toast: Identifiable, Sendable {
     public struct Action: Sendable {
         public let title: String
@@ -132,6 +144,7 @@ extension EnvironmentValues {
     @Entry public var account = AccountAccess(signedIn: true, requestSignIn: {})
     @Entry public var toast = ToastAction { _ in }
     @Entry public var openAppSettings = OpenAppSettingsAction {}
+    @Entry public var clearChatNotifications = ClearChatNotificationsAction { _ in }
     /// True while the device is offline (drives `OfflineBanner` and offline-aware actions).
     @Entry public var isOffline = false
     /// Unread notifications, for the bell's badge on Home, Ranking and the leaderboard screens.

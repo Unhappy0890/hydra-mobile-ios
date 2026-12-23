@@ -167,6 +167,7 @@ internal fun ConversationScreen(
     onBack: () -> Unit,
     onProfileClick: (UserSummary) -> Unit,
     onGameClick: (String) -> Unit,
+    clearChatNotifications: (friendId: String) -> Unit,
     viewModel: ConversationViewModel = hiltViewModel(),
 ) {
     val thread by viewModel.thread.collectAsStateWithLifecycle()
@@ -206,6 +207,7 @@ internal fun ConversationScreen(
 
     LifecycleResumeEffect(viewModel) {
         viewModel.onVisible(true)
+        clearChatNotifications(viewModel.friend.id)
         onPauseOrDispose { viewModel.onVisible(false) }
     }
 

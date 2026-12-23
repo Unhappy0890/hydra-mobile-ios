@@ -393,8 +393,9 @@ final class ConversationViewModel {
     }
 
     /// The screen came on top with the app active, or left (Android's resume / pause).
-    func onVisible(_ visible: Bool) {
+    func onVisible(_ visible: Bool, clearChatNotifications: ClearChatNotificationsAction) {
         self.visible = visible
+        if visible { clearChatNotifications(friendId: friend.id) }
         chat.setVisibleConversation(friendId: visible ? friend.id : nil)
         updateReadState()
     }

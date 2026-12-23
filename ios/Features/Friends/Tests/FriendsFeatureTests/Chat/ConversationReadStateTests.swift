@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import HydraData
 import HydraModel
+import HydraUI
 @testable import FriendsFeature
 
 @MainActor
@@ -215,5 +216,47 @@ private func makeModel(_ messages: [ChatMessage], lastReadSeq: Int) -> (Conversa
         await settle()
         #expect(repository.openCount == 1)
         #expect(model.thread.messages.count == 4)
+    }
+}
+
+extension ConversationViewModel {
+    func onVisible(_ visible: Bool) {
+        onVisible(visible, clearChatNotifications: ClearChatNotificationsAction { _ in })
+    }
+}
+
+@MainActor
+@Suite struct ConversationClearsNotificationsTests {
+    @MainActor private final class Cleared {
+        var friendIds: [String] = []
+        var action: ClearChatNotificationsAction { ClearChatNotificationsAction { self.friendIds.append($0) } }
+    }
+
+    @Test func becomingVisibleClearsBeforeMessagesLoadAndWhileScrolledUp() {
+        let chat = ScriptedChatRepository(thread: ChatThread(friendId: ana.id, load: .loading))
+        let model = ConversationViewModel(friend: ana, chat: chat, friends: FakeFriendsRepository(friends: FakeData.friends), now: { 1_000 })
+        let cleared = Cleared()
+        model.listMoved(to: .far)
+        model.onVisible(true, clearChatNotifications: cleared.action)
+        #expect(cleared.friendIds == [ana.id])
+        #expect(chat.records.markReadCount == 0)
+    }
+
+    @Test func hiddenOrInTheBackgroundClearsNothingUntilItsBack() async {
+        let (model, chat) = makeModel([message(1)], lastReadSeq: 1)
+        let task = Task { await model.start() }
+        defer { task.cancel() }
+        let cleared = Cleared()
+        model.onVisible(false, clearChatNotifications: cleared.action)
+        chat.receive("not seen")
+        await eventually { model.thread.messages.count == 2 }
+        #expect(cleared.friendIds.isEmpty)
+
+        model.onVisible(true, clearChatNotifications: cleared.action)
+        #expect(cleared.friendIds == [ana.id])
+        model.onVisible(false, clearChatNotifications: cleared.action)
+        #expect(cleared.friendIds == [ana.id])
+        model.onVisible(true, clearChatNotifications: cleared.action)
+        #expect(cleared.friendIds == [ana.id, ana.id])
     }
 }

@@ -34,10 +34,16 @@ fun NavGraphBuilder.conversationScreen(
     onBack: () -> Unit,
     onProfileClick: (UserSummary) -> Unit,
     onGameClick: (String) -> Unit,
+    clearChatNotifications: (friendId: String) -> Unit,
 ) {
     composable<ConversationRoute> {
         ProvideNavTransition {
-            ConversationScreen(onBack = onBack, onProfileClick = onProfileClick, onGameClick = onGameClick)
+            ConversationScreen(
+                onBack = onBack,
+                onProfileClick = onProfileClick,
+                onGameClick = onGameClick,
+                clearChatNotifications = clearChatNotifications,
+            )
         }
     }
     composable<OfficialChatRoute> {
