@@ -22,9 +22,14 @@ Arrows point to the Android module in `../android/`.
 
 ```
 ios/
-  Hydra.xcodeproj        app target only; App/ is a synchronized folder (new files need no project edit)
+  Hydra.xcodeproj        the app and its notification extension; App/ and NotificationService/ are
+                         synchronized folders (new files need no project edit)
   App/                   @main, RootView, TabShell, RouteDestination, AppModel, ToastHost
+  NotificationService/   Notification Service Extension: the friend's avatar on chat pushes. Links
+                         HydraShared only and has no session; iOS gives it about 24 MB of memory
   Packages/HydraKit/     UI-free, builds on macOS too (swift test on the host)
+    HydraShared                              what the app and the extension share: push keys, avatar
+                                             rules, environment
     HydraModel           ← core/model        domain types
     HydraNetwork         ← core/network      HTTPClient, HydraAPI (+ DTOs, endpoints)
     HydraData            ← core/data         repositories, session, local stores

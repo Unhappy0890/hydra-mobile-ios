@@ -1,6 +1,7 @@
 import UIKit
 import UserNotifications
 import os
+import HydraShared
 import HydraUI
 
 /// UIKit's side of the app: launch, the APNs token, and notifications shown or tapped. Android's

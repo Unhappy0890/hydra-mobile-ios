@@ -1,15 +1,13 @@
 import SwiftUI
 import UIKit
+import HydraShared
 
 /// Small colour calculations shared by components (monogram ink, accent button labels).
 public enum ColorMath {
     /// WCAG relative luminance of an sRGB colour with gamma-encoded components in 0…1, the same
     /// value as Compose's `Color.luminance()`.
     public static func relativeLuminance(red: Double, green: Double, blue: Double) -> Double {
-        func linear(_ channel: Double) -> Double {
-            channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
-        }
-        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+        AvatarRules.relativeLuminance(red: red, green: green, blue: blue)
     }
 
     /// Relative luminance of `color`, resolved in sRGB.
@@ -26,7 +24,7 @@ public enum ColorMath {
     /// Whether text on `background` should be dark (`HydraColors.background`) rather than white.
     /// Android's avatar monogram rule: luminance above 0.4.
     public static func prefersDarkContent(on background: Color) -> Bool {
-        relativeLuminance(of: background) > 0.4
+        relativeLuminance(of: background) > AvatarRules.darkTextLuminance
     }
 
     /// The readable ink for text on `background`.

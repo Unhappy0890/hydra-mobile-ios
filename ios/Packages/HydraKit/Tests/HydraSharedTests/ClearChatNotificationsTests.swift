@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import HydraUI
+import HydraShared
 
 @Suite struct ClearChatNotificationsTests {
     private func chat(_ id: String, from senderId: String?) -> (id: String, userInfo: [AnyHashable: Any]) {

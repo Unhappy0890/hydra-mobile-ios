@@ -1,7 +1,7 @@
 import SwiftUI
 import HydraData
 import HydraDesign
-import HydraNetwork
+import HydraShared
 import HydraUI
 
 @main
@@ -57,6 +57,7 @@ final class AppServices {
     let diagnostics = Diagnostics()
     private var started = false
     private var prefetching: Task<Void, Never>?
+    private var followingDepartures: Task<Void, Never>?
 
     private init() {
         let preferences = UserDefaultsKeyValueStore()
@@ -76,6 +77,9 @@ final class AppServices {
         appForeground.start()
         diagnostics.start()
         pushRegistrar.start()
+        followingDepartures = Task { [dependencies, pushNotifier] in
+            await dependencies.friends.followDepartures { await pushNotifier.forgetChat(friendId: $0) }
+        }
         analytics.start()
         // Android's `imagePrefetcher.start(scope)`: library artwork and your pictures, on Wi-Fi only.
         prefetching = Task.detached(priority: .utility) { [dependencies] in
@@ -98,16 +102,5 @@ final class AppServices {
         }
         #endif
         return .live(environment: .current, apnsEnvironment: .current)
-    }
-}
-
-extension HydraEnvironment {
-    /// Staging unless built with `HYDRA_ENVIRONMENT=production` (see the project's build settings).
-    static var current: HydraEnvironment {
-        #if HYDRA_ENV_production
-        .production
-        #else
-        .staging
-        #endif
     }
 }

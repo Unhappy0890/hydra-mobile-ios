@@ -1,5 +1,6 @@
 import Foundation
 import HydraNetwork
+import HydraShared
 
 /// What an endpoint put on the wire.
 struct SentRequest: Sendable {

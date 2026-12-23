@@ -1,6 +1,7 @@
 import Foundation
 import HydraModel
 import HydraNetwork
+import HydraShared
 import Synchronization
 import Testing
 @testable import HydraData

@@ -1,6 +1,7 @@
 import Foundation
 import HydraModel
 import HydraNetwork
+import HydraShared
 
 /// The Hydra account session: tokens from the hosted sign-in page, kept in `SessionStore` and
 /// refreshed through `POST auth/refresh`, the same contract as the desktop launcher. Ending the

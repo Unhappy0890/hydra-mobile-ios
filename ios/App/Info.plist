@@ -23,6 +23,10 @@
 	<!-- Only HTTPS and the Keychain, which are exempt. Without this, every TestFlight build waits for someone to answer. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>INSendMessageIntent</string>
+	</array>
 	<key>HydraAnalyticsConfigURL</key>
 	<string>$(HYDRA_ANALYTICS_CONFIG_URL_$(HYDRA_ENVIRONMENT))</string>
 	<key>HydraPostHogToken</key>

@@ -69,13 +69,6 @@ import HydraData
         #expect(JavaFormat.roundToInt(2.49) == 2)
     }
 
-    @Test func javaHashCode() {
-        #expect(JavaFormat.hashCode("") == 0)
-        #expect(JavaFormat.hashCode("hello") == 99_162_322)
-        #expect(JavaFormat.hashCode("Aa") == JavaFormat.hashCode("BB"))
-        #expect(JavaFormat.hashCode("polygenelubricants") == Int32.min)
-    }
-
     // MARK: Relative time
 
     private func relative(

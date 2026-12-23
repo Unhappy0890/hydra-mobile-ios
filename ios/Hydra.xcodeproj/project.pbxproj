@@ -26,6 +26,9 @@
 		C20000000000000000000040 /* SearchFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C1000000000000000000003F /* SearchFeature */; };
 		C20000000000000000000042 /* SettingsFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000041 /* SettingsFeature */; };
 		C20000000000000000000045 /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000044 /* PostHog */; };
+		C20000000000000000000053 /* HydraShared in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000052 /* HydraShared */; };
+		C20000000000000000000055 /* HydraShared in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000054 /* HydraShared */; };
+		C20000000000000000000057 /* NotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000056 /* NotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -36,20 +39,56 @@
 			remoteGlobalIDString = AC0000000000000000000005;
 			remoteInfo = Hydra;
 		};
+		B10000000000000000000058 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AD0000000000000000000006 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AC0000000000000000000059;
+			remoteInfo = NotificationService;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		AE000000000000000000005A /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C20000000000000000000057 /* NotificationService.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		AB0000000000000000000004 /* Hydra.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Hydra.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AB0000000000000000000048 /* HydraUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HydraUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AB0000000000000000000056 /* NotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
 		AA0000000000000000000046 /* Exceptions for "App" folder in "Hydra" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				"Analytics/Analytics-Info.plist",
+				Info.plist,
 			);
 			target = AC0000000000000000000005 /* Hydra */;
+		};
+		AA000000000000000000005B /* Exceptions for "App" folder in "NotificationService" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				"HydraEnvironment+Current.swift",
+			);
+			target = AC0000000000000000000059 /* NotificationService */;
+		};
+		AA000000000000000000005C /* Exceptions for "NotificationService" folder in "NotificationService" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = AC0000000000000000000059 /* NotificationService */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -58,6 +97,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				AA0000000000000000000046 /* Exceptions for "App" folder in "Hydra" target */,
+				AA000000000000000000005B /* Exceptions for "App" folder in "NotificationService" target */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -67,6 +107,14 @@
 			path = UITests;
 			sourceTree = "<group>";
 		};
+		AA000000000000000000005D /* NotificationService */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AA000000000000000000005C /* Exceptions for "NotificationService" folder in "NotificationService" target */,
+			);
+			path = NotificationService;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -74,6 +122,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C20000000000000000000053 /* HydraShared in Frameworks */,
 				C20000000000000000000020 /* HydraModel in Frameworks */,
 				C20000000000000000000022 /* HydraNetwork in Frameworks */,
 				C20000000000000000000024 /* HydraData in Frameworks */,
@@ -103,6 +152,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AE000000000000000000005E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C20000000000000000000055 /* HydraShared in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -110,6 +167,7 @@
 			isa = PBXGroup;
 			children = (
 				AA0000000000000000000003 /* App */,
+				AA000000000000000000005D /* NotificationService */,
 				AA0000000000000000000047 /* UITests */,
 				AA0000000000000000000002 /* Products */,
 			);
@@ -120,6 +178,7 @@
 			children = (
 				AB0000000000000000000004 /* Hydra.app */,
 				AB0000000000000000000048 /* HydraUITests.xctest */,
+				AB0000000000000000000056 /* NotificationService.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -134,16 +193,19 @@
 				AE0000000000000000000007 /* Sources */,
 				AE0000000000000000000008 /* Frameworks */,
 				AE0000000000000000000009 /* Resources */,
+				AE000000000000000000005A /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				B2000000000000000000005F /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				AA0000000000000000000003 /* App */,
 			);
 			name = Hydra;
 			packageProductDependencies = (
+				C10000000000000000000052 /* HydraShared */,
 				C1000000000000000000001F /* HydraModel */,
 				C10000000000000000000021 /* HydraNetwork */,
 				C10000000000000000000023 /* HydraData */,
@@ -191,6 +253,29 @@
 			productReference = AB0000000000000000000048 /* HydraUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		AC0000000000000000000059 /* NotificationService */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AF0000000000000000000060 /* Build configuration list for PBXNativeTarget "NotificationService" */;
+			buildPhases = (
+				AE0000000000000000000061 /* Sources */,
+				AE000000000000000000005E /* Frameworks */,
+				AE0000000000000000000062 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AA000000000000000000005D /* NotificationService */,
+			);
+			name = NotificationService;
+			packageProductDependencies = (
+				C10000000000000000000054 /* HydraShared */,
+			);
+			productName = NotificationService;
+			productReference = AB0000000000000000000056 /* NotificationService.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -207,6 +292,9 @@
 					AC0000000000000000000049 = {
 						CreatedOnToolsVersion = 27.0;
 						TestTargetID = AC0000000000000000000005;
+					};
+					AC0000000000000000000059 = {
+						CreatedOnToolsVersion = 27.0;
 					};
 				};
 			};
@@ -247,6 +335,7 @@
 			targets = (
 				AC0000000000000000000005 /* Hydra */,
 				AC0000000000000000000049 /* HydraUITests */,
+				AC0000000000000000000059 /* NotificationService */,
 			);
 		};
 /* End PBXProject section */
@@ -260,6 +349,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		AE000000000000000000004C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE0000000000000000000062 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -283,6 +379,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AE0000000000000000000061 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -290,6 +393,11 @@
 			isa = PBXTargetDependency;
 			target = AC0000000000000000000005 /* Hydra */;
 			targetProxy = B10000000000000000000050 /* PBXContainerItemProxy */;
+		};
+		B2000000000000000000005F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AC0000000000000000000059 /* NotificationService */;
+			targetProxy = B10000000000000000000058 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -361,7 +469,7 @@
 				HYDRA_ANALYTICS_CONFIG_URL_staging = "";
 				HYDRA_POSTHOG_TOKEN_production = "$(HYDRA_POSTHOG_TOKEN)";
 				HYDRA_POSTHOG_TOKEN_staging = "";
-				INFOPLIST_FILE = "App/Analytics/Analytics-Info.plist";
+				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Hydra;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -399,7 +507,7 @@
 				HYDRA_ANALYTICS_CONFIG_URL_staging = "";
 				HYDRA_POSTHOG_TOKEN_production = "$(HYDRA_POSTHOG_TOKEN)";
 				HYDRA_POSTHOG_TOKEN_staging = "";
-				INFOPLIST_FILE = "App/Analytics/Analytics-Info.plist";
+				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Hydra;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -455,6 +563,52 @@
 			};
 			name = Release;
 		};
+		B00000000000000000000063 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 48M82CMKHJ;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = NotificationService/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Hydra;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = gg.hydralauncher.mobile.NotificationService;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		B00000000000000000000064 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 48M82CMKHJ;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = NotificationService/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Hydra;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = gg.hydralauncher.mobile.NotificationService;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -481,6 +635,15 @@
 			buildConfigurations = (
 				B0000000000000000000004E /* Debug */,
 				B0000000000000000000004F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AF0000000000000000000060 /* Build configuration list for PBXNativeTarget "NotificationService" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B00000000000000000000063 /* Debug */,
+				B00000000000000000000064 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -564,6 +727,14 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		C10000000000000000000052 /* HydraShared */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HydraShared;
+		};
+		C10000000000000000000054 /* HydraShared */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HydraShared;
+		};
 		C1000000000000000000001F /* HydraModel */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = HydraModel;

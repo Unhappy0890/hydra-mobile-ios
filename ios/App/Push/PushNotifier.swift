@@ -1,5 +1,6 @@
+import Intents
 import UserNotifications
-import HydraUI
+import HydraShared
 
 /// What the app decides about showing pushes. Android's `PushNotifier`.
 ///
@@ -28,8 +29,14 @@ final class PushNotifier {
         center.removeDeliveredNotifications(withIdentifiers: PushMessage.chatNotificationIDs(from: friendId, in: delivered))
     }
 
+    func forgetChat(friendId: String) async {
+        try? await INInteraction.delete(with: ChatSender.conversationId(friendId: friendId))
+        await clearChatNotifications(friendId: friendId)
+    }
+
     /// Removes every Hydra notification on screen. Android's `clearAll`.
     func clearAll() {
         center.removeAllDeliveredNotifications()
+        INInteraction.deleteAll()
     }
 }

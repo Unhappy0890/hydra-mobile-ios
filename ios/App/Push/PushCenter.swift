@@ -4,6 +4,7 @@ import UserNotifications
 import os
 import HydraData
 import HydraModel
+import HydraShared
 import HydraUI
 import NotificationsFeature
 
