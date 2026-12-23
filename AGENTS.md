@@ -82,7 +82,9 @@ Features never depend on each other on either platform. The app shell connects t
 
 Types keep the same names where the language allows it: `LibraryRepository`, `LibraryViewModel` and `LoadState` exist in both. Keep it that way, so a search for a name finds both halves.
 
-Shared by both apps, at the root: `VERSION`, `.github/workflows/`, `docs/` and the license files.
+Each app has its own version, in `android/VERSION` and `ios/VERSION`, and is released on its own.
+
+Shared by both apps, at the root: `.github/workflows/`, `docs/` and the license files.
 
 ## Known gaps
 

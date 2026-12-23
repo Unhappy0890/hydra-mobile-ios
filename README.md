@@ -54,10 +54,9 @@ The apps are in testing.
 
 | Folder | What it holds |
 | --- | --- |
-| [`android/`](android) | The Android app: Kotlin, Jetpack Compose, Android 8.0 and later |
-| [`ios/`](ios) | The iOS app: Swift 6, SwiftUI, iOS 26 and later |
+| [`android/`](android) | The Android app: Kotlin, Jetpack Compose, Android 8.0 and later. Its version is in [`android/VERSION`](android/VERSION) |
+| [`ios/`](ios) | The iOS app: Swift 6, SwiftUI, iOS 26 and later. Its version is in [`ios/VERSION`](ios/VERSION) |
 | [`docs/`](docs) | Development and release notes for both apps |
-| [`VERSION`](VERSION) | The version both apps share |
 
 Every feature exists on both platforms and behaves the same way. [AGENTS.md](AGENTS.md) explains that rule, and [ios/PARITY.md](ios/PARITY.md) tracks it behaviour by behaviour.
 

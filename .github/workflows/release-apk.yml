@@ -7,7 +7,6 @@ on:
     branches: ["**"]
     paths:
       - "android/**"
-      - VERSION
       - .github/workflows/release-apk.yml
   workflow_dispatch:
 
@@ -49,16 +48,16 @@ jobs:
         env:
           IS_MAIN: ${{ github.ref == 'refs/heads/main' }}
         run: |
-          version="$(tr -d '[:space:]' < VERSION)"
+          version="$(tr -d '[:space:]' < android/VERSION)"
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::VERSION must hold a version like 0.1.9, not '$version'."
+            echo "::error::android/VERSION must hold a version like 0.1.9, not '$version'."
             exit 1
           fi
           tags="$(git ls-remote --tags origin 'refs/tags/v*')"
           latest="$(sed -nE 's#^.*refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$#\1#p' <<< "$tags" | sort -V | tail -n 1)"
           if [ "$IS_MAIN" = "true" ] && [ "$version" != "$latest" ]; then
             if [ "$(printf '%s\n' "$latest" "$version" | sort -V | tail -n 1)" != "$version" ]; then
-              echo "::error::VERSION is $version, but $latest is already released. VERSION can't go down."
+              echo "::error::android/VERSION is $version, but $latest is already released. It can't go down."
               exit 1
             fi
             is_release=true
