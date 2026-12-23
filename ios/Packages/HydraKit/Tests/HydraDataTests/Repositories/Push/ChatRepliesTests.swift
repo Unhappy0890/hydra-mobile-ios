@@ -220,13 +220,15 @@ import Testing
         #expect(marked.isEmpty)
     }
 
-    @Test func aReplyThatArrivesLateTakesItsFailureBack() async {
+    @Test(arguments: [Duration.zero, .seconds(4)])
+    func aReplyThatArrivesLateTakesItsFailureBack(late: Duration) async throws {
         answerSends()
         answerReads()
-        let rig = rig([chat(5)], limits: .init(friend: .milliseconds(100), reply: .zero))
+        let rig = rig([chat(5)], limits: .init(friend: .milliseconds(100), reply: .zero, late: late))
 
         await rig.replies.send("hi", to: chat(5))
 
+        try await waitUntil { !marked.isEmpty }
         #expect(sent == ["hi"])
         #expect(rig.notifications.failures == 1)
         #expect(rig.notifications.failed.isEmpty)

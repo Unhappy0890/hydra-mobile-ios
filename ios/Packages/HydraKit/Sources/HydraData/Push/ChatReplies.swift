@@ -67,7 +67,6 @@ public final class ChatReplies: Sendable {
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { return }
         let delivery = Task { signedIn == nil ? false : await deliver(text, to: chat) }
-        defer { delivery.cancel() }
         let sent = await result(by: deadline) { await delivery.value }
         let failureId = UUID().uuidString
         if sent != true {
@@ -75,11 +74,15 @@ public final class ChatReplies: Sendable {
             if current == nil || current == chat.recipientId {
                 await notifications.showReplyFailed(text, to: chat, id: failureId)
             }
-            guard sent == nil, await result(by: deadline + limits.late, of: { await delivery.value }) == true else { return }
+            if sent == false { return }
         }
-        await notifications.remove(ids: conversation.ids + [failureId])
-        guard push.isCurrentUser(userId: chat.recipientId) else { return }
-        await markRead(chat, seq: conversation.newestSeq, by: deadline + limits.late)
+        let settling = Task {
+            guard await delivery.value else { return }
+            await notifications.remove(ids: conversation.ids + [failureId])
+            guard push.isCurrentUser(userId: chat.recipientId), let seq = conversation.newestSeq else { return }
+            _ = try? await chats.markRead(friendId: chat.sender.id, seq: seq)
+        }
+        _ = await result(by: deadline + limits.late) { await settling.value }
     }
 
     private func conversation(of chat: ChatPush, actedOn id: String) async -> (ids: [String], newestSeq: Int?) {
@@ -110,13 +113,6 @@ public final class ChatReplies: Sendable {
             avatarUrl: sender.avatarUrl,
             isCloudSubscriber: false
         )
-    }
-
-    private func markRead(_ chat: ChatPush, seq: Int?, by deadline: ContinuousClock.Instant) async {
-        guard let seq else { return }
-        _ = await result(by: deadline) { [chats] in
-            try? await chats.markRead(friendId: chat.sender.id, seq: seq)
-        }
     }
 
     private func signedInUserId(within limit: Duration) async -> String? {
