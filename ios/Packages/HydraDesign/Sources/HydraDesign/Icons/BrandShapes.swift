@@ -57,8 +57,9 @@ public struct HydraLogoShape: Shape {
 
 public struct HydraCreatureShape: Shape {
     public static let viewport = CGSize(width: 266, height: 247)
+    static let drawingOffset = CGPoint(x: 1, y: 2)
     private static let path = ((try? SVGPath.path(HydraIconPaths.creature)) ?? Path())
-        .offsetBy(dx: 1, dy: 2)
+        .offsetBy(dx: drawingOffset.x, dy: drawingOffset.y)
 
     public init() {}
 

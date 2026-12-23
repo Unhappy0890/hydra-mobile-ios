@@ -169,7 +169,8 @@ import Testing
         #expect(viewport.insetBy(dx: -0.01, dy: -0.01).contains(bounds))
         #expect(bounds.width > viewport.width * 0.95 && bounds.height > viewport.height * 0.95)
 
-        let drawing = try SVGPath.path(HydraIconPaths.creature).offsetBy(dx: 1, dy: 2)
+        let offset = HydraCreatureShape.drawingOffset
+        let drawing = try SVGPath.path(HydraIconPaths.creature).offsetBy(dx: offset.x, dy: offset.y)
         let points = stride(from: 0.5, to: viewport.height, by: 3).flatMap { y in
             stride(from: 0.5, to: viewport.width, by: 3).map { x in CGPoint(x: x, y: y) }
         }
