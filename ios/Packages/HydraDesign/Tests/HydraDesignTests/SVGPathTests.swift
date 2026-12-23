@@ -128,6 +128,7 @@ import Testing
     @Test func pathDataSurvivedTheMultilineLiterals() {
         // Same lengths as the Kotlin constants: no newline or lost space where the literals wrap.
         #expect(HydraIconPaths.logo.count == 3044)
+        #expect(HydraIconPaths.creature.count == 12366)
         #expect(HydraIconPaths.steam.count == 707)
         #expect(HydraIconPaths.epicShield.count == 957)
         #expect(HydraIconPaths.epicLogo.count == 9980)
@@ -159,6 +160,21 @@ import Testing
             // And they fill most of it.
             #expect(bounds.width > viewport.width * 0.6 || bounds.height > viewport.height * 0.6)
         }
+    }
+
+    @Test func creatureFillsItsViewportLikeAndroidsEvenOddFill() throws {
+        let viewport = CGRect(origin: .zero, size: HydraCreatureShape.viewport)
+        let creature = HydraCreatureShape().path(in: viewport)
+        let bounds = creature.cgPath.boundingBoxOfPath
+        #expect(viewport.insetBy(dx: -0.01, dy: -0.01).contains(bounds))
+        #expect(bounds.width > viewport.width * 0.95 && bounds.height > viewport.height * 0.95)
+
+        let offset = HydraCreatureShape.drawingOffset
+        let drawing = try SVGPath.path(HydraIconPaths.creature).offsetBy(dx: offset.x, dy: offset.y)
+        let points = stride(from: 0.5, to: viewport.height, by: 3).flatMap { y in
+            stride(from: 0.5, to: viewport.width, by: 3).map { x in CGPoint(x: x, y: y) }
+        }
+        #expect(points.filter { creature.contains($0) != drawing.contains($0, eoFill: true) }.isEmpty)
     }
 
     @Test func svgShapeFitsAndCentresTheViewport() {

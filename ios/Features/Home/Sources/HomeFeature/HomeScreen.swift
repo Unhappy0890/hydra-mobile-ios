@@ -143,15 +143,7 @@ struct HomeContent: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            HydraLogoShape()
-                .fill(HydraColors.muted)
-                .frame(width: 34, height: 30)
-                .accessibilityElement()
-                .accessibilityLabel(String(localized: "Hydra", bundle: #bundle))
-                .accessibilityAddTraits(.isImage)
-        }
-        .sharedBackgroundVisibility(.hidden)
+        HydraTopBarLogo(label: String(localized: "Hydra", bundle: #bundle))
 
         // Toolbar buttons zoom from the item itself (iOS 26), not from a view inside it: the bar
         // draws its own button, so a view-level source would never be found.
