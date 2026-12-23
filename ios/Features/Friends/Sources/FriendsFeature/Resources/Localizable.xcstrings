@@ -1,28 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ is offline. They'll see your messages when they're back." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ no está en línea. Verá tus mensajes cuando vuelva."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ está offline. Verá suas mensagens quando voltar."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ не в сети. Пользователь увидит ваши сообщения, когда вернётся."
-          }
-        }
-      }
-    },
     "%@ is typing…" : {
       "localizations" : {
         "es" : {

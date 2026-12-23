@@ -458,16 +458,16 @@ private func makeModel(
 @Suite struct ComposerTests {
     private func hint(
         canSend: Bool = true, coolingDown: Bool = false, imageError: ChatImageError? = nil,
-        reactionHint: ReactionHint? = nil, tooLongBy: Int = 0, typing: Bool = false, offline: Bool = false
+        reactionHint: ReactionHint? = nil, tooLongBy: Int = 0, typing: Bool = false
     ) -> ComposerHint? {
         composerHint(
             friendName: "Ana", canSend: canSend, coolingDown: coolingDown, imageError: imageError,
-            reactionHint: reactionHint, tooLongBy: tooLongBy, typing: typing, offline: offline
+            reactionHint: reactionHint, tooLongBy: tooLongBy, typing: typing
         )
     }
 
     @Test func theHintFollowsAndroidsPriority() {
-        let everything = hint(canSend: false, coolingDown: true, imageError: .tooMany, reactionHint: .failed, tooLongBy: 3, typing: true, offline: true)
+        let everything = hint(canSend: false, coolingDown: true, imageError: .tooMany, reactionHint: .failed, tooLongBy: 3, typing: true)
         #expect(everything == ComposerHint(text: "You can only message friends. Your history with Ana stays here.", error: false))
         #expect(hint(coolingDown: true, imageError: .tooMany)?.text == "You're sending messages too fast. Wait a moment before sending more.")
         #expect(hint(imageError: .tooMany, reactionHint: .failed)?.text == "Up to 4 images per message.")
@@ -475,8 +475,7 @@ private func makeModel(
         #expect(hint(reactionHint: .failed)?.text == "Couldn't save your reaction. Try again.")
         #expect(hint(tooLongBy: 1, typing: true) == ComposerHint(text: "Too long to send. Remove 1 character.", error: true))
         #expect(hint(tooLongBy: 12)?.text == "Too long to send. Remove 12 characters.")
-        #expect(hint(typing: true, offline: true) == ComposerHint(text: "Ana is typing…", error: false, kind: .typing))
-        #expect(hint(offline: true) == ComposerHint(text: "Ana is offline. They'll see your messages when they're back.", error: false, kind: .offline))
+        #expect(hint(typing: true) == ComposerHint(text: "Ana is typing…", error: false, kind: .typing))
         #expect(hint() == nil)
     }
 

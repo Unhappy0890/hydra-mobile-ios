@@ -100,6 +100,40 @@ final class FriendsChatUITests: HydraUITestCase {
         XCTAssertEqual(newGap, gap, accuracy: 6, "\"\(label)\" was \(gap) pt above the composer and is \(newGap) pt above it with the keyboard up")
     }
 
+    @MainActor
+    func testNewestMessageRestsAboveTheFieldAsItGrows() {
+        let app = launch(route: "conversation", extra: ["-HydraChatScenario", "long"])
+        let field = app.textFields.firstMatch.waitOrFail(timeout)
+        let newest = app.settledChatMessage("Ana: 🙏")
+        let jump = app.buttons["Jump to latest messages"]
+        let gap = field.frame.minY - newest.frame.maxY
+        XCTAssertGreaterThan(gap, 0, "The newest message ends behind the field")
+        XCTAssertFalse(jump.exists, "The down button shows at the newest message")
+
+        field.tap()
+        field.typeText("One")
+        let oneLine = field.frame.height
+        field.typeText("\nTwo\nThree\nFour\nFive")
+        XCTAssertTrue(becomesTrue { field.frame.height > oneLine * 2 }, "The field didn't grow (\(oneLine) to \(field.frame.height) pt)")
+        XCTAssertTrue(becomesTrue { abs(field.frame.minY - newest.frame.maxY - gap) < 6 }, "The newest message was \(gap) pt above the field and is \(field.frame.minY - newest.frame.maxY) pt above it at five lines")
+        snapshot(app, "chat-five-lines")
+
+        app.swipeDown()
+        app.swipeDown()
+        jump.waitOrFail(timeout, "No down button after scrolling up")
+        XCTAssertEqual(jump.frame.maxX, app.frame.maxX - 12, accuracy: 1, "The down button isn't lined up with the field's right edge")
+        XCTAssertLessThan(jump.frame.maxY, field.frame.minY, "The down button overlaps the field")
+        jump.tap()
+        XCTAssertTrue(jump.waitUntilGone(timeout), "The down button stayed at the newest message")
+        XCTAssertTrue(becomesTrue { abs(field.frame.minY - newest.frame.maxY - gap) < 6 }, "The down button left the newest message \(field.frame.minY - newest.frame.maxY) pt above the field instead of \(gap) pt")
+    }
+
+    @MainActor
+    private func becomesTrue(_ condition: @escaping @MainActor () -> Bool) -> Bool {
+        let predicate = NSPredicate { _, _ in MainActor.assumeIsolated { condition() } }
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: nil)], timeout: timeout) == .completed
+    }
+
     /// A long press on a friend's message shows the reaction palette and its actions, and a
     /// reaction picked there shows on the message. Your own message's menu has no Report, and its
     /// Reply quotes the message.

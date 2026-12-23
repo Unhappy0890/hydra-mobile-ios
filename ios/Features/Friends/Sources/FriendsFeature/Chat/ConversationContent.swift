@@ -58,8 +58,8 @@ struct ConversationContent: View {
             .overlay(alignment: .bottomTrailing) {
                 if !edges.atBottom && !thread.messages.isEmpty {
                     JumpToLatest(unseen: model.unseen) { scrollToBottom() }
-                        .padding(.trailing, 16)
-                        .padding(.bottom, 12)
+                        .padding(.trailing, 12)
+                        .padding(.bottom, 4)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }
@@ -67,12 +67,12 @@ struct ConversationContent: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(HydraColors.background.ignoresSafeArea())
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
+            .scrollEdgeEffectHidden(true, for: .bottom)
             .safeAreaBar(edge: .bottom) {
                 Composer(
                     model: model,
                     canSend: thread.canSend,
                     typing: model.typing,
-                    offline: model.friendState?.presence == .offline,
                     replyTo: replyTo,
                     emojiPanel: $emojiPanel,
                     keyboardHeight: keyboardHeight,

@@ -12,7 +12,7 @@ import HydraUI
 
 /// What the line under the composer says, in Kotlin's order of priority.
 struct ComposerHint: Equatable, Sendable {
-    enum Kind: Sendable { case plain, typing, offline }
+    enum Kind: Sendable { case plain, typing }
 
     let text: String
     let error: Bool
@@ -26,8 +26,7 @@ func composerHint(
     imageError: ChatImageError?,
     reactionHint: ReactionHint?,
     tooLongBy: Int,
-    typing: Bool,
-    offline: Bool
+    typing: Bool
 ) -> ComposerHint? {
     if !canSend { return ComposerHint(text: String(localized: "You can only message friends. Your history with \(friendName) stays here.", bundle: #bundle), error: false) }
     if coolingDown { return ComposerHint(text: String(localized: "You're sending messages too fast. Wait a moment before sending more.", bundle: #bundle), error: true) }
@@ -39,7 +38,6 @@ func composerHint(
     }
     if tooLongBy > 0 { return ComposerHint(text: String(localized: "Too long to send. Remove \(tooLongBy) characters.", bundle: #bundle), error: true) }
     if typing { return ComposerHint(text: String(localized: "\(friendName) is typing…", bundle: #bundle), error: false, kind: .typing) }
-    if offline { return ComposerHint(text: String(localized: "\(friendName) is offline. They'll see your messages when they're back.", bundle: #bundle), error: false, kind: .offline) }
     return nil
 }
 
@@ -115,7 +113,6 @@ struct Composer: View {
     @Bindable var model: ConversationViewModel
     let canSend: Bool
     let typing: Bool
-    let offline: Bool
     let replyTo: ChatMessage?
     @Binding var emojiPanel: EmojiPanelState
     /// The keyboard's height above the bottom safe area, once it has shown.
@@ -142,7 +139,7 @@ struct Composer: View {
         let cooldownSeconds = coolingDown ? Int((Double(model.cooldownUntil - now) / 1_000).rounded(.up)) : 0
         let hint = composerHint(
             friendName: friendName, canSend: canSend, coolingDown: coolingDown, imageError: model.imageError,
-            reactionHint: model.reactionHint, tooLongBy: tooLongBy, typing: typing, offline: offline
+            reactionHint: model.reactionHint, tooLongBy: tooLongBy, typing: typing
         )
         let counter = composerCounter(length: length)
         let attachWidth = model.imagesEnabled ? barHeight + 8 : 0
@@ -157,6 +154,11 @@ struct Composer: View {
                     .frame(height: keyboardHeight ?? fallbackEmojiPanelHeight)
                     .transition(.move(edge: .bottom))
             }
+        }
+        .background {
+            LinearGradient(colors: [HydraColors.background.opacity(0), HydraColors.background], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
         }
         .animation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion), value: replyTo?.id)
         .animation(HydraMotion.animation(HydraMotion.standard, reduceMotion: reduceMotion), value: hint)
@@ -235,9 +237,8 @@ struct Composer: View {
             }
             if hint != nil || counter != nil {
                 HintLine(hint: hint, counter: counter, counterError: tooLongBy > 0)
-                    .padding(.leading, attachWidth + 12)
-                    .padding(.trailing, 4)
-                    .padding(.top, 6)
+                    .padding(.leading, attachWidth + 4)
+                    .padding(.top, 4)
             }
         }
         .padding(.horizontal, 12)
@@ -450,6 +451,14 @@ private struct ReplyStrip: View {
     }
 }
 
+private extension View {
+    func hintSurface() -> some View {
+        padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .background(HydraColors.background, in: .rect(cornerRadius: 10, style: .continuous))
+    }
+}
+
 private struct HintLine: View {
     let hint: ComposerHint?
     let counter: String?
@@ -457,17 +466,16 @@ private struct HintLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            HStack(spacing: 6) {
+            ZStack {
                 if let hint {
-                    switch hint.kind {
-                    case .typing: RecentTypingDots(color: HydraColors.secondary)
-                    case .offline: HydraIconImage(.zzz).font(.caption2).foregroundStyle(HydraColors.secondary)
-                    case .plain: EmptyView()
+                    HStack(spacing: 6) {
+                        if hint.kind == .typing { RecentTypingDots(color: HydraColors.secondary) }
+                        Text(hint.text)
+                            .font(.caption)
+                            .foregroundStyle(hint.error ? HydraColors.errorText : HydraColors.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    Text(hint.text)
-                        .font(.caption)
-                        .foregroundStyle(hint.error ? HydraColors.errorText : HydraColors.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    .hintSurface()
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -475,6 +483,7 @@ private struct HintLine: View {
                 Text(counter)
                     .font(counterError ? .caption.weight(.bold).monospacedDigit() : .caption.monospacedDigit())
                     .foregroundStyle(counterError ? HydraColors.errorText : HydraColors.secondary)
+                    .hintSurface()
             }
         }
         .accessibilityElement(children: .combine)

@@ -185,10 +185,10 @@ struct JumpToLatest: View {
 
     var body: some View {
         Button(action: action) {
-            HydraIconImage(.arrowDown)
-                .font(.body.weight(.semibold))
+            HydraIconImage(.chevronDown)
+                .font(.title3.weight(.medium))
                 .foregroundStyle(HydraColors.muted)
-                .frame(width: 44, height: 44)
+                .frame(width: 48, height: 48)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
