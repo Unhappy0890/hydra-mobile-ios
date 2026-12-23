@@ -92,6 +92,28 @@ struct ProfileViewModelTests {
         #expect(!rig.model.refreshing)
     }
 
+    @Test func aCancelledRefreshStillWaitsForTheProfile() async {
+        let profile = ScriptedProfileRepository()
+        let rig = await rig(profile: profile)
+        profile.holdProfile(true)
+        var returned = false
+        let refresh = Task {
+            await rig.model.refresh()
+            returned = true
+        }
+        await until { rig.model.refreshing }
+        refresh.cancel()
+        let timeForAnEarlyReturn: Duration = .milliseconds(200)
+        try? await Task.sleep(for: timeForAnEarlyReturn)
+        #expect(rig.model.refreshing)
+        #expect(!returned)
+
+        profile.holdProfile(false)
+        rig.model.retry()
+        await refresh.value
+        #expect(!rig.model.refreshing)
+    }
+
     @Test func theRoutesNameShowsWhileLoading() {
         let dependencies = HydraDependencies.fake()
         let model = ProfileViewModel(

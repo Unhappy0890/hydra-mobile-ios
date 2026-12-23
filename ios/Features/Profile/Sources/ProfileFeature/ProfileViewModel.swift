@@ -296,7 +296,8 @@ final class ProfileViewModel {
     /// `pullToRefresh` for `.refreshable`: returns once the profile has answered.
     func refresh() async {
         pullToRefresh()
-        for await busy in Observations({ self.refreshing }) where !busy { break }
+        let answered = Task { for await busy in Observations({ self.refreshing }) where !busy { break } }
+        await answered.value
     }
 
     /// Takes the feedback not shown yet.

@@ -147,6 +147,7 @@ private final class DebugProfileRepository: ProfileRepository {
     let base: any ProfileRepository
     let mode: ProfileDebug.Mode
     private let loads = Mutex(0)
+    private static let refreshDelay: Duration = .seconds(3)
 
     init(base: any ProfileRepository, mode: ProfileDebug.Mode) {
         self.base = base
@@ -181,7 +182,7 @@ private final class DebugProfileRepository: ProfileRepository {
             return AsyncThrowingStream { continuation in
                 let task = Task {
                     do {
-                        if reloading { try await Task.sleep(for: .seconds(3)) }
+                        if reloading { try await Task.sleep(for: DebugProfileRepository.refreshDelay) }
                         for try await profile in upstream {
                             var profile = mode.apply(profile)
                             if reloading { profile.bio = "Refreshed just now." }

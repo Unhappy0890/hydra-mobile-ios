@@ -22,20 +22,15 @@ final class ProfileUITests: HydraUITestCase {
     }
 
     @MainActor
-    private func pullDown(_ app: XCUIApplication) {
-        Flow.drag(app, from: CGVector(dx: 0.5, dy: 0.3), to: CGVector(dx: 0.5, dy: 0.85))
-    }
-
-    @MainActor
     func testPullingDownYourProfileRefreshesItAndKeepsItOpen() {
         let app = launch(open: "profile.refreshing")
         app.buttons["Your profile"].waitOrFail(timeout, "Home has no avatar").tap()
         app.buttons["Edit profile"].waitOrFail(timeout, "Your profile didn't open")
-        Flow.pause(1.5)
+        Flow.waitForThePageToSettle()
         let refreshedBio = app.staticTexts["Refreshed just now."]
         XCTAssertFalse(refreshedBio.exists, "The profile refreshed before the pull")
 
-        pullDown(app)
+        Flow.pullDown(app)
         XCTAssertTrue(refreshedBio.waitForExistence(timeout: timeout), "Pulling down didn't refresh your profile")
         XCTAssertTrue(app.navigationBars["Player One"].exists, "Pulling down closed your profile")
         snapshot(app, "profile-refreshed")
@@ -46,10 +41,10 @@ final class ProfileUITests: HydraUITestCase {
         let app = launch(route: "tab.friends")
         Flow.labelled(app.buttons, beginsWith: "Marina").waitOrFail(timeout, "Friends has no Marina").tap()
         app.navigationBars["Marina"].waitOrFail(timeout, "Marina's profile didn't open")
-        Flow.pause(1.5)
+        Flow.waitForThePageToSettle()
 
-        pullDown(app)
-        Flow.pause(1.5)
+        Flow.pullDown(app)
+        Flow.waitForThePageToSettle()
         XCTAssertTrue(app.navigationBars["Marina"].exists, "Pulling down closed Marina's profile")
         snapshot(app, "profile-friend-pulled")
 

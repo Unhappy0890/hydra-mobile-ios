@@ -422,7 +422,7 @@ struct ProfileBody: View {
                     .offset(y: -barHeight)
                     .allowsHitTesting(false)
             }
-            .refreshable { await Task { await model.refresh() }.value }
+            .refreshable { await model.refresh() }
             .task(id: landing) { await landOnTabs(proxy, request: landing) }
             #if DEBUG
             .task { await scrollToTabsForDebug(proxy) }
