@@ -65,9 +65,9 @@ Both apps test their decoding and mapping against the same JSON files: `android/
 
 | Workflow | Runs on | Does |
 | --- | --- | --- |
-| `release-apk.yml` | pushes that touch `android/`, `VERSION` or the workflow, on demand | unit tests and a signed Android APK; on main, also the Play release |
+| `release-apk.yml` | pushes that touch `android/` or the workflow, on demand | unit tests and a signed Android APK; on main, also the Play release |
 | `release-play.yml` | on demand, main only | sends the build on internal testing to production on Google Play, with release notes |
-| `release-testflight.yml` | pushes to main that touch `ios/`, `VERSION` or the workflow, on demand | HydraKit tests and a TestFlight build |
+| `release-testflight.yml` | pushes to main that touch `ios/` or the workflow, on demand | HydraKit tests and a TestFlight build |
 | `analytics-control.yml` | on demand, main only | changes the share of devices that send usage data |
 
 Don't rename `release-apk.yml` or `release-testflight.yml`. Their run numbers are the Android `versionCode` and the iOS build number, and a renamed workflow starts again at 1, which the stores refuse.
@@ -90,9 +90,9 @@ Settings > App > About Hydra shows the version and the build. Every build of the
 
 ## Releases
 
-`VERSION` holds the version of both apps.
+Each app has its own version, in `android/VERSION` and `ios/VERSION`. Changing one doesn't build or release the other app, and the two numbers don't have to match.
 
-**Android.** Change `VERSION` in a pull request: `0.1.8` to `0.1.9`, then `0.2.0`. When it reaches main, CI uploads that build to Google Play's internal testing track and tags the commit `v0.1.9`. While the version already has a tag, merges to main only build an APK. If a release fails or is cancelled before the upload there is no tag, so the next merge to main that touches `android/` or `VERSION` releases it. To release it sooner, run [Release APK](https://github.com/hydralauncher/hydra-mobile/actions/workflows/release-apk.yml) on main from the Actions tab. A version lower than the latest release fails the build on main.
+**Android.** Change `android/VERSION` in a pull request: `0.1.8` to `0.1.9`, then `0.2.0`. When it reaches main, CI uploads that build to Google Play's internal testing track and tags the commit `v0.1.9`. These tags are for Android only. While the version already has a tag, merges to main only build an APK. If a release fails or is cancelled before the upload there is no tag, so the next merge to main that touches `android/` releases it. To release it sooner, run [Release APK](https://github.com/hydralauncher/hydra-mobile/actions/workflows/release-apk.yml) on main from the Actions tab. A version lower than the latest release fails the build on main.
 
 If a merge lands while a release is still uploading, its APK is also named like a release, but it isn't uploaded or tagged. The tag shows which commit was released.
 
@@ -103,8 +103,8 @@ If a merge lands while a release is still uploading, its APK is also named like 
 - `rollout` below 100 gives the update to that share of people. Run it again with a higher number to go further. To stop a rollout, halt it in Play Console.
 - `check-only` asks Google Play whether it accepts the release, and sends nothing.
 
-It stops if Google is already reviewing something, so it never cancels a review. The upload to internal testing doesn't have that guard: don't merge a new `VERSION` while a production release is in review, because Google would start the review over.
+It stops if Google is already reviewing something, so it never cancels a review. The upload to internal testing doesn't have that guard: don't merge a new `android/VERSION` while a production release is in review, because Google would start the review over.
 
 The service account needs the Play Console permission to release this app to production.
 
-**iOS.** Every push to main that touches `ios/` ships to TestFlight; it doesn't wait for `VERSION` to change. The build number is `<workflow run>.<attempt>`, and dSYMs are kept as an artifact for 90 days. The app contains a second target, the `NotificationService` extension (`gg.hydralauncher.mobile.NotificationService`), signed in the same run with the same version and build number. The app's App ID needs the Push Notifications and Communication Notifications capabilities; a build that lost either entitlement, or the extension, stops before the upload. Apple holds the distribution certificate (cloud signing), so CI only needs an App Store Connect API key. It must be a team key with the Admin role: lower roles can upload, but cloud signing refuses them.
+**iOS.** Every push to main that touches `ios/` ships to TestFlight; it doesn't wait for the version to change. The version comes from `ios/VERSION`. The build number is `<workflow run>.<attempt>`, and dSYMs are kept as an artifact for 90 days. The app contains a second target, the `NotificationService` extension (`gg.hydralauncher.mobile.NotificationService`), signed in the same run with the same version and build number. The app's App ID needs the Push Notifications and Communication Notifications capabilities; a build that lost either entitlement, or the extension, stops before the upload. Apple holds the distribution certificate (cloud signing), so CI only needs an App Store Connect API key. It must be a team key with the Admin role: lower roles can upload, but cloud signing refuses them.
