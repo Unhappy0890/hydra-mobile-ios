@@ -20,8 +20,8 @@ import gg.hydralauncher.mobile.core.model.AppIconRequirement
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
 import gg.hydralauncher.mobile.core.model.FriendRequest
 import gg.hydralauncher.mobile.core.model.UserSummary
-import gg.hydralauncher.mobile.push.ChatNotifications
 import gg.hydralauncher.mobile.push.PushMessage
+import gg.hydralauncher.mobile.push.PushNotifier
 import gg.hydralauncher.mobile.push.PushPreferences
 import javax.inject.Inject
 import kotlinx.coroutines.FlowPreview
@@ -57,7 +57,7 @@ class HydraAppViewModel @Inject constructor(
     chatMessageSound: ChatMessageSound,
     pushRepository: PushRepository,
     private val pushPreferences: PushPreferences,
-    private val chatNotifications: ChatNotifications,
+    private val pushNotifier: PushNotifier,
     private val analytics: Analytics,
 ) : ViewModel() {
 
@@ -179,7 +179,7 @@ class HydraAppViewModel @Inject constructor(
         pushTargetState.value = null
     }
 
-    fun clearChatNotifications(friendId: String) = chatNotifications.cancel(friendId)
+    fun clearChatNotifications(friendId: String) = pushNotifier.clearChatNotifications(friendId)
 
     fun claimNotificationPermissionPrompt(): Boolean {
         if (pushPreferences.permissionAsked) return false

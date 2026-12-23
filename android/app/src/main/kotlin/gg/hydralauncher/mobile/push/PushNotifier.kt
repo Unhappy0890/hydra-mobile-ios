@@ -30,6 +30,7 @@ class PushNotifier @Inject constructor(
 ) {
     private val manager = NotificationManagerCompat.from(context)
     private val postLock = Any()
+    private val chatClears = ChatClears()
     private val openApp by lazy {
         PendingIntent.getActivity(
             context,
@@ -74,6 +75,7 @@ class PushNotifier @Inject constructor(
     suspend fun show(data: Map<String, String>, recipientId: String) {
         val kind = data[PushMessage.KIND]
         val tag = PushMessage.tag(data) ?: return
+        val clearsBefore = chatClears.count(tag)
         val builder = when (kind) {
             PushMessage.KIND_CHAT_MESSAGE -> chats.build(data, recipientId, CHANNEL_CHAT)
             PushMessage.KIND_NOTIFICATION -> notification(data, tag)
@@ -86,9 +88,16 @@ class PushNotifier @Inject constructor(
             .build()
         if (!checkPostPermission()) return
         synchronized(postLock) {
-            if (!push.isCurrentUser(recipientId)) return
+            if (!push.isCurrentUser(recipientId) || chatClears.clearedSince(tag, clearsBefore)) return
             manager.notify(tag, NOTIFICATION_ID, notification)
             if (notification.group != null) refreshSummary(notification.channelId, posted = tag to notification)
+        }
+    }
+
+    fun clearChatNotifications(friendId: String) {
+        synchronized(postLock) {
+            chatClears.clear(ChatNotifications.tag(friendId))
+            chats.cancel(friendId)
         }
     }
 
