@@ -6,7 +6,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.model.AppIcon
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
-import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import javax.inject.Inject
@@ -46,8 +45,7 @@ internal class PreferencesDisplayRepository @Inject constructor(
 
     override fun setDisableMatureContentAlert(disabled: Boolean) = update { it.copy(disableMatureContentAlert = disabled) }
 
-    override fun setLeaderboardFilters(period: LeaderboardPeriod, scope: LeaderboardScope) =
-        update { it.copy(leaderboardPeriod = period, leaderboardScope = scope) }
+    override fun setLeaderboardScope(scope: LeaderboardScope) = update { it.copy(leaderboardScope = scope) }
 
     override fun setUsageAnalytics(enabled: Boolean) = update { it.copy(usageAnalytics = enabled) }
 
@@ -70,7 +68,6 @@ internal class PreferencesDisplayRepository @Inject constructor(
         classicsUseHeroLayout = prefs.getBoolean(KEY_CLASSICS_HERO_LAYOUT, false),
         autoplayTrailers = TrailerAutoplay.entries.firstOrNull { it.name == prefs.getString(KEY_AUTOPLAY_TRAILERS, null) } ?: TrailerAutoplay.WifiOnly,
         disableMatureContentAlert = prefs.getBoolean(KEY_DISABLE_MATURE_ALERT, false),
-        leaderboardPeriod = LeaderboardPeriod.entries.firstOrNull { it.name == prefs.getString(KEY_LEADERBOARD_PERIOD, null) } ?: LeaderboardPeriod.Week,
         leaderboardScope = LeaderboardScope.entries.firstOrNull { it.name == prefs.getString(KEY_LEADERBOARD_SCOPE, null) } ?: LeaderboardScope.Global,
         usageAnalytics = prefs.getBoolean(KEY_USAGE_ANALYTICS, true),
         appIcon = AppIcon.entries.firstOrNull { it.name == prefs.getString(KEY_APP_ICON, null) } ?: AppIcon.Default,
@@ -89,7 +86,6 @@ internal class PreferencesDisplayRepository @Inject constructor(
             .putBoolean(KEY_CLASSICS_HERO_LAYOUT, next.classicsUseHeroLayout)
             .putString(KEY_AUTOPLAY_TRAILERS, next.autoplayTrailers.name)
             .putBoolean(KEY_DISABLE_MATURE_ALERT, next.disableMatureContentAlert)
-            .putString(KEY_LEADERBOARD_PERIOD, next.leaderboardPeriod.name)
             .putString(KEY_LEADERBOARD_SCOPE, next.leaderboardScope.name)
             .putBoolean(KEY_USAGE_ANALYTICS, next.usageAnalytics)
             .putString(KEY_APP_ICON, next.appIcon.name)
@@ -108,7 +104,6 @@ internal class PreferencesDisplayRepository @Inject constructor(
         const val KEY_CLASSICS_HERO_LAYOUT = "classics_use_hero_layout"
         const val KEY_AUTOPLAY_TRAILERS = "autoplay_trailers_mode"
         const val KEY_DISABLE_MATURE_ALERT = "disable_mature_content_alert"
-        const val KEY_LEADERBOARD_PERIOD = "leaderboard_period"
         const val KEY_LEADERBOARD_SCOPE = "leaderboard_scope"
         const val KEY_USAGE_ANALYTICS = "usage_analytics"
         const val KEY_APP_ICON = "app_icon"

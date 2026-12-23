@@ -653,28 +653,6 @@
         }
       }
     },
-    "Change period" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiar periodo"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alterar período"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сменить период"
-          }
-        }
-      }
-    },
     "Check your connection and try again." : {
       "localizations" : {
         "es" : {
@@ -1001,28 +979,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Больше"
-          }
-        }
-      }
-    },
-    "Never resets" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nunca se reinicia"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nunca reinicia"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не сбрасывается"
           }
         }
       }

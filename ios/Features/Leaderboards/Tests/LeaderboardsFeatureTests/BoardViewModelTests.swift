@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 import HydraData
 import HydraModel
@@ -7,6 +8,41 @@ import HydraModel
 @MainActor
 private func waitUntil(_ condition: () -> Bool) async {
     for _ in 0..<200 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+}
+
+private final class RecordingLeaderboardsRepository: LeaderboardsRepository {
+    private let base = FakeLeaderboardsRepository()
+    private let requests = Mutex((boards: [BoardFilters](), games: [BoardFilters]()))
+
+    var boardRequests: [BoardFilters] { requests.withLock { $0.boards } }
+    var gameRequests: [BoardFilters] { requests.withLock { $0.games } }
+
+    var features: AsyncStream<LeaderboardFeatures> { base.features }
+    var currentFeatures: LeaderboardFeatures { base.currentFeatures }
+
+    func viewer() async throws -> LeaderboardUser? { try await base.viewer() }
+
+    func globalBoards(period: LeaderboardPeriod, scope: LeaderboardScope) async throws -> LeaderboardBundle {
+        requests.withLock { $0.boards.append(BoardFilters(period: period, scope: scope)) }
+        return try await base.globalBoards(period: period, scope: scope)
+    }
+
+    func gameBoards(gameId: String, period: LeaderboardPeriod, scope: LeaderboardScope, take: Int) async throws -> LeaderboardBundle {
+        try await base.gameBoards(gameId: gameId, period: period, scope: scope, take: take)
+    }
+
+    func myGames(period: LeaderboardPeriod, scope: LeaderboardScope) async throws -> [MyGameRanking] {
+        requests.withLock { $0.games.append(BoardFilters(period: period, scope: scope)) }
+        return try await base.myGames(period: period, scope: scope)
+    }
+
+    func playActivity() async throws -> PlayActivity { try await base.playActivity() }
+
+    func friendStreaks() async throws -> [FriendStreak] { try await base.friendStreaks() }
+
+    func report(entry: LeaderboardEntry, context: LeaderboardReportContext, description: String) async throws -> LeaderboardReportResult {
+        try await base.report(entry: entry, context: context, description: description)
+    }
 }
 
 @MainActor @Suite struct ViewModelTests {
@@ -46,17 +82,33 @@ private func waitUntil(_ condition: () -> Bool) async {
         observing.cancel()
     }
 
-    @Test func changingThePeriodReloadsAndRemembersIt() async {
+    @Test func aStoredAllTimeStillOpensRankingsOnTheWeek() async {
+        let store = InMemoryKeyValueStore()
+        store.set("all", forKey: "hydra_display.leaderboard_period")
+        store.set("friends", forKey: "hydra_display.leaderboard_scope")
+        let repository = RecordingLeaderboardsRepository()
+        let model = LeaderboardsViewModel(repository: repository, session: HydraDependencies.fake().session, displayPreferences: PreferencesDisplayRepository(store: store))
+        #expect(model.filters == BoardFilters(period: .week, scope: .friends))
+        let observing = Task { await model.start() }
+        await waitUntil { model.boards.isReady && model.games.isReady }
+        #expect(repository.boardRequests == [BoardFilters(period: .week, scope: .friends)])
+        #expect(repository.gameRequests == [BoardFilters(period: .week, scope: .friends)])
+        observing.cancel()
+    }
+
+    @Test func changingTheScopeReloadsAndRemembersIt() async {
+        let store = InMemoryKeyValueStore()
         let dependencies = HydraDependencies.fake()
-        let model = LeaderboardsViewModel(repository: dependencies.leaderboards, session: dependencies.session, displayPreferences: dependencies.displayPreferences)
+        let model = LeaderboardsViewModel(repository: dependencies.leaderboards, session: dependencies.session, displayPreferences: PreferencesDisplayRepository(store: store))
         let observing = Task { await model.start() }
         await waitUntil { model.boards.isReady }
-        model.setPeriod(.allTime)
+        model.setScope(.friends)
         #expect(model.boards.isLoading)
         await waitUntil { model.boards.isReady }
-        #expect(model.filters.period == .allTime)
-        #expect(dependencies.displayPreferences.currentPreferences.leaderboardPeriod == .allTime)
+        #expect(model.boards.isReady)
         observing.cancel()
+        let relaunched = LeaderboardsViewModel(repository: dependencies.leaderboards, session: dependencies.session, displayPreferences: PreferencesDisplayRepository(store: store))
+        #expect(relaunched.filters == BoardFilters(period: .week, scope: .friends))
     }
 
     @Test func boardReadsItsRouteAndShowsMoreRows() async {
@@ -180,7 +232,7 @@ private func waitUntil(_ condition: () -> Bool) async {
         back.cancel()
     }
 
-    /// Rankings keeps its period and scope across a pushed board, and doesn't reload.
+    /// Rankings keeps its scope across a pushed board, and doesn't reload.
     @Test func rankingsComeBackWithTheirFilters() async {
         let dependencies = HydraDependencies.fake()
         let model = LeaderboardsViewModel(repository: dependencies.leaderboards, session: dependencies.session, displayPreferences: dependencies.displayPreferences)

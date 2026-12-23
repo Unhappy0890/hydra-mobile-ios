@@ -11,7 +11,6 @@ data class DisplayPreferences(
     val classicsUseHeroLayout: Boolean = false,
     val autoplayTrailers: TrailerAutoplay = TrailerAutoplay.WifiOnly,
     val disableMatureContentAlert: Boolean = false,
-    val leaderboardPeriod: LeaderboardPeriod = LeaderboardPeriod.Week,
     val leaderboardScope: LeaderboardScope = LeaderboardScope.Global,
     val usageAnalytics: Boolean = true,
     val appIcon: AppIcon = AppIcon.Default,

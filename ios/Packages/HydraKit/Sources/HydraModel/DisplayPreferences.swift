@@ -12,7 +12,6 @@ public struct DisplayPreferences: Sendable, Hashable {
     public var classicsUseHeroLayout: Bool
     public var autoplayTrailers: TrailerAutoplay
     public var disableMatureContentAlert: Bool
-    public var leaderboardPeriod: LeaderboardPeriod
     public var leaderboardScope: LeaderboardScope
     public var usageAnalytics: Bool
     public var appIcon: AppIcon
@@ -28,7 +27,6 @@ public struct DisplayPreferences: Sendable, Hashable {
         classicsUseHeroLayout: Bool = false,
         autoplayTrailers: TrailerAutoplay = .wifiOnly,
         disableMatureContentAlert: Bool = false,
-        leaderboardPeriod: LeaderboardPeriod = .week,
         leaderboardScope: LeaderboardScope = .global,
         usageAnalytics: Bool = true,
         appIcon: AppIcon = .default
@@ -43,7 +41,6 @@ public struct DisplayPreferences: Sendable, Hashable {
         self.classicsUseHeroLayout = classicsUseHeroLayout
         self.autoplayTrailers = autoplayTrailers
         self.disableMatureContentAlert = disableMatureContentAlert
-        self.leaderboardPeriod = leaderboardPeriod
         self.leaderboardScope = leaderboardScope
         self.usageAnalytics = usageAnalytics
         self.appIcon = appIcon

@@ -20,7 +20,7 @@ public protocol DisplayPreferencesRepository: Sendable {
     func setClassicsUseHeroLayout(_ enabled: Bool)
     func setAutoplayTrailers(_ mode: TrailerAutoplay)
     func setDisableMatureContentAlert(_ disabled: Bool)
-    func setLeaderboardFilters(period: LeaderboardPeriod, scope: LeaderboardScope)
+    func setLeaderboardScope(_ scope: LeaderboardScope)
     func setUsageAnalytics(_ enabled: Bool)
     func setAppIcon(_ icon: AppIcon)
 

@@ -1,15 +1,11 @@
 package gg.hydralauncher.mobile.feature.leaderboards
 
-import android.icu.text.DateIntervalFormat
-import android.icu.util.DateInterval
-import android.icu.util.TimeZone
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,17 +19,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,14 +38,12 @@ import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -65,7 +54,6 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraDivider
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTab
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTabRow
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarLogo
-import gg.hydralauncher.mobile.core.designsystem.component.isLargeText
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.LeaderboardBundle
@@ -124,9 +112,7 @@ internal fun LeaderboardsScreen(
             HydraTopBarLogo(contentDescription = null)
         }
         RankingsHeader(
-            period = filters.period,
             range = remember(state.boards) { weekRange((state.boards as? Load.Ready)?.value?.boards?.values.orEmpty()) },
-            onPeriod = viewModel::setPeriod,
             onWeekEnd = viewModel::retry,
         )
         if (state.signedIn) {
@@ -176,87 +162,21 @@ internal fun LeaderboardsScreen(
 }
 
 @Composable
-private fun RankingsHeader(period: LeaderboardPeriod, range: WeekRange, onPeriod: (LeaderboardPeriod) -> Unit, onWeekEnd: () -> Unit) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
+private fun RankingsHeader(range: WeekRange, onWeekEnd: () -> Unit) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
         Text(
             stringResource(R.string.leaderboards_title),
             style = MaterialTheme.typography.headlineMedium.copy(lineHeight = 34.sp),
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.padding(end = 12.dp).semantics { heading() },
+            modifier = Modifier.semantics { heading() },
         )
-        PeriodMenu(period, range, onPeriod, onWeekEnd)
-    }
-}
-
-@Composable
-private fun PeriodMenu(period: LeaderboardPeriod, range: WeekRange, onPeriod: (LeaderboardPeriod) -> Unit, onWeekEnd: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val stacked = isLargeText()
-    Box {
-        Column(
-            modifier = Modifier
-                .clip(RowShape)
-                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.leaderboards_change_period)) { open = true }
-                .padding(start = if (stacked) 0.dp else 8.dp, end = 8.dp),
-            horizontalAlignment = if (stacked) Alignment.Start else Alignment.End,
-        ) {
-            val title: String
-            val detail: String
-            if (period == LeaderboardPeriod.Week) {
-                title = weekDates(range)
-                detail = stringResource(R.string.leaderboards_resets_in, countdown(Duration.between(weekClock(range, onWeekEnd), range.end)))
-            } else {
-                title = stringResource(R.string.leaderboards_period_all)
-                detail = stringResource(R.string.leaderboards_all_time_subtitle)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = HydraColors.Muted)
-                Icon(HydraIcons.ChevronDown, contentDescription = null, tint = Dimmed, modifier = Modifier.size(14.dp))
-            }
-            Text(
-                detail,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Normal,
-                color = HydraColors.Body,
-                textAlign = if (stacked) TextAlign.Start else TextAlign.End,
-            )
-        }
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            shape = RoundedCornerShape(8.dp),
-            containerColor = HydraColors.SurfaceHigh,
-        ) {
-            LeaderboardPeriod.entries.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(periodLabel(option), style = MaterialTheme.typography.bodyMedium) },
-                    onClick = {
-                        open = false
-                        onPeriod(option)
-                    },
-                    trailingIcon = if (option == period) {
-                        { Icon(HydraIcons.Check, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(18.dp)) }
-                    } else {
-                        null
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun weekDates(range: WeekRange): String {
-    val locale = LocalConfiguration.current.locales[0]
-    return remember(range, locale) {
-        DateIntervalFormat.getInstance("MMMd", locale)
-            .apply { timeZone = TimeZone.getTimeZone("UTC") }
-            .format(DateInterval(range.start.toEpochMilli(), range.end.minusMillis(1).toEpochMilli()))
+        Text(
+            stringResource(R.string.leaderboards_resets_in, countdown(Duration.between(weekClock(range, onWeekEnd), range.end))),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Normal,
+            color = HydraColors.Body,
+        )
     }
 }
 

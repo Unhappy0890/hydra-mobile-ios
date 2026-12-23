@@ -81,17 +81,6 @@ func unrankedText(_ metricId: String, nobodyYet: Bool, oneGame: Bool = false) ->
     return String(localized: "Play a game to join this ranking", bundle: #bundle)
 }
 
-/// "Jan 5 – 11", or "Jan 29 – Feb 4" across a month: the week's days in UTC, in the language's own
-/// interval format, as Android's `DateIntervalFormat.getInstance("MMMd", locale)` shows them.
-func weekDates(_ range: WeekRange, locale: Locale = DeviceLocale.current) -> String {
-    let formatter = DateIntervalFormatter()
-    formatter.locale = locale
-    formatter.calendar = Calendar(identifier: .gregorian)
-    formatter.timeZone = TimeZone(identifier: "UTC")
-    formatter.dateTemplate = "MMMd"
-    return formatter.string(from: range.start, to: range.end.addingTimeInterval(-0.001))
-}
-
 func countdown(until end: Date, from now: Date) -> String {
     let left = max(Int(end.timeIntervalSince(now)), 0)
     let days = left / 86_400

@@ -58,10 +58,7 @@ final class LeaderboardsViewModel {
         let signedIn = session.currentSignedIn
         self.enabled = repository.currentFeatures.enabled
         self.signedIn = signedIn
-        self.filters = BoardFilters(
-            period: displayPreferences.currentPreferences.leaderboardPeriod,
-            scope: signedIn ? displayPreferences.currentPreferences.leaderboardScope : .global
-        )
+        self.filters = BoardFilters(scope: signedIn ? displayPreferences.currentPreferences.leaderboardScope : .global)
     }
 
     /// Observes the feature flag and the session for as long as the screen is up. Leaving
@@ -98,16 +95,10 @@ final class LeaderboardsViewModel {
         }
     }
 
-    func setPeriod(_ period: LeaderboardPeriod) {
-        filters.period = period
-        saveFilters()
-        reloadIfNeeded()
-    }
-
     func setScope(_ scope: LeaderboardScope) {
         guard signedIn else { return }
         filters.scope = scope
-        saveFilters()
+        displayPreferences.setLeaderboardScope(scope)
         reloadIfNeeded()
     }
 
@@ -128,7 +119,7 @@ final class LeaderboardsViewModel {
             games = .unavailable
             return
         }
-        // Switching back to a period or scope shows what it loaded before; a retry starts over.
+        // Switching back to a scope shows what it loaded before; a retry starts over.
         let snapshotKey = SnapshotKey(signedIn: key.signedIn, filters: key.filters)
         let cached = snapshots[snapshotKey].flatMap { $0.reload == reloads ? $0 : nil }
         if let cached {
@@ -179,10 +170,5 @@ final class LeaderboardsViewModel {
 
     private func savedScope(signedIn: Bool) -> LeaderboardScope {
         signedIn ? displayPreferences.currentPreferences.leaderboardScope : .global
-    }
-
-    private func saveFilters() {
-        let scope = signedIn ? filters.scope : displayPreferences.currentPreferences.leaderboardScope
-        displayPreferences.setLeaderboardFilters(period: filters.period, scope: scope)
     }
 }
