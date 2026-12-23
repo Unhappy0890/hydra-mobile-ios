@@ -13,7 +13,7 @@ final class NotificationService: UNNotificationServiceExtension {
             contentHandler(request.content)
             return
         }
-        let delivery = NotificationDelivery(original: request.content, handler: contentHandler)
+        let delivery = NotificationDelivery(original: Self.withReply(request.content), handler: contentHandler)
         self.delivery = delivery
         Task {
             delivery.finish(with: try? await Self.conversation(delivery.original, from: sender))
@@ -22,6 +22,13 @@ final class NotificationService: UNNotificationServiceExtension {
 
     override func serviceExtensionTimeWillExpire() {
         delivery?.finish(with: nil)
+    }
+
+    private static func withReply(_ content: UNNotificationContent) -> UNNotificationContent {
+        guard ChatPush(userInfo: content.userInfo) != nil,
+              let updated = content.mutableCopy() as? UNMutableNotificationContent else { return content }
+        updated.categoryIdentifier = ChatPush.category
+        return updated
     }
 
     private static func conversation(_ content: UNNotificationContent, from sender: ChatSender) async throws -> UNNotificationContent {

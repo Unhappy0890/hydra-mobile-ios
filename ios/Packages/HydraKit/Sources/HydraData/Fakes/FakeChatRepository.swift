@@ -147,6 +147,16 @@ public final class FakeChatRepository: ChatRepository {
         clearUnread(friendId)
     }
 
+    public func markRead(friendId: String, seq: Int) async throws -> Bool {
+        try await faults.check(.chat)
+        threads.update { threads in
+            let latest = threads[friendId]?.lastReadSeq ?? 0
+            threads[friendId]?.lastReadSeq = max(latest, seq)
+        }
+        clearUnread(friendId)
+        return true
+    }
+
     public func notifyTyping(friendId: String) {}
 
     public func setVisibleConversation(friendId: String?) { visible.send(friendId) }

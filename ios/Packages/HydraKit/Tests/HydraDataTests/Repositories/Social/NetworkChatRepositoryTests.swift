@@ -236,6 +236,17 @@ import Testing
         #expect(transport.sockets.isEmpty)
     }
 
+    @Test func aConversationThatWasNeverOpenedIsMarkedReadUpToTheGivenMessage() async throws {
+        routes["POST /profile/chats/Fr000001/read"] = route(#"{"unreadCount":0}"#)
+        let repo = repository()
+
+        #expect(try await repo.markRead(friendId: kael.id, seq: 7))
+
+        let reads = routes.sent("POST", "/profile/chats/Fr000001/read")
+        #expect(reads.count == 1)
+        #expect(reads.first?.json as? [String: Int] == ["seq": 7])
+    }
+
     private func attachment(_ id: String, url: String? = nil, defaultURL: Bool = true, spoiler: Bool = false) -> String {
         let link = url ?? (defaultURL ? "https://cdn.test/\(id).jpg" : nil)
         let value = link.map { "\"\($0)\"" } ?? "null"

@@ -382,6 +382,20 @@ final class NetworkChatRepository: ChatRepository {
         previous?.cancel()
     }
 
+    func markRead(friendId: String, seq: Int) async throws -> Bool {
+        for await restored in session.restored where restored { break }
+        try Task.checkCancellation()
+        guard session.currentSignedIn else { return false }
+        let result = try await attempt { [api] in
+            try await api.markChatRead(friendId: friendId, request: MarkChatReadRequestDTO(seq: seq))
+        }
+        guard let result else { return false }
+        jobs.withLock { $0.markedSeq[friendId] = max($0.markedSeq[friendId] ?? seq, seq) }
+        existingHolder(friendId)?.update { $0.lastReadSeq = max($0.lastReadSeq, seq) }
+        setUnread(friendId, result.unreadCount ?? 0)
+        return true
+    }
+
     func notifyTyping(friendId: String) {
         let now = currentTimeMillis()
         if now - (jobs.withLock { $0.lastTypingPing[friendId] } ?? 0) < Self.typingPingMillis { return }
