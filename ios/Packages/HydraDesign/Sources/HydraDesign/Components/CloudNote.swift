@@ -11,16 +11,16 @@ public struct CloudNote: View {
         let shape = RoundedRectangle(cornerRadius: HydraRadius.card, style: .continuous)
         HStack(alignment: .top, spacing: 10) {
             HydraIconImage(.info, size: 18)
-                .foregroundStyle(HydraColors.cloudText)
+                .foregroundStyle(HydraColors.muted)
                 .accessibilityHidden(true)
             Text(text)
                 .font(HydraFont.bodySmall)
-                .foregroundStyle(HydraColors.body)
+                .foregroundStyle(HydraColors.secondary)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(HydraColors.cloudTint, in: shape)
-        .overlay(shape.strokeBorder(HydraColors.cloudBorder.opacity(0.4), lineWidth: 1))
+        .background(HydraColors.surfaceLow, in: shape)
+        .overlay(shape.strokeBorder(HydraColors.border, lineWidth: 1))
     }
 }
 

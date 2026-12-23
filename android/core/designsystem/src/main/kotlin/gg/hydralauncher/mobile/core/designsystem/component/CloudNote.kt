@@ -23,12 +23,12 @@ fun CloudNote(text: String, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(HydraColors.CloudTint, shape)
-            .border(1.dp, HydraColors.CloudBorder.copy(alpha = 0.4f), shape)
+            .background(HydraColors.SurfaceLow, shape)
+            .border(1.dp, HydraColors.Border, shape)
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(HydraIcons.Info, contentDescription = null, tint = HydraColors.CloudText, modifier = Modifier.size(18.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = HydraColors.Body)
+        Icon(HydraIcons.Info, contentDescription = null, tint = HydraColors.Muted, modifier = Modifier.size(18.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
     }
 }
