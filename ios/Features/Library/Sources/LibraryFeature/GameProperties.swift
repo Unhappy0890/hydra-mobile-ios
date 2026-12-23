@@ -225,14 +225,7 @@ extension ArtworkKind {
             .overlay(shape.strokeBorder(HydraColors.border, lineWidth: 1))
 
             if !canSave {
-                HStack(alignment: .top, spacing: 10) {
-                    HydraIconImage(.info, size: 18).foregroundStyle(HydraColors.cloudText)
-                    Text("Saving custom artwork to your account needs Hydra Cloud.", bundle: #bundle).font(HydraFont.bodySmall).foregroundStyle(HydraColors.body)
-                }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(HydraColors.cloudTint, in: shape)
-                .overlay(shape.strokeBorder(HydraColors.cloudBorder.opacity(0.4), lineWidth: 1))
+                CloudNote(String(localized: "Saving custom artwork to your account needs Hydra Cloud.", bundle: #bundle))
             }
 
             steamGridDB(custom: custom, canSave: canSave && !busy)

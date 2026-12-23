@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import gg.hydralauncher.mobile.core.designsystem.component.CloudNote
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.FullscreenImageViewer
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
@@ -274,6 +275,14 @@ internal fun AchievementsContent(
                     }
                     if (uiState.inLibrary) {
                         item(key = "progress") { ProgressSummary(uiState.progress, numbers) }
+                        if (uiState.showCloudNote) {
+                            item(key = "cloud-note") {
+                                CloudNote(
+                                    stringResource(R.string.achievements_cloud_only),
+                                    Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                                )
+                            }
+                        }
                         item(key = "tabs") {
                             FilterTabs(uiState.filter, uiState.progress, onFilterChange, Modifier.padding(top = 16.dp))
                         }

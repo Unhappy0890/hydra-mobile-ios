@@ -87,6 +87,7 @@ struct AchievementsSection: View {
     let achievements: [Achievement]
     let total: Int
     let inLibrary: Bool
+    let showCloudNote: Bool
     let onSeeAll: @MainActor () -> Void
     @Environment(\.displayPreferences) private var display
     @Environment(\.account) private var account
@@ -103,6 +104,9 @@ struct AchievementsSection: View {
                         .font(.caption)
                         .foregroundStyle(HydraColors.secondary)
                         .lineLimit(1)
+                }
+                if showCloudNote {
+                    CloudNote(String(localized: "Syncing achievements from your PC needs Hydra Cloud.", bundle: #bundle))
                 }
                 if !preview.isEmpty {
                     HydraCard {

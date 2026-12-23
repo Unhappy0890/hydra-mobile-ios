@@ -128,6 +128,7 @@
     </plurals>
     <string name="achievements_points_of">%1$s of %2$s points</string>
     <string name="achievements_latest">Latest: %1$s · %2$s</string>
+    <string name="achievements_cloud_only">Syncing achievements from your PC needs Hydra Cloud.</string>
     <string name="achievements_filter_all">All</string>
     <string name="achievements_filter_unlocked">Unlocked</string>
     <string name="achievements_filter_locked">Locked</string>

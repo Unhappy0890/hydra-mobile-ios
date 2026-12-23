@@ -4,7 +4,7 @@ import HydraModel
 /// In-memory `CloudRepository`: one game with a save snapshot and a few backups. Every mutation
 /// fires `changes`, as the real one does.
 public final class FakeCloudRepository: CloudRepository {
-    private let active: ValueBroadcast<Bool>
+    private let active: ValueBroadcast<Bool?>
     private let gameList: ValueBroadcast<[CloudGame]>
     private let snapshots: ValueBroadcast<[String: CloudSnapshot]>
     private let backupList: ValueBroadcast<[String: [CloudBackup]]>
@@ -15,7 +15,7 @@ public final class FakeCloudRepository: CloudRepository {
     private let faults: FakeFaults
 
     public init(
-        active: Bool = true,
+        active: Bool? = true,
         snapshots: [String: CloudSnapshot] = [
             FakeData.witcher.id: CloudSnapshot(id: "snap-1", version: 3, fileCount: 12, sizeBytes: 4_200_000, updatedAt: FakeData.now - FakeData.day),
         ],
@@ -49,10 +49,13 @@ public final class FakeCloudRepository: CloudRepository {
         })
     }
 
-    public var cloudActive: AsyncStream<Bool> { active.stream() }
-    public var currentCloudActive: Bool { active.value }
+    public var cloudActive: AsyncStream<Bool> { active.stream { $0 == true } }
+    public var currentCloudActive: Bool { active.value == true }
 
-    public var confirmedMembership: AsyncStream<Bool?> { active.stream { $0 } }
+    public var confirmedMembership: AsyncStream<Bool?> { active.stream() }
+
+    public func setActive(_ value: Bool?) { active.send(value) }
+
     public var changes: AsyncStream<Void> { events.stream() }
 
     public func cloudGames() async throws -> [CloudGame] { try await faults.check(.cloud); return gameList.value }

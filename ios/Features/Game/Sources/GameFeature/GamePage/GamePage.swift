@@ -150,6 +150,7 @@ struct GamePage: View {
                         achievements: details.achievements,
                         total: details.achievementsTotal,
                         inLibrary: details.inLibrary,
+                        showCloudNote: model.showCloudNote,
                         onSeeAll: { navigate(.achievements(gameId: model.gameId)) }
                     )
                 }
@@ -447,7 +448,7 @@ private struct GamePreviewScreen: View {
         let model = GameViewModel(
             gameId: gameId, fromSurprise: false, catalogue: catalogue, library: dependencies.library,
             networkMonitor: dependencies.networkMonitor, screenshots: dependencies.screenshots,
-            displayPreferences: dependencies.displayPreferences
+            displayPreferences: dependencies.displayPreferences, cloud: dependencies.cloud
         )
         _model = State(initialValue: model)
         _ranking = State(initialValue: GameRankingViewModel(gameId: gameId, dependencies: dependencies))

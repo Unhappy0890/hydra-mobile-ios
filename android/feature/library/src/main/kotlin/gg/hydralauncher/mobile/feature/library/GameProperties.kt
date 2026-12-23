@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import gg.hydralauncher.mobile.core.designsystem.component.CloudNote
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
 import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
@@ -222,17 +223,7 @@ private fun ArtworkSection(game: LibraryGame, viewModel: GamePropertiesViewModel
         }
     }
     if (!canSave) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(HydraColors.CloudTint, RoundedCornerShape(8.dp))
-                .border(1.dp, HydraColors.CloudBorder.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(HydraIcons.Info, contentDescription = null, tint = HydraColors.CloudText, modifier = Modifier.size(18.dp))
-            Text(stringResource(R.string.library_artwork_cloud_only), style = MaterialTheme.typography.bodySmall, color = HydraColors.Body)
-        }
+        CloudNote(stringResource(R.string.library_artwork_cloud_only))
     }
 
     val state = options[kind]

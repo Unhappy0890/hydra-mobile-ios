@@ -4989,6 +4989,28 @@
         }
       }
     },
+    "Syncing achievements from your PC needs Hydra Cloud." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizar los logros de tu PC requiere Hydra Cloud."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizar conquistas do seu PC requer o Hydra Cloud."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для синхронизации достижений с ПК требуется Hydra Cloud."
+          }
+        }
+      }
+    },
     "System requirements" : {
       "localizations" : {
         "es" : {

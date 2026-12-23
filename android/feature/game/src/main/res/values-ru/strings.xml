@@ -131,6 +131,7 @@
     </plurals>
     <string name="achievements_points_of">%1$s из %2$s очков</string>
     <string name="achievements_latest">Новое: %1$s · %2$s</string>
+    <string name="achievements_cloud_only">Для синхронизации достижений с ПК требуется Hydra Cloud.</string>
     <string name="achievements_filter_all">Все</string>
     <string name="achievements_filter_unlocked">Получено</string>
     <string name="achievements_filter_locked">Осталось</string>

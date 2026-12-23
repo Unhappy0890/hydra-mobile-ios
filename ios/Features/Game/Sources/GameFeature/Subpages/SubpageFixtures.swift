@@ -342,7 +342,8 @@ enum SubpagePreviews {
             gameId: SubpageFixtures.game.id,
             catalogue: catalogue,
             library: FakeLibraryRepository(),
-            displayPreferences: HydraDependencies.fake().displayPreferences
+            displayPreferences: HydraDependencies.fake().displayPreferences,
+            cloud: FakeCloudRepository()
         )
         Task { await model.loadDetails() }
         return model

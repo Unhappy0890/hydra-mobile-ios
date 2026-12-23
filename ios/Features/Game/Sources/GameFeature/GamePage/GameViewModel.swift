@@ -34,6 +34,7 @@ final class GameViewModel {
     private(set) var unmetered: Bool
     private(set) var screenshots: GameScreenshotPreview?
     private(set) var hasReviewed: Bool?
+    private var cloudMember: Bool?
     private(set) var details: LoadState<GameDetails> = .loading
     let composer = ReviewComposer()
 
@@ -45,6 +46,11 @@ final class GameViewModel {
         }
     }
 
+    var showCloudNote: Bool {
+        guard let details = uiState.details else { return false }
+        return showsCloudNote(inLibrary: details.inLibrary, achievements: details.achievementsTotal, cloudMember: cloudMember)
+    }
+
     /// Library edits aren't tried offline: they'd only show and then roll back.
     var isOffline: Bool { !networkMonitor.currentIsOnline }
 
@@ -53,6 +59,7 @@ final class GameViewModel {
     @ObservationIgnored private let networkMonitor: any NetworkMonitor
     @ObservationIgnored private let screenshotsRepository: any ScreenshotsRepository
     @ObservationIgnored private let displayPreferences: any DisplayPreferencesRepository
+    @ObservationIgnored private let cloud: any CloudRepository
     @ObservationIgnored let tasks = ViewModelTasks()
     @ObservationIgnored private var started = false
     @ObservationIgnored private var detailsTask: Task<Void, Never>?
@@ -72,7 +79,8 @@ final class GameViewModel {
         library: any LibraryRepository,
         networkMonitor: any NetworkMonitor,
         screenshots: any ScreenshotsRepository,
-        displayPreferences: any DisplayPreferencesRepository
+        displayPreferences: any DisplayPreferencesRepository,
+        cloud: any CloudRepository
     ) {
         self.gameId = gameId
         self.fromSurprise = fromSurprise
@@ -81,6 +89,7 @@ final class GameViewModel {
         self.networkMonitor = networkMonitor
         screenshotsRepository = screenshots
         self.displayPreferences = displayPreferences
+        self.cloud = cloud
         unmetered = networkMonitor.isUnmetered()
     }
 
@@ -92,7 +101,8 @@ final class GameViewModel {
             library: dependencies.library,
             networkMonitor: dependencies.networkMonitor,
             screenshots: dependencies.screenshots,
-            displayPreferences: dependencies.displayPreferences
+            displayPreferences: dependencies.displayPreferences,
+            cloud: dependencies.cloud
         )
     }
 
@@ -109,6 +119,7 @@ final class GameViewModel {
             })
         }
         observe(networkMonitor.unmetered) { $0.unmetered = $1 }
+        observe(cloud.confirmedMembership) { $0.cloudMember = $1 }
         observeDeletedReviews()
         observe(screenshotsRepository.features) { model, features in
             model.screenshotFeatures = features

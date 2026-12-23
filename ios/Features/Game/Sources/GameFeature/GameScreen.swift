@@ -43,7 +43,8 @@ public struct GameScreen: View {
             library: dependencies.library,
             networkMonitor: dependencies.networkMonitor,
             screenshots: dependencies.screenshots,
-            displayPreferences: dependencies.displayPreferences
+            displayPreferences: dependencies.displayPreferences,
+            cloud: dependencies.cloud
         )
         _model = State(initialValue: model)
         _ranking = State(initialValue: GameRankingViewModel(gameId: gameId, dependencies: dependencies))

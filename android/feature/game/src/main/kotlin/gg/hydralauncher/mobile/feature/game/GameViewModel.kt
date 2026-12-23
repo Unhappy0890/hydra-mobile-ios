@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
+import gg.hydralauncher.mobile.core.data.repository.CloudRepository
 import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
@@ -57,6 +58,7 @@ sealed interface GameUiState {
     data class Success(
         val details: GameDetails,
         val draft: ReviewDraft,
+        val showCloudNote: Boolean = false,
     ) : GameUiState
 }
 
@@ -69,6 +71,7 @@ class GameViewModel @Inject constructor(
     private val networkMonitor: NetworkMonitor,
     private val screenshotsRepository: ScreenshotsRepository,
     private val displayPreferences: DisplayPreferencesRepository,
+    cloudRepository: CloudRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<GameRoute>()
@@ -116,11 +119,15 @@ class GameViewModel @Inject constructor(
 
     private val details: Flow<LoadState<GameDetails>> = detailsAttempts.load { catalogueRepository.gameDetails(gameId) }
 
-    val uiState: StateFlow<GameUiState> = combine(details, composer.draft) { details, draft ->
+    val uiState: StateFlow<GameUiState> = combine(details, composer.draft, cloudRepository.confirmedMembership) { details, draft, cloudMember ->
         when (details) {
             LoadState.Loading -> GameUiState.Loading
             is LoadState.Error -> if (details.isNotFound) GameUiState.NotFound else GameUiState.Error
-            is LoadState.Success -> GameUiState.Success(details = details.data, draft = draft)
+            is LoadState.Success -> GameUiState.Success(
+                details = details.data,
+                draft = draft,
+                showCloudNote = showsCloudNote(details.data.inLibrary, details.data.achievementsTotal, cloudMember),
+            )
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, GameUiState.Loading)
 

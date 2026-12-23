@@ -123,6 +123,7 @@
     </plurals>
     <string name="achievements_points_of">%1$s de %2$s pontos</string>
     <string name="achievements_latest">Última: %1$s · %2$s</string>
+    <string name="achievements_cloud_only">Sincronizar conquistas do seu PC requer o Hydra Cloud.</string>
     <string name="achievements_filter_all">Todas</string>
     <string name="achievements_filter_unlocked">Obtidas</string>
     <string name="achievements_filter_locked">Faltam</string>
